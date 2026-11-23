@@ -31,7 +31,7 @@
 //! let spelled = profile(&engine, &Asked::here(), "0.1.0").map_err(|refusal| refusal.reason().to_owned())?;
 //! assert_eq!(
 //!     spelled.value().to_string(),
-//!     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":3,"test":1},"cycles":{"when":"at-import","count":1,"largest":{"size":2,"files":["a.py","b.py"],"truncated":false}},"unread":{"not_admitted":{"count":0,"files":[],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":0}}"#
+//!     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":3,"test":1},"cycles":{"when":"at-import","count":1,"largest":{"count":2,"total":2,"truncated":false,"files":["a.py","b.py"]}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0}}"#
 //! );
 //!
 //! let refused = profile(&engine, &Asked::at("nope"), "0.1.0").err().ok_or("no folder is there")?;

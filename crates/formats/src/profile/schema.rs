@@ -20,21 +20,22 @@ fn from(least: u64) -> Value {
     json!({ "type": "integer", "minimum": least })
 }
 
-/// Returns the schema of the files that a part names: how many it counts under `counted`, `least` or more, the paths of the first of them, and whether there are more.
-fn listed(described: &str, counted: &str, least: u64) -> Value {
+/// Returns the schema of the files that a part names: how many paths it names, how many files there are in all, `least` or more, whether there are more than it names, and the paths.
+fn listed(described: &str, least: u64) -> Value {
     json!({
         "description": described,
         "type": "object",
         "properties": {
-            counted: from(least),
+            "count": { "type": "integer", "minimum": 0, "maximum": LISTED },
+            "total": from(least),
+            "truncated": { "type": "boolean" },
             "files": {
                 "type": "array",
                 "items": { "type": "string", "minLength": 1 },
                 "maxItems": LISTED
-            },
-            "truncated": { "type": "boolean" }
+            }
         },
-        "required": [counted, "files", "truncated"]
+        "required": ["count", "total", "truncated", "files"]
     })
 }
 
@@ -95,11 +96,13 @@ pub fn profile_schema() -> Value {
                     "count": from(0),
                     "largest": { "$ref": "#/$defs/Largest" }
                 },
-                "required": ["when", "count"]
+                "required": ["when", "count"],
+                "if": { "properties": { "count": { "const": 0 } } },
+                "then": { "not": { "required": ["largest"] } },
+                "else": { "required": ["largest"] }
             },
             "Largest": listed(
-                "The largest cycle: its size, and its files in the order of their paths.",
-                "size",
+                "The largest cycle: how many of its files are named, how many it holds, and its first files in the order of their paths.",
                 2
             ),
             "Unread": {
@@ -113,8 +116,7 @@ pub fn profile_schema() -> Value {
                 "required": ["not_admitted", "capped", "missing_imports"]
             },
             "Listed": listed(
-                "Files that were not read whole: how many, and their paths in order.",
-                "count",
+                "Files that were not read whole: how many are named, how many there are, and the first of them in the order of their paths.",
                 0
             )
         }

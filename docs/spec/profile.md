@@ -14,7 +14,7 @@ What `ordy profile` answers of the graph of a codebase, as [`graph.md`](graph.md
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
+{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
 ```
 
 A refusal:
@@ -47,28 +47,33 @@ The parts of `cycles`:
 |---|---|---|---|
 | `when` | text | always | The point up to which the cycles follow the edges: `at-import` (2.8 of [`graph.md`](graph.md)). |
 | `count` | whole number | always | How many cycles the graph holds. |
-| `largest` | object | when `count` is 1 or more | The largest cycle: `size`, how many files it holds, with `files` and `truncated`, as in the list below. |
+| `largest` | object | when `count` is 1 or more, and never when it is 0 | The largest cycle, as a list of files, below: its `total` is the cycle's size. |
 
 The parts of `unread`:
 
 | Field | Type | Present | Meaning |
 |---|---|---|---|
-| `not_admitted` | object | always | The files that are not admitted: `count`, how many there are, with `files` and `truncated`, as in the list below. |
-| `capped` | object | always | The files that are capped: `count`, `files` and `truncated`, in the same way. |
-| `missing_imports` | whole number | always | How many import statements name something that does not exist (5.4). |
+| `not_admitted` | object | always | The files that are not admitted, as a list of files, below. |
+| `capped` | object | always | The files that are capped, as a list of files, below. |
+| `missing_imports` | whole number | always | How many import statements whose name's first part names a module of the codebase name something that does not exist (5.4). |
 
 A list of files, in `largest`, in `not_admitted` and in `capped`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `files` | list of text | The paths of the files, in the order of 4.7, each once: the first 100 at most. |
-| `truncated` | boolean | `true` when there are more files than `files` names, and `false` when it names every one. |
+| `count` | whole number | How many paths `files` names: 100 at most. |
+| `total` | whole number | How many files there are in all. |
+| `truncated` | boolean | `true` when `total` is more than `count`, and `false` when `files` names every one. |
+| `files` | list of text | The paths of the first `count` files, in the order of 4.7, each once. |
 
 1. The result is valid against `crates/formats/schemas/profile.v0.json`, which is also the `result` that the description of `profile` declares.
 2. A reader reads `format_version` in its plain spelling alone, as 3.1 of [`output.md`](output.md) says of a line's, refuses a profile whose version it does not know before it reads any other field, and ignores a field that it does not know.
 3. Every count is present, and a count of none is `0`: a profile leaves out no field for what it did not find or did not read. `largest` alone is absent, when there is no cycle.
 4. `producer` is the program's name and its version, the one that `--version` gives (5.5 of [`output.md`](output.md)), one space apart.
 5. `revision` is one object whose one key names which state of the files was read, `working` or `fixed`, and never both.
+6. A count is a whole number in its plain spelling, digits with no sign, fraction or exponent. A profile that writes one as `4.0` meets the schema, which compares numbers by their value, and a reader refuses it: meeting the schema is necessary and not sufficient.
+7. A list names exactly its first paths: `count` is the lesser of `total` and 100, `files` holds that many paths, none of them empty, and `truncated` is `true` exactly when `total` is more than `count`.
+8. A reader refuses a profile that does not hold together: a list that 2.7 does not hold, or whose paths do not stand each once in the order of 4.7; a `largest` that is absent where `cycles.count` is 1 or more, present where it is 0, or of fewer than two files; cycles that cannot fit the source files (4.9); and a list of `unread` that counts more files than the graph holds (5.6).
 
 ## 3. Files
 
@@ -86,15 +91,17 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 5. `cycles.count` is how many cycles the graph holds.
 6. A cycle's **size** is how many files it holds. The **largest** cycle is the one of the greatest size, and of cycles of one size the one whose files' paths come first, the two lists of 4.7 compared path by path.
 7. `largest.files` lists the cycle's files in the order of their paths, each once, two paths compared character by character, by code point (3.5 of [`graph.md`](graph.md)).
-8. `largest.files` names the first 100 of them at most, and `truncated` is `true` exactly when `size` is more than the files that it names.
+8. `largest.total` is the largest cycle's size, and `largest.files` names the first 100 of its files at most, as 2.7 says of every list.
+9. Cycles share no file (4.3) and each holds two at least, so the largest cycle's size and two files for each other cycle are no more than the source files: `largest.total` and twice `cycles.count` less one are, together, `files.source` at most.
 
 ## 5. What was not read
 
 1. A file is **not admitted** when its bytes are not UTF-8, or when the grammar of Python refuses it at one place or more. What such a file says is read only as far as the reading went, so the graph may lack edges from it.
 2. A **cap** is a bound at which the reading of a file stops, such as a bound on how deep its statements nest: what stands past it is not read. A file is **capped** when its reading stopped at a cap.
-3. `unread.not_admitted` and `unread.capped` each give `count`, how many such files the graph holds, and `files`, their paths in the order of 4.7, the first 100 at most, with `truncated` as in 4.8. A file may be in both.
-4. `unread.missing_imports` is how many import statements of the graph's files name something that does not exist, each statement counted once. A statement whose name's first part is nothing that the codebase holds is taken to name a package outside the codebase, and is not counted, a misspelt name of such a package among them. This version states no rule that tells the one from the other: [`graph.md`](graph.md) states no node that is not a file (its section 5).
-5. The three are always present, and `0` says that there is none: what a profile did not read is never left out, so that no count is taken for more than it is.
+3. `unread.not_admitted` and `unread.capped` are each a list of files (2.7): `total` is how many such files the graph holds, and `files` their paths in the order of 4.7, the first 100 at most. A file may be in both, and is in each once, at however many places the grammar refuses it and at however many caps its reading stopped.
+4. `unread.missing_imports` is how many import statements of the graph's files, among those whose name's first part names a module of the codebase, name something that the codebase does not hold, each statement counted once. A statement whose name's first part names no module of the codebase is taken to name a package outside the codebase: it is counted among the outside packages, and so not here, a misspelt import root among them. This version states no rule that finds what a name's parts name: [`graph.md`](graph.md) states no node that is not a file (its section 5).
+5. The three are always present, and what a profile did not read is never left out, so that no count is taken for more than it is. A `0` in either list says that no file of the graph is so; a `0` in `missing_imports` says that no statement whose first part names a module of the codebase is missing, and nothing of a misspelt import root.
+6. A file that is not admitted or that is capped is a file of the graph (3.3), so neither list counts more files than `files.source` and `files.test` together.
 
 ## 6. The rendering
 
@@ -106,10 +113,11 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 - Anything of this page, from one release to the next: the format is in preview.
 - Any measure of structure beyond these counts: the share of the files that are in a cycle, how much of the graph a change to one file reaches, how deep the graph is, and every other measure that a profile may come to hold.
 - Which files under the folder are files of the graph, and how a file's kind is read from its path (section 5 of [`graph.md`](graph.md)).
-- The files of a cycle other than the largest, and those of a list past its first 100.
+- The files of a cycle other than the largest.
+- A way to read the files of a list past its first 100: no command of this version pages a list, and no next action offers one.
 - A cycle that holds a test file, and cycles followed up to another point or of other mechanisms.
 - The route by which the files of a cycle reach each other.
-- How a statement that names something that does not exist is told from one that names a package outside the codebase, and which statements the missing imports are.
+- How the parts of a statement's name are found among the modules of the codebase, how many statements name a package outside it, and which statements the missing imports are.
 - Where the grammar refuses a file that is not admitted, which cap a capped file was read up to, and where each cap lies.
 - For files that were read as they stand, the revision that they stand on, and whether they differ from it.
 - The wording of `producer` after the program's name.
@@ -119,17 +127,21 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 
 | Statement | Held by |
 |---|---|
-| 1.1, 1.2, 1.3, 1.5, 1.6, for the leaf | `crates/faces/cli/src/profile/tests.rs`, on a tree that holds the leaf over an engine in memory |
+| 1.1, 1.2, 1.3, 1.5, 1.6, for the leaf | `crates/faces/cli/src/profile/tests.rs`, on a tree that holds the leaf over an engine in memory; for a folder that an engine knows by another path, which the refusal never names, `crates/contexts/engine/application/run/src/spell/tests.rs` |
 | that `.` is the folder that the program runs in (1.2), and that the program's tree lists the command | no test: no program of this version answers the command |
 | 1.4 | `crates/faces/cli/src/profile/tests.rs` and `crates/faces/cli/tests/it/profile.rs`, for the exit; that a profile reads no rule and no configuration, the code alone: the leaf is given a folder and nothing else |
 | 1.5, for the refusal's code, its keys and its bound | `crates/formats/src/output/tests/registry.rs`; `crates/contexts/engine/application/run/src/spell/tests.rs`; `crates/faces/cli/tests/it/profile.rs`, for a line of 4,096 bytes at most |
-| the two example lines of section 1 | `crates/faces/cli/tests/it/profile.rs` |
-| section 2's tables, 2.1, 2.3 | `crates/formats/src/profile/tests.rs`, which writes a profile out and holds it, and each field taken out or misstated, against the committed schema; `crates/formats/src/output/tests/schema.rs`, for the committed schema as what the code states; `crates/faces/cli/src/profile/tests.rs`, for the `result` that the description declares; `crates/faces/cli/tests/it/profile.rs`, where the census holds the leaf's real result to it |
-| 2.2 | `crates/formats/src/profile/tests.rs` |
+| the two example lines of section 1 | `crates/faces/cli/tests/it/profile.rs`; that the example's profile holds together, `crates/formats/src/profile/tests/read.rs`, which reads it |
+| section 2's tables, 2.1, 2.3 | `crates/formats/src/profile/tests/written.rs`, which writes a profile out and holds it, each field taken out and each field misstated, against the committed schema; `crates/formats/src/output/tests/schema.rs`, for the committed schema as what the code states; `crates/faces/cli/src/profile/tests.rs`, for the `result` that the description declares; `crates/faces/cli/tests/it/profile.rs`, where the census holds the leaf's real result to it |
+| 2.2 | `crates/formats/src/profile/tests/read.rs` |
 | 2.4 | `crates/contexts/engine/application/run/src/spell/tests.rs`, for the program's name and the version that the application is given; `crates/faces/cli/src/profile/tests.rs`, for the version that the face is given; that it is the version that `--version` gives, the code alone: the leaf is handed the one version that the face is given |
-| 2.5 | `crates/formats/src/profile/tests.rs`, for a revision that names no state or both, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for each of the two as it is written |
+| 2.5 | `crates/formats/src/profile/tests/written.rs` and `crates/formats/src/profile/tests/read.rs`, for a revision that names no state or both, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for each of the two as it is written |
+| 2.6 | `crates/formats/src/profile/tests/written.rs`, for five counts written with a fraction, each of which meets the committed schema and the reader refuses |
+| 2.7 | `crates/formats/src/profile/tests/listed.rs`, for a list as it is made; `crates/formats/src/profile/tests/read.rs`, for each list that does not hold it, which the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for lists of 100, 101 and 150 files as they are spelled |
+| 2.8 | `crates/formats/src/profile/tests/read.rs`; for a `largest` that does not fit the count, `crates/formats/src/profile/tests/written.rs` too, where the committed schema refuses it |
 | 3.1 to 3.4, 4.1 to 4.5, 5.1, 5.2, 5.4, and what 5.3 counts | no test: no code of this version reads a codebase's files, and the tests of the leaf give an engine in memory the counts |
-| 4.6, 4.7, and the order of 5.3 | `crates/contexts/engine/application/run/src/profile/tests.rs`, for the order that a profile holds; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the largest as the one spelled |
-| 4.8, and the bound of 5.3 | `crates/formats/src/profile/tests.rs`; `crates/contexts/engine/application/run/src/spell/tests.rs` |
-| 5.5 | `crates/formats/src/profile/tests.rs`, for a profile that lacks any one of the three, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the three written as `0` |
+| 4.6, 4.7, and the order of 5.3 | `crates/contexts/engine/application/run/src/profile/tests.rs`, for the order that a profile holds, and for a file given twice in a list of `unread`; `crates/formats/src/profile/tests/listed.rs`, for the order that a list holds whatever it is given; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the largest as the one spelled |
+| 4.8, and the bound of 5.3 | `crates/formats/src/profile/tests/listed.rs`; `crates/contexts/engine/application/run/src/spell/tests.rs` |
+| 4.9, 5.6 | `crates/formats/src/profile/tests/read.rs`, for a profile that does not hold either, which the reader refuses, and one at the edge of each, which it reads; that a graph's cycles and unread files hold them, no test: no code of this version counts either |
+| 5.5 | `crates/formats/src/profile/tests/written.rs` and `crates/formats/src/profile/tests/read.rs`, for a profile that lacks any one of the three, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the three written as `0`; what a `0` of `missing_imports` says, no test |
 | 6.1, 6.2 | `crates/faces/cli/src/human/tests.rs`; `crates/faces/cli/src/profile/tests.rs`, for the stream and the exit; the goldens under `crates/faces/cli/tests/it/goldens/profile/human/` |

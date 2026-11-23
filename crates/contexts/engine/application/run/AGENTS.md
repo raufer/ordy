@@ -6,7 +6,7 @@ A crate of the engine's `application`. It depends on `formats` alone of the work
 - **A face asks through one function for each question, `profile`, and is handed the published value or the refusal,** so that no face spells a word of the engine's own. Held by `src/spell/tests.rs`, for what is handed; by MAP-003, for what a face may depend on.
 - **The engine's own words meet the published language in `src/spell/` alone,** so that one place changes when either does: an `Engine` answers a `Profile` or says why it is `Unanswered`, and the spelling makes the `formats` value or the refusal by its reason's constructor. Held by nothing yet.
 - **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
-- **A text that the caller gave enters a refusal through `echo` of `formats`,** so that the line of a refusal stays bounded whichever face asked. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters`, in `src/spell/tests.rs`.
+- **A refusal names the folder as it was asked, cut by `echo` of `formats`, and never a path that an engine answers with,** so that the line of a refusal stays bounded whichever face asked, and holds no path that the caller did not give. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters` and `the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s`, in `src/spell/tests.rs`.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
 - **The folders depend in one direction: `profile`, then `engine`, then `spell`.** Held by nothing yet.
 
@@ -18,11 +18,14 @@ Owns:
 - **asked**: the graph that a question is asked of, `Asked`: the one of the files under a folder, the current folder where none is named.
 - **engine**: what answers a question in the engine's own words, `Engine`.
 - **unanswered**: why a question has no answer, `Unanswered`.
+- **engine in memory**: the engine that answers what a test gave it, `InMemory`: a second implementation of `Engine`, and no in-memory form, which is a trait of `ports` held in memory.
 - **spelling**: an answer in the engine's own words written in the published language.
 
 Reads from below: refusal, reason and the published profile, from `formats`.
 
-Reads from the specification: profile, cycle, size and cap, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file and kind, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+Reads from the specification: profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file and kind, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+
+Reads from the context: revision and working tree, from [`../../AGENTS.md`](../../AGENTS.md).
 
 Never says: a supplier's name; a word of a face, such as command line, option or rendering.
 

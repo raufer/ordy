@@ -28,7 +28,7 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, read as its files stand, with 4 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit and 2 missing imports; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else.
+/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit and 2 missing imports; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else.
 fn planted() -> Tree {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["w.py", "x.py"])),
@@ -44,7 +44,7 @@ fn planted() -> Tree {
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
     let here = Profile::new(
         Revision::Working,
-        Files { source: 4, test: 1 },
+        Files { source: 6, test: 1 },
         cycles,
         unread,
     );

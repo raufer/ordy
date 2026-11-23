@@ -28,7 +28,7 @@ fn of(source: u64) -> Profile {
     )
 }
 
-/// Returns the profile that the stand-in holds for the current folder: 4 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, and 2 missing imports.
+/// Returns the profile that the stand-in holds for the current folder: 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, and 2 missing imports.
 fn counted() -> Profile {
     let cycles = vec![
         Cycle::of(paths(&["w.py", "x.py"])).unwrap(),
@@ -42,18 +42,19 @@ fn counted() -> Profile {
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
     Profile::new(
         Revision::Working,
-        Files { source: 4, test: 1 },
+        Files { source: 6, test: 1 },
         cycles,
         unread,
     )
 }
 
-/// Returns the program's tree with the leaf `profile` after its own leaves, over a stand-in that holds the current folder, `src`, `my project` and a folder whose path is 300 times `d`.
+/// Returns the program's tree with the leaf `profile` after its own leaves, over a stand-in that holds the current folder, `src`, `my project`, ` src ` with a space before and after, and a folder whose path is 300 times `d`.
 fn planted() -> Tree {
     let engine = InMemory::new()
         .with_profile(".", counted())
         .with_profile("src", of(2))
         .with_profile("my project", of(3))
+        .with_profile(" src ", of(5))
         .with_profile("d".repeat(300), of(4));
     let mut commands = tree().commands().to_vec();
     commands.push(command(Arc::new(engine)));
@@ -128,7 +129,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
 
 /// With no word the leaf asks of the current folder, and its line carries the profile with no argument.
 ///
-/// Scenario: `profile` is answered, for a program at `1.2.3`, on the planted tree, whose stand-in holds for the current folder a profile of the files as they stand: 4 source files and 1 test file, two cycles, one file not admitted and 2 missing imports.
+/// Scenario: `profile` is answered, for a program at `1.2.3`, on the planted tree, whose stand-in holds for the current folder a profile of the files as they stand: 6 source files and 1 test file, two cycles, one file not admitted and 2 missing imports.
 ///
 /// Expected behavior:
 /// - the line is exactly the one below: `args` is `{}`, `result` is the profile of the current folder, whose producer is `ordy 1.2.3`, the program's name and the version that was given, and whose revision is `working`, and the next actions describe `profile` and then list the tree;
@@ -139,7 +140,7 @@ fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_pro
 
     assert_eq!(
         here.output().line(),
-        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
     );
     assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
 }
@@ -162,6 +163,24 @@ fn the_words_after_the_path_joined_by_one_space_name_the_folder() {
     assert_eq!(one["result"]["files"]["source"], 2);
     assert_eq!(two["args"], json!({ "folder": "my project" }));
     assert_eq!(two["result"]["files"]["source"], 3);
+}
+
+/// A folder that is named is carried as it was given, the current one too, and a space at either end of it is kept.
+///
+/// Scenario: `profile .` and `profile` with the one word ` src `, a space before and after, are answered on the planted tree, whose stand-in holds a profile of 6 source files for the current folder, one of 2 for `src` and one of 5 for ` src `.
+///
+/// Expected behavior:
+/// - `profile .` carries `folder` as `.`, where `profile` alone carries no argument, and answers with the profile of the current folder;
+/// - the folder with its two spaces is carried with both, and answers with the profile of 5 source files, not the one of `src`.
+#[test]
+fn a_folder_that_is_named_is_carried_as_it_was_given_the_current_one_too() {
+    let here = answered(&["profile", "."], None).output().value();
+    let spaced = answered(&["profile", " src "], None).output().value();
+
+    assert_eq!(here["args"], json!({ "folder": "." }));
+    assert_eq!(here["result"]["files"]["source"], 6);
+    assert_eq!(spaced["args"], json!({ "folder": " src " }));
+    assert_eq!(spaced["result"]["files"]["source"], 5);
 }
 
 /// A folder whose path is longer than an output carries is asked of whole, and carried cut.
@@ -239,8 +258,8 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
 
     assert_eq!(
         result.text(),
-        "5 files, 2 cycles at import, the largest of 3 files
-  4 source files, 1 test file
+        "7 files, 2 cycles at import, the largest of 3 files
+  6 source files, 1 test file
   the largest cycle:
     billing/invoice.py
     billing/ledger.py

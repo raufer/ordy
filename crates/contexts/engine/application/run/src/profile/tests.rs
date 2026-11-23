@@ -82,16 +82,20 @@ fn a_profile_holds_its_cycles_the_largest_first_and_then_by_their_files_paths() 
 
 /// What was not read holds each list by path, each path once, and the profile holds its counts and its revision as given.
 ///
-/// Scenario: a profile of the revision `r1`, of 5 source files and 2 test files, is made with two files that the grammar does not admit, given out of order and one twice, one file past a cap, and 7 missing imports.
+/// Scenario: a profile of the revision `r1`, of 5 source files and 2 test files, is made with two files that the grammar does not admit, given out of order and one twice, two files past a cap, given out of order and one twice, as a file that stopped at two caps is given, and 7 missing imports.
 ///
 /// Expected behavior:
-/// - the files not admitted are `a.py` and `b.py`, in that order, and the file past a cap is `deep.py`;
+/// - the files not admitted are `a.py` and `b.py`, in that order, and the files past a cap `deep.py` and `nest.py`, in that order, each once;
 /// - the missing imports are 7;
 /// - the files are 5 source and 2 test;
 /// - the revision is the fixed one, `r1`.
 #[test]
 fn what_was_not_read_holds_each_list_by_path_and_each_path_once() {
-    let unread = Unread::new(paths(&["b.py", "a.py", "b.py"]), paths(&["deep.py"]), 7);
+    let unread = Unread::new(
+        paths(&["b.py", "a.py", "b.py"]),
+        paths(&["nest.py", "deep.py", "nest.py"]),
+        7,
+    );
 
     let profile = Profile::new(
         Revision::Fixed("r1".to_owned()),
@@ -101,7 +105,7 @@ fn what_was_not_read_holds_each_list_by_path_and_each_path_once() {
     );
 
     assert_eq!(profile.unread().not_admitted(), ["a.py", "b.py"]);
-    assert_eq!(profile.unread().capped(), ["deep.py"]);
+    assert_eq!(profile.unread().capped(), ["deep.py", "nest.py"]);
     assert_eq!(profile.unread().missing_imports(), 7);
     assert_eq!(profile.files(), Files { source: 5, test: 2 });
     assert_eq!(profile.revision(), &Revision::Fixed("r1".to_owned()));

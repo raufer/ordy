@@ -6,7 +6,6 @@ The row `formats`, which is this one crate. It depends on nothing of the workspa
 - **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the output, [`docs/spec/record.md`](../../docs/spec/record.md) the record and [`docs/spec/profile.md`](../../docs/spec/profile.md) the profile, and a statement enters a page in the change that makes the code and a test hold it, so that the pages and the crate never differ. Each page's last section names the test of each statement.
 - **Every line carries `format_version`, which is the one constant `FORMAT_VERSION` and the number in each committed file's name,** so that a reader knows what it reads. Adding a field never raises it; a change that an older reader would misread does. Held by `src/output/tests/schema.rs`.
 - **Every record carries `format_version` 0, the one constant `RECORD_VERSION` and the number in its schema's name; `Record::read` refuses a record deeper than `DEPTH`, then another version, then a value outside the page's sets, then a record that does not hold together,** so that a comparer never reads a record it would misread. Held by `src/record/tests/`.
-- **Every profile carries `format_version` 0, the one constant `PROFILE_VERSION` and the number in its schema's name; `Profile::read` refuses another version before it reads any other field, then a field that does not hold what the page gives it, a list that does not hold together and a largest cycle that does not fit the count,** so that a rendering never shows a profile that it would misread. A `Listed` names at most `LISTED` files, 100, in the order given, and is truncated exactly when it counts more. Held by `src/profile/tests.rs`.
 - **A reader ignores a field that it does not know, and refuses a `format_version` that it does not know before it reads any other field,** so that a later writer can add and an older reader never misreads. `Output::read` is that reader. Held by `src/output/tests/read.rs`.
 - **`Output::read` and `Record::read` read a `format_version` by one rule, which `src/version.rs` states once: its plain spelling alone, digits with no sign, fraction or exponent,** so that no number that the parser rounds, as it rounds `1e-400` to 0, passes for a version: `1.0` is not version 1, nor `0.0` version 0. The schemas state the version by its value and admit both, so the plain spelling is the readers' rule alone. Held by `src/output/tests/read.rs`, `src/record/tests/read.rs` and `src/record/tests/schema.rs`.
 - **No line nests objects and lists deeper than `DEPTH`, 64 levels, which `src/depth.rs` states once,** so that a reader can bound what it reads: `Output::read` refuses a deeper line with `ReadError::TooDeep`, and `Record::read` a deeper record with `RecordError::TooDeep`, each first of all and whatever its version. Held by `src/output/tests/read.rs` and `src/record/tests/read.rs`, and for every line the program prints by the census of `faces/cli`.
@@ -19,6 +18,12 @@ The row `formats`, which is this one crate. It depends on nothing of the workspa
 - **A line is written by `Output::line` and nothing else:** its fields in the page's order, no space between tokens, and no character raw that could end a line for some reader or steer a terminal (`src/output/text.rs`). Held by `src/output/tests/line.rs`.
 - **A message says what happened and its fix what to do, each a full sentence, and a fix never repeats its message.** Held by `src/output/tests/registry.rs`, which also refuses the words that a message never says.
 - **The validator, `jsonschema`, is a test's dependency alone, pinned exactly,** so that no program ships it.
+
+## Map
+
+<!-- begin generated map -->
+- [`src/profile/`](src/profile/AGENTS.md): the profile: what `profile` returns of a codebase's graph, as the page `docs/spec/profile.md` states it.
+<!-- end generated map -->
 
 ## Language
 
@@ -40,10 +45,12 @@ Owns:
 - **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings.
 - **fingerprint**: with a finding's code, the identity of its breach.
 - **hop**: one edge of a finding's chain: the file, its line, the file it loads, and whether the edge is certain.
+- **echo**: a text that the caller gave as an output carries it, `echo`: whole up to `ECHO`, 128 characters, and else cut there with `…`.
+- **listed**: the files that a part of a profile names, `Listed`: how many there are in all, and the first `LISTED`, 100, of them.
 
 Reads from below: nothing.
 
-Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it.
+Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it.
 
 Never says: a word of the engine's own that no page states, such as door, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
 

@@ -71,18 +71,11 @@ fn count(fields: &Map<String, Value>, key: &str, field: &'static str) -> Result<
         .ok_or(refuse(field, "a whole number that is not negative"))
 }
 
-/// Returns the files that `part` names, with how many it counts under `counted`, held to its own `truncated`.
-fn listed(
-    part: &Map<String, Value>,
-    counted: &str,
-    field: &'static str,
-) -> Result<Listed, ProfileError> {
-    let expected = "how many files there are, `files` with the paths of the first 100 of them at most, and `truncated`, which says whether there are more";
+/// Returns the files that `part` names, held together: its `count`, its `total`, its `truncated` and its `files`.
+fn listed(part: &Map<String, Value>, field: &'static str) -> Result<Listed, ProfileError> {
+    let expected = "`count`, how many paths `files` names, the lesser of `total` and 100; `total`, how many files there are; `truncated`, whether `total` is more than `count`; and `files`, the paths in their order, each once and none empty";
     let refused = || refuse(field, expected);
-    let total = part
-        .get(counted)
-        .and_then(Value::as_u64)
-        .ok_or_else(refused)?;
+    let whole = |key: &str| part.get(key).and_then(Value::as_u64).ok_or_else(refused);
     let files = part
         .get("files")
         .and_then(Value::as_array)
@@ -90,13 +83,12 @@ fn listed(
         .iter()
         .map(|path| path.as_str().map(str::to_owned))
         .collect::<Option<Vec<String>>>()
-        .filter(|paths| paths.iter().all(|path| !path.is_empty()))
         .ok_or_else(refused)?;
     let truncated = part
         .get("truncated")
         .and_then(Value::as_bool)
         .ok_or_else(refused)?;
-    Listed::read(total, files)
+    Listed::read(whole("count")?, whole("total")?, files)
         .filter(|listed| listed.truncated() == truncated)
         .ok_or_else(refused)
 }
@@ -134,7 +126,7 @@ fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
     let largest = match (fields.get("largest"), count) {
         (None, 0) => None,
         (Some(Value::Object(part)), 1..) => Some(
-            listed(part, "size", "cycles.largest")
+            listed(part, "cycles.largest")
                 .ok()
                 .filter(|largest| largest.total() >= 2)
                 .ok_or(refuse("cycles.largest", expected))?,
@@ -142,6 +134,33 @@ fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
         (None | Some(_), _) => return Err(refuse("cycles.largest", expected)),
     };
     Ok(Cycles { count, largest })
+}
+
+/// Returns `profile` when its parts hold together with its files: its cycles fit its source files, and it counts no more files unread than the graph holds.
+///
+/// Cycles share no file and each holds two at least, so the largest's
+/// `total` and two files for each other cycle are no more than the source
+/// files; and a file that was not read whole is a file of the graph.
+fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
+    let fitted = profile.cycles.largest.as_ref().is_none_or(|largest| {
+        let others = profile.cycles.count.saturating_sub(1).saturating_mul(2);
+        largest.total().saturating_add(others) <= profile.files.source
+    });
+    if !fitted {
+        return Err(refuse(
+            "cycles",
+            "cycles that fit the source files: the largest's `total`, and two files for each other cycle, no more than `files.source`",
+        ));
+    }
+    let files = profile.files.source.saturating_add(profile.files.test);
+    let expected = "a list that counts no more files than `files` holds";
+    if profile.unread.not_admitted.total() > files {
+        return Err(refuse("unread.not_admitted", expected));
+    }
+    if profile.unread.capped.total() > files {
+        return Err(refuse("unread.capped", expected));
+    }
+    Ok(profile)
 }
 
 impl Profile {
@@ -156,7 +175,10 @@ impl Profile {
     /// [`ProfileError::UnknownVersion`], before any other field is read,
     /// when `format_version` is not [`PROFILE_VERSION`] in its plain
     /// spelling; [`ProfileError::Field`] for the first field that is
-    /// missing or does not hold what the page gives it.
+    /// missing or does not hold what the page gives it, a count that is
+    /// not written in its plain spelling among them, and then for cycles
+    /// that do not fit the source files and a list that counts more files
+    /// unread than the graph holds.
     pub fn read(result: &Value) -> Result<Self, ProfileError> {
         let fields = result.as_object().ok_or(ProfileError::NotAnObject)?;
         let version = fields.get("format_version");
@@ -173,7 +195,7 @@ impl Profile {
         let revision = revision(fields)?;
         let files = object(fields, "files", "files")?;
         let unread = object(fields, "unread", "unread")?;
-        Ok(Self {
+        coherent(Self {
             producer: producer.to_owned(),
             revision,
             files: Files {
@@ -184,14 +206,9 @@ impl Profile {
             unread: Unread {
                 not_admitted: listed(
                     object(unread, "not_admitted", "unread.not_admitted")?,
-                    "count",
                     "unread.not_admitted",
                 )?,
-                capped: listed(
-                    object(unread, "capped", "unread.capped")?,
-                    "count",
-                    "unread.capped",
-                )?,
+                capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
                 missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
             },
         })

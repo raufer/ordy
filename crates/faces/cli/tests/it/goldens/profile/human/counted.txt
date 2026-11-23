@@ -1,5 +1,5 @@
-5 files, 2 cycles at import, the largest of 3 files
-  4 source files, 1 test file
+7 files, 2 cycles at import, the largest of 3 files
+  6 source files, 1 test file
   the largest cycle:
     billing/invoice.py
     billing/ledger.py

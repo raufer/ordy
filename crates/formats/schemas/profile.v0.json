@@ -108,15 +108,42 @@
       "required": [
         "when",
         "count"
-      ]
+      ],
+      "if": {
+        "properties": {
+          "count": {
+            "const": 0
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "largest"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "largest"
+        ]
+      }
     },
     "Largest": {
-      "description": "The largest cycle: its size, and its files in the order of their paths.",
+      "description": "The largest cycle: how many of its files are named, how many it holds, and its first files in the order of their paths.",
       "type": "object",
       "properties": {
-        "size": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "total": {
           "type": "integer",
           "minimum": 2
+        },
+        "truncated": {
+          "type": "boolean"
         },
         "files": {
           "type": "array",
@@ -125,15 +152,13 @@
             "minLength": 1
           },
           "maxItems": 100
-        },
-        "truncated": {
-          "type": "boolean"
         }
       },
       "required": [
-        "size",
-        "files",
-        "truncated"
+        "count",
+        "total",
+        "truncated",
+        "files"
       ]
     },
     "Unread": {
@@ -158,12 +183,20 @@
       ]
     },
     "Listed": {
-      "description": "Files that were not read whole: how many, and their paths in order.",
+      "description": "Files that were not read whole: how many are named, how many there are, and the first of them in the order of their paths.",
       "type": "object",
       "properties": {
         "count": {
           "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "total": {
+          "type": "integer",
           "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
         },
         "files": {
           "type": "array",
@@ -172,15 +205,13 @@
             "minLength": 1
           },
           "maxItems": 100
-        },
-        "truncated": {
-          "type": "boolean"
         }
       },
       "required": [
         "count",
-        "files",
-        "truncated"
+        "total",
+        "truncated",
+        "files"
       ]
     }
   }

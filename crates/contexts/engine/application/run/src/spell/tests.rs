@@ -4,7 +4,7 @@
 use formats::{Code, Reason};
 
 use super::profile;
-use crate::engine::{Asked, InMemory};
+use crate::engine::{Asked, Engine, InMemory, Unanswered};
 use crate::profile::{Cycle, Files, Profile, Revision, Unread};
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
@@ -24,10 +24,10 @@ fn cycle(files: Vec<String>) -> Cycle {
 
 /// A profile is spelled with what wrote it, the revision that it read, its counts, how many cycles it holds, the files of the largest, and what was not read.
 ///
-/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 4 source files and 1 test file, a cycle of two files and a cycle of three, one file that the grammar does not admit and 2 missing imports; the profile of the current folder is asked for a program at `1.2.3`.
+/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file, a cycle of two files and a cycle of three, one file that the grammar does not admit and 2 missing imports; the profile of the current folder is asked for a program at `1.2.3`.
 ///
 /// Expected behavior:
-/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the point `at-import`, 2 cycles, the largest of size 3 with its three files in the order of their paths, the file not admitted, no file at a cap, and 2 imports.
+/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, the file not admitted, no file at a cap, and 2 imports.
 #[test]
 fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_read() {
     let cycles = vec![
@@ -41,7 +41,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
     let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new(), 2);
     let held = Profile::new(
         Revision::Working,
-        Files { source: 4, test: 1 },
+        Files { source: 6, test: 1 },
         cycles,
         unread,
     );
@@ -51,7 +51,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2}}"#
     );
 }
 
@@ -75,24 +75,27 @@ fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":0,"files":[],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":0}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0}}"#
     );
 }
 
 /// A list names its first 100 files and says that it is truncated only when it counts more.
 ///
-/// Scenario: an engine in memory holds a profile whose one cycle has 101 files, with 100 files that the grammar does not admit and 150 files past a cap; its profile is asked.
+/// Scenario: an engine in memory holds a profile of 400 source files whose one cycle has 101 files, with 100 files that the grammar does not admit and 150 files past a cap; its profile is asked.
 ///
 /// Expected behavior:
-/// - the largest cycle states the size 101, names 100 files, the first `c000.py` and the last `c099.py`, and is truncated;
-/// - the files not admitted are counted 100, all 100 are named, and the list is not truncated;
-/// - the files past a cap are counted 150, 100 are named, the last `k099.py`, and the list is truncated.
+/// - the largest cycle states the total 101, names 100 files, the first `c000.py` and the last `c099.py`, and is truncated;
+/// - the files not admitted are 100 in all, all 100 are named, and the list is not truncated;
+/// - the files past a cap are 150 in all, 100 are named, the last `k099.py`, and the list is truncated.
 #[test]
 fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() {
     let unread = Unread::new(numbered("n", 100), numbered("k", 150), 0);
     let held = Profile::new(
         Revision::Working,
-        Files::default(),
+        Files {
+            source: 400,
+            test: 0,
+        },
         vec![cycle(numbered("c", 101))],
         unread,
     );
@@ -101,20 +104,17 @@ fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() 
     let spelled = profile(&engine, &Asked::here(), AT).unwrap();
 
     let largest = spelled.cycles.largest.unwrap();
-    assert_eq!((largest.total(), largest.files().len()), (101, 100));
+    assert_eq!((largest.total(), largest.count()), (101, 100));
     assert_eq!(
         (largest.files().first(), largest.files().last()),
         (Some(&"c000.py".to_owned()), Some(&"c099.py".to_owned()))
     );
     assert!(largest.truncated());
     let not_admitted = spelled.unread.not_admitted;
-    assert_eq!(
-        (not_admitted.total(), not_admitted.files().len()),
-        (100, 100)
-    );
+    assert_eq!((not_admitted.total(), not_admitted.count()), (100, 100));
     assert!(!not_admitted.truncated());
     let capped = spelled.unread.capped;
-    assert_eq!((capped.total(), capped.files().len()), (150, 100));
+    assert_eq!((capped.total(), capped.count()), (150, 100));
     assert_eq!(capped.files().last(), Some(&"k099.py".to_owned()));
     assert!(capped.truncated());
 }
@@ -187,4 +187,30 @@ fn a_profile_of_a_fixed_revision_is_spelled_with_its_id_and_the_producer_with_th
         (earlier.producer.as_str(), later.producer.as_str()),
         ("ordy 0.9.0", "ordy 1.2.3")
     );
+}
+
+/// Answers every question as unanswered, for a folder that the caller never gave: the path that an engine knows a folder by.
+struct Elsewhere;
+
+impl Engine for Elsewhere {
+    fn profile(&self, _: &Asked) -> Result<Profile, Unanswered> {
+        Err(Unanswered::NoSuchFolder {
+            folder: "/srv/checkouts/known-by-another-path".to_owned(),
+        })
+    }
+}
+
+/// The folder of a refusal is the one that was asked of, and never one that the engine answers with.
+///
+/// Scenario: an engine that answers `nope` as unanswered for another path, the one that it knows the folder by, is asked the profile of `nope`.
+///
+/// Expected behavior:
+/// - the refusal's `folder` is `nope`, as it was asked;
+/// - the refusal's details hold nothing of the engine's own path.
+#[test]
+fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s() {
+    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT).unwrap_err();
+
+    assert_eq!(refusal.details()["folder"], "nope");
+    assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
 }

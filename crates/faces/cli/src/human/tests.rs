@@ -412,3 +412,37 @@ fn the_files_that_the_rendering_leaves_out_are_counted_from_the_list_s_size() {
         "{rendering}"
     );
 }
+
+/// What was not read is counted from each list's total, and the cycles from their count, whatever the line names.
+///
+/// Scenario: two results of `ordy profile` are rendered: a graph of 200 source files with 150 files that the grammar does not admit, of which the line names the first 100; and a graph of 10 source files with 5 cycles whose largest holds 2 files.
+///
+/// Expected behavior:
+/// - the first says `150 files that the grammar does not admit`, shows the first 10 and then `… and 140 more`;
+/// - the second says `5 cycles at import, the largest of 2 files`: more cycles than the largest holds files.
+#[test]
+fn what_was_not_read_is_counted_from_each_list_s_total_and_the_cycles_from_their_count() {
+    let unread_many = profiled(&profile(
+        (200, 0),
+        0,
+        &[],
+        unread(&numbered("n", 150), &[], 0),
+    ));
+    let cycles_many = profiled(&profile((10, 0), 5, &numbered("c", 2), unread(&[], &[], 0)));
+
+    let first = render(&unread_many);
+    let second = render(&cycles_many);
+
+    assert!(
+        first.contains("  not read: 150 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports\n"),
+        "{first}"
+    );
+    assert!(
+        first.contains("    n09.py\n    … and 140 more\n"),
+        "{first}"
+    );
+    assert!(
+        second.starts_with("10 files, 5 cycles at import, the largest of 2 files\n"),
+        "{second}"
+    );
+}

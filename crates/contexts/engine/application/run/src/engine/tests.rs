@@ -63,13 +63,14 @@ fn a_folder_that_the_engine_in_memory_was_given_no_answer_for_is_not_there() {
     );
 }
 
-/// A question that names no folder is asked of the current one, and one that names a folder of that folder, whole.
+/// A question that names no folder is asked of the current one, and one that names a folder of that folder, whole and as it was given.
 ///
-/// Scenario: the graph asked is made with no folder, and with a path of 300 characters.
+/// Scenario: the graph asked is made with no folder, with a path of 300 characters, and with a path that opens and ends with a space.
 ///
 /// Expected behavior:
 /// - the first is asked of `.`;
-/// - the second is asked of the path as it was given, all 300 characters of it.
+/// - the second is asked of the path as it was given, all 300 characters of it;
+/// - the third is asked of the path with both its spaces.
 #[test]
 fn a_question_that_names_no_folder_is_asked_of_the_current_one() {
     let long = "a".repeat(300);
@@ -77,4 +78,5 @@ fn a_question_that_names_no_folder_is_asked_of_the_current_one() {
     assert_eq!(Asked::here().folder(), ".");
     assert_eq!(Asked::here(), Asked::at("."));
     assert_eq!(Asked::at(long.clone()).folder(), long);
+    assert_eq!(Asked::at(" src ").folder(), " src ");
 }

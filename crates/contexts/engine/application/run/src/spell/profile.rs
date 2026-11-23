@@ -44,9 +44,11 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
 /// # Errors
 ///
 /// The refusal `unknown_folder`, when the engine finds no folder where
-/// `asked` names one; its `folder` is the path as it was given, carried as
-/// an output carries a caller's text. A refusal is handed in a box, since
-/// it is larger than an error is carried.
+/// `asked` names one; its `folder` is the path as `asked` gives it, never
+/// one that the engine answers with, carried as an output carries a
+/// caller's text: an engine may know the folder by another path, which
+/// the caller never gave. A refusal is handed in a box, since it is
+/// larger than an error is carried.
 pub fn profile(
     engine: &dyn Engine,
     asked: &Asked,
@@ -54,8 +56,8 @@ pub fn profile(
 ) -> Result<formats::Profile, Box<Refusal>> {
     match engine.profile(asked) {
         Ok(profile) => Ok(spelled(&profile, version)),
-        Err(Unanswered::NoSuchFolder { folder }) => {
-            Err(Box::new(Refusal::unknown_folder(&echo(&folder))))
+        Err(Unanswered::NoSuchFolder { .. }) => {
+            Err(Box::new(Refusal::unknown_folder(&echo(asked.folder()))))
         }
     }
 }

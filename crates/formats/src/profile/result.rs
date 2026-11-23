@@ -63,7 +63,7 @@ impl Revision {
 ///
 /// assert_eq!(
 ///     profile.value().to_string(),
-///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":1,"files":["legacy.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":4}}"#
+///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":4}}"#
 /// );
 /// assert_eq!(Profile::read(&profile.value()), Ok(profile));
 /// ```
@@ -118,14 +118,11 @@ impl Profile {
         cycles.insert("when".to_owned(), json!(WHEN));
         cycles.insert("count".to_owned(), json!(self.cycles.count));
         if let Some(largest) = &self.cycles.largest {
-            cycles.insert("largest".to_owned(), largest.value("size"));
+            cycles.insert("largest".to_owned(), largest.value());
         }
         let mut unread = Map::new();
-        unread.insert(
-            "not_admitted".to_owned(),
-            self.unread.not_admitted.value("count"),
-        );
-        unread.insert("capped".to_owned(), self.unread.capped.value("count"));
+        unread.insert("not_admitted".to_owned(), self.unread.not_admitted.value());
+        unread.insert("capped".to_owned(), self.unread.capped.value());
         unread.insert(
             "missing_imports".to_owned(),
             json!(self.unread.missing_imports),

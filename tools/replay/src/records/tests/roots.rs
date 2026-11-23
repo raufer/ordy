@@ -3,6 +3,7 @@
 
 use model::written::{Codebase, TOP, module_name, writable};
 
+use super::super::module::{KEYWORDS, writable as own};
 use super::super::{Roots, module};
 
 /// Returns the roots `folders`, as the command line would give them.
@@ -181,31 +182,64 @@ fn the_comparer_reads_a_path_as_the_reference_model_names_its_file() {
     );
 }
 
-/// The comparer takes for a part that an import statement can write what the reference model takes: each keyword of Python is none, and so is a part that is no identifier.
+/// The comparer's keywords are the reference model's, list for list, and Python's 35, written out.
 ///
-/// Scenario: the members are the 35 keywords of Python, written out; eight parts that are identifiers and no keyword, the soft keywords `match`, `case` and `type` among them; and four that are no identifier. Each is given to the model, and to the comparer as a dotted name of one part.
+/// Scenario: the comparer's list of keywords and the model's are each held to the 35 keywords of Python, written out here in the order of their letters, capitals first.
 ///
 /// Expected behavior:
-/// - there are 35 keywords;
-/// - the model and the comparer each take none of the keywords, each of the eight identifiers, and none of the four others.
+/// - the comparer's list is the 35 keywords, in that order;
+/// - the model's list is the same list.
 #[test]
-fn the_comparer_takes_for_a_part_of_a_name_what_the_reference_model_takes() {
+fn the_comparer_s_keywords_are_the_reference_model_s_and_python_s_35() {
     let keywords = [
         "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
         "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
         "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
         "try", "while", "with", "yield",
     ];
-    let identifiers = ["match", "case", "type", "_", "__init__", "Class", "a1", "é"];
-    let others = ["1a", "a-b", "a b", "a+"];
-    let top = Roots::top();
-    let both = |part: &str| (writable(part), module(part, &top).is_ok());
 
-    assert_eq!(keywords.len(), 35);
-    for part in keywords.iter().chain(&others) {
-        assert_eq!(both(part), (false, false), "{part}");
+    assert_eq!(KEYWORDS.as_slice(), keywords.as_slice());
+    assert_eq!(model::written::KEYWORDS.as_slice(), keywords.as_slice());
+}
+
+/// Returns each character that the comparer and the model take otherwise as the one character of a part, and each that they take otherwise after an `x`.
+fn taken_otherwise() -> (Vec<char>, Vec<char>) {
+    let (mut first, mut later) = (Vec::new(), Vec::new());
+    for character in '\0'..=char::MAX {
+        let mut one = [0_u8; 4];
+        let alone: &str = character.encode_utf8(&mut one);
+        if own(alone) != writable(alone) {
+            first.push(character);
+        }
+        let mut two = [b'x', 0, 0, 0, 0];
+        let length = 1 + character.encode_utf8(&mut two[1..]).len();
+        let after = std::str::from_utf8(&two[..length]).unwrap();
+        if own(after) != writable(after) {
+            later.push(character);
+        }
     }
-    for part in identifiers {
-        assert_eq!(both(part), (true, true), "{part}");
+    (first, later)
+}
+
+/// The comparer takes for a part that an import statement can write what the reference model takes, whatever character opens the part and whatever character follows.
+///
+/// Scenario: every character of Unicode is given to the comparer and to the model as a part of that one character, and as the second character of a part that opens with `x`; then nine parts are given to the comparer alone: `_`, `é`, `l·l` and `क्षेत्र`, which Python reads as identifiers; `a²`, `1a`, `a-b` and the empty part, which it does not; and the soft keyword `match`.
+///
+/// Expected behavior:
+/// - no character is taken otherwise by the two as the first of a part, and none as a later one;
+/// - the comparer takes `_`, `é`, `l·l`, `क्षेत्र` and `match`, and takes neither `a²`, `1a`, `a-b` nor the empty part.
+#[test]
+fn the_comparer_takes_for_a_part_of_a_name_what_the_reference_model_takes() {
+    let taken = ["_", "é", "l·l", "क्षेत्र", "match"];
+    let refused = ["a²", "1a", "a-b", ""];
+
+    let (first, later) = taken_otherwise();
+
+    assert_eq!((first, later), (Vec::new(), Vec::new()));
+    for part in taken {
+        assert!(own(part), "{part}");
+    }
+    for part in refused {
+        assert!(!own(part), "{part}");
     }
 }

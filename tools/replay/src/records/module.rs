@@ -2,7 +2,7 @@
 //! The one reading of a name of a fingerprint as the module that it names, under a codebase's roots, as 4.4 to 4.6 of `docs/spec/record.md` state it.
 
 /// The keywords of Python, which no import statement can write as a part of a dotted name.
-const KEYWORDS: [&str; 35] = [
+pub(super) const KEYWORDS: [&str; 35] = [
     "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
     "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import",
     "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
@@ -83,13 +83,13 @@ pub fn is_file(name: &str) -> bool {
     stem(name).1
 }
 
-/// Returns whether an import statement can write `part`: an identifier of Python, a letter or `_` and then letters, digits and `_`, that is no keyword (1.9 of `docs/spec/graph.md`).
-fn writable(part: &str) -> bool {
+/// Returns whether an import statement can write `part`: an identifier of Python that is no keyword (1.9 of `docs/spec/graph.md`). Its first character is `_` or one of Unicode's `XID_Start`, and each other is one of `XID_Continue`; the part is read as it is written, and not in the normal form that Python brings an identifier to.
+pub(super) fn writable(part: &str) -> bool {
     let mut characters = part.chars();
     characters
         .next()
-        .is_some_and(|first| first == '_' || first.is_alphabetic())
-        && characters.all(|character| character == '_' || character.is_alphanumeric())
+        .is_some_and(|first| first == '_' || unicode_ident::is_xid_start(first))
+        && characters.all(unicode_ident::is_xid_continue)
         && !KEYWORDS.contains(&part)
 }
 

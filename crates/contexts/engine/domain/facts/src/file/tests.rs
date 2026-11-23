@@ -6,10 +6,13 @@
 
 use std::num::NonZeroU32;
 
-use super::{Body, Clause, ContentId, Extractor, Guard, Import, Imported, Origin, Place, Within};
+use super::{
+    Body, Clause, ContentId, Enclosure, Extractor, Facts, Guard, Header, Import, Imported, Origin,
+    ParseStatus, Place, Within,
+};
 
-/// Returns an import of `imported`, at the top of its module, in `within`.
-fn import(imported: Imported, within: Vec<Within>) -> Import {
+/// Returns an import of `imported`, at the first place of its module, whose innermost enclosure is `within`.
+fn import(imported: Imported, within: Option<u32>) -> Import {
     Import {
         imported,
         place: Place {
@@ -112,7 +115,7 @@ fn an_import_binds_its_alias_else_its_module_s_first_part_else_its_name() {
         },
         Imported::Star { origin: absolute() },
     ]
-    .map(|imported| import(imported, Vec::new()));
+    .map(|imported| import(imported, None));
 
     let bound = imports.each_ref().map(Import::binds);
 
@@ -130,15 +133,8 @@ fn an_import_binds_its_alias_else_its_module_s_first_part_else_its_name() {
     );
 }
 
-/// An import's bodies and guards are each in the order that they stand, every guard and every clause given as written.
-///
-/// Scenario: an import stands, from the outside in, in the `try` clause of a statement with no `finally`, a class body, a branch under `TYPE_CHECKING`, an `if`, a method's body, a `with`, a `for`, a function's body, a `while`, a `match`, the `except` of a statement with a `finally`, the `else` of one without, and a `finally`.
-///
-/// Expected behavior:
-/// - its bodies are the class, the method and the function, in that order;
-/// - its guards are the ten blocks, in that order, each clause with its statement's `finally` as given.
-#[test]
-fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
+/// Returns the bodies of a class, of a method and of a function.
+fn bodies() -> (Body, Body, Body) {
     let class = Body::Class {
         name: owned("Plugin"),
     };
@@ -148,7 +144,15 @@ fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
     let function = Body::Function {
         name: owned("inner"),
     };
-    let guards = [
+    (class, method, function)
+}
+
+/// Returns ten guards: the `try` clause of a statement with no `finally`, a
+/// branch under `TYPE_CHECKING`, an `if`, a `with`, a `for`, a `while`, a
+/// `match`, the `except` of a statement with a `finally`, the `else` of one
+/// without, and a `finally`.
+const fn guards() -> [Guard; 10] {
+    [
         Guard::Try(Clause::Try { finally: false }),
         Guard::TypeChecking,
         Guard::If,
@@ -159,7 +163,13 @@ fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
         Guard::Try(Clause::Except { finally: true }),
         Guard::Try(Clause::Else { finally: false }),
         Guard::Try(Clause::Finally),
-    ];
+    ]
+}
+
+/// Returns facts whose thirteen enclosures stand each inside the one
+/// before: the first guard, the class, two guards, the method, two guards,
+/// the function, and the last five guards.
+fn thirteen_deep(class: &Body, method: &Body, function: &Body, guards: [Guard; 10]) -> Facts {
     let [
         first,
         checking,
@@ -172,33 +182,81 @@ fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
         otherwise,
         finally,
     ] = guards.map(Within::Guard);
-    let import = import(
-        Imported::Module {
-            module: owned("json"),
-            alias: None,
+    let stands = vec![
+        first,
+        Within::Body(class.clone()),
+        checking,
+        plain,
+        Within::Body(method.clone()),
+        with,
+        each,
+        Within::Body(function.clone()),
+        during,
+        matched,
+        except,
+        otherwise,
+        finally,
+    ];
+    let enclosures: Vec<Enclosure> = (0_u32..)
+        .zip(stands)
+        .map(|(at, within)| Enclosure {
+            within,
+            inside: at.checked_sub(1),
+        })
+        .collect();
+    Facts {
+        header: Header {
+            extractor: Extractor::new(1),
+            content: ContentId::of(b""),
+            parse: ParseStatus::Valid,
+            caps: Vec::new(),
         },
-        vec![
-            first,
-            Within::Body(class.clone()),
-            checking,
-            plain,
-            Within::Body(method.clone()),
-            with,
-            each,
-            Within::Body(function.clone()),
-            during,
-            matched,
-            except,
-            otherwise,
-            finally,
-        ],
-    );
+        enclosures,
+        definitions: Vec::new(),
+        imports: Vec::new(),
+        lazy_modules: Vec::new(),
+        all: Vec::new(),
+    }
+}
 
-    let bodies: Vec<&Body> = import.bodies().collect();
-    let given: Vec<Guard> = import.guards().collect();
+/// An import's bodies and guards are each in the order that they stand, every guard and every clause given as written.
+///
+/// Scenario: an import stands, from the outside in, in the `try` clause of a statement with no `finally`, a class body, a branch under `TYPE_CHECKING`, an `if`, a method's body, a `with`, a `for`, a function's body, a `while`, a `match`, the `except` of a statement with a `finally`, the `else` of one without, and a `finally`: the facts hold the thirteen as enclosures, each inside the one before, and the import names the last. What it stands in is asked of the facts, and then of an import at the top level.
+///
+/// Expected behavior:
+/// - its bodies are the class, the method and the function, in that order;
+/// - its guards are the ten blocks, in that order, each clause with its statement's `finally` as given;
+/// - an import at the top level stands in nothing.
+#[test]
+fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
+    let (class, method, function) = bodies();
+    let guards = guards();
+    let facts = thirteen_deep(&class, &method, &function, guards);
+    let module = Imported::Module {
+        module: owned("json"),
+        alias: None,
+    };
+    let import = import(module, Some(12));
 
-    assert_eq!(bodies, [&class, &method, &function]);
+    let within = facts.within(import.within);
+    let stood: Vec<&Body> = within
+        .iter()
+        .filter_map(|within| match within {
+            Within::Body(body) => Some(body),
+            Within::Guard(_) => None,
+        })
+        .collect();
+    let given: Vec<Guard> = within
+        .iter()
+        .filter_map(|within| match within {
+            Within::Guard(guard) => Some(*guard),
+            Within::Body(_) => None,
+        })
+        .collect();
+
+    assert_eq!(stood, [&class, &method, &function]);
     assert_eq!(given, guards);
+    assert_eq!(facts.within(None), Vec::<&Within>::new());
 }
 
 /// An extractor gives the version that it was made with.

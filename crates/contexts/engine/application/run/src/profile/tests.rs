@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A profile in the engine's own words: the order that a cycle, the cycles of a profile and each list of what was not read hold.
 
-use super::{Cycle, Files, Profile, Revision, Unread};
+use ports::Revision;
+
+use super::{Cycle, Files, Profile, Unread};
 
 /// Returns the paths of `names` as owned texts, in the order given.
 fn paths(names: &[&str]) -> Vec<String> {
@@ -62,12 +64,7 @@ fn a_profile_holds_its_cycles_the_largest_first_and_then_by_their_files_paths() 
         cycle(&["z.py", "y.py", "x.py"]),
     ];
 
-    let profile = Profile::new(
-        Revision::Working,
-        Files::default(),
-        cycles,
-        Unread::default(),
-    );
+    let profile = Profile::working(Files::default(), cycles, Unread::default());
 
     assert_eq!(
         profile.cycles(),
@@ -97,12 +94,7 @@ fn what_was_not_read_holds_each_list_by_path_and_each_path_once() {
         7,
     );
 
-    let profile = Profile::new(
-        Revision::Fixed("r1".to_owned()),
-        Files { source: 5, test: 2 },
-        Vec::new(),
-        unread,
-    );
+    let profile = Profile::fixed("r1", Files { source: 5, test: 2 }, Vec::new(), unread);
 
     assert_eq!(profile.unread().not_admitted(), ["a.py", "b.py"]);
     assert_eq!(profile.unread().capped(), ["deep.py", "nest.py"]);

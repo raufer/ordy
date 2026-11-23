@@ -1,0 +1,479 @@
+Facts {
+    header: Header {
+        extractor: Extractor(
+            1,
+        ),
+        content: ContentId(3cacf92f9c71de4be5e8f844eb26c159002b2d52b0f94637d7291a9d8d0fdabc),
+        parse: Valid,
+        caps: [],
+    },
+    enclosures: [
+        Enclosure {
+            within: Body(
+                Function {
+                    name: "__getattr__",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: Some(
+                0,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Try {
+                        finally: true,
+                    },
+                ),
+            ),
+            inside: Some(
+                1,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Else {
+                        finally: true,
+                    },
+                ),
+            ),
+            inside: Some(
+                1,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Finally,
+                ),
+            ),
+            inside: Some(
+                1,
+            ),
+        },
+        Enclosure {
+            within: Body(
+                Class {
+                    name: "_Lazy",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Method {
+                    name: "load",
+                },
+            ),
+            inside: Some(
+                5,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                With,
+            ),
+            inside: Some(
+                6,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+    ],
+    definitions: [
+        Definition {
+            defined: Assignment,
+            name: "__all__",
+            place: Place {
+                line: 11,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "__all__",
+            place: Place {
+                line: 12,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "clean",
+            place: Place {
+                line: 15,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "first",
+            place: Place {
+                line: 16,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "rest",
+            place: Place {
+                line: 16,
+                column: 9,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Function,
+            name: "__getattr__",
+            place: Place {
+                line: 19,
+                column: 5,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Class,
+            name: "_Lazy",
+            place: Place {
+                line: 35,
+                column: 7,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Function,
+            name: "__init__",
+            place: Place {
+                line: 36,
+                column: 9,
+            },
+            within: Some(
+                5,
+            ),
+        },
+        Definition {
+            defined: Function,
+            name: "load",
+            place: Place {
+                line: 39,
+                column: 15,
+            },
+            within: Some(
+                5,
+            ),
+        },
+    ],
+    imports: [
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: None,
+                },
+                name: "errors",
+                alias: None,
+            },
+            place: Place {
+                line: 4,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 12,
+                    column: 12,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: None,
+                },
+                name: "models",
+                alias: None,
+            },
+            place: Place {
+                line: 4,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 16,
+                    column: 16,
+                },
+            ),
+        },
+        Import {
+            imported: Star {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "errors",
+                    ),
+                },
+            },
+            place: Place {
+                line: 5,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "models",
+                    ),
+                },
+                name: "Model",
+                alias: None,
+            },
+            place: Place {
+                line: 6,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "models",
+                    ),
+                },
+                name: "Field",
+                alias: Some(
+                    "Column",
+                ),
+            },
+            place: Place {
+                line: 6,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 2,
+                    module: None,
+                },
+                name: "shared",
+                alias: None,
+            },
+            place: Place {
+                line: 7,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 2,
+                    module: Some(
+                        "shared.text",
+                    ),
+                },
+                name: "clean",
+                alias: Some(
+                    "_clean",
+                ),
+            },
+            place: Place {
+                line: 8,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 15,
+                    column: 9,
+                },
+            ),
+        },
+        Import {
+            imported: Module {
+                module: "package.plugins",
+                alias: None,
+            },
+            place: Place {
+                line: 9,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "package.hooks",
+                alias: Some(
+                    "hooks",
+                ),
+            },
+            place: Place {
+                line: 9,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: None,
+                },
+                name: "legacy",
+                alias: None,
+            },
+            place: Place {
+                line: 22,
+                column: 13,
+            },
+            within: Some(
+                2,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "legacy",
+                    ),
+                },
+                name: "shim",
+                alias: None,
+            },
+            place: Place {
+                line: 26,
+                column: 13,
+            },
+            within: Some(
+                3,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "warnings",
+                alias: None,
+            },
+            place: Place {
+                line: 28,
+                column: 13,
+            },
+            within: Some(
+                4,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "asyncio",
+                alias: None,
+            },
+            place: Place {
+                line: 41,
+                column: 13,
+            },
+            within: Some(
+                7,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "package.__main__",
+                alias: None,
+            },
+            place: Place {
+                line: 47,
+                column: 5,
+            },
+            within: Some(
+                8,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+    ],
+    lazy_modules: [],
+    all: [
+        Names {
+            place: Place {
+                line: 11,
+                column: 1,
+            },
+            guards: [],
+            change: Sets,
+            names: [
+                "Model",
+                "Column",
+            ],
+            extent: Whole,
+        },
+        Names {
+            place: Place {
+                line: 12,
+                column: 1,
+            },
+            guards: [],
+            change: Extends,
+            names: [],
+            extent: Partial,
+        },
+        Names {
+            place: Place {
+                line: 13,
+                column: 1,
+            },
+            guards: [],
+            change: Extends,
+            names: [
+                "shared",
+                "clean",
+            ],
+            extent: Whole,
+        },
+    ],
+}

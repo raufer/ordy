@@ -15,6 +15,18 @@ pub enum Within {
     Guard(Guard),
 }
 
+/// Holds one body or one guard of a file where it stands: with the
+/// enclosure that it stands in itself.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Enclosure {
+    /// The body or the guard.
+    pub within: Within,
+    /// The enclosure that it stands in, by its index among the facts'
+    /// enclosures, which is less than its own; none at the top level of the
+    /// module.
+    pub inside: Option<u32>,
+}
+
 /// Names the body of a definition that a statement stands in, with the
 /// definition's name as written.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,9 +55,13 @@ pub enum Body {
 /// a condition, or that a `try` statement or a `with` statement holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Guard {
-    /// A branch of an `if` or an `elif` whose test is written as the name
-    /// `TYPE_CHECKING`, or as an attribute of that name such as
-    /// `typing.TYPE_CHECKING`. The `else` of such an `if` is a [`Guard::If`].
+    /// A branch of an `if` or an `elif` whose test is, whole, the name
+    /// `TYPE_CHECKING`, where a statement written earlier in the file
+    /// imports it from `typing` or `typing_extensions` under that name; or
+    /// that attribute of one of those two modules, where a statement
+    /// written earlier imports the module under its own name. The `else` of
+    /// such an `if` is a [`Guard::If`], and so is a branch under any other
+    /// test, `not TYPE_CHECKING` and an alias of either among them.
     TypeChecking,
     /// A clause of a `try` statement, `try` with `except*` among them.
     Try(Clause),

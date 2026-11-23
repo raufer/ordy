@@ -6,7 +6,7 @@ The first clause of a selection is a selector, and its first layer is that claus
 
 ## Layer 1: the graph and the selector
 
-The change touches `tests/api/conftest.py`, `shop/prices.yaml`, `uv.lock` and `shop/rates.py`, and adds a test, `tests/api/test_orders.py`. Every test below `tests/api/` reaches its conftest by an edge of its own. `tests/test_rates.py` loads `shop/rates.py` by a name computed when it runs, so that edge is possible.
+The change touches `tests/api/conftest.py`, `shop/prices.yaml`, `uv.lock` and `shop/rates.py`, and adds a test, `tests/api/test_orders.py`. Each graph says `kinds = "read"`: its test files are those that its paths give, each standing under the folder `tests`, the conftest among them (1.21 of [`graph.md`](../graph.md)). Every test below `tests/api/` reaches its conftest by an edge of its own. `tests/test_rates.py` loads `shop/rates.py` by a name computed when it runs, so that edge is possible.
 
 - On the base, the clause selects `tests/api/test_api.py`, which reaches the conftest, `tests/test_rates.py`, which may reach `shop/rates.py`, and the conftest itself, a test file that the change touches.
 - On the head, it selects the new `tests/api/test_orders.py` too.
@@ -15,7 +15,6 @@ The change touches `tests/api/conftest.py`, `shop/prices.yaml`, `uv.lock` and `s
 Sketches:
 
 - **Sketch, [`selector.md`](../selector.md) 5:** `changed:` as an atom, and which of the test files of a set hold tests that a run collects, which the conftest does not; here what the change touches is written out as paths.
-- **Sketch, [`graph.md`](../graph.md) 5:** how a file's kind is read from its path; here each test file is written out.
 - **Sketch, [`graph.md`](../graph.md) 5:** a conftest's scope, which the graph below writes as an edge from each test under its folder.
 - **Sketch, [`graph.md`](../graph.md) 5:** a test selected because its recording says that it opened `shop/prices.yaml`, and a policy that widens the selection for `uv.lock`.
 
@@ -27,6 +26,7 @@ files = [
   "uv.lock",
 ]
 tests = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/test_cart.py", "tests/test_ledger.py", "tests/test_rates.py"]
+kinds = "read"
 certain = [
   ["shop/cart.py", "shop/prices.py"],
   ["tests/api/test_api.py", "tests/api/conftest.py"],
@@ -44,6 +44,7 @@ files = [
   "uv.lock",
 ]
 tests = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/api/test_orders.py", "tests/test_cart.py", "tests/test_ledger.py", "tests/test_rates.py"]
+kinds = "read"
 certain = [
   ["shop/cart.py", "shop/prices.py"],
   ["tests/api/test_api.py", "tests/api/conftest.py"],

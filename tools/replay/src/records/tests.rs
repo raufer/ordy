@@ -1,12 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A made-up file of records, read; and a line that is no record, and a second record of a commit, refused at their lines.
+//! A made-up file of records, read; and a line that is no record, and a second record of a commit, refused at their lines; `roots` holds the names read under a codebase's roots.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use formats::Verdict;
 
-use super::{module, read};
+use super::Roots;
 use crate::{Answer, Answers, Commit, Judged, Proof, Unread};
+
+mod roots;
+
+/// Reads `text` as the reader does for a codebase whose one root is its top.
+fn read(text: &str) -> Result<Answers, Unread> {
+    super::read(text, &Roots::top())
+}
+
+/// Returns the module that `name` names in a codebase whose one root is its top.
+fn module(name: &str) -> String {
+    super::module(name, &Roots::top()).unwrap()
+}
 
 /// A made-up file of two records and a line that holds nothing: `c1` keeps a rule, and `c2` breaks it by two findings and does not judge a second rule.
 const RECORDS: &str = concat!(
@@ -343,31 +355,38 @@ fn a_finding_s_chain_is_read_as_the_proof_that_it_is() {
 
 /// A record that holds a name which is not read as one module is refused at its line, in a fingerprint and in a hop.
 ///
-/// Scenario: the members are thirteen records, each of one finding with one hop and one name at fault, and a fourteenth of three findings, of which the second alone, as given and by the order of the names, names `shop/m/../a.py` first. In the finding's first name: a part `..`, `shop/domain/../web/views.py`; a part `.`; an empty part, `shop//a.py`; a path from the root, `/shop/a.py`; a folder whose name holds a dot, `shop/v1.2/a.py`; a unit whose last part holds a dot, `shop/do.main`; a file whose name holds a dot beside its ending, `shop/a.b.py`; such a file at the top, `shop.a.py`; a file with no name, `shop/.py`; and a dotted name with an empty part, `shop..a`. Then `shop/../a.py` as the finding's second name, as its hop's `file`, and as its hop's `imports`.
+/// Scenario: the members are eighteen records, each of one finding with one hop and one name at fault, and a nineteenth of three findings, of which the second alone, as given and by the order of the names, names `shop/m/../a.py` first. In the finding's first name: a part `..`, `shop/domain/../web/views.py`; a part `.`; an empty part, `shop//a.py`; a path from the root, `/shop/a.py`; a folder whose name holds a dot, `shop/v1.2/a.py`; a unit whose last part holds a dot, `shop/do.main`; a file whose name holds a dot beside its ending, `shop/a.b.py`; such a file at the top, `shop.a.py`; a file with no name, `shop/.py`; a dotted name with an empty part, `shop..a`; a folder whose name is no identifier, `shop/my-pkg/a.py` and `shop/1st/a.py`; a folder and a dotted name's part that are a keyword, `shop/class/a.py` and `shop.class`; and an `__init__.py` at the top, which stands in its one root. Then `shop/../a.py` as the finding's second name, as its hop's `file`, and as its hop's `imports`.
 ///
 /// Expected behavior:
-/// - each of the thirteen is refused at line 1, naming the name and why: a part `.` or `..`, an empty part, a part that holds a `.`, or a dotted name with an empty part;
+/// - each of the eighteen is refused at line 1, naming the name and why: a part `.` or `..`, an empty part, a part that no import statement can write, a dotted name with an empty part, or an `__init__.py` that stands in a root itself;
 /// - the record of three findings is refused at line 1 for its second finding's name.
 #[test]
 fn a_record_with_a_name_that_is_not_read_as_one_module_is_refused_at_its_line() {
     let empty = "a path with an empty part names no file of the codebase from its top";
     let relative = "a path with a part `.` or `..` is not read from the codebase's top";
-    let dotted =
-        "a part of a path that holds a `.` beside the path's ending is no part of a module's name";
+    let unwritable = "a part that no import statement can write, being no identifier of Python or being one of its keywords, is no part of a module's name";
     let good = ["shop/a.py", "shop/b.py", "shop/a.py", "shop/b.py"];
-    let first: [(&str, &str); 10] = [
+    let first: [(&str, &str); 15] = [
         ("shop/domain/../web/views.py", relative),
         ("shop/./a.py", relative),
         ("shop//a.py", empty),
         ("/shop/a.py", empty),
-        ("shop/v1.2/a.py", dotted),
-        ("shop/do.main", dotted),
-        ("shop/a.b.py", dotted),
-        ("shop.a.py", dotted),
+        ("shop/v1.2/a.py", unwritable),
+        ("shop/do.main", unwritable),
+        ("shop/a.b.py", unwritable),
+        ("shop.a.py", unwritable),
         ("shop/.py", empty),
         (
             "shop..a",
             "a dotted name with an empty part names no module",
+        ),
+        ("shop/my-pkg/a.py", unwritable),
+        ("shop/1st/a.py", unwritable),
+        ("shop/class/a.py", unwritable),
+        ("shop.class", unwritable),
+        (
+            "__init__.py",
+            "an `__init__.py` that stands in a root itself has no name under that root",
         ),
     ];
     let mut faults: Vec<([&str; 4], &str, &str)> = first
@@ -380,7 +399,7 @@ fn a_record_with_a_name_that_is_not_read_as_one_module_is_refused_at_its_line() 
         faults.push((names, "shop/../a.py", relative));
     }
 
-    assert_eq!(faults.len(), 13);
+    assert_eq!(faults.len(), 18);
     for ([member, reached, file, imports], name, why) in faults {
         let record = chained(&[([member, reached], &[[file, imports]])]);
         let refused = format!("The record names `{name}`, which is not read as a module: {why}.");

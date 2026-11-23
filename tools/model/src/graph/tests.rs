@@ -8,6 +8,7 @@ use super::{
 
 use Certainty::{Certain, Possible};
 
+mod components;
 mod kinds;
 
 /// Returns the graph of `files`, the edges `edges` and `units`, which the

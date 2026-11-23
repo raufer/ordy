@@ -3,8 +3,10 @@
 
 use formats::{Cycles, Listed, PROGRAM, Refusal, echo};
 
+use ports::Revision;
+
 use crate::engine::{Asked, Engine, Unanswered};
-use crate::profile::{Profile, Revision};
+use crate::profile::Profile;
 
 /// Returns `count` as the published language carries a count.
 fn counted(count: usize) -> u64 {

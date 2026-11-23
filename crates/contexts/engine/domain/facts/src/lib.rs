@@ -6,7 +6,7 @@
 //! [`ParseStatus`] and each [`Cap`] that the extractor stopped at; each
 //! [`Definition`]; each [`Import`], with what it names ([`Imported`]), the
 //! [`Place`] of its statement, the bodies and the guards that the statement
-//! stands in ([`Within`]), whether it is lazy, and where its bound name is
+//! stands in ([`Within`], each held once as an [`Enclosure`]), whether it is lazy, and where its bound name is
 //! first used while its module loads; and each statement that sets,
 //! extends, removes from or deletes the module's `__lazy_modules__` or its
 //! `__all__` ([`Names`]).
@@ -39,11 +39,12 @@
 //!         parse: ParseStatus::Valid,
 //!         caps: Vec::new(),
 //!     },
+//!     enclosures: Vec::new(),
 //!     definitions: Vec::new(),
 //!     imports: vec![Import {
 //!         imported: Imported::Module { module: "json".to_owned(), alias: None },
 //!         place: Place { line: NonZeroU32::MIN, column: NonZeroU32::MIN },
-//!         within: Vec::new(),
+//!         within: None,
 //!         lazy: false,
 //!         used_while_loading: None,
 //!     }],
@@ -53,7 +54,7 @@
 //!
 //! let encoded = facts.encode()?;
 //!
-//! assert_eq!(encoded.get(..2), Some(&[1, 0][..]));
+//! assert_eq!(encoded.get(..2), Some(&[2, 0][..]));
 //! assert_eq!(Facts::decode(&encoded)?, facts);
 //! assert_eq!(facts.imports[0].binds(), Some("json"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
@@ -64,6 +65,6 @@ mod file;
 
 pub use codec::{DecodeError, EncodeError, VERSION, Version, seal};
 pub use file::{
-    Body, Cap, Change, Clause, ContentId, Defined, Definition, Extent, Extractor, Facts, Guard,
-    Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
+    Body, Cap, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts,
+    Guard, Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
 };

@@ -15,5 +15,5 @@ A tool, outside the rows: it depends on `formats`, and in its tests on `model`; 
 
 ```sh
 cargo nextest run -p replay  # the readers, the comparer held like a guard, and the command end to end
-cargo run -p replay -- verdicts verdicts.jsonl records.jsonl --explained explained.jsonl  # compares two files, each difference covered by the explanations
+cargo run -p replay -- verdicts verdicts.jsonl records.jsonl --explained explained.jsonl --root .  # compares two files, each extra covered by an explanation
 ```

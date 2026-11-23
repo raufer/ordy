@@ -20,7 +20,7 @@ const HOSTS: &str = "crates/hosts/";
 /// The texts that these tests read, each by its path from the repository's
 /// top: the root's manifest, the manifest of each member, and the Python
 /// package's two files that state the program's version.
-const HELD: [(&str, &str); 12] = [
+const HELD: [(&str, &str); 13] = [
     ("Cargo.toml", include_str!("../../../../../../Cargo.toml")),
     (
         "crates/contexts/engine/domain/facts/Cargo.toml",
@@ -47,6 +47,10 @@ const HELD: [(&str, &str); 12] = [
     (
         "crates/hosts/pymodule/Cargo.toml",
         include_str!("../../../../../../crates/hosts/pymodule/Cargo.toml"),
+    ),
+    (
+        "crates/mechanisms/fold/Cargo.toml",
+        include_str!("../../../../../../crates/mechanisms/fold/Cargo.toml"),
     ),
     (
         "python/pyproject.toml",

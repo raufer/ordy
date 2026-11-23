@@ -468,6 +468,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "importa-fold"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+]
+
+[[package]]
 name = "importa-formats"
 version = "0.0.1"
 dependencies = [

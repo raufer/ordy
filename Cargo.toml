@@ -14,6 +14,7 @@ members = [
     "crates/contexts/engine/infrastructure/parse-ruff",
     "crates/contexts/engine/domain/facts",
     "crates/formats",
+    "crates/mechanisms/fold",
     "tools/xtask",
     "tools/model",
     "tools/replay",

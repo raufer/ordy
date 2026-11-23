@@ -112,7 +112,7 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 
 - Anything of this page, from one release to the next: the format is in preview.
 - Any measure of structure beyond these counts: the share of the files that are in a cycle, how much of the graph a change to one file reaches, how deep the graph is, and every other measure that a profile may come to hold.
-- Which files under the folder are files of the graph, and how a file's kind is read from its path (section 5 of [`graph.md`](graph.md)).
+- Which files under the folder are files of the graph (section 5 of [`graph.md`](graph.md)); and what a project says of its own tests: a file's kind is read from its path alone, as 1.21 and 1.22 of [`graph.md`](graph.md) state, and from no setting of the project's (section 5 there).
 - The files of a cycle other than the largest.
 - A way to read the files of a list past its first 100: no command of this version pages a list, and no next action offers one.
 - A cycle that holds a test file, and cycles followed up to another point or of other mechanisms.

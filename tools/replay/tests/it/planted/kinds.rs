@@ -61,10 +61,10 @@ fn a_graph_whose_kinds_are_read_states_the_test_files_that_its_paths_give_in_a_c
 
 /// A graph that says that its kinds are read and states other test files than its paths give, or says another word, is refused at its line.
 ///
-/// Scenario: the members are four changes of the case, one at a time: the helper under `tests` left out of its test files; `test/util.py`, a source file, put among them; its `tests` left out whole; and its `kinds` given as `guessed`.
+/// Scenario: the members are five changes of the case, one at a time: the helper under `tests` left out of its test files; `test/util.py`, a source file, put among them; the helper swapped for `app/tests.py`, a source file, so that as many are stated as the paths give; its `tests` left out whole; and its `kinds` given as `guessed`.
 ///
 /// Expected behavior:
-/// - each of the first three fails at the line of `kinds`, 7, or 6 where `tests` is left out, naming the four test files that the paths give and the files that the graph states;
+/// - each of the first four fails at the line of `kinds`, 7, or 6 where `tests` is left out, naming the four test files that the paths give and the files that the graph states, the swap among them though it states four;
 /// - `guessed` fails at line 7 as no word that the key takes.
 #[test]
 fn a_graph_that_states_other_test_files_than_its_paths_give_is_refused_at_its_line() {
@@ -90,6 +90,14 @@ fn a_graph_that_states_other_test_files_than_its_paths_give_is_refused_at_its_li
             differs(
                 7,
                 "{\"app/core_test.py\", \"conftest.py\", \"test/util.py\", \"tests/helpers.py\", \"tests/unit/test_core.py\"}",
+            ),
+        ),
+        (
+            "\"conftest.py\", \"tests/helpers.py\", \"tests/unit/test_core.py\"]\nkinds",
+            "\"conftest.py\", \"app/tests.py\", \"tests/unit/test_core.py\"]\nkinds",
+            differs(
+                7,
+                "{\"app/core_test.py\", \"app/tests.py\", \"conftest.py\", \"tests/unit/test_core.py\"}",
             ),
         ),
         (tests, "", differs(6, "{}")),

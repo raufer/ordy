@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use formats::{OUTPUT_SCHEMA, Outcome};
 use ordy_cli::{Form, Stream, Tree, answer, profile};
-use run::{Cycle, Files, InMemory, Profile, Unread};
+use run::{Cycle, Files, InMemory, Profile, Revision, Unread};
 use serde_json::Value;
 
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
@@ -28,7 +28,7 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, with 4 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit and 2 missing imports; and `src`, with 2 source files, 1 test file and nothing else.
+/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, read as its files stand, with 4 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit and 2 missing imports; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else.
 fn planted() -> Tree {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["w.py", "x.py"])),
@@ -42,8 +42,18 @@ fn planted() -> Tree {
     .flatten()
     .collect();
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
-    let here = Profile::new(Files { source: 4, test: 1 }, cycles, unread);
-    let src = Profile::new(Files { source: 2, test: 1 }, Vec::new(), Unread::default());
+    let here = Profile::new(
+        Revision::Working,
+        Files { source: 4, test: 1 },
+        cycles,
+        unread,
+    );
+    let src = Profile::new(
+        Revision::Fixed("3f3e5f9".to_owned()),
+        Files { source: 2, test: 1 },
+        Vec::new(),
+        Unread::default(),
+    );
     let engine = InMemory::new()
         .with_profile(".", here)
         .with_profile("src", src);

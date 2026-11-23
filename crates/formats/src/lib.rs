@@ -12,9 +12,10 @@
 //! [`Record`] says which rules it judged, each with its [`Verdict`], and
 //! each [`Finding`]; it carries its own [`RECORD_VERSION`], and its schema
 //! is [`RECORD_SCHEMA`]. `docs/spec/record.md` states the record.
-//! `profile` returns a [`Profile`]: how many files of each kind a graph
-//! holds, its cycles at import and what was not read, each list of files
-//! as a [`Listed`]; it carries its own [`PROFILE_VERSION`], its schema is
+//! `profile` returns a [`Profile`]: what wrote it, the [`Revision`] of the
+//! files that it read, how many files of each kind a graph holds, its
+//! cycles at import and what was not read, each list of files as a
+//! [`Listed`]; it carries its own [`PROFILE_VERSION`], its schema is
 //! [`PROFILE_SCHEMA`], and `docs/spec/profile.md` states it.
 //! `docs/spec/output.md` states what a reader may rely on, and [`breaks`]
 //! names each change to a schema that an older reader could not read.
@@ -50,8 +51,8 @@ pub use output::{
     generated, output_schema, owed, plain, published, registry, registry_schema,
 };
 pub use profile::{
-    Cycles, Files, LISTED, Listed, PROFILE_SCHEMA, PROFILE_VERSION, Profile, ProfileError, Unread,
-    WHEN, profile_schema,
+    Cycles, Files, LISTED, Listed, PROFILE_SCHEMA, PROFILE_VERSION, Profile, ProfileError,
+    Revision, Unread, WHEN, profile_schema,
 };
 pub use record::{
     Edge, Finding, Hop, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, Span,

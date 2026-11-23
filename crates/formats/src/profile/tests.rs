@@ -4,12 +4,12 @@
 use serde_json::{Value, json};
 
 use super::{
-    Cycles, Files, LISTED, Listed, PROFILE_SCHEMA, PROFILE_VERSION, Profile, ProfileError, Unread,
-    WHEN, profile_schema,
+    Cycles, Files, LISTED, Listed, PROFILE_SCHEMA, PROFILE_VERSION, Profile, ProfileError,
+    Revision, Unread, WHEN, profile_schema,
 };
 
 /// The profile of the page's example, as one line.
-const EXAMPLE: &str = r#"{"format_version":0,"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}}"#;
+const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}}"#;
 
 /// Returns `names` as owned paths, in the order given.
 fn paths(names: &[&str]) -> Vec<String> {
@@ -19,6 +19,8 @@ fn paths(names: &[&str]) -> Vec<String> {
 /// Returns the profile that [`EXAMPLE`] states, field by field.
 fn example() -> Profile {
     Profile {
+        producer: "ordy 0.1.0".to_owned(),
+        revision: Revision::Working,
         files: Files { source: 4, test: 1 },
         cycles: Cycles {
             count: 2,
@@ -54,11 +56,11 @@ fn meets(value: &Value) -> bool {
 
 /// A profile is written with its fields in the page's order, and meets its committed schema.
 ///
-/// Scenario: a profile of 4 source files and 1 test file, with 2 cycles whose largest has 3 files, one file that the grammar does not admit, none at a cap and 2 missing imports, is written as its value; so is the same profile with no cycle.
+/// Scenario: a profile that `ordy 0.1.0` wrote of the files as they stand, of 4 source files and 1 test file, with 2 cycles whose largest has 3 files, one file that the grammar does not admit, none at a cap and 2 missing imports, is written as its value; so is the same profile with no cycle, read at the revision `3f3e5f9`.
 ///
 /// Expected behavior:
-/// - the first value is exactly the example's line: `format_version`, `files`, `cycles` with `when`, `count` and `largest`, then `unread`;
-/// - the second states a count of 0 and carries no `largest`;
+/// - the first value is exactly the example's line: `format_version`, `producer`, `revision` as `working`, `files`, `cycles` with `when`, `count` and `largest`, then `unread`;
+/// - the second states a count of 0, carries no `largest`, and states its revision as `fixed` with its id;
 /// - both meet the committed schema of a profile.
 #[test]
 fn a_profile_is_written_with_its_fields_in_the_page_s_order_and_meets_its_schema() {
@@ -68,11 +70,18 @@ fn a_profile_is_written_with_its_fields_in_the_page_s_order_and_meets_its_schema
         count: 0,
         largest: None,
     };
+    without.revision = Revision::Fixed {
+        id: "3f3e5f9".to_owned(),
+    };
 
     assert_eq!(with_cycles.value().to_string(), EXAMPLE);
     assert_eq!(
         without.value()["cycles"].to_string(),
         r#"{"when":"at-import","count":0}"#
+    );
+    assert_eq!(
+        without.value()["revision"].to_string(),
+        r#"{"fixed":{"id":"3f3e5f9"}}"#
     );
     assert!(meets(&with_cycles.value()));
     assert!(meets(&without.value()));
@@ -116,15 +125,15 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
 
 /// The committed schema refuses a profile that lacks a field of the page, or gives one a value that the page does not.
 ///
-/// Scenario: the example's profile is changed one way at a time: another version; no `files`; a count that is negative; a count that is text; another point; no `count` of the cycles; a largest cycle of one file; 101 paths in a list; a path that is empty; no `truncated`; and each of the three of `unread` taken out, `missing_imports`, `not_admitted` and `capped`.
+/// Scenario: the example's profile is changed one way at a time: another version; no `files`; a count that is negative; a count that is text; another point; no `count` of the cycles; a largest cycle of one file; 101 paths in a list; a path that is empty; no `truncated`; each of the three of `unread` taken out, `missing_imports`, `not_admitted` and `capped`; no `producer`; a producer that is empty; no `revision`; a revision that names no state; a revision that names both; and a fixed revision with no `id`.
 ///
 /// Expected behavior:
 /// - the example as it is meets the schema;
-/// - each of the thirteen changed profiles does not.
+/// - each of the nineteen changed profiles does not.
 #[test]
 fn the_committed_schema_refuses_a_profile_that_lacks_a_field_or_misstates_one() {
     let long: Vec<String> = (0..101).map(|number| format!("f{number}.py")).collect();
-    let plants: [fn(&mut Value, &[String]); 13] = [
+    let plants: [fn(&mut Value, &[String]); 19] = [
         |profile, _| profile["format_version"] = json!(1),
         |profile, _| {
             profile.as_object_mut().unwrap().remove("files");
@@ -154,6 +163,16 @@ fn the_committed_schema_refuses_a_profile_that_lacks_a_field_or_misstates_one() 
             let unread = profile["unread"].as_object_mut().unwrap();
             unread.remove("capped");
         },
+        |profile, _| {
+            profile.as_object_mut().unwrap().remove("producer");
+        },
+        |profile, _| profile["producer"] = json!(""),
+        |profile, _| {
+            profile.as_object_mut().unwrap().remove("revision");
+        },
+        |profile, _| profile["revision"] = json!({}),
+        |profile, _| profile["revision"] = json!({ "working": {}, "fixed": { "id": "r1" } }),
+        |profile, _| profile["revision"] = json!({ "fixed": {} }),
     ];
 
     assert!(meets(&planted(|_| {})));
@@ -164,15 +183,17 @@ fn the_committed_schema_refuses_a_profile_that_lacks_a_field_or_misstates_one() 
 
 /// No object of a profile is closed in the schema.
 ///
-/// Scenario: the example's profile gains a field that the page does not list in the profile itself, in `files`, in `cycles`, in the largest cycle, in `unread` and in a list of what was not read, each alone; the schema's text is searched for the keyword that closes an object.
+/// Scenario: the example's profile gains a field that the page does not list in the profile itself, in `revision`, in the object under `working`, in `files`, in `cycles`, in the largest cycle, in `unread` and in a list of what was not read, each alone; the schema's text is searched for the keyword that closes an object.
 ///
 /// Expected behavior:
-/// - each of the six profiles meets the committed schema;
+/// - each of the eight profiles meets the committed schema;
 /// - the schema holds no `additionalProperties`.
 #[test]
 fn no_object_of_a_profile_is_closed_in_the_schema() {
-    let places: [fn(&mut Value) -> &mut Value; 6] = [
+    let places: [fn(&mut Value) -> &mut Value; 8] = [
         |profile| profile,
+        |profile| &mut profile["revision"],
+        |profile| &mut profile["revision"]["working"],
         |profile| &mut profile["files"],
         |profile| &mut profile["cycles"],
         |profile| &mut profile["cycles"]["largest"],
@@ -221,16 +242,17 @@ fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() 
 
 /// A reader reads back the profile that was written, and ignores a field that it does not know.
 ///
-/// Scenario: the example's line is read; then the same line with a field added to the profile, to `cycles` and to a list; then the value of a profile with no cycle and a truncated list of 150 files.
+/// Scenario: the example's line is read; then the same line with a field added to the profile, to its revision, to `cycles` and to a list; then the value of a profile of the revision `3f3e5f9`, with no cycle and a truncated list of 150 files.
 ///
 /// Expected behavior:
 /// - the example reads as the profile that it states;
-/// - the line with the three added fields reads as the same profile;
-/// - the profile with no cycle and the truncated list reads back as it was written.
+/// - the line with the four added fields reads as the same profile;
+/// - the profile of the fixed revision, with no cycle and the truncated list, reads back as it was written.
 #[test]
 fn a_reader_reads_back_the_profile_that_was_written_and_ignores_a_field_it_does_not_know() {
     let grown = planted(|profile| {
         profile["later"] = json!(1);
+        profile["revision"]["later"] = json!(true);
         profile["cycles"]["later"] = json!([1]);
         profile["unread"]["capped"]["later"] = json!("x");
     });
@@ -241,6 +263,9 @@ fn a_reader_reads_back_the_profile_that_was_written_and_ignores_a_field_it_does_
         largest: None,
     };
     other.unread.capped = Listed::of(&numbered);
+    other.revision = Revision::Fixed {
+        id: "3f3e5f9".to_owned(),
+    };
 
     assert_eq!(Profile::read(&planted(|_| {})), Ok(example()));
     assert_eq!(Profile::read(&grown), Ok(example()));
@@ -278,6 +303,49 @@ fn a_reader_refuses_a_format_version_that_it_does_not_know_before_any_other_fiel
         "The profile states `format_version` 1, and this reader reads version 0. Read the profile with a reader of its own version."
     );
     assert_eq!(Profile::read(&json!([1])), Err(ProfileError::NotAnObject));
+}
+
+/// A reader refuses a profile whose producer or whose revision does not hold what the page gives it.
+///
+/// Scenario: the example's profile is read with one field changed at a time: `producer` missing; `producer` empty; `revision` missing; `revision` naming no state; `revision` naming both states; and a fixed revision whose `id` is empty.
+///
+/// Expected behavior:
+/// - the two profiles whose producer is missing or empty are refused at `producer`;
+/// - the four whose revision names no state, both, or a fixed one with no id are refused at `revision`.
+#[test]
+fn a_reader_refuses_a_profile_whose_producer_or_revision_does_not_hold_what_the_page_gives_it() {
+    let plants: [(Plant, &str); 6] = [
+        (
+            |profile| {
+                profile.as_object_mut().unwrap().remove("producer");
+            },
+            "producer",
+        ),
+        (|profile| profile["producer"] = json!(""), "producer"),
+        (
+            |profile| {
+                profile.as_object_mut().unwrap().remove("revision");
+            },
+            "revision",
+        ),
+        (|profile| profile["revision"] = json!({}), "revision"),
+        (
+            |profile| profile["revision"] = json!({ "working": {}, "fixed": { "id": "r1" } }),
+            "revision",
+        ),
+        (
+            |profile| profile["revision"] = json!({ "fixed": { "id": "" } }),
+            "revision",
+        ),
+    ];
+
+    for (place, (plant, at)) in plants.into_iter().enumerate() {
+        let refused = Profile::read(&planted(plant)).unwrap_err();
+        let ProfileError::Field { field, .. } = refused else {
+            panic!("the change {place} is refused as {refused:?}");
+        };
+        assert_eq!(field, at, "{place}");
+    }
 }
 
 /// A reader refuses a profile at the first field that is missing or does not hold what the page gives it.

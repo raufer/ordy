@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::cycle::Cycle;
+use super::revision::Revision;
 
 /// Holds how many files of each kind a graph holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -65,22 +66,23 @@ impl Unread {
     }
 }
 
-/// Holds the profile of a graph: how many files of each kind it holds, its cycles, the largest first, and what was not read.
+/// Holds the profile of a graph: which state of the files it was read from, how many files of each kind it holds, its cycles, the largest first, and what was not read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Profile {
+    revision: Revision,
     files: Files,
     cycles: Vec<Cycle>,
     unread: Unread,
 }
 
 impl Profile {
-    /// Returns the profile of a graph of `files`, with `cycles` and what is `unread`.
+    /// Returns the profile of a graph read from the files at `revision`, which holds `files`, with `cycles` and what is `unread`.
     ///
     /// The cycles are kept each once, the largest first, and cycles of one
     /// size in the order of their files' paths, whatever order they are
     /// given in.
     #[must_use]
-    pub fn new(files: Files, mut cycles: Vec<Cycle>, unread: Unread) -> Self {
+    pub fn new(revision: Revision, files: Files, mut cycles: Vec<Cycle>, unread: Unread) -> Self {
         cycles.sort_by(|left, right| {
             right
                 .size()
@@ -89,10 +91,17 @@ impl Profile {
         });
         cycles.dedup();
         Self {
+            revision,
             files,
             cycles,
             unread,
         }
+    }
+
+    /// Returns which state of the files the graph was read from.
+    #[must_use]
+    pub const fn revision(&self) -> &Revision {
+        &self.revision
     }
 
     /// Returns how many files of each kind the graph holds.

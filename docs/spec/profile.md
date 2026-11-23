@@ -14,7 +14,7 @@ What `ordy profile` answers of the graph of a codebase, as [`graph.md`](graph.md
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
+{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
 ```
 
 A refusal:
@@ -28,9 +28,18 @@ A refusal:
 | Field | Type | Present | Meaning |
 |---|---|---|---|
 | `format_version` | whole number | always | The version of this format: `0`. |
+| `producer` | text | always | What wrote the profile: the program's name and its version, one space apart, such as `ordy 0.1.0`. |
+| `revision` | object | always | Which state of the files was read, below. |
 | `files` | object | always | How many files of each kind the graph holds: `source` and `test`, each a whole number (section 3). |
 | `cycles` | object | always | The graph's cycles at import (section 4), below. |
 | `unread` | object | always | What was not read (section 5), below. |
+
+The parts of `revision`, which holds one of the two:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `working` | object | when the files were read as they stand in the folder | Nothing names that state, and a later reading may differ. The object holds no field. |
+| `fixed` | object | when the files were read at a revision that a history holds | `id`, a text: the id that the history gives the revision. |
 
 The parts of `cycles`:
 
@@ -58,12 +67,15 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 1. The result is valid against `crates/formats/schemas/profile.v0.json`, which is also the `result` that the description of `profile` declares.
 2. A reader reads `format_version` in its plain spelling alone, as 3.1 of [`output.md`](output.md) says of a line's, refuses a profile whose version it does not know before it reads any other field, and ignores a field that it does not know.
 3. Every count is present, and a count of none is `0`: a profile leaves out no field for what it did not find or did not read. `largest` alone is absent, when there is no cycle.
+4. `producer` is the program's name and its version, the one that `--version` gives (5.5 of [`output.md`](output.md)), one space apart.
+5. `revision` is one object whose one key names which state of the files was read, `working` or `fixed`, and never both.
 
 ## 3. Files
 
 1. The graph is the one of the files under the folder, which is the codebase's top: a path names a file from there (1.1 of [`graph.md`](graph.md)).
 2. `files.source` and `files.test` are how many files of each kind the graph holds (1.5 of [`graph.md`](graph.md)). Every file of the graph is counted once, so their sum is the graph's size.
 3. A file that is not admitted or that is capped (section 5) is a file of the graph, and is counted.
+4. The command reads the files as they stand in the folder, so the `revision` of its profile is `working`. A profile of a revision that a history holds states `fixed`, and no command of this version asks for one.
 
 ## 4. Cycles
 
@@ -86,7 +98,7 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 
 ## 6. The rendering
 
-1. With `--human`, or under `ORDY_OUTPUT=human`, a result is rendered as a few lines (section 7 of [`output.md`](output.md)): the first says how many files the graph holds, how many cycles at import, and the size of the largest; those under it give the files of each kind, the first files of the largest cycle, what was not read, and the commands that may follow.
+1. With `--human`, or under `ORDY_OUTPUT=human`, a result is rendered as a few lines (section 7 of [`output.md`](output.md)): the first says how many files the graph holds, how many cycles at import, and the size of the largest; those under it give the files of each kind, the first files of the largest cycle, what was not read, which state of the files was read and what wrote the profile, and the commands that may follow.
 2. The rendering shows no fact that the line lacks, and it is not covered (7.3, 7.5 of [`output.md`](output.md)). The refusal is rendered as every refusal is.
 
 ## 7. What is not promised
@@ -99,7 +111,8 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 - The route by which the files of a cycle reach each other.
 - How a statement that names something that does not exist is told from one that names a package outside the codebase, and which statements the missing imports are.
 - Where the grammar refuses a file that is not admitted, which cap a capped file was read up to, and where each cap lies.
-- The program's version and the revision of the files, which the result does not state.
+- For files that were read as they stand, the revision that they stand on, and whether they differ from it.
+- The wording of `producer` after the program's name.
 - The rendering (section 6).
 
 ## 8. What holds each statement
@@ -113,7 +126,9 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 | the two example lines of section 1 | `crates/faces/cli/tests/it/profile.rs` |
 | section 2's tables, 2.1, 2.3 | `crates/formats/src/profile/tests.rs`, which writes a profile out and holds it, and each field taken out or misstated, against the committed schema; `crates/formats/src/output/tests/schema.rs`, for the committed schema as what the code states; `crates/faces/cli/src/profile/tests.rs`, for the `result` that the description declares; `crates/faces/cli/tests/it/profile.rs`, where the census holds the leaf's real result to it |
 | 2.2 | `crates/formats/src/profile/tests.rs` |
-| 3.1 to 3.3, 4.1 to 4.5, 5.1, 5.2, 5.4, and what 5.3 counts | no test: no code of this version reads a codebase's files, and the tests of the leaf give an engine in memory the counts |
+| 2.4 | `crates/contexts/engine/application/run/src/spell/tests.rs`, for the program's name and the version that the application is given; `crates/faces/cli/src/profile/tests.rs`, for the version that the face is given; that it is the version that `--version` gives, the code alone: the leaf is handed the one version that the face is given |
+| 2.5 | `crates/formats/src/profile/tests.rs`, for a revision that names no state or both, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for each of the two as it is written |
+| 3.1 to 3.4, 4.1 to 4.5, 5.1, 5.2, 5.4, and what 5.3 counts | no test: no code of this version reads a codebase's files, and the tests of the leaf give an engine in memory the counts |
 | 4.6, 4.7, and the order of 5.3 | `crates/contexts/engine/application/run/src/profile/tests.rs`, for the order that a profile holds; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the largest as the one spelled |
 | 4.8, and the bound of 5.3 | `crates/formats/src/profile/tests.rs`; `crates/contexts/engine/application/run/src/spell/tests.rs` |
 | 5.5 | `crates/formats/src/profile/tests.rs`, for a profile that lacks any one of the three, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the three written as `0` |

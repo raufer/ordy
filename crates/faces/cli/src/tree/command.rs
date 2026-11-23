@@ -41,8 +41,19 @@ pub type Resolve = fn(&[String]) -> Map<String, Value>;
 /// How a leaf runs on the tree, with its arguments.
 pub type Run = fn(&Tree, Map<String, Value>) -> Ran;
 
-/// How a leaf that asks runs: on the tree, with the words after its path as they were given, whole, and with its arguments.
-type Asks = dyn Fn(&Tree, &[String], Map<String, Value>) -> Ran + Send + Sync;
+/// What a leaf that asks is run with, beside its arguments.
+#[derive(Clone, Copy, Debug)]
+pub struct Asking<'a> {
+    /// The tree that the leaf stands in.
+    pub tree: &'a Tree,
+    /// The program's version, as its host gives it.
+    pub version: &'a str,
+    /// The words after the leaf's path, as they were given, whole.
+    pub words: &'a [String],
+}
+
+/// How a leaf that asks runs: with what it is handed, and with its arguments.
+type Asks = dyn Fn(Asking<'_>, Map<String, Value>) -> Ran + Send + Sync;
 
 /// A leaf of the tree as the program holds it: what it declares, how its words become arguments, how it runs, and a command line that provokes each refusal it lists.
 #[derive(Clone)]
@@ -67,10 +78,10 @@ impl Command {
     /// Returns the command of `leaf`, whose words `resolve` reads and which `run` runs.
     #[must_use]
     pub fn new(leaf: Leaf, resolve: Resolve, run: Run) -> Self {
-        Self::asking(leaf, resolve, move |tree, _, args| run(tree, args))
+        Self::asking(leaf, resolve, move |asking, args| run(asking.tree, args))
     }
 
-    /// Returns the command of `leaf`, whose words `resolve` reads into its arguments, and which `run` runs with those words as they were given, whole.
+    /// Returns the command of `leaf`, whose words `resolve` reads into its arguments, and which `run` runs with the program's version and those words as they were given, whole.
     ///
     /// It is the command of a leaf that asks an engine: `run` holds what it
     /// asks, and reads from the words what an argument carries cut, as a
@@ -79,7 +90,7 @@ impl Command {
     pub fn asking(
         leaf: Leaf,
         resolve: Resolve,
-        run: impl Fn(&Tree, &[String], Map<String, Value>) -> Ran + Send + Sync + 'static,
+        run: impl Fn(Asking<'_>, Map<String, Value>) -> Ran + Send + Sync + 'static,
     ) -> Self {
         Self {
             leaf,
@@ -114,10 +125,10 @@ impl Command {
         (self.resolve)(words)
     }
 
-    /// Runs the leaf on `tree` with `args`, the arguments that its own `words` gave, and returns what it gives.
+    /// Runs the leaf with what `asking` hands it and with `args`, the arguments that its own words gave, and returns what it gives.
     #[must_use]
-    pub fn run(&self, tree: &Tree, words: &[String], args: Map<String, Value>) -> Ran {
-        (self.run)(tree, words, args)
+    pub fn run(&self, asking: Asking<'_>, args: Map<String, Value>) -> Ran {
+        (self.run)(asking, args)
     }
 }
 

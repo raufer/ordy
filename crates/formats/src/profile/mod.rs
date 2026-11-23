@@ -15,5 +15,5 @@ mod tests;
 
 pub use listed::{LISTED, Listed};
 pub use read::ProfileError;
-pub use result::{Cycles, Files, PROFILE_VERSION, Profile, Unread, WHEN};
+pub use result::{Cycles, Files, PROFILE_VERSION, Profile, Revision, Unread, WHEN};
 pub use schema::{PROFILE_SCHEMA, profile_schema};

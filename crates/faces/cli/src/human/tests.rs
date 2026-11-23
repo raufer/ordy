@@ -174,7 +174,7 @@ fn profiled(profile: &formats::Profile) -> Output {
     )
 }
 
-/// Returns a profile of `source` source files and `test` test files, with `cycles` cycles whose largest holds `largest`, and what is `unread`.
+/// Returns a profile that `ordy 1.2.3` wrote of the files as they stand: `source` source files and `test` test files, with `cycles` cycles whose largest holds `largest`, and what is `unread`.
 fn profile(
     (source, test): (u64, u64),
     cycles: u64,
@@ -182,6 +182,8 @@ fn profile(
     unread: formats::Unread,
 ) -> formats::Profile {
     formats::Profile {
+        producer: "ordy 1.2.3".to_owned(),
+        revision: formats::Revision::Working,
         files: formats::Files { source, test },
         cycles: formats::Cycles {
             count: cycles,
@@ -215,6 +217,7 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 /// - the rendering is exactly the text below;
 /// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
 /// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
+/// - the line before the next actions says that the files were read as they stand, and that `ordy 1.2.3` wrote the profile;
 /// - the next actions stand last, the first after `try`.
 #[test]
 fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
@@ -256,6 +259,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     … and 2 more
   read up to a cap:
     k00.py
+  read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe
 "
@@ -264,11 +268,11 @@ try   ordy describe profile
 
 /// A profile with no cycle, with one cycle and with one file of each kind says each in the singular, and names no list that is empty.
 ///
-/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, nothing unread but one missing import; and a graph of 2 source files with one cycle of 2 files and nothing unread.
+/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, nothing unread but one missing import; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing unread.
 ///
 /// Expected behavior:
 /// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, `1 missing import`, and no list;
-/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files.
+/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, read from the revision `3f3e5f9`.
 #[test]
 fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     let none = Output::new(
@@ -279,11 +283,15 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
         },
         Vec::new(),
     );
+    let mut fixed = profile((2, 0), 1, &numbered("c", 2), unread(&[], &[], 0));
+    fixed.revision = formats::Revision::Fixed {
+        id: "3f3e5f9".to_owned(),
+    };
     let one = Output::new(
         "ordy profile",
         Outcome::Result {
             args: Map::new(),
-            result: profile((2, 0), 1, &numbered("c", 2), unread(&[], &[], 0)).value(),
+            result: fixed.value(),
         },
         Vec::new(),
     );
@@ -293,6 +301,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
         "2 files, no cycle at import
   1 source file, 1 test file
   not read: 0 files that the grammar does not admit, 0 files read up to a cap, 1 missing import
+  read from the files as they stand, by ordy 1.2.3
 "
     );
     assert_eq!(
@@ -303,26 +312,40 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     c00.py
     c01.py
   not read: 0 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports
+  read from the revision 3f3e5f9, by ordy 1.2.3
 "
     );
 }
 
-/// The rendering of a profile writes a path's control characters as their escapes.
+/// The rendering of a profile writes the control characters of a path, of a revision's id and of the producer as their escapes.
 ///
-/// Scenario: the result of `ordy profile` whose one file not admitted has a path that holds an escape character and a bidirectional override is rendered.
+/// Scenario: the result of `ordy profile` whose one file not admitted has a path that holds an escape character and a bidirectional override, whose revision's id holds an escape character, and whose producer holds one too, is rendered.
 ///
 /// Expected behavior:
 /// - the path is shown with each of the two characters as `\u` and four hexadecimal digits;
+/// - the revision's id and the producer are shown with the escape character as `\u001b`;
 /// - neither character stands raw in the rendering.
 #[test]
 fn the_rendering_of_a_profile_writes_a_path_s_control_characters_as_their_escapes() {
     let hostile = ["a\u{1b}[2J\u{202e}b.py".to_owned()];
-    let output = profiled(&profile((1, 0), 0, &[], unread(&hostile, &[], 0)));
+    let mut steering = profile((1, 0), 0, &[], unread(&hostile, &[], 0));
+    steering.revision = formats::Revision::Fixed {
+        id: "r\u{1b}1".to_owned(),
+    };
+    steering.producer = "ordy\u{1b} 1.2.3".to_owned();
+    let output = profiled(&steering);
 
     let rendering = render(&output);
 
     let expected = ["    a", "u001b[2J", "u202eb.py\n"].join("\\");
     assert!(rendering.contains(&expected), "{rendering}");
+    let read = [
+        "  read from the revision r",
+        "u001b1, by ordy",
+        "u001b 1.2.3\n",
+    ]
+    .join("\\");
+    assert!(rendering.contains(&read), "{rendering}");
     assert!(!rendering.contains(['\u{1b}', '\u{202e}']));
 }
 

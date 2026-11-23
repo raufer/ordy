@@ -6,7 +6,7 @@ use std::fmt;
 use serde_json::{Map, Value};
 
 use super::listed::Listed;
-use super::result::{Cycles, Files, PROFILE_VERSION, Profile, Unread, WHEN};
+use super::result::{Cycles, Files, PROFILE_VERSION, Profile, Revision, Unread, WHEN};
 use crate::version::reads_as;
 
 /// Why a value was not read as a profile.
@@ -101,6 +101,28 @@ fn listed(
         .ok_or_else(refused)
 }
 
+/// Returns which state of the files `fields` say was read: the one whose key the object under `revision` holds, and it alone.
+fn revision(fields: &Map<String, Value>) -> Result<Revision, ProfileError> {
+    let expected = "one object whose one key is `working`, with an object, or `fixed`, with an object whose `id` is a text that is not empty";
+    let refused = || refuse("revision", expected);
+    let stated = fields
+        .get("revision")
+        .and_then(Value::as_object)
+        .ok_or_else(refused)?;
+    let fixed = stated.get(Revision::FIXED);
+    let working = stated.get(Revision::WORKING);
+    match (fixed, working) {
+        (Some(Value::Object(fixed)), None) => fixed
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(|id| Revision::Fixed { id: id.to_owned() })
+            .ok_or_else(refused),
+        (None, Some(Value::Object(_))) => Ok(Revision::Working),
+        (None | Some(_), None | Some(_)) => Err(refused()),
+    }
+}
+
 /// Returns the cycles that `fields` state: the point, how many, and the largest exactly when there is one.
 fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
     if fields.get("when").and_then(Value::as_str) != Some(WHEN) {
@@ -143,9 +165,17 @@ impl Profile {
                 version.map_or_else(|| "nothing".to_owned(), Value::to_string),
             ));
         }
+        let producer = fields
+            .get("producer")
+            .and_then(Value::as_str)
+            .filter(|producer| !producer.is_empty())
+            .ok_or(refuse("producer", "a text that is not empty"))?;
+        let revision = revision(fields)?;
         let files = object(fields, "files", "files")?;
         let unread = object(fields, "unread", "unread")?;
         Ok(Self {
+            producer: producer.to_owned(),
+            revision,
             files: Files {
                 source: count(files, "source", "files.source")?,
                 test: count(files, "test", "files.test")?,

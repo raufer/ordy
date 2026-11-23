@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 use super::listed::LISTED;
-use super::result::{PROFILE_VERSION, WHEN};
+use super::result::{PROFILE_VERSION, Revision, WHEN};
 
 /// The committed JSON Schema of a profile, version 0, as its file holds it.
 pub const PROFILE_SCHEMA: &str = include_str!("../../schemas/profile.v0.json");
@@ -38,6 +38,26 @@ fn listed(described: &str, counted: &str, least: u64) -> Value {
     })
 }
 
+/// Returns the schema of an object whose one key is `key`, which holds an object with the texts `required`.
+fn keyed(key: &str, required: &[&str]) -> Value {
+    let properties: serde_json::Map<String, Value> = required
+        .iter()
+        .map(|name| {
+            (
+                (*name).to_owned(),
+                json!({ "type": "string", "minLength": 1 }),
+            )
+        })
+        .collect();
+    json!({
+        "type": "object",
+        "properties": {
+            key: { "type": "object", "properties": properties, "required": required }
+        },
+        "required": [key]
+    })
+}
+
 /// Returns the JSON Schema of a profile, version 0.
 #[must_use]
 pub fn profile_schema() -> Value {
@@ -45,16 +65,22 @@ pub fn profile_schema() -> Value {
         "$schema": DIALECT,
         "$id": format!("profile.v{PROFILE_VERSION}"),
         "title": "Profile",
-        "description": "What `profile` returns: how many files of each kind a codebase's graph holds, its cycles at import with the largest of them, and what was not read. Version 0.",
+        "description": "What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, its cycles at import with the largest of them, and what was not read. Version 0.",
         "type": "object",
         "properties": {
             "format_version": { "const": PROFILE_VERSION },
+            "producer": { "type": "string", "minLength": 1 },
+            "revision": { "$ref": "#/$defs/Revision" },
             "files": { "$ref": "#/$defs/Files" },
             "cycles": { "$ref": "#/$defs/Cycles" },
             "unread": { "$ref": "#/$defs/Unread" }
         },
-        "required": ["format_version", "files", "cycles", "unread"],
+        "required": ["format_version", "producer", "revision", "files", "cycles", "unread"],
         "$defs": {
+            "Revision": {
+                "description": "Which state of the files was read, under the one key that names it: a revision that a history holds, by its id, or the files as they stand in a folder.",
+                "oneOf": [keyed(Revision::FIXED, &["id"]), keyed(Revision::WORKING, &[])]
+            },
             "Files": {
                 "description": "How many files of each kind the graph holds.",
                 "type": "object",

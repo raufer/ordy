@@ -15,14 +15,43 @@ pub const PROFILE_VERSION: u32 = 0;
 /// The point up to which a profile's cycles follow the edges, as a profile spells it under `when`.
 pub const WHEN: &str = "at-import";
 
-/// What `profile` returns: how many files of each kind the graph holds, its cycles at import, and what was not read.
+/// Which state of the files a profile read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Revision {
+    /// A revision that a history holds, by the id that the history gives it.
+    Fixed {
+        /// The revision's id.
+        id: String,
+    },
+    /// The files as they stand in a folder: nothing names that state.
+    Working,
+}
+
+impl Revision {
+    /// The key of a revision that a history holds.
+    pub const FIXED: &'static str = "fixed";
+    /// The key of the files as they stand in a folder.
+    pub const WORKING: &'static str = "working";
+
+    /// Returns the revision as a JSON value: one object whose one key names which state it is.
+    pub(crate) fn value(&self) -> Value {
+        match self {
+            Self::Fixed { id } => json!({ Self::FIXED: { "id": id } }),
+            Self::Working => json!({ Self::WORKING: {} }),
+        }
+    }
+}
+
+/// What `profile` returns: what wrote it and which state of the files it read, how many files of each kind the graph holds, its cycles at import, and what was not read.
 ///
 /// # Examples
 ///
 /// ```
-/// use ordy_formats::{Cycles, Files, Listed, Profile, Unread};
+/// use ordy_formats::{Cycles, Files, Listed, Profile, Revision, Unread};
 ///
 /// let profile = Profile {
+///     producer: "ordy 0.1.0".to_owned(),
+///     revision: Revision::Working,
 ///     files: Files { source: 2, test: 1 },
 ///     cycles: Cycles { count: 0, largest: None },
 ///     unread: Unread {
@@ -34,12 +63,16 @@ pub const WHEN: &str = "at-import";
 ///
 /// assert_eq!(
 ///     profile.value().to_string(),
-///     r#"{"format_version":0,"files":{"source":2,"test":1},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":1,"files":["legacy.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":4}}"#
+///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":1,"files":["legacy.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":4}}"#
 /// );
 /// assert_eq!(Profile::read(&profile.value()), Ok(profile));
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Profile {
+    /// What wrote the profile: the program's name and its version, one space apart.
+    pub producer: String,
+    /// Which state of the files was read.
+    pub revision: Revision,
     /// How many files of each kind the graph holds.
     pub files: Files,
     /// The graph's cycles at import.
@@ -99,6 +132,8 @@ impl Profile {
         );
         let mut fields = Map::new();
         fields.insert("format_version".to_owned(), json!(PROFILE_VERSION));
+        fields.insert("producer".to_owned(), json!(self.producer));
+        fields.insert("revision".to_owned(), self.revision.value());
         fields.insert(
             "files".to_owned(),
             json!({ "source": self.files.source, "test": self.files.test }),

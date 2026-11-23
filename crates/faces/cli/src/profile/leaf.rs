@@ -29,9 +29,14 @@ const REFUSING: [(Reason, &str); 3] = [
 /// use std::sync::Arc;
 ///
 /// use ordy_cli::{Tree, answer, profile};
-/// use run::{Asked, Files, InMemory, Profile, Unread};
+/// use run::{Asked, Files, InMemory, Profile, Revision, Unread};
 ///
-/// let held = Profile::new(Files { source: 2, test: 1 }, Vec::new(), Unread::default());
+/// let held = Profile::new(
+///     Revision::Working,
+///     Files { source: 2, test: 1 },
+///     Vec::new(),
+///     Unread::default(),
+/// );
 /// let engine = InMemory::new().with_profile(Asked::HERE, held);
 /// let tree = Tree::new(vec![profile(Arc::new(engine))]);
 ///
@@ -64,8 +69,8 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
         errors: REFUSING.iter().map(|(reason, _)| *reason).collect(),
     };
     REFUSING.iter().fold(
-        Command::asking(leaf, args::resolve, move |_, words, args| {
-            super::run::run(engine.as_ref(), words, args)
+        Command::asking(leaf, args::resolve, move |asking, args| {
+            super::run::run(engine.as_ref(), asking, args)
         }),
         |command, (reason, line)| command.refusing(*reason, line),
     )

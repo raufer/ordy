@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use ::run::{Cycle, Files, InMemory, Profile, Unread};
+use ::run::{Cycle, Files, InMemory, Profile, Revision, Unread};
 use formats::{Effect, Reason};
 use serde_json::{Value, json};
 
@@ -20,7 +20,12 @@ fn paths(names: &[&str]) -> Vec<String> {
 
 /// Returns a profile of `source` source files and nothing else, so that the folder a line asked of is told by the count.
 fn of(source: u64) -> Profile {
-    Profile::new(Files { source, test: 0 }, Vec::new(), Unread::default())
+    Profile::new(
+        Revision::Working,
+        Files { source, test: 0 },
+        Vec::new(),
+        Unread::default(),
+    )
 }
 
 /// Returns the profile that the stand-in holds for the current folder: 4 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, and 2 missing imports.
@@ -35,7 +40,12 @@ fn counted() -> Profile {
         .unwrap(),
     ];
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
-    Profile::new(Files { source: 4, test: 1 }, cycles, unread)
+    Profile::new(
+        Revision::Working,
+        Files { source: 4, test: 1 },
+        cycles,
+        unread,
+    )
 }
 
 /// Returns the program's tree with the leaf `profile` after its own leaves, over a stand-in that holds the current folder, `src`, `my project` and a folder whose path is 300 times `d`.
@@ -118,10 +128,10 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
 
 /// With no word the leaf asks of the current folder, and its line carries the profile with no argument.
 ///
-/// Scenario: `profile` is answered on the planted tree, whose stand-in holds for the current folder a profile of 4 source files and 1 test file, two cycles, one file not admitted and 2 missing imports.
+/// Scenario: `profile` is answered, for a program at `1.2.3`, on the planted tree, whose stand-in holds for the current folder a profile of the files as they stand: 4 source files and 1 test file, two cycles, one file not admitted and 2 missing imports.
 ///
 /// Expected behavior:
-/// - the line is exactly the one below: `args` is `{}`, `result` is the profile of the current folder, and the next actions describe `profile` and then list the tree;
+/// - the line is exactly the one below: `args` is `{}`, `result` is the profile of the current folder, whose producer is `ordy 1.2.3`, the program's name and the version that was given, and whose revision is `working`, and the next actions describe `profile` and then list the tree;
 /// - the exit is `0`, and the line goes to standard output.
 #[test]
 fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_profile() {
@@ -129,7 +139,7 @@ fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_pro
 
     assert_eq!(
         here.output().line(),
-        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
     );
     assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
 }
@@ -238,6 +248,7 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
   not read: 1 file that the grammar does not admit, 0 files read up to a cap, 2 missing imports
   not admitted:
     legacy/old.py
+  read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe
 "

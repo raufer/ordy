@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use crate::answer::form::{EXPECTED, asked};
 use crate::line::{Asks, Line, Read, echo, read};
-use crate::{DESCRIBE, Form, OUTPUT, Tree, describe, render};
+use crate::{Asking, DESCRIBE, Form, OUTPUT, Tree, describe, render};
 
 /// The stream that an answer is written to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,7 +116,12 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
             let (outcome, next_actions) = if described {
                 describe::run(tree, args)
             } else {
-                line.command.run(tree, &line.words, args)
+                let asking = Asking {
+                    tree,
+                    version,
+                    words: &line.words,
+                };
+                line.command.run(asking, args)
             };
             Answered {
                 output: Output::new(command, outcome, next_actions),

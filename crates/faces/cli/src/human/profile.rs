@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use formats::{Listed, Outcome, Output, Profile, plain};
+use formats::{Listed, Outcome, Output, Profile, Revision, plain};
 
 /// How many files of one list the rendering shows, at most.
 const SHOWN: usize = 10;
@@ -65,8 +65,9 @@ fn cycles(profile: &Profile) -> String {
 ///
 /// The first line says how many files the graph holds, how many cycles at
 /// import and the size of the largest. The lines under it give the files
-/// of each kind, the files of the largest cycle, what was not read, and
-/// the commands that may follow. Each path is written as the rendering
+/// of each kind, the files of the largest cycle, what was not read, which
+/// state of the files was read and what wrote the profile, and the
+/// commands that may follow. Each path is written as the rendering
 /// writes a text: no control character raw.
 pub(crate) fn rendering(output: &Output) -> Option<String> {
     let Outcome::Result { result, .. } = output.outcome() else {
@@ -111,6 +112,11 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
             list(&mut text, "    ", listed);
         }
     }
+    let read = match &profile.revision {
+        Revision::Fixed { id } => format!("the revision {}", plain(id)),
+        Revision::Working => "the files as they stand".to_owned(),
+    };
+    let _ = writeln!(text, "  read from {read}, by {}", plain(&profile.producer));
     for (place, next) in output.next_actions().iter().enumerate() {
         let lead = if place == 0 { "try   " } else { "      " };
         text.push_str(lead);

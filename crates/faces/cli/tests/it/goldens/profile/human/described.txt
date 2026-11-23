@@ -21,11 +21,16 @@ result:
       $schema: https://json-schema.org/draft/2020-12/schema
       $id: profile.v0
       title: Profile
-      description: What `profile` returns: how many files of each kind a codebase's graph holds, its cycles at import with the largest of them, and what was not read. Version 0.
+      description: What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, its cycles at import with the largest of them, and what was not read. Version 0.
       type: object
       properties:
         format_version:
           const: 0
+        producer:
+          type: string
+          minLength: 1
+        revision:
+          $ref: #/$defs/Revision
         files:
           $ref: #/$defs/Files
         cycles:
@@ -34,10 +39,37 @@ result:
           $ref: #/$defs/Unread
       required:
         - format_version
+        - producer
+        - revision
         - files
         - cycles
         - unread
       $defs:
+        Revision:
+          description: Which state of the files was read, under the one key that names it: a revision that a history holds, by its id, or the files as they stand in a folder.
+          oneOf:
+            -
+              type: object
+              properties:
+                fixed:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                  required:
+                    - id
+              required:
+                - fixed
+            -
+              type: object
+              properties:
+                working:
+                  type: object
+                  properties: none
+                  required: none
+              required:
+                - working
         Files:
           description: How many files of each kind the graph holds.
           type: object

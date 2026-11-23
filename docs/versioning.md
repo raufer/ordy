@@ -214,7 +214,7 @@ Parts of this page describe what the tools do not do yet:
 - ordy holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
 - no committed file states the class that a command exits with: the registry's data states the seven classes, and the tests and review hold which one a command gives;
 - the Python package states its version and nothing else, and has no plugin: what this page says of its hooks binds from the release that brings them;
-- the program takes no `--preview`: no behaviour is in preview, and the one surface that is, `import ordy`, is so as a whole;
+- the program takes no `--preview`: no behaviour is in preview, and each of the three surfaces that are, `import ordy`, `record.v0` and `profile.v0`, is so as a whole;
 - nothing is deprecated, and no command writes a warning of removal;
 - ordy reads no configuration, and so no `required-version`;
 - each format has one version, and no option offers another;

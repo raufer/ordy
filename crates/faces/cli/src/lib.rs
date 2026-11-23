@@ -34,4 +34,4 @@ pub use answer::{Answered, Form, OUTPUT, Stream, answer, tree};
 pub use human::render;
 pub use line::ECHO;
 pub use profile::command as profile;
-pub use tree::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Ran, Resolve, Run, Tree, VERSION};
+pub use tree::{Asking, Command, DESCRIBE, HELP, HUMAN, OPTIONS, Ran, Resolve, Run, Tree, VERSION};

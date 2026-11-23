@@ -7,5 +7,6 @@
   not read: 1 file that the grammar does not admit, 0 files read up to a cap, 2 missing imports
   not admitted:
     legacy/old.py
+  read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe

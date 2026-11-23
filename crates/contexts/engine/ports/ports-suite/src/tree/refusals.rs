@@ -88,6 +88,28 @@ fn absent(prepared: &Prepared) -> Vec<TreePath> {
             .filter(|spelled| !held.contains(spelled.as_slice()))
             .map(|spelled| path(&spelled)),
     );
+    for (spelled, placed) in prepared.placed() {
+        if !matches!(placed, Placed::File(_)) {
+            continue;
+        }
+        let backslashed: Vec<u8> = spelled
+            .iter()
+            .map(|byte| if *byte == b'/' { b'\\' } else { *byte })
+            .collect();
+        let read_otherwise = [
+            [spelled, b".".as_slice()].concat(),
+            [spelled, b" ".as_slice()].concat(),
+            [spelled, b"::$DATA".as_slice()].concat(),
+            [b"x\\..\\".as_slice(), backslashed.as_slice()].concat(),
+            backslashed,
+        ];
+        absent.extend(
+            read_otherwise
+                .iter()
+                .filter(|other| !held.contains(other.as_slice()))
+                .map(|other| path(other)),
+        );
+    }
     absent
 }
 
@@ -101,8 +123,14 @@ fn absent(prepared: &Prepared) -> Vec<TreePath> {
 ///   folder of the tree: the link's path, and what stands beneath that
 ///   folder;
 /// - `inside.py` beneath each prepared file, link and nested tree;
-/// - each prepared path spelled in the other case, and each spelled with
-///   its `é` decomposed, where the tree holds no such spelling;
+/// - each prepared path with the case of each of its ASCII letters
+///   changed, and each with its composed `é` (U+00E9) written as `e` and
+///   U+0301, where the tree holds no such spelling: these two spellings,
+///   and no other letter's and no other form's;
+/// - each prepared file's path as a system that reads names otherwise
+///   than by their bytes would take it: with `\` between its parts, where
+///   it has parts; after `x\..\`; with a `.` or a space after it; and
+///   with `::$DATA` after it;
 ///
 /// and that the bytes and the token of each of these are refused as not a
 /// file:

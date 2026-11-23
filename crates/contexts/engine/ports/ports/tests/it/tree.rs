@@ -65,7 +65,7 @@ fn the_in_memory_form_gives_its_tokens_as_they_are_asked() {
 /// Scenario: the suite's base stands in memory, and what is no file of it is asked.
 ///
 /// Expected behavior:
-/// - the bytes and the token of `no/such/file.py`, of each folder, of what a disk would reach through the link `links/folder`, of `inside.py` beneath each file, link and nested tree, and of each prepared path spelled in the other case or with its `é` decomposed are refused as no such file;
+/// - the bytes and the token of `no/such/file.py`, of each folder, of what a disk would reach through the link `links/folder`, of `inside.py` beneath each file, link and nested tree, of each prepared path spelled in the other case or with its `é` decomposed, and of each prepared file's path as a system that reads names otherwise would take it are refused as no such file;
 /// - the bytes and the token of each link and of each nested tree are refused as not a file.
 #[test]
 fn the_in_memory_form_refuses_what_is_no_file_of_it() {

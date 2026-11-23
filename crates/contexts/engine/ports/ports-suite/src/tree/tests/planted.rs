@@ -55,6 +55,10 @@ pub(super) enum Lie {
     /// It answers a path spelled with a decomposed letter, as a disk that
     /// folds Unicode's two spellings does.
     FoldsMarks,
+    /// It reads a name as a system does that takes `\` for a separator,
+    /// follows a `..`, drops a `.` or a space at a name's end, and takes
+    /// `::$DATA` for the file's own stream.
+    ReadsNamesAsAnotherSystem,
     /// It reads through a link, and gives bytes for it.
     FollowsLinks,
     /// It gives a token for a link.
@@ -159,6 +163,19 @@ impl Planted {
             (Lie::FoldsMarks, None, _) => {
                 let text = path.text()?.replace("e\u{301}", "\u{e9}");
                 self.honest_bytes(text.as_bytes())
+            }
+            (Lie::ReadsNamesAsAnotherSystem, None, _) => {
+                let text = path.text()?;
+                let text = text.strip_suffix("::$DATA").unwrap_or(text);
+                let mut parts: Vec<&str> = Vec::new();
+                for part in text.trim_end_matches(['.', ' ']).split(['/', '\\']) {
+                    if part == ".." {
+                        parts.pop()?;
+                    } else {
+                        parts.push(part);
+                    }
+                }
+                self.honest_bytes(parts.join("/").as_bytes())
             }
             (_, _, _) => None,
         }

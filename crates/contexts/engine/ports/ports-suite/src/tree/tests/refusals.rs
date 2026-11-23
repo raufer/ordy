@@ -169,3 +169,20 @@ fn a_tree_that_gives_bytes_for_a_nested_tree_fails_the_check_of_what_it_refuses(
         &prepared,
     );
 }
+
+/// A tree that reads names as another system does fails the check of what it refuses.
+///
+/// Scenario: the suite's base, behind a tree that takes `\` for a separator, follows a `..`, drops a `.` or a space at a name's end and takes `::$DATA` for the file's own stream, is held to its refusals.
+///
+/// Expected behavior:
+/// - the check panics at the bytes of `README.md.`, the first prepared file with a `.` after it.
+#[test]
+#[should_panic(expected = "the bytes of `README.md.`")]
+fn a_tree_that_reads_names_as_another_system_does_fails_the_check_of_what_it_refuses() {
+    let prepared = Prepared::base();
+
+    assert_refuses(
+        &planted(&prepared, "r1", Lie::ReadsNamesAsAnotherSystem),
+        &prepared,
+    );
+}

@@ -4,8 +4,13 @@
 //! Of what that line names, the crate holds today the builder, the
 //! snapshot, the frozen graph, what the dotted names give, the external
 //! packages and the missing imports, the view of a graph as it is
-//! followed, and the components of a view. It holds no
+//! followed, the components of a view, and linking. It holds no
 //! alignment of two graphs, and no reach, dependents or chain.
+//!
+//! [`link`] reads a [`Codebase`] as written, its files with their facts,
+//! its roots in their order and its [`LazyMode`], into a [`Builder`]:
+//! each file's module name, what each dotted name gives, and each import
+//! as its edges, an edge into an external package or a missing import.
 //!
 //! A [`Builder`] takes a graph's content in any order: each file with its
 //! path and its [`Kind`]; each edge from a file to a file with its manner,
@@ -81,6 +86,7 @@ mod edge;
 mod graph;
 mod id;
 mod kind;
+mod link;
 mod name;
 mod snapshot;
 mod view;
@@ -90,5 +96,6 @@ pub use edge::{Certainty, Edge, Loads};
 pub use graph::{Edges, External, Given, Graph, Missing, Resolved};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::Kind;
+pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Written, link};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use view::{Components, Followed, Point, View};

@@ -750,6 +750,7 @@ dependencies = [
  "fastrand",
  "model",
  "ordy-facts",
+ "unicode-ident",
  "zerocopy",
 ]
 

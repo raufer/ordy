@@ -13,15 +13,15 @@
 //! # Examples
 //!
 //! ```
-//! use importa_ports::{Carried, Changes, Kind, MemoryTree, Moved, Revision, Tree, TreePath};
+//! use importa_ports::{Carried, Changes, MemoryTree, Moved, Revision, Stands, Tree, TreePath};
 //!
 //! let old = TreePath::new("pkg/old.py")?;
 //! let new = TreePath::new("pkg/new.py")?;
-//! let base = MemoryTree::new(Revision::Fixed("r1".to_owned())).with_file(old.clone(), "x = 1\n");
-//! let head = MemoryTree::new(Revision::Fixed("r2".to_owned())).with_file(new.clone(), "x = 1\n");
+//! let base = MemoryTree::new(Revision::Fixed("r1".to_owned())).with_file(old.clone(), "x = 1\n")?;
+//! let head = MemoryTree::new(Revision::Fixed("r2".to_owned())).with_file(new.clone(), "x = 1\n")?;
 //!
 //! assert_eq!(head.bytes(&new)?, b"x = 1\n");
-//! assert_eq!(head.entries()?.first().map(|entry| &entry.kind), Some(&Kind::File));
+//! assert_eq!(head.entries()?.first().map(|entry| &entry.stands), Some(&Stands::File));
 //! assert_eq!(
 //!     head.changed_since(&base)?,
 //!     Changes {
@@ -35,6 +35,6 @@
 mod tree;
 
 pub use tree::{
-    Carried, Changes, Entry, Kind, MemoryRevisions, MemoryTree, Moved, Revision, Revisions, Token,
-    Tree, TreeError, TreePath,
+    Carried, Changes, Entry, MemoryRevisions, MemoryTree, Moved, Revision, Revisions, Stands,
+    Token, Tree, TreeError, TreePath,
 };

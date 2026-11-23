@@ -12,7 +12,7 @@ pub struct Entry {
     /// The place, by its path from the tree's top.
     pub path: TreePath,
     /// What stands there.
-    pub kind: Kind,
+    pub stands: Stands,
 }
 
 /// Names what stands at a place of a tree.
@@ -21,7 +21,7 @@ pub struct Entry {
 /// never read through, and a nested tree is named and never entered, so no
 /// answer holds bytes from outside the tree.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Kind {
+pub enum Stands {
     /// A file, whose bytes [`Tree::bytes`](super::Tree::bytes) gives and
     /// whose token [`Tree::tokens`](super::Tree::tokens) gives.
     File,

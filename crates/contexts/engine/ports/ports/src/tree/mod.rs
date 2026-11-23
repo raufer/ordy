@@ -19,7 +19,7 @@ mod revision;
 mod tests;
 
 pub use changes::{Carried, Changes, Moved};
-pub use entry::{Entry, Kind, Token};
+pub use entry::{Entry, Stands, Token};
 pub use error::TreeError;
 pub use memory::{MemoryRevisions, MemoryTree};
 pub use path::TreePath;

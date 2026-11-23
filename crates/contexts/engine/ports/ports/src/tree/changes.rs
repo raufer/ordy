@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use super::entry::{Entry, Kind, Token};
+use super::entry::{Entry, Stands, Token};
 use super::error::TreeError;
 use super::path::TreePath;
 use super::port::Tree;
@@ -12,9 +12,11 @@ use super::port::Tree;
 /// Holds what changed from one tree, the base, to another, the head.
 ///
 /// Each list is in the order of its paths, and a path stands in one list at
-/// most, a move's two paths counted. A place whose kind changed, a file
-/// that became a link, is changed; a folder is no entry, so a file that
-/// became a folder is removed, and the files under the folder are added.
+/// most, a move's two paths counted. A place where a file became a link,
+/// or a link a nested tree, is changed; a folder is no entry, so a file
+/// that became a folder is removed, and the files under the folder are
+/// added. A file added with the bytes of one that stays is added: a copy
+/// is no move.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Changes {
     /// The paths that the head holds and the base does not.
@@ -22,7 +24,7 @@ pub struct Changes {
     /// The paths that the base holds and the head does not.
     pub removed: Vec<TreePath>,
     /// The paths that both hold, where what stands there differs: other
-    /// bytes, another target, or another kind.
+    /// bytes, another target, or a file where a link stood and the like.
     pub changed: Vec<TreePath>,
     /// The files that left one path of the base and stand at another of
     /// the head, in the order of the paths they left.
@@ -31,6 +33,11 @@ pub struct Changes {
 
 /// Holds one move: a file of the base that stands at another path of the
 /// head.
+///
+/// A move that carried its bytes whole says that the bytes are the same,
+/// and nothing of the file being the same: an empty file removed here and
+/// another added there is one. So what a caller keeps across a move is
+/// what depends on the bytes alone, and never what depends on the path.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Moved {
     /// The path that the file left, which the head does not hold.
@@ -56,9 +63,13 @@ impl Changes {
     /// Returns what changed from `base` to `head` by the plain comparison:
     /// every entry of both is read, and the token of every file.
     ///
+    /// The two trees are one adapter's, of one place: their tokens are
+    /// compared with each other, which the tokens of two adapters, or of
+    /// two places, never are.
+    ///
     /// A path of one tree alone is removed or added, and a path of both is
-    /// changed where its kinds, its links' targets or its files' tokens
-    /// differ. Then a removed file and an added file of one token are a
+    /// changed where what stands there, its link's target or its file's
+    /// token differs. Then a removed file and an added file of one token are a
     /// move that carried its bytes whole, paired in the order of their
     /// paths where several share the token.
     ///
@@ -128,6 +139,23 @@ impl Changes {
         self.sorted()
     }
 
+    /// Returns the same changes with no guess: each move that carried its
+    /// bytes whole stays, and each move told by likeness is the removal of
+    /// the path it left and the addition of the path it reached.
+    #[must_use]
+    pub fn with_no_guess(mut self) -> Self {
+        for moved in std::mem::take(&mut self.moved) {
+            match moved.carried {
+                Carried::Whole => self.moved.push(moved),
+                Carried::Alike => {
+                    self.removed.push(moved.from);
+                    self.added.push(moved.to);
+                }
+            }
+        }
+        self.sorted()
+    }
+
     /// Returns the same changes, each list in the order of its paths.
     #[must_use]
     pub fn sorted(mut self) -> Self {
@@ -165,14 +193,14 @@ fn stood<T: Tree>(tree: &T) -> Result<BTreeMap<TreePath, Stood>, TreeError> {
     let entries = tree.entries()?;
     let files: Vec<TreePath> = entries
         .iter()
-        .filter(|entry| entry.kind == Kind::File)
+        .filter(|entry| entry.stands == Stands::File)
         .map(|entry| entry.path.clone())
         .collect();
     let mut tokens = tree.tokens(&files)?.into_iter();
     let mut stood = BTreeMap::new();
-    for Entry { path, kind } in entries {
-        let what = match kind {
-            Kind::File => match tokens.next() {
+    for Entry { path, stands } in entries {
+        let what = match stands {
+            Stands::File => match tokens.next() {
                 Some(token) => Stood::File(token),
                 None => {
                     return Err(TreeError::Unreadable {
@@ -181,8 +209,8 @@ fn stood<T: Tree>(tree: &T) -> Result<BTreeMap<TreePath, Stood>, TreeError> {
                     });
                 }
             },
-            Kind::Link(target) => Stood::Link(target),
-            Kind::Nested => Stood::Nested,
+            Stands::Link(target) => Stood::Link(target),
+            Stands::Nested => Stood::Nested,
         };
         stood.insert(path, what);
     }

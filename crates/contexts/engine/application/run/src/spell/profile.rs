@@ -50,21 +50,36 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
 ///
 /// # Errors
 ///
-/// The refusal `unknown_folder`, when the engine finds no folder where
-/// `asked` names one; its `folder` is the path as `asked` gives it, never
+/// The refusal of the reason that the engine's answer names:
+/// `unknown_folder`, `no_repository`, `inside_repository`,
+/// `bare_repository`, `unreadable_folder`, `unknown_root` or
+/// `unbuilt_graph`. Its `folder` is the path as `asked` gives it, never
 /// one that the engine answers with, carried as an output carries a
 /// caller's text: an engine may know the folder by another path, which
-/// the caller never gave. A refusal is handed in a box, since it is
-/// larger than an error is carried.
+/// the caller never gave. What the engine says beside it, a repository's
+/// top, why a folder could not be read, a root and where it comes from,
+/// or why no graph was built, stands under a key of its own, cut the same
+/// way. A refusal is handed in a box, since it is larger than an error is
+/// carried.
 pub fn profile(
     engine: &dyn Engine,
     asked: &Asked,
     version: &str,
 ) -> Result<formats::Profile, Box<Refusal>> {
-    match engine.profile(asked) {
-        Ok(profile) => Ok(spelled(&profile, version)),
-        Err(Unanswered::NoSuchFolder { .. }) => {
-            Err(Box::new(Refusal::unknown_folder(&echo(asked.folder()))))
+    let folder = echo(asked.folder());
+    let refusal = match engine.profile(asked) {
+        Ok(profile) => return Ok(spelled(&profile, version)),
+        Err(Unanswered::NoSuchFolder { .. }) => Refusal::unknown_folder(&folder),
+        Err(Unanswered::NoRepository { .. }) => Refusal::no_repository(&folder),
+        Err(Unanswered::InsideRepository { top, .. }) => {
+            Refusal::inside_repository(&folder, &echo(&top))
         }
-    }
+        Err(Unanswered::BareRepository { .. }) => Refusal::bare_repository(&folder),
+        Err(Unanswered::Unreadable { why, .. }) => Refusal::unreadable_folder(&folder, &echo(&why)),
+        Err(Unanswered::UnknownRoot { root, source }) => {
+            Refusal::unknown_root(&echo(&root), &echo(&source))
+        }
+        Err(Unanswered::Unbuilt { why, .. }) => Refusal::unbuilt_graph(&folder, &echo(&why)),
+    };
+    Err(Box::new(refusal))
 }

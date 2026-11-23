@@ -13,7 +13,7 @@ use crate::profile::Profile;
 /// given no answer for is not there.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InMemory {
-    profiles: BTreeMap<String, Profile>,
+    answers: BTreeMap<String, Result<Profile, Unanswered>>,
 }
 
 impl InMemory {
@@ -21,25 +21,34 @@ impl InMemory {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            profiles: BTreeMap::new(),
+            answers: BTreeMap::new(),
         }
     }
 
     /// Returns the engine with `profile` as the profile of the graph under `folder`, in place of what stood there.
     #[must_use]
     pub fn with_profile(mut self, folder: impl Into<String>, profile: Profile) -> Self {
-        self.profiles.insert(folder.into(), profile);
+        self.answers.insert(folder.into(), Ok(profile));
+        self
+    }
+
+    /// Returns the engine with `unanswered` as why the question of the graph under `folder` has no answer, in place of what stood there.
+    #[must_use]
+    pub fn with_unanswered(mut self, folder: impl Into<String>, unanswered: Unanswered) -> Self {
+        self.answers.insert(folder.into(), Err(unanswered));
         self
     }
 }
 
 impl Engine for InMemory {
     fn profile(&self, asked: &Asked) -> Result<Profile, Unanswered> {
-        self.profiles
+        self.answers
             .get(asked.folder())
             .cloned()
-            .ok_or_else(|| Unanswered::NoSuchFolder {
-                folder: asked.folder().to_owned(),
+            .unwrap_or_else(|| {
+                Err(Unanswered::NoSuchFolder {
+                    folder: asked.folder().to_owned(),
+                })
             })
     }
 }

@@ -3,7 +3,12 @@
 
 use formats::{Outcome, Reason};
 
-use crate::{Answered, Form, Stream, answer, tree};
+use crate::{Answered, Form, Stream, answer};
+
+/// Returns the program's tree over an engine in memory that holds no folder.
+fn program() -> crate::Tree {
+    crate::tree(std::sync::Arc::new(::run::InMemory::new()))
+}
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -11,7 +16,7 @@ const AT: &str = "1.2.3";
 /// Returns the answer of the program's tree to `line`, split at each space, under `setting`, for a program at [`AT`].
 fn answered(line: &str, setting: Option<&str>) -> Answered {
     let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
-    answer(&tree(), &words, setting, AT)
+    answer(&program(), &words, setting, AT)
 }
 
 /// Returns the reason of `answered`, when it is a refusal of a reason that the registry holds.
@@ -231,7 +236,7 @@ fn version_returns_the_program_s_version_and_no_leaf_runs() {
 #[test]
 fn the_version_returned_is_the_one_that_the_caller_gives() {
     let returned = |version: &str| {
-        let answered = answer(&tree(), &["--version".to_owned()], None, version);
+        let answered = answer(&program(), &["--version".to_owned()], None, version);
         match answered.output().outcome() {
             Outcome::Result { result, .. } => result.get("version").cloned(),
             Outcome::Refusal { .. } => None,

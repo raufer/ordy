@@ -16,9 +16,11 @@ workspace = true
 # The published language, which every answer that leaves this crate is
 # spelled in; the engine's ports, whose word for which state of the files a
 # tree is the engine's own profile holds, and through which a tree is read;
-# and the facts of a file, which a build reads its parse status and its
-# caps from.
+# the facts of a file, which a build reads its parse status and its caps
+# from; and the graph, which a build links the codebase into and reads its
+# cycles and missing imports from.
 [dependencies]
 facts.workspace = true
 formats.workspace = true
+graph.workspace = true
 ports.workspace = true

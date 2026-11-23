@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The build's reading of a tree: which entries are the codebase's files and which are left out, and what the facts of its files say was not read.
+//! The build: which entries of a tree are the codebase's files and which are left out, what their facts say was not read, a file's kind, and the roots that the codebase is linked under.
 
 use std::num::NonZeroU32;
 
-use facts::{Cap, ContentId, Extractor, Facts, Header, ParseStatus, Unparsed};
+use facts::{
+    Cap, ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed,
+};
+use graph::Kind;
 use ports::{MemoryParser, MemoryTree, Parser, Revision, TreePath};
 
-use super::read;
+use super::kind::kind;
+use super::{empty_root, linked, profiled, read};
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
 fn at(bytes: &[u8]) -> TreePath {
@@ -103,4 +107,98 @@ fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_its_readin
 
     assert_eq!(read.not_admitted(), ["both.py", "broken.py", "latin.py"]);
     assert_eq!(read.capped(), ["both.py", "deep.py"]);
+}
+
+/// A file is a test file where its name is `conftest.py`, begins `test_` or ends `_test.py`, or where a folder on its path is named `tests`, each read by case.
+///
+/// Scenario: the kinds of twelve paths are read: `conftest.py`, `pkg/conftest.py`, `test_app.py`, `app_test.py`, `tests/helpers.py`, `pkg/tests/deep/case.py`; and `Tests/helpers.py`, `Conftest.py`, `testing/app.py`, `pkg/test.py`, `latest_test.txt.py` and `app.py`.
+///
+/// Expected behavior:
+/// - the first six are test files;
+/// - the last six are source files.
+#[test]
+fn a_file_is_a_test_file_by_its_name_or_a_folder_named_tests_read_by_case() {
+    let tests = [
+        "conftest.py",
+        "pkg/conftest.py",
+        "test_app.py",
+        "app_test.py",
+        "tests/helpers.py",
+        "pkg/tests/deep/case.py",
+    ];
+    let sources = [
+        "Tests/helpers.py",
+        "Conftest.py",
+        "testing/app.py",
+        "pkg/test.py",
+        "latest_test.txt.py",
+        "app.py",
+    ];
+
+    for path in tests {
+        assert_eq!(kind(path), Kind::Test, "{path}");
+    }
+    for path in sources {
+        assert_eq!(kind(path), Kind::Source, "{path}");
+    }
+}
+
+/// Returns the facts of a file that imports `module` at its top level.
+fn importing(module: &str) -> Facts {
+    let place = Place {
+        line: NonZeroU32::MIN,
+        column: NonZeroU32::MIN,
+    };
+    let mut facts = blank();
+    facts.imports = vec![Import {
+        imported: Imported::Module {
+            module: module.to_owned(),
+            alias: None,
+        },
+        place,
+        within: Vec::new(),
+        lazy: false,
+        used_while_loading: None,
+    }];
+    facts
+}
+
+/// The codebase is linked under the top where no root is given, and a given root under which no file stands is named.
+///
+/// Scenario: a tree holds `pkg/a.py`, which imports `pkg.b`, and `pkg/b.py`, which imports `pkg.a`. It is linked with no root given, and with the root `pkg`, and its profile is read each time; the roots `pkg` and `lib`, the roots `.`, and the root `pk` are held to its files.
+///
+/// Expected behavior:
+/// - linked under the top, its one cycle holds `pkg/a.py` and `pkg/b.py`;
+/// - linked under `pkg`, where `pkg.a` and `pkg.b` name an external package, it holds no cycle;
+/// - of `pkg` and `lib`, `lib` holds no file; the top holds every file; and `pk`, the start of a folder's name and no folder, holds none.
+#[test]
+fn the_codebase_is_linked_under_the_top_where_no_root_is_given() {
+    let tree = MemoryTree::new(Revision::Working)
+        .with_file(at(b"pkg/a.py"), "import pkg.b\n")
+        .and_then(|tree| tree.with_file(at(b"pkg/b.py"), "import pkg.a\n"))
+        .unwrap();
+    let parser = MemoryParser::new(blank())
+        .with(b"import pkg.b\n", importing("pkg.b"))
+        .with(b"import pkg.a\n", importing("pkg.a"));
+    let read = read(&tree, &parser).unwrap();
+    let roots =
+        |roots: &[&str]| -> Vec<String> { roots.iter().map(|root| (*root).to_owned()).collect() };
+    let cycles = |roots: &[String]| {
+        let snapshot = linked(&read, roots).unwrap();
+        let profile = profiled(&snapshot, &read, Revision::Working);
+        profile
+            .cycles()
+            .iter()
+            .map(|cycle| cycle.files().to_vec())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        cycles(&[]),
+        [["pkg/a.py".to_owned(), "pkg/b.py".to_owned()]]
+    );
+    assert_eq!(cycles(&roots(&["pkg"])), Vec::<Vec<String>>::new());
+    assert_eq!(empty_root(&read, &roots(&["pkg", "lib"])), Some("lib"));
+    assert_eq!(empty_root(&read, &roots(&["."])), None);
+    assert_eq!(empty_root(&read, &roots(&["pk"])), Some("pk"));
 }

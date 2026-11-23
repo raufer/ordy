@@ -227,6 +227,31 @@ result:
         exit_class: 3
         fix: Give the path of a folder that is there, or give none to ask about the current folder.
       -
+        reason: no_repository
+        code: not_found
+        exit_class: 3
+        fix: Give the top folder of a repository's working tree, or make the folder one.
+      -
+        reason: inside_repository
+        code: invalid_input
+        exit_class: 6
+        fix: Ask about the repository's top, the folder that `top` gives, whose files hold this folder's.
+      -
+        reason: bare_repository
+        code: invalid_input
+        exit_class: 6
+        fix: Give the top folder of a working tree of the repository.
+      -
+        reason: unreadable_folder
+        code: generic
+        exit_class: 1
+        fix: Make the folder and what it holds readable, as `why` says, and ask again.
+      -
+        reason: unbuilt_graph
+        code: generic
+        exit_class: 1
+        fix: Report it to the program's maintainers with this line: the program failed, and the files are not at fault.
+      -
         reason: unknown_option
         code: usage
         exit_class: 2

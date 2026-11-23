@@ -141,7 +141,8 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
 /// # Examples
 ///
 /// ```
-/// let answered = ordy_cli::answer(&ordy_cli::tree(), &["--human".to_owned()], None, "1.2.3");
+/// let tree = ordy_cli::tree(std::sync::Arc::new(run::InMemory::new()));
+/// let answered = ordy_cli::answer(&tree, &["--human".to_owned()], None, "1.2.3");
 /// assert_eq!(answered.form(), ordy_cli::Form::Human);
 /// assert_eq!(answered.exit(), 0);
 /// ```

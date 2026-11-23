@@ -204,3 +204,133 @@ fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s()
     assert_eq!(refusal.details()["folder"], "nope");
     assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
 }
+
+/// A refusal as a test reads it: its reason, its code, and each key of its details with its text.
+type Spelled = (String, Code, Vec<(String, String)>);
+
+/// Returns `text`, owned.
+fn text(text: &str) -> String {
+    text.to_owned()
+}
+
+/// Returns an engine in memory that answers `a` to `f` with no profile, each for its own reason, each folder named by the engine's own path under `/w`.
+fn refusing() -> InMemory {
+    let answers = [
+        (
+            "a",
+            Unanswered::NoRepository {
+                folder: text("/w/a"),
+            },
+        ),
+        (
+            "b",
+            Unanswered::InsideRepository {
+                folder: text("/w/top/b"),
+                top: text("/w/top"),
+            },
+        ),
+        (
+            "c",
+            Unanswered::BareRepository {
+                folder: text("/w/c"),
+            },
+        ),
+        (
+            "d",
+            Unanswered::Unreadable {
+                folder: text("/w/d"),
+                why: text("permission denied"),
+            },
+        ),
+        (
+            "e",
+            Unanswered::UnknownRoot {
+                root: text("lib"),
+                source: text("given"),
+            },
+        ),
+        (
+            "f",
+            Unanswered::Unbuilt {
+                folder: text("/w/f"),
+                why: text("two kinds"),
+            },
+        ),
+    ];
+    answers
+        .into_iter()
+        .fold(InMemory::new(), |engine, (folder, unanswered)| {
+            engine.with_unanswered(folder, unanswered)
+        })
+}
+
+/// Each reason that an engine gives no answer for is spelled as its refusal, the folder as it was asked and the engine's own words under keys of their own.
+///
+/// Scenario: an engine in memory answers six folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; `e` has the given root `lib`, which holds no file; and `f` gives no graph, `two kinds`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
+///
+/// Expected behavior:
+/// - `a` is refused `no_repository`, code `not_found`, with `folder` `a`;
+/// - `b` is refused `inside_repository`, code `invalid_input`, with `folder` `b` and `top` `/w/top`;
+/// - `c` is refused `bare_repository`, code `invalid_input`, with `folder` `c`;
+/// - `d` is refused `unreadable_folder`, code `generic`, with `folder` `d` and `why` `permission denied`;
+/// - `e` is refused `unknown_root`, code `not_found`, with `root` `lib` and `source` `given`;
+/// - `f` is refused `unbuilt_graph`, code `generic`, with `folder` `f` and `why` `two kinds`.
+#[test]
+fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
+    let engine = refusing();
+
+    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e", "f"]
+        .into_iter()
+        .map(|folder| {
+            let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err();
+            let details = refusal
+                .details()
+                .iter()
+                .map(|(key, value)| (key.clone(), value.as_str().unwrap_or_default().to_owned()))
+                .collect();
+            (refusal.reason().to_owned(), refusal.code(), details)
+        })
+        .collect();
+
+    let pairs = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(key, value)| (text(key), text(value)))
+            .collect()
+    };
+    assert_eq!(
+        refused,
+        [
+            (
+                text("no_repository"),
+                Code::NotFound,
+                pairs(&[("folder", "a")])
+            ),
+            (
+                text("inside_repository"),
+                Code::InvalidInput,
+                pairs(&[("folder", "b"), ("top", "/w/top")])
+            ),
+            (
+                text("bare_repository"),
+                Code::InvalidInput,
+                pairs(&[("folder", "c")])
+            ),
+            (
+                text("unreadable_folder"),
+                Code::Generic,
+                pairs(&[("folder", "d"), ("why", "permission denied")])
+            ),
+            (
+                text("unknown_root"),
+                Code::NotFound,
+                pairs(&[("root", "lib"), ("source", "given")])
+            ),
+            (
+                text("unbuilt_graph"),
+                Code::Generic,
+                pairs(&[("folder", "f"), ("why", "two kinds")])
+            ),
+        ]
+    );
+}

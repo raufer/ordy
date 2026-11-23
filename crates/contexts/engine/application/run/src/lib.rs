@@ -41,6 +41,6 @@ mod engine;
 mod profile;
 mod spell;
 
-pub use engine::{Asked, Engine, InMemory, Unanswered};
+pub use engine::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 pub use profile::{Cycle, Files, LeftOut, Profile, Unread};
 pub use spell::profile;

@@ -121,4 +121,40 @@ impl Refusal {
     pub fn unknown_folder(folder: &str) -> Self {
         Self::of(Reason::UnknownFolder, &[folder])
     }
+
+    /// Returns the refusal of a command that is asked about a folder in no repository.
+    #[must_use]
+    pub fn no_repository(folder: &str) -> Self {
+        Self::of(Reason::NoRepository, &[folder])
+    }
+
+    /// Returns the refusal of a command that is asked about a folder inside the repository whose top is `top`, and not that top.
+    #[must_use]
+    pub fn inside_repository(folder: &str, top: &str) -> Self {
+        Self::of(Reason::InsideRepository, &[folder, top])
+    }
+
+    /// Returns the refusal of a command that is asked about a repository with no working tree, or a folder inside one.
+    #[must_use]
+    pub fn bare_repository(folder: &str) -> Self {
+        Self::of(Reason::BareRepository, &[folder])
+    }
+
+    /// Returns the refusal of a command that is asked about a folder that could not be read, for the reason `why`.
+    #[must_use]
+    pub fn unreadable_folder(folder: &str, why: &str) -> Self {
+        Self::of(Reason::UnreadableFolder, &[folder, why])
+    }
+
+    /// Returns the refusal of a root that holds no file of the codebase, with where it comes from.
+    #[must_use]
+    pub fn unknown_root(root: &str, source: &str) -> Self {
+        Self::of(Reason::UnknownRoot, &[root, source])
+    }
+
+    /// Returns the refusal of a graph that could not be built from the files of `folder`, for the reason `why`.
+    #[must_use]
+    pub fn unbuilt_graph(folder: &str, why: &str) -> Self {
+        Self::of(Reason::UnbuiltGraph, &[folder, why])
+    }
 }

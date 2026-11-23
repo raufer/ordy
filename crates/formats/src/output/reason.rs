@@ -26,16 +26,34 @@ pub enum Reason {
     InvalidSetting,
     /// The path that was asked about names no folder.
     UnknownFolder,
+    /// The folder that was asked about is in no repository.
+    NoRepository,
+    /// The folder that was asked about lies inside a repository and is not its top.
+    InsideRepository,
+    /// The folder that was asked about is a repository with no working tree, or lies inside one.
+    BareRepository,
+    /// The folder that was asked about, or what it holds, could not be read.
+    UnreadableFolder,
+    /// A root holds no file of the codebase.
+    UnknownRoot,
+    /// The graph of the files that were read could not be built.
+    UnbuiltGraph,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 11] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
         Self::InvalidSetting,
         Self::UnknownFolder,
+        Self::NoRepository,
+        Self::InsideRepository,
+        Self::BareRepository,
+        Self::UnreadableFolder,
+        Self::UnknownRoot,
+        Self::UnbuiltGraph,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -47,6 +65,12 @@ impl Reason {
             Self::UnknownName => "unknown_name",
             Self::InvalidSetting => "invalid_setting",
             Self::UnknownFolder => "unknown_folder",
+            Self::NoRepository => "no_repository",
+            Self::InsideRepository => "inside_repository",
+            Self::BareRepository => "bare_repository",
+            Self::UnreadableFolder => "unreadable_folder",
+            Self::UnknownRoot => "unknown_root",
+            Self::UnbuiltGraph => "unbuilt_graph",
         }
     }
 
@@ -61,7 +85,11 @@ impl Reason {
     pub const fn code(self) -> Code {
         match self {
             Self::UnknownCommand | Self::UnknownOption | Self::InvalidSetting => Code::Usage,
-            Self::UnknownName | Self::UnknownFolder => Code::NotFound,
+            Self::UnknownName | Self::UnknownFolder | Self::NoRepository | Self::UnknownRoot => {
+                Code::NotFound
+            }
+            Self::InsideRepository | Self::BareRepository => Code::InvalidInput,
+            Self::UnreadableFolder | Self::UnbuiltGraph => Code::Generic,
         }
     }
 
@@ -74,6 +102,18 @@ impl Reason {
             Self::UnknownName => "No leaf of the tree has the path that was asked about.",
             Self::InvalidSetting => "A setting's value is not one that the setting takes.",
             Self::UnknownFolder => "The path that was asked about names no folder.",
+            Self::NoRepository => "The folder that was asked about is in no repository.",
+            Self::InsideRepository => {
+                "The folder that was asked about lies inside a repository and is not its top."
+            }
+            Self::BareRepository => {
+                "The folder that was asked about is a repository with no working tree, or lies inside one."
+            }
+            Self::UnreadableFolder => {
+                "The folder that was asked about, or what it holds, could not be read."
+            }
+            Self::UnknownRoot => "A root holds no file of the codebase.",
+            Self::UnbuiltGraph => "The graph of the files that were read could not be built.",
         }
     }
 
@@ -96,6 +136,22 @@ impl Reason {
             Self::UnknownFolder => {
                 "Give the path of a folder that is there, or give none to ask about the current folder."
             }
+            Self::NoRepository => {
+                "Give the top folder of a repository's working tree, or make the folder one."
+            }
+            Self::InsideRepository => {
+                "Ask about the repository's top, the folder that `top` gives, whose files hold this folder's."
+            }
+            Self::BareRepository => "Give the top folder of a working tree of the repository.",
+            Self::UnreadableFolder => {
+                "Make the folder and what it holds readable, as `why` says, and ask again."
+            }
+            Self::UnknownRoot => {
+                "Give roots under which the codebase's files stand, or give none to have them found."
+            }
+            Self::UnbuiltGraph => {
+                "Report it to the program's maintainers with this line: the program failed, and the files are not at fault."
+            }
         }
     }
 
@@ -114,7 +170,34 @@ impl Reason {
                 ("value", "The value, as it was set."),
                 ("expected", "The values that the setting takes."),
             ],
-            Self::UnknownFolder => &[("folder", "The path that was asked about, as it was given.")],
+            Self::UnknownFolder | Self::NoRepository | Self::BareRepository => {
+                &[("folder", "The path that was asked about, as it was given.")]
+            }
+            Self::InsideRepository => &[
+                ("folder", "The path that was asked about, as it was given."),
+                (
+                    "top",
+                    "The top folder of the repository that the folder lies inside.",
+                ),
+            ],
+            Self::UnreadableFolder => &[
+                ("folder", "The path that was asked about, as it was given."),
+                (
+                    "why",
+                    "Why it could not be read, in the words of what refused.",
+                ),
+            ],
+            Self::UnknownRoot => &[
+                ("root", "The root, by its path from the codebase's top."),
+                (
+                    "source",
+                    "Where the root comes from: `given`, or the path of the `pyproject.toml` that states it.",
+                ),
+            ],
+            Self::UnbuiltGraph => &[
+                ("folder", "The path that was asked about, as it was given."),
+                ("why", "What made no graph, as the program says it."),
+            ],
         }
     }
 }

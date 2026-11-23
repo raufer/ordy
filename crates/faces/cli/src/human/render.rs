@@ -56,7 +56,8 @@ fn put(text: &mut String, label: &str, value: &Value, depth: usize) {
 /// # Examples
 ///
 /// ```
-/// let answered = ordy_cli::answer(&ordy_cli::tree(), &["nope".to_owned()], None, "1.2.3");
+/// let tree = ordy_cli::tree(std::sync::Arc::new(run::InMemory::new()));
+/// let answered = ordy_cli::answer(&tree, &["nope".to_owned()], None, "1.2.3");
 /// let rendering = ordy_cli::render(answered.output());
 /// assert!(rendering.starts_with("format_version: 1\nok: false\ncommand: ordy nope\nerror:\n  code: usage\n"));
 /// ```

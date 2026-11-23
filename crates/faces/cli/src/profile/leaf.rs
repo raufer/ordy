@@ -14,9 +14,14 @@ use crate::profile::args;
 /// The path of the leaf in the tree.
 pub(crate) const PATH: &str = "profile";
 
-/// The command lines that the leaf states will be refused, each with its reason.
-const REFUSING: [(Reason, &str); 3] = [
+/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph.
+const REFUSING: [(Reason, &str); 8] = [
     (Reason::UnknownFolder, "ordy profile nope"),
+    (Reason::NoRepository, "ordy profile /tmp"),
+    (Reason::InsideRepository, "ordy profile shop/billing"),
+    (Reason::BareRepository, "ordy profile shop.git"),
+    (Reason::UnreadableFolder, "ordy profile locked"),
+    (Reason::UnbuiltGraph, "ordy profile odd"),
     (Reason::UnknownOption, "ordy profile --nope"),
     (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
 ];

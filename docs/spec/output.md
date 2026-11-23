@@ -12,13 +12,13 @@ What every command of `ordy` prints, and what a program that reads it may rely o
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."}]}
+{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."},{"path":"profile","description":"Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."},{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."}]}
 ```
 
 A refusal:
 
 ```json
-{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe describe","description":"Describe `describe`, the leaf nearest to what was asked."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
+{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe profile","description":"Describe `profile`, the leaf nearest to what was asked."},{"command":"ordy describe describe","description":"Describe `describe`, the leaf nearest to what was asked."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
 ```
 
 ## 2. The fields
@@ -101,6 +101,12 @@ The reasons:
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
 | `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
 | `unknown_folder` | `not_found` | `profile` is asked about a path that names no folder (1.5 of [`profile.md`](profile.md)) | `folder` |
+| `no_repository` | `not_found` | `profile` is asked about a folder that is in no repository (1.7 of [`profile.md`](profile.md)) | `folder` |
+| `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
+| `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one | `folder` |
+| `unreadable_folder` | `generic` | the folder that `profile` is asked about, or what it holds, cannot be read | `folder`, `why` |
+| `unknown_root` | `not_found` | a root given for the graph holds no file of the codebase (1.19 of [`graph.md`](graph.md)) | `root`, `source` |
+| `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, a fault of the program and none of the files | `folder`, `why` |
 
 How a command line's words are read, which decides the reason:
 
@@ -115,7 +121,8 @@ The next actions of each refusal:
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option`, `unknown_folder` | the description of the leaf that the command line named; then the list of every leaf |
+| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
+| `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the top is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
 
 The nearest leaf is the one whose path is the fewest single-character insertions, removals and replacements from what was asked; leaves equally near keep the order of the tree.
@@ -144,7 +151,7 @@ A **leaf**, under `leaf`:
 | `effect` | text | The leaf's **effect**: what it does to what it works on, `read`, `write` or `destructive`. |
 | `errors` | list | The refusals that a command line to this leaf can meet, each with its `reason`, its `code`, its `exit_class` and its `fix`. |
 
-1. The tree of this version holds one leaf, `describe`, whose effect is `read`.
+1. The tree of this version holds two leaves, `describe` and `profile`, in that order, each of whose effect is `read`.
 2. `<path> --help` returns what `ordy describe <path>` returns, and `ordy --help` what `ordy describe` returns: the line says `"command":"ordy describe"` in each case, and the leaf that the command line named does not run.
 3. The bare program, `ordy`, returns what `ordy describe` returns.
 4. The result of `describe` is valid against `crates/formats/schemas/description.v1.json`, which is also the `result` that its own description declares. The whole line is valid against `crates/formats/schemas/output.v1.json`.
@@ -197,9 +204,9 @@ A **leaf**, under `leaf`:
 | the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/ordy/tests/it/process.rs` |
 | that the registry's file and its schema are what the code states, and that the registry meets its schema (section 5) | `crates/formats/src/output/tests/schema.rs` |
 | the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/ordy/tests/it/process.rs`, for the version that the program's manifest states |
-| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs`; for `unknown_folder`, `crates/faces/cli/src/profile/tests.rs`, on a tree that holds the leaf |
+| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs`; for `unknown_folder` and the reasons after it, `crates/faces/cli/src/profile/tests.rs` and `crates/contexts/engine/application/run/src/spell/tests.rs`; for which refusal of a tree each is, `crates/contexts/engine/application/run/src/engine/tests.rs` |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the command line before the setting and the setting before the leaf |
-| the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs` |
+| the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs`, the last for the profile of a repository's top |
 | the nearest leaf (section 5) | `crates/faces/cli/src/tree/tests.rs` |
 | section 6's tables | `crates/formats/src/output/tests/schema.rs` and `crates/faces/cli/src/describe/tests.rs` |
 | 6.1, 6.4, 6.6 | `crates/faces/cli/tests/it/census.rs`, each of whose checks finds a leaf made wrong in `crates/faces/cli/tests/it/planted.rs`; `crates/faces/cli/src/describe/tests.rs` |

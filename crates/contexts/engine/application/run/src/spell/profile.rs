@@ -13,7 +13,7 @@ fn counted(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
 
-/// Returns `profile` in the published language, as the program at `version` wrote it: the program's name and that version, the revision that was read, the counts as they are, how many cycles it holds with the files of the largest, and each list of files that were not read.
+/// Returns `profile` in the published language, as the program at `version` wrote it: the program's name and that version, the revision that was read, the counts as they are, how many cycles it holds with the files of the largest, each list of files that were not read, and each list of what was left out.
 fn spelled(profile: &Profile, version: &str) -> formats::Profile {
     let unread = profile.unread();
     formats::Profile {
@@ -37,6 +37,11 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
             not_admitted: Listed::of(unread.not_admitted()),
             capped: Listed::of(unread.capped()),
             missing_imports: unread.missing_imports(),
+            left_out: formats::LeftOut {
+                links: Listed::of(unread.left_out().links()),
+                nested: Listed::of(unread.left_out().nested()),
+                not_text: Listed::of(unread.left_out().not_text()),
+            },
         },
     }
 }

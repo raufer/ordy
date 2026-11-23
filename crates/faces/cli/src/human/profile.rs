@@ -65,9 +65,9 @@ fn cycles(profile: &Profile) -> String {
 ///
 /// The first line says how many files the graph holds, how many cycles at
 /// import and the size of the largest. The lines under it give the files
-/// of each kind, the files of the largest cycle, what was not read, which
-/// state of the files was read and what wrote the profile, and the
-/// commands that may follow. Each path is written as the rendering
+/// of each kind, the files of the largest cycle, what was not read, what
+/// was left out, which state of the files was read and what wrote the
+/// profile, and the commands that may follow. Each path is written as the rendering
 /// writes a text: no control character raw.
 pub(crate) fn rendering(output: &Output) -> Option<String> {
     let Outcome::Result { result, .. } = output.outcome() else {
@@ -112,6 +112,18 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
             list(&mut text, "    ", listed);
         }
     }
+    let left_out = &unread.left_out;
+    let _ = writeln!(
+        text,
+        "  left out: {}, {}, {}",
+        counted(left_out.links.total(), "link", "links"),
+        counted(left_out.nested.total(), "nested tree", "nested trees"),
+        counted(
+            left_out.not_text.total(),
+            "file whose path is no text",
+            "files whose path is no text"
+        ),
+    );
     let read = match &profile.revision {
         Revision::Fixed { id } => format!("the revision {}", plain(id)),
         Revision::Working => "the files as they stand".to_owned(),

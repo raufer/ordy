@@ -12,5 +12,5 @@ mod cycle;
 #[cfg(test)]
 mod tests;
 
-pub use answer::{Files, Profile, Unread};
+pub use answer::{Files, LeftOut, Profile, Unread};
 pub use cycle::Cycle;

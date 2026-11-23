@@ -7,7 +7,7 @@ use std::fmt;
 use serde_json::{Map, Value};
 
 use super::listed::Listed;
-use super::result::{Cycles, Files, PROFILE_VERSION, Profile, Revision, Unread, WHEN};
+use super::result::{Cycles, Files, LeftOut, PROFILE_VERSION, Profile, Revision, Unread, WHEN};
 use crate::PROGRAM;
 use crate::version::reads_as;
 
@@ -133,6 +133,24 @@ fn revision(fields: &Map<String, Value>) -> Result<Revision, ProfileError> {
     }
 }
 
+/// Returns what `fields` say the tree holds and the codebase leaves out: its links, its nested trees, and its files whose path is no text, each a list.
+fn left_out(fields: &Map<String, Value>) -> Result<LeftOut, ProfileError> {
+    Ok(LeftOut {
+        links: listed(
+            object(fields, "links", "unread.left_out.links")?,
+            "unread.left_out.links",
+        )?,
+        nested: listed(
+            object(fields, "nested", "unread.left_out.nested")?,
+            "unread.left_out.nested",
+        )?,
+        not_text: listed(
+            object(fields, "not_text", "unread.left_out.not_text")?,
+            "unread.left_out.not_text",
+        )?,
+    })
+}
+
 /// Returns the cycles that `fields` state: the point, how many, and the largest exactly when there is one.
 fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
     if fields.get("when").and_then(Value::as_str) != Some(WHEN) {
@@ -187,7 +205,8 @@ fn stand_among(lists: &[&Listed], files: u128) -> bool {
 /// holds. A file that was not read whole is a file of the graph, as each
 /// file that a list counts is: so a list's `total`, with the paths that
 /// the other lists name and that it provably lacks, is no more than the
-/// graph's files, which are added up with room to spare.
+/// graph's files, which are added up with room to spare. What was left out
+/// is no file of the graph, and is held to no count of files.
 fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
     let fitted = profile.cycles.largest.as_ref().is_none_or(|largest| {
         profile
@@ -271,6 +290,7 @@ impl Profile {
             )?,
             capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
             missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
+            left_out: left_out(object(unread, "left_out", "unread.left_out")?)?,
         };
         coherent(Self {
             producer,

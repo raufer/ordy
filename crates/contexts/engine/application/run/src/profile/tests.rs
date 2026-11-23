@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A profile in the engine's own words: the order that a cycle, the cycles of a profile and each list of what was not read hold.
+//! A profile in the engine's own words: the order that a cycle, the cycles of a profile, each list of what was not read and each list of what was left out hold.
 
 use ports::Revision;
 
-use super::{Cycle, Files, Profile, Unread};
+use super::{Cycle, Files, LeftOut, Profile, Unread};
 
 /// Returns the paths of `names` as owned texts, in the order given.
 fn paths(names: &[&str]) -> Vec<String> {
@@ -101,4 +101,30 @@ fn what_was_not_read_holds_each_list_by_path_and_each_path_once() {
     assert_eq!(profile.unread().missing_imports(), 7);
     assert_eq!(profile.files(), Files { source: 5, test: 2 });
     assert_eq!(profile.revision(), &Revision::Fixed("r1".to_owned()));
+}
+
+/// What was left out holds each list by written path, each path once, and is none unless it is given.
+///
+/// Scenario: what was not read is made with nothing left out; then with links `venv` and `build`, `venv` given twice, the nested tree `vendor/lib`, and the files whose paths are written `z\xff.py` and `a\xfe.py`.
+///
+/// Expected behavior:
+/// - what was not read with nothing given leaves out nothing;
+/// - the links are `build` and `venv`, in that order, each once;
+/// - the nested trees are `vendor/lib`;
+/// - the files whose path is no text are `a\xfe.py` and `z\xff.py`, in that order.
+#[test]
+fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
+    let none = Unread::new(Vec::new(), Vec::new(), 0);
+    let left_out = LeftOut::new(
+        paths(&["venv", "build", "venv"]),
+        paths(&["vendor/lib"]),
+        paths(&["z\\xff.py", "a\\xfe.py"]),
+    );
+
+    let unread = none.clone().with_left_out(left_out);
+
+    assert_eq!(none.left_out(), &LeftOut::default());
+    assert_eq!(unread.left_out().links(), ["build", "venv"]);
+    assert_eq!(unread.left_out().nested(), ["vendor/lib"]);
+    assert_eq!(unread.left_out().not_text(), ["a\\xfe.py", "z\\xff.py"]);
 }

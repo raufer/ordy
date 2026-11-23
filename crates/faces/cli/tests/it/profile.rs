@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use formats::{OUTPUT_SCHEMA, Outcome};
 use ordy_cli::{Form, Stream, Tree, answer, profile};
-use run::{Cycle, Files, InMemory, Profile, Unread};
+use run::{Cycle, Files, InMemory, LeftOut, Profile, Unread};
 use serde_json::Value;
 
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
@@ -28,7 +28,7 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit and 2 missing imports; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else.
+/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports and the link `venv` left out; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else.
 fn planted() -> Tree {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["w.py", "x.py"])),
@@ -41,7 +41,8 @@ fn planted() -> Tree {
     .into_iter()
     .flatten()
     .collect();
-    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
+    let left_out = LeftOut::new(paths(&["venv"]), Vec::new(), Vec::new());
+    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2).with_left_out(left_out);
     let here = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
     let src = Profile::fixed(
         "3f3e5f9",

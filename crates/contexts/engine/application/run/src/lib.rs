@@ -7,7 +7,8 @@
 //! that is [`Asked`] and the program's version, it returns what
 //! `docs/spec/profile.md` states. An engine answers in the engine's own
 //! words, a [`Profile`] of the files as they stand or of a fixed revision,
-//! with its [`Files`], each [`Cycle`] and what is [`Unread`], or says why
+//! with its [`Files`], each [`Cycle`] and what is [`Unread`] or
+//! [`LeftOut`], or says why
 //! it has no answer ([`Unanswered`]); the spelling of either is this
 //! crate's alone.
 //!
@@ -27,7 +28,7 @@
 //! let spelled = profile(&engine, &Asked::here(), "0.1.0").map_err(|refusal| refusal.reason().to_owned())?;
 //! assert_eq!(
 //!     spelled.value().to_string(),
-//!     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":3,"test":1},"cycles":{"when":"at-import","count":1,"largest":{"count":2,"total":2,"truncated":false,"files":["a.py","b.py"]}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0}}"#
+//!     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":3,"test":1},"cycles":{"when":"at-import","count":1,"largest":{"count":2,"total":2,"truncated":false,"files":["a.py","b.py"]}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
 //! );
 //!
 //! let refused = profile(&engine, &Asked::at("nope"), "0.1.0").err().ok_or("no folder is there")?;
@@ -35,10 +36,11 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod build;
 mod engine;
 mod profile;
 mod spell;
 
 pub use engine::{Asked, Engine, InMemory, Unanswered};
-pub use profile::{Cycle, Files, Profile, Unread};
+pub use profile::{Cycle, Files, LeftOut, Profile, Unread};
 pub use spell::profile;

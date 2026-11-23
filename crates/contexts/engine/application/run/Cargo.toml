@@ -14,8 +14,11 @@ publish = false
 workspace = true
 
 # The published language, which every answer that leaves this crate is
-# spelled in; and the engine's ports, whose word for which state of the
-# files a tree is the engine's own profile holds.
+# spelled in; the engine's ports, whose word for which state of the files a
+# tree is the engine's own profile holds, and through which a tree is read;
+# and the facts of a file, which a build reads its parse status and its
+# caps from.
 [dependencies]
+facts.workspace = true
 formats.workspace = true
 ports.workspace = true

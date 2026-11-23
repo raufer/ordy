@@ -14,7 +14,7 @@ What `ordy profile` answers of the graph of a codebase, as [`graph.md`](graph.md
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
+{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
 ```
 
 A refusal:
@@ -56,8 +56,17 @@ The parts of `unread`:
 | `not_admitted` | object | always | The files that are not admitted, as a list of files, below. |
 | `capped` | object | always | The files that are capped, as a list of files, below. |
 | `missing_imports` | whole number | always | How many missing imports the codebase as read keeps, one for each file, name and hop word (5.4). |
+| `left_out` | object | always | What the tree holds and the codebase leaves out (5.7), below. |
 
-A list of files, in `largest`, in `not_admitted` and in `capped`:
+The parts of `left_out`, each a list of files, below, whose paths are written as 5.8 says:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `links` | object | always | The links of the tree, which are not read through. |
+| `nested` | object | always | The nested trees of the tree, which are not entered. |
+| `not_text` | object | always | The files whose name ends in `.py` and whose path is no text. |
+
+A list of files, in `largest`, in `not_admitted`, in `capped` and in each part of `left_out`:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -73,18 +82,19 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 5. `revision` is one object whose one key names which state of the files was read, `working` or `fixed`, and never both.
 6. A count is a whole number in its plain spelling, digits with no sign, fraction or exponent. A profile that writes one as `4.0` meets the schema, which compares numbers by their value, and a reader refuses it: meeting the schema is necessary and not sufficient.
 7. A list names exactly its first paths: `count` is the lesser of `total` and 100, `files` holds that many paths, none of them empty, and `truncated` is `true` exactly when `total` is more than `count`.
-8. A reader refuses a profile that does not hold together: a list that 2.7 does not hold, or whose paths do not stand each once in the order of 4.7; a `largest` that is absent where `cycles.count` is 1 or more, present where it is 0, or of fewer than two files; cycles that cannot fit the source files (4.9), a count of them too large to add up among them; a list of `unread` that counts more files than the graph holds (5.6); and a list whose `total`, with the paths that the other lists name and that it lacks, is more than `files.source` and `files.test` together, since every file that a list counts is a file of the graph. A list lacks each path that it does not name when it is not truncated, and, since it names its first paths (2.7), each path that it does not name and that comes before its last when it is. It refuses the first of these in the order of the fields, each list as it is read, and what holds across fields once each is read.
+8. A reader refuses a profile that does not hold together: a list that 2.7 does not hold, or whose paths do not stand each once in the order of 4.7; a `largest` that is absent where `cycles.count` is 1 or more, present where it is 0, or of fewer than two files; cycles that cannot fit the source files (4.9), a count of them too large to add up among them; a list of files that are not admitted or capped that counts more files than the graph holds (5.6); and a list of the largest cycle, of the files not admitted or of the capped files whose `total`, with the paths that the other two name and that it lacks, is more than `files.source` and `files.test` together, since every file that such a list counts is a file of the graph. What was left out is no file of the graph, and no part of `left_out` is held to `files`. A list lacks each path that it does not name when it is not truncated, and, since it names its first paths (2.7), each path that it does not name and that comes before its last when it is. It refuses the first of these in the order of the fields, each list as it is read, and what holds across fields once each is read.
 
 ## 3. Files
 
 1. The graph is the one of the files under the folder, which is the codebase's top: a path names a file from there (1.1 of [`graph.md`](graph.md)).
-2. `files.source` and `files.test` are how many files of each kind the graph holds (1.5 of [`graph.md`](graph.md)). Every file of the graph is counted once, so their sum is the graph's size.
+2. `files.source` and `files.test` are how many files of each kind the graph holds (1.5 of [`graph.md`](graph.md)), each file's kind read from its path alone as 1.21 and 1.22 of [`graph.md`](graph.md) say. Every file of the graph is counted once, so their sum is the graph's size.
 3. A file that is not admitted or that is capped (section 5) is a file of the graph, and is counted.
-4. The command reads the files as they stand in the folder, so the `revision` of its profile is `working`. A profile of a revision that a history holds states `fixed`, and no command of this version asks for one.
+4. The graph's files are the codebase's files, read from the folder's tree: the files whose name ends in `.py` and whose path is text (1.12 to 1.14 of [`graph.md`](graph.md)). What else the tree holds is left out (5.7), or is no file of the codebase.
+5. The command reads the files as they stand in the folder, so the `revision` of its profile is `working`. A profile of a revision that a history holds states `fixed`, and no command of this version asks for one.
 
 ## 4. Cycles
 
-1. A **cycle** is a set of two source files or more, each of which reaches every other (3.2 of [`graph.md`](graph.md)), that is part of no larger such set. Reach is read on the certain graph of the source files (2.4), followed up to `at-import` and of the edges by an import statement alone (2.9, 2.11).
+1. A **cycle** is a component of two source files or more (3.10 of [`graph.md`](graph.md)) of the certain graph of the source files (2.4), followed up to `at-import` and of the edges by an import statement alone (2.9, 2.11): a set of files each of which reaches every other (3.2), that is part of no larger such set.
 2. So an import that stands in a function's body, which loads later (2.6), closes no cycle; neither does an edge by a parent package (2.13), nor an edge from or to a test file.
 3. Every source file is in one cycle at most, and a file alone is none, whatever it names: no edge goes from a file to itself (2.25 of [`graph.md`](graph.md)).
 4. A cycle is a set of files, where the cycle that proves a breach of an acyclic rule is a route (3.1 of [`rules.md`](rules.md)). Two files are in one cycle exactly where they are a certain breach of an acyclic rule whose subject is the graph's source files at the grain of files, and which follows those edges (1.6, 1.9 of [`rules.md`](rules.md)).
@@ -99,20 +109,22 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 1. A file is **not admitted** when its bytes are not UTF-8, or when the grammar of Python refuses it at one place or more. What such a file says is read only as far as the reading went, so the graph may lack edges from it.
 2. A **cap** is a bound at which the reading of a file stops, such as a bound on how deep its statements nest: what stands past it is not read. A file is **capped** when its reading stopped at a cap.
 3. `unread.not_admitted` and `unread.capped` are each a list of files (2.7): `total` is how many such files the graph holds, and `files` their paths in the order of 4.7, the first 100 at most. A file may be in both, and is in each once, at however many places the grammar refuses it and at however many caps its reading stopped.
-4. `unread.missing_imports` is how many missing imports the codebase as read keeps (2.27 of [`graph.md`](graph.md)): one for each file, name that was looked up and hop word, however many statements of the file write it. A missing import is a statement whose name's first part gives something and whose name gives nothing at a later part, or one with a level that names nothing. A statement whose name's first part gives nothing names an external package (2.26): it is counted among the external packages, and so not here, a misspelt import root among them.
-5. The three are always present, and what a profile did not read is never left out, so that no count is taken for more than it is. A `0` in either list says that no file of the graph is so; a `0` in `missing_imports` says that no statement whose name's first part gives something is missing, and nothing of a misspelt import root.
+4. `unread.missing_imports` is how many missing imports the codebase as read keeps (2.27 of [`graph.md`](graph.md)): one for each file, name that was looked up and hop word, however many statements of the file write it. A missing import is a statement whose name's first part gives something and whose name gives nothing at a later part, or one with a level that names nothing. A statement whose name's first part gives nothing names an external package (2.26): it is counted among the external packages, and so not here, a misspelt import root among them. Where a project's root is its folder `src`, a file under its folder `tests` stands under no root (1.18 of [`graph.md`](graph.md)), so each of its imports with a level is missing.
+5. The four are always present, and what a profile did not read is never dropped from it, so that no count is taken for more than it is. A `0` in `not_admitted` or `capped` says that no file of the graph is so, and in a part of `left_out` that the tree holds no such entry; a `0` in `missing_imports` says that no statement whose name's first part gives something is missing, and nothing of a misspelt import root.
 6. A file that is not admitted or that is capped is a file of the graph (3.3), so neither list counts more files than `files.source` and `files.test` together.
+7. `unread.left_out` holds what the tree holds and the codebase leaves out (1.14 of [`graph.md`](graph.md)), each entry in one of its three lists: `links`, each link; `nested`, each nested tree; and `not_text`, each file whose name ends in `.py` and whose path is no text, a name on it being no UTF-8. None of them is a file of the graph, so none is counted in `files`; a file whose name ends otherwise is no file of the codebase and is in no list.
+8. A path of `left_out` is written in the tree's form for a path: its text as text, a backslash as two, and each byte that is no UTF-8 as `\x` and its two hexadecimal digits in lower case, such as `odd\xff.py`. So the written path reads back to its bytes exactly, and no two paths are written alike. A list of `left_out` holds its paths in the order of 4.7, as written.
 
 ## 6. The rendering
 
-1. With `--human`, or under `ORDY_OUTPUT=human`, a result is rendered as a few lines (section 7 of [`output.md`](output.md)): the first says how many files the graph holds, how many cycles at import, and the size of the largest; those under it give the files of each kind, the first files of the largest cycle, what was not read, which state of the files was read and what wrote the profile, and the commands that may follow.
+1. With `--human`, or under `ORDY_OUTPUT=human`, a result is rendered as a few lines (section 7 of [`output.md`](output.md)): the first says how many files the graph holds, how many cycles at import, and the size of the largest; those under it give the files of each kind, the first files of the largest cycle, what was not read, how many entries of each kind were left out, which state of the files was read and what wrote the profile, and the commands that may follow.
 2. The rendering shows no fact that the line lacks, and it is not covered (7.3, 7.5 of [`output.md`](output.md)). The refusal is rendered as every refusal is.
 
 ## 7. What is not promised
 
 - Anything of this page, from one release to the next: the format is in preview.
 - Any measure of structure beyond these counts: the share of the files that are in a cycle, how much of the graph a change to one file reaches, how deep the graph is, and every other measure that a profile may come to hold.
-- Which files under the folder are files of the graph, and how a file's kind is read from its path (section 5 of [`graph.md`](graph.md)).
+- Which files of the folder its tree lists, such as one that its history ignores (1.12 of [`graph.md`](graph.md)); of those it lists, which are the graph's files and each one's kind are stated (3.2, 3.4, after 1.13, 1.14, 1.21 and 1.22 of [`graph.md`](graph.md)).
 - The files of a cycle other than the largest.
 - A way to read the files of a list past its first 100: no command of this version pages a list, and no next action offers one.
 - A cycle that holds a test file, and cycles followed up to another point or of other mechanisms.
@@ -139,9 +151,10 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 | 2.6 | `crates/formats/src/profile/tests/written.rs`, for five counts written with a fraction, each of which meets the committed schema and the reader refuses |
 | 2.7 | `crates/formats/src/profile/tests/listed.rs`, for a list as it is made; `crates/formats/src/profile/tests/read.rs`, for each list that does not hold it, which the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for lists of 100, 101 and 150 files as they are spelled |
 | 2.8 | `crates/formats/src/profile/tests/read.rs`; for a list that lacks paths that other lists name, `crates/formats/src/profile/tests/across.rs`; for a `largest` that does not fit the count, `crates/formats/src/profile/tests/written.rs` too, where the committed schema refuses it |
-| 3.1 to 3.4, 4.1 to 4.5, 5.1, 5.2, 5.4, and what 5.3 counts | no test: no code of this version reads a codebase's files, and the tests of the leaf give an engine in memory the counts; that no edge goes from a file to itself (4.3), and what a missing import and an external package are (5.4), section 6 of [`graph.md`](graph.md) |
+| 3.1 to 3.5, 4.1 to 4.5, 5.1, 5.2, 5.4, and what 5.3 counts | no test: no code of this version reads a codebase's files, and the tests of the leaf give an engine in memory the counts; that no edge goes from a file to itself (4.3), and what a missing import and an external package are (5.4), section 6 of [`graph.md`](graph.md) |
 | 4.6, 4.7, and the order of 5.3 | `crates/contexts/engine/application/run/src/profile/tests.rs`, for the order that a profile holds, and for a file given twice in a list of `unread`; `crates/formats/src/profile/tests/listed.rs`, for the order that a list holds whatever it is given; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the largest as the one spelled |
 | 4.8, and the bound of 5.3 | `crates/formats/src/profile/tests/listed.rs`; `crates/contexts/engine/application/run/src/spell/tests.rs` |
 | 4.9, 5.6 | `crates/formats/src/profile/tests/read.rs`, for a profile that does not hold either, which the reader refuses, and one at the edge of each, which it reads; that a graph's cycles and unread files hold them, no test: no code of this version counts either |
-| 5.5 | `crates/formats/src/profile/tests/written.rs` and `crates/formats/src/profile/tests/read.rs`, for a profile that lacks any one of the three, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the three written as `0`; what a `0` of `missing_imports` says, no test |
+| 5.5 | `crates/formats/src/profile/tests/written.rs` and `crates/formats/src/profile/tests/read.rs`, for a profile that lacks any one of them, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the three written as `0`; what a `0` of `missing_imports` says, no test |
+| 5.7, 5.8 | `crates/formats/src/profile/tests/written.rs` and `crates/formats/src/profile/tests/read.rs`, for a profile that lacks `left_out` or a part of it, which the committed schema refuses and the reader refuses; `crates/formats/src/profile/tests/across.rs`, for lists of `left_out` that no count of files holds, and a path written in the tree's form that reads back as written; `crates/contexts/engine/application/run/src/build/tests.rs`, for which entries of a tree are left out and how their paths are written |
 | 6.1, 6.2 | `crates/faces/cli/src/human/tests.rs`; `crates/faces/cli/src/profile/tests.rs`, for the stream and the exit; the goldens under `crates/faces/cli/tests/it/goldens/profile/human/` |

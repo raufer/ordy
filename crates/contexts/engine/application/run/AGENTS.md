@@ -1,5 +1,5 @@
 A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
-A crate of the engine's `application`. It depends on `formats` and on `ports` alone of the workspace, and holds one question, `profile`, with the engine in memory that answers it in tests; it reads no tree of files.
+A crate of the engine's `application`. It depends on `facts`, `formats` and `ports` alone of the workspace, and holds one question, `profile`, with the engine in memory that answers it in tests, and the build's reading of a tree into the codebase as read.
 
 ## Rules
 
@@ -8,8 +8,9 @@ A crate of the engine's `application`. It depends on `formats` and on `ports` al
 - **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
 - **A refusal names the folder as it was asked, cut by `echo` of `formats`, and never a path that an engine answers with,** so that the line of a refusal stays bounded whichever face asked, and holds no path that the caller did not give. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters` and `the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s`, in `src/spell/tests.rs`.
 - **A face meets `run`'s own types alone, and never one of `ports` or of the domain:** a profile holds the context's `Revision`, and is made by `Profile::working` or `Profile::fixed`, which name it not. Held by MAP-003, for what a face may depend on; nothing yet for a signature.
+- **The build reads of a tree the files whose name ends in `.py` and whose path is text, each with its facts, and leaves out each link, each nested tree and each such file whose path is no text, by the path as the tree writes it,** so that what was not read is named in an answer and never counted as nothing. Held by `src/build/tests.rs`.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
-- **The folders depend in one direction: `profile`, then `engine`, then `spell`.** Held by nothing yet.
+- **The folders depend in one direction: `profile`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
 
 ## Language
 
@@ -21,10 +22,11 @@ Owns:
 - **unanswered**: why a question has no answer, `Unanswered`.
 - **engine in memory**: the engine that answers what a test gave it, `InMemory`: a second implementation of `Engine`, and no in-memory form, which is a trait of `ports` held in memory.
 - **spelling**: an answer in the engine's own words written in the published language.
+- **build**: the reading of a tree of files into what its codebase says, `read`, the codebase as read, `AsRead`.
 
-Reads from below: refusal, reason and the published profile, from `formats`.
+Reads from below: refusal, reason and the published profile, from `formats`; tree, entry and parser, from `ports`; parse status and cap, from `facts`.
 
-Reads from the specification: profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file and kind, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+Reads from the specification: profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree and left out, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 
 Reads from the context: revision and working tree, from [`../../AGENTS.md`](../../AGENTS.md).
 
@@ -33,7 +35,7 @@ Never says: a supplier's name; a word of a face, such as command line, option or
 ## Commands
 
 ```sh
-cargo nextest run -p ordy-run  # the profile's order, the engine in memory and the spelling
+cargo nextest run -p ordy-run  # the profile's order, the build's reading, the engine in memory and the spelling
 cargo test --doc -p ordy-run  # the example in the documentation
 ```
 

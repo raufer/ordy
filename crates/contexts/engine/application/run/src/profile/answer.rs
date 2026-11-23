@@ -22,6 +22,49 @@ pub struct Unread {
     not_admitted: Vec<String>,
     capped: Vec<String>,
     missing_imports: u64,
+    left_out: LeftOut,
+}
+
+/// Holds what a tree holds and its codebase leaves out, each entry by its written path: each list in the order of the written paths, each path once.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LeftOut {
+    links: Vec<String>,
+    nested: Vec<String>,
+    not_text: Vec<String>,
+}
+
+impl LeftOut {
+    /// Returns what was left out: the links, the nested trees, and the files whose name ends in `.py` and whose path is no text, each by its written path, each once and in the order of the written paths.
+    #[must_use]
+    pub fn new(
+        links: impl IntoIterator<Item = String>,
+        nested: impl IntoIterator<Item = String>,
+        not_text: impl IntoIterator<Item = String>,
+    ) -> Self {
+        Self {
+            links: ordered(links),
+            nested: ordered(nested),
+            not_text: ordered(not_text),
+        }
+    }
+
+    /// Returns the written paths of the links, in their order.
+    #[must_use]
+    pub fn links(&self) -> &[String] {
+        &self.links
+    }
+
+    /// Returns the written paths of the nested trees, in their order.
+    #[must_use]
+    pub fn nested(&self) -> &[String] {
+        &self.nested
+    }
+
+    /// Returns the written paths of the files whose path is no text, in their order.
+    #[must_use]
+    pub fn not_text(&self) -> &[String] {
+        &self.not_text
+    }
 }
 
 /// Returns `paths`, each once and in the order of the paths.
@@ -34,7 +77,7 @@ fn ordered(paths: impl IntoIterator<Item = String>) -> Vec<String> {
 }
 
 impl Unread {
-    /// Returns what was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, each path once and in the order of the paths, and how many imports are missing.
+    /// Returns what was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, each path once and in the order of the paths, and how many imports are missing; nothing is left out.
     #[must_use]
     pub fn new(
         not_admitted: impl IntoIterator<Item = String>,
@@ -45,7 +88,14 @@ impl Unread {
             not_admitted: ordered(not_admitted),
             capped: ordered(capped),
             missing_imports,
+            left_out: LeftOut::default(),
         }
+    }
+
+    /// Returns what was not read, with `left_out` as what the tree holds and the codebase leaves out.
+    #[must_use]
+    pub fn with_left_out(self, left_out: LeftOut) -> Self {
+        Self { left_out, ..self }
     }
 
     /// Returns the paths of the files that the grammar does not admit, in their order.
@@ -64,6 +114,12 @@ impl Unread {
     #[must_use]
     pub const fn missing_imports(&self) -> u64 {
         self.missing_imports
+    }
+
+    /// Returns what the tree holds and the codebase leaves out.
+    #[must_use]
+    pub const fn left_out(&self) -> &LeftOut {
+        &self.left_out
     }
 }
 

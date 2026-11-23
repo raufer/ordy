@@ -3,10 +3,10 @@
 
 use serde_json::Value;
 
-use crate::{Cycles, Files, Listed, PROFILE_SCHEMA, Profile, Revision, Unread};
+use crate::{Cycles, Files, LeftOut, Listed, PROFILE_SCHEMA, Profile, Revision, Unread};
 
-/// The profile of the page's example, as one line: 6 source files and 1 test file, a cycle of three files and one of two, and one file that the grammar does not admit.
-pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2}}"#;
+/// The profile of the page's example, as one line: 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, and one link left out.
+pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#;
 
 /// A change that a test makes to the example's profile.
 pub(super) type Plant = fn(&mut Value);
@@ -34,6 +34,11 @@ pub(super) fn example() -> Profile {
             not_admitted: Listed::of(&paths(&["legacy/old.py"])),
             capped: Listed::of(&[]),
             missing_imports: 2,
+            left_out: LeftOut {
+                links: Listed::of(&paths(&["venv"])),
+                nested: Listed::of(&[]),
+                not_text: Listed::of(&[]),
+            },
         },
     }
 }

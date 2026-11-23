@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts.
+//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out, which is no file of the graph.
 
 use serde_json::json;
 
@@ -44,4 +44,28 @@ fn a_reader_refuses_lists_that_cannot_all_be_lists_of_the_graphs_files() {
     assert!(Profile::read(&capped("p050.py")).is_ok());
     assert!(Profile::read(&capped("q.py")).is_ok());
     assert_eq!(refused_in(&cycle), Some("files"));
+}
+
+/// A reader holds no list of what was left out to the graph's files, and reads back a path that is no text in its written form.
+///
+/// Scenario: the example's profile, of 7 files, is read with 150 links, the first 100 named, `l000.py` to `l099.py`; and with one file whose path is no text, written `odd\xff.py`, its byte `0xff` as `\xff`.
+///
+/// Expected behavior:
+/// - the profile of 150 links among 7 files is read, its links counting 150;
+/// - the profile whose file has no text for a path is read, and written again to the same line.
+#[test]
+fn a_reader_holds_no_list_of_what_was_left_out_to_the_files() {
+    let links = planted(|profile| {
+        profile["unread"]["left_out"]["links"] =
+            json!({ "count": 100, "total": 150, "truncated": true, "files": hundred("l") });
+    });
+    let odd = planted(|profile| {
+        profile["unread"]["left_out"]["not_text"] =
+            json!({ "count": 1, "total": 1, "truncated": false, "files": ["odd\\xff.py"] });
+    });
+
+    let read = Profile::read(&links).map(|profile| profile.unread.left_out.links.total());
+    assert_eq!(read, Ok(150));
+    let again = Profile::read(&odd).map(|profile| profile.value());
+    assert_eq!(again, Ok(odd));
 }

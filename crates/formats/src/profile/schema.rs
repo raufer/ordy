@@ -108,15 +108,30 @@ pub fn profile_schema() -> Value {
                 2
             ),
             "Unread": {
-                "description": "What was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, and how many imports are missing.",
+                "description": "What was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, how many imports are missing, and what the tree holds and the codebase leaves out.",
                 "type": "object",
                 "properties": {
                     "not_admitted": { "$ref": "#/$defs/Listed" },
                     "capped": { "$ref": "#/$defs/Listed" },
-                    "missing_imports": from(0)
+                    "missing_imports": from(0),
+                    "left_out": { "$ref": "#/$defs/LeftOut" }
                 },
-                "required": ["not_admitted", "capped", "missing_imports"]
+                "required": ["not_admitted", "capped", "missing_imports", "left_out"]
             },
+            "LeftOut": {
+                "description": "What the tree holds and the codebase leaves out: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.",
+                "type": "object",
+                "properties": {
+                    "links": { "$ref": "#/$defs/Entries" },
+                    "nested": { "$ref": "#/$defs/Entries" },
+                    "not_text": { "$ref": "#/$defs/Entries" }
+                },
+                "required": ["links", "nested", "not_text"]
+            },
+            "Entries": listed(
+                "Entries of the tree that the codebase leaves out: how many are named, how many there are, and the first of them in the order of their written paths.",
+                0
+            ),
             "Listed": listed(
                 "Files that were not read whole: how many are named, how many there are, and the first of them in the order of their paths.",
                 0

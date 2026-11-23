@@ -51,7 +51,7 @@ pub use output::{
     generated, output_schema, owed, plain, published, registry, registry_schema,
 };
 pub use profile::{
-    Cycles, Files, LISTED, Listed, PROFILE_SCHEMA, PROFILE_VERSION, Profile, ProfileError,
+    Cycles, Files, LISTED, LeftOut, Listed, PROFILE_SCHEMA, PROFILE_VERSION, Profile, ProfileError,
     Revision, Unread, WHEN, profile_schema,
 };
 pub use record::{

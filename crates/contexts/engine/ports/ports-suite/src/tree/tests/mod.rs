@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The suite's own proof: a tree that lies in one way fails the check that
+//! holds that way, and a tree that does not lie passes every check.
+//!
+//! `planted.rs` holds the tree that lies, the in-memory form behind one lie
+//! at a time, and `history.rs` the history that lies; `listing.rs`,
+//! `refusals.rs`, `changes.rs` and `revisions.rs` hold the lies that each
+//! file of checks must find, and `honest.rs` the control.
+
+mod changes;
+mod history;
+mod honest;
+mod listing;
+mod planted;
+mod refusals;
+mod revisions;

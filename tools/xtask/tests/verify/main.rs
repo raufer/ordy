@@ -128,7 +128,10 @@
 //!   entry; of the first break against a base that holds none, in
 //!   `cases/gen/unreleased.txt`; and what the real git listed for nine
 //!   bases that hold something at `releases`, in `cases/gen/bases.txt`,
-//!   both read in `gen/schemas/released.rs`.
+//!   for two that hold only names that open with a dot there, in
+//!   `cases/gen/dot-alone.txt`, and for three that hold such a name
+//!   beside another, in `cases/gen/dot-beside.txt`, each read in
+//!   `gen/schemas/released.rs`.
 
 mod changelog;
 mod changes;

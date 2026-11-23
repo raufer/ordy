@@ -47,7 +47,7 @@ Each of `next_actions` is a **next action**, an object with two fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `command` | text | A command that runs as it is written. It begins with `ordy `, holds no placeholder, and is made from the tree, never from the caller's own words. |
+| `command` | text | A command that runs as it is written. It begins with `ordy `, holds no placeholder, and is made from the tree and from what the program found, never from the caller's own words (8.5). |
 | `description` | text | What the command does, in a sentence (6.7). |
 
 A text is never empty. A line whose `ok` is `true` carries `result` and neither `error` nor `fix`; a line whose `ok` is `false` carries `error` and `fix` and no `result`.
@@ -175,7 +175,7 @@ A **leaf**, under `leaf`:
 2. Inside a string, `"`, `\` and the characters U+0000 to U+001F are escaped as JSON asks. So are the characters that could end a line for some reader or steer a terminal, each written as `\u` and four lower-case hexadecimal digits: U+007F to U+009F, U+2028, U+2029, and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069. Every other character is written as it is.
 3. A text that the caller gave is carried no longer than its first 128 characters, and a text that was cut is followed by `…`. This holds in `command`, in `args` and in `details`. A name longer than 128 characters is the path of no leaf.
 4. A refusal's line holds at most 4,096 bytes.
-5. No next action carries a word of the caller's.
+5. No next action carries a word of the caller's. A folder that a next action names is one that the program found, as the system gives it: the top of a repository is its folder with every link resolved, and never the folder as the caller spelled it.
 6. A line's **depth**, the levels of objects and lists that it nests with its own object counted, is 64 at most, and a reader may refuse a deeper one.
 
 ## 9. What is not promised
@@ -221,5 +221,5 @@ A **leaf**, under `leaf`:
 | 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs`; for `unknown_folder`, `crates/faces/cli/tests/it/profile.rs` |
 | 8.2 | `crates/formats/src/output/tests/line.rs` |
 | 8.3 | `crates/formats/src/output/tests/bound.rs`, for the cut; `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs`; for a refusal that the application makes, `crates/contexts/engine/application/run/src/spell/tests.rs` |
-| 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs` |
+| 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs`; for the top of a repository reached through a link, `crates/hosts/ordy/tests/it/profile.rs` |
 | 8.6 | `crates/formats/src/output/tests/read.rs`, for a reader; `crates/faces/cli/tests/it/census.rs`, for every line that the program prints |

@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The tests of the edges that a codebase as written is read into, and of each file's external packages and missing imports, each against a statement of section 2 of `docs/spec/graph.md`.
+
+use std::collections::BTreeSet;
+use std::num::NonZeroU32;
+
+use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
+use crate::written::{
+    Codebase, External, Import, Imported, Missing, Origin, PARENT_PACKAGE, Reading, read,
+};
+
+use super::owned;
+
+/// Returns `codebase` of `files` under the top, with `imports`, read.
+fn reading(files: &[&str], imports: &[(&str, Import)]) -> Reading {
+    read(&Codebase {
+        files: owned(files),
+        roots: owned(&["."]),
+        imports: imports
+            .iter()
+            .map(|(file, import)| ((*file).to_owned(), import.clone()))
+            .collect(),
+    })
+}
+
+/// Returns the certain edge from `from` to `to`, whose target `loads` so,
+/// known by `mechanism`.
+fn edge(from: &str, to: &str, loads: Loads, mechanism: &str) -> Edge {
+    Edge::known(from, to, Certainty::Certain, loads, mechanism)
+}
+
+/// Returns `edges` in their order, each once.
+fn sorted(edges: &[Edge]) -> Vec<Edge> {
+    edges
+        .iter()
+        .cloned()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+/// Returns the import `import module`, standing at import.
+fn module(module: &str) -> Import {
+    Import::module(module, Loads::AtImport)
+}
+
+/// Returns the import `from module import name`, standing at import.
+fn name(module: &str, name: &str) -> Import {
+    Import::name(module, name, Loads::AtImport)
+}
+
+/// Returns the import `from <dots><module> import name`, standing at import.
+fn relative(dots: u32, module: &str, name: &str) -> Import {
+    Import::relative(
+        NonZeroU32::new(dots).unwrap(),
+        module,
+        name,
+        Loads::AtImport,
+    )
+}
+
+/// Returns the missing import `name` of `file`, standing at import.
+fn missing(file: &str, name: &str) -> Missing {
+    Missing {
+        file: file.to_owned(),
+        name: name.to_owned(),
+        loads: Loads::AtImport,
+    }
+}
+
+/// The files of the plain codebase: the packages `a` and `a.b`, three modules under them, and the module `m`.
+const PLAIN: [&str; 6] = [
+    "a/__init__.py",
+    "a/b/__init__.py",
+    "a/b/c.py",
+    "a/b/d.py",
+    "a/e.py",
+    "m.py",
+];
+
+/// Each import gives a certain edge by an import statement to the file that it names and an edge by a parent package to each file on the way, each with the hop word of its statement.
+///
+/// Scenario: on the plain codebase, five files hold one statement each: `import a.b.c` at import; `from a.b import c` standing later; `from a.b import attr`, a name that is no module; `from a import b, e`, read once for each name; and `from a import *`.
+///
+/// Expected behavior:
+/// - `import a.b.c` gives the edge to `a/b/c.py` by an import statement and the edges to `a/__init__.py` and `a/b/__init__.py` by a parent package, each at import;
+/// - `from a.b import c` gives the same three, each later;
+/// - `from a.b import attr` names `a/b/__init__.py`, with `a/__init__.py` on the way;
+/// - `from a import b, e` names `a/b/__init__.py` and `a/e.py`, with `a/__init__.py` on the way, once;
+/// - the star names `a/__init__.py` alone;
+/// - no external package and no missing import is kept.
+#[test]
+fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way() {
+    let (a, b, c) = ("a/__init__.py", "a/b/__init__.py", "a/b/c.py");
+    let star = Import {
+        imported: Imported::Star {
+            origin: Origin::Absolute {
+                module: "a".to_owned(),
+            },
+        },
+        loads: Loads::AtImport,
+    };
+
+    let of = |import: &[Import]| {
+        let imports: Vec<(&str, Import)> = import
+            .iter()
+            .map(|import| ("q.py", import.clone()))
+            .collect();
+        reading(&[&PLAIN[..], &["q.py"]].concat(), &imports)
+    };
+    let whole = of(&[module("a.b.c")]);
+    let later = of(&[Import::name("a.b", "c", Loads::Later)]);
+    let attribute = of(&[name("a.b", "attr")]);
+    let two = of(&[name("a", "b"), name("a", "e")]);
+    let starred = of(&[star]);
+
+    let three = |loads| {
+        sorted(&[
+            edge("q.py", c, loads, IMPORT_STATEMENT),
+            edge("q.py", a, loads, PARENT_PACKAGE),
+            edge("q.py", b, loads, PARENT_PACKAGE),
+        ])
+    };
+    assert_eq!(whole.edges, three(Loads::AtImport));
+    assert_eq!(later.edges, three(Loads::Later));
+    assert_eq!(
+        attribute.edges,
+        sorted(&[
+            edge("q.py", b, Loads::AtImport, IMPORT_STATEMENT),
+            edge("q.py", a, Loads::AtImport, PARENT_PACKAGE),
+        ])
+    );
+    assert_eq!(
+        two.edges,
+        sorted(&[
+            edge("q.py", b, Loads::AtImport, IMPORT_STATEMENT),
+            edge("q.py", "a/e.py", Loads::AtImport, IMPORT_STATEMENT),
+            edge("q.py", a, Loads::AtImport, PARENT_PACKAGE),
+        ])
+    );
+    assert_eq!(
+        starred.edges,
+        [edge("q.py", a, Loads::AtImport, IMPORT_STATEMENT)]
+    );
+    let kept = [&whole, &later, &attribute, &two, &starred]
+        .map(|reading| (reading.external.len(), reading.missing.len()));
+    assert_eq!(kept, [(0, 0); 5]);
+}
+
+/// A name whose first part is held nowhere is an external package's, a node named by its import root with an edge into it, and a name held in part and no further is a missing import, kept by its name, which names the last file that the name gives on the way.
+///
+/// Scenario: on the plain codebase with `w/x.py` in a folder with no `__init__.py` and the stub `only.pyi`, the file `q.py` holds ten statements: `import zz.sub` and `from zz.sub import thing`; `import only`; `import a.b.nothing`, `import a.x.y`, `from a.x import y` and `import m.sub`; `from m import nothing`; `from w import nothing`; and `import w`.
+///
+/// Expected behavior:
+/// - the edges into external packages are one to `only`, which no file with the ending `.py` holds, and one to `zz`, each at import, and the packages are those two;
+/// - the missing imports kept are `a.b.nothing`, `a.x.y`, `m.sub` and `w.nothing`, each once;
+/// - `a.b.nothing` names `a/b/__init__.py`, with `a/__init__.py` on the way; `a.x.y`, written either way, names `a/__init__.py`; `m.sub` names `m.py`, as `from m import nothing` does; and `w.nothing`, whose one prefix is a package with no file, names none;
+/// - `import w`, a package with no file, gives no edge and is kept nowhere.
+#[test]
+fn an_external_package_is_a_node_by_its_import_root_and_a_missing_import_names_its_last_file() {
+    let imports = [
+        module("zz.sub"),
+        name("zz.sub", "thing"),
+        module("only"),
+        module("a.b.nothing"),
+        module("a.x.y"),
+        name("a.x", "y"),
+        module("m.sub"),
+        name("m", "nothing"),
+        name("w", "nothing"),
+        module("w"),
+    ]
+    .map(|import| ("q.py", import));
+
+    let read = reading(
+        &[&PLAIN[..], &["only.pyi", "q.py", "w/x.py"]].concat(),
+        &imports,
+    );
+
+    let into = |package: &str| External {
+        file: "q.py".to_owned(),
+        package: package.to_owned(),
+        loads: Loads::AtImport,
+    };
+    assert_eq!(
+        read.external.iter().cloned().collect::<Vec<_>>(),
+        [into("only"), into("zz")]
+    );
+    assert_eq!(
+        read.packages().into_iter().collect::<Vec<_>>(),
+        ["only", "zz"]
+    );
+    assert_eq!(
+        read.missing.into_iter().collect::<Vec<_>>(),
+        ["a.b.nothing", "a.x.y", "m.sub", "w.nothing"].map(|name| missing("q.py", name))
+    );
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            edge("q.py", "a/b/__init__.py", Loads::AtImport, IMPORT_STATEMENT),
+            edge("q.py", "a/__init__.py", Loads::AtImport, PARENT_PACKAGE),
+            edge("q.py", "a/__init__.py", Loads::AtImport, IMPORT_STATEMENT),
+            edge("q.py", "m.py", Loads::AtImport, IMPORT_STATEMENT),
+        ])
+    );
+}
+
+/// A relative name is read from the importing file's package, the level dropping one part fewer than its count, and names nothing where the file has no package or the level drops every part.
+///
+/// Scenario: under the top, the package `a` with its module `e`, the packages `a.b`, with its module `d`, and `a.pk`, with its module `inner`, and `ns/y.py` in a folder with no `__init__.py`. Four files hold relative statements: `a/b/q.py` holds `from . import d`, `from . import nothing`, `from .. import e`, `from ..e import g`, `from ... import a` and `from .nothing import x`; `a/pk/__init__.py` holds `from . import inner`; `top.py` holds `from . import a` and `from .a import x`; and `ns/q.py` holds `from . import y` and `from .. import ns`.
+///
+/// Expected behavior:
+/// - in `a/b/q.py`: `d` is `a/b/d.py`; `nothing` falls to the package's own file, `a/b/__init__.py`; `..` gives `a/e.py`, twice; and `a/__init__.py` and `a/b/__init__.py` are on the way;
+/// - in `a/pk/__init__.py`, the package is the file's own: `inner` is `a/pk/inner.py`, `a/__init__.py` is on the way, and no edge goes from the file to itself;
+/// - in `ns/q.py`, `y` is `ns/y.py`, with no file on the way;
+/// - the missing imports are `...a`, which drops every part and names no file, `a.b.nothing.x`, which names `a/b/__init__.py`, the two of `top.py`, which has no package, as written, `.a` and `.a.x`, and `..ns`.
+#[test]
+fn a_relative_name_is_read_from_the_importing_file_s_package_by_its_level() {
+    let files = [
+        "a/__init__.py",
+        "a/b/__init__.py",
+        "a/b/d.py",
+        "a/b/q.py",
+        "a/e.py",
+        "a/pk/__init__.py",
+        "a/pk/inner.py",
+        "ns/q.py",
+        "ns/y.py",
+        "top.py",
+    ];
+    let (q, pk) = ("a/b/q.py", "a/pk/__init__.py");
+    let imports = [
+        (q, relative(1, "", "d")),
+        (q, relative(1, "", "nothing")),
+        (q, relative(2, "", "e")),
+        (q, relative(2, "e", "g")),
+        (q, relative(3, "", "a")),
+        (q, relative(1, "nothing", "x")),
+        (pk, relative(1, "", "inner")),
+        ("top.py", relative(1, "", "a")),
+        ("top.py", relative(1, "a", "x")),
+        ("ns/q.py", relative(1, "", "y")),
+        ("ns/q.py", relative(2, "", "ns")),
+    ];
+
+    let read = reading(&files, &imports);
+
+    let at = Loads::AtImport;
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            edge(q, "a/b/d.py", at, IMPORT_STATEMENT),
+            edge(q, "a/b/__init__.py", at, IMPORT_STATEMENT),
+            edge(q, "a/e.py", at, IMPORT_STATEMENT),
+            edge(q, "a/__init__.py", at, PARENT_PACKAGE),
+            edge(q, "a/b/__init__.py", at, PARENT_PACKAGE),
+            edge(pk, "a/pk/inner.py", at, IMPORT_STATEMENT),
+            edge(pk, "a/__init__.py", at, PARENT_PACKAGE),
+            edge("ns/q.py", "ns/y.py", at, IMPORT_STATEMENT),
+        ])
+    );
+    assert_eq!(
+        read.missing.into_iter().collect::<Vec<_>>(),
+        [
+            missing(q, "...a"),
+            missing(q, "a.b.nothing.x"),
+            missing("ns/q.py", "..ns"),
+            missing("top.py", ".a"),
+            missing("top.py", ".a.x"),
+        ]
+    );
+    assert_eq!(read.external.len(), 0);
+}
+
+/// No edge goes from a file to itself, an edge read twice is one edge, and two statements that stand otherwise give two edges.
+///
+/// Scenario: under the top, the package `a` and its module `x`. `a/__init__.py` holds `import a`, `from a import attr` and `from . import x`; `a/x.py` holds `import a` twice at import and once later, and `from . import nothing`.
+///
+/// Expected behavior:
+/// - `a/__init__.py` has the one edge to `a/x.py`: the statements that name its own file, and its own file on the way, give none;
+/// - `a/x.py` has two edges to `a/__init__.py` by an import statement, one at import and one later, and none to itself.
+#[test]
+fn no_edge_goes_from_a_file_to_itself_and_an_edge_read_twice_is_one_edge() {
+    let (init, x) = ("a/__init__.py", "a/x.py");
+    let imports = [
+        (init, module("a")),
+        (init, name("a", "attr")),
+        (init, relative(1, "", "x")),
+        (x, module("a")),
+        (x, module("a")),
+        (x, Import::module("a", Loads::Later)),
+        (x, relative(1, "", "nothing")),
+    ];
+
+    let read = reading(&[init, x], &imports);
+
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            edge(init, x, Loads::AtImport, IMPORT_STATEMENT),
+            edge(x, init, Loads::AtImport, IMPORT_STATEMENT),
+            edge(x, init, Loads::Later, IMPORT_STATEMENT),
+        ])
+    );
+}
+
+/// What a codebase is read into is the same whatever order its files and its imports were given in, and a file with no module name has its statements read, its relative names naming nothing.
+///
+/// Scenario: under the top, the plain codebase with `scripts/my-script.py`, which has no module name and holds `import a.b.c`, `import zz` and `from . import helper`; and `m.py`, which holds `from a import e` and `import a.x`. The codebase is read as given, and again with its files and its imports each in the reverse order.
+///
+/// Expected behavior:
+/// - the two readings are equal;
+/// - the script has its three edges for `a.b.c`, its external package `zz`, and its relative name kept as the missing import `.helper`;
+/// - `m.py` has its edge to `a/e.py`, its two edges to `a/__init__.py`, by a parent package and, for the missing import `a.x`, by an import statement, and that missing import.
+#[test]
+fn a_reading_is_the_same_whatever_order_its_files_and_imports_were_given_in() {
+    let script = "scripts/my-script.py";
+    let files = [&PLAIN[..], &[script]].concat();
+    let imports = [
+        (script, module("a.b.c")),
+        (script, module("zz")),
+        (script, relative(1, "", "helper")),
+        ("m.py", name("a", "e")),
+        ("m.py", module("a.x")),
+    ];
+    let reversed = |mut files: Vec<&'static str>, mut imports: Vec<(&'static str, Import)>| {
+        files.reverse();
+        imports.reverse();
+        reading(&files, &imports)
+    };
+
+    let read = reading(&files, &imports);
+    let otherwise = reversed(files.clone(), imports.to_vec());
+
+    let at = Loads::AtImport;
+    assert_eq!(read, otherwise);
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            edge(script, "a/b/c.py", at, IMPORT_STATEMENT),
+            edge(script, "a/__init__.py", at, PARENT_PACKAGE),
+            edge(script, "a/b/__init__.py", at, PARENT_PACKAGE),
+            edge("m.py", "a/e.py", at, IMPORT_STATEMENT),
+            edge("m.py", "a/__init__.py", at, PARENT_PACKAGE),
+            edge("m.py", "a/__init__.py", at, IMPORT_STATEMENT),
+        ])
+    );
+    assert_eq!(
+        (
+            read.external.len(),
+            read.missing.into_iter().collect::<Vec<_>>()
+        ),
+        (1, vec![missing("m.py", "a.x"), missing(script, ".helper")])
+    );
+}

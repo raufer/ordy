@@ -4,21 +4,20 @@
 
 ## Layer 1: layers as modules
 
-Each layer is one module of the package `tally`. A layer may load those below it and never those above, so two forbids: `core` reaches neither `service` nor `cli`, and `service` does not reach `cli`. The package's `__init__.py` imports `cli`, to give its command at the top, and `core` imports a name from the package itself, which loads `__init__.py` first. So `core` reaches both layers above it, and `service` reaches `cli`, through `core`: three breaches, each proved by its chain. `core` also imports `tally/output.py`, a helper that is no layer and that loads `cli`'s console: so each chain from `core` to `cli` has two routes of one length, through `__init__.py` and through `output.py`, and the chain is the one whose path comes first at the first place where they differ, `tally/__init__.py` (3.5 and 3.6 of [`graph.md`](../graph.md)).
+Each layer is one module of the package `tally`. A layer may load those below it and never those above, so two forbids: `core` reaches neither `service` nor `cli`, and `service` does not reach `cli`. The package's `__init__.py` imports `cli`, to give its command at the top, and `core` imports a name from the package itself, which loads `__init__.py` first. So `core` reaches both layers above it, and `service` reaches `cli`, by the package's `__init__.py`, which every import of a module of `tally` loads on the way (2.22 of [`graph.md`](../graph.md)): three breaches, each proved by its chain. `core` also imports `tally/output.py`, a helper that is no layer and that loads `cli`'s console: so each chain from `core` to `cli` has two routes of one length, through `__init__.py` and through `output.py`, and the chain is the one whose path comes first at the first place where they differ, `tally/__init__.py` (3.5 and 3.6 of [`graph.md`](../graph.md)).
 
-- **Sketch, [`graph.md`](../graph.md) 1.4:** that importing a name from `tally` loads `tally/__init__.py`, an edge to the parent package; here the edge is written out.
 - **Sketch, [`rules.md`](../rules.md) 9:** `layers` as the smallest configuration, a table of `pyproject.toml`, with each layer a module.
 
 ```toml layer-1
 [graphs.tree]
 files = ["tally/__init__.py", "tally/cli.py", "tally/core.py", "tally/output.py", "tally/service.py"]
-certain = [
-  ["tally/__init__.py", "tally/cli.py"],
-  ["tally/cli.py", "tally/service.py"],
-  ["tally/core.py", "tally/__init__.py"],
-  ["tally/core.py", "tally/output.py"],
-  ["tally/output.py", "tally/cli.py"],
-  ["tally/service.py", "tally/core.py"],
+roots = ["."]
+written = [
+  { in = "tally/__init__.py", from = "tally.cli", names = ["main"] },
+  { in = "tally/cli.py", from = "tally", names = ["service"] },
+  { in = "tally/core.py", from = "tally", names = ["__version__", "output"] },
+  { in = "tally/output.py", from = "tally.cli", names = ["console"] },
+  { in = "tally/service.py", from = "tally", names = ["core"] },
 ]
 
 [[rules]]
@@ -49,7 +48,7 @@ rule = "layers/service-loads-no-cli"
 on = "tree"
 verdict = "broken"
 breaches = [
-  { member = "tally/service.py", reached = "tally/cli.py", chain = ["tally/service.py", "tally/core.py", "tally/__init__.py", "tally/cli.py"], certainty = "certain" },
+  { member = "tally/service.py", reached = "tally/cli.py", chain = ["tally/service.py", "tally/__init__.py", "tally/cli.py"], certainty = "certain" },
 ]
 ```
 
@@ -61,7 +60,7 @@ breaches = [
 - **Sketch, [`output.md`](../output.md) 7.5:** the rendering for a person, which is not covered.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "output.md 7.5", "graph.md 1.4", "rules.md 9"]
+waits_for = ["output.md 6.1", "output.md 7.5", "rules.md 9"]
 
 [tree]
 "pyproject.toml" = '''

@@ -306,6 +306,24 @@ fn the_next_action_after_inside_repository_names_the_top_as_the_system_gives_it(
     }
 }
 
+/// Holds the folders that a test made, and removes each, with all that it holds, when the test ends, whether it passes or panics, so that nothing of them stays in cargo's folder for a test's files, which a build cache keeps and copies.
+///
+/// A chain of folders whose path passes the system's limit is removed too:
+/// `remove_dir_all` opens each folder relative to the one above it and
+/// removes its entries there, as `rm -rf` does, and never asks the system
+/// for the whole path.
+struct Made(Vec<PathBuf>);
+
+impl Drop for Made {
+    fn drop(&mut self) {
+        for folder in &self.0 {
+            // A folder that cannot be removed is left for the next run's
+            // `fresh`, which removes it before it makes its own.
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
+}
+
 /// Moves the folder `shop` to the end of a chain of folders under `folder`, each named with 250 letters and standing in the one before, until the path that the system resolves passes its limit, 1,024 bytes on macOS and 4,096 elsewhere, and returns the short path that reaches it through links: in `folder` and in each folder of the chain, a link named with the marker `zq` leads into the next folder's own, and the last is the moved folder.
 ///
 /// The chain is made from the folder that the process stands in, which moves down it and then back, since a path from the top of the chain to its end passes the limit.
@@ -332,7 +350,7 @@ fn past_the_limit(folder: &Path, shop: &Path) -> std::io::Result<PathBuf> {
 
 /// Where the system cannot resolve the repository's top, as when its resolved path passes the system's limit, the refusal says the top as it was found and no next action names it, and the top itself is profiled.
 ///
-/// Scenario: a repository that `git init` made holds the shop's seven files, none of them recorded. It is moved to the end of a chain of folders, each named with 250 letters, until its path as the system resolves it passes the system's limit, and is reached by a short path through a link named with the marker `zq` in each folder of the chain. The program is run in the home and asked `profile`, by that short path, of the repository's own folder, `.git`, and of its top.
+/// Scenario: a repository that `git init` made holds the shop's seven files, none of them recorded. It is moved to the end of a chain of folders, each named with 250 letters, until its path as the system resolves it passes the system's limit, and is reached by a short path through a link named with the marker `zq` in each folder of the chain. The program is run in the home and asked `profile`, by that short path, of the repository's own folder, `.git`, and of its top. What the test made is removed when it ends, whether it passes or panics.
 ///
 /// Expected behavior:
 /// - the repository is made, and the system cannot resolve its top's path through the links;
@@ -342,6 +360,7 @@ fn past_the_limit(folder: &Path, shop: &Path) -> std::io::Result<PathBuf> {
 #[test]
 fn where_the_system_cannot_resolve_the_top_no_next_action_names_it() {
     let (room, home) = fresh("unresolved").unwrap();
+    let _made = Made(vec![room.clone(), home.clone()]);
     let shop = room.join("shop");
     for (path, text) in SHOP {
         placed(&shop, path, text).unwrap();

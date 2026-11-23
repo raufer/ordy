@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states of its roots (1.23 to 1.31): the layouts that a build of a project in place puts on Python's path, as measured on the backends' versions that section 5 names, each held as the reading and as the roots found from it. This file holds setuptools and hatchling; `stated/others.rs` the four other backends, and a folder read from a project's folder; `stated/forms.rs` each form that is not read; `stated/unread.rs` each file that cannot be read.
+//! What a project's file states of its roots (1.23 to 1.31): the layouts that a build of a project in place puts on Python's path, as measured on the backends' versions that section 5 names, each held as the reading and as the roots found from it. This file holds setuptools and hatchling's packages; `stated/hatchling.rs` hatchling's `dev-mode-dirs` and a project of hatchling away from the top; `stated/others.rs` the four other backends, and a folder read from a project's folder; `stated/forms.rs` each form that is not read; `stated/unread.rs` each file that cannot be read.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -7,6 +7,7 @@ use std::path::Path;
 use super::super::{Project, Reading, TOP, Unfound, Value, roots, stated};
 
 mod forms;
+mod hatchling;
 mod others;
 mod unread;
 
@@ -257,13 +258,15 @@ fn wheel(names: &[&str]) -> Value {
     hatch(vec![(WHEEL, list(names))])
 }
 
-/// A project of hatchling is rooted where a build of it in place puts the folder above each package that holds a Python file, the packages taken in the order of their paths.
+/// A project of hatchling is rooted where a build of it in place puts the folder above each package that holds a Python file, the packages taken by the number of their parts and then by their paths.
 ///
-/// Scenario: projects of `hatchling.build` at the tree's top, as hatchling 1.33.0 builds each in place: no key, the package under `src` and in the folder; the wheel's `packages` naming `lib/demo_pkg`; `src`, itself the package; `b/demo_pkg`, `c/two` and `a/one`; `src/core` and `src-extra/plugin`; `lib/demo_pkg` and `data/assets`, which holds a JSON file alone; `lib/demo_pkg` and `src/demo`, beside which `src/demo_extra` stands; `src/demo_pkg/.`; `src/demo_pkg/..`; the module file `lib/demo_mod.py`; `a/b/pkg`, of three parts; an empty list, the package under `src`; and `src/demo_pkg` with a `force-include`.
+/// Scenario: projects of `hatchling.build` at the tree's top, as hatchling 1.33.0 builds each in place: no key, the package under `src` and in the folder; the wheel's `packages` naming `lib/demo_pkg`; `src`, itself the package; `b/demo_pkg`, `c/two` and `a/one`; `src/core` and `src-extra/plugin`; `lib/demo_pkg` and `data/assets`, which holds a JSON file alone; `lib/demo_pkg` and `src/demo`, beside which `src/demo_extra` stands; `src/demo_pkg/.`; `src/demo_pkg/..`; the module file `lib/demo_mod.py`; `a/b/pkg`, of three parts; an empty list, the package under `src`; `src/demo_pkg` with a `force-include`; `src/demo_pkg` and `src-extra/ns/plugin`; `a/b/pkg` and `z/pkg2`; and `.` and `src/..`, the project's folder itself, the package in the folder.
 ///
 /// Expected behavior:
 /// - the files with no key state nothing, and are rooted at `src` and at the top;
-/// - the wheel's packages state `lib`; the top; `a`, `b` and `c`; `src-extra` and then `src`; `lib` alone; `lib` alone; `src`; the top; `lib`; `a/b`; the top for the empty list; and `src` beside the `force-include`.
+/// - the wheel's packages state `lib`; the top; `a`, `b` and `c`; `src-extra` and then `src`; `lib` alone; `lib` alone; `src`; the top; `lib`; `a/b`; the top for the empty list; and `src` beside the `force-include`;
+/// - packages of different depths state the shallower first: `src` and then `src-extra/ns`, and `z` and then `a/b`;
+/// - a package that is the project's folder states that folder, the top.
 #[test]
 fn a_project_of_hatchling_is_rooted_above_its_packages() {
     let forced = hatch(vec![
@@ -273,7 +276,7 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
             table(vec![("extra/tool.py", text("demo_pkg/tool.py"))]),
         ),
     ]);
-    let cases: [(Value, &[&str]); 14] = [
+    let cases: [(Value, &[&str]); 18] = [
         (hatch(Vec::new()), SRC),
         (hatch(Vec::new()), FLAT),
         (wheel(&["lib/demo_pkg"]), LIB),
@@ -300,6 +303,19 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
         (wheel(&["a/b/pkg"]), &["a/b/pkg/__init__.py"]),
         (wheel(&[]), SRC),
         (forced, &["src/demo_pkg/__init__.py", "extra/tool.py"]),
+        (
+            wheel(&["src/demo_pkg", "src-extra/ns/plugin"]),
+            &[
+                "src/demo_pkg/__init__.py",
+                "src-extra/ns/plugin/__init__.py",
+            ],
+        ),
+        (
+            wheel(&["a/b/pkg", "z/pkg2"]),
+            &["a/b/pkg/__init__.py", "z/pkg2/__init__.py"],
+        ),
+        (wheel(&["."]), FLAT),
+        (wheel(&["src/.."]), FLAT),
     ];
 
     let got = each_held(&cases);
@@ -327,57 +343,9 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
         ]
     );
     assert_eq!(got[12..14], [states(&[TOP]), states(&["src"])]);
-}
-
-/// A project of hatchling is rooted at its `dev-mode-dirs` where it gives them, in the order of their paths, and else above its build-level `packages` where the wheel's target names none.
-///
-/// Scenario: projects of `hatchling.build` at the tree's top, as hatchling 1.33.0 builds each in place: `dev-mode-dirs` of `b`, `c` and `a`; of `.` and `-x`; of `b`, `c` and `a` beside the wheel's `packages` naming `b/demo_pkg`; of `lib` beside the wheel's `packages` naming `data/assets`, which holds a JSON file alone; the build-level `packages` naming `lib/demo_pkg`; and both, the wheel's naming `src/demo_pkg`, a package under each.
-///
-/// Expected behavior:
-/// - `dev-mode-dirs` state `a`, `b` and `c`; the top and then `-x`; `a`, `b` and `c`; and `lib`, whatever the wheel's `packages` say;
-/// - the build-level `packages` state `lib`, and the wheel's win over them, `src`.
-#[test]
-fn a_project_of_hatchling_is_rooted_at_its_dev_mode_dirs_and_else_above_its_build_s_packages() {
-    let cases: [(Value, &[&str]); 6] = [
-        (hatch(vec![(DEV_DIRS, list(&["b", "c", "a"]))]), THREE),
-        (
-            hatch(vec![(DEV_DIRS, list(&[".", "-x"]))]),
-            &["demo_pkg/__init__.py", "-x/y.py"],
-        ),
-        (
-            hatch(vec![
-                (DEV_DIRS, list(&["b", "c", "a"])),
-                (WHEEL, list(&["b/demo_pkg"])),
-            ]),
-            THREE,
-        ),
-        (
-            hatch(vec![
-                (DEV_DIRS, list(&["lib"])),
-                (WHEEL, list(&["data/assets"])),
-            ]),
-            &["lib/demo_pkg/__init__.py", "data/assets/x.json"],
-        ),
-        (hatch(vec![(BUILD_PACKAGES, list(&["lib/demo_pkg"]))]), LIB),
-        (
-            hatch(vec![
-                (BUILD_PACKAGES, list(&["lib/demo_pkg"])),
-                (WHEEL, list(&["src/demo_pkg"])),
-            ]),
-            &["lib/demo_pkg/__init__.py", "src/demo_pkg/__init__.py"],
-        ),
-    ];
-
-    let got = each_held(&cases);
-
     assert_eq!(
-        got[0..4],
-        [
-            states(&["a", "b", "c"]),
-            states(&[TOP, "-x"]),
-            states(&["a", "b", "c"]),
-            states(&["lib"]),
-        ]
+        got[14..16],
+        [states(&["src", "src-extra/ns"]), states(&["z", "a/b"])]
     );
-    assert_eq!(got[4..6], [states(&["lib"]), states(&["src"])]);
+    assert_eq!(got[16..18], [states(&[TOP]), states(&[TOP])]);
 }

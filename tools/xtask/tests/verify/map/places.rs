@@ -22,7 +22,7 @@ pub(crate) fn as_recorded() -> String {
 
 /// A crate of the workspace that another declares by its version alone is judged as the crate it is.
 ///
-/// Scenario: the face `cli` declares `importa-graph = "0.1.0"` on line 16, with no path, and the root manifest patches the registry's `importa-graph` to the workspace's own crate.
+/// Scenario: the face `cli` declares `ordy-graph = "0.1.0"` on line 16, with no path, and the root manifest patches the registry's `ordy-graph` to the workspace's own crate.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
@@ -41,7 +41,7 @@ fn a_crate_of_the_workspace_declared_by_its_version_is_judged_as_that_crate() {
     );
     assert_eq!(
         manifest(case, "crates/faces/cli/Cargo.toml").get(15),
-        Some(&"importa-graph = \"0.1.0\"")
+        Some(&"ordy-graph = \"0.1.0\"")
     );
 }
 
@@ -100,7 +100,7 @@ fn a_crate_asked_of_the_registry_under_a_tool_s_name_is_not_the_tool() {
     assert_eq!(run.exit, Exit::Clean);
     assert_eq!(heads(&run.out), Vec::<String>::new());
 
-    let host = manifest(case, "crates/hosts/importa/Cargo.toml");
+    let host = manifest(case, "crates/hosts/ordy/Cargo.toml");
     assert!(host.contains(&"model = \"0.2.0\""));
     assert!(host.contains(&"replay = \"0.2.0\""));
     assert!(manifest(case, "tools/model/Cargo.toml").contains(&"name = \"model\""));
@@ -127,11 +127,11 @@ fn a_crate_s_own_release_is_not_the_crate() {
 
     assert!(
         manifest(case, "crates/formats/Cargo.toml")
-            .contains(&"released = { package = \"importa-formats\", version = \"0.0.9\" }")
+            .contains(&"released = { package = \"ordy-formats\", version = \"0.0.9\" }")
     );
     assert!(
         manifest(case, "crates/faces/cli/Cargo.toml")
-            .contains(&"released = { package = \"importa-cli\", version = \"0.0.9\" }")
+            .contains(&"released = { package = \"ordy-cli\", version = \"0.0.9\" }")
     );
 }
 

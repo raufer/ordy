@@ -32,7 +32,7 @@ pub struct Generator {
 /// Every generator of the repository. A later one is one more item.
 pub const GENERATORS: &[Generator] = &[
     Generator {
-        package: "importa-formats",
+        package: "ordy-formats",
         example: "schemas",
         mend: "Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`",
         judges: Some("crates/formats/schemas/"),

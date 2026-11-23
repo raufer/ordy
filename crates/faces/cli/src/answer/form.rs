@@ -2,7 +2,7 @@
 //! Which form an answer takes: the one line, or the rendering that a person asks for.
 
 /// The variable that asks for a form, as `--human` does.
-pub const OUTPUT: &str = "IMPORTA_OUTPUT";
+pub const OUTPUT: &str = "ORDY_OUTPUT";
 
 /// The values of [`OUTPUT`] that are understood, as a refusal states them.
 pub(crate) const EXPECTED: &str = "`json` or `human`";

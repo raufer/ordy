@@ -74,7 +74,7 @@ fn the_longest_path_of_the_tree_is_counted_in_words() {
 /// Expected behavior:
 /// - the actions describe `check`, then `describe`, the nearest first, and then list the tree;
 /// - each command is the program's name, `describe` and a path of the tree, and holds no word of what was asked;
-/// - the next action that describes `check` is the command `importa describe check`, and says ``Describe `check`: its template, its parameters and its refusals.``.
+/// - the next action that describes `check` is the command `ordy describe check`, and says ``Describe `check`: its template, its parameters and its refusals.``.
 #[test]
 fn the_next_actions_of_a_refusal_are_made_from_the_tree_and_never_from_what_was_asked() {
     let tree = stand_in(&["describe", "check"]);
@@ -83,15 +83,15 @@ fn the_next_actions_of_a_refusal_are_made_from_the_tree_and_never_from_what_was_
         tree.near("chek; rm -r x"),
         [
             NextAction::new(
-                "importa describe check",
+                "ordy describe check",
                 "Describe `check`, the leaf nearest to what was asked."
             ),
             NextAction::new(
-                "importa describe describe",
+                "ordy describe describe",
                 "Describe `describe`, the leaf nearest to what was asked."
             ),
             NextAction::new(
-                "importa describe",
+                "ordy describe",
                 "List every leaf of the tree, and the options that every command takes."
             ),
         ]
@@ -99,7 +99,7 @@ fn the_next_actions_of_a_refusal_are_made_from_the_tree_and_never_from_what_was_
     assert_eq!(
         Tree::describing("check"),
         NextAction::new(
-            "importa describe check",
+            "ordy describe check",
             "Describe `check`: its template, its parameters and its refusals."
         )
     );

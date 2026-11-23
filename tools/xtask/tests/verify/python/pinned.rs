@@ -10,7 +10,7 @@ use crate::python::{HUBS, member, note};
 
 /// The clean machine in git, with one source file of the member changed.
 fn changed() -> Fake {
-    member().in_git("M\0python/src/importa/version.py\0", "")
+    member().in_git("M\0python/src/ordy/version.py\0", "")
 }
 
 /// A file beside the project that would configure a tool is that tool's finding.
@@ -252,7 +252,7 @@ fn a_repository_that_holds_no_python_member_is_clean_and_each_stage_says_so() {
 fn a_python_folder_that_holds_files_and_no_project_is_one_finding() {
     let fake = Fake::clean()
         .holding(HUBS)
-        .with_file("/r/python/src/importa/__init__.py", "");
+        .with_file("/r/python/src/ordy/__init__.py", "");
 
     let run = run("verify", &fake);
 

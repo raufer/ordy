@@ -13,7 +13,10 @@
 //! may nor who may stop it can then be read.
 //!
 //! The first reason holds a pull request that neither the bot nor the code
-//! owner opened: the maintainer reads it and merges it. The sixth holds one
+//! owner opened: the maintainer reads it and merges it. The bot is told by
+//! its account's id ([`BOT_ID`]) and by no login: GitHub keeps an account's
+//! id through a change of its login, and gives a login that an account lets
+//! go to whoever takes it next. The sixth holds one
 //! whose code owner's latest review that decides asks for changes, at any
 //! head, as GitHub's own reading of reviews for a merge has it: a review
 //! decides when it approves or asks for changes. A comment decides nothing,
@@ -30,8 +33,9 @@ use crate::finding::Finding;
 use super::answers::{Answers, Owners, Review};
 use super::judge::held_by;
 
-/// The login of the project's bot, as GitHub's REST API spells it.
-pub const BOT: &str = "importa-bot[bot]";
+/// The id of the account of the project's bot, as GitHub's REST API gives
+/// it in a pull request's `user.id`.
+pub const BOT_ID: u64 = 359_646_967;
 
 /// The states of a review that decide whether its author stops a change.
 const DECIDING: [&str; 2] = ["APPROVED", "CHANGES_REQUESTED"];
@@ -116,13 +120,15 @@ fn read(answers: &Answers) -> Result<String, String> {
 /// the bot where the code owner cannot be read.
 #[must_use]
 pub fn authored(answers: &Answers) -> Vec<Finding> {
-    let author = &answers.pull.author;
-    if author.eq_ignore_ascii_case(BOT) {
+    if answers.pull.author_id == Some(BOT_ID) {
         return Vec::new();
     }
+    let author = &answers.pull.author;
     let number = answers.number;
     let by = if author.is_empty() {
         "an account that is gone".to_owned()
+    } else if let Some(id) = answers.pull.author_id {
+        format!("`{author}`, the account `{id}`")
     } else {
         format!("`{author}`")
     };
@@ -131,14 +137,14 @@ pub fn authored(answers: &Answers) -> Vec<Finding> {
         Ok(login) => vec![held_by(
             number,
             &format!(
-                "The pull request was opened by {by}, who is neither the project's bot `{BOT}` nor the code owner `@{login}`."
+                "The pull request was opened by {by}, who is neither the project's bot, the account `{BOT_ID}`, nor the code owner `@{login}`."
             ),
             "Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened.",
         )],
         Err(why) => vec![held_by(
             number,
             &format!(
-                "The pull request was opened by {by}, who is not the project's bot `{BOT}`, and the code owner cannot be read: {why}."
+                "The pull request was opened by {by}, who is not the project's bot, the account `{BOT_ID}`, and the code owner cannot be read: {why}."
             ),
             UNREAD,
         )],

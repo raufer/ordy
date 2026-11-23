@@ -25,7 +25,7 @@ const RUN: &str = "cargo run --quiet --message-format json -p formats --example 
 
 /// The run of the repository's one generator, as `gen` starts it, before its mode.
 const FORMATS: &str =
-    "cargo run --quiet --message-format json -p importa-formats --example schemas --";
+    "cargo run --quiet --message-format json -p ordy-formats --example schemas --";
 
 /// The run of the hubs' generator, as `gen` starts it, before its mode.
 const HUBS: &str = "cargo run --quiet --message-format json -p xtask --example hubs --";
@@ -35,7 +35,7 @@ const CHANGELOG: &str = "cargo run --quiet --message-format json -p xtask --exam
 
 /// `gen` runs each generator of the repository, and says what became of it.
 ///
-/// Scenario: `gen` and `gen --check` each run on a machine where the generator of `importa-formats` and the two examples of `xtask`, the hubs' generator and the changelog's, find every file as they write it.
+/// Scenario: `gen` and `gen --check` each run on a machine where the generator of `ordy-formats` and the two examples of `xtask`, the hubs' generator and the changelog's, find every file as they write it.
 ///
 /// Expected behavior:
 /// - each exits clean and prints no finding;
@@ -61,7 +61,7 @@ fn gen_runs_each_generator_of_the_repository_and_says_what_became_of_it() {
         assert_eq!(
             run.err,
             [
-                format!("{}{wrote}", ran("importa-formats")),
+                format!("{}{wrote}", ran("ordy-formats")),
                 format!("{}{wrote}", ran("xtask hubs")),
                 format!("{}{wrote}", ran("xtask changelog")),
                 "note: `gen` ran 3 generator(s) in 0.00 s.".to_owned()
@@ -246,7 +246,7 @@ fn gen_check_gives_a_change_that_an_older_reader_could_not_read_as_out_003() {
 /// - the run prints what the real run printed;
 /// - each line that it prints has the fix that opens with the generator's own mend, `Undo the change`;
 /// - it exits with findings, as the real run did;
-/// - the note of `importa-formats` says that it wrote nothing.
+/// - the note of `ordy-formats` says that it wrote nothing.
 #[test]
 fn a_change_that_a_generator_refuses_is_out_003_and_gen_names_no_file_as_written() {
     let (run, recorded) = replayed(BREAK, "gen");
@@ -262,7 +262,7 @@ fn a_change_that_a_generator_refuses_is_out_003_and_gen_names_no_file_as_written
     assert_eq!(
         run.err.first().map(String::as_str),
         Some(
-            "note: `importa-formats` ran in 0.00 s, with 1 finding(s) and 0 failed tool(s). It wrote nothing."
+            "note: `ordy-formats` ran in 0.00 s, with 1 finding(s) and 0 failed tool(s). It wrote nothing."
         )
     );
 }

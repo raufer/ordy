@@ -23,7 +23,7 @@ Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no 
 2. Is it what Python's own machinery calls: a hook of pytest, or the Python side of a handle? The member [`python/`](../../../../python/AGENTS.md), which applies the engine's answers and holds no decision that a crate could hold.
 3. Is it what a caller meets: the reading of a caller's words, or a rendering? `faces`.
 4. Does it speak a context's language? That context, `engine` or `session`. What both speak of is the engine's, since the session reads the engine. Then its layer, below.
-5. Is it closed formal machinery that knows no word of importa? `mechanisms`.
+5. Is it closed formal machinery that knows no word of ordy? `mechanisms`.
 6. Is it a published spelling, which a reader outside the repository relies on? `formats`.
 7. Is it plumbing with no policy, which two crates use? `utils`.
 
@@ -38,7 +38,7 @@ Inside a context, the layer is the first yes of these:
 
 Each question starts from the `says` line of its row or its layer in [`crates/map.toml`](../../../../crates/map.toml); where a layer's question says more, it is where the map's own crates stand. The repository's own tool is none of these: it stands outside the rows, in `tools/`, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states its rules.
 
-Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a command line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs).
+Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a command line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/ordy/src/main.rs`](../../../../crates/hosts/ordy/src/main.rs).
 
 Held by nothing yet, save that every crate and tool that the map names says what it holds: a map in which one does not is a `[map]` finding. Once a crate exists, the stage `map` holds what it depends on: [`the-map.md`](the-map.md).
 

@@ -33,7 +33,7 @@ The same split holds for the generated files. `cargo xtask gen --check` decides,
 | run the leaf | a leaf's `run`, such as [`crates/faces/cli/src/describe/run.rs`](../../crates/faces/cli/src/describe/run.rs) | a `Ran`: the outcome, and the next actions |
 | answer the command line | `answer`, in [`crates/faces/cli/src/answer/run.rs`](../../crates/faces/cli/src/answer/run.rs) | an `Answered`: the output, and the form that the caller asked for |
 | what to write, where, and the status | `Answered::text`, `Answered::stream`, `Answered::exit` | a text, a `Stream`, a number |
-| write it, and end the process | `main`, in [`crates/hosts/importa/src/main.rs`](../../crates/hosts/importa/src/main.rs) | the status |
+| write it, and end the process | `main`, in [`crates/hosts/ordy/src/main.rs`](../../crates/hosts/ordy/src/main.rs) | the status |
 
 The host decides nothing. It matches on the stream that the answer names, writes the text, and returns the status that the answer gives. The one thing it adds is what only the writer can know: that the write failed.
 
@@ -41,7 +41,7 @@ What this buys:
 
 - **Every answer is tested as a value,** in both forms, with no process started: the goldens of [`crates/faces/cli/tests/it/goldens.rs`](../../crates/faces/cli/tests/it/goldens.rs).
 - **The rendering for a person is made from the output alone,** so it can show no fact that the line lacks: `render`, in [`crates/faces/cli/src/human/render.rs`](../../crates/faces/cli/src/human/render.rs).
-- **The host's tests are few,** and hold the process alone: [`crates/hosts/importa/tests/it/process.rs`](../../crates/hosts/importa/tests/it/process.rs).
+- **The host's tests are few,** and hold the process alone: [`crates/hosts/ordy/tests/it/process.rs`](../../crates/hosts/ordy/tests/it/process.rs).
 
 ## The rules
 

@@ -14,11 +14,11 @@ pub(super) const TABLE: &str =
     "[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"a/*.json\"]\n";
 
 /// The page's top, as `cargo xtask gen` writes it.
-pub(super) const TOP: &str = "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n";
+pub(super) const TOP: &str = "# Changelog\n\nEach release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n";
 
 /// The root's manifest of the stand-in: the product at `0.1.0`, and the
 /// workspace's requirement on its crate `cli` at `0.0.1`.
-pub(super) const ROOT: &str = "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.1.0\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.1\" }\n";
+pub(super) const ROOT: &str = "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.1.0\"\n\n[workspace.dependencies]\ncli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.1\" }\n";
 
 /// Returns a waiting file of the kind `fixed`, which names `surface` and does not break.
 pub(super) fn waiting(surface: &str) -> String {
@@ -47,16 +47,16 @@ pub(super) fn tree() -> Fake {
         .with_file("/r/tools/xtask/surfaces.toml", TABLE)
         .with_file("/r/a/one.json", "{}\n")
         .with_file(
-            "/r/crates/hosts/importa/Cargo.toml",
-            "[package]\nname = \"importa\"\nversion.workspace = true\n",
+            "/r/crates/hosts/ordy/Cargo.toml",
+            "[package]\nname = \"ordy\"\nversion.workspace = true\n",
         )
         .with_file(
             "/r/crates/hosts/pymodule/Cargo.toml",
-            "[package]\nname = \"importa-pymodule\"\nversion.workspace = true\n",
+            "[package]\nname = \"ordy-pymodule\"\nversion.workspace = true\n",
         )
         .with_file(
             "/r/crates/faces/cli/Cargo.toml",
-            "[package]\nname = \"importa-cli\"\nversion = \"0.0.1\"\n",
+            "[package]\nname = \"ordy-cli\"\nversion = \"0.0.1\"\n",
         )
         .with_file(
             "/r/tools/xtask/Cargo.toml",
@@ -70,10 +70,10 @@ pub(super) fn tree() -> Fake {
 
 /// The program's manifest of a stand-in for `verify`, which states its own
 /// version, `0.1.0`, at line 3.
-pub(super) const PROGRAM: &str = "[package]\nname = \"importa\"\nversion = \"0.1.0\"\n";
+pub(super) const PROGRAM: &str = "[package]\nname = \"ordy\"\nversion = \"0.1.0\"\n";
 
 /// Where the program's manifest lies on a machine.
-pub(super) const MANIFEST: &str = "/r/crates/hosts/importa/Cargo.toml";
+pub(super) const MANIFEST: &str = "/r/crates/hosts/ordy/Cargo.toml";
 
 /// Returns a machine for `verify`: the clean machine, whose workspace holds the tool alone, with a table of one surface and its file; the program's manifest, which states `0.1.0` itself; the entry of `0.1.0` and the page that it gives; and one waiting file that names that surface.
 pub(super) fn kept() -> Fake {
@@ -90,10 +90,10 @@ pub(super) fn kept() -> Fake {
 pub(super) fn with_python(fake: Fake) -> Fake {
     fake.with_file(
         "/r/python/pyproject.toml",
-        "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\ndependencies = [\"importa-cli==0.1.0\"]\n",
+        "[project]\nname = \"ordy-api\"\nversion = \"0.1.0\"\ndependencies = [\"ordy==0.1.0\"]\n",
     )
     .with_file(
-        "/r/python/src/importa/version.py",
+        "/r/python/src/ordy/version.py",
         "VERSION: Final = \"0.1.0\"\n",
     )
 }

@@ -118,7 +118,7 @@ fn of_the_guides(out: &[String]) -> Vec<String> {
 ///   states the name.
 #[test]
 fn a_change_to_a_python_source_of_the_member_wakes_the_stage_and_a_renamed_name_is_found() {
-    let module = "python/src/importa/handle.py";
+    let module = "python/src/ordy/handle.py";
 
     let held = run(
         "verify --fast",
@@ -153,7 +153,7 @@ fn a_change_to_a_python_source_of_the_member_wakes_the_stage_and_a_renamed_name_
 /// - the second holds one, `WORD-002` at the hub's line 7.
 #[test]
 fn a_name_that_only_a_stub_of_the_member_holds_resolves_and_renamed_there_is_found() {
-    let stub = "python/src/importa/_native.pyi";
+    let stub = "python/src/ordy/_native.pyi";
 
     let held = run("verify --fast", &member_with(stub, "class Handle: ...\n"));
     let renamed = run("verify --fast", &member_with(stub, "class Grip: ...\n"));

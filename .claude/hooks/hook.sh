@@ -10,7 +10,7 @@
 # start its build, and speak when it is not there.
 #
 # The program is never built or started through cargo while a hook answers.
-# It is the one at `<cache>/importa/xtask/<key>/xtask`, where `<cache>` is
+# It is the one at `<cache>/ordy/xtask/<key>/xtask`, where `<cache>` is
 # `$XDG_CACHE_HOME` or `~/.cache` and `<key>` is the two hashes git keeps for
 # `tools/xtask` and `Cargo.lock` at `HEAD`: one build serves every checkout of
 # the machine at those sources. Where no cache folder is set, or the one set
@@ -442,7 +442,7 @@ key=$2-$3
 # set or the one set cannot be written, the checkout's own build folder;
 # `$why` then says which of the two it was.
 cache=${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}
-dir=$cache/importa/xtask
+dir=$cache/ordy/xtask
 own=$top/target/xtask/hook
 why=
 if [ -z "$cache" ]; then

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
 breaks = false
-surfaces = ["import importa"]
-text = "The Python package `importa` gives its version, as `importa.__version__`, and refuses to load beside an extension module that was built from another version."
+surfaces = ["import ordy"]
+text = "The Python package `ordy` gives its version, as `ordy.__version__`, and refuses to load beside an extension module that was built from another version."

@@ -126,7 +126,7 @@ The rule file and the answers below are sketches:
 waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5", "rules.md 9"]
 
 [tree]
-"importa.toml" = '''
+"ordy.toml" = '''
 [[bound]]
 id = "the-api-starts-light"
 count = "reach(//hosts/api.py, when=at-import)"
@@ -158,13 +158,13 @@ def export():
 '''
 
 [[commands]]
-line = "importa reach hosts/api.py --when at-import"
+line = "ordy reach hosts/api.py --when at-import"
 words = ["reach", "hosts/api.py", "--when", "at-import"]
 exit = 0
 answer = "Sketch: the seven files that the API loads at import on the wider head, `shop/fmt.py` among them, and `shop/heavy.py`, `shop/sheet.py`, `shop/stubs.py` and `shop/types.py` not."
 
 [[commands]]
-line = "importa check"
+line = "ordy check"
 words = ["check"]
 exit = 4
 answer = "Sketch: a refusal for the new breach of `the-api-starts-light` on its upper side: seven files where the base held six and the limit is four."

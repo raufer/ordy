@@ -395,7 +395,7 @@ waits_for = ["graph.md 2.6"]
 tree = { "a.py" = "import b\n" }
 
 [[commands]]
-line = 'importa check'
+line = 'ordy check'
 words = ["check"]
 exit = 4
 answer = "a sketch"

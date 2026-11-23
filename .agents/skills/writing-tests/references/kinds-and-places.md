@@ -8,13 +8,13 @@ Open this before you write any test: it says which kind the behaviour needs, and
 |---|---|---|---|
 | a unit test | in its concept's folder, in `tests.rs`; in `tests/`, a file for each area, once that file would pass 500 lines | one behaviour of one concept, through the function that its caller calls | [`crates/faces/cli/src/line/tests.rs`](../../../../crates/faces/cli/src/line/tests.rs); [`crates/formats/src/output/tests/`](../../../../crates/formats/src/output/tests/mod.rs) |
 | an integration test | the crate's one binary, `tests/it/`, a file for each concern under its `main.rs` | the crate through its public surface | [`crates/faces/cli/tests/it/`](../../../../crates/faces/cli/tests/it/main.rs) |
-| a host's test | the host's `tests/it/` | the built program as a caller meets it: its two streams and its exit status | [`crates/hosts/importa/tests/it/process.rs`](../../../../crates/hosts/importa/tests/it/process.rs) |
+| a host's test | the host's `tests/it/` | the built program as a caller meets it: its two streams and its exit status | [`crates/hosts/ordy/tests/it/process.rs`](../../../../crates/hosts/ordy/tests/it/process.rs) |
 | a doc test | the `# Examples` of a public item's doc comment | that the example a reader copies runs | [`crates/formats/src/lib.rs`](../../../../crates/formats/src/lib.rs) |
 | a census | the crate's integration binary | every member of one list, held to what it declares | [`crates/faces/cli/tests/it/census.rs`](../../../../crates/faces/cli/tests/it/census.rs) |
 | a planted case | beside the check that it proves | that the check finds a fault made on purpose | [`crates/faces/cli/tests/it/planted.rs`](../../../../crates/faces/cli/tests/it/planted.rs) |
 | a golden | in a folder beside the test that compares it | the bytes of every answer, in each form | [`crates/faces/cli/tests/it/goldens/`](../../../../crates/faces/cli/tests/it/goldens/json/tree.json) |
 | a recorded case | `tools/xtask/tests/verify/cases/` | a tool's real output, replayed on the fake machine | [`tools/xtask/tests/verify/cases/map/`](../../../../tools/xtask/tests/verify/cases/map/map-control.txt) |
-| a Python test | `python/tests/`, in the mirror of its source file: `tests/<folders>/test_<name>.py` for `src/importa/<folders>/<name>.py` | one behaviour of the Python member | [`python/tests/test_version.py`](../../../../python/tests/test_version.py) |
+| a Python test | `python/tests/`, in the mirror of its source file: `tests/<folders>/test_<name>.py` for `src/ordy/<folders>/<name>.py` | one behaviour of the Python member | [`python/tests/test_version.py`](../../../../python/tests/test_version.py) |
 
 A port's suite is one more kind, which the map states and no crate holds: a crate beside its port, whose word ends `-suite`, that only tests depend on (MAP-012).
 

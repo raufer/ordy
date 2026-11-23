@@ -260,7 +260,7 @@ note: at the base, perch answered 2 scan(s), with 4 request(s) for $0.000100; 0 
 note: inherited from `main`: [TEST-005.outcomes] sample/outcomes.rs:35: The model is 90% sure that `a_total_of_no_lines_is_zero` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `a_total_of_no_lines_is_zero` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.
 note: inherited from `main`: [TEST-005.outcomes] sample/test_outcomes.py:19: The model is 87% sure that `test_a_total_of_no_lines_is_zero` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `test_a_total_of_no_lines_is_zero` so that the rule holds. Where the model is wrong, write `# perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.
 note: `TEST-005.outcomes`: asked 9, broken 2, dismissed 1, inherited 2.
-note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does not fail the run.
+note: `ORDY_SEMANTIC` is `report`: what the model found is printed, and does not fail the run.
 === base: /p/node_modules/.bin/perch scan sample/outcomes.rs --filter type=lint --min 0 --all --json: exit 0
 {
   "run": {

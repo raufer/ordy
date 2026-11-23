@@ -25,7 +25,7 @@ pub(super) fn machine(tracked: &str) -> Fake {
         .in_git(tracked, "")
         .with_file(&format!("/r/{LIB}"), "fn a() {}\n")
         .with_file(&format!("/r/{PY}"), "def test_a():\n    pass\n")
-        .with_file("/r/python/src/importa/version.py", "VERSION = 1\n")
+        .with_file("/r/python/src/ordy/version.py", "VERSION = 1\n")
 }
 
 /// The stage reads the Rust files of a crate that the change affects, and
@@ -85,7 +85,7 @@ fn the_stage_reads_the_rust_files_of_an_affected_crate_and_judges_each_test() {
 ///   the two other lints judge every file read.
 #[test]
 fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() {
-    let other = "python/src/importa/version.py";
+    let other = "python/src/ordy/version.py";
     let silenced = format!(
         r#"{{"file":"{}","range":{{"byteOffset":{{"end":11,"start":0}},"start":{{"line":0}}}},"ruleId":"python-silenced"}}"#,
         copy(other)
@@ -98,7 +98,7 @@ fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() 
         silenced,
     ]
     .join("\n");
-    let fake = machine("M\0python/src/importa/version.py\0")
+    let fake = machine("M\0python/src/ordy/version.py\0")
         .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
 
     let run = run("verify --fast", &fake);
@@ -113,7 +113,7 @@ fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() 
     assert_eq!(
         ours,
         [
-            "[LINTS-002] python/src/importa/version.py:1",
+            "[LINTS-002] python/src/ordy/version.py:1",
             "[TEST-005] python/tests/test_a.py:11",
             "[TEST-017] python/tests/test_a.py:11"
         ]
@@ -222,7 +222,7 @@ fn the_stage_reads_every_folder_of_a_crate_but_cargo_s_own_target_at_its_root() 
 #[test]
 fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
     let deep = "python/tests/v1.0/deep/test_dotdir.py";
-    let fake = machine("M\0python/src/importa/version.py\0")
+    let fake = machine("M\0python/src/ordy/version.py\0")
         .with_file(&format!("/r/{deep}"), "def test_a():\n    pass\n");
 
     run("verify --fast", &fake);
@@ -231,7 +231,7 @@ fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
     assert_eq!(scans.len(), 1);
     assert!(scans[0].ends_with(&format!(
         "--json=stream -- {} {} {}",
-        copy("python/src/importa/version.py"),
+        copy("python/src/ordy/version.py"),
         copy(PY),
         copy(deep)
     )));
@@ -251,7 +251,7 @@ fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
 /// - the function is no finding of the lints of tests: a stub holds none.
 #[test]
 fn a_stub_of_the_member_is_read_with_its_python_files_as_python() {
-    let stub = "python/src/importa/_native.pyi";
+    let stub = "python/src/ordy/_native.pyi";
     let silenced = format!(
         r#"{{"file":"{}","range":{{"byteOffset":{{"end":11,"start":0}},"start":{{"line":0}}}},"ruleId":"python-silenced"}}"#,
         copy(stub)
@@ -260,11 +260,11 @@ fn a_stub_of_the_member_is_read_with_its_python_files_as_python() {
         read_at(&copy(stub), "python"),
         test_at(&copy(stub), "python-def", "test_b", 1),
         silenced,
-        read_at(&copy("python/src/importa/version.py"), "python"),
+        read_at(&copy("python/src/ordy/version.py"), "python"),
         read_at(&copy(PY), "python"),
     ]
     .join("\n");
-    let fake = machine("M\0python/src/importa/version.py\0")
+    let fake = machine("M\0python/src/ordy/version.py\0")
         .with_file(&format!("/r/{stub}"), "# noqa: F401\n")
         .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
 
@@ -275,7 +275,7 @@ fn a_stub_of_the_member_is_read_with_its_python_files_as_python() {
     assert!(scans[0].ends_with(&format!(
         "--json=stream -- {} {} {}",
         copy(stub),
-        copy("python/src/importa/version.py"),
+        copy("python/src/ordy/version.py"),
         copy(PY)
     )));
     let ours: Vec<&String> = run
@@ -362,7 +362,7 @@ fn a_file_that_the_folders_of_two_affected_crates_hold_is_read_once() {
     let inner = "tools/xtask/inner/src/lib.rs";
     let described = metadata("0.13.6").replacen(
         r#""packages":["#,
-        r#""packages":[{"name":"importa-inner","manifest_path":"/r/tools/xtask/inner/Cargo.toml","dependencies":[],"targets":[{"name":"importa_inner","kind":["lib"]}]},"#,
+        r#""packages":[{"name":"ordy-inner","manifest_path":"/r/tools/xtask/inner/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_inner","kind":["lib"]}]},"#,
         1,
     );
     let fake = machine(&format!("M\0{inner}\0M\0{LIB}\0"))

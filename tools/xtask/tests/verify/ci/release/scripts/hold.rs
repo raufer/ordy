@@ -92,7 +92,7 @@ pub(in crate::ci::release) const HOLD_EVERY_ARTEFACT_TO_THE_WORKSPACE_S_VERSION_
     &str = r#"set -euo pipefail
 work=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")
 version=$(cargo metadata --no-deps --format-version 1 --locked \
-  | jq -r '.packages[] | select(.name == "importa") | .version')
+  | jq -r '.packages[] | select(.name == "ordy") | .version')
 py=$(printf '%s' "$version" | sed -e 's/-alpha\./a/' -e 's/-beta\./b/' -e 's/-rc\./rc/')
 held=0
 refuse() {
@@ -126,7 +126,7 @@ for target in $(cat "$work/wheels"); do
     aarch64-pc-windows-msvc) tags=win_arm64 ;;
     *) tags=none ;;
   esac
-  for wheel in "importa_cli-$py-py3-none" "importa_api-$py-cp311-abi3"; do
+  for wheel in "ordy-$py-py3-none" "ordy_api-$py-cp311-abi3"; do
     found=""
     for file in release-out/"$wheel"-*.whl; do
       platforms=${file#release-out/"$wheel"-}
@@ -142,46 +142,46 @@ for target in $(cat "$work/wheels"); do
     unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
     expect "$meta/METADATA" Version "$py"
     case "$wheel" in
-      importa_cli-*) expect "$meta/METADATA" Name importa-cli ;;
+      ordy-*) expect "$meta/METADATA" Name ordy ;;
       *)
-        expect "$meta/METADATA" Name importa-api
-        expect "$meta/METADATA" Requires-Dist "importa-cli==$py"
+        expect "$meta/METADATA" Name ordy-api
+        expect "$meta/METADATA" Requires-Dist "ordy==$py"
         ;;
     esac
   done
 done
 if [ "$SYSTEM" = linux ]; then
-  for file in release-out/importa_api-"$py"-cp315-*.whl; do
+  for file in release-out/ordy_api-"$py"-cp315-*.whl; do
     platforms=${file##*-}
     if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
       refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
     fi
     unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
-    expect "$meta/METADATA" Name importa-api
+    expect "$meta/METADATA" Name ordy-api
     expect "$meta/METADATA" Version "$py"
-    expect "$meta/METADATA" Requires-Dist "importa-cli==$py"
+    expect "$meta/METADATA" Requires-Dist "ordy==$py"
     wheels=$((wheels + 1))
   done
-  for name in importa_cli importa_api; do
+  for name in ordy ordy_api; do
     mkdir -p "$meta/$name"
     tar -xzf "release-out/$name-$py.tar.gz" -C "$meta/$name"
     expect "$meta/$name/$name-$py/PKG-INFO" Version "$py"
   done
-  expect "$meta/importa_cli/importa_cli-$py/PKG-INFO" Name importa-cli
-  expect "$meta/importa_api/importa_api-$py/PKG-INFO" Name importa-api
-  expect "$meta/importa_api/importa_api-$py/PKG-INFO" Requires-Dist "importa-cli==$py"
+  expect "$meta/ordy/ordy-$py/PKG-INFO" Name ordy
+  expect "$meta/ordy_api/ordy_api-$py/PKG-INFO" Name ordy-api
+  expect "$meta/ordy_api/ordy_api-$py/PKG-INFO" Requires-Dist "ordy==$py"
 fi
 made=$(find release-out -maxdepth 1 -name '*.whl' | grep -c . || true)
 if [ "$made" != "$wheels" ]; then
   refuse "the job made $made wheels, and $wheels of them are the ones that its targets owe"
 fi
 for target in $(cat "$work/archives"); do
-  if [ -z "$(find release-out -maxdepth 1 \( -name "importa-$target.tar.xz" -o -name "importa-$target.zip" \))" ]; then
+  if [ -z "$(find release-out -maxdepth 1 \( -name "ordy-$target.tar.xz" -o -name "ordy-$target.zip" \))" ]; then
     refuse "dist made no archive for $target"
   fi
 done
 for target in $(cat "$work/native"); do
-  archive=$(find release-out "$WHEELS" -maxdepth 1 \( -name "importa-$target.tar.xz" -o -name "importa-$target.zip" \) | head -n 1)
+  archive=$(find release-out "$WHEELS" -maxdepth 1 \( -name "ordy-$target.tar.xz" -o -name "ordy-$target.zip" \) | head -n 1)
   if [ -z "$archive" ]; then
     refuse "no archive for $target is here to run"
     continue
@@ -192,7 +192,7 @@ for target in $(cat "$work/native"); do
     *.zip) unzip -q "$archive" -d "$meta/archive" ;;
     *) tar -xJf "$archive" -C "$meta/archive" ;;
   esac
-  program=$(find "$meta/archive" -type f \( -name importa -o -name importa.exe \) | head -n 1)
+  program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)
   said=$("$program" --version | jq -r '.result.version')
   if [ "$said" != "$version" ]; then
     refuse "the program of $archive gives --version '$said', where the workspace gives '$version'"
@@ -209,7 +209,7 @@ pub(in crate::ci::release) const INSTALL_EACH_WHEEL_INTO_AN_ENVIRONMENT_OF_ITS_O
     &str = r#"set -euo pipefail
 work=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")
 version=$(cargo metadata --no-deps --format-version 1 --locked \
-  | jq -r '.packages[] | select(.name == "importa") | .version')
+  | jq -r '.packages[] | select(.name == "ordy") | .version')
 py=$(printf '%s' "$version" | sed -e 's/-alpha\./a/' -e 's/-beta\./b/' -e 's/-rc\./rc/')
 if [ -z "$(find "$WHEELS" -maxdepth 1 -name '*.whl')" ]; then
   echo "This system runs no wheel."
@@ -226,16 +226,16 @@ programs() {
   fi
 }
 "$python" -m venv "$smoke/cli"
-"$(programs "$smoke/cli")/python" -m pip install --quiet --no-index --only-binary :all: --find-links "$WHEELS" "importa-cli==$py"
-said=$("$(programs "$smoke/cli")/importa" --version | jq -r '.result.version')
+"$(programs "$smoke/cli")/python" -m pip install --quiet --no-index --only-binary :all: --find-links "$WHEELS" "ordy==$py"
+said=$("$(programs "$smoke/cli")/ordy" --version | jq -r '.result.version')
 test "$said" = "$version"
-"$(programs "$smoke/cli")/importa" describe > "$smoke/describe.json"
+"$(programs "$smoke/cli")/ordy" describe > "$smoke/describe.json"
 test "$(jq -r '.ok' "$smoke/describe.json")" = true
 "$python" -m venv "$smoke/api"
-"$(programs "$smoke/api")/python" -m pip install --quiet --no-index --only-binary :all: --find-links "$WHEELS" "importa-api==$py"
-built=$("$(programs "$smoke/api")/python" -I -c 'import importa.native; print(importa.native.built())' | tr -d '\r')
+"$(programs "$smoke/api")/python" -m pip install --quiet --no-index --only-binary :all: --find-links "$WHEELS" "ordy-api==$py"
+built=$("$(programs "$smoke/api")/python" -I -c 'import ordy.native; print(ordy.native.built())' | tr -d '\r')
 test "$built" = "$version"
-echo "importa-cli runs importa --version and importa describe, and importa-api imports and was built from $built, under $("$python" --version)."
+echo "ordy runs ordy --version and ordy describe, and ordy-api imports and was built from $built, under $("$python" --version)."
 "#;
 
 /// The script of the step "Note the runner's paths for the check of every artefact".
@@ -289,13 +289,13 @@ pub(in crate::ci::release) const RUN_THE_GIL_S_TEST_ON_A_FREE_THREADED_PYTHON: &
 work=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")
 ft=$(uv python find 3.15t)
 uv venv --quiet --python "$ft" "$work/ft-env"
-VIRTUAL_ENV="$work/ft-env" uv pip install --quiet --no-index --only-binary :all: --find-links release-out importa-api
+VIRTUAL_ENV="$work/ft-env" uv pip install --quiet --no-index --only-binary :all: --find-links release-out ordy-api
 pins=$(uv export --directory python --frozen --only-group dev --no-hashes --no-header --no-annotate \
   | grep -E '^(pytest|pytest-timeout|iniconfig|packaging|pluggy|pygments)==')
 VIRTUAL_ENV="$work/ft-env" uv pip install --quiet $pins
 cd python
 "$work/ft-env/bin/python" -W error -m pytest -p no:cacheprovider tests/test_native.py -k gil
-"$work/ft-env/bin/python" -W error -I -c 'import sys, importa.native; assert not sys._is_gil_enabled(), "the GIL is enabled"; print("The GIL stays disabled after the extension module loads.")'
+"$work/ft-env/bin/python" -W error -I -c 'import sys, ordy.native; assert not sys._is_gil_enabled(), "the GIL is enabled"; print("The GIL stays disabled after the extension module loads.")'
 "#;
 
 /// The script of the step "Say what the run built, and that it published nothing".

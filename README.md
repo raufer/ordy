@@ -1,12 +1,12 @@
-# importa
+# ordy
 
-[![ci](https://github.com/reveal-hub/importa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/reveal-hub/importa/actions/workflows/ci.yml)
+[![ci](https://github.com/reveal-hub/ordy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/reveal-hub/ordy/actions/workflows/ci.yml)
 
-importa makes a Python codebase's dependency graph a fact that tools and agents can ask: which imports are allowed, which tests a change owes, what the structure costs.
+ordy makes a Python codebase's dependency graph a fact that tools and agents can ask: which imports are allowed, which tests a change owes, what the structure costs.
 
 ## State
 
-importa is at its bootstrap. The repository holds its own tool, [`tools/xtask`](tools/xtask), which judges every change, and the three crates that make the program `importa`. The program has one command, `importa describe`, which prints its own command tree, and [`docs/spec/output.md`](docs/spec/output.md) says what every command prints. Nothing of the engine exists yet.
+ordy is at its bootstrap. The repository holds its own tool, [`tools/xtask`](tools/xtask), which judges every change, and the three crates that make the program `ordy`. The program has one command, `ordy describe`, which prints its own command tree, and [`docs/spec/output.md`](docs/spec/output.md) says what every command prints. Nothing of the engine exists yet.
 
 ## Verify a change
 

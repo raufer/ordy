@@ -5,11 +5,11 @@
 //! and the number of a section or a statement of it, as `graph.md 2.6`),
 //! `tree` (each key a file's path, each value its text) and `commands`, each
 //! a table of `line`, `words`, `exit` and `answer`. The answers are read and
-//! not judged: no page states them yet. A line is one call of `importa`
+//! not judged: no page states them yet. A line is one call of `ordy`
 //! that a terminal reads as the shells' `-c` does, so it holds none of
 //! [`MORE_THAN_ONE`], no `#`, `{` or `}` outside quotes, no `!` outside
 //! single quotes, and no `\` at its end. Each line is run under each shell of
-//! [`SHELLS`], in an empty folder, with `importa` a function that hands its
+//! [`SHELLS`], in an empty folder, with `ordy` a function that hands its
 //! words to the stand-in program `words`; both shells must hand exactly the
 //! words that the case states, exit `0` and write nothing to standard error.
 //! So an unquoted pattern or parenthesis, which a shell reads as its own, is
@@ -34,7 +34,7 @@ pub(crate) const SHELLS: [(&str, &[&str]); 2] = [
 
 /// The characters that end a command or start another program's work, which
 /// no line of a case holds, in quotes or out, so that each line is one call
-/// of `importa`.
+/// of `ordy`.
 pub(crate) const MORE_THAN_ONE: [char; 8] = ['\n', ';', '|', '&', '`', '$', '<', '>'];
 
 /// One command line of a case, the words that it hands to the program, and
@@ -43,7 +43,7 @@ pub(crate) const MORE_THAN_ONE: [char; 8] = ['\n', ';', '|', '&', '`', '$', '<',
 pub(crate) struct Line {
     /// The line, as a person or an agent types it.
     pub(crate) typed: String,
-    /// The words that the line hands to `importa`.
+    /// The words that the line hands to `ordy`.
     pub(crate) words: Vec<String>,
     /// The line of the case that gives it.
     pub(crate) at: usize,
@@ -111,10 +111,10 @@ fn command(at: At<'_>, value: &Value<'_>) -> Result<Line, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let given = fields.required("line")?;
     let line = text(at, given)?;
-    if !(line == "importa" || line.starts_with("importa ")) {
+    if !(line == "ordy" || line.starts_with("ordy ")) {
         return Err(at.fault(
             given.span().start,
-            "A line is one call of `importa`, and opens with its name.",
+            "A line is one call of `ordy`, and opens with its name.",
         ));
     }
     if let Some(character) = read_otherwise(&line) {
@@ -135,7 +135,7 @@ fn command(at: At<'_>, value: &Value<'_>) -> Result<Line, String> {
 /// terminal reads otherwise than the shells' `-c`.
 fn otherwise(character: char) -> String {
     format!(
-        "A line is one call of `importa` that a terminal reads as the shells' `-c` does, and `{}` is read otherwise here.",
+        "A line is one call of `ordy` that a terminal reads as the shells' `-c` does, and `{}` is read otherwise here.",
         character.escape_default()
     )
 }
@@ -185,7 +185,7 @@ pub(crate) fn read_otherwise(typed: &str) -> Option<char> {
 }
 
 /// Returns each failure of `line`, of the case at `case`, under each of
-/// `shells`, run in the empty `folder` with `importa` handing its words to
+/// `shells`, run in the empty `folder` with `ordy` handing its words to
 /// the program `stand_in`: a line that a terminal reads otherwise, which
 /// is run under no shell, a shell that is not on the machine, a run that
 /// fails or writes to standard error, and words other than the case states.
@@ -199,10 +199,7 @@ pub(crate) fn handed(
     if let Some(character) = read_otherwise(&line.typed) {
         return vec![format!("{case}:{}: {}", line.at, otherwise(character))];
     }
-    let script = format!(
-        "importa() {{ \"$IMPORTA_WORDS\" \"$@\"; }}\n{}\n",
-        line.typed
-    );
+    let script = format!("ordy() {{ \"$ORDY_WORDS\" \"$@\"; }}\n{}\n", line.typed);
     let expected = format!("{}\n", json(&line.words));
     let mut failures = Vec::new();
     for (shell, starts) in shells {
@@ -212,7 +209,7 @@ pub(crate) fn handed(
             .current_dir(folder)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-            .env("IMPORTA_WORDS", stand_in)
+            .env("ORDY_WORDS", stand_in)
             .stdin(Stdio::null())
             .output();
         let place = format!("{case}:{}", line.at);

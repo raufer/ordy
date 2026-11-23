@@ -13,7 +13,7 @@ use crate::{ExitClass, Refusal};
 pub const FORMAT_VERSION: u32 = 1;
 
 /// The program's name, which opens the `command` of every line and of every next action.
-pub const PROGRAM: &str = "importa";
+pub const PROGRAM: &str = "ordy";
 
 /// A command that may follow, written so that it runs as it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,17 +64,17 @@ pub enum Outcome {
 /// # Examples
 ///
 /// ```
-/// use importa_formats::{NextAction, Outcome, Output};
+/// use ordy_formats::{NextAction, Outcome, Output};
 /// use serde_json::{Map, json};
 ///
 /// let output = Output::new(
-///     "importa describe",
+///     "ordy describe",
 ///     Outcome::Result { args: Map::new(), result: json!({ "tree": { "leaves": [], "options": [] } }) },
-///     vec![NextAction::new("importa describe describe", "Describe `describe`.")],
+///     vec![NextAction::new("ordy describe describe", "Describe `describe`.")],
 /// );
 /// assert_eq!(
 ///     output.line(),
-///     r#"{"format_version":1,"ok":true,"command":"importa describe","args":{},"result":{"tree":{"leaves":[],"options":[]}},"next_actions":[{"command":"importa describe describe","description":"Describe `describe`."}]}"#,
+///     r#"{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[],"options":[]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`."}]}"#,
 /// );
 /// assert_eq!(output.exit_class().number(), 0);
 /// ```

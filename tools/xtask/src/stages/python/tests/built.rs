@@ -37,7 +37,7 @@ fn the_wheel_may_differ_for_a_file_of_the_extension_s_crate_or_of_the_workspace_
     for path in [
         "crates/hosts/pymodule.md",
         "crates/hosts/pymodules/src/lib.rs",
-        "crates/hosts/importa/src/main.rs",
+        "crates/hosts/ordy/src/main.rs",
     ] {
         assert!(!built_from(path), "{path}");
     }
@@ -121,7 +121,7 @@ fn a_change_to_what_the_wheel_is_built_from_asks_for_every_test() {
         chosen(
             &change(&[
                 ("crates/hosts/pymodule/src/lib.rs", false),
-                ("python/src/importa/version.py", false),
+                ("python/src/ordy/version.py", false),
             ]),
             &held
         ),
@@ -135,10 +135,7 @@ fn a_change_to_what_the_wheel_is_built_from_asks_for_every_test() {
         every
     );
     assert_eq!(
-        chosen(
-            &change(&[("crates/hosts/importa/src/main.rs", false)]),
-            &held
-        ),
+        chosen(&change(&[("crates/hosts/ordy/src/main.rs", false)]), &held),
         Chosen::Every("the change touches no file of the member.".to_owned())
     );
 }
@@ -156,14 +153,14 @@ fn a_change_to_what_the_wheel_is_built_from_asks_for_every_test() {
 fn maturin_is_asked_at_its_pin_and_the_stage_says_which_wheel_it_built() {
     let built = Built {
         site: PathBuf::from("/r/target/xtask/site/python"),
-        wheel: "importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl".to_owned(),
+        wheel: "ordy_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl".to_owned(),
         took: Duration::from_millis(1234),
     };
 
     assert_eq!(package("1.16.0"), "maturin==1.16.0");
     assert_eq!(
         built.said(),
-        "It built `importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 1.23 s, and ran the tests on it as installed."
+        "It built `ordy_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 1.23 s, and ran the tests on it as installed."
     );
 }
 

@@ -9,13 +9,13 @@ The first half stands outside the core: which hub widens selections most is a ra
 `kernel/util.py` is the hub: `shop/cart.py` and `shop/ledger.py` import it, and `shop/views.py` imports `cart`. The dependents of the hub intersected with the test files, `kind:test`, name every test that reaches it (3.4 of [`graph.md`](../graph.md), 1.6 and 2.2 of [`selector.md`](../selector.md)): on the tree, all three. With `shop/cart.py`'s import of the hub cut, they name `tests/test_ledger.py` alone.
 
 - **Sketch, [`graph.md`](../graph.md) 5:** `--cut`, which makes the second graph from the tree; here it is written out.
-- **Sketch, [`graph.md`](../graph.md) 5:** how a file's kind is read from its path; here each test file is written out.
 - **Sketch, [`rules.md`](../rules.md) 9:** the ranking of hubs by how much each widened the selections of past runs, read from their records.
 
 ```toml layer-1
 [graphs.tree]
 files = ["kernel/util.py", "shop/cart.py", "shop/ledger.py", "shop/views.py", "tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
 tests = ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
+kinds = "read"
 certain = [
   ["shop/cart.py", "kernel/util.py"],
   ["shop/ledger.py", "kernel/util.py"],
@@ -28,6 +28,7 @@ certain = [
 [graphs.cut]
 files = ["kernel/util.py", "shop/cart.py", "shop/ledger.py", "shop/views.py", "tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
 tests = ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
+kinds = "read"
 certain = [
   ["shop/ledger.py", "kernel/util.py"],
   ["shop/views.py", "shop/cart.py"],

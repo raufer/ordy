@@ -217,6 +217,11 @@ impl<'a> Walk<'a> {
             self.loaded(&decorator.expression);
         }
         self.defaults(&function.parameters);
+        // A parameter is the function's own name: in its body, it is no
+        // spelling of `TYPE_CHECKING`.
+        for parameter in &function.parameters {
+            self.spelled.ends(parameter.name().as_str());
+        }
         self.within
             .push((Within::Body(self.body_of(&function.name)), None));
         self.bodies += 1;
@@ -248,11 +253,13 @@ impl<'a> Walk<'a> {
         self.within.pop();
     }
 
-    /// Reads an `if` statement: each branch in its own guard.
+    /// Reads an `if` statement: each branch in its own guard, and each
+    /// `elif` from its own start, which is the place of what its test binds.
     fn branches(&mut self, branches: &'a StmtIf) {
         self.loaded(&branches.test);
         self.guarded(self.tested(&branches.test), &branches.body);
         for clause in &branches.elif_else_clauses {
+            self.statement = clause.range.start().to_usize();
             let guard = match &clause.test {
                 Some(test) => {
                     self.loaded(test);
@@ -329,10 +336,12 @@ impl<'a> Walk<'a> {
         self.guarded(Guard::While, &during.orelse);
     }
 
-    /// Reads a `match` statement: each `case` block in its own guard.
+    /// Reads a `match` statement: each `case` block in its own guard, and
+    /// from its own start, which is the place of what its pattern binds.
     fn cases(&mut self, matched: &'a StmtMatch) {
         self.loaded(&matched.subject);
         for case in &matched.cases {
+            self.statement = case.range.start().to_usize();
             self.patterned(&case.pattern);
             self.loaded_if(case.guard.as_deref());
             self.guarded(Guard::Match, &case.body);

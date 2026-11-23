@@ -10,6 +10,17 @@
 //! of the module is not followed, and neither is a name `TYPE_CHECKING`
 //! that the file takes from elsewhere: such a branch is read as any `if`,
 //! whose imports run.
+//!
+//! A spelling holds from the import that gives it to the next statement
+//! written after it that binds its name otherwise, wherever in the file
+//! that statement stands, a function's body among the places: an
+//! assignment, save one that gives the name `TYPE_CHECKING` the literal
+//! `False`; `del`; another import; a `def`, a `class` or a parameter of a
+//! `def`; the target of a `for` or of a `with`; `:=`; an `except`, a
+//! `case` or a `type` statement. The import written again gives the
+//! spelling again. What is not seen: a star import that brings the name,
+//! and a binding by `:=` or by a `case` in an expression that does not run
+//! while the module loads.
 
 use facts::{Body, Enclosure, Guard, Within};
 use ruff_python_ast::{Expr, Identifier};
@@ -35,7 +46,9 @@ pub(super) struct Spelled {
 }
 
 impl Spelled {
-    /// Takes `import module`, written with no `as`.
+    /// Takes an import, written with no `as`, of a module whose name's
+    /// first part is `module`, which the statement binds: `import typing`,
+    /// and `import typing.re` too.
     pub(super) fn module(&mut self, module: &str) {
         let known = TYPING.into_iter().find(|known| *known == module);
         if let Some(known) = known
@@ -45,11 +58,35 @@ impl Spelled {
         }
     }
 
-    /// Takes `from module import name`, from the top and written with no
-    /// `as`.
-    pub(super) fn name(&mut self, module: &str, name: &str) {
-        if name == TYPE_CHECKING && TYPING.contains(&module) {
-            self.name = true;
+    /// Returns whether `from module import name`, from the top and written
+    /// with no `as`, gives the name `TYPE_CHECKING` as one of the two
+    /// modules gives it.
+    pub(super) fn gives(module: &str, name: &str) -> bool {
+        name == TYPE_CHECKING && TYPING.contains(&module)
+    }
+
+    /// Takes a statement that gives the name, as [`Spelled::gives`] says.
+    pub(super) const fn named(&mut self) {
+        self.name = true;
+    }
+
+    /// Takes a statement that binds `name` otherwise than by the import
+    /// that gives a spelling: the spelling that the name is ends.
+    pub(super) fn ends(&mut self, name: &str) {
+        if name == TYPE_CHECKING {
+            self.name = false;
+        }
+        self.modules.retain(|module| *module != name);
+    }
+
+    /// Takes an assignment of `value` to `name`. The spelling that the name
+    /// is ends, save where the name is `TYPE_CHECKING` and the value the
+    /// literal `False`, under which the branch still never runs.
+    pub(super) fn assigned(&mut self, name: &str, value: &Expr) {
+        let stays = name == TYPE_CHECKING
+            && matches!(value, Expr::BooleanLiteral(literal) if !literal.value);
+        if !stays {
+            self.ends(name);
         }
     }
 }
@@ -104,7 +141,8 @@ impl Walk<'_> {
     /// imports the name from `typing` or `typing_extensions` under its own
     /// name; and `typing.TYPE_CHECKING` or
     /// `typing_extensions.TYPE_CHECKING`, where a statement before it
-    /// imports that module under its own name. No other test is read so:
+    /// imports that module under its own name; each where no statement
+    /// between the two binds the name otherwise. No other test is read so:
     /// not `not TYPE_CHECKING`, whose `else` runs, nor a comparison, a
     /// call, `and` or `or` with it, an alias of the name or of the module,
     /// a name that an assignment gives its value, nor a constant such as

@@ -291,6 +291,104 @@ fn type_checking_is_read_only_as_typing_gives_it_by_an_import_written_before() {
     }
 }
 
+/// A spelling of `TYPE_CHECKING` ends at the next statement that binds its name otherwise.
+///
+/// Scenario: the members are twenty-six files. Each of the first twenty imports `TYPE_CHECKING` from `typing`, binds the name otherwise in one statement, and then imports `a` under `if TYPE_CHECKING:`: by an assignment of `True`; an unpacking; an annotated assignment of `True`; `|=`; `del`; `import os as TYPE_CHECKING`; `from os import TYPE_CHECKING`; `from os import sep as TYPE_CHECKING`; a `def` and a `class` of that name; the target of a `for` and of a `with`; `:=`; the name of an `except`; the three captures of a `case`; a `type` statement; a parameter of a `def`; and an assignment of `True` in the body of a function. Each of the last six imports `typing`, or `typing_extensions`, binds that module's name otherwise, and then imports `a` under `if typing.TYPE_CHECKING:`, or under the other module's: by an assignment; `import os as typing`; `from os import typing`; a `def` of that name; an assignment of `False`; and an assignment to `typing_extensions`.
+///
+/// Expected behavior:
+/// - in each file, the import of `a` stands in one guard, an `if`: its statement is read as one that runs.
+#[test]
+fn a_spelling_of_type_checking_ends_at_the_next_binding_of_its_name() {
+    let name = [
+        "TYPE_CHECKING = True\n",
+        "TYPE_CHECKING, x = False, 1\n",
+        "TYPE_CHECKING: bool = True\n",
+        "TYPE_CHECKING |= True\n",
+        "del TYPE_CHECKING\n",
+        "import os as TYPE_CHECKING\n",
+        "from os import TYPE_CHECKING\n",
+        "from os import sep as TYPE_CHECKING\n",
+        "def TYPE_CHECKING():\n    pass\n",
+        "class TYPE_CHECKING:\n    pass\n",
+        "for TYPE_CHECKING in z:\n    pass\n",
+        "with z as TYPE_CHECKING:\n    pass\n",
+        "(TYPE_CHECKING := True)\n",
+        "try:\n    pass\nexcept E as TYPE_CHECKING:\n    pass\n",
+        "match v:\n    case [*TYPE_CHECKING]:\n        pass\n",
+        "match v:\n    case {**TYPE_CHECKING}:\n        pass\n",
+        "match v:\n    case 1 as TYPE_CHECKING:\n        pass\n",
+        "type TYPE_CHECKING = int\n",
+        "def f(TYPE_CHECKING):\n    pass\n",
+        "def f():\n    TYPE_CHECKING = True\n",
+    ]
+    .map(|binding| {
+        format!("from typing import TYPE_CHECKING\n{binding}if TYPE_CHECKING:\n    import a\n")
+    });
+    let module = [
+        "typing = other\n",
+        "import os as typing\n",
+        "from os import typing\n",
+        "def typing():\n    pass\n",
+        "typing = False\n",
+    ]
+    .map(|binding| format!("import typing\n{binding}if typing.TYPE_CHECKING:\n    import a\n"));
+    let extensions = "import typing_extensions\ntyping_extensions = 1\nif typing_extensions.TYPE_CHECKING:\n    import a\n";
+
+    for source in name
+        .iter()
+        .chain(&module)
+        .map(String::as_str)
+        .chain([extensions])
+    {
+        let stood: Vec<_> = stands(&read(source))
+            .into_iter()
+            .filter(|(name, _)| name == "a")
+            .collect();
+        assert_eq!(stood, [within("a", vec![guard(Guard::If)])], "{source:?}");
+    }
+}
+
+/// A spelling of `TYPE_CHECKING` holds through what binds no name of the module, an assignment of `False`, and the import written again.
+///
+/// Scenario: the members are eleven files that each import `TYPE_CHECKING` from `typing`, or `typing` itself, write one or two statements, and then import `a` under the test. After the name's import: an assignment of `False`; an annotated assignment of `False`; an annotation with no value; an assignment of `True` and then the import of the name again; a comprehension whose own variable has the name; a `lambda` whose parameter has it; and a star import, which is not seen. After the module's import: `import typing.re`, which binds the same name; an assignment to an attribute of the module; an assignment to `typing` and then `import typing` again; and `import typing as t`, which binds `t` alone.
+///
+/// Expected behavior:
+/// - in each file, the import of `a` stands in one guard, `TypeChecking`.
+#[test]
+fn a_spelling_of_type_checking_holds_through_what_binds_its_name_no_otherwise() {
+    let name = [
+        "TYPE_CHECKING = False\n",
+        "TYPE_CHECKING: bool = False\n",
+        "TYPE_CHECKING: bool\n",
+        "TYPE_CHECKING = True\nfrom typing import TYPE_CHECKING\n",
+        "x = [TYPE_CHECKING for TYPE_CHECKING in z]\n",
+        "f = lambda TYPE_CHECKING: 1\n",
+        "from os import *\n",
+    ]
+    .map(|between| {
+        format!("from typing import TYPE_CHECKING\n{between}if TYPE_CHECKING:\n    import a\n")
+    });
+    let module = [
+        "import typing.re\n",
+        "typing.x = 1\n",
+        "typing = 1\nimport typing\n",
+        "import typing as t\n",
+    ]
+    .map(|between| format!("import typing\n{between}if typing.TYPE_CHECKING:\n    import a\n"));
+
+    for source in name.iter().chain(&module) {
+        let stood: Vec<_> = stands(&read(source))
+            .into_iter()
+            .filter(|(name, _)| name == "a")
+            .collect();
+        assert_eq!(
+            stood,
+            [within("a", vec![guard(Guard::TypeChecking)])],
+            "{source:?}"
+        );
+    }
+}
+
 /// Inside the body of `if TYPE_CHECKING:`, each inner branch keeps the outer guard before its own.
 ///
 /// Scenario: a file imports `TYPE_CHECKING` from `typing`; the body of its `if TYPE_CHECKING:` holds an `if` on the version that imports `a`, with an `else` that imports `b`; then a second `if TYPE_CHECKING:` that imports `c`; then an import of `d`.

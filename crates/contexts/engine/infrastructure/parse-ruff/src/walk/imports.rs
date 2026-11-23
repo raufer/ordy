@@ -8,6 +8,7 @@ use facts::{Import, Imported, Origin, Place};
 use ruff_python_ast::{Alias, StmtImport, StmtImportFrom};
 
 use super::statements::Walk;
+use super::within::Spelled;
 
 /// What a `from` statement writes for every name of its module.
 const STAR: &str = "*";
@@ -33,17 +34,20 @@ impl<'a> Walk<'a> {
             if module.is_empty() {
                 continue;
             }
-            let binds = if let Some(given) = &alias.asname {
-                given.id.as_str()
-            } else {
-                self.spelled.module(module);
-                module.split('.').next().unwrap_or(module)
-            };
+            let first = module.split('.').next().unwrap_or(module);
+            let binds = alias
+                .asname
+                .as_ref()
+                .map_or(first, |given| given.id.as_str());
             let imported = Imported::Module {
                 module: module.to_owned(),
                 alias: given(alias),
             };
             self.imported(imported, Some(binds), written);
+            // The import binds its name before it can give a spelling.
+            if alias.asname.is_none() {
+                self.spelled.module(first);
+            }
         }
     }
 
@@ -75,20 +79,22 @@ impl<'a> Walk<'a> {
                 self.imported(Imported::Star { origin }, None, written);
                 continue;
             }
-            let binds = if let Some(given) = &alias.asname {
-                given.id.as_str()
-            } else {
-                if let Origin::Absolute { module } = &origin {
-                    self.spelled.name(module, name);
-                }
-                name
-            };
+            let binds = alias
+                .asname
+                .as_ref()
+                .map_or(name, |given| given.id.as_str());
+            let gives = alias.asname.is_none()
+                && matches!(&origin, Origin::Absolute { module } if Spelled::gives(module, name));
             let imported = Imported::Name {
                 origin,
                 name: name.to_owned(),
                 alias: given(alias),
             };
             self.imported(imported, Some(binds), written);
+            // The import binds its name before it can give a spelling.
+            if gives {
+                self.spelled.named();
+            }
         }
     }
 
@@ -97,7 +103,8 @@ impl<'a> Walk<'a> {
     /// that it binds waits for its first use; in a loop, a use that the
     /// loop's body already wrote is that use, since the loop runs it again.
     /// A name of a name list that the import binds is a change of that list
-    /// that the text does not spell.
+    /// that the text does not spell, and a spelling of `TYPE_CHECKING` that
+    /// it binds otherwise ends.
     fn imported(&mut self, imported: Imported, binds: Option<&'a str>, written: Written) {
         let mut used = None;
         if let Some(name) = binds {

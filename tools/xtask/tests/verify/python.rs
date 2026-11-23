@@ -26,7 +26,7 @@ use crate::fake::{Fake, PYTEST_REPORT, exits, heads, run, tool_lines};
 /// The wheel that maturin leaves on the machine of `member`: where the
 /// stage looks for it.
 pub(crate) const WHEEL: &str =
-    "/r/target/xtask/wheels/python/importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl";
+    "/r/target/xtask/wheels/python/ordy_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl";
 
 /// The hubs of the fake tree once it holds the member, each in a hub's form:
 /// the root's, whose map names the member, and the member's own. The stage
@@ -88,7 +88,7 @@ fn the_clean_member_gives_no_finding_and_each_of_its_stages_runs() {
     }
     assert_eq!(
         note(&run.err, "pytest"),
-        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `importa_api-0.1.0-cp311-abi3-macosx_11_0_arm64.whl` in 0.00 s, and ran the tests on it as installed. It ran every test of `python/`: the change touches `python/AGENTS.md`, which is no test file under `tests/` and which no test file mirrors."
+        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `ordy_api-0.1.0-cp311-abi3-macosx_11_0_arm64.whl` in 0.00 s, and ran the tests on it as installed. It ran every test of `python/`: the change touches `python/AGENTS.md`, which is no test file under `tests/` and which no test file mirrors."
     );
 }
 
@@ -117,7 +117,7 @@ fn a_file_that_ruff_would_lay_out_again_is_a_finding_of_ruff_format() {
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
         heads(&run.out),
-        ["[ruff-format] python/src/importa/version.py:9"]
+        ["[ruff-format] python/src/ordy/version.py:9"]
     );
     assert!(
         note(&run.err, "pytest").ends_with(
@@ -148,7 +148,7 @@ fn a_diagnostic_of_ruff_is_a_finding_under_ruff_s_own_code() {
     assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
-    assert_eq!(heads(&run.out), ["[D103] python/src/importa/version.py:27"]);
+    assert_eq!(heads(&run.out), ["[D103] python/src/ordy/version.py:27"]);
 }
 
 /// An error of pyright in strict mode is a finding under pyright's rule.
@@ -175,7 +175,7 @@ fn an_error_of_pyright_in_strict_mode_is_a_finding_under_pyright_s_rule() {
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
         heads(&run.out),
-        ["[reportAssignmentType] python/src/importa/version.py:9"]
+        ["[reportAssignmentType] python/src/ordy/version.py:9"]
     );
 }
 
@@ -204,12 +204,12 @@ fn an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line() {
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
         heads(&run.out),
-        ["[import-linter] python/src/importa/version.py:6"]
+        ["[import-linter] python/src/ordy/version.py:6"]
     );
     assert_eq!(
         case.printed.first().map(String::as_str),
         Some(
-            "[import-linter] python/src/importa/version.py:6: `importa.version` imports `importa.planted`, and the contract `A module of the package imports only the modules below it` says that importa.version is not allowed to import importa.planted. — fix: Remove the import, or move what both modules need into a module below both; the contracts are in `python/pyproject.toml`."
+            "[import-linter] python/src/ordy/version.py:6: `ordy.version` imports `ordy.planted`, and the contract `A module of the package imports only the modules below it` says that ordy.version is not allowed to import ordy.planted. — fix: Remove the import, or move what both modules need into a module below both; the contracts are in `python/pyproject.toml`."
         )
     );
     assert!(
@@ -244,7 +244,7 @@ fn a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module() {
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
         heads(&run.out),
-        ["[import-linter] python/src/importa/planted.py:1"]
+        ["[import-linter] python/src/ordy/planted.py:1"]
     );
 }
 
@@ -377,41 +377,41 @@ fn outside_a_git_repository_each_stage_of_the_member_runs_on_the_whole_of_it() {
     assert!(fake.removed(PYTEST_REPORT.0));
     assert_eq!(
         note(&run.err, "pytest"),
-        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 0.00 s, and ran the tests on it as installed. It ran every test of `python/`: the changed set is unknown."
+        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `ordy_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 0.00 s, and ran the tests on it as installed. It ran every test of `python/`: the changed set is unknown."
     );
 }
 
 /// A module that is a package is found at its `__init__.py`.
 ///
-/// Scenario: import-linter reports two modules with no layer: `importa.sub`,
+/// Scenario: import-linter reports two modules with no layer: `ordy.sub`,
 /// a package whose folder holds an `__init__.py` and no file `sub.py`, and
-/// `importa.planted`, a file.
+/// `ordy.planted`, a file.
 ///
 /// Expected behavior:
 /// - the package is one finding at the first line of its `__init__.py`;
 /// - the file is one finding at its own first line.
 #[test]
 fn a_module_that_is_a_package_is_found_at_its_init() {
-    let report = "Broken contracts\n----------------\n\nLayers\n------\n\nThe following modules are not listed as layers:\n\n- importa.sub\n- importa.planted\n";
+    let report = "Broken contracts\n----------------\n\nLayers\n------\n\nThe following modules are not listed as layers:\n\n- ordy.sub\n- ordy.planted\n";
     let fake = member()
-        .with_file("/r/python/src/importa/sub/__init__.py", "")
-        .with_file("/r/python/src/importa/planted.py", "")
+        .with_file("/r/python/src/ordy/sub/__init__.py", "")
+        .with_file("/r/python/src/ordy/planted.py", "")
         .answering("uv run --locked lint-imports", exits(1, report))
-        .in_git("A\0python/src/importa/sub/__init__.py\0", "");
+        .in_git("A\0python/src/ordy/sub/__init__.py\0", "");
 
     let run = run("verify --fast", &fake);
 
     assert_eq!(
         heads(&run.out),
         [
-            "[import-linter] python/src/importa/planted.py:1",
-            "[import-linter] python/src/importa/sub/__init__.py:1",
+            "[import-linter] python/src/ordy/planted.py:1",
+            "[import-linter] python/src/ordy/sub/__init__.py:1",
         ]
     );
     assert_eq!(
         run.out.last().map(String::as_str),
         Some(
-            "[import-linter] python/src/importa/sub/__init__.py:1: The module `importa.sub` has no layer in the contract `Layers`. — fix: Give it its place in `layers` of that contract in `python/pyproject.toml`, above every module it imports."
+            "[import-linter] python/src/ordy/sub/__init__.py:1: The module `ordy.sub` has no layer in the contract `Layers`. — fix: Give it its place in `layers` of that contract in `python/pyproject.toml`, above every module it imports."
         )
     );
 }
@@ -446,17 +446,17 @@ fn a_file_that_does_not_parse_is_a_finding_of_each_stage_and_no_failed_tool() {
     assert_eq!(
         heads(&run.out),
         [
-            "[import-linter] python/src/importa/version.py:27",
-            "[invalid-syntax] python/src/importa/version.py:27",
-            "[invalid-syntax] python/src/importa/version.py:27",
-            "[pyright] python/src/importa/version.py:27",
-            "[pyright] python/src/importa/version.py:27",
-            "[pyright] python/src/importa/version.py:27",
-            "[ruff-format] python/src/importa/version.py:27",
-            "[pyright] python/src/importa/version.py:28",
-            "[pyright] python/src/importa/version.py:29",
-            "[pyright] python/src/importa/version.py:29",
-            "[pyright] python/src/importa/version.py:29",
+            "[import-linter] python/src/ordy/version.py:27",
+            "[invalid-syntax] python/src/ordy/version.py:27",
+            "[invalid-syntax] python/src/ordy/version.py:27",
+            "[pyright] python/src/ordy/version.py:27",
+            "[pyright] python/src/ordy/version.py:27",
+            "[pyright] python/src/ordy/version.py:27",
+            "[ruff-format] python/src/ordy/version.py:27",
+            "[pyright] python/src/ordy/version.py:28",
+            "[pyright] python/src/ordy/version.py:29",
+            "[pyright] python/src/ordy/version.py:29",
+            "[pyright] python/src/ordy/version.py:29",
             "[pytest] python/tests/test_version.py:9",
         ]
     );

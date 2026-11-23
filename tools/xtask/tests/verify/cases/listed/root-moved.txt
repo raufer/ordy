@@ -2,15 +2,15 @@
 === case root-moved: `cargo xtask listed --base a2dcc923c1484302a00c1fa0abea2d486d445535 --base-tree /b --before /lists/before.json --after /lists/after.json` exited 1
 
 === verify
-[TEST-016] crates/hosts/importa/Cargo.toml:1: The runner runs the test `process::a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected` of `importa::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/importa/` that held the test at the base, and `<test>` an end of `importa::it::process::a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected`, from a `::` on, that no other test of the crate ends with.
-[TEST-016] crates/hosts/importa/Cargo.toml:1: The runner runs the test `process::the_program_exits_1_with_one_note_when_it_cannot_write_its_output` of `importa::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/importa/` that held the test at the base, and `<test>` an end of `importa::it::process::the_program_exits_1_with_one_note_when_it_cannot_write_its_output`, from a `::` on, that no other test of the crate ends with.
-[TEST-016] crates/hosts/importa/Cargo.toml:1: The runner runs the test `process::the_program_prints_its_one_line_and_exits_with_the_line_s_class` of `importa::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/importa/` that held the test at the base, and `<test>` an end of `importa::it::process::the_program_prints_its_one_line_and_exits_with_the_line_s_class`, from a `::` on, that no other test of the crate ends with.
-[TEST-016] crates/hosts/importa/Cargo.toml:1: The runner runs the test `process::the_variable_asks_for_the_rendering_and_a_value_not_understood_is_refused` of `importa::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/importa/` that held the test at the base, and `<test>` an end of `importa::it::process::the_variable_asks_for_the_rendering_and_a_value_not_understood_is_refused`, from a `::` on, that no other test of the crate ends with.
-[TEST-016] crates/hosts/importa/Cargo.toml:1: The runner runs the test `process::with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_error` of `importa::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/importa/` that held the test at the base, and `<test>` an end of `importa::it::process::with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_error`, from a `::` on, that no other test of the crate ends with.
+[TEST-016] crates/hosts/ordy/Cargo.toml:1: The runner runs the test `process::a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected` of `ordy::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/ordy/` that held the test at the base, and `<test>` an end of `ordy::it::process::a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected`, from a `::` on, that no other test of the crate ends with.
+[TEST-016] crates/hosts/ordy/Cargo.toml:1: The runner runs the test `process::the_program_exits_1_with_one_note_when_it_cannot_write_its_output` of `ordy::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/ordy/` that held the test at the base, and `<test>` an end of `ordy::it::process::the_program_exits_1_with_one_note_when_it_cannot_write_its_output`, from a `::` on, that no other test of the crate ends with.
+[TEST-016] crates/hosts/ordy/Cargo.toml:1: The runner runs the test `process::the_program_prints_its_one_line_and_exits_with_the_line_s_class` of `ordy::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/ordy/` that held the test at the base, and `<test>` an end of `ordy::it::process::the_program_prints_its_one_line_and_exits_with_the_line_s_class`, from a `::` on, that no other test of the crate ends with.
+[TEST-016] crates/hosts/ordy/Cargo.toml:1: The runner runs the test `process::the_variable_asks_for_the_rendering_and_a_value_not_understood_is_refused` of `ordy::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/ordy/` that held the test at the base, and `<test>` an end of `ordy::it::process::the_variable_asks_for_the_rendering_and_a_value_not_understood_is_refused`, from a `::` on, that no other test of the crate ends with.
+[TEST-016] crates/hosts/ordy/Cargo.toml:1: The runner runs the test `process::with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_error` of `ordy::it` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/hosts/ordy/` that held the test at the base, and `<test>` an end of `ordy::it::process::with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_error`, from a `::` on, that no other test of the crate ends with.
 
 === $ cargo metadata --format-version 1 --no-deps
 exit 0
-{"packages":[{"manifest_path":"/r/crates/hosts/importa/Cargo.toml","name":"importa"},{"manifest_path":"/r/crates/faces/cli/Cargo.toml","name":"importa-cli"},{"manifest_path":"/r/crates/formats/Cargo.toml","name":"importa-formats"},{"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"ast-grep":"0.51.3","cargo-deny":"0.21.0","cargo-nextest":"0.9.152","reuse":"6.3.0","uv":"0.13.6"}},"name":"xtask"}],"target_directory":"/r/target","version":1,"workspace_root":"/r"}
+{"packages":[{"manifest_path":"/r/crates/hosts/ordy/Cargo.toml","name":"ordy"},{"manifest_path":"/r/crates/faces/cli/Cargo.toml","name":"ordy-cli"},{"manifest_path":"/r/crates/formats/Cargo.toml","name":"ordy-formats"},{"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"ast-grep":"0.51.3","cargo-deny":"0.21.0","cargo-nextest":"0.9.152","reuse":"6.3.0","uv":"0.13.6"}},"name":"xtask"}],"target_directory":"/r/target","version":1,"workspace_root":"/r"}
 
 === $ git rev-parse --show-toplevel
 exit 0
@@ -26,7 +26,7 @@ a2dcc923c1484302a00c1fa0abea2d486d445535
 
 === $ git diff --name-status -z --no-renames --relative a2dcc923c1484302a00c1fa0abea2d486d445535
 exit 0
-A\0crates/hosts/importa/tests/it/all.rs\0D\0crates/hosts/importa/tests/it/main.rs\0
+A\0crates/hosts/ordy/tests/it/all.rs\0D\0crates/hosts/ordy/tests/it/main.rs\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
@@ -36,9 +36,9 @@ exit 0
 
 === /lists/before.json
 {"rust-suites":{
-"importa::bin/importa":{"cwd":"/b/crates/hosts/importa","testcases":{
+"ordy::bin/ordy":{"cwd":"/b/crates/hosts/ordy","testcases":{
 }},
-"importa::it":{"cwd":"/b/crates/hosts/importa","testcases":{
+"ordy::it":{"cwd":"/b/crates/hosts/ordy","testcases":{
 "process::a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected":{"filter-match":{"status":"matches"}},
 "process::the_program_exits_1_with_one_note_when_it_cannot_write_its_output":{"filter-match":{"status":"matches"}},
 "process::the_program_prints_its_one_line_and_exits_with_the_line_s_class":{"filter-match":{"status":"matches"}},
@@ -49,7 +49,7 @@ exit 0
 
 === /lists/after.json
 {"rust-suites":{
-"importa::bin/importa":{"cwd":"/r/crates/hosts/importa","testcases":{
+"ordy::bin/ordy":{"cwd":"/r/crates/hosts/ordy","testcases":{
 }}
 }}
 

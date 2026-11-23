@@ -36,7 +36,7 @@ fn unanswered(run: &crate::fake::Run) -> Vec<&str> {
 fn a_note_states_exit_3_only_where_the_run_gives_it() {
     let silent = || {
         Far::changed(RULE, HEAD)
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
             .scanning("The head.", failing(SILENT[0]))
     };
     let faulty =
@@ -93,7 +93,7 @@ fn rows_of_another_file_are_a_failed_tool_and_never_a_clean_run() {
         &[("TEST-005.outcomes", 1, &[("planted", 4, 0.99)])],
     );
     let far = Far::changed(RULE, HEAD)
-        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+        .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
         .scanning("The head.", exits(0, &other));
 
     let run = ran("semantic", &far);
@@ -130,7 +130,7 @@ fn a_request_that_failed_beside_a_unit_that_fired_never_fails_open() {
     };
     let asked = |sure: f64| {
         Far::changed(RULE, HEAD)
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
             .scanning("The head.", partly(sure))
     };
 

@@ -52,11 +52,11 @@ The programs: each composes, and holds no logic.
 ## Map
 
 <!-- begin generated map -->
-- [`importa/`](importa/AGENTS.md): a stand-in for `importa`.
+- [`ordy/`](ordy/AGENTS.md): a stand-in for `ordy`.
 - [`pymodule/`](pymodule/AGENTS.md): a stand-in for `pymodule`.
 <!-- end generated map -->
-=== crates/hosts/importa/AGENTS.md
-A stand-in for `importa`.
+=== crates/hosts/ordy/AGENTS.md
+A stand-in for `ordy`.
 === crates/hosts/pymodule/AGENTS.md
 A stand-in for `pymodule`.
 === tools/AGENTS.md

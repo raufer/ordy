@@ -26,7 +26,7 @@ use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use importa_parse_ruff::{Kind, Python, Syntax, read};
+use ordy_parse_ruff::{Kind, Python, Syntax, read};
 
 /// The version whose grammar every file is read under.
 const PYTHON: Python = Python::new(3, 15);

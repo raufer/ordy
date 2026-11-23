@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-cli"
+name = "ordy-cli"
 description = "The command tree: its leaves, the reading of a command line, and the rendering for a person. It returns the output, and never prints."
 version = "0.0.1"
 edition.workspace = true

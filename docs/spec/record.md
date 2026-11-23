@@ -11,7 +11,7 @@ What a run leaves for a program to read: the run's record, with the record of ea
 A record:
 
 ```json
-{"format_version":0,"producer":"importa 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}
+{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}
 ```
 
 ## 2. The fields of a record
@@ -19,7 +19,7 @@ A record:
 | Field | Type | Present | Meaning |
 |---|---|---|---|
 | `format_version` | whole number | always | The version of this format: `0`. Section 5. |
-| `producer` | text | always | What wrote the record: a program's name and its version, one space apart, such as `importa 0.1.0`. |
+| `producer` | text | always | What wrote the record: a program's name and its version, one space apart, such as `ordy 0.1.0`. |
 | `commit` | text | always | The revision whose code the run judged: its graph is the **head** (7.1 of [`rules.md`](rules.md)). |
 | `base` | text | when the run compared its head with a base | The revision whose graph is the **base** that each finding's state is against. |
 | `rules` | list | always | A **rule's record** for each rule that the run was asked to judge (section 3). |

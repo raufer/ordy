@@ -17,7 +17,7 @@
 //! a code block is read, so that a guide may show a path that is not there.
 //! A code span names code when it is a path of Rust names whose first is a
 //! crate of the workspace, by its library's name or by its word, such as
-//! `cli::answer` or `importa_formats::Output`: its last name resolves when
+//! `cli::answer` or `ordy_formats::Output`: its last name resolves when
 //! the crate's sources define an item of that name, wherever it is exported
 //! from. A lint id resolves when the tool's table of lints holds it
 //! ([`lints`]), and a word of no family of the fixed list there is no lint
@@ -227,7 +227,7 @@ fn unmet(
 
 /// The folder of the crate that a code span names, and the last name of
 /// the span, when the span is a path of Rust names that starts with a crate
-/// of the workspace, by its library's name (`importa_formats`) or by its word
+/// of the workspace, by its library's name (`ordy_formats`) or by its word
 /// (`formats`), as the workspace's own code names it.
 fn code_name<'s>(context: &Context, span: &'s str) -> Option<(String, &'s str)> {
     let token = span.trim().trim_end_matches("()");

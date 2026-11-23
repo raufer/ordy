@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The Python package of importa."""
+"""The Python package of ordy."""
 
 from typing import Final
 
-from importa.native import agree, built
-from importa.version import VERSION
+from ordy.native import agree, built
+from ordy.version import VERSION
 
 # The package and its extension module are two halves of one build: a module
 # built from another version is refused here, before anything reads it.

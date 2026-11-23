@@ -1,6 +1,6 @@
 # The command line for agents
 
-The program's first reader is another program: an agent that runs `importa` in a subprocess and reads what it prints. So every call prints one line of JSON, a call that cannot be answered is answered with a line too, each line says what may be run next, and the program describes its own commands. A person is served second, by a rendering they ask for.
+The program's first reader is another program: an agent that runs `ordy` in a subprocess and reads what it prints. So every call prints one line of JSON, a call that cannot be answered is answered with a line too, each line says what may be run next, and the program describes its own commands. A person is served second, by a rendering they ask for.
 
 The contract is the page [`docs/spec/output.md`](../../docs/spec/output.md): what a reader may rely on is stated there, and only there. This file says why the page has the shape it has, and how a leaf is built to it. The exemplar is the leaf `describe`, in [`crates/faces/cli/src/describe/`](../../crates/faces/cli/src/describe/leaf.rs).
 
@@ -22,9 +22,9 @@ The contract is the page [`docs/spec/output.md`](../../docs/spec/output.md): wha
 Run it and read it:
 
 ```sh
-cargo run -q -p importa -- describe  # the tree, as one line
-cargo run -q -p importa -- describe nope  # a refusal: exit 3, and the nearest leaf next
-cargo run -q -p importa -- describe describe --human  # one leaf, rendered for a person
+cargo run -q -p ordy -- describe  # the tree, as one line
+cargo run -q -p ordy -- describe nope  # a refusal: exit 3, and the nearest leaf next
+cargo run -q -p ordy -- describe describe --human  # one leaf, rendered for a person
 ```
 
 ## A refusal is data
@@ -42,13 +42,13 @@ In the code a refusal is a value, made by its reason's constructor, and the leaf
 
 A next action is a command that the program takes, with a sentence that says what it does. A line lists the commands that may follow, the most useful first. After a refusal they are the way back: the description of the nearest leaves, then the list of every leaf.
 
-- **It runs as it is written:** it begins `importa `, holds no placeholder and sets no variable.
+- **It runs as it is written:** it begins `ordy `, holds no placeholder and sets no variable.
 - **It is made from the tree, never from the caller's words,** so that no line carries a caller's text into a command that an agent may run. `Tree::listing`, `Tree::describing` and `Tree::near`, in [`crates/faces/cli/src/tree/next.rs`](../../crates/faces/cli/src/tree/next.rs), are the three that exist.
 - **Run back, it is answered with a result.** The census runs every next action of every answer.
 
 ## The tree describes itself
 
-`importa describe` returns every leaf with its path and its description, and the options that every command takes. `importa describe <name>` returns one leaf as it declares itself: its template, the JSON Schema of its arguments and of its result, examples that run as written, its effect, and every refusal that a command line to it can meet. `<path> --help` returns the same, and so does the bare program for the tree.
+`ordy describe` returns every leaf with its path and its description, and the options that every command takes. `ordy describe <name>` returns one leaf as it declares itself: its template, the JSON Schema of its arguments and of its result, examples that run as written, its effect, and every refusal that a command line to it can meet. `<path> --help` returns the same, and so does the bare program for the tree.
 
 A description is a promise, so it is held. The census, in [`crates/faces/cli/tests/it/census.rs`](../../crates/faces/cli/tests/it/census.rs), reads every leaf from the one list, `tree()`, and checks what each declares against what it does: its examples run and meet its schemas, each refusal it lists is provoked by a command line it states, and it lists each refusal that such a command line can meet. Each check must find a leaf made wrong on purpose, in [`crates/faces/cli/tests/it/planted.rs`](../../crates/faces/cli/tests/it/planted.rs).
 

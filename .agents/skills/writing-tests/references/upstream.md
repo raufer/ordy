@@ -6,7 +6,7 @@ How the published tests of grimp and import-linter are read before ours are writ
 
 ## Read them first
 
-**The upstream tests of an area are read before ours are written,** so that importa starts from every case that the two libraries already hold.
+**The upstream tests of an area are read before ours are written,** so that ordy starts from every case that the two libraries already hold.
 
 1. **Find the area's rows.** The ledger has one section for each upstream test file, `[<copy>."<file>"]`, and one row for each test function in it. Search the sections for the area's words: the shortest chain between two modules is `[grimp."tests/unit/application/graph/test_chains.py"]`, and a contract of layers is a file of each copy named `test_layers.py`.
 2. **Read each test in its copy,** with the assets and the helpers that it reads. Note three things of each: what it is given, the answer that upstream expects, and the edge that it is after.
@@ -44,7 +44,7 @@ Held by the stage `reuse`, for a file that states no licence at all. Nothing hol
 
 - **`path`** is the file from the root. **`test`** is a Rust test by the `mod`s around it and its own name, joined with `::`, or a Python test as pytest names it.
 - **`covered`** means that our test holds what the upstream test holds. Where several of ours do, name the one that holds its main outcome.
-- **`does not apply`** means that the upstream test holds nothing that importa does, and its reason says why in a full sentence. It is never a way to put a row aside.
+- **`does not apply`** means that the upstream test holds nothing that ordy does, and its reason says why in a full sentence. It is never a way to put a row aside.
 - **A row never goes back to `not yet covered`,** and no file of a copy changes in a change that does not move its pin.
 
 Exemplar: the rows of [`upstream/ledger.toml`](../../../../upstream/ledger.toml) that do not apply, each with its reason.
@@ -61,7 +61,7 @@ Under Verification, one line for each row that the change moves, of one of three
 |---|---|---|
 | nothing that the page lacked | the test of ours that holds the same | `covered` |
 | a case that we lacked | the statement that the page gained, and its test | `covered` |
-| an edge that we handle otherwise | what upstream expects, what importa gives, and why | `does not apply`, with that reason; a test of ours holds importa's answer |
+| an edge that we handle otherwise | what upstream expects, what ordy gives, and why | `does not apply`, with that reason; a test of ours holds ordy's answer |
 
 An upstream test may state what a rule of this repository refuses. `TestFindShortestChain::test_demonstrate_nondeterminism_of_equal_chains`, in the copy of grimp, shows that two chains of equal length may come back in either order; here no answer depends on order, as the root [`AGENTS.md`](../../../../AGENTS.md) says. A row of that kind is an edge handled otherwise, and its line gives the rule.
 
@@ -69,13 +69,13 @@ Held by nothing yet.
 
 ## Beyond parity
 
-**Parity is the floor: an area closes with what importa holds that its upstream tests do not,** so that covering the ledger is where an area starts, and never where it ends.
+**Parity is the floor: an area closes with what ordy holds that its upstream tests do not,** so that covering the ledger is where an area starts, and never where it ends.
 
 When the area's rows are settled, list what its page states that no upstream test of the area asserts, hold each with a test, and say each in the pull request. Three things hold in every area, since each is a rule of this repository and none is a row of the ledger:
 
 - **An expected value comes from a page,** so a test of ours writes out the whole answer, where its upstream test may assert a part: [`form.md`](form.md#the-exact-value-from-the-page).
 - **No answer depends on order,** so where upstream leaves an answer to chance, the page fixes it, and a test of ours writes that one answer out.
-- **What a caller of `importa` observes is one published line,** whose schema, bounds and refusals are held by the census of [`crates/faces/cli/tests/it/census.rs`](../../../../crates/faces/cli/tests/it/census.rs). No upstream test stands for them.
+- **What a caller of `ordy` observes is one published line,** whose schema, bounds and refusals are held by the census of [`crates/faces/cli/tests/it/census.rs`](../../../../crates/faces/cli/tests/it/census.rs). No upstream test stands for them.
 
 Held by nothing yet.
 

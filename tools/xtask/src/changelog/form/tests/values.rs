@@ -82,9 +82,9 @@ fn a_breaks_that_is_not_a_boolean_is_a_finding_at_the_key() {
 #[test]
 fn surfaces_that_is_not_a_list_of_one_text_at_least_is_a_finding() {
     let fix = "Give `surfaces` a list of the surfaces that the change touches, one at least, each by its name in the table of `docs/versioning.md`.";
-    let listed = "[\"importa describe\"]";
+    let listed = "[\"ordy describe\"]";
 
-    let text = assert_planted(listed, "\"importa describe\"");
+    let text = assert_planted(listed, "\"ordy describe\"");
     assert_eq!(
         faults(&text),
         [format!(
@@ -98,14 +98,14 @@ fn surfaces_that_is_not_a_list_of_one_text_at_least_is_a_finding() {
             "[CHANGE-001] changes/describe-command.toml:4: `surfaces` names no surface. — fix: {fix}"
         )]
     );
-    let mixed = assert_planted(listed, "[\n  \"importa describe\",\n  7,\n]");
+    let mixed = assert_planted(listed, "[\n  \"ordy describe\",\n  7,\n]");
     assert_eq!(
         faults(&mixed),
         [format!(
             "[CHANGE-001] changes/describe-command.toml:6: `surfaces` holds a value that is not a text. — fix: {fix}"
         )]
     );
-    assert_eq!(read(PATH, &mixed).said.surfaces, ["importa describe"]);
+    assert_eq!(read(PATH, &mixed).said.surfaces, ["ordy describe"]);
     assert_eq!(read(PATH, &mixed).lines, [5]);
 }
 
@@ -131,8 +131,7 @@ fn surfaces_that_is_not_a_list_of_one_text_at_least_is_a_finding() {
 fn a_text_that_is_not_one_line_ended_with_a_full_stop_is_a_finding_at_the_key() {
     let fix =
         "Give `text` one sentence for a person, as a text on one line that ends with a full stop.";
-    let given =
-        |text: &str| assert_planted("\"`importa describe` prints the command tree.\"", text);
+    let given = |text: &str| assert_planted("\"`ordy describe` prints the command tree.\"", text);
     let lines = format!(
         "[CHANGE-001] changes/describe-command.toml:5: `text` runs over more than one line. — fix: {fix}"
     );
@@ -163,8 +162,8 @@ fn a_text_that_is_not_one_line_ended_with_a_full_stop_is_a_finding_at_the_key() 
 /// A surface named twice in one file is a finding at the second name, and
 /// the file names it once.
 ///
-/// Scenario: a file whose list of surfaces holds `importa describe` at line
-/// 5, `output.v1` at line 6, and `importa describe` again at line 7.
+/// Scenario: a file whose list of surfaces holds `ordy describe` at line
+/// 5, `output.v1` at line 6, and `ordy describe` again at line 7.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the four keys;
@@ -174,18 +173,18 @@ fn a_text_that_is_not_one_line_ended_with_a_full_stop_is_a_finding_at_the_key() 
 #[test]
 fn a_surface_named_twice_in_one_file_is_a_finding_at_the_second_name() {
     let text = assert_planted(
-        "[\"importa describe\"]",
-        "[\n  \"importa describe\",\n  \"output.v1\",\n  \"importa describe\",\n]",
+        "[\"ordy describe\"]",
+        "[\n  \"ordy describe\",\n  \"output.v1\",\n  \"ordy describe\",\n]",
     );
 
     assert_eq!(
         faults(&text),
         [
-            "[CHANGE-001] changes/describe-command.toml:7: `surfaces` names `importa describe` twice. — fix: Name each surface once."
+            "[CHANGE-001] changes/describe-command.toml:7: `surfaces` names `ordy describe` twice. — fix: Name each surface once."
         ]
     );
     let read = read(PATH, &text);
-    assert_eq!(read.said.surfaces, ["importa describe", "output.v1"]);
+    assert_eq!(read.said.surfaces, ["ordy describe", "output.v1"]);
     assert_eq!(read.lines, [5, 6]);
 }
 
@@ -200,7 +199,7 @@ fn a_surface_named_twice_in_one_file_is_a_finding_at_the_second_name() {
 #[test]
 fn a_text_that_holds_a_bare_address_outside_a_code_span_is_a_finding() {
     let fix = "Write the address in a code span, between backticks: the page then shows it as text, and no renderer makes it a link.";
-    let said = |text: &str| assert_planted("`importa describe` prints the command tree.", text);
+    let said = |text: &str| assert_planted("`ordy describe` prints the command tree.", text);
 
     for (text, address) in [
         (

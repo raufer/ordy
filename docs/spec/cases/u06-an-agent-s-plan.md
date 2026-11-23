@@ -80,7 +80,7 @@ The hook's line is one call that reads the harness's event on standard input. Th
 waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5"]
 
 [tree]
-"importa.toml" = '''
+"ordy.toml" = '''
 [[forbid]]
 id = "domain-loads-no-web"
 from = "shop/domain"
@@ -90,19 +90,19 @@ to = "shop/web"
 "shop/web/views.py" = "from shop.domain import checkout\nfrom shop.web import session\n"
 
 [[commands]]
-line = "importa check --add shop/domain/checkout.py shop/domain/discounts.py"
+line = "ordy check --add shop/domain/checkout.py shop/domain/discounts.py"
 words = ["check", "--add", "shop/domain/checkout.py", "shop/domain/discounts.py"]
 exit = 0
 answer = "Sketch: the plan holds: no new breach, with the file that does not exist yet assumed into being."
 
 [[commands]]
-line = "importa check --add shop/domain/prices.py shop/web/session.py"
+line = "ordy check --add shop/domain/prices.py shop/web/session.py"
 words = ["check", "--add", "shop/domain/prices.py", "shop/web/session.py"]
 exit = 4
 answer = "Sketch: a refusal for the one new breach of `domain-loads-no-web`, the assumed import its chain."
 
 [[commands]]
-line = "importa hook edit"
+line = "ordy hook edit"
 words = ["hook", "edit"]
 exit = 0
 answer = "Sketch: the harness's own decision for the edit that writes the second plan's import, with the finding as its reason."

@@ -216,7 +216,7 @@ mod tests {
         [
             "crates/formats",
             "crates/faces/cli",
-            "crates/hosts/importa",
+            "crates/hosts/ordy",
             "crates/contexts/engine/domain/facts",
             "crates/contexts/engine/ports/ports",
             "crates/contexts/session/domain/facts",
@@ -332,7 +332,7 @@ mod tests {
         }
         for folder in [
             "crates/contexts/session/domain/facts",
-            "crates/hosts/importa",
+            "crates/hosts/ordy",
             "crates/faces/cli",
             "crates/contexts/engine/ports/ports",
             "crates/utils/paths",
@@ -356,7 +356,7 @@ mod tests {
     #[test]
     fn a_hub_is_owed_at_each_crate_each_folder_above_it_and_each_member_on_disk() {
         let crates = [
-            "crates/hosts/importa",
+            "crates/hosts/ordy",
             "crates/contexts/engine/domain/facts",
             "tools/xtask",
         ]
@@ -377,7 +377,7 @@ mod tests {
                 "crates/contexts/engine/domain",
                 "crates/contexts/engine/domain/facts",
                 "crates/hosts",
-                "crates/hosts/importa",
+                "crates/hosts/ordy",
                 "docs",
                 "tools",
                 "tools/xtask",

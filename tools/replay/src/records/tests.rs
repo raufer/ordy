@@ -10,9 +10,9 @@ use crate::{Answer, Answers, Commit, Judged, Proof, Unread};
 
 /// A made-up file of two records and a line that holds nothing: `c1` keeps a rule, and `c2` breaks it by two findings and does not judge a second rule.
 const RECORDS: &str = concat!(
-    r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"kept"}],"findings":[]}"#,
+    r#"{"format_version":0,"producer":"ordy 0.1.0","commit":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"kept"}],"findings":[]}"#,
     "\n\n",
-    r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c2","base":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"broken"},{"id":"custom","mode":"report","verdict":"not_judged"}],"findings":["#,
+    r#"{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"broken"},{"id":"custom","mode":"report","verdict":"not_judged"}],"findings":["#,
     r#"{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"app.a can now load app.client.","span":{"file":"app/a.py","line":3},"chain":[],"fingerprint":["app.a","app.client"]},"#,
     r#"{"code":"no-client","mode":"hold","verdict":"possibly_broken","state":"new","message":"app.b may load app.client.","span":{"file":"app/b.py","line":1},"chain":[],"fingerprint":["app.b","app.client"]}]}"#,
     "\n",
@@ -155,7 +155,7 @@ fn each_name_of_a_fingerprint_is_read_as_the_module_that_it_names() {
 }
 
 /// A record whose one finding names a unit and a file by their paths.
-const KEPT_WITH_FINDING: &str = r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"broken"}],"findings":[{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"billing/ledger/post.py","line":3},"chain":[],"fingerprint":["billing/ledger","billing/client.py"]}]}"#;
+const KEPT_WITH_FINDING: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","commit":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"broken"}],"findings":[{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"billing/ledger/post.py","line":3},"chain":[],"fingerprint":["billing/ledger","billing/client.py"]}]}"#;
 
 /// Two findings of one rule that name one pair of modules, as a file and its stub do, are read as one breach.
 ///
@@ -171,7 +171,7 @@ fn two_findings_that_name_one_pair_of_modules_are_read_as_one_breach() {
         )
     };
     let record = format!(
-        r#"{{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{{"id":"no-client","mode":"hold","verdict":"broken"}}],"findings":[{},{}]}}"#,
+        r#"{{"format_version":0,"producer":"ordy 0.1.0","commit":"c1","rules":[{{"id":"no-client","mode":"hold","verdict":"broken"}}],"findings":[{},{}]}}"#,
         finding("app/client.py"),
         finding("app/client.pyi")
     );
@@ -209,7 +209,7 @@ fn chained(findings: &[([&str; 2], &[[&str; 2]])]) -> String {
         })
         .collect();
     format!(
-        r#"{{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{{"id":"no-clients","mode":"hold","verdict":"broken"}}],"findings":[{}]}}"#,
+        r#"{{"format_version":0,"producer":"ordy 0.1.0","commit":"c1","rules":[{{"id":"no-clients","mode":"hold","verdict":"broken"}}],"findings":[{}]}}"#,
         findings.join(",")
     )
 }

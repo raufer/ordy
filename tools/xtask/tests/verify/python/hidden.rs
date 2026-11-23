@@ -129,7 +129,7 @@ fn mirrored(counted: &str) -> Fake {
     member()
         .with_file("/r/python/tests/test_version.py", "")
         .answering("uv run --locked pytest", exits(0, counted))
-        .in_git("M\0python/src/importa/version.py\0", "")
+        .in_git("M\0python/src/ordy/version.py\0", "")
 }
 
 /// The report of a run that holds one case of `tests/test_version.py`.
@@ -252,7 +252,7 @@ fn a_run_that_skips_a_test_or_collects_none_fails_its_stage() {
 #[test]
 fn a_test_file_outside_tests_is_a_finding_of_a_run_of_every_test() {
     let fake = member()
-        .with_file("/r/python/src/importa/test_inside.py", "")
+        .with_file("/r/python/src/ordy/test_inside.py", "")
         .with_file("/r/python/tests/.hidden/test_hidden.py", "")
         .with_file("/r/python/.venv/lib/test_installed.py", "")
         .with_file("/r/python/tests/__pycache__/test_cached.py", "");
@@ -263,7 +263,7 @@ fn a_test_file_outside_tests_is_a_finding_of_a_run_of_every_test() {
     assert_eq!(
         run.out,
         [
-            "[pytest] python/src/importa/test_inside.py:1: The member holds the test file `src/importa/test_inside.py`, and the run ran no test of it. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest src/importa/test_inside.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`."
+            "[pytest] python/src/ordy/test_inside.py:1: The member holds the test file `src/ordy/test_inside.py`, and the run ran no test of it. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest src/ordy/test_inside.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`."
         ]
     );
 }

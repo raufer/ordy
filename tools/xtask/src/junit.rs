@@ -280,12 +280,12 @@ test tests::fails ... FAILED
     /// Scenario: the failed cases are read from a case as nextest 0.9.152 wrote it for a test that it ended at the bound of its profile: a `<failure>` with a `type` and no `message`, then the test's output.
     ///
     /// Expected behavior:
-    /// - the one failed case is `tests::a_sleep_never_ends` of the binary `importa-hang`;
+    /// - the one failed case is `tests::a_sleep_never_ends` of the binary `ordy-hang`;
     /// - its type is `test timeout`;
     /// - its message and its text are empty.
     #[test]
     fn a_case_that_nextest_ended_gives_its_failure_s_type_and_no_message() {
-        let xml = r#"<testcase name="tests::a_sleep_never_ends" classname="importa-hang" time="6.004"><failure type="test timeout"/><system-out>
+        let xml = r#"<testcase name="tests::a_sleep_never_ends" classname="ordy-hang" time="6.004"><failure type="test timeout"/><system-out>
 running 1 test
 </system-out><system-err></system-err></testcase>"#;
 
@@ -295,7 +295,7 @@ running 1 test
             .iter()
             .map(|case| (case.class.as_str(), case.name.as_str()))
             .collect();
-        assert_eq!(names, [("importa-hang", "tests::a_sleep_never_ends")]);
+        assert_eq!(names, [("ordy-hang", "tests::a_sleep_never_ends")]);
         assert_eq!(cases[0].kind, "test timeout");
         assert_eq!(
             (cases[0].message.as_str(), cases[0].text.as_str()),

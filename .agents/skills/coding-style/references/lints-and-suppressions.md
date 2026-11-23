@@ -62,7 +62,7 @@ In Rust:
 Exemplars:
 
 - the tool's one clock, `now` in [`tools/xtask/src/system.rs`](../../../../tools/xtask/src/system.rs): ``reason = "the tool's one clock: every stage reads the time through `System`"``;
-- the product's one writer, `main` in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs): `reason = "OUT-001: this is the one writer of the one output, and of the one note of a write that failed"`.
+- the product's one writer, `main` in [`crates/hosts/ordy/src/main.rs`](../../../../crates/hosts/ordy/src/main.rs): `reason = "OUT-001: this is the one writer of the one output, and of the one note of a write that failed"`.
 
 In Python: a directive of one of the member's tools names its code, on the line that it applies to, under a comment on the line directly above that says why: `# noqa: CODE` for ruff, and `# pyright: ignore[rule]` for pyright. `# type: ignore` is refused, with a code or with none. [`python/AGENTS.md`](../../../../python/AGENTS.md) states the rule.
 

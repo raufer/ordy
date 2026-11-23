@@ -348,7 +348,7 @@ fn a_name_that_leads_under_cargo_s_own_target_is_its_own_finding_in_a_whole_run(
 ///   read.
 #[test]
 fn a_file_of_the_member_that_git_ignores_is_not_read() {
-    let fake = machine("M\0python/src/importa/version.py\0")
+    let fake = machine("M\0python/src/ordy/version.py\0")
         .with_file("/r/python/venv/lib/site.py", "x = 1  # noqa\n")
         .with_file("/r/python/extra/kept.py", "x = 1\n")
         .answering(IGNORED, exits(0, "python/venv/\0"));
@@ -360,7 +360,7 @@ fn a_file_of_the_member_that_git_ignores_is_not_read() {
     assert!(scans[0].ends_with(&format!(
         "--json=stream -- {} {} {}",
         copy("python/extra/kept.py"),
-        copy("python/src/importa/version.py"),
+        copy("python/src/ordy/version.py"),
         copy(PY)
     )));
 }
@@ -379,7 +379,7 @@ fn a_file_of_the_member_that_git_ignores_is_not_read() {
 ///   files.
 #[test]
 fn a_git_that_does_not_list_what_it_ignores_is_the_stage_s_failed_tool() {
-    let fake = machine("M\0python/src/importa/version.py\0M\0tools/xtask/src/lib.rs\0").answering(
+    let fake = machine("M\0python/src/ordy/version.py\0M\0tools/xtask/src/lib.rs\0").answering(
         IGNORED,
         Answer::Exits(128, String::new(), "fatal: index file corrupt\n".to_owned()),
     );

@@ -21,7 +21,7 @@ fn entry() -> Entry {
                 name: "drop-a-field".to_owned(),
                 kind: "removed".to_owned(),
                 breaks: true,
-                surfaces: vec!["output.v1".to_owned(), "importa describe".to_owned()],
+                surfaces: vec!["output.v1".to_owned(), "ordy describe".to_owned()],
                 text: "The line loses `fix`.".to_owned(),
             },
             Change {
@@ -46,7 +46,7 @@ const TEXT: &str = concat!(
     "name = \"drop-a-field\"\n",
     "kind = \"removed\"\n",
     "breaks = true\n",
-    "surfaces = [\"output.v1\", \"importa describe\"]\n",
+    "surfaces = [\"output.v1\", \"ordy describe\"]\n",
     "text = \"The line loses `fix`.\"\n",
     "\n",
     "[[change]]\n",
@@ -115,7 +115,7 @@ fn an_entry_is_one_line_of_json() {
 
     assert!(!line.contains('\n'));
     assert!(line.starts_with(
-        "{\"format_version\":1,\"version\":\"0.2.0\",\"day\":\"2026-12-01\",\"changes\":[{\"name\":\"drop-a-field\",\"kind\":\"removed\",\"breaks\":true,\"surfaces\":[\"output.v1\",\"importa describe\"],\"text\":"
+        "{\"format_version\":1,\"version\":\"0.2.0\",\"day\":\"2026-12-01\",\"changes\":[{\"name\":\"drop-a-field\",\"kind\":\"removed\",\"breaks\":true,\"surfaces\":[\"output.v1\",\"ordy describe\"],\"text\":"
     ));
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&line).ok(),
@@ -128,7 +128,7 @@ fn an_entry_is_one_line_of_json() {
                     "name": "drop-a-field",
                     "kind": "removed",
                     "breaks": true,
-                    "surfaces": ["output.v1", "importa describe"],
+                    "surfaces": ["output.v1", "ordy describe"],
                     "text": "The line loses `fix`."
                 },
                 {
@@ -257,19 +257,19 @@ fn a_change_that_could_not_have_been_a_change_s_file_does_not_read() {
         ("kind = \"removed\"", "kind = \"gone\""),
         ("breaks = true", "breaks = \"true\""),
         (
-            "surfaces = [\"output.v1\", \"importa describe\"]",
+            "surfaces = [\"output.v1\", \"ordy describe\"]",
             "surfaces = []",
         ),
         (
-            "surfaces = [\"output.v1\", \"importa describe\"]",
+            "surfaces = [\"output.v1\", \"ordy describe\"]",
             "surfaces = [1]",
         ),
         (
-            "surfaces = [\"output.v1\", \"importa describe\"]",
+            "surfaces = [\"output.v1\", \"ordy describe\"]",
             "surfaces = [\"\"]",
         ),
         (
-            "surfaces = [\"output.v1\", \"importa describe\"]",
+            "surfaces = [\"output.v1\", \"ordy describe\"]",
             "surfaces = [\"a\\nb\"]",
         ),
         (

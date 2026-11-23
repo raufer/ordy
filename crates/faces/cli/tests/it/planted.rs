@@ -6,7 +6,7 @@
 //! the exact finding that the change must give.
 
 use formats::{Leaf, Reason};
-use importa_cli::{Command, Run};
+use ordy_cli::{Command, Run};
 use serde_json::{Map, Value, json};
 
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
@@ -60,8 +60,8 @@ fn a_leaf_whose_declarations_are_not_in_the_page_s_form_is_found() {
     let pathed = |path: &str| {
         let mut planted = leaf();
         planted.path = path.to_owned();
-        planted.template = format!("importa {path}");
-        planted.examples = vec![format!("importa {path}")];
+        planted.template = format!("ordy {path}");
+        planted.examples = vec![format!("ordy {path}")];
         planted
     };
     let changed = |change: fn(&mut Leaf)| {
@@ -79,11 +79,11 @@ fn a_leaf_whose_declarations_are_not_in_the_page_s_form_is_found() {
         ),
         (
             changed(|planted| planted.template.insert_str(0, "run ")),
-            "`reach`: the template does not begin with `importa reach`.".to_owned(),
+            "`reach`: the template does not begin with `ordy reach`.".to_owned(),
         ),
         (
-            changed(|planted| planted.examples = vec!["importa describe".to_owned()]),
-            "`reach`: the example `importa describe` does not call the leaf.".to_owned(),
+            changed(|planted| planted.examples = vec!["ordy describe".to_owned()]),
+            "`reach`: the example `ordy describe` does not call the leaf.".to_owned(),
         ),
         (
             changed(|planted| planted.examples.clear()),
@@ -128,27 +128,27 @@ fn a_leaf_whose_example_is_not_answered_as_it_declares_is_found() {
     let cases = [
         (
             command(text, none, well),
-            "`importa reach`: the result does not meet the leaf's `result`.",
+            "`ordy reach`: the result does not meet the leaf's `result`.",
         ),
         (
-            command(exampled("importa nope"), none, well),
-            "`importa nope`: the example is refused.",
+            command(exampled("ordy nope"), none, well),
+            "`ordy nope`: the example is refused.",
         ),
         (
             command(exampled("reach"), none, well),
             "`reach`: the example is not a line of the program.",
         ),
         (
-            command(exampled("importa describe"), none, well),
-            "`importa describe`: the example is not answered under the leaf's own command.",
+            command(exampled("ordy describe"), none, well),
+            "`ordy describe`: the example is not answered under the leaf's own command.",
         ),
         (
             command(leaf(), undeclared, well),
-            "`importa reach`: the arguments do not meet the leaf's `parameters`.",
+            "`ordy reach`: the arguments do not meet the leaf's `parameters`.",
         ),
         (
             command(leaf(), none, next_without_the_program),
-            "`importa reach`: the line does not meet the schema of an output.",
+            "`ordy reach`: the line does not meet the schema of an output.",
         ),
     ];
 
@@ -177,40 +177,40 @@ fn a_leaf_whose_stated_line_is_not_refused_as_it_states_is_found() {
         ),
         (
             refusing(well),
-            "`importa reach nope`: the line is not refused, and `reach` states `unknown_name`."
+            "`ordy reach nope`: the line is not refused, and `reach` states `unknown_name`."
                 .to_owned(),
         ),
         (
-            stating("importa reach --nope"),
-            format!("`importa reach --nope`: {as_stated}"),
+            stating("ordy reach --nope"),
+            format!("`ordy reach --nope`: {as_stated}"),
         ),
         (
             stating("reach nope"),
             "`reach nope`: the line is not a line of the program.".to_owned(),
         ),
         (
-            stating("importa describe nope"),
-            "`importa describe nope`: the line does not call `reach`.".to_owned(),
+            stating("ordy describe nope"),
+            "`ordy describe nope`: the line does not call `reach`.".to_owned(),
         ),
         (
             refusing(refuses_under_another_name),
-            format!("`importa reach nope`: {as_stated}"),
+            format!("`ordy reach nope`: {as_stated}"),
         ),
         (
             refusing(refuses_under_another_code),
-            format!("`importa reach nope`: {as_stated}"),
+            format!("`ordy reach nope`: {as_stated}"),
         ),
         (
             refusing(refuses_with_other_keys),
-            format!("`importa reach nope`: {as_stated}"),
+            format!("`ordy reach nope`: {as_stated}"),
         ),
         (
             refusing(refuses_with_undeclared_args),
-            "`importa reach nope`: the arguments or the line do not meet their schema.".to_owned(),
+            "`ordy reach nope`: the arguments or the line do not meet their schema.".to_owned(),
         ),
         (
             refusing(refuses_with_a_line_off_the_schema),
-            "`importa reach nope`: the arguments or the line do not meet their schema.".to_owned(),
+            "`ordy reach nope`: the arguments or the line do not meet their schema.".to_owned(),
         ),
     ];
 
@@ -236,20 +236,20 @@ fn a_leaf_that_does_not_list_a_reason_which_a_line_to_it_meets_is_found() {
     lists_one.errors = vec![Reason::InvalidSetting];
     let one = with(
         Command::new(lists_one, none, well)
-            .refusing(Reason::InvalidSetting, "IMPORTA_OUTPUT=loud importa reach"),
+            .refusing(Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy reach"),
     );
 
     assert_eq!(
         met(&nothing),
         [
-            "`reach`: the line `importa reach --nope` meets `unknown_option`, which the leaf does not list.",
-            "`reach`: the line `IMPORTA_OUTPUT=loud importa reach` meets `invalid_setting`, which the leaf does not list.",
+            "`reach`: the line `ordy reach --nope` meets `unknown_option`, which the leaf does not list.",
+            "`reach`: the line `ORDY_OUTPUT=loud ordy reach` meets `invalid_setting`, which the leaf does not list.",
         ]
     );
     assert_eq!(
         met(&one),
         [
-            "`reach`: the line `importa reach --nope` meets `unknown_option`, which the leaf does not list."
+            "`reach`: the line `ordy reach --nope` meets `unknown_option`, which the leaf does not list."
         ]
     );
     assert_eq!(refusals(&nothing), Vec::<String>::new());
@@ -267,21 +267,21 @@ fn a_leaf_that_does_not_list_a_reason_which_a_line_to_it_meets_is_found() {
 #[test]
 fn a_next_action_that_does_not_run_as_it_is_written_is_found() {
     let written = |next: &str| {
-        format!("`{next}`, a next action of `importa reach`, does not run as it is written.")
+        format!("`{next}`, a next action of `ordy reach`, does not run as it is written.")
     };
     let cases: [(Run, String); 4] = [
-        (next_names_no_leaf, written("importa nope")),
+        (next_names_no_leaf, written("ordy nope")),
         (
             next_holds_a_placeholder,
-            written("importa describe --help <name>"),
+            written("ordy describe --help <name>"),
         ),
         (
             next_sets_a_variable,
-            written("IMPORTA_OUTPUT=human importa describe"),
+            written("ORDY_OUTPUT=human ordy describe"),
         ),
         (
             no_next,
-            "`importa reach`: the answer carries no next action.".to_owned(),
+            "`ordy reach`: the answer carries no next action.".to_owned(),
         ),
     ];
 
@@ -304,6 +304,6 @@ fn a_leaf_whose_answer_nests_deeper_than_the_format_goes_is_found() {
 
     assert_eq!(
         depths(&with(command(any, none, deep))),
-        ["`importa reach`: the answer nests 71 levels, and a line holds 64."]
+        ["`ordy reach`: the answer nests 71 levels, and a line holds 64."]
     );
 }

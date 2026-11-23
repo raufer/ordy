@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """A module in the grammar of Python 3.15, with one form of each version since 3.8.
 
-It is read, and never run: the tests of `importa-parse-ruff` read it under the
+It is read, and never run: the tests of `ordy-parse-ruff` read it under the
 grammars of 3.15 and of 3.14, and its benchmark reads it as a tree of one file.
 """
 

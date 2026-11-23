@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::{Code, DEPTH, ExitClass, OUTPUT_SCHEMA, Outcome, Output, ReadError, Reason};
 
 /// A refusal's line, as version 1 writes it.
-const REFUSAL: &str = r#"{"format_version":1,"ok":false,"command":"importa nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"importa describe","description":"List every leaf."}]}"#;
+const REFUSAL: &str = r#"{"format_version":1,"ok":false,"command":"ordy nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe","description":"List every leaf."}]}"#;
 
 /// A reader ignores a field that it does not know.
 ///
@@ -17,7 +17,7 @@ const REFUSAL: &str = r#"{"format_version":1,"ok":false,"command":"importa nope"
 /// - written back, the output holds none of the unknown fields.
 #[test]
 fn a_reader_ignores_a_field_that_it_does_not_know() {
-    let later = r#"{"format_version":1,"trace":"t1","ok":false,"command":"importa nope","error":{"code":"usage","reason":"unknown_command","retryable":false,"message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"importa describe","params":{},"description":"List every leaf."}]}"#;
+    let later = r#"{"format_version":1,"trace":"t1","ok":false,"command":"ordy nope","error":{"code":"usage","reason":"unknown_command","retryable":false,"message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe","params":{},"description":"List every leaf."}]}"#;
 
     let read = Output::read(later).unwrap();
 
@@ -143,7 +143,7 @@ fn a_line_that_writes_its_version_1_0_meets_the_schema_and_the_reader_refuses_it
 /// Returns a result's line whose `result` is `lists` lists, one inside the other, around a number.
 fn nested(lists: usize) -> String {
     format!(
-        r#"{{"format_version":1,"ok":true,"command":"importa describe","args":{{}},"result":{}0{},"next_actions":[]}}"#,
+        r#"{{"format_version":1,"ok":true,"command":"ordy describe","args":{{}},"result":{}0{},"next_actions":[]}}"#,
         "[".repeat(lists),
         "]".repeat(lists)
     )
@@ -167,7 +167,7 @@ fn a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65() {
     assert_eq!(Output::read(&nested(200)), Err(ReadError::TooDeep));
     assert_eq!(
         ReadError::TooDeep.to_string(),
-        "The line nests objects and lists deeper than 64 levels, and no line of version 1 does. Give the reader one line that `importa` printed; a line of a later version needs a reader of that version."
+        "The line nests objects and lists deeper than 64 levels, and no line of version 1 does. Give the reader one line that `ordy` printed; a line of a later version needs a reader of that version."
     );
 }
 
@@ -181,12 +181,12 @@ fn a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65() {
 #[test]
 fn a_text_with_an_escape_does_not_hide_the_levels_after_it() {
     let texts = [
-        (r#"importa \"describe"#, "importa \"describe"),
-        (r"importa describe \\", "importa describe \\"),
+        (r#"ordy \"describe"#, "ordy \"describe"),
+        (r"ordy describe \\", "ordy describe \\"),
     ];
 
     for (written, given) in texts {
-        let with = |lists: usize| nested(lists).replacen("importa describe", written, 1);
+        let with = |lists: usize| nested(lists).replacen("ordy describe", written, 1);
 
         let read = Output::read(&with(63)).unwrap();
 
@@ -212,8 +212,8 @@ fn a_brace_or_a_bracket_inside_a_text_is_not_a_level() {
     let opened = "[{".repeat(50);
     let line = REFUSAL
         .replacen(
-            r#""command":"importa nope""#,
-            &format!(r#""command":"importa \"{opened}""#),
+            r#""command":"ordy nope""#,
+            &format!(r#""command":"ordy \"{opened}""#),
             1,
         )
         .replacen(
@@ -224,7 +224,7 @@ fn a_brace_or_a_bracket_inside_a_text_is_not_a_level() {
 
     let read = Output::read(&line).unwrap();
 
-    assert_eq!(read.command(), format!("importa \"{opened}"));
+    assert_eq!(read.command(), format!("ordy \"{opened}"));
     assert_eq!(read.depth(), 3);
 }
 
@@ -238,7 +238,7 @@ fn a_brace_or_a_bracket_inside_a_text_is_not_a_level() {
 /// - the code is `refused`, the exit class is `4`, and the fix is the line's own.
 #[test]
 fn a_reader_keeps_a_reason_that_it_does_not_know_and_still_has_the_code() {
-    let later = r#"{"format_version":1,"ok":false,"command":"importa describe","error":{"code":"refused","reason":"held_back","message":"A later version refuses this.","details":{}},"fix":"Do what a later version says.","next_actions":[]}"#;
+    let later = r#"{"format_version":1,"ok":false,"command":"ordy describe","error":{"code":"refused","reason":"held_back","message":"A later version refuses this.","details":{}},"fix":"Do what a later version says.","next_actions":[]}"#;
 
     let read = Output::read(later).unwrap();
     let Outcome::Refusal { refusal, args } = read.outcome() else {
@@ -262,7 +262,7 @@ fn a_reader_keeps_a_reason_that_it_does_not_know_and_still_has_the_code() {
 /// - its reason is the registry's `unknown_command`.
 #[test]
 fn a_reader_reads_each_field_by_its_name_whatever_the_order() {
-    let reversed = r#"{"next_actions":[{"description":"List every leaf.","command":"importa describe"}],"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","error":{"details":{"command":"nope"},"message":"No command of the tree has this path.","reason":"unknown_command","code":"usage"},"command":"importa nope","ok":false,"format_version":1}"#;
+    let reversed = r#"{"next_actions":[{"description":"List every leaf.","command":"ordy describe"}],"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","error":{"details":{"command":"nope"},"message":"No command of the tree has this path.","reason":"unknown_command","code":"usage"},"command":"ordy nope","ok":false,"format_version":1}"#;
 
     let read = Output::read(reversed).unwrap();
 
@@ -289,13 +289,13 @@ fn a_reader_refuses_a_line_that_is_not_an_output_and_names_the_field() {
     };
 
     assert!(matches!(
-        Output::read("importa: not found"),
+        Output::read("ordy: not found"),
         Err(ReadError::NotJson(_))
     ));
     assert_eq!(Output::read("[1]"), Err(ReadError::NotAnObject));
     assert_eq!(
         field(
-            r#"{"format_version":1,"ok":true,"command":"importa describe","args":{},"next_actions":[]}"#
+            r#"{"format_version":1,"ok":true,"command":"ordy describe","args":{},"next_actions":[]}"#
         ),
         "result"
     );
@@ -309,8 +309,8 @@ fn a_reader_refuses_a_line_that_is_not_an_output_and_names_the_field() {
     );
     assert_eq!(
         field(&REFUSAL.replacen(
-            r#"[{"command":"importa describe","description":"List every leaf."}]"#,
-            r#"["importa describe"]"#,
+            r#"[{"command":"ordy describe","description":"List every leaf."}]"#,
+            r#"["ordy describe"]"#,
             1
         )),
         "next_actions"
@@ -321,6 +321,6 @@ fn a_reader_refuses_a_line_that_is_not_an_output_and_names_the_field() {
             expected: "a text that is not empty"
         }
         .to_string(),
-        "The line's `fix` is not a text that is not empty. Give the reader a line of version 1, as `importa` printed it."
+        "The line's `fix` is not a text that is not empty. Give the reader a line of version 1, as `ordy` printed it."
     );
 }

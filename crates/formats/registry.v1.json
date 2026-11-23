@@ -155,16 +155,6 @@
       }
     },
     {
-      "name": "unknown_root",
-      "code": "not_found",
-      "message": "A root holds no file of the codebase.",
-      "fix": "Give roots under which the codebase's files stand, or give none to have them found.",
-      "details": {
-        "root": "The root, by its path from the codebase's top.",
-        "source": "Where the root comes from: `given`, or the path of the `pyproject.toml` that states it."
-      }
-    },
-    {
       "name": "unbuilt_graph",
       "code": "generic",
       "message": "The graph of the files that were read could not be built.",

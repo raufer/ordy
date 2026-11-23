@@ -13,7 +13,7 @@ fn counted(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
 
-/// Returns `profile` in the published language, as the program at `version` wrote it: the program's name and that version, the revision that was read, the counts as they are, how many cycles it holds with the files of the largest, each list of files that were not read, and each list of what was left out.
+/// Returns `profile` in the published language, as the program at `version` wrote it: the program's name and that version, the revision that was read, the counts as they are, how many cycles it holds with the files of the largest, each list of files that were not read, each list of what was left out, and the list of the projects' files whose statements of roots were not read.
 fn spelled(profile: &Profile, version: &str) -> formats::Profile {
     let unread = profile.unread();
     formats::Profile {
@@ -42,6 +42,7 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
                 nested: Listed::of(unread.left_out().nested()),
                 not_text: Listed::of(unread.left_out().not_text()),
             },
+            stated_roots: Listed::of(unread.stated_roots()),
         },
     }
 }
@@ -52,15 +53,14 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
 ///
 /// The refusal of the reason that the engine's answer names:
 /// `unknown_folder`, `no_repository`, `inside_repository`,
-/// `bare_repository`, `unreadable_folder`, `unknown_root` or
-/// `unbuilt_graph`. Its `folder` is the path as `asked` gives it, never
-/// one that the engine answers with, carried as an output carries a
-/// caller's text: an engine may know the folder by another path, which
-/// the caller never gave. What the engine says beside it, a repository's
-/// top, why a folder could not be read, a root and where it comes from,
-/// or why no graph was built, stands under a key of its own, cut the same
-/// way. A refusal is handed in a box, since it is larger than an error is
-/// carried.
+/// `bare_repository`, `unreadable_folder` or `unbuilt_graph`. Its `folder`
+/// is the path as `asked` gives it, never one that the engine answers
+/// with, carried as an output carries a caller's text: an engine may know
+/// the folder by another path, which the caller never gave. What the
+/// engine says beside it, a repository's top, why a folder could not be
+/// read, or why no graph was built, stands under a key of its own, cut the
+/// same way. A refusal is handed in a box, since it is larger than an error
+/// is carried.
 pub fn profile(
     engine: &dyn Engine,
     asked: &Asked,
@@ -76,9 +76,6 @@ pub fn profile(
         }
         Err(Unanswered::BareRepository { .. }) => Refusal::bare_repository(&folder),
         Err(Unanswered::Unreadable { why, .. }) => Refusal::unreadable_folder(&folder, &echo(&why)),
-        Err(Unanswered::UnknownRoot { root, source }) => {
-            Refusal::unknown_root(&echo(&root), &echo(&source))
-        }
         Err(Unanswered::Unbuilt { why, .. }) => Refusal::unbuilt_graph(&folder, &echo(&why)),
     };
     Err(Box::new(refusal))

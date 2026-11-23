@@ -2,6 +2,7 @@
 //! A tree read into the codebase as read: each file of the codebase with its facts, and what the tree holds and the codebase leaves out.
 
 use facts::{Facts, ParseStatus};
+use graph::TOP;
 use ports::{Entry, Parser, Stands, Tree, TreeError};
 
 use crate::profile::LeftOut;
@@ -19,7 +20,7 @@ pub(crate) struct AsRead {
     pub(crate) files: Vec<(String, Facts)>,
     /// What the tree holds and the codebase leaves out.
     pub(crate) left_out: LeftOut,
-    /// The folder of each project, a folder that holds a `pyproject.toml`, in the order of the paths: `.` for the top.
+    /// The folder of each project, a folder that holds a `pyproject.toml`, in the order of the paths of those files: `.` for the top.
     pub(crate) projects: Vec<String>,
 }
 
@@ -41,13 +42,27 @@ impl AsRead {
             .map(|(path, _)| path.clone())
             .collect()
     }
+
+    /// Returns the path of each project's `pyproject.toml`, in the order of the paths: what each states of the project's roots is not read.
+    pub(crate) fn statements(&self) -> Vec<String> {
+        self.projects
+            .iter()
+            .map(|folder| {
+                if folder == TOP {
+                    PYPROJECT.to_owned()
+                } else {
+                    format!("{folder}/{PYPROJECT}")
+                }
+            })
+            .collect()
+    }
 }
 
 /// Returns the folder of the project whose `pyproject.toml` stands at `path`, a text: `.` for the top; none for a file of another name.
 fn project(path: &str) -> Option<String> {
     match path.rsplit_once('/') {
         Some((folder, PYPROJECT)) => Some(folder.to_owned()),
-        None if path == PYPROJECT => Some(".".to_owned()),
+        None if path == PYPROJECT => Some(TOP.to_owned()),
         Some(_) | None => None,
     }
 }

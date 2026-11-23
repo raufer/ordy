@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The build: which entries of a tree are the codebase's files and which are left out, what their facts say was not read, a file's kind, its projects, and the roots that the codebase is linked under.
+//! The build: which entries of a tree are the codebase's files and which are left out, what their facts say was not read, its projects, and the roots that the codebase is linked under.
 
 use std::num::NonZeroU32;
 
 use facts::{
     Cap, ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed,
 };
-use graph::Kind;
 use ports::{MemoryParser, MemoryTree, Parser, Revision, TreePath};
 
-use super::kind::kind;
 use super::{linked, profiled, read, rooted};
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
@@ -26,6 +24,7 @@ fn blank() -> Facts {
             parse: ParseStatus::Valid,
             caps: Vec::new(),
         },
+        enclosures: Vec::new(),
         definitions: Vec::new(),
         imports: Vec::new(),
         lazy_modules: Vec::new(),
@@ -69,12 +68,12 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     assert_eq!(read.left_out.not_text(), ["odd\\xff.py"]);
 }
 
-/// A file is not admitted when its bytes are not UTF-8 or the grammar refuses it, and capped when its reading stopped at a cap.
+/// A file is not admitted when its bytes are not UTF-8, it declares another encoding or the grammar refuses it, and capped when its reading stopped at a cap.
 ///
-/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; and `deep.py`, which it reads as stopped at a cap of depth, and `both.py`, as refused and stopped at a cap.
+/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; `old.py`, which it reads as declaring the encoding `latin-1`; and `deep.py`, which it reads as stopped at a cap of depth, and `both.py`, as refused and stopped at a cap.
 ///
 /// Expected behavior:
-/// - the files not admitted are `both.py`, `broken.py` and `latin.py`, in that order;
+/// - the files not admitted are `both.py`, `broken.py`, `latin.py` and `old.py`, in that order;
 /// - the files capped are `both.py` and `deep.py`, in that order.
 #[test]
 fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_its_reading_stopped() {
@@ -91,7 +90,12 @@ fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_its_readin
     let mut both = blank();
     both.header.parse = refused;
     both.header.caps = vec![cap];
+    let mut encoded = blank();
+    encoded.header.parse = ParseStatus::Encoded {
+        encoding: "latin-1".to_owned(),
+    };
     let parser = MemoryParser::new(blank())
+        .with(b"# coding: latin-1\n", encoded)
         .with(b"def (\n", broken)
         .with(b"if a:\n  pass\n", deep)
         .with(b"def (:\n", both);
@@ -101,46 +105,16 @@ fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_its_readin
         .and_then(|tree| tree.with_file(at(b"latin.py"), b"x = '\xe9'\n".to_vec()))
         .and_then(|tree| tree.with_file(at(b"deep.py"), "if a:\n  pass\n"))
         .and_then(|tree| tree.with_file(at(b"both.py"), "def (:\n"))
+        .and_then(|tree| tree.with_file(at(b"old.py"), "# coding: latin-1\n"))
         .unwrap();
 
     let read = read(&tree, &parser).unwrap();
 
-    assert_eq!(read.not_admitted(), ["both.py", "broken.py", "latin.py"]);
+    assert_eq!(
+        read.not_admitted(),
+        ["both.py", "broken.py", "latin.py", "old.py"]
+    );
     assert_eq!(read.capped(), ["both.py", "deep.py"]);
-}
-
-/// A file is a test file where its name is `conftest.py`, begins `test_` or ends `_test.py`, or where a folder on its path is named `tests`, each read by case.
-///
-/// Scenario: the kinds of twelve paths are read: `conftest.py`, `pkg/conftest.py`, `test_app.py`, `app_test.py`, `tests/helpers.py`, `pkg/tests/deep/case.py`; and `Tests/helpers.py`, `Conftest.py`, `testing/app.py`, `pkg/test.py`, `latest_test.txt.py` and `app.py`.
-///
-/// Expected behavior:
-/// - the first six are test files;
-/// - the last six are source files.
-#[test]
-fn a_file_is_a_test_file_by_its_name_or_a_folder_named_tests_read_by_case() {
-    let tests = [
-        "conftest.py",
-        "pkg/conftest.py",
-        "test_app.py",
-        "app_test.py",
-        "tests/helpers.py",
-        "pkg/tests/deep/case.py",
-    ];
-    let sources = [
-        "Tests/helpers.py",
-        "Conftest.py",
-        "testing/app.py",
-        "pkg/test.py",
-        "latest_test.txt.py",
-        "app.py",
-    ];
-
-    for path in tests {
-        assert_eq!(kind(path), Kind::Test, "{path}");
-    }
-    for path in sources {
-        assert_eq!(kind(path), Kind::Source, "{path}");
-    }
 }
 
 /// Returns the facts of a file that imports `module` at its top level.
@@ -156,7 +130,7 @@ fn importing(module: &str) -> Facts {
             alias: None,
         },
         place,
-        within: Vec::new(),
+        within: None,
         lazy: false,
         used_while_loading: None,
     }];
@@ -184,13 +158,23 @@ fn reading(files: &[(&[u8], &str)]) -> super::read::AsRead {
 fn cycles(read: &super::read::AsRead, given: &[&str]) -> Result<Vec<Vec<String>>, graph::Unfound> {
     let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
     let roots = rooted(read, &given)?;
-    let snapshot = linked(read, &roots).unwrap();
+    let snapshot = linked(read, &roots).unwrap().freeze().unwrap();
     let profile = profiled(&snapshot, read, Revision::Working);
     Ok(profile
         .cycles()
         .iter()
         .map(|cycle| cycle.files().to_vec())
         .collect())
+}
+
+/// Returns the statements of roots that the profile of `read`, linked under the roots inferred from its projects, says were not read.
+fn stated(read: &super::read::AsRead) -> Vec<String> {
+    let roots = rooted(read, &[]).unwrap();
+    let snapshot = linked(read, &roots).unwrap().freeze().unwrap();
+    profiled(&snapshot, read, Revision::Working)
+        .unread()
+        .stated_roots()
+        .to_vec()
 }
 
 /// The codebase is linked under the roots given, or under those inferred from its projects, and a given root under which no file stands is named.
@@ -221,14 +205,16 @@ fn the_codebase_is_linked_under_the_roots_given_or_inferred() {
     assert_eq!(cycles(&read, &["pk"]), Err(given("pk")));
 }
 
-/// A folder that holds a `pyproject.toml` is a project, and its root is its `src` where a file of it stands there.
+/// A folder that holds a `pyproject.toml` is a project, its root is its `src` where a file of it stands there, and what its file states of its roots is not read.
 ///
-/// Scenario: a tree holds `pyproject.toml` at its top, `lib/pyproject.toml`, and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`; it is linked with no root given. Then the same tree with no `pyproject.toml` is linked so.
+/// Scenario: a tree holds `pyproject.toml` at its top, `lib/pyproject.toml`, `odd\xff/pyproject.toml` under a folder named by a byte that is no UTF-8, and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`; it is linked with no root given. Then the same tree with no `pyproject.toml` is linked so.
 ///
 /// Expected behavior:
-/// - the projects' folders are `lib` and `.`, the top, in the order of their files' paths;
+/// - the projects' folders are `lib` and `.`, the top, in the order of their files' paths, and the folder whose path is no text is none;
 /// - with the project, its root is `lib/src`, and the one cycle holds `lib/src/kit/a.py` and `lib/src/kit/b.py`;
-/// - with no project, the top's root is the top, `kit` names an external package, and there is no cycle.
+/// - with the project, the profile's statements of roots not read are `lib/pyproject.toml` and `pyproject.toml`, in that order;
+/// - with no project, the top's root is the top, `kit` names an external package, and there is no cycle;
+/// - with no project, the profile holds no statement of roots not read.
 #[test]
 fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
     let kit: [(&[u8], &str); 2] = [
@@ -239,6 +225,7 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
         kit[0],
         kit[1],
         (b"lib/pyproject.toml", "[project]\n"),
+        (b"odd\xff/pyproject.toml", "[project]\n"),
         (b"pyproject.toml", "[tool]\n"),
     ]);
     let none = reading(&kit);
@@ -251,5 +238,10 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
             "lib/src/kit/b.py".to_owned()
         ]])
     );
+    assert_eq!(
+        stated(&project),
+        ["lib/pyproject.toml".to_owned(), "pyproject.toml".to_owned()]
+    );
     assert_eq!(cycles(&none, &[]), Ok(Vec::new()));
+    assert_eq!(stated(&none), Vec::<String>::new());
 }

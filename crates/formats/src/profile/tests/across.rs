@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out, which is no file of the graph.
+//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out and the projects' files whose statements of roots were not read, which are no files of the graph.
 
 use serde_json::json;
 
@@ -68,4 +68,21 @@ fn a_reader_holds_no_list_of_what_was_left_out_to_the_files() {
     assert_eq!(read, Ok(150));
     let again = Profile::read(&odd).map(|profile| profile.value());
     assert_eq!(again, Ok(odd));
+}
+
+/// A reader holds no list of the projects' files whose statements of roots were not read to the graph's files.
+///
+/// Scenario: the example's profile, of 7 files, is read with 150 projects' `pyproject.toml` whose statements of roots were not read, the first 100 named, `s000.py` to `s099.py`.
+///
+/// Expected behavior:
+/// - the profile is read, its list counting 150.
+#[test]
+fn a_reader_holds_no_list_of_statements_of_roots_to_the_files() {
+    let statements = planted(|profile| {
+        profile["unread"]["stated_roots"] =
+            json!({ "count": 100, "total": 150, "truncated": true, "files": hundred("s") });
+    });
+
+    let read = Profile::read(&statements).map(|profile| profile.unread.stated_roots.total());
+    assert_eq!(read, Ok(150));
 }

@@ -8,10 +8,10 @@ use crate::{Cycles, LISTED, PROFILE_SCHEMA, PROFILE_VERSION, Revision, WHEN, pro
 
 /// A profile is written with its fields in the page's order, and meets its committed schema.
 ///
-/// Scenario: a profile that `ordy 0.1.0` wrote of the files as they stand, of 6 source files and 1 test file, with 2 cycles whose largest has 3 files, one file that the grammar does not admit, none at a cap, 2 missing imports and one link left out, is written as its value; so is the same profile with no cycle, read at the revision `3f3e5f9`.
+/// Scenario: a profile that `ordy 0.1.0` wrote of the files as they stand, of 6 source files and 1 test file, with 2 cycles whose largest has 3 files, one file that the grammar does not admit, none at a cap, 2 missing imports, one link left out and one `pyproject.toml` whose statement of roots was not read, is written as its value; so is the same profile with no cycle, read at the revision `3f3e5f9`.
 ///
 /// Expected behavior:
-/// - the first value is exactly the example's line: `format_version`, `producer`, `revision` as `working`, `files`, `cycles` with `when`, `count` and `largest`, then `unread`, with `left_out` last, each list as `count`, `total`, `truncated` and `files`;
+/// - the first value is exactly the example's line: `format_version`, `producer`, `revision` as `working`, `files`, `cycles` with `when`, `count` and `largest`, then `unread`, with `left_out` and then `stated_roots` last, each list as `count`, `total`, `truncated` and `files`;
 /// - the second states a count of 0, carries no `largest`, and states its revision as `fixed` with its id;
 /// - both meet the committed schema of a profile.
 #[test]
@@ -47,7 +47,7 @@ fn a_profile_is_written_with_its_fields_in_the_page_s_order_and_meets_its_schema
 /// - the version is `0`, the point `at-import`, and the bound of a list 100;
 /// - the schema names the dialect of 2020-12 and states `profile.v0` as its `$id`;
 /// - it holds `format_version` to the constant `0` and `cycles.when` to the constant `at-import`;
-/// - the files of the largest cycle, of each list of what was not read and of each list of what was left out are 100 paths at most, their `count` 100 at most, and the largest cycle's `total` is 2 at least.
+/// - the files of the largest cycle, of each list of what was not read, of each list of what was left out and of the list of statements of roots that were not read are 100 paths at most, their `count` 100 at most, and the largest cycle's `total` is 2 at least.
 #[test]
 fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
     let schema = profile_schema();
@@ -63,7 +63,7 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
         schema["$defs"]["Cycles"]["properties"]["when"]["const"],
         "at-import"
     );
-    for part in ["Largest", "Listed", "Entries"] {
+    for part in ["Largest", "Listed", "Entries", "Statements"] {
         let properties = &schema["$defs"][part]["properties"];
         assert_eq!(properties["files"]["maxItems"], 100, "{part}");
         assert_eq!(properties["count"]["maximum"], 100, "{part}");
@@ -76,14 +76,14 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
 
 /// The committed schema refuses a profile that lacks a field of the page.
 ///
-/// Scenario: the example's profile loses one field at a time: `producer`; `revision`; `files`; the `count` of the cycles; and, of the largest cycle, of a list of what was not read, of `unread` and of `left_out`, each field in turn.
+/// Scenario: the example's profile loses one field at a time: `producer`; `revision`; `files`; the `count` of the cycles; and, of the largest cycle, of a list of what was not read, of `unread`, of `left_out` and of `stated_roots`, each field in turn.
 ///
 /// Expected behavior:
 /// - the example as it is meets the schema;
-/// - each of the nineteen profiles that lack a field does not.
+/// - each of the twenty-four profiles that lack a field does not.
 #[test]
 fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
-    let lacking: [(&[&str], &str); 19] = [
+    let lacking: [(&[&str], &str); 24] = [
         (&[], "producer"),
         (&[], "revision"),
         (&[], "files"),
@@ -103,6 +103,11 @@ fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
         (&["unread", "left_out"], "links"),
         (&["unread", "left_out"], "nested"),
         (&["unread", "left_out"], "not_text"),
+        (&["unread"], "stated_roots"),
+        (&["unread", "stated_roots"], "count"),
+        (&["unread", "stated_roots"], "total"),
+        (&["unread", "stated_roots"], "truncated"),
+        (&["unread", "stated_roots"], "files"),
     ];
 
     assert!(meets(&planted(|_| {})));
@@ -213,14 +218,14 @@ fn a_count_written_with_a_fraction_meets_the_schema_and_the_reader_refuses_it() 
 
 /// No object of a profile is closed in the schema.
 ///
-/// Scenario: the example's profile gains a field that the page does not list in the profile itself, in `revision`, in the object under `working`, in `files`, in `cycles`, in the largest cycle, in `unread`, in a list of what was not read, in `left_out` and in a list of what was left out, each alone; the schema's text is searched for the keyword that closes an object.
+/// Scenario: the example's profile gains a field that the page does not list in the profile itself, in `revision`, in the object under `working`, in `files`, in `cycles`, in the largest cycle, in `unread`, in a list of what was not read, in `left_out`, in a list of what was left out and in `stated_roots`, each alone; the schema's text is searched for the keyword that closes an object.
 ///
 /// Expected behavior:
-/// - each of the ten profiles meets the committed schema;
+/// - each of the eleven profiles meets the committed schema;
 /// - the schema holds no `additionalProperties`.
 #[test]
 fn no_object_of_a_profile_is_closed_in_the_schema() {
-    let places: [fn(&mut Value) -> &mut Value; 10] = [
+    let places: [fn(&mut Value) -> &mut Value; 11] = [
         |profile| profile,
         |profile| &mut profile["revision"],
         |profile| &mut profile["revision"]["working"],
@@ -231,6 +236,7 @@ fn no_object_of_a_profile_is_closed_in_the_schema() {
         |profile| &mut profile["unread"]["capped"],
         |profile| &mut profile["unread"]["left_out"],
         |profile| &mut profile["unread"]["left_out"]["not_text"],
+        |profile| &mut profile["unread"]["stated_roots"],
     ];
 
     for (place, at) in places.iter().enumerate() {

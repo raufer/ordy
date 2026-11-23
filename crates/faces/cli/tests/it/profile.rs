@@ -27,7 +27,7 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the program's tree over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports and the link `venv` left out; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, which it holds with nothing in it, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph.
+/// Returns the program's tree over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports, the link `venv` left out and the statement of roots of `pyproject.toml` not read; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, which it holds with nothing in it, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph.
 pub(crate) fn program() -> Tree {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["w.py", "x.py"])),
@@ -41,7 +41,9 @@ pub(crate) fn program() -> Tree {
     .flatten()
     .collect();
     let left_out = LeftOut::new(paths(&["venv"]), Vec::new(), Vec::new());
-    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2).with_left_out(left_out);
+    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2)
+        .with_left_out(left_out)
+        .with_stated_roots(paths(&["pyproject.toml"]));
     let here = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
     let src = Profile::fixed(
         "3f3e5f9",
@@ -189,6 +191,42 @@ fn every_answer_of_the_leaf_is_its_golden_in_both_forms() {
     assert!(
         differ.is_empty(),
         "These goldens differ from what the leaf answers: {differ:#?}. Read the change, then run with `GOLDENS=overwrite` to write them again."
+    );
+}
+
+/// Each refusal of the leaf that an engine gives for a working tree exits with its code's class.
+///
+/// Scenario: on the program's tree, `profile` is answered for `/tmp`, in no repository; `shop/billing`, inside a repository; `shop.git`, with no working tree; `locked`, which cannot be read; and `odd`, which gives no graph.
+///
+/// Expected behavior:
+/// - they are refused `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder` and `unbuilt_graph`, in that order;
+/// - they exit `3`, `6`, `6`, `1` and `1`: not found, invalid input twice, and generic twice.
+#[test]
+fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
+    let tree = program();
+
+    let refused: Vec<(String, u8)> = ["/tmp", "shop/billing", "shop.git", "locked", "odd"]
+        .into_iter()
+        .map(|folder| {
+            let answered = answer(&tree, &words(&["profile", folder]), None, AT);
+            let reason = match answered.output().outcome() {
+                Outcome::Refusal { refusal, .. } => refusal.reason().to_owned(),
+                Outcome::Result { .. } => String::new(),
+            };
+            (reason, answered.exit())
+        })
+        .collect();
+
+    let reasons = |pairs: [(&str, u8); 5]| pairs.map(|(reason, exit)| (reason.to_owned(), exit));
+    assert_eq!(
+        refused,
+        reasons([
+            ("no_repository", 3),
+            ("inside_repository", 6),
+            ("bare_repository", 6),
+            ("unreadable_folder", 1),
+            ("unbuilt_graph", 1),
+        ])
     );
 }
 

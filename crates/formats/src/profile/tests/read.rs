@@ -137,7 +137,7 @@ fn a_reader_refuses_a_profile_whose_producer_or_revision_does_not_hold_what_the_
 
 /// A reader refuses a profile at the first field that is missing or does not hold what the page gives it.
 ///
-/// Scenario: the example's profile is read with one field changed at a time: `files` a number; `files.source` negative; `files.test` missing; `cycles` missing; `cycles.when` another point; `cycles.count` text; `unread` a list; `unread.not_admitted` missing; `unread.capped` a number; `unread.capped` missing; `unread.missing_imports` a fraction; `unread.missing_imports` missing; `unread.left_out` missing; `unread.left_out.nested` a number.
+/// Scenario: the example's profile is read with one field changed at a time: `files` a number; `files.source` negative; `files.test` missing; `cycles` missing; `cycles.when` another point; `cycles.count` text; `unread` a list; `unread.not_admitted` missing; `unread.capped` a number; `unread.capped` missing; `unread.missing_imports` a fraction; `unread.missing_imports` missing; `unread.left_out` missing; `unread.left_out.nested` a number; `unread.stated_roots` missing; `unread.stated_roots` a list that says it names 2 files and names 1.
 ///
 /// Expected behavior:
 /// - each is refused at the field that was changed, named by its path in the profile;
@@ -204,6 +204,14 @@ fn a_reader_refuses_a_profile_at_the_first_field_that_does_not_hold_what_the_pag
     assert_eq!(
         refused_at(|profile| profile["unread"]["left_out"]["nested"] = json!(0)),
         Some("unread.left_out.nested")
+    );
+    assert_eq!(
+        refused_at(lacking("unread", "stated_roots")),
+        Some("unread.stated_roots")
+    );
+    assert_eq!(
+        refused_at(|profile| profile["unread"]["stated_roots"]["count"] = json!(2)),
+        Some("unread.stated_roots")
     );
     let text = Profile::read(&planted(|profile| profile["files"] = json!(7)))
         .unwrap_err()

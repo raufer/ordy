@@ -205,8 +205,9 @@ fn stand_among(lists: &[&Listed], files: u128) -> bool {
 /// holds. A file that was not read whole is a file of the graph, as each
 /// file that a list counts is: so a list's `total`, with the paths that
 /// the other lists name and that it provably lacks, is no more than the
-/// graph's files, which are added up with room to spare. What was left out
-/// is no file of the graph, and is held to no count of files.
+/// graph's files, which are added up with room to spare. What was left
+/// out, and each project's `pyproject.toml`, are no files of the graph, and
+/// are held to no count of files.
 fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
     let fitted = profile.cycles.largest.as_ref().is_none_or(|largest| {
         profile
@@ -291,6 +292,10 @@ impl Profile {
             capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
             missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
             left_out: left_out(object(unread, "left_out", "unread.left_out")?)?,
+            stated_roots: listed(
+                object(unread, "stated_roots", "unread.stated_roots")?,
+                "unread.stated_roots",
+            )?,
         };
         coherent(Self {
             producer,

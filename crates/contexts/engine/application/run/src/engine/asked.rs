@@ -83,14 +83,7 @@ pub enum Unanswered {
         /// Why it could not be read, in the words of what refused.
         why: String,
     },
-    /// A root holds no file of the codebase.
-    UnknownRoot {
-        /// The root, by its path from the folder's top.
-        root: String,
-        /// Where the root comes from: `given`, or the path of the `pyproject.toml` that states it.
-        source: String,
-    },
-    /// The graph of the files that were read could not be built.
+    /// The graph of the files that were read could not be built, or their roots could not be found: a fault of the engine's own, and none of the files.
     Unbuilt {
         /// The folder that was asked of, as it was given.
         folder: String,
@@ -122,13 +115,9 @@ impl fmt::Display for Unanswered {
                 formatter,
                 "`{folder}`, or what it holds, could not be read: {why}. Mend what refused, and ask again."
             ),
-            Self::UnknownRoot { root, source } => write!(
-                formatter,
-                "The root `{root}`, {source}, holds no file of the codebase. Give roots under which its files stand."
-            ),
             Self::Unbuilt { folder, why } => write!(
                 formatter,
-                "The graph of `{folder}` could not be built: {why}. Report it with what was asked."
+                "The graph of `{folder}` could not be built. {why} Report it with what was asked."
             ),
         }
     }

@@ -146,12 +146,6 @@ impl Refusal {
         Self::of(Reason::UnreadableFolder, &[folder, why])
     }
 
-    /// Returns the refusal of a root that holds no file of the codebase, with where it comes from.
-    #[must_use]
-    pub fn unknown_root(root: &str, source: &str) -> Self {
-        Self::of(Reason::UnknownRoot, &[root, source])
-    }
-
     /// Returns the refusal of a graph that could not be built from the files of `folder`, for the reason `why`.
     #[must_use]
     pub fn unbuilt_graph(folder: &str, why: &str) -> Self {

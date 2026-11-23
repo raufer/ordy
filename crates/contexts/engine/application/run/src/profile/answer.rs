@@ -23,6 +23,7 @@ pub struct Unread {
     capped: Vec<String>,
     missing_imports: u64,
     left_out: LeftOut,
+    stated_roots: Vec<String>,
 }
 
 /// Holds what a tree holds and its codebase leaves out, each entry by its written path: each list in the order of the written paths, each path once.
@@ -77,7 +78,7 @@ fn ordered(paths: impl IntoIterator<Item = String>) -> Vec<String> {
 }
 
 impl Unread {
-    /// Returns what was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, each path once and in the order of the paths, and how many imports are missing; nothing is left out.
+    /// Returns what was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, each path once and in the order of the paths, and how many imports are missing; nothing is left out, and no project's statement of its roots is unread.
     #[must_use]
     pub fn new(
         not_admitted: impl IntoIterator<Item = String>,
@@ -89,6 +90,7 @@ impl Unread {
             capped: ordered(capped),
             missing_imports,
             left_out: LeftOut::default(),
+            stated_roots: Vec::new(),
         }
     }
 
@@ -96,6 +98,15 @@ impl Unread {
     #[must_use]
     pub fn with_left_out(self, left_out: LeftOut) -> Self {
         Self { left_out, ..self }
+    }
+
+    /// Returns what was not read, with `stated_roots` as the paths of the projects' `pyproject.toml`, whose statements of their roots were not read, each once and in the order of the paths.
+    #[must_use]
+    pub fn with_stated_roots(self, stated_roots: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            stated_roots: ordered(stated_roots),
+            ..self
+        }
     }
 
     /// Returns the paths of the files that the grammar does not admit, in their order.
@@ -120,6 +131,12 @@ impl Unread {
     #[must_use]
     pub const fn left_out(&self) -> &LeftOut {
         &self.left_out
+    }
+
+    /// Returns the paths of the projects' `pyproject.toml`, whose statements of their roots were not read, in their order.
+    #[must_use]
+    pub fn stated_roots(&self) -> &[String] {
+        &self.stated_roots
     }
 }
 

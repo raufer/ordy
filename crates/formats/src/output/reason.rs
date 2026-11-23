@@ -34,15 +34,13 @@ pub enum Reason {
     BareRepository,
     /// The folder that was asked about, or what it holds, could not be read.
     UnreadableFolder,
-    /// A root holds no file of the codebase.
-    UnknownRoot,
     /// The graph of the files that were read could not be built.
     UnbuiltGraph,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 10] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -52,7 +50,6 @@ impl Reason {
         Self::InsideRepository,
         Self::BareRepository,
         Self::UnreadableFolder,
-        Self::UnknownRoot,
         Self::UnbuiltGraph,
     ];
 
@@ -69,7 +66,6 @@ impl Reason {
             Self::InsideRepository => "inside_repository",
             Self::BareRepository => "bare_repository",
             Self::UnreadableFolder => "unreadable_folder",
-            Self::UnknownRoot => "unknown_root",
             Self::UnbuiltGraph => "unbuilt_graph",
         }
     }
@@ -85,9 +81,7 @@ impl Reason {
     pub const fn code(self) -> Code {
         match self {
             Self::UnknownCommand | Self::UnknownOption | Self::InvalidSetting => Code::Usage,
-            Self::UnknownName | Self::UnknownFolder | Self::NoRepository | Self::UnknownRoot => {
-                Code::NotFound
-            }
+            Self::UnknownName | Self::UnknownFolder | Self::NoRepository => Code::NotFound,
             Self::InsideRepository | Self::BareRepository => Code::InvalidInput,
             Self::UnreadableFolder | Self::UnbuiltGraph => Code::Generic,
         }
@@ -112,7 +106,6 @@ impl Reason {
             Self::UnreadableFolder => {
                 "The folder that was asked about, or what it holds, could not be read."
             }
-            Self::UnknownRoot => "A root holds no file of the codebase.",
             Self::UnbuiltGraph => "The graph of the files that were read could not be built.",
         }
     }
@@ -145,9 +138,6 @@ impl Reason {
             Self::BareRepository => "Give the top folder of a working tree of the repository.",
             Self::UnreadableFolder => {
                 "Make the folder and what it holds readable, as `why` says, and ask again."
-            }
-            Self::UnknownRoot => {
-                "Give roots under which the codebase's files stand, or give none to have them found."
             }
             Self::UnbuiltGraph => {
                 "Report it to the program's maintainers with this line: the program failed, and the files are not at fault."
@@ -185,13 +175,6 @@ impl Reason {
                 (
                     "why",
                     "Why it could not be read, in the words of what refused.",
-                ),
-            ],
-            Self::UnknownRoot => &[
-                ("root", "The root, by its path from the codebase's top."),
-                (
-                    "source",
-                    "Where the root comes from: `given`, or the path of the `pyproject.toml` that states it.",
                 ),
             ],
             Self::UnbuiltGraph => &[

@@ -193,7 +193,7 @@ fn profile(
     }
 }
 
-/// Returns what was not read: the files at `not_admitted` and at `capped`, and `imports` missing imports; nothing left out.
+/// Returns what was not read: the files at `not_admitted` and at `capped`, and `imports` missing imports; nothing left out, and no statement of roots unread.
 fn unread(not_admitted: &[String], capped: &[String], imports: u64) -> formats::Unread {
     formats::Unread {
         not_admitted: formats::Listed::of(not_admitted),
@@ -204,6 +204,7 @@ fn unread(not_admitted: &[String], capped: &[String], imports: u64) -> formats::
             nested: formats::Listed::of(&[]),
             not_text: formats::Listed::of(&[]),
         },
+        stated_roots: formats::Listed::of(&[]),
     }
 }
 
@@ -214,21 +215,24 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
         .collect()
 }
 
-/// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, what was not read, what was left out, and the commands that may follow.
+/// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, what was not read, what was left out, the statements of roots not read, and the commands that may follow.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files, 12 files that the grammar does not admit, one file read up to a cap, 2,057 missing imports and 3 links left out, is rendered with its two next actions.
+/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files, 12 files that the grammar does not admit, one file read up to a cap, 2,057 missing imports, 3 links left out, and the statements of roots of `pyproject.toml` and `lib/pyproject.toml` not read, is rendered with its two next actions.
 ///
 /// Expected behavior:
 /// - the rendering is exactly the text below;
 /// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
 /// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
 /// - the line of what was left out counts 3 links, no nested tree and no file whose path is no text, and names none;
+/// - the line of the statements of roots not read counts 2 files, and names both in the order of their paths;
 /// - the line before the next actions says that the files were read as they stand, and that `ordy 1.2.3` wrote the profile;
 /// - the next actions stand last, the first after `try`.
 #[test]
 fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     let mut unread = unread(&numbered("n", 12), &numbered("k", 1), 2_057);
     unread.left_out.links = formats::Listed::of(&numbered("l", 3));
+    unread.stated_roots =
+        formats::Listed::of(&["pyproject.toml".to_owned(), "lib/pyproject.toml".to_owned()]);
     let output = profiled(&profile((1_100, 104), 3, &numbered("c", 41), unread));
 
     assert_eq!(
@@ -263,6 +267,9 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
   read up to a cap:
     k00.py
   left out: 3 links, 0 nested trees, 0 files whose path is no text
+  stated roots not read, in 2 files:
+    lib/pyproject.toml
+    pyproject.toml
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe
@@ -272,14 +279,15 @@ try   ordy describe profile
 
 /// A profile with no cycle, with one cycle and with one file of each kind says each in the singular, and names no list that is empty.
 ///
-/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, nothing unread but one missing import, and one link, one nested tree and one file whose path is no text left out; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing unread.
+/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, nothing unread but one missing import and the statement of roots of `pyproject.toml`, and one link, one nested tree and one file whose path is no text left out; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing unread.
 ///
 /// Expected behavior:
-/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, `1 missing import`, `1 link, 1 nested tree, 1 file whose path is no text`, and no list;
-/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, read from the revision `3f3e5f9`.
+/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, `1 missing import`, `1 link, 1 nested tree, 1 file whose path is no text`, the statements of roots not read `in 1 file` with its path, and no other list;
+/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, the statements of roots not read `in 0 files` and named by no list, read from the revision `3f3e5f9`.
 #[test]
 fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     let mut one_of_each = unread(&[], &[], 1);
+    one_of_each.stated_roots = formats::Listed::of(&["pyproject.toml".to_owned()]);
     one_of_each.left_out = formats::LeftOut {
         links: formats::Listed::of(&["venv".to_owned()]),
         nested: formats::Listed::of(&["vendor".to_owned()]),
@@ -312,6 +320,8 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   1 source file, 1 test file
   not read: 0 files that the grammar does not admit, 0 files read up to a cap, 1 missing import
   left out: 1 link, 1 nested tree, 1 file whose path is no text
+  stated roots not read, in 1 file:
+    pyproject.toml
   read from the files as they stand, by ordy 1.2.3
 "
     );
@@ -324,6 +334,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     c01.py
   not read: 0 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports
   left out: 0 links, 0 nested trees, 0 files whose path is no text
+  stated roots not read, in 0 files
   read from the revision 3f3e5f9, by ordy 1.2.3
 "
     );

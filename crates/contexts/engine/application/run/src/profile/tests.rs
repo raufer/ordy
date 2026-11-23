@@ -128,3 +128,27 @@ fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
     assert_eq!(unread.left_out().nested(), ["vendor/lib"]);
     assert_eq!(unread.left_out().not_text(), ["a\\xfe.py", "z\\xff.py"]);
 }
+
+/// The statements of roots that were not read are held each once and in the order of their paths, and are none unless they are given.
+///
+/// Scenario: what was not read is made with no statement of roots; then with the `pyproject.toml` files `pyproject.toml`, `lib/pyproject.toml` and `lib/pyproject.toml` again, in that order.
+///
+/// Expected behavior:
+/// - what was not read with nothing given holds no statement of roots;
+/// - the statements are `lib/pyproject.toml` and `pyproject.toml`, in that order, each once.
+#[test]
+fn the_statements_of_roots_not_read_are_held_each_once_in_the_order_of_their_paths() {
+    let none = Unread::new(Vec::new(), Vec::new(), 0);
+
+    let unread = none.clone().with_stated_roots(paths(&[
+        "pyproject.toml",
+        "lib/pyproject.toml",
+        "lib/pyproject.toml",
+    ]));
+
+    assert_eq!(none.stated_roots(), Vec::<String>::new());
+    assert_eq!(
+        unread.stated_roots(),
+        ["lib/pyproject.toml", "pyproject.toml"]
+    );
+}

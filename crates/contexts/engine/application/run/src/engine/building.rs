@@ -4,11 +4,11 @@
 use std::path::Path;
 
 use graph::Unfound;
-use ports::{Parser, Tree, TreeError, WorkingTrees};
+use ports::{Parser, Revision, Tree, TreeError, WorkingTrees};
 
 use super::asked::{Asked, Unanswered};
 use super::port::Engine;
-use crate::build;
+use crate::build::{self, AsRead};
 use crate::profile::Profile;
 
 /// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, and `parser`, which reads a file's bytes into its facts.
@@ -63,6 +63,49 @@ fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
     }
 }
 
+/// Returns why the question of the graph under `folder` has no answer, when the codebase as read has no roots for the reason `unfound`.
+///
+/// Each is a fault of the engine's own, and none of the files: this
+/// version reads no project's statement of its roots, so none is stated or
+/// unread; a tree lists each project's folder once; and no option of a
+/// command line gives a root.
+pub(super) fn unrooted(folder: &str, unfound: &Unfound) -> Unanswered {
+    match unfound {
+        Unfound::Given { .. }
+        | Unfound::Stated { .. }
+        | Unfound::Unread { .. }
+        | Unfound::Twice { .. } => unbuilt(folder, unfound),
+    }
+}
+
+/// Returns why the question of the graph under `folder` has no answer, when what was read makes no graph for the reason `why`.
+fn unbuilt(folder: &str, why: &impl ToString) -> Unanswered {
+    Unanswered::Unbuilt {
+        folder: folder.to_owned(),
+        why: why.to_string(),
+    }
+}
+
+/// Returns the profile of the codebase `read` from the files at `revision` under `folder`, linked under the roots `given`, or under those inferred from its projects where none is given.
+///
+/// # Errors
+///
+/// [`Unanswered::Unbuilt`], when the codebase has no roots, or when what it
+/// links makes no graph.
+pub(super) fn answered(
+    folder: &str,
+    read: &AsRead,
+    given: &[String],
+    revision: Revision,
+) -> Result<Profile, Unanswered> {
+    let roots = build::rooted(read, given).map_err(|unfound| unrooted(folder, &unfound))?;
+    let snapshot = build::linked(read, &roots)
+        .map_err(|twice| unbuilt(folder, &twice))?
+        .freeze()
+        .map_err(|refused| unbuilt(folder, &refused))?;
+    Ok(build::profiled(&snapshot, read, revision))
+}
+
 impl<W, P> Engine for Building<W, P>
 where
     W: WorkingTrees + Send + Sync,
@@ -77,27 +120,6 @@ where
             .map_err(|refused| unanswered(folder, refused))?;
         let read = build::read(&tree, &self.outside.parser)
             .map_err(|refused| unanswered(folder, refused))?;
-        let unbuilt = |why: String| Unanswered::Unbuilt {
-            folder: folder.to_owned(),
-            why,
-        };
-        let roots = build::rooted(&read, asked.roots()).map_err(|unfound| match unfound {
-            Unfound::Given { root } => Unanswered::UnknownRoot {
-                root,
-                source: "given".to_owned(),
-            },
-            Unfound::Stated { project, root } => Unanswered::UnknownRoot {
-                root,
-                source: if project == "." {
-                    "pyproject.toml".to_owned()
-                } else {
-                    format!("{project}/pyproject.toml")
-                },
-            },
-            unread @ Unfound::Unread { .. } => unbuilt(unread.to_string()),
-        })?;
-        let snapshot =
-            build::linked(&read, &roots).map_err(|refused| unbuilt(refused.to_string()))?;
-        Ok(build::profiled(&snapshot, &read, tree.revision()))
+        answered(folder, &read, asked.roots(), tree.revision())
     }
 }

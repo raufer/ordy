@@ -12,6 +12,8 @@ members = [
     "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/contexts/engine/infrastructure/parse-ruff",
+    "crates/contexts/engine/ports/ports",
+    "crates/contexts/engine/ports/ports-suite",
     "crates/contexts/engine/domain/facts",
     "crates/formats",
     "tools/xtask",
@@ -36,6 +38,8 @@ repository = "https://github.com/reveal-hub/ordy"
 [workspace.dependencies]
 cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.0.1" }
 formats = { package = "ordy-formats", path = "crates/formats", version = "0.0.1" }
+ports = { package = "ordy-ports", path = "crates/contexts/engine/ports/ports", version = "0.0.1" }
+ports-suite = { package = "ordy-ports-suite", path = "crates/contexts/engine/ports/ports-suite", version = "0.0.1" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a

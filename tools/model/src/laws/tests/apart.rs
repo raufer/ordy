@@ -114,7 +114,7 @@ a_test_for_each_fault! {
 
     /// The brute-force reading is red where the model follows the edges that load later at `at-import`, and one that takes its lists from the model passes.
     ///
-    /// Scenario: the model carries the fault of `crate::rules::fault` whose point `at-import` includes the edges that load later, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose routes followed up to `at-import` follow the edges that load later too, what a file names up to `at-import` left as it is, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
     ///
     /// Expected behavior:
     /// - the brute-force reading does not pass: the fault is seen;
@@ -123,7 +123,7 @@ a_test_for_each_fault! {
 
     /// The brute-force reading is red where the model reads a point as a set of hop words, and one that takes its lists from the model passes.
     ///
-    /// Scenario: the model carries the fault of `crate::rules::fault` whose points each include the one when of their name alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose points each include the one hop word of their name alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
     ///
     /// Expected behavior:
     /// - the brute-force reading does not pass: the fault is seen;

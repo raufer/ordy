@@ -39,7 +39,7 @@ pub const MECHANISMS: [&str; 3] = [IMPORT_STATEMENT, "parent package", "folded s
 
 /// Returns a graph of two to six files, `m0.py` to `m5.py`, an edge between
 /// two distinct files once in three, and each file in one of three units or
-/// in none, each case as likely; each edge's certainty, when and mechanism
+/// in none, each case as likely; each edge's certainty, hop word and mechanism
 /// are drawn as [`edge`] draws them, its hop word and mechanism after the
 /// units; and then each file a test file once in four.
 #[must_use]

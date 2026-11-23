@@ -52,7 +52,7 @@ pub enum ParseStatus {
     Valid,
     /// The bytes are UTF-8 up to the byte at `offset` and not from there,
     /// so no statement was read: the facts hold no definition, import,
-    /// name list or cap, and the reader refuses facts that do.
+    /// name list or cap, and the writer and the reader refuse facts that do.
     NotUtf8 {
         /// The offset of the first byte that is not UTF-8, counted from 0.
         offset: u64,

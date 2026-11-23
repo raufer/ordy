@@ -51,7 +51,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(guides::Guides),
         Box::new(crate::semantic::rules::whole::SemanticFiles),
         Box::new(crate::changelog::stage::Changelog),
-        Box::new(crate::r#gen::stage::Schemas),
+        Box::new(crate::r#gen::stage::Schemas::default()),
         Box::new(source::Source),
         Box::new(crate::ci::zizmor::Zizmor),
         Box::new(nextest::Nextest),

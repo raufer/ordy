@@ -25,7 +25,8 @@
 //! `gen` runs every generator, and a crate's own test holds each committed
 //! file to what its generator writes. The one stage of `verify` that reads
 //! the list, `schemas` ([`stage`]), runs a generator that judges a folder
-//! with `--against`, where a change touches the folder, against the base's.
+//! with `--against`, where a change touches the folder, against the base's,
+//! once the base holds a release entry.
 //! A hub's generated lines are held by the stage `guides` (`GUIDE-003`),
 //! which reads the rendering that the hubs' generator writes, and
 //! `CHANGELOG.md` by the stage `changelog` (`CHANGE-003`), which reads the

@@ -70,6 +70,15 @@ fn named<'t>(tree: &'t Tree, positional: &[&String]) -> Option<(&'t Command, usi
         })
 }
 
+/// Returns the path of the leaf that the positional words of `words` name, as [`read`] finds it; none where there is no positional word, or where they spell no path.
+pub(crate) fn named_path<'t>(tree: &'t Tree, words: &[String]) -> Option<&'t str> {
+    let positional: Vec<&String> = words
+        .iter()
+        .filter(|word| !word.is_empty() && !is_option(word))
+        .collect();
+    named(tree, &positional).map(|(command, _)| command.leaf().path.as_str())
+}
+
 /// Reads `words`, the command line after the program's name, against `tree`.
 ///
 /// An empty word is ignored. A command line is refused `unknown_command` when its

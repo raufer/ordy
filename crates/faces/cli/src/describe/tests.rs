@@ -19,7 +19,7 @@ fn asked(name: &str) -> Map<String, Value> {
     args
 }
 
-/// The leaf declares its template, its one parameter, its examples, its effect and its three refusals.
+/// The leaf declares its template, its one parameter, its examples, its effect and its four refusals.
 ///
 /// Scenario: the leaf `describe` is read as the tree holds it.
 ///
@@ -29,7 +29,7 @@ fn asked(name: &str) -> Map<String, Value> {
 /// - its examples are `ordy describe` and `ordy describe describe`;
 /// - its one parameter is `name`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a description, `schemas/description.v1.json`;
-/// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one command line for each.
+/// - it lists `unknown_name`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command();
@@ -66,7 +66,8 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
         [
             Reason::UnknownName,
             Reason::UnknownOption,
-            Reason::InvalidSetting
+            Reason::InvalidSetting,
+            Reason::InvalidWord
         ]
     );
     assert_eq!(
@@ -75,6 +76,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             (Reason::UnknownName, "ordy describe nope"),
             (Reason::UnknownOption, "ordy describe --nope"),
             (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy describe"),
+            (Reason::InvalidWord, "ordy describe $'a\\xff'"),
         ]
     );
 }
@@ -170,7 +172,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
 ///
 /// Expected behavior:
 /// - the result is one object whose one key is `leaf`, and it holds the leaf's own path, template, examples and effect;
-/// - its `errors` are the three refusals, each with the registry's code and exit class: `not_found` and `3`, then `usage` and `2` twice;
+/// - its `errors` are the four refusals, each with the registry's code and exit class: `not_found` and `3`, then `usage` and `2` three times;
 /// - the arguments are returned as they were given, and the one next action lists the tree.
 #[test]
 fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_the_tree() {
@@ -207,6 +209,7 @@ fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_
             ("unknown_name", "not_found", 3),
             ("unknown_option", "usage", 2),
             ("invalid_setting", "usage", 2),
+            ("invalid_word", "usage", 2),
         ]
     );
     assert_eq!(next_actions, [Tree::listing()]);

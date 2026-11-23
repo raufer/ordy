@@ -166,6 +166,11 @@ result:
         code: usage
         exit_class: 2
         fix: Set the setting to one of the values that `expected` gives, or unset it.
+      -
+        reason: invalid_word
+        code: usage
+        exit_class: 2
+        fix: Give each word of the command line as text, in UTF-8: the word at `place` is not.
 next_actions:
   -
     command: ordy describe

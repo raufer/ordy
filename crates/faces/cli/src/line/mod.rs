@@ -10,5 +10,5 @@ mod tests;
 
 pub use bound::ECHO;
 pub(crate) use bound::echo;
-pub(crate) use read::{Asks, Line, Read, read};
+pub(crate) use read::{Asks, Line, Read, named_path, read};
 pub(crate) use text::{texts, written};

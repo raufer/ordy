@@ -184,9 +184,10 @@ fn a_line_that_the_reader_refuses_is_refused_for_the_line_first() {
 /// Expected behavior:
 /// - each is refused `invalid_word`, with the code `usage` and the exit `2`, and none `unknown_command` or `unknown_option`, which its text alone would meet;
 /// - its `details.place` is `2`, `1` and `3`: the word's place, counted from 1;
-/// - its line's `command` is `ordy`, and it carries no `args`;
+/// - its line's `command` is `ordy profile`, `ordy` and `ordy describe`: the program's name and the leaf that the words before it name, if any; and it carries no `args`;
 /// - its one next action lists the tree;
-/// - the first two are answered with the line, and the third, whose `--human` is text, with the rendering.
+/// - the first two are answered with the line, and the third, whose `--human` is text, with the rendering;
+/// - the word alone under `ORDY_OUTPUT=human` is answered with the rendering.
 #[cfg(unix)]
 #[test]
 fn a_word_that_is_not_text_is_refused_invalid_word_by_its_place_before_any_path() {
@@ -208,7 +209,7 @@ fn a_word_that_is_not_text_is_refused_invalid_word_by_its_place_before_any_path(
         .map(|line| answer(&program(), line, None, AT))
         .collect();
 
-    let mut places = Vec::new();
+    let (mut places, mut commands) = (Vec::new(), Vec::new());
     for answered in &refused {
         let Outcome::Refusal { refusal, args } = answered.output().outcome() else {
             panic!("a word that is not text is refused");
@@ -216,7 +217,8 @@ fn a_word_that_is_not_text_is_refused_invalid_word_by_its_place_before_any_path(
         assert_eq!(refusal.known(), Some(Reason::InvalidWord));
         assert_eq!((refusal.code(), answered.exit()), (Code::Usage, 2));
         places.push(refusal.details()["place"].clone());
-        assert_eq!((answered.output().command(), args), ("ordy", &None));
+        commands.push(answered.output().command().to_owned());
+        assert_eq!(args, &None);
         let next: Vec<&str> = answered
             .output()
             .next_actions()
@@ -226,8 +228,11 @@ fn a_word_that_is_not_text_is_refused_invalid_word_by_its_place_before_any_path(
         assert_eq!(next, ["ordy describe"]);
     }
     assert_eq!(places, ["2", "1", "3"]);
+    assert_eq!(commands, ["ordy profile", "ordy", "ordy describe"]);
     let forms: Vec<Form> = refused.iter().map(Answered::form).collect();
     assert_eq!(forms, [Form::Json, Form::Json, Form::Human]);
+    let set = answer(&program(), &[odd], Some(OsStr::new("human")), AT);
+    assert_eq!(set.form(), Form::Human);
 }
 
 /// A value of the variable that is not text is refused `invalid_setting`, its bytes that are no UTF-8 written as `\x` and two hexadecimal digits.

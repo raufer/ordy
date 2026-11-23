@@ -7,7 +7,7 @@ use formats::{Outcome, Output, PROGRAM, Refusal};
 use serde_json::{Map, Value, json};
 
 use crate::answer::form::{EXPECTED, asked};
-use crate::line::{Asks, Line, Read, echo, read, texts, written};
+use crate::line::{Asks, Line, Read, echo, named_path, read, texts, written};
 use crate::{Asking, DESCRIBE, Form, HUMAN, OUTPUT, Tree, describe, render};
 
 /// The stream that an answer is written to.
@@ -133,8 +133,19 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
     }
 }
 
-/// Returns the answer to `words`, whose word at `place` is not text: the refusal `invalid_word`, under the program's name alone and with no argument, and the list of the tree as the one command that may follow; in the rendering for a person where a word that is text asks for it, and else in the form that `setting` asks for.
-fn untold<W: AsRef<OsStr>>(words: &[W], place: usize, setting: Option<&str>) -> Answered {
+/// Returns the answer to `words`, whose word at `place` is the first that is not text: the refusal `invalid_word`, under the program's name and the path of the leaf that the words before it name, or the name alone where they name none, with no argument, and the list of the tree as the one command that may follow; in the rendering for a person where a word that is text asks for it, and else in the form that `setting` asks for.
+fn untold<W: AsRef<OsStr>>(
+    tree: &Tree,
+    words: &[W],
+    place: usize,
+    setting: Option<&str>,
+) -> Answered {
+    let before = words
+        .get(..place.saturating_sub(1))
+        .and_then(|before| texts(before).ok())
+        .unwrap_or_default();
+    let command = named_path(tree, &before)
+        .map_or_else(|| PROGRAM.to_owned(), |path| format!("{PROGRAM} {path}"));
     let human = words.iter().any(|word| word.as_ref() == HUMAN);
     let form = if human {
         Form::Human
@@ -146,7 +157,7 @@ fn untold<W: AsRef<OsStr>>(words: &[W], place: usize, setting: Option<&str>) -> 
         refusal: Refusal::invalid_word(&place.to_string()),
     };
     Answered {
-        output: Output::new(PROGRAM.to_owned(), outcome, vec![Tree::listing()]),
+        output: Output::new(command, outcome, vec![Tree::listing()]),
         form,
     }
 }
@@ -157,7 +168,7 @@ fn untold<W: AsRef<OsStr>>(words: &[W], place: usize, setting: Option<&str>) -> 
 /// its refusal. Nothing is read from the process and nothing is written.
 /// The words and the setting are taken as the process hands them, and no
 /// byte of them is replaced: a command line with a word that is not text is
-/// refused `invalid_word` before any of its words is read, and a setting
+/// refused `invalid_word` before any leaf reads a word, and a setting
 /// that is not text is refused `invalid_setting`, its bytes that are no
 /// UTF-8 written as `\x` and two hexadecimal digits.
 /// `version` is the program's, which its host gives: a command line that asks for
@@ -182,7 +193,7 @@ pub fn answer<W: AsRef<OsStr>>(
     let setting = setting.as_deref();
     let words = match texts(words) {
         Ok(words) => words,
-        Err(place) => return untold(words, place, setting),
+        Err(place) => return untold(tree, words, place, setting),
     };
     match read(tree, &words) {
         Read::Call(line) => called(tree, &line, setting, version),

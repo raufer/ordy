@@ -5,10 +5,11 @@ use formats::{Effect, Leaf, NextAction, Outcome, Output, Reason, Refusal};
 use ordy_cli::{Command, Ran, Resolve, Run, Tree};
 use serde_json::{Map, Value, json};
 
-/// The two lines that every leaf states, since a line to any leaf can meet their reasons.
-const SHARED: [(Reason, &str); 2] = [
+/// The three lines that every leaf states, since a line to any leaf can meet their reasons: the last holds a word whose bytes are `a` and `0xff`, which is no UTF-8.
+const SHARED: [(Reason, &str); 3] = [
     (Reason::UnknownOption, "ordy reach --nope"),
     (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy reach"),
+    (Reason::InvalidWord, "ordy reach $'a\\xff'"),
 ];
 
 /// The command that lists the tree, which a well-made answer offers next.

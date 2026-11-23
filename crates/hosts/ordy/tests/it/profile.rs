@@ -234,12 +234,12 @@ fn a_folder_word_that_is_not_text_is_refused_before_any_folder_is_asked() {
 
 /// The next action after `inside_repository` asks the profile of the repository's top as the system gives it, its links resolved, and carries no word of the caller's.
 ///
-/// Scenario: a repository that `git init` made holds `billing/ledger.py`; beside it stands a link `zq-link` to the repository's folder. The program is run in the home and asked `profile` of the folder `billing` through the link, by a path that holds the marker `zq`.
+/// Scenario: a repository that `git init` made holds `billing/ledger.py`; beside it stands a link `zq-link` to the repository's folder. The program is run in the home and asked `profile` through the link, by a path that holds the marker `zq`: of the folder `billing`, and of the repository's own folder, `.git`.
 ///
 /// Expected behavior:
 /// - the repository is made;
-/// - the refusal is `inside_repository`, whose `top` is the repository's folder as the system gives it;
-/// - the first next action is `ordy profile` and that top;
+/// - each is refused `inside_repository`, whose `top` is the repository's folder as the system gives it;
+/// - the first next action of each is `ordy profile` and that top;
 /// - no next action holds the marker.
 #[test]
 fn the_next_action_after_inside_repository_names_the_top_as_the_system_gives_it() {
@@ -254,38 +254,45 @@ fn the_next_action_after_inside_repository_names_the_top_as_the_system_gives_it(
         &[("HOME", home.as_path())],
     )
     .unwrap();
-    let asked = through.join("billing");
     let top = std::fs::canonicalize(&shop).unwrap().display().to_string();
+    let first = format!("ordy profile {top}");
 
-    let words = ["profile", asked.to_str().unwrap()];
-    let printed = ran(
-        env!("CARGO_BIN_EXE_ordy"),
-        &words,
-        &home,
-        &[("HOME", home.as_path())],
-    )
-    .unwrap();
+    let printed: Vec<Output> = [through.join("billing"), through.join(".git")]
+        .iter()
+        .map(|asked| {
+            let words = ["profile", asked.to_str().unwrap()];
+            ran(
+                env!("CARGO_BIN_EXE_ordy"),
+                &words,
+                &home,
+                &[("HOME", home.as_path())],
+            )
+            .unwrap()
+        })
+        .collect();
 
     assert!(
         made.status.success(),
         "{}",
         String::from_utf8_lossy(&made.stderr)
     );
-    let line = String::from_utf8(printed.stdout).unwrap();
-    let output = formats::Output::read(&line).unwrap();
-    let Outcome::Refusal { refusal, .. } = output.outcome() else {
-        panic!("a folder inside a repository is refused: {line}");
-    };
-    assert_eq!(refusal.reason(), "inside_repository");
-    assert_eq!(refusal.details()["top"], top.as_str());
-    let next: Vec<&str> = output
-        .next_actions()
-        .iter()
-        .map(|next| next.command.as_str())
-        .collect();
-    assert_eq!(next.first(), Some(&format!("ordy profile {top}").as_str()));
-    assert!(
-        next.iter().all(|command| !command.contains("zq")),
-        "{next:?}"
-    );
+    for answer in printed {
+        let line = String::from_utf8(answer.stdout).unwrap();
+        let output = formats::Output::read(&line).unwrap();
+        let Outcome::Refusal { refusal, .. } = output.outcome() else {
+            panic!("a folder inside a repository is refused: {line}");
+        };
+        assert_eq!(refusal.reason(), "inside_repository");
+        assert_eq!(refusal.details()["top"], top.as_str());
+        let next: Vec<&str> = output
+            .next_actions()
+            .iter()
+            .map(|next| next.command.as_str())
+            .collect();
+        assert_eq!(next.first(), Some(&first.as_str()));
+        assert!(
+            next.iter().all(|command| !command.contains("zq")),
+            "{next:?}"
+        );
+    }
 }

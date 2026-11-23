@@ -8,20 +8,54 @@
 //! `ordy_cli::tree()`, the one list, so a leaf that is added is held from
 //! the change that adds it.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 
 use formats::{DEPTH, OUTPUT_SCHEMA, Outcome, Reason};
 use ordy_cli::{Answered, OUTPUT, Tree, answer};
 use serde_json::{Map, Value};
 
-/// Returns the words and the setting of `line`, a command as a leaf writes one: variables first, each `NAME=value`, then the program's name, then the words, one space apart. `None` when the line is not of that form or sets a variable that the program does not read.
-fn stated(line: &str) -> Option<(Vec<String>, Option<String>)> {
+/// Returns the bytes that `token` spells: a word written `$'…'`, as a shell writes one, with `\xNN` for a byte by its two hexadecimal digits; any other word as it is.
+fn spelt(token: &str) -> Option<Vec<u8>> {
+    let Some(quoted) = token
+        .strip_prefix("$'")
+        .and_then(|rest| rest.strip_suffix('\''))
+    else {
+        return Some(token.as_bytes().to_vec());
+    };
+    let mut bytes = Vec::new();
+    let mut rest = quoted;
+    while let Some(at) = rest.find("\\x") {
+        bytes.extend_from_slice(rest.get(..at)?.as_bytes());
+        let digits = rest.get(at + 2..at + 4)?;
+        bytes.push(u8::from_str_radix(digits, 16).ok()?);
+        rest = rest.get(at + 4..)?;
+    }
+    bytes.extend_from_slice(rest.as_bytes());
+    Some(bytes)
+}
+
+/// Returns the word that `token` spells, as [`spelt`] reads it; `None` where its bytes are no text on a system whose words are not bytes.
+fn word(token: &str) -> Option<OsString> {
+    let bytes = spelt(token)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt as _;
+        Some(OsString::from_vec(bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        String::from_utf8(bytes).ok().map(OsString::from)
+    }
+}
+
+/// Returns the words and the setting of `line`, a command as a leaf writes one: variables first, each `NAME=value`, then the program's name, then the words, one space apart, each as [`word`] reads it. `None` when the line is not of that form or sets a variable that the program does not read.
+fn stated(line: &str) -> Option<(Vec<OsString>, Option<String>)> {
     let mut setting = None;
     let mut tokens = line.split(' ');
     loop {
         let token = tokens.next()?;
         if token == "ordy" {
-            return Some((tokens.map(str::to_owned).collect(), setting));
+            return Some((tokens.map(word).collect::<Option<_>>()?, setting));
         }
         let (name, value) = token.split_once('=')?;
         if name != OUTPUT {
@@ -252,6 +286,7 @@ pub(crate) fn met(tree: &Tree) -> Vec<String> {
         let lines = [
             format!("ordy {path} --nope"),
             format!("{OUTPUT}=loud ordy {path}"),
+            format!("ordy {path} $'a\\xff'"),
         ];
         for line in lines {
             let met = run(tree, &line).and_then(|answered| match answered.output().outcome() {
@@ -348,10 +383,10 @@ fn every_next_action_runs_as_it_is_written() {
 
 /// Every reason that a line to a leaf can meet is listed by the leaf.
 ///
-/// Scenario: for each leaf of the program's tree, its path is called with an option that no command takes, and then under a setting that is not understood.
+/// Scenario: for each leaf of the program's tree, its path is called with an option that no command takes, then under a setting that is not understood, then with a word whose bytes, `a` and `0xff`, are no text.
 ///
 /// Expected behavior:
-/// - nothing is found: every leaf lists in `errors` the reason that each of the two lines meets, `unknown_option` and `invalid_setting`.
+/// - nothing is found: every leaf lists in `errors` the reason that each of the three lines meets, `unknown_option`, `invalid_setting` and `invalid_word`.
 #[test]
 fn every_reason_that_a_line_to_a_leaf_can_meet_is_listed_by_the_leaf() {
     assert_eq!(met(&crate::profile::program()), Vec::<String>::new());

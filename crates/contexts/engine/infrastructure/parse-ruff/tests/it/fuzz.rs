@@ -267,8 +267,9 @@ fn no_mutation_of_a_real_source_makes_the_extractor_panic() {
 
 /// The pieces that a text which is not well formed is made of: openings
 /// that nothing closes, closings of another kind, fields left open, a
-/// `lambda` with no colon, and lines made deeper in each way.
-const BROKEN: [&str; 24] = [
+/// `lambda` with no colon, a word written against a number, and lines made
+/// deeper in each way.
+const BROKEN: [&str; 26] = [
     "[),",
     "{),",
     "f(],",
@@ -293,11 +294,13 @@ const BROKEN: [&str; 24] = [
     "x = f(\n",
     ")\n",
     "'''",
+    "0if 0else ",
+    "1e5if 1jelse ",
 ];
 
 /// No text made of pieces that are not well formed ends the process, at any depth.
 ///
-/// Scenario: the extractor is given 40 texts drawn from seed 4, each made of one to four runs, a run being one piece that is not well formed repeated up to 3,000 times: brackets that nothing closes or that another kind closes, fields of an f-string left open, a `lambda` whose parameters hold a closing bracket, operators, `async`, `yield` and a string left open. A third of the runs end each repetition with a line end and one space more of indentation, after a form feed, after a backslash or after neither.
+/// Scenario: the extractor is given 40 texts drawn from seed 4, each made of one to four runs, a run being one piece that is not well formed repeated up to 3,000 times: brackets that nothing closes or that another kind closes, fields of an f-string left open, a `lambda` whose parameters hold a closing bracket, operators, `async`, `yield`, a string left open, and `if` written against a number. A third of the runs end each repetition with a line end and one space more of indentation, after a form feed, after a backslash or after neither.
 ///
 /// Expected behavior:
 /// - the extractor answers every input, the same twice, with facts that encode and read back as written, and the process ends at none of them;

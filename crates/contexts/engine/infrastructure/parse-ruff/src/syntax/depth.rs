@@ -35,7 +35,9 @@
 //! as code. So from the statement at the top of the file that holds the
 //! first such place, nothing is taken as closed: each character that could
 //! open or continue a nesting weighs what it could weigh, strings and
-//! comments among them, to the end of the file. The text is not well formed
+//! comments among them, to the end of the file; and so does each word that
+//! could, a word written against a number too, which the lexer reads apart
+//! from it. The text is not well formed
 //! where a bracket closes another kind or none, a statement ends with a
 //! bracket or a `lambda`'s parameters open, a string or an f-string is not
 //! closed, or the lexer refuses a token.
@@ -231,8 +233,8 @@ fn indentation(text: &str, start: usize) -> &str {
 
 /// Returns whether `text`, which is not well formed, could nest deeper than
 /// `bound` under any reading of it: with nothing taken as closed, each
-/// character and each word weighing what it could, and each indentation of
-/// a line counted once.
+/// character and each run of letters and digits weighing what it could,
+/// and each indentation of a line counted once.
 fn heavy(text: &str, bound: usize) -> bool {
     let bytes = text.as_bytes();
     let mut indentations: BTreeSet<&str> = BTreeSet::new();
@@ -274,10 +276,13 @@ struct Statements {
 
 impl Statements {
     /// Takes a token of `kind` that starts at `offset`, on a line that
-    /// starts at `line`, and returns whether a statement at the top starts
-    /// with it: the first token of a logical line, written with no
-    /// indentation.
-    fn take(&mut self, kind: TokenKind, offset: usize, line: usize) -> bool {
+    /// starts at `top` where it is written with no indentation, and returns
+    /// whether a statement at the top starts with it: the first token of a
+    /// logical line, at the start of such a line. A token that the lexer
+    /// refuses for the indentation of its line starts where its line
+    /// starts, and starts no statement at the top: its line stands in the
+    /// statement before it.
+    fn take(&mut self, kind: TokenKind, offset: usize, top: Option<usize>) -> bool {
         if matches!(kind, TokenKind::Newline) {
             self.fresh = true;
             return false;
@@ -294,7 +299,7 @@ impl Statements {
             return false;
         }
         self.fresh = false;
-        if offset != line {
+        if top != Some(offset) {
             return false;
         }
         // A clause of the statement before it starts at the top too.
@@ -327,9 +332,10 @@ pub(crate) fn too_deep(text: &str) -> Option<usize> {
         fresh: true,
         decorated: false,
     };
-    // Where the line that the lexer reads starts: after a byte order mark,
-    // for the first.
-    let mut line = if text.starts_with('\u{feff}') { 3 } else { 0 };
+    // Where the line that the lexer reads starts, where the line is written
+    // with no indentation: after a byte order mark, for the first, whose
+    // first token stands past that place where the line is indented.
+    let mut top = Some(if text.starts_with('\u{feff}') { 3 } else { 0 });
     loop {
         let kind = lexer.next_token();
         let range = lexer.current_range();
@@ -343,12 +349,13 @@ pub(crate) fn too_deep(text: &str) -> Option<usize> {
         if ends {
             return None;
         }
-        if statements.take(kind, offset, line) {
+        if statements.take(kind, offset, top) {
             nesting.indentations.clear();
         }
         if matches!(kind, TokenKind::Newline | TokenKind::NonLogicalNewline) {
-            line = range.end().to_usize();
+            let line = range.end().to_usize();
             let written = indentation(text, line);
+            top = written.is_empty().then_some(line);
             if !written.is_empty() {
                 nesting.indentations.insert(written);
             }

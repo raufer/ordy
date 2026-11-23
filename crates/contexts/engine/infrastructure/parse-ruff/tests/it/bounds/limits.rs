@@ -229,7 +229,7 @@ fn a_yield_before_a_yield_is_read_at_the_bound_and_a_cap_one_past_it() {
 
 /// What the parser reads in a loop weighs nothing: a long flat statement is read whole.
 ///
-/// Scenario: a file holds, between `import before` and `import after`, fifteen statements that are each long and flat, with more parts than the bound has units: an assignment to 5,000 targets, `a = a = … 1`; 5,000 names joined by `or`, and 5,000 by `and`; a comparison of 5,000 names; `from m import` and `import` of 5,000 names with no parentheses; `del` and `global` of 5,000 names; a `lambda` of 5,000 parameters; a function that returns 5,000 names; a list of 5,000 items `a + a`; a call with 5,000 such arguments; 5,000 statements `a + a` on one line, apart by semicolons; an `if` with 5,000 `elif` clauses; and a `lambda` with 5,000 statements `a.b` after it, one to a line, each of which starts its count again. A sum of 800 terms, which counts 799, stands among them.
+/// Scenario: a file holds, between `import before` and `import after`, sixteen statements that are each long and flat, with more parts than the bound has units: an assignment to 5,000 targets, `a = a = … 1`; 5,000 names joined by `or`, and 5,000 by `and`; a comparison of 5,000 names; `from m import` and `import` of 5,000 names with no parentheses; `del` and `global` of 5,000 names; a `lambda` of 5,000 parameters; a function that returns 5,000 names; a list of 5,000 items `a + a`; a call with 5,000 such arguments; 5,000 statements `a + a` on one line, apart by semicolons; an `if` with 5,000 `elif` clauses; a `lambda` with 5,000 statements `a.b` after it, one to a line, each of which starts its count again; and a function that holds 5,000 sums `a + a` apart by commas on the line after a `yield`, and 5,000 more after a `yield` and a semicolon, where the `yield` before takes the commas of its own statement and of no other. A sum of 800 terms, which counts 799, stands among them.
 ///
 /// Expected behavior:
 /// - the file hits no cap;
@@ -237,6 +237,7 @@ fn a_yield_before_a_yield_is_read_at_the_bound_and_a_cap_one_past_it() {
 #[test]
 fn what_the_parser_reads_in_a_loop_weighs_nothing() {
     let names = "a, ".repeat(4_999);
+    let sums = "a + a, ".repeat(5_000);
     let statements = [
         format!("{}1\n", "a = ".repeat(5_000)),
         format!("x = {}a\n", "a or ".repeat(4_999)),
@@ -254,6 +255,7 @@ fn what_the_parser_reads_in_a_loop_weighs_nothing() {
         format!("{}a\n", "a + a; ".repeat(5_000)),
         format!("if x:\n    pass\n{}", "elif x:\n    pass\n".repeat(5_000)),
         format!("f = lambda: 0\n{}", "a.b\n".repeat(5_000)),
+        format!("def g():\n    yield a\n    x = {sums}a\n    yield a; y = {sums}a\n"),
     ];
 
     let facts = read(&between(&statements.concat()));
@@ -357,6 +359,26 @@ fn the_reading_ends_at_the_start_of_the_whole_statement_that_is_too_deep() {
     for facts in &read_files {
         assert_eq!(found(facts), (capped(2), modules(&["before"])));
         assert_eq!(facts.header.parse, ParseStatus::Valid);
+    }
+}
+
+/// A text that is not well formed is weighed from the start of the statement at the top that holds its first such place, and a line whose indentation the lexer refuses starts no statement of its own.
+///
+/// Scenario: the members are two files that each open with `import before` and end with `import after`. In the first, line 2 is `$`, which is no token, alone at the start of its line, and line 3 assigns 5,000 `not` before a name. In the second, line 2 is `if a:`, line 3 is indented eight spaces, and line 4 goes back to four spaces, an indentation that no line before it has, and assigns 5,000 `not` before a name.
+///
+/// Expected behavior:
+/// - the first file has one cap, of bound 4,096, at line 2, where `$` starts a statement of its own, and `before` alone is read;
+/// - the second file has one cap at line 2, the line of the `if` that the refused line stands in, and not at line 4; `before` alone is read.
+#[test]
+fn a_text_that_is_not_well_formed_is_weighed_from_the_statement_that_holds_the_place() {
+    let deep = format!("{}a\n", "not ".repeat(5_000));
+    let refused = format!("$\nx = {deep}");
+    let dedented = format!("if a:\n        b\n    c = {deep}");
+
+    let read_files = [refused, dedented].map(|statement| read(&between(&statement)));
+
+    for facts in &read_files {
+        assert_eq!(found(facts), (capped(2), modules(&["before"])));
     }
 }
 

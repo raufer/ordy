@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What each thing weighs in the count of a text's depth: a token of a
-//! text that is well formed, and a character or a word of one that is not.
+//! text that is well formed, and a character or a run of letters and
+//! digits of one that is not.
 //! Each weight is what the parser's reading of that construct costs,
 //! measured without optimisation, in units of the cheapest step of nesting;
 //! what the parser reads in a loop weighs nothing.
@@ -195,12 +196,36 @@ pub(super) const fn character(byte: u8) -> usize {
     }
 }
 
-/// Returns what a word of a text that is not well formed could weigh.
-pub(super) const fn word(word: &[u8]) -> usize {
-    match word {
-        b"not" | b"await" | b"if" => 1,
-        b"async" => ASYNC,
-        b"lambda" | b"yield" => KEYWORD,
-        _ => 0,
-    }
+/// The words that take what follows them, each with what it counts in a
+/// text that is not well formed.
+const WORDS: [(&[u8], usize); 6] = [
+    (b"not", 1),
+    (b"await", 1),
+    (b"if", 1),
+    (b"async", ASYNC),
+    (b"lambda", KEYWORD),
+    (b"yield", KEYWORD),
+];
+
+/// Returns what `run`, a run of letters, digits and `_` of a text that is
+/// not well formed, could weigh. A run that opens with a letter or with
+/// `_` is one name to the lexer, and weighs what that word weighs. A run
+/// that opens with a digit is a number and then whatever follows it, read
+/// from wherever the number ends, so that `0if` is `0` and `if`: such a
+/// run weighs each word that it holds, wherever the word stands in it.
+pub(super) fn word(run: &[u8]) -> usize {
+    let apart = run.first().is_some_and(u8::is_ascii_digit);
+    WORDS
+        .iter()
+        .map(|(word, weight)| {
+            let held = if apart {
+                run.windows(word.len())
+                    .filter(|window| window == word)
+                    .count()
+            } else {
+                usize::from(run == *word)
+            };
+            weight * held
+        })
+        .sum()
 }

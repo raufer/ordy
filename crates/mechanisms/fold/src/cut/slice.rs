@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::value::{Shape, Value, first, last, length, skip};
+use crate::value::{Held, Value, first, last, length, skip};
 
 /// Names a mark in a text, counted in characters: a mark past either end
 /// of the text is that end.
@@ -34,8 +34,8 @@ impl Value {
             (Mark::End(kept), Mark::End(dropped)) => self
                 .without_end(dropped)
                 .ending(kept.saturating_sub(dropped)),
-            (Mark::End(kept), Mark::Start(end)) => match &self.shape {
-                Shape::Known(strings) => Self::known(
+            (Mark::End(kept), Mark::Start(end)) => match &self.held {
+                Held::Known(strings) => Self::known(
                     strings
                         .iter()
                         .map(|text| {
@@ -43,15 +43,15 @@ impl Value {
                         })
                         .collect(),
                 ),
-                Shape::Open { .. } => Self::anything(),
+                Held::Open { .. } => Self::anything(),
             },
         }
     }
 
     /// Returns the value of each string's first `count` characters.
     fn starting(&self, count: usize) -> Self {
-        match &self.shape {
-            Shape::Known(strings) => Self::known(
+        match &self.held {
+            Held::Known(strings) => Self::known(
                 strings
                     .iter()
                     .map(|text| first(text, count).to_owned())
@@ -59,24 +59,24 @@ impl Value {
             ),
             // Within the prefix the cut is one known string; past it, a
             // string that is cut short ends in a way that is not known.
-            Shape::Open { prefix, .. } if count <= length(prefix) => {
+            Held::Open { prefix, .. } if count <= length(prefix) => {
                 Self::known(BTreeSet::from([first(prefix, count).to_owned()]))
             }
-            Shape::Open { prefix, .. } => Self::opened(prefix.clone(), String::new()),
+            Held::Open { prefix, .. } => Self::opened(prefix.clone(), String::new()),
         }
     }
 
     /// Returns the value of each string without its first `count`
     /// characters.
     fn without_start(&self, count: usize) -> Self {
-        match &self.shape {
-            Shape::Known(strings) => Self::known(
+        match &self.held {
+            Held::Known(strings) => Self::known(
                 strings
                     .iter()
                     .map(|text| skip(text, count).to_owned())
                     .collect(),
             ),
-            Shape::Open { prefix, suffix } => {
+            Held::Open { prefix, suffix } => {
                 // A string holds at least the longer of its two ends, so
                 // this much of the suffix is left after the cut.
                 let least = length(prefix).max(length(suffix));

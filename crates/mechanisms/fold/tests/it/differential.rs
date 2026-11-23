@@ -3,7 +3,8 @@
 
 use crate::census::{
     A_DRAWN_TEXT_PAST_ASCII, A_GRID, A_LEAF_S_KIN, A_POOL_TEXT_PAST_ASCII, A_SEPARATOR,
-    A_SEPARATOR_PAST_ASCII, A_SLICE_OF_AN_OPEN_VALUE, A_TREE_S_KIN, AFTER_THE_START, AT_AN_END,
+    A_SEPARATOR_PAST_ASCII, A_SLICE_OF_AN_OPEN_VALUE, A_TREE_S_KIN, AFTER_THE_START,
+    AN_UNKNOWN_OF_NO_TEXT, AN_UNKNOWN_OF_ONE_TEXT, AN_UNKNOWN_OF_TWO_TEXTS, AT_AN_END,
     AT_THE_FIRST, AT_THE_LAST, AT_THE_LENGTH, AT_THE_WIDTH, BEFORE_THE_END, GIVES_THE_EMPTY,
     GIVES_THE_WHOLE, IN_THE_FAR_END, IN_THE_NEAR_END, KEEPS_AFTER, KEEPS_BEFORE, OF_AN_OPEN_VALUE,
     OVERLAPS_ITSELF, STRADDLES, TO_A_PREFIX, TO_A_SUFFIX, TO_ANYTHING,
@@ -11,39 +12,44 @@ use crate::census::{
 use crate::domain::{Kept, width};
 use crate::laws::a_value_admits_every_string_of_its_expression;
 
-/// What the strategies draw whatever the width, each with the least number
-/// of times that every run below draws it: the seven operations and the
-/// two operands that are none; a text past ASCII, drawn character by
-/// character and from the pool; a join of kin literals from the tree's own
-/// arm and from a leaf; each choice of a cut at a separator; a separator that holds a
-/// character, one that overlaps itself, and one past ASCII; and a mark
-/// after the start, before the end, and at an end.
-const STRATEGY: [(&str, usize); 25] = [
-    ("literal", 3_000),
-    ("unknown", 600),
-    ("nothing", 130),
-    ("join", 1_500),
-    ("concat", 700),
-    ("fill", 450),
-    ("joined", 120),
-    ("cut", 500),
-    ("slice", 350),
+/// What the strategies draw whatever the width, each with its least
+/// number: six tenths, rounded down to two digits, of what the run that
+/// counts it least counts, as `census.rs` says. The rows are the seven
+/// operations and the two operands that are none; an unknown operand that
+/// is really no text, one text and two texts; a text past ASCII, drawn
+/// character by character and from the pool; a join of kin literals from
+/// the tree's own arm and from a leaf; each choice of a cut at a separator;
+/// a separator that holds a character, one that overlaps itself, and one
+/// past ASCII; and a mark after the start, before the end, and at an end.
+const STRATEGY: [(&str, usize); 28] = [
+    ("literal", 11_000),
+    ("unknown", 720),
+    (AN_UNKNOWN_OF_NO_TEXT, 250),
+    (AN_UNKNOWN_OF_ONE_TEXT, 250),
+    (AN_UNKNOWN_OF_TWO_TEXTS, 210),
+    ("nothing", 150),
+    ("join", 6_800),
+    ("concat", 890),
+    ("fill", 550),
+    ("joined", 140),
+    ("cut", 590),
+    ("slice", 420),
     (A_DRAWN_TEXT_PAST_ASCII, 320),
     (A_POOL_TEXT_PAST_ASCII, 680),
-    (A_TREE_S_KIN, 250),
-    (A_LEAF_S_KIN, 110),
-    (AT_THE_FIRST, 240),
-    (AT_THE_LAST, 240),
-    (KEEPS_BEFORE, 240),
-    (KEEPS_AFTER, 240),
-    (GIVES_THE_WHOLE, 240),
-    (GIVES_THE_EMPTY, 240),
-    (A_SEPARATOR, 450),
-    (OVERLAPS_ITSELF, 110),
-    (A_SEPARATOR_PAST_ASCII, 150),
-    (AFTER_THE_START, 280),
-    (BEFORE_THE_END, 280),
-    (AT_AN_END, 120),
+    (A_TREE_S_KIN, 310),
+    (A_LEAF_S_KIN, 130),
+    (AT_THE_FIRST, 280),
+    (AT_THE_LAST, 310),
+    (KEEPS_BEFORE, 300),
+    (KEEPS_AFTER, 290),
+    (GIVES_THE_WHOLE, 290),
+    (GIVES_THE_EMPTY, 300),
+    (A_SEPARATOR, 540),
+    (OVERLAPS_ITSELF, 130),
+    (A_SEPARATOR_PAST_ASCII, 180),
+    (AFTER_THE_START, 340),
+    (BEFORE_THE_END, 360),
+    (AT_AN_END, 140),
 ];
 
 /// At a width of 1 string, a value admits every string that its expression can be.
@@ -136,7 +142,7 @@ fn at_the_default_width_a_value_admits_every_string_of_its_expression() {
 
 /// At a length of 3 characters, a value admits every string that its expression can be.
 ///
-/// Scenario: for each seed from 0 to 11,999 an expression is drawn by `random::drawn`, whose literals hold up to 5 characters and whose concatenations more; every string that it can be is enumerated, and its value at a width of 2 strings of 3 characters is asked each.
+/// Scenario: for each seed from 0 to 11,999 an expression is drawn by `random::drawn`, whose literals hold up to 6 characters and whose concatenations more; every string that it can be is enumerated, and its value at a width of 2 strings of 3 characters is asked each.
 ///
 /// Expected behavior:
 /// - no expression can be a string that its value does not admit;

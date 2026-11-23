@@ -3,7 +3,7 @@
 
 use super::made::{exact, open};
 use crate::cut::{Absent, At, Keep, Mark};
-use crate::value::Kind;
+use crate::value::Shape;
 
 /// A cut of a known string counts characters, never bytes, and a combining mark is a character of its own.
 ///
@@ -21,40 +21,40 @@ fn a_cut_of_a_known_string_counts_characters_and_never_bytes() {
     let end = Mark::End(0);
 
     assert_eq!(
-        value.slice(Mark::Start(1), Mark::End(1)).kind(),
-        Kind::Exact("é中𝄞e\u{301}")
+        value.slice(Mark::Start(1), Mark::End(1)).shape(),
+        Shape::Exact("é中𝄞e\u{301}")
     );
     assert_eq!(
-        value.slice(Mark::Start(5), end).kind(),
-        Kind::Exact("\u{301}b")
+        value.slice(Mark::Start(5), end).shape(),
+        Shape::Exact("\u{301}b")
     );
     assert_eq!(
-        value.slice(Mark::End(3), end).kind(),
-        Kind::Exact("e\u{301}b")
+        value.slice(Mark::End(3), end).shape(),
+        Shape::Exact("e\u{301}b")
     );
     assert_eq!(
         value
             .cut("中", At::First, Keep::Before, Absent::Whole)
-            .kind(),
-        Kind::Exact("aé")
+            .shape(),
+        Shape::Exact("aé")
     );
     assert_eq!(
         value
             .cut("中", At::First, Keep::After, Absent::Whole)
-            .kind(),
-        Kind::Exact("𝄞e\u{301}b")
+            .shape(),
+        Shape::Exact("𝄞e\u{301}b")
     );
     assert_eq!(
         value
             .cut("\u{301}", At::Last, Keep::Before, Absent::Whole)
-            .kind(),
-        Kind::Exact("aé中𝄞e")
+            .shape(),
+        Shape::Exact("aé中𝄞e")
     );
     assert_eq!(
         value
             .cut("\u{301}", At::Last, Keep::After, Absent::Whole)
-            .kind(),
-        Kind::Exact("b")
+            .shape(),
+        Shape::Exact("b")
     );
 }
 
@@ -75,37 +75,37 @@ fn a_cut_of_an_open_value_counts_characters_and_never_bytes() {
     let before = open("abé", "").cut("éé", At::First, Keep::Before, Absent::Whole);
 
     assert_eq!(
-        after.kind(),
-        Kind::Open {
+        after.shape(),
+        Shape::Open {
             prefix: "b",
             suffix: "b"
         }
     );
     assert_eq!(
-        before.kind(),
-        Kind::Open {
+        before.shape(),
+        Shape::Open {
             prefix: "ab",
             suffix: ""
         }
     );
     assert_eq!(
-        started.slice(Mark::Start(1), Mark::End(0)).kind(),
-        Kind::Open {
+        started.slice(Mark::Start(1), Mark::End(0)).shape(),
+        Shape::Open {
             prefix: "中𝄞",
             suffix: ""
         }
     );
     assert_eq!(
-        started.slice(Mark::Start(0), Mark::Start(2)).kind(),
-        Kind::Exact("é中")
+        started.slice(Mark::Start(0), Mark::Start(2)).shape(),
+        Shape::Exact("é中")
     );
     assert_eq!(
-        ended.slice(Mark::End(2), Mark::End(0)).kind(),
-        Kind::Exact("中𝄞")
+        ended.slice(Mark::End(2), Mark::End(0)).shape(),
+        Shape::Exact("中𝄞")
     );
     assert_eq!(
-        ended.slice(Mark::Start(0), Mark::End(1)).kind(),
-        Kind::Open {
+        ended.slice(Mark::Start(0), Mark::End(1)).shape(),
+        Shape::Open {
             prefix: "",
             suffix: "é中"
         }
@@ -125,15 +125,15 @@ fn a_cut_of_the_start_leaves_of_a_longer_suffix_what_the_longer_end_leaves() {
     let from = open("a", "xyz").slice(Mark::Start(2), Mark::End(0));
 
     assert_eq!(
-        after.kind(),
-        Kind::Open {
+        after.shape(),
+        Shape::Open {
             prefix: "",
             suffix: "z"
         }
     );
     assert_eq!(
-        from.kind(),
-        Kind::Open {
+        from.shape(),
+        Shape::Open {
             prefix: "",
             suffix: "z"
         }

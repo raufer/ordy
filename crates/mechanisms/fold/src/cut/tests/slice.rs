@@ -3,7 +3,7 @@
 
 use super::made::{exact, open};
 use crate::cut::Mark;
-use crate::value::Kind;
+use crate::value::Shape;
 
 /// A known string is cut between two marks, each counted from the start or from the end, and a mark past an end is that end.
 ///
@@ -23,40 +23,40 @@ fn a_known_string_is_cut_between_two_marks_counted_from_either_end() {
     let value = exact("abcdef");
 
     assert_eq!(
-        value.slice(Mark::Start(1), Mark::Start(4)).kind(),
-        Kind::Exact("bcd")
+        value.slice(Mark::Start(1), Mark::Start(4)).shape(),
+        Shape::Exact("bcd")
     );
     assert_eq!(
-        value.slice(Mark::Start(0), Mark::End(1)).kind(),
-        Kind::Exact("abcde")
+        value.slice(Mark::Start(0), Mark::End(1)).shape(),
+        Shape::Exact("abcde")
     );
     assert_eq!(
-        value.slice(Mark::Start(2), Mark::End(0)).kind(),
-        Kind::Exact("cdef")
+        value.slice(Mark::Start(2), Mark::End(0)).shape(),
+        Shape::Exact("cdef")
     );
     assert_eq!(
-        value.slice(Mark::End(2), Mark::End(0)).kind(),
-        Kind::Exact("ef")
+        value.slice(Mark::End(2), Mark::End(0)).shape(),
+        Shape::Exact("ef")
     );
     assert_eq!(
-        value.slice(Mark::End(4), Mark::End(1)).kind(),
-        Kind::Exact("cde")
+        value.slice(Mark::End(4), Mark::End(1)).shape(),
+        Shape::Exact("cde")
     );
     assert_eq!(
-        value.slice(Mark::End(2), Mark::Start(5)).kind(),
-        Kind::Exact("e")
+        value.slice(Mark::End(2), Mark::Start(5)).shape(),
+        Shape::Exact("e")
     );
     assert_eq!(
-        value.slice(Mark::Start(4), Mark::Start(2)).kind(),
-        Kind::Exact("")
+        value.slice(Mark::Start(4), Mark::Start(2)).shape(),
+        Shape::Exact("")
     );
     assert_eq!(
-        value.slice(Mark::Start(10), Mark::End(0)).kind(),
-        Kind::Exact("")
+        value.slice(Mark::Start(10), Mark::End(0)).shape(),
+        Shape::Exact("")
     );
     assert_eq!(
-        value.slice(Mark::End(10), Mark::Start(10)).kind(),
-        Kind::Exact("abcdef")
+        value.slice(Mark::End(10), Mark::Start(10)).shape(),
+        Shape::Exact("abcdef")
     );
 }
 
@@ -77,33 +77,33 @@ fn a_cut_from_the_start_of_an_open_value_is_exact_as_far_as_its_prefix_reaches()
     let whole = Mark::End(0);
 
     assert_eq!(
-        value.slice(Mark::Start(0), Mark::Start(3)).kind(),
-        Kind::Exact("plu")
+        value.slice(Mark::Start(0), Mark::Start(3)).shape(),
+        Shape::Exact("plu")
     );
     assert_eq!(
-        value.slice(Mark::Start(0), Mark::Start(8)).kind(),
-        Kind::Exact("plugins.")
+        value.slice(Mark::Start(0), Mark::Start(8)).shape(),
+        Shape::Exact("plugins.")
     );
     assert_eq!(
-        value.slice(Mark::Start(0), Mark::Start(9)).kind(),
-        Kind::Open {
+        value.slice(Mark::Start(0), Mark::Start(9)).shape(),
+        Shape::Open {
             prefix: "plugins.",
             suffix: ""
         }
     );
     assert_eq!(
-        value.slice(Mark::Start(2), whole).kind(),
-        Kind::Open {
+        value.slice(Mark::Start(2), whole).shape(),
+        Shape::Open {
             prefix: "ugins.",
             suffix: ""
         }
     );
-    assert_eq!(value.slice(Mark::Start(9), whole).kind(), Kind::Anything);
+    assert_eq!(value.slice(Mark::Start(9), whole).shape(), Shape::Anything);
     assert_eq!(
         open("ab", "yz")
             .slice(Mark::Start(0), Mark::Start(3))
-            .kind(),
-        Kind::Open {
+            .shape(),
+        Shape::Open {
             prefix: "ab",
             suffix: ""
         }
@@ -125,25 +125,28 @@ fn a_cut_from_the_end_of_an_open_value_is_exact_as_far_as_its_suffix_reaches() {
     let value = open("", ".py");
     let whole = Mark::End(0);
 
-    assert_eq!(value.slice(Mark::End(2), whole).kind(), Kind::Exact("py"));
-    assert_eq!(value.slice(Mark::End(3), whole).kind(), Kind::Exact(".py"));
+    assert_eq!(value.slice(Mark::End(2), whole).shape(), Shape::Exact("py"));
     assert_eq!(
-        value.slice(Mark::End(4), whole).kind(),
-        Kind::Open {
+        value.slice(Mark::End(3), whole).shape(),
+        Shape::Exact(".py")
+    );
+    assert_eq!(
+        value.slice(Mark::End(4), whole).shape(),
+        Shape::Open {
             prefix: "",
             suffix: ".py"
         }
     );
     assert_eq!(
-        value.slice(Mark::Start(0), Mark::End(1)).kind(),
-        Kind::Open {
+        value.slice(Mark::Start(0), Mark::End(1)).shape(),
+        Shape::Open {
             prefix: "",
             suffix: ".p"
         }
     );
     assert_eq!(
-        value.slice(Mark::End(2), Mark::Start(5)).kind(),
-        Kind::Anything
+        value.slice(Mark::End(2), Mark::Start(5)).shape(),
+        Shape::Anything
     );
 }
 
@@ -162,13 +165,13 @@ fn a_cut_of_an_open_value_s_start_keeps_of_its_suffix_only_what_every_string_kee
     let two = value.slice(Mark::Start(2), Mark::End(0));
 
     assert_eq!(
-        one.kind(),
-        Kind::Open {
+        one.shape(),
+        Shape::Open {
             prefix: "b",
             suffix: "b"
         }
     );
     assert!(one.admits("b"));
-    assert_eq!(two.kind(), Kind::Anything);
+    assert_eq!(two.shape(), Shape::Anything);
     assert!(two.admits(""));
 }

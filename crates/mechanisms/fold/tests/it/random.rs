@@ -2,7 +2,7 @@
 //! The seeded strategies: a text, an expression, a value within a width, and a value that is at most another.
 
 use fastrand::Rng;
-use ordy_fold::{Absent, At, Keep, Kind, Mark, Part, Value, Width};
+use ordy_fold::{Absent, At, Keep, Mark, Part, Shape, Value, Width};
 
 use crate::census::{
     A_DRAWN_TEXT_PAST_ASCII, A_GRID, A_LEAF_S_KIN, A_POOL_TEXT_PAST_ASCII, A_TREE_S_KIN, Census,
@@ -100,13 +100,19 @@ fn kin(rng: &mut Rng) -> Expr {
         .unwrap_or(Expr::Nothing)
 }
 
+/// Returns an unknown operand that is really up to two texts: none, one or
+/// two are drawn, each as often, and two draws of one text are one text.
+fn unknown(rng: &mut Rng, census: &mut Census) -> Expr {
+    Expr::Unknown((0..rng.usize(0..=2)).map(|_| text(rng, census)).collect())
+}
+
 /// Returns an expression with no operand of its own to draw: five times in
 /// ten a literal, three times an unknown operand that is really up to two
 /// texts, once a join of kin literals, and once the expression of no string.
 fn leaf(rng: &mut Rng, census: &mut Census) -> Expr {
     match rng.u8(0..10) {
         0..=4 => Expr::Literal(text(rng, census)),
-        5..=7 => Expr::Unknown((0..rng.usize(0..=2)).map(|_| text(rng, census)).collect()),
+        5..=7 => unknown(rng, census),
         8 => {
             census.saw(A_LEAF_S_KIN);
             kin(rng)
@@ -122,9 +128,7 @@ fn leaf(rng: &mut Rng, census: &mut Census) -> Expr {
 fn ended(rng: &mut Rng, census: &mut Census) -> Expr {
     Expr::Fill(vec![
         Piece::Text(text(rng, census)),
-        Piece::Hole(Expr::Unknown(
-            (0..rng.usize(0..=2)).map(|_| text(rng, census)).collect(),
-        )),
+        Piece::Hole(unknown(rng, census)),
         Piece::Text(text(rng, census)),
     ])
 }
@@ -267,16 +271,16 @@ pub(crate) fn known<'a>(texts: impl IntoIterator<Item = &'a str>, width: Width) 
 /// with longer ends, or known strings that start with its prefix and end
 /// with its suffix.
 pub(crate) fn below(rng: &mut Rng, above: &Value, width: Width) -> Value {
-    match above.kind() {
-        Kind::Nothing => Value::nothing(),
-        Kind::Exact(_) if rng.bool() => Value::nothing(),
-        Kind::Exact(_) => above.clone(),
-        Kind::Several(strings) => known(
+    match above.shape() {
+        Shape::Nothing => Value::nothing(),
+        Shape::Exact(_) if rng.bool() => Value::nothing(),
+        Shape::Exact(_) => above.clone(),
+        Shape::Several(strings) => known(
             strings.iter().map(String::as_str).filter(|_| rng.bool()),
             width,
         ),
-        Kind::Open { prefix, suffix } => within(rng, above, (prefix, suffix), width),
-        Kind::Anything => within(rng, above, ("", ""), width),
+        Shape::Open { prefix, suffix } => within(rng, above, (prefix, suffix), width),
+        Shape::Anything => within(rng, above, ("", ""), width),
     }
 }
 

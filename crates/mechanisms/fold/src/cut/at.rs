@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::value::{Shape, Value, first, last, length, mirrored};
+use crate::value::{Held, Value, first, last, length, mirrored};
 
 /// Names the occurrence of the separator that a text is cut at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,14 +69,14 @@ impl Value {
     /// Returns the value of each string cut at the first occurrence of
     /// `separator`.
     fn cut_first(&self, separator: &str, keep: Keep, absent: Absent) -> Self {
-        match &self.shape {
-            Shape::Known(strings) => Self::known(
+        match &self.held {
+            Held::Known(strings) => Self::known(
                 strings
                     .iter()
                     .map(|text| text_cut(text, separator, keep, absent).to_owned())
                     .collect(),
             ),
-            Shape::Open { prefix, suffix } => open_cut(prefix, suffix, separator, keep, absent),
+            Held::Open { prefix, suffix } => open_cut(prefix, suffix, separator, keep, absent),
         }
     }
 }

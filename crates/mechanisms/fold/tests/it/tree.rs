@@ -98,8 +98,8 @@ impl Expr {
                 census.operation("literal", &[], &value, width);
                 value
             }
-            Self::Unknown(_) => {
-                census.saw("unknown");
+            Self::Unknown(strings) => {
+                census.unknown(strings.len());
                 Value::anything()
             }
             Self::Nothing => {

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a value admits, and the order of approximation.
 
-use super::{Shape, Value};
+use super::{Held, Value};
 
 impl Value {
     /// Returns whether `text` is one of the strings that the value may be.
     #[must_use]
     pub fn admits(&self, text: &str) -> bool {
-        match &self.shape {
-            Shape::Known(strings) => strings.contains(text),
-            Shape::Open { prefix, suffix } => {
+        match &self.held {
+            Held::Known(strings) => strings.contains(text),
+            Held::Open { prefix, suffix } => {
                 text.starts_with(prefix.as_str()) && text.ends_with(suffix.as_str())
             }
         }
@@ -24,15 +24,15 @@ impl Value {
     /// most known strings.
     #[must_use]
     pub fn at_most(&self, other: &Self) -> bool {
-        match (&self.shape, &other.shape) {
-            (Shape::Known(strings), Shape::Known(others)) => strings.is_subset(others),
-            (Shape::Known(strings), Shape::Open { .. }) => {
+        match (&self.held, &other.held) {
+            (Held::Known(strings), Held::Known(others)) => strings.is_subset(others),
+            (Held::Known(strings), Held::Open { .. }) => {
                 strings.iter().all(|text| other.admits(text))
             }
-            (Shape::Open { .. }, Shape::Known(_)) => false,
+            (Held::Open { .. }, Held::Known(_)) => false,
             (
-                Shape::Open { prefix, suffix },
-                Shape::Open {
+                Held::Open { prefix, suffix },
+                Held::Open {
                     prefix: start,
                     suffix: end,
                 },

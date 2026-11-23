@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use super::{Kind, Value, Width};
+use super::{Shape, Value, Width};
 
 /// Returns the width of `strings` known strings, one or more, of `length` characters each.
 const fn width(strings: usize, length: usize) -> Width {
@@ -42,10 +42,10 @@ fn a_literal_as_long_as_the_length_is_exact_and_one_character_longer_keeps_its_t
     let fits = Value::literal("abcde", width(1, 5));
     let passes = Value::literal("abcde", width(1, 4));
 
-    assert_eq!(fits.kind(), Kind::Exact("abcde"));
+    assert_eq!(fits.shape(), Shape::Exact("abcde"));
     assert_eq!(
-        passes.kind(),
-        Kind::Open {
+        passes.shape(),
+        Shape::Open {
             prefix: "abcd",
             suffix: "bcde"
         }
@@ -64,8 +64,8 @@ fn a_literal_as_long_as_the_length_is_exact_and_one_character_longer_keeps_its_t
 fn the_least_width_holds_the_empty_text_alone() {
     let least = width(1, 0);
 
-    assert_eq!(Value::literal("", least).kind(), Kind::Exact(""));
-    assert_eq!(Value::literal("ab", least).kind(), Kind::Anything);
+    assert_eq!(Value::literal("", least).shape(), Shape::Exact(""));
+    assert_eq!(Value::literal("ab", least).shape(), Shape::Anything);
     assert!(Value::literal("ab", least).admits("ab"));
 }
 
@@ -81,19 +81,19 @@ fn a_length_counts_characters_and_never_bytes() {
     let fits = Value::literal("héllo", width(1, 5));
     let passes = Value::literal("héllo", width(1, 4));
 
-    assert_eq!(fits.kind(), Kind::Exact("héllo"));
+    assert_eq!(fits.shape(), Shape::Exact("héllo"));
     assert_eq!(
-        passes.kind(),
-        Kind::Open {
+        passes.shape(),
+        Shape::Open {
             prefix: "héll",
             suffix: "éllo"
         }
     );
 }
 
-/// Each of the five kinds is read from a value that holds it.
+/// Each of the five shapes is read from a value that holds it.
 ///
-/// Scenario: the kind is asked of the value of no string, of one string, of two strings, of open values that hold both ends, a prefix alone and a suffix alone, and of the value of any string.
+/// Scenario: the shape is asked of the value of no string, of one string, of two strings, of open values that hold both ends, a prefix alone and a suffix alone, and of the value of any string.
 ///
 /// Expected behavior:
 /// - no string reads as nothing;
@@ -103,35 +103,35 @@ fn a_length_counts_characters_and_never_bytes() {
 /// - a prefix alone reads as open, with the empty text for its suffix, and a suffix alone as open, with the empty text for its prefix;
 /// - the value of any string reads as anything, which holds nothing.
 #[test]
-fn each_kind_is_read_from_a_value_that_holds_it() {
+fn each_shape_is_read_from_a_value_that_holds_it() {
     let two = known(&["b", "a"]);
     let ordered = BTreeSet::from(["a".to_owned(), "b".to_owned()]);
 
-    assert_eq!(Value::nothing().kind(), Kind::Nothing);
-    assert_eq!(known(&["a"]).kind(), Kind::Exact("a"));
-    assert_eq!(two.kind(), Kind::Several(&ordered));
+    assert_eq!(Value::nothing().shape(), Shape::Nothing);
+    assert_eq!(known(&["a"]).shape(), Shape::Exact("a"));
+    assert_eq!(two.shape(), Shape::Several(&ordered));
     assert_eq!(
-        open("a.", ".py").kind(),
-        Kind::Open {
+        open("a.", ".py").shape(),
+        Shape::Open {
             prefix: "a.",
             suffix: ".py"
         }
     );
     assert_eq!(
-        open("a.", "").kind(),
-        Kind::Open {
+        open("a.", "").shape(),
+        Shape::Open {
             prefix: "a.",
             suffix: ""
         }
     );
     assert_eq!(
-        open("", ".py").kind(),
-        Kind::Open {
+        open("", ".py").shape(),
+        Shape::Open {
             prefix: "",
             suffix: ".py"
         }
     );
-    assert_eq!(Value::anything().kind(), Kind::Anything);
+    assert_eq!(Value::anything().shape(), Shape::Anything);
 }
 
 /// The known strings are listed in order, and an open value lists none.
@@ -174,7 +174,7 @@ fn a_value_admits_its_known_strings_alone_and_an_open_value_each_string_with_its
     assert!(!Value::nothing().admits(""));
 }
 
-/// The order of approximation holds between each two shapes as their strings say.
+/// The order of approximation holds between known strings and open values as their strings say.
 ///
 /// Scenario: `at_most` is asked of known strings against known strings, of known strings against an open value, of an open value against known strings, and of open values against each other.
 ///
@@ -187,7 +187,7 @@ fn a_value_admits_its_known_strings_alone_and_an_open_value_each_string_with_its
 /// - the suffix `x.py` is at most the suffix `.py`, and the suffix `.py` is not at most the suffix `x.py`;
 /// - every value asked is at most the value of any string.
 #[test]
-fn the_order_holds_between_each_two_shapes_as_their_strings_say() {
+fn the_order_holds_between_known_strings_and_open_values_as_their_strings_say() {
     let nothing = Value::nothing();
     let anything = Value::anything();
 

@@ -2,7 +2,7 @@
 //! The tests of concatenation.
 
 use super::made::{joined, set, width};
-use crate::value::{Kind, Value, Width};
+use crate::value::{Shape, Value, Width};
 
 /// A concatenation of known strings is every pair at the width, and what the pairs share one pair past it.
 ///
@@ -17,12 +17,12 @@ fn a_concatenation_is_every_pair_at_the_width_and_what_the_pairs_share_one_pair_
         |width: Width| joined(&["p.a", "p.b"], width).concat(&joined(&[".x", ".y"], width), width);
 
     assert_eq!(
-        pairs(width(4, 40)).kind(),
-        Kind::Several(&set(&["p.a.x", "p.a.y", "p.b.x", "p.b.y"]))
+        pairs(width(4, 40)).shape(),
+        Shape::Several(&set(&["p.a.x", "p.a.y", "p.b.x", "p.b.y"]))
     );
     assert_eq!(
-        pairs(width(3, 40)).kind(),
-        Kind::Open {
+        pairs(width(3, 40)).shape(),
+        Shape::Open {
             prefix: "p.",
             suffix: ""
         }
@@ -42,12 +42,12 @@ fn two_pairs_that_make_one_string_count_once_towards_the_width() {
         |width: Width| joined(&["a", "ab"], width).concat(&joined(&["bc", "c"], width), width);
 
     assert_eq!(
-        pairs(width(3, 40)).kind(),
-        Kind::Several(&set(&["abbc", "abc", "ac"]))
+        pairs(width(3, 40)).shape(),
+        Shape::Several(&set(&["abbc", "abc", "ac"]))
     );
     assert_eq!(
-        pairs(width(2, 40)).kind(),
-        Kind::Open {
+        pairs(width(2, 40)).shape(),
+        Shape::Open {
             prefix: "a",
             suffix: "c"
         }
@@ -66,10 +66,10 @@ fn a_pair_of_one_character_more_than_the_length_leaves_the_two_ends() {
     let pair =
         |width: Width| Value::literal("abc", width).concat(&Value::literal("def", width), width);
 
-    assert_eq!(pair(width(1, 6)).kind(), Kind::Exact("abcdef"));
+    assert_eq!(pair(width(1, 6)).shape(), Shape::Exact("abcdef"));
     assert_eq!(
-        pair(width(1, 5)).kind(),
-        Kind::Open {
+        pair(width(1, 5)).shape(),
+        Shape::Open {
             prefix: "abcde",
             suffix: "bcdef"
         }
@@ -97,43 +97,43 @@ fn a_concatenation_with_an_unknown_operand_keeps_the_start_before_it_and_the_end
         .concat(&Value::literal("z", width), width);
 
     assert_eq!(
-        start.kind(),
-        Kind::Open {
+        start.shape(),
+        Shape::Open {
             prefix: "plugins.",
             suffix: ""
         }
     );
     assert_eq!(
-        end.kind(),
-        Kind::Open {
+        end.shape(),
+        Shape::Open {
             prefix: "",
             suffix: ".py"
         }
     );
     assert_eq!(
-        both.kind(),
-        Kind::Open {
+        both.shape(),
+        Shape::Open {
             prefix: "a",
             suffix: "z"
         }
     );
     assert_eq!(
-        both.concat(&end, width).kind(),
-        Kind::Open {
+        both.concat(&end, width).shape(),
+        Shape::Open {
             prefix: "a",
             suffix: ".py"
         }
     );
     assert_eq!(
-        Value::literal("p.", width).concat(&both, width).kind(),
-        Kind::Open {
+        Value::literal("p.", width).concat(&both, width).shape(),
+        Shape::Open {
             prefix: "p.a",
             suffix: "z"
         }
     );
     assert_eq!(
-        both.concat(&Value::literal(".py", width), width).kind(),
-        Kind::Open {
+        both.concat(&Value::literal(".py", width), width).shape(),
+        Shape::Open {
             prefix: "a",
             suffix: "z.py"
         }
@@ -156,13 +156,13 @@ fn several_strings_and_an_unknown_operand_are_one_prefix_the_start_that_they_sha
     let ended = any.concat(&joined(&[".py", ".pyi"], width), width);
 
     assert_eq!(
-        started.kind(),
-        Kind::Open {
+        started.shape(),
+        Shape::Open {
             prefix: "lib.",
             suffix: ""
         }
     );
-    assert_eq!(ended.kind(), Kind::Anything);
+    assert_eq!(ended.shape(), Shape::Anything);
 }
 
 /// A concatenation with the value of no string is the value of no string.
@@ -197,10 +197,10 @@ fn a_pair_is_measured_in_characters_and_never_in_bytes() {
     let pair =
         |width: Width| Value::literal("é𝄞", width).concat(&Value::literal("中", width), width);
 
-    assert_eq!(pair(width(1, 3)).kind(), Kind::Exact("é𝄞中"));
+    assert_eq!(pair(width(1, 3)).shape(), Shape::Exact("é𝄞中"));
     assert_eq!(
-        pair(width(1, 2)).kind(),
-        Kind::Open {
+        pair(width(1, 2)).shape(),
+        Shape::Open {
             prefix: "é𝄞",
             suffix: "𝄞中"
         }

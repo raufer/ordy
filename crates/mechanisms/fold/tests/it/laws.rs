@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use fastrand::Rng;
-use ordy_fold::{Absent, At, Keep, Kind, Mark, Part, Value, Width};
+use ordy_fold::{Absent, At, Keep, Mark, Part, Shape, Value, Width};
 
 use crate::census::Census;
 use crate::domain::Domain;
@@ -161,9 +161,9 @@ pub(crate) fn every_operation_is_monotone(domain: &impl Domain, seeds: Range<u64
 /// than it holds, and no known string, prefix or suffix of more characters.
 pub(crate) fn fits(value: &Value, width: Width) -> bool {
     let short = |text: &str| text.chars().count() <= width.length();
-    let ends = match value.kind() {
-        Kind::Open { prefix, suffix } => short(prefix) && short(suffix),
-        Kind::Nothing | Kind::Exact(_) | Kind::Several(_) | Kind::Anything => true,
+    let ends = match value.shape() {
+        Shape::Open { prefix, suffix } => short(prefix) && short(suffix),
+        Shape::Nothing | Shape::Exact(_) | Shape::Several(_) | Shape::Anything => true,
     };
     ends && value.strings().count() <= width.strings() && value.strings().all(short)
 }

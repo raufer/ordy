@@ -31,7 +31,7 @@
 //! # Examples
 //!
 //! ```
-//! use ordy_fold::{Kind, Part, Value, Width};
+//! use ordy_fold::{Shape, Part, Value, Width};
 //!
 //! let width = Width::DEFAULT;
 //! let start = Value::literal("plugins", width);
@@ -44,7 +44,7 @@
 //! );
 //!
 //! assert_eq!(known.strings().collect::<Vec<_>>(), ["plugins.csv", "plugins.json"]);
-//! assert_eq!(open.kind(), Kind::Open { prefix: "plugins.", suffix: "" });
+//! assert_eq!(open.shape(), Shape::Open { prefix: "plugins.", suffix: "" });
 //! assert!(known.at_most(&open));
 //! assert!(open.admits("plugins.xml") && !open.admits("hooks.xml"));
 //! ```
@@ -55,4 +55,4 @@ mod value;
 
 pub use combine::Part;
 pub use cut::{Absent, At, Keep, Mark};
-pub use value::{Kind, Value, Width};
+pub use value::{Shape, Value, Width};

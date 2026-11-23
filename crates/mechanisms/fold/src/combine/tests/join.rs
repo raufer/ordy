@@ -3,7 +3,7 @@
 
 use super::made::{joined, set, width};
 use crate::combine::Part;
-use crate::value::{Kind, Value};
+use crate::value::{Shape, Value};
 
 /// A join of as many strings as the width holds keeps each, and one string more leaves what they share.
 ///
@@ -24,20 +24,20 @@ fn a_join_at_the_width_keeps_each_string_and_one_string_more_leaves_what_they_sh
     let ends = joined(&["a.x.py", "a.y.py"], width(1, 40));
 
     assert_eq!(
-        both.kind(),
-        Kind::Several(&set(&["plugins.csv", "plugins.json"]))
+        both.shape(),
+        Shape::Several(&set(&["plugins.csv", "plugins.json"]))
     );
     assert_eq!(json.join(&csv, two), both);
     assert_eq!(
-        more.kind(),
-        Kind::Open {
+        more.shape(),
+        Shape::Open {
             prefix: "plugins.",
             suffix: ""
         }
     );
     assert_eq!(
-        ends.kind(),
-        Kind::Open {
+        ends.shape(),
+        Shape::Open {
             prefix: "a.",
             suffix: ".py"
         }
@@ -56,8 +56,8 @@ fn a_join_past_the_width_keeps_two_ends_that_share_characters_of_a_string() {
     let join = joined(&["aba", "ababa"], width(1, 40));
 
     assert_eq!(
-        join.kind(),
-        Kind::Open {
+        join.shape(),
+        Shape::Open {
             prefix: "aba",
             suffix: "aba"
         }
@@ -79,8 +79,8 @@ fn a_join_of_strings_that_share_no_end_is_anything_and_nothing_changes_no_join()
     let csv = Value::literal("csv", one);
 
     assert_eq!(
-        csv.join(&Value::literal("json", one), one).kind(),
-        Kind::Anything
+        csv.join(&Value::literal("json", one), one).shape(),
+        Shape::Anything
     );
     assert_eq!(Value::nothing().join(&csv, one), csv);
     assert_eq!(csv.join(&Value::nothing(), one), csv);
@@ -116,16 +116,16 @@ fn a_join_with_an_open_value_keeps_the_ends_that_both_share() {
     let known = Value::literal("a.c.py", width);
 
     assert_eq!(
-        open.join(&known, width).kind(),
-        Kind::Open {
+        open.join(&known, width).shape(),
+        Shape::Open {
             prefix: "a.",
             suffix: ".py"
         }
     );
     assert_eq!(known.join(&open, width), open.join(&known, width));
     assert_eq!(
-        open.join(&other, width).kind(),
-        Kind::Open {
+        open.join(&other, width).shape(),
+        Shape::Open {
             prefix: "a.",
             suffix: ".py"
         }

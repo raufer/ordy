@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a run drew: each operation that stood in a tree, what each cut and each strategy chose, and how often a result stood at the width or fell past it.
+//!
+//! A row's least number is no value that a rule gives. It is six tenths,
+//! rounded down to two digits, of what a run of the strategies counts for
+//! the row, so that a strategy that stops drawing a thing, or draws it half
+//! as often, is red. A test's own list is measured against its own run; the
+//! table that the four runs share, against the run that counts the row
+//! least, so that a run of more trees counts a row of that table several
+//! times its least number. The seeds are fixed, so a count moves only when
+//! a strategy or an operation does, and the numbers are then measured again.
 
 use std::collections::BTreeMap;
 
-use ordy_fold::{Absent, At, Keep, Kind, Mark, Value, Width};
+use ordy_fold::{Absent, At, Keep, Mark, Shape, Value, Width};
 
 /// A result that holds exactly as many known strings as the width.
 pub(crate) const AT_THE_WIDTH: &str = "a result of exactly the width's strings";
@@ -15,6 +24,13 @@ pub(crate) const TO_A_PREFIX: &str = "known strings to a prefix";
 pub(crate) const TO_A_SUFFIX: &str = "known strings to a suffix alone";
 /// A result of known operands that is anything.
 pub(crate) const TO_ANYTHING: &str = "known strings to anything";
+
+/// An unknown operand that is really no text.
+pub(crate) const AN_UNKNOWN_OF_NO_TEXT: &str = "an unknown operand that is no text";
+/// An unknown operand that is really one text.
+pub(crate) const AN_UNKNOWN_OF_ONE_TEXT: &str = "an unknown operand that is one text";
+/// An unknown operand that is really two texts.
+pub(crate) const AN_UNKNOWN_OF_TWO_TEXTS: &str = "an unknown operand that is two texts";
 
 /// A text drawn character by character that holds a character of more
 /// than one byte.
@@ -114,12 +130,23 @@ impl Census {
         if operands.iter().any(|operand| open(operand)) {
             return;
         }
-        match result.kind() {
-            Kind::Open { prefix: "", .. } => self.saw(TO_A_SUFFIX),
-            Kind::Open { .. } => self.saw(TO_A_PREFIX),
-            Kind::Anything => self.saw(TO_ANYTHING),
-            Kind::Nothing | Kind::Exact(_) | Kind::Several(_) => {}
+        match result.shape() {
+            Shape::Open { prefix: "", .. } => self.saw(TO_A_SUFFIX),
+            Shape::Open { .. } => self.saw(TO_A_PREFIX),
+            Shape::Anything => self.saw(TO_ANYTHING),
+            Shape::Nothing | Shape::Exact(_) | Shape::Several(_) => {}
         }
+    }
+
+    /// Counts one unknown operand, and how many texts it really is: none,
+    /// one, or two.
+    pub(crate) fn unknown(&mut self, texts: usize) {
+        self.saw("unknown");
+        self.saw(match texts {
+            0 => AN_UNKNOWN_OF_NO_TEXT,
+            1 => AN_UNKNOWN_OF_ONE_TEXT,
+            _ => AN_UNKNOWN_OF_TWO_TEXTS,
+        });
     }
 
     /// Counts what a cut at a separator chose, and where the separator
@@ -148,10 +175,10 @@ impl Census {
         if !separator.is_ascii() {
             self.saw(A_SEPARATOR_PAST_ASCII);
         }
-        let (prefix, suffix) = match value.kind() {
-            Kind::Open { prefix, suffix } => (prefix, suffix),
-            Kind::Anything => ("", ""),
-            Kind::Nothing | Kind::Exact(_) | Kind::Several(_) => return,
+        let (prefix, suffix) = match value.shape() {
+            Shape::Open { prefix, suffix } => (prefix, suffix),
+            Shape::Anything => ("", ""),
+            Shape::Nothing | Shape::Exact(_) | Shape::Several(_) => return,
         };
         self.saw(OF_AN_OPEN_VALUE);
         let (near, far, straddles) = match at {
@@ -201,8 +228,8 @@ fn splits(text: &str) -> impl Iterator<Item = (&str, &str)> {
 /// Returns whether a value's strings are not known one by one: an open
 /// value, or anything.
 pub(crate) fn open(value: &Value) -> bool {
-    match value.kind() {
-        Kind::Open { .. } | Kind::Anything => true,
-        Kind::Nothing | Kind::Exact(_) | Kind::Several(_) => false,
+    match value.shape() {
+        Shape::Open { .. } | Shape::Anything => true,
+        Shape::Nothing | Shape::Exact(_) | Shape::Several(_) => false,
     }
 }

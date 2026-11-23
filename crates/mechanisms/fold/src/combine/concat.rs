@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::value::{Shape, Value, Width, shared_end, shared_start};
+use crate::value::{Held, Value, Width, shared_end, shared_start};
 
 impl Value {
     /// Returns the value of each string of this value followed by each
@@ -16,9 +16,9 @@ impl Value {
     /// result: there is no pair.
     #[must_use]
     pub fn concat(&self, other: &Self, width: Width) -> Self {
-        match (&self.shape, &other.shape) {
-            (Shape::Known(lefts), Shape::Known(rights)) => pairs(lefts, rights, width),
-            (Shape::Known(lefts), Shape::Open { prefix, suffix }) => {
+        match (&self.held, &other.held) {
+            (Held::Known(lefts), Held::Known(rights)) => pairs(lefts, rights, width),
+            (Held::Known(lefts), Held::Open { prefix, suffix }) => {
                 if lefts.is_empty() {
                     return Self::nothing();
                 }
@@ -30,7 +30,7 @@ impl Value {
                     width,
                 )
             }
-            (Shape::Open { prefix, suffix }, Shape::Known(rights)) => {
+            (Held::Open { prefix, suffix }, Held::Known(rights)) => {
                 if rights.is_empty() {
                     return Self::nothing();
                 }
@@ -40,7 +40,7 @@ impl Value {
                     .collect();
                 Self::open(prefix, shared_end(ends.iter().map(String::as_str)), width)
             }
-            (Shape::Open { prefix, .. }, Shape::Open { suffix, .. }) => {
+            (Held::Open { prefix, .. }, Held::Open { suffix, .. }) => {
                 Self::open(prefix, suffix, width)
             }
         }

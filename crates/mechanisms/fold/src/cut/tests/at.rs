@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use super::made::{WIDTH, exact, open};
 use crate::cut::{Absent, At, Keep};
-use crate::value::Kind;
+use crate::value::Shape;
 
 /// A known string is cut at the first or the last occurrence of the separator, and either side is kept.
 ///
@@ -21,20 +21,24 @@ fn a_known_string_is_cut_at_the_first_or_the_last_occurrence_and_either_side_is_
     assert_eq!(
         value
             .cut(".", At::First, Keep::Before, Absent::Whole)
-            .kind(),
-        Kind::Exact("a")
+            .shape(),
+        Shape::Exact("a")
     );
     assert_eq!(
-        value.cut(".", At::First, Keep::After, Absent::Whole).kind(),
-        Kind::Exact("b.c")
+        value
+            .cut(".", At::First, Keep::After, Absent::Whole)
+            .shape(),
+        Shape::Exact("b.c")
     );
     assert_eq!(
-        value.cut(".", At::Last, Keep::Before, Absent::Whole).kind(),
-        Kind::Exact("a.b")
+        value
+            .cut(".", At::Last, Keep::Before, Absent::Whole)
+            .shape(),
+        Shape::Exact("a.b")
     );
     assert_eq!(
-        value.cut(".", At::Last, Keep::After, Absent::Whole).kind(),
-        Kind::Exact("c")
+        value.cut(".", At::Last, Keep::After, Absent::Whole).shape(),
+        Shape::Exact("c")
     );
 }
 
@@ -53,24 +57,24 @@ fn a_string_without_the_separator_gives_the_whole_text_or_the_empty_one_as_the_c
     let empty = BTreeSet::from([String::new(), "a".to_owned()]);
 
     assert_eq!(
-        two.cut(".", At::First, Keep::Before, Absent::Whole).kind(),
-        Kind::Several(&whole)
+        two.cut(".", At::First, Keep::Before, Absent::Whole).shape(),
+        Shape::Several(&whole)
     );
     assert_eq!(
-        two.cut(".", At::First, Keep::Before, Absent::Empty).kind(),
-        Kind::Several(&empty)
+        two.cut(".", At::First, Keep::Before, Absent::Empty).shape(),
+        Shape::Several(&empty)
     );
     assert_eq!(
         exact("abc")
             .cut(".", At::Last, Keep::After, Absent::Whole)
-            .kind(),
-        Kind::Exact("abc")
+            .shape(),
+        Shape::Exact("abc")
     );
     assert_eq!(
         exact("abc")
             .cut(".", At::Last, Keep::After, Absent::Empty)
-            .kind(),
-        Kind::Exact("")
+            .shape(),
+        Shape::Exact("")
     );
 }
 
@@ -86,20 +90,22 @@ fn the_empty_separator_occurs_first_before_the_first_character_and_last_after_th
     let value = exact("ab");
 
     assert_eq!(
-        value.cut("", At::First, Keep::Before, Absent::Empty).kind(),
-        Kind::Exact("")
+        value
+            .cut("", At::First, Keep::Before, Absent::Empty)
+            .shape(),
+        Shape::Exact("")
     );
     assert_eq!(
-        value.cut("", At::First, Keep::After, Absent::Empty).kind(),
-        Kind::Exact("ab")
+        value.cut("", At::First, Keep::After, Absent::Empty).shape(),
+        Shape::Exact("ab")
     );
     assert_eq!(
-        value.cut("", At::Last, Keep::Before, Absent::Empty).kind(),
-        Kind::Exact("ab")
+        value.cut("", At::Last, Keep::Before, Absent::Empty).shape(),
+        Shape::Exact("ab")
     );
     assert_eq!(
-        value.cut("", At::Last, Keep::After, Absent::Empty).kind(),
-        Kind::Exact("")
+        value.cut("", At::Last, Keep::After, Absent::Empty).shape(),
+        Shape::Exact("")
     );
 }
 
@@ -120,25 +126,27 @@ fn an_open_value_whose_end_holds_the_separator_is_cut_there_exactly() {
     assert_eq!(
         started
             .cut(".", At::First, Keep::Before, Absent::Whole)
-            .kind(),
-        Kind::Exact("lib")
+            .shape(),
+        Shape::Exact("lib")
     );
     assert_eq!(
         started
             .cut(".", At::First, Keep::After, Absent::Whole)
-            .kind(),
-        Kind::Open {
+            .shape(),
+        Shape::Open {
             prefix: "a.",
             suffix: ""
         }
     );
     assert_eq!(
-        ended.cut(".", At::Last, Keep::After, Absent::Whole).kind(),
-        Kind::Exact("gz")
+        ended.cut(".", At::Last, Keep::After, Absent::Whole).shape(),
+        Shape::Exact("gz")
     );
     assert_eq!(
-        ended.cut(".", At::Last, Keep::Before, Absent::Whole).kind(),
-        Kind::Open {
+        ended
+            .cut(".", At::Last, Keep::Before, Absent::Whole)
+            .shape(),
+        Shape::Open {
             prefix: "",
             suffix: ".tar"
         }
@@ -158,16 +166,16 @@ fn a_cut_within_the_prefix_keeps_of_the_suffix_only_what_every_string_keeps() {
     let met = open("a.", ".x").cut(".", At::First, Keep::After, Absent::Whole);
 
     assert_eq!(
-        shared.kind(),
-        Kind::Open {
+        shared.shape(),
+        Shape::Open {
             prefix: "b",
             suffix: "b"
         }
     );
     assert!(shared.admits("b"));
     assert_eq!(
-        met.kind(),
-        Kind::Open {
+        met.shape(),
+        Shape::Open {
             prefix: "",
             suffix: "x"
         }
@@ -192,8 +200,8 @@ fn an_open_value_whose_end_does_not_hold_the_separator_keeps_what_no_occurrence_
     assert_eq!(
         value
             .cut("::", At::First, Keep::Before, Absent::Whole)
-            .kind(),
-        Kind::Open {
+            .shape(),
+        Shape::Open {
             prefix: "ab",
             suffix: ""
         }
@@ -201,8 +209,8 @@ fn an_open_value_whose_end_does_not_hold_the_separator_keeps_what_no_occurrence_
     assert_eq!(
         value
             .cut(".", At::First, Keep::Before, Absent::Whole)
-            .kind(),
-        Kind::Open {
+            .shape(),
+        Shape::Open {
             prefix: "ab:",
             suffix: ""
         }
@@ -210,20 +218,20 @@ fn an_open_value_whose_end_does_not_hold_the_separator_keeps_what_no_occurrence_
     assert_eq!(
         value
             .cut("::", At::First, Keep::After, Absent::Whole)
-            .kind(),
-        Kind::Anything
+            .shape(),
+        Shape::Anything
     );
     assert_eq!(
         value
             .cut("::", At::First, Keep::Before, Absent::Empty)
-            .kind(),
-        Kind::Anything
+            .shape(),
+        Shape::Anything
     );
     assert_eq!(
         open("ab:", "::z")
             .cut("::", At::First, Keep::Before, Absent::Empty)
-            .kind(),
-        Kind::Open {
+            .shape(),
+        Shape::Open {
             prefix: "ab",
             suffix: ""
         }
@@ -247,32 +255,32 @@ fn the_far_side_of_a_cut_keeps_what_stands_past_the_separator_in_the_far_end() {
     };
 
     assert_eq!(
-        before("pkg.").kind(),
-        Kind::Open {
+        before("pkg.").shape(),
+        Shape::Open {
             prefix: "pkg",
             suffix: ""
         }
     );
     assert_eq!(
-        before("a.b.").kind(),
-        Kind::Open {
+        before("a.b.").shape(),
+        Shape::Open {
             prefix: "a.b",
             suffix: ""
         }
     );
     assert_eq!(
-        after("", ".tar.gz").kind(),
-        Kind::Open {
+        after("", ".tar.gz").shape(),
+        Shape::Open {
             prefix: "",
             suffix: "tar.gz"
         }
     );
     assert_eq!(
-        after("a.b", ".c.d").kind(),
-        Kind::Open {
+        after("a.b", ".c.d").shape(),
+        Shape::Open {
             prefix: "b",
             suffix: "c.d"
         }
     );
-    assert_eq!(before("pkg").kind(), Kind::Anything);
+    assert_eq!(before("pkg").shape(), Shape::Anything);
 }

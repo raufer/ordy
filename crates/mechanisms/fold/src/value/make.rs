@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Shape, Value, Width, first, last, shared_end, shared_start};
+use super::{Held, Value, Width, first, last, shared_end, shared_start};
 
 impl Value {
     /// Returns the value of no string: what an expression that gives none
@@ -52,7 +52,7 @@ impl Value {
     /// Returns the value of strings that stand within a width already.
     pub(crate) const fn known(strings: BTreeSet<String>) -> Self {
         Self {
-            shape: Shape::Known(strings),
+            held: Held::Known(strings),
         }
     }
 
@@ -60,7 +60,7 @@ impl Value {
     /// width already.
     pub(crate) const fn opened(prefix: String, suffix: String) -> Self {
         Self {
-            shape: Shape::Open { prefix, suffix },
+            held: Held::Open { prefix, suffix },
         }
     }
 }

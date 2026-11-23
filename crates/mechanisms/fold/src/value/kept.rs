@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The value, and the kinds that it reads as.
+//! The value, and the shapes that it reads as.
 
 use std::collections::BTreeSet;
 
@@ -15,12 +15,12 @@ use std::collections::BTreeSet;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Value {
     /// What the value holds.
-    pub(crate) shape: Shape,
+    pub(crate) held: Held,
 }
 
 /// What a value holds.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Shape {
+pub(crate) enum Held {
     /// These strings and no other; no string, where the set is empty.
     Known(BTreeSet<String>),
     /// Every string that starts with the prefix and ends with the suffix:
@@ -35,7 +35,7 @@ pub(crate) enum Shape {
 
 /// Names what a value reads as, with what it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind<'a> {
+pub enum Shape<'a> {
     /// No string: the expression gives none.
     Nothing,
     /// One string, known whole.
@@ -58,29 +58,29 @@ pub enum Kind<'a> {
 impl Value {
     /// Returns what the value reads as.
     #[must_use]
-    pub fn kind(&self) -> Kind<'_> {
-        match &self.shape {
-            Shape::Known(strings) => {
+    pub fn shape(&self) -> Shape<'_> {
+        match &self.held {
+            Held::Known(strings) => {
                 let mut few = strings.iter();
                 match (few.next(), few.next()) {
-                    (None, _) => Kind::Nothing,
-                    (Some(only), None) => Kind::Exact(only),
-                    (Some(_), Some(_)) => Kind::Several(strings),
+                    (None, _) => Shape::Nothing,
+                    (Some(only), None) => Shape::Exact(only),
+                    (Some(_), Some(_)) => Shape::Several(strings),
                 }
             }
-            Shape::Open { prefix, suffix } if prefix.is_empty() && suffix.is_empty() => {
-                Kind::Anything
+            Held::Open { prefix, suffix } if prefix.is_empty() && suffix.is_empty() => {
+                Shape::Anything
             }
-            Shape::Open { prefix, suffix } => Kind::Open { prefix, suffix },
+            Held::Open { prefix, suffix } => Shape::Open { prefix, suffix },
         }
     }
 
     /// Returns the known strings in order: none where the value is open, or
     /// holds no string.
     pub fn strings(&self) -> impl Iterator<Item = &str> {
-        let known = match &self.shape {
-            Shape::Known(strings) => Some(strings),
-            Shape::Open { .. } => None,
+        let known = match &self.held {
+            Held::Known(strings) => Some(strings),
+            Held::Open { .. } => None,
         };
         known.into_iter().flatten().map(String::as_str)
     }

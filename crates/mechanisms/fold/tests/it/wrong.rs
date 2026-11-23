@@ -5,7 +5,7 @@
 //! `concat`, so the one wrong domain that replaces `concat` keeps the
 //! crate's own `fill` and `joined`: what it breaks is its `concat` alone.
 
-use ordy_fold::{Kind, Value, Width};
+use ordy_fold::{Shape, Value, Width};
 
 use crate::census::open;
 use crate::domain::{Domain, width};
@@ -85,7 +85,7 @@ impl Domain for Exactly {
     }
 
     fn join(&self, one: &Value, other: &Value) -> Value {
-        if let (Kind::Exact(_), Kind::Exact(_)) = (one.kind(), other.kind()) {
+        if let (Shape::Exact(_), Shape::Exact(_)) = (one.shape(), other.shape()) {
             return one.clone();
         }
         one.join(other, WIDTH)
@@ -121,7 +121,7 @@ impl Domain for Fickle {
     }
 
     fn concat(&self, one: &Value, other: &Value) -> Value {
-        if let Kind::Several(_) = one.kind() {
+        if let Shape::Several(_) = one.shape() {
             return Value::anything();
         }
         one.concat(other, WIDTH)

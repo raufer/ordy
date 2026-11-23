@@ -3,7 +3,8 @@
 # generator names in crates/formats/src/output/schema.rs and the row of
 # `output.v1` in tools/xtask/surfaces.toml, with a waiting file; and the
 # refusal's `args` is removed from the source and, by hand, from the moved
-# file: `cargo xtask gen --check` exited 0.
+# file: `cargo xtask gen --check` exited 0. The base, `HEAD`, holds the
+# release entry of `0.1.0`, as `cargo xtask release --day 2026-11-22` wrote it.
 # Recorded from a real run of `cargo xtask verify --fast --base HEAD` on this
 # tree, the clone's folder written /r: the commit it measured from, the change
 # as git listed it, each command of the stage `schemas` run again as the stage
@@ -12,16 +13,18 @@
 # its last line feed; and what `verify` printed. The copies that the stage
 # wrote were the base's texts to the byte.
 === from
-9beeefd70d0d
+9ee54bcd222a
 === changed
 A\0crates/formats/schemas/line.v1.json\0D\0crates/formats/schemas/output.v1.json\0M\0crates/formats/src/output/schema.rs\0M\0tools/xtask/surfaces.toml\0
 === untracked
 changes/line-schema.toml\0
-=== git ls-tree -z 9beeefd70d0d -- crates/formats/schemas/: exit 0
-100644 blob 6b24b1c4190d942e140c234797a89ae3570b6b52	crates/formats/schemas/description.v1.json\0100644 blob 82cb0f6c41531c47eefcc0896f82a4a09150af99	crates/formats/schemas/output.v1.json\0100644 blob 524fe4b768e883e41de2d7bab5ea0e6a014752d9	crates/formats/schemas/registry.v1.json\0
-=== git ls-tree -z --name-only 9beeefd70d0d -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json crates/formats/schemas/registry.v1.json: exit 0
-crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.json\0crates/formats/schemas/registry.v1.json\0
-=== git show 9beeefd70d0d:./crates/formats/schemas/description.v1.json: exit 0
+=== git ls-tree -z --name-only HEAD -- releases: exit 0
+releases\0
+=== git ls-tree -z 9ee54bcd222a -- crates/formats/schemas/: exit 0
+100644 blob 6b24b1c4190d942e140c234797a89ae3570b6b52	crates/formats/schemas/description.v1.json\0100644 blob 82cb0f6c41531c47eefcc0896f82a4a09150af99	crates/formats/schemas/output.v1.json\0100644 blob 9f86e47e3b57fe5aae15612dd4b637e4295e776c	crates/formats/schemas/record.v0.json\0100644 blob 524fe4b768e883e41de2d7bab5ea0e6a014752d9	crates/formats/schemas/registry.v1.json\0
+=== git ls-tree -z --name-only 9ee54bcd222a -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json crates/formats/schemas/record.v0.json crates/formats/schemas/registry.v1.json: exit 0
+crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.json\0crates/formats/schemas/record.v0.json\0crates/formats/schemas/registry.v1.json\0
+=== git show 9ee54bcd222a:./crates/formats/schemas/description.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "description.v1",
@@ -201,7 +204,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     }
   }
 }
-=== git show 9beeefd70d0d:./crates/formats/schemas/output.v1.json: exit 0
+=== git show 9ee54bcd222a:./crates/formats/schemas/output.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "output.v1",
@@ -343,7 +346,198 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     }
   }
 }
-=== git show 9beeefd70d0d:./crates/formats/schemas/registry.v1.json: exit 0
+=== git show 9ee54bcd222a:./crates/formats/schemas/record.v0.json: exit 0
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "record.v0",
+  "title": "Record",
+  "description": "What a run judged and what it found: its rules, each with its verdict, and its findings. Version 0.",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 0
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Rule"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Finding"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "producer",
+    "commit",
+    "rules",
+    "findings"
+  ],
+  "$defs": {
+    "Rule": {
+      "description": "A rule that the run was asked to judge, with its mode and its verdict.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "report",
+            "hold"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "kept",
+            "possibly_broken",
+            "broken",
+            "not_judged"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "mode",
+        "verdict"
+      ]
+    },
+    "Finding": {
+      "description": "A breach that the run found, as one diagnostic.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "report",
+            "hold"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "broken",
+            "possibly_broken"
+          ]
+        },
+        "state": {
+          "enum": [
+            "new",
+            "owed",
+            "accepted",
+            "design"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "chain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Hop"
+          }
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fingerprint": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "code",
+        "mode",
+        "verdict",
+        "state",
+        "message",
+        "span",
+        "chain",
+        "fingerprint"
+      ]
+    },
+    "Span": {
+      "description": "Where the author acts: a file and a line of it.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "file",
+        "line"
+      ]
+    },
+    "Hop": {
+      "description": "One edge of a chain.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "imports": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edge": {
+          "enum": [
+            "certain",
+            "possible"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "imports",
+        "edge"
+      ]
+    }
+  }
+}
+=== git show 9ee54bcd222a:./crates/formats/schemas/registry.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "registry.v1",
@@ -475,6 +669,6 @@ break crates/formats/schemas/line.v1.json: the property `args` of `#/$defs/Refus
 [GUIDE-001] .agents/patterns/the-command-line-for-agents.md:79: The link `../../crates/formats/schemas/output.v1.json` leads to nothing: no file or folder is at `crates/formats/schemas/output.v1.json`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
 [GUIDE-001] .agents/patterns/the-command-line-for-agents.md:79: The path `crates/formats/schemas/output.v1.json` names nothing: no file or folder is at `.agents/patterns/crates/formats/schemas/output.v1.json` or `crates/formats/schemas/output.v1.json`. — fix: Name the present path of what it means, or remove the line when the thing is gone.
 [GUIDE-011] crates/formats/AGENTS.md:1: The change moves `crates/formats/schemas/output.v1.json` to `crates/formats/schemas/line.v1.json`, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold. — fix: Read the hub against the change and commit what it must say now; or, where it says nothing that the change makes false, add the trailer `Guides-Ack: crates/formats/AGENTS.md, <reason>` to a commit of the branch.
-[GUIDE-001] crates/formats/AGENTS.md:11: The path `schemas/output.v1.json` names nothing: no file or folder is at `crates/formats/schemas/output.v1.json` or `schemas/output.v1.json`. — fix: Name the present path of what it means, or remove the line when the thing is gone.
-[GUIDE-001] crates/formats/AGENTS.md:56: The link `schemas/output.v1.json` leads to nothing: no file or folder is at `crates/formats/schemas/output.v1.json`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
+[GUIDE-001] crates/formats/AGENTS.md:13: The path `schemas/output.v1.json` names nothing: no file or folder is at `crates/formats/schemas/output.v1.json` or `schemas/output.v1.json`. — fix: Name the present path of what it means, or remove the line when the thing is gone.
+[GUIDE-001] crates/formats/AGENTS.md:63: The link `schemas/output.v1.json` leads to nothing: no file or folder is at `crates/formats/schemas/output.v1.json`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
 [OUT-003] crates/formats/schemas/line.v1.json:1: The sources now give a file that breaks a reader written against the committed one: the property `args` of `#/$defs/Refusal` is removed. — fix: Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`.

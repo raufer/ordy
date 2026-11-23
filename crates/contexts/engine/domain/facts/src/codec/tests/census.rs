@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a set of drawn facts holds, as one word for each thing seen: each
 //! alternative of each sum, by a match in full, each list that holds an
-//! item, each width of UTF-8 and each number. The fuzz holds it whole, so
-//! that a generator that stops drawing a shape is red.
+//! item, each width of UTF-8, each number, a wide column on its own, and a
+//! file that is not UTF-8 both saying nothing and saying something. The
+//! fuzz holds it whole, so that a generator that stops drawing a shape is
+//! red.
 
 use std::collections::BTreeSet;
 
@@ -44,6 +46,16 @@ impl Seen {
     /// Adds a number of 32 bits.
     fn number(&mut self, number: u32) {
         self.saw(&format!("number {number}"));
+    }
+
+    /// Adds a column, and on its own a wide one, past the 127 that a varint
+    /// of one byte holds: a line gives the same numbers, so that the
+    /// numbers alone would not miss a generator whose every column is 1.
+    fn column(&mut self, column: u32) {
+        self.number(column);
+        if column > 127 {
+            self.saw("a column of more than 127");
+        }
     }
 
     /// Adds a guard and, for a `try`, its clause, and returns the guard's word.
@@ -152,14 +164,14 @@ impl Seen {
             }
         }
         self.number(import.place.line.get());
-        self.number(import.place.column.get());
+        self.column(import.place.column.get());
         self.within(&import.within);
         self.saw(if import.lazy { "lazy" } else { "not lazy" });
         match import.used_while_loading {
             Some(place) => {
                 self.saw("used while loading");
                 self.number(place.line.get());
-                self.number(place.column.get());
+                self.column(place.column.get());
             }
             None => self.saw("not used while loading"),
         }
@@ -174,12 +186,13 @@ impl Seen {
         });
         self.text(&definition.name);
         self.number(definition.place.line.get());
+        self.column(definition.place.column.get());
         self.within(&definition.within);
     }
 
     /// Adds a statement of a list of names.
     fn names(&mut self, names: &Names) {
-        self.number(names.place.column.get());
+        self.column(names.place.column.get());
         self.list(&names.guards, "some guards of a name list");
         for guard in &names.guards {
             let word = self.guard(*guard);
@@ -209,6 +222,11 @@ impl Seen {
             ParseStatus::NotUtf8 { offset } => {
                 self.saw("parse NotUtf8");
                 self.saw(&format!("offset {offset}"));
+                self.saw(if says_what_cannot_be(facts) {
+                    "a file that is not UTF-8 and says something"
+                } else {
+                    "a file that is not UTF-8 and says nothing"
+                });
             }
             ParseStatus::Invalid(places) => {
                 self.saw("parse Invalid");
@@ -230,6 +248,20 @@ impl Seen {
             }
         }
     }
+}
+
+/// Returns whether `facts` are of a file that is not UTF-8 and yet hold a
+/// definition, an import, a name list or a cap, which the writer and the
+/// reader refuse: the tests' own reading, which calls nothing of the codec.
+pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
+    let held = [
+        facts.definitions.len(),
+        facts.imports.len(),
+        facts.lazy_modules.len(),
+        facts.all.len(),
+        facts.header.caps.len(),
+    ];
+    matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) && held.iter().any(|some| *some > 0)
 }
 
 /// Returns the words for what `drawn` holds, in their order.

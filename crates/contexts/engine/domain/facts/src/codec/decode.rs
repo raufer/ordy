@@ -4,9 +4,10 @@
 
 use std::fmt;
 
+use super::coherent::incoherent;
 use super::seal::{SEAL, seal};
 use super::version::VERSION;
-use crate::file::{Facts, ParseStatus};
+use crate::file::Facts;
 
 /// Why bytes were not read as facts.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,7 +36,8 @@ pub enum DecodeError {
         bytes: usize,
     },
     /// The facts do not hold together, as no type of theirs can say: what
-    /// they say that cannot be.
+    /// they say that cannot be. The writer refuses such facts by the same
+    /// check, so no bytes that this crate wrote are refused so.
     Incoherent(&'static str),
 }
 
@@ -81,7 +83,8 @@ impl Facts {
     /// facts only from bytes that hold their seal. What follows the facts is
     /// ignored when the minor is later than this reader's, which is what a
     /// later minor appends, and refused otherwise. Last, facts that do not
-    /// hold together are refused.
+    /// hold together are refused, by the check that the writer refuses them
+    /// with.
     ///
     /// # Errors
     ///
@@ -108,7 +111,7 @@ impl Facts {
         let (Some(held), Some(body)) = (sealed.get(..SEAL), sealed.get(SEAL..)) else {
             return Err(DecodeError::Corrupt);
         };
-        if held != seal(version, body) {
+        if held != seal(&[version, body]) {
             return Err(DecodeError::Corrupt);
         }
         let (facts, after) = postcard::take_from_bytes::<Self>(body)
@@ -123,23 +126,9 @@ impl Facts {
                 bytes: after.len(),
             });
         }
-        facts.coherent()
-    }
-
-    /// Returns the facts where they hold together, and why not otherwise:
-    /// a file that is not UTF-8 says nothing.
-    fn coherent(self) -> Result<Self, DecodeError> {
-        let read_nothing = matches!(self.header.parse, ParseStatus::NotUtf8 { .. });
-        let said = !(self.definitions.is_empty()
-            && self.imports.is_empty()
-            && self.lazy_modules.is_empty()
-            && self.all.is_empty()
-            && self.header.caps.is_empty());
-        if read_nothing && said {
-            return Err(DecodeError::Incoherent(
-                "a file that is not UTF-8 says nothing, and these facts hold a definition, an import, a name list or a cap",
-            ));
+        match incoherent(&facts) {
+            Some(said) => Err(DecodeError::Incoherent(said)),
+            None => Ok(facts),
         }
-        Ok(self)
     }
 }

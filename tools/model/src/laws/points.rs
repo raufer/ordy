@@ -15,7 +15,7 @@ use super::strategy::{self, Hand, Mix};
 
 /// Holds, on one case, 3.8 and 3.16 of the selector page and 4.8 of the
 /// rules page: on a graph of [`strategy::graph`] whose edges are of each
-/// certainty, when and mechanism, a selector of [`strategy::selector`] given
+/// certainty, hop word and mechanism, a selector of [`strategy::selector`] given
 /// whole to reach, to dependents, to imports and to importers, each up to a
 /// point of [`strategy::followed`] and up to `mentioned`, a reach and a
 /// dependents with the same mechanisms, names at the later point every file

@@ -25,8 +25,8 @@ fn backends() -> Vec<Option<Value>> {
     backends
 }
 
-/// The keys that a backend reads or that make a form that is not read.
-const KEYS: [&[&str]; 12] = [
+/// The keys that a backend reads or that make a form that is not read, and two tables on the way to them.
+const KEYS: [&[&str]; 18] = [
     &["tool", "setuptools", "package-dir"],
     &["tool", "setuptools", "packages"],
     &["tool", "setuptools", "py-modules"],
@@ -39,6 +39,19 @@ const KEYS: [&[&str]; 12] = [
     &["tool", "uv", "build-backend", "module-root"],
     &["tool", "poetry", "packages"],
     &["tool", "pdm", "build", "package-dir"],
+    &["tool", "hatch", "build", "packages"],
+    &["tool", "hatch", "build", "sources"],
+    &[
+        "tool",
+        "hatch",
+        "build",
+        "targets",
+        "wheel",
+        "dev-mode-dirs",
+    ],
+    &["tool", "hatch", "build", "targets", "wheel", "only-include"],
+    &["tool"],
+    &["build-system"],
 ];
 
 /// Returns `text` as a value.
@@ -61,7 +74,7 @@ fn table(pairs: Vec<(&str, Value)>) -> Value {
     )
 }
 
-/// The values that a key is given: texts of each form of folder, lists of texts, of nothing and of other kinds, tables of folders and of `find`, and a value of another kind.
+/// The values that a key is given: texts of each form of folder, lists of texts, of folders with parts `.`, `..` and none, of nothing and of other kinds, tables of folders and of `find`, and a value of another kind.
 fn values() -> Vec<Value> {
     let texts = |items: &[&str]| list(items.iter().map(|item| text(item)).collect());
     vec![
@@ -76,6 +89,9 @@ fn values() -> Vec<Value> {
         texts(&["b", "a"]),
         texts(&[]),
         texts(&["../x"]),
+        texts(&["."]),
+        texts(&[""]),
+        texts(&["lib/pkg/..", "data"]),
         list(vec![Value::Other]),
         table(vec![("", text("lib"))]),
         table(vec![("pkg", text("code"))]),
@@ -94,7 +110,7 @@ fn values() -> Vec<Value> {
     ]
 }
 
-/// The paths that the tree holds beside a project's file: none; a `setup.py`; and modules named `lib` and `pkg.sub` under `src` and in the project's folder.
+/// The paths that the tree holds beside a project's file: none; a `setup.py`; a `setup.cfg`; modules named `lib` and `pkg.sub` under `src` and in the project's folder; a package `pkg` and a module `pkg` under `lib`, beside a folder `data` that holds no module; and packages under `src` and `lib`, beside a module under `-x`.
 fn beside(folder: &str) -> Vec<Vec<String>> {
     let at = |path: &str| {
         if folder == "." {
@@ -106,8 +122,19 @@ fn beside(folder: &str) -> Vec<Vec<String>> {
     vec![
         Vec::new(),
         vec![at("setup.py")],
+        vec![at("setup.cfg")],
         vec![at("src/lib/__init__.py"), at("pkg/sub.py")],
         vec![at("lib.py"), at("src/lib/__init__.py")],
+        vec![
+            at("lib/pkg/__init__.py"),
+            at("lib/pkg.py"),
+            at("data/x.json"),
+        ],
+        vec![
+            at("src/lib/__init__.py"),
+            at("lib/pkg/__init__.py"),
+            at("-x/y.py"),
+        ],
     ]
 }
 
@@ -218,10 +245,10 @@ fn differing(files: &[(String, BTreeMap<String, Value>, Vec<String>)]) -> Vec<St
 
 /// The reader gives the model's reading of every file that one key of each backend makes.
 ///
-/// Scenario: for projects at the top and at `p`, every file that names one of the ten backends, or none, and gives one of the twelve keys one of the twenty values, is written as TOML, with each of four sets of paths beside it, and is read by the reader and by the model.
+/// Scenario: for projects at the top and at `p`, every file that names one of the ten backends, or none, and gives one of the eighteen keys one of the twenty-three values, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
 ///
 /// Expected behavior:
-/// - 19,200 files are read;
+/// - 57,960 files are read;
 /// - the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key() {
@@ -239,16 +266,16 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key() {
         }
     }
 
-    assert_eq!(files.len(), 19_200);
+    assert_eq!(files.len(), 57_960);
     assert_eq!(differing(&files), Vec::<String>::new());
 }
 
 /// The reader gives the model's reading of every file that two keys make, and of a file that is no TOML.
 ///
-/// Scenario: for a project at `p`, every file that names one of the ten backends, or none, and gives two of the twelve keys each one of three values, a folder `lib`, a list of two folders and a value of another kind, is written as TOML and read by the reader and by the model, with no path beside it; then the bytes `[project` are read by the reader, and no file by the model.
+/// Scenario: for a project at `p`, every file that names one of the ten backends, or none, and gives two of the eighteen keys each one of three values, a folder `lib`, a list of two folders and a value of another kind, is written as TOML and read by the reader and by the model, with no path beside it; then the bytes `[project` are read by the reader, and no file by the model.
 ///
 /// Expected behavior:
-/// - 5,940 files are read, and the reader's reading of each is the model's;
+/// - 13,770 files are read, and the reader's reading of each is the model's;
 /// - the bytes that are no TOML cannot be read, by the reader as by the model, the reader saying that the file is no TOML.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
@@ -269,11 +296,87 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
 
     let broken = ProjectFiles.reading("p", b"[project", &[]);
 
-    assert_eq!(files.len(), 5_940);
+    assert_eq!(files.len(), 13_770);
     assert_eq!(differing(&files), Vec::<String>::new());
     assert_eq!(stated("p", None, &[]), Reading::Unread);
     assert!(
         matches!(&broken, ports::Reading::Unread(why) if why.starts_with("the file is no TOML: ")),
         "{broken:?}"
     );
+}
+
+/// A key's path from a file's top, and the value that it is given.
+type Statement = (&'static [&'static str], Value);
+
+/// Returns the statements that two keys make together in the readings of setuptools and hatchling: each key that one reads beside another, of a form that states a folder, that is not read or that cannot be read.
+fn statements() -> Vec<Statement> {
+    let texts = |items: &[&str]| list(items.iter().map(|item| text(item)).collect());
+    let package_dir: &'static [&'static str] = &["tool", "setuptools", "package-dir"];
+    let packages: &'static [&'static str] = &["tool", "setuptools", "packages"];
+    let modules: &'static [&'static str] = &["tool", "setuptools", "py-modules"];
+    let wheel: &'static [&'static str] =
+        &["tool", "hatch", "build", "targets", "wheel", "packages"];
+    let dev_dirs: &'static [&'static str] = &["tool", "hatch", "build", "dev-mode-dirs"];
+    vec![
+        (package_dir, table(vec![("", text("lib"))])),
+        (package_dir, table(vec![("pkg", text("code"))])),
+        (package_dir, table(vec![("", text("../x"))])),
+        (packages, texts(&["pkg"])),
+        (packages, texts(&[])),
+        (
+            packages,
+            table(vec![(
+                "find",
+                table(vec![("where", texts(&["src", "lib"]))]),
+            )]),
+        ),
+        (packages, table(vec![("find", table(Vec::new()))])),
+        (packages, table(Vec::new())),
+        (packages, text("x")),
+        (
+            &["tool", "setuptools", "packages", "find", "where"],
+            texts(&["../x"]),
+        ),
+        (modules, texts(&[])),
+        (modules, texts(&["lib"])),
+        (dev_dirs, texts(&["-x", "."])),
+        (dev_dirs, texts(&[])),
+        (wheel, texts(&["src", "lib/pkg"])),
+        (wheel, texts(&["data"])),
+        (wheel, texts(&["."])),
+        (
+            &["tool", "hatch", "build", "packages"],
+            texts(&["lib/pkg.py"]),
+        ),
+        (
+            &["tool", "hatch", "build", "targets", "wheel", "sources"],
+            table(Vec::new()),
+        ),
+        (&["tool", "hatch"], Value::Other),
+    ]
+}
+
+/// The reader gives the model's reading of every file that two statements make, where one key's reading turns on another's.
+///
+/// Scenario: for a project at the top, every file that names one of the ten backends, or none, and gives two of the twenty statements of setuptools' and hatchling's keys, the second put after the first, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
+///
+/// Expected behavior:
+/// - 13,300 files are read, and the reader's reading of each is the model's.
+#[test]
+fn the_reader_gives_the_model_s_reading_of_every_file_of_two_statements() {
+    let statements = statements();
+    let mut files = Vec::new();
+    for backend in backends() {
+        for (at, (first, one)) in statements.iter().enumerate() {
+            for (second, other) in statements.iter().skip(at + 1) {
+                for paths in beside(".") {
+                    let fields = file(backend.as_ref(), &[(first, one), (second, other)]);
+                    files.push((".".to_owned(), fields, paths));
+                }
+            }
+        }
+    }
+
+    assert_eq!(files.len(), 13_300);
+    assert_eq!(differing(&files), Vec::<String>::new());
 }

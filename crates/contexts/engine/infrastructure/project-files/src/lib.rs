@@ -16,7 +16,9 @@
 //!
 //! let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"src\"]\n";
 //!
-//! let reading = ProjectFiles.reading("members/product", file, &[]);
+//! let paths = vec!["members/product/src/__init__.py".to_owned()];
+//!
+//! let reading = ProjectFiles.reading("members/product", file, &paths);
 //!
 //! assert_eq!(reading, Reading::Roots(vec!["members/product".to_owned()]));
 //! ```

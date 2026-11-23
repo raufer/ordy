@@ -67,3 +67,46 @@ fn a_file_that_cannot_be_read_says_why() {
         Ok("the folder `/x` is named from the system's root".to_owned())
     );
 }
+
+/// A file that cannot be read for a table on the way, or for what hatchling refuses, says why in the reader's words.
+///
+/// Scenario: the files of a project at the tree's top are read, beside a module `x.py`: a `build-system` that is a text; a file of hatchling whose `tool.hatch` is a number; one whose wheel's `packages` names the empty text; and one whose wheel's `packages` names `.`, the top itself.
+///
+/// Expected behavior:
+/// - `build-system` and `tool.hatch` each hold a value of another kind than is read, named by its keys;
+/// - the wheel's `packages` holds an empty text, which hatchling refuses;
+/// - the folder above the package `.` is above the tree's top.
+#[test]
+fn a_file_that_cannot_be_read_for_a_table_on_the_way_or_for_hatchling_says_why() {
+    let paths = vec!["x.py".to_owned()];
+    let why = |text: &str| match ProjectFiles.reading(".", text.as_bytes(), &paths) {
+        Reading::Unread(why) => Ok(why),
+        reading @ (Reading::Roots(_) | Reading::Nothing | Reading::NotRead) => Err(reading),
+    };
+    let hatch = |tail: &str| format!("[build-system]\nbuild-backend = \"hatchling.build\"\n{tail}");
+
+    let system = why("build-system = \"setuptools\"\n");
+    let tool = why(&hatch("[tool]\nhatch = 1\n"));
+    let empty = why(&hatch(
+        "[tool.hatch.build.targets.wheel]\npackages = [\"\"]\n",
+    ));
+    let top = why(&hatch(
+        "[tool.hatch.build.targets.wheel]\npackages = [\".\"]\n",
+    ));
+
+    let kind = |keys: &str| {
+        Ok(format!(
+            "`{keys}` holds a value of another kind than is read"
+        ))
+    };
+    assert_eq!(system, kind("build-system"));
+    assert_eq!(tool, kind("tool.hatch"));
+    assert_eq!(
+        empty,
+        Ok("`tool.hatch.build.targets.wheel.packages` holds an empty text, which hatchling refuses".to_owned())
+    );
+    assert_eq!(
+        top,
+        Ok("the folder above the package `.` is above the tree's top".to_owned())
+    );
+}

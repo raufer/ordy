@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The law of a wider universe holds each row of the page's table at each form and each sign that the row names, and claims nothing at any other: of each such rule a claim would be false.
+//! The law of a wider universe holds each row of the page's table at each form and each sign that the row names, and claims nothing at any other, on rules of which a claim would be false.
 
 use crate::graph::{Certainty, Edge, Graph};
 use crate::laws::judged::held_with_both;
@@ -151,7 +151,7 @@ fn less(set: Selector, reached: &str) -> Selector {
     Selector::difference(set, reach(reached))
 }
 
-/// The law of a wider universe claims nothing of a forbid, an acyclic rule or an upper side at a sign that their row does not name, and of each such rule the claim that it is stricter would be false.
+/// The law of a wider universe claims nothing of a forbid, an acyclic rule or an upper side at a sign that their row does not name, and of three of the four rules shown the claim that it is stricter is false.
 ///
 /// Scenario: on the files `a`, `b` and `c`, the law's check is run on the model for four rules, each with a narrower and a wider universe: a forbid of `a` less the reach of `b`, to `a`, and an acyclic rule of `a` and `b` less the reach of `c`, of neither of which the sign is known; an upper side of at most none on `a`, `b` and `c` less the reach of `a`, which holds on larger graphs alone; and an upper side on the reach of `a` less the reach of `b`, of unknown sign.
 ///
@@ -205,7 +205,7 @@ fn the_law_claims_nothing_of_the_first_row_s_forms_at_a_sign_that_the_row_does_n
     );
 }
 
-/// The law of a wider universe claims nothing of a lower side with no subject at a sign that its row does not name, nor of a lower side that has a subject at any sign, and of each such rule the claim that it is looser would be false.
+/// The law of a wider universe claims nothing of a lower side with no subject at a sign that its row does not name, nor of a lower side that has a subject at any sign, and of three of the four rules shown the claim that it is looser is false.
 ///
 /// Scenario: on the files `a`, `b` and `c`, `b` loading `a`, the law's check is run on the model with the universes that name `a` and then `a` and `b`, for four rules: a lower side of at least one with no subject on `a` less the reach of `b`, which holds on smaller graphs alone, and one on the reach of `a` less the reach of `b`, of unknown sign; and two lower sides for each member of `a` and `b`, one on what of `self` is `a`, which holds on both, and one on the reach of `self`, which holds on larger graphs.
 ///

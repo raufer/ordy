@@ -237,8 +237,8 @@ fn forbids(at: At<'_>, fields: &mut Fields<'_, '_>, form: &str) -> Result<Forbid
 /// Returns the universe that the table's `tests` or `universe` gives: the
 /// files that the set of `universe` names; or the files of both kinds where
 /// `tests` is `true`, and the source files alone otherwise; or a fault
-/// where the table gives both keys, or where the set of `universe` reads
-/// the graph or names a member.
+/// where the table gives both keys, or where the set of `universe` follows
+/// an edge or names a member.
 fn universe(at: At<'_>, fields: &mut Fields<'_, '_>, known: &Known) -> Result<Universe, String> {
     let tests = fields.optional("tests");
     match (fields.optional("universe"), tests) {
@@ -251,7 +251,7 @@ fn universe(at: At<'_>, fields: &mut Fields<'_, '_>, known: &Known) -> Result<Un
             .ok_or_else(|| {
                 at.fault(
                     set.span().start,
-                    "A `universe` reads no graph and names no member: its set holds paths, `unit`, `kind`, `union`, `intersection` and `difference` alone.",
+                    "A `universe` follows no edge and names no member: its set holds paths, `unit`, `kind`, `union`, `intersection` and `difference` alone.",
                 )
             }),
         (None, tests) => Ok(

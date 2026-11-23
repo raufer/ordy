@@ -69,16 +69,16 @@ fn verdicts<const N: usize>(judgments: &[Judgment; N]) -> [(Verdict, usize); N] 
         .map(|judgment| (judgment.verdict, judgment.breaches.len()))
 }
 
-/// The selector that names a universe holds paths, units and kinds and their unions, intersections and differences alone, and names the files that each gives, of either kind.
+/// The selector that names a universe follows no edge: it holds paths, units and kinds and their unions, intersections and differences alone, and names the files that each gives, of either kind.
 ///
 /// Scenario: twelve selectors are read as one that names a universe: a list of paths, a unit, a kind, and a union, an intersection and a difference of such; then a reach, a dependents, an imports and an importers of a path, `self`, and a union that holds `siblings(self)`. On the files `a`, `b` and the test file `t`, the unit `u` holding `a` and `t`, the first six are asked their files.
 ///
 /// Expected behavior:
-/// - the first six are each read, and the last six are none: each reads the graph or names a member;
+/// - the first six are each read, and the last six are none: each follows an edge or names a member;
 /// - the paths `a`, `t` and `z`, which the graph lacks, name `a` and `t`; the unit `u` names `a` and `t`; `kind:test` names `t`;
 /// - the union of `a` and `kind:test` names `a` and `t`, the intersection of the unit `u` and `kind:source` names `a`, and the unit `u` less `kind:test` names `a`.
 #[test]
-fn the_selector_that_names_a_universe_reads_no_graph_and_names_files_of_either_kind() {
+fn the_selector_that_names_a_universe_follows_no_edge_and_names_files_of_either_kind() {
     let a = || Selector::paths(&["a"]);
     let plain = [
         Selector::paths(&["a", "t", "z"]),
@@ -436,13 +436,14 @@ fn a_universe_named_by_kind_is_judged_as_the_universe_of_that_kind() {
     );
 }
 
-/// A rule is judged on a base that holds none of its universe's files: one that has a subject is kept there, on nothing, and each breach of its head is new.
+/// A rule is judged on a base that holds none of its universe's files: a forbid is kept there, on nothing, and its breach of the head is new, and a lower side with no subject is broken there, and its breach of the head is owed.
 ///
-/// Scenario: a forbid of `a` to `b` names as its universe the unit `u`. The base holds `a` and `b`, `a` loading `b`, and no unit; the head holds the same, with the unit `u` of the two files. The rule is judged on the base, and its head is compared with the base.
+/// Scenario: a forbid of `a` to `b`, and a lower side of at least three with no subject counting `a` and `b`, each name as their universe the unit `u`. The base holds `a` and `b`, `a` loading `b`, and no unit; the head holds the same, with the unit `u` of the two files. The forbid is judged on the base, and each rule's head is compared with the base.
 ///
 /// Expected behavior:
-/// - on the base, where the universe names no file, the rule is judged and kept, with no breach, though `a` loads `b` there;
-/// - the head's one breach, `a` with `b`, is new.
+/// - on the base, where the universe names no file, the forbid is judged and kept, with no breach, though `a` loads `b` there;
+/// - the forbid's one breach of the head, `a` with `b`, is new;
+/// - the lower side's one breach of the head, a count of two that lacks one, is owed: the base, a count of no file, breaks it too.
 #[test]
 fn a_rule_is_judged_on_a_base_that_holds_none_of_its_universe_s_files() {
     let with = |units: Vec<crate::graph::Unit>| {
@@ -457,17 +458,22 @@ fn a_rule_is_judged_on_a_base_that_holds_none_of_its_universe_s_files() {
         with(Vec::new()),
         with(vec![crate::graph::Unit::new("u", &["a", "b"])]),
     );
-    let forbid = rule(
-        Form::Forbid {
-            subject: of_files(&["a"]),
-            to: Selector::paths(&["b"]),
-            forbids: Forbids::Reaching,
-        },
-        Universe::Named(Plain::Unit("u".to_owned())),
-    );
+    let in_u = |form| rule(form, Universe::Named(Plain::Unit("u".to_owned())));
+    let forbid = in_u(Form::Forbid {
+        subject: of_files(&["a"]),
+        to: Selector::paths(&["b"]),
+        forbids: Forbids::Reaching,
+    });
+    let lower = in_u(Form::Bound {
+        subject: None,
+        count: Selector::paths(&["a", "b"]),
+        side: Side::Lower,
+        limit: 3,
+    });
 
     let on_base = judge(&forbid, &base).unwrap();
     let compared = crate::rules::compare(&forbid, &base, &head).unwrap();
+    let counted = crate::rules::compare(&lower, &base, &head).unwrap();
 
     assert_eq!(
         (on_base.verdict, on_base.breaches.len()),
@@ -476,5 +482,16 @@ fn a_rule_is_judged_on_a_base_that_holds_none_of_its_universe_s_files() {
     assert_eq!(
         compared,
         [(forbidden("a", "b", &["a", "b"]), crate::rules::State::New)]
+    );
+    let states: Vec<_> = counted
+        .iter()
+        .map(|(breach, state)| (&breach.proof, *state))
+        .collect();
+    assert_eq!(
+        states,
+        [(
+            &Proof::Under { count: 2, lacks: 1 },
+            crate::rules::State::Owed
+        )]
     );
 }

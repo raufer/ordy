@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A rule's universe: the files that it judges, by their kind or as a set that the rule names, and the selector that names one, which reads no graph (1.10, 1.11, 1.18 and 1.19 of `docs/spec/rules.md`).
+//! A rule's universe: the files that it judges, by their kind or as a set that the rule names, and the selector that names one, which follows no edge (1.10, 1.11, 1.18 and 1.19 of `docs/spec/rules.md`).
 
 use crate::graph::{File, Files, Graph, Kind};
 use crate::selector::Selector;
@@ -45,7 +45,7 @@ impl Universe {
 
 /// The selector that names a universe: a list of paths, a unit or a kind,
 /// or the union, the intersection or the difference of two such selectors,
-/// and nothing else, so that it reads no graph and names no member (1.19).
+/// and nothing else, so that it follows no edge and names no member (1.19).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Plain {
     /// The files at these paths, and none where the graph has no file.
@@ -70,8 +70,8 @@ impl Plain {
     }
 
     /// Returns `selector` as one that names a universe, or `None` where it
-    /// holds a reach, a dependents, an imports or an importers, which read
-    /// the graph, or `self` or `siblings(self)`, which name a member.
+    /// holds a reach, a dependents, an imports or an importers, which follow
+    /// edges, or `self` or `siblings(self)`, which name a member.
     #[must_use]
     pub fn of(selector: &Selector) -> Option<Self> {
         let both = |first: &Selector, second: &Selector| {

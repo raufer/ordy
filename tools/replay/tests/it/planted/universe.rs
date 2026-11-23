@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A rule's `universe`, the set of files that it names as the ones it judges: read beside `tests` and `direct`, and refused where it stands with `tests`, reads the graph or names a member.
+//! A rule's `universe`, the set of files that it names as the ones it judges: read beside `tests` and `direct`, and refused where it stands with `tests`, follows an edge or names a member.
 
 use model::Model;
 
@@ -93,14 +93,14 @@ fn a_rule_that_gives_a_universe_and_tests_is_refused_at_its_line() {
     assert_eq!(failures, [refused.clone(), refused]);
 }
 
-/// A rule's `universe` that reads the graph or names a member is refused at its line.
+/// A rule's `universe` that follows an edge or names a member is refused at its line.
 ///
 /// Scenario: the members are six sets, each given as the planted forbid's `universe` after its `to`: the reach of `a.py`, its dependents, its imports, its importers, `self`, and the union of `a.py` and `siblings(self)`.
 ///
 /// Expected behavior:
-/// - each fails once, at the line of `universe`, 14, as a set that reads the graph or names a member.
+/// - each fails once, at the line of `universe`, 14, as a set that follows an edge or names a member.
 #[test]
-fn a_rule_s_universe_that_reads_the_graph_or_names_a_member_is_refused_at_its_line() {
+fn a_rule_s_universe_that_follows_an_edge_or_names_a_member_is_refused_at_its_line() {
     let members = [
         "{ reach = [\"a.py\"] }",
         "{ dependents = [\"a.py\"] }",
@@ -122,7 +122,7 @@ fn a_rule_s_universe_that_reads_the_graph_or_names_a_member_is_refused_at_its_li
         assert_eq!(
             failure,
             Err(vec![
-                "planted.md:14: A `universe` reads no graph and names no member: its set holds paths, `unit`, `kind`, `union`, `intersection` and `difference` alone.".to_owned()
+                "planted.md:14: A `universe` follows no edge and names no member: its set holds paths, `unit`, `kind`, `union`, `intersection` and `difference` alone.".to_owned()
             ]),
             "{set}"
         );

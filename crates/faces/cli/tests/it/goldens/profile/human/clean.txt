@@ -1,0 +1,6 @@
+3 files, no cycle at import
+  2 source files, 1 test file
+  not read: 0 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports
+  read from the revision 3f3e5f9, by ordy 1.2.3
+try   ordy describe profile
+      ordy describe

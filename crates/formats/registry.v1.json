@@ -106,6 +106,15 @@
         "value": "The value, as it was set.",
         "expected": "The values that the setting takes."
       }
+    },
+    {
+      "name": "unknown_folder",
+      "code": "not_found",
+      "message": "The path that was asked about names no folder.",
+      "fix": "Give the path of a folder that is there, or give none to ask about the current folder.",
+      "details": {
+        "folder": "The path that was asked about, as it was given."
+      }
     }
   ]
 }

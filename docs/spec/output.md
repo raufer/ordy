@@ -100,6 +100,7 @@ The reasons:
 | `unknown_option` | `usage` | a word of the command line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
 | `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
+| `unknown_folder` | `not_found` | `profile` is asked about a path that names no folder (1.5 of [`profile.md`](profile.md)) | `folder` |
 
 How a command line's words are read, which decides the reason:
 
@@ -114,7 +115,7 @@ The next actions of each refusal:
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option` | the description of the leaf that the command line named; then the list of every leaf |
+| `unknown_option`, `unknown_folder` | the description of the leaf that the command line named; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
 
 The nearest leaf is the one whose path is the fewest single-character insertions, removals and replacements from what was asked; leaves equally near keep the order of the tree.
@@ -155,7 +156,7 @@ A **leaf**, under `leaf`:
 
 1. A person asks for a **rendering** in place of the line with the option `--human`, or with the variable `ORDY_OUTPUT` set to `human`. `ORDY_OUTPUT=json`, an empty value and no value all ask for the line. The option wins over the variable.
 2. Any other value of the variable is refused as `invalid_setting`, with the option or without it, so that a misspelt setting is never read as the default.
-3. The rendering is made from the output alone: it shows the same fields and no fact that the line lacks. A result is rendered on standard output, and a refusal on standard error. The exit class is the line's.
+3. The rendering is made from the output alone: it shows no fact that the line lacks. A result is rendered on standard output, and a refusal on standard error. The exit class is the line's.
 4. The rendering sends a terminal no control character: each one is written as its escape, as in the line (section 8).
 5. **The rendering is not covered.** Its layout and its wording may change in any release. A program reads the line.
 
@@ -196,9 +197,9 @@ A **leaf**, under `leaf`:
 | the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/ordy/tests/it/process.rs` |
 | that the registry's file and its schema are what the code states, and that the registry meets its schema (section 5) | `crates/formats/src/output/tests/schema.rs` |
 | the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/ordy/tests/it/process.rs`, for the version that the program's manifest states |
-| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
+| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs`; for `unknown_folder`, `crates/faces/cli/src/profile/tests.rs`, on a tree that holds the leaf |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the command line before the setting and the setting before the leaf |
-| the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
+| the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs` |
 | the nearest leaf (section 5) | `crates/faces/cli/src/tree/tests.rs` |
 | section 6's tables | `crates/formats/src/output/tests/schema.rs` and `crates/faces/cli/src/describe/tests.rs` |
 | 6.1, 6.4, 6.6 | `crates/faces/cli/tests/it/census.rs`, each of whose checks finds a leaf made wrong in `crates/faces/cli/tests/it/planted.rs`; `crates/faces/cli/src/describe/tests.rs` |
@@ -206,10 +207,10 @@ A **leaf**, under `leaf`:
 | 6.3, 6.5 | `crates/faces/cli/tests/it/goldens.rs` and `crates/faces/cli/src/describe/tests.rs` |
 | 6.7 | `crates/faces/cli/src/describe/tests.rs`, which writes out the description of the leaf and of each option; `crates/faces/cli/src/tree/tests.rs`, for each next action; for a description that a later command brings, no test: it is the rule for whoever writes one |
 | 7.1, 7.2 | `crates/faces/cli/src/answer/tests.rs` |
-| 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/ordy/tests/it/process.rs`, for the stream and the exit |
+| 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields, and for a profile, whose lines are made from its result alone; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/ordy/tests/it/process.rs`, for the stream and the exit |
 | 7.4 | `crates/faces/cli/src/human/tests.rs` |
-| 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs` |
+| 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs`; for `unknown_folder`, `crates/faces/cli/tests/it/profile.rs` |
 | 8.2 | `crates/formats/src/output/tests/line.rs` |
-| 8.3 | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
+| 8.3 | `crates/formats/src/output/tests/bound.rs`, for the cut; `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs`; for a refusal that the application makes, `crates/contexts/engine/application/run/src/spell/tests.rs` |
 | 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs` |
 | 8.6 | `crates/formats/src/output/tests/read.rs`, for a reader; `crates/faces/cli/tests/it/census.rs`, for every line that the program prints |

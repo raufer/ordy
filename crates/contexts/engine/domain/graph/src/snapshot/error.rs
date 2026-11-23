@@ -28,21 +28,36 @@ pub enum Fault {
     /// Two neighbouring items of the section are not in their order, or
     /// are one item twice.
     Unsorted,
-    /// A module name of the section is empty, or has an empty part.
+    /// A dotted name of the section is empty, or has an empty part: an
+    /// import root that is empty, and a missing import's name after its
+    /// leading dots, among them.
     EmptyPart,
+    /// A dotted name of the section has more than one part, and the
+    /// section does not hold its parent, the name less its last part.
+    Unparented,
+    /// An import root of the section holds a dot: it is more than one
+    /// part.
+    Dotted,
+    /// An import root of the section, or a missing import's name written
+    /// from the top, is a dotted name that gives something.
+    Given,
+    /// The first part of a missing import's name, written from the top,
+    /// gives nothing: the name is an external package's.
+    Rootless,
     /// A byte of the section stands for no kind, no certainty or no hop
     /// word.
     Unknown,
-    /// A number of the section names a file or a mechanism that the
-    /// snapshot does not hold.
+    /// A number of the section names a file, a mechanism or an external
+    /// package that the snapshot does not hold.
     OutOfRange,
     /// An edge that goes from a file is not among the edges that go to its
     /// target, with the same manner.
     Unmirrored,
-    /// A label is the mechanism of no edge.
+    /// A label is the mechanism of no edge, or no edge goes into an
+    /// external package.
     Unused,
     /// A file's unit does not list the file, or a file's module name does
-    /// not name the file.
+    /// not give the file.
     Unpaired,
 }
 

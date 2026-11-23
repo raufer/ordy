@@ -21,4 +21,4 @@ pub use changes::{assert_follows_bytes, assert_tells};
 pub use listing::{assert_holds, assert_tokens_as_asked};
 pub use prepared::{Placed, Prepared};
 pub use refusals::assert_refuses;
-pub use revisions::{assert_is_cut, assert_knows_no, assert_names_one_revision};
+pub use revisions::{assert_gives, assert_is_cut, assert_knows_no, assert_names_one_revision};

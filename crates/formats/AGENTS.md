@@ -1,22 +1,29 @@
-The published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description and a run's record, with their schemas.
+The published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description, a profile and a run's record, with their schemas.
 The row `formats`, which is this one crate. It depends on nothing of the workspace.
 
 ## Rules
 
-- **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the output and [`docs/spec/record.md`](../../docs/spec/record.md) the record, and a statement enters a page in the change that makes the code and a test hold it, so that the pages and the crate never differ. Each page's last section names the test of each statement.
+- **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the output, [`docs/spec/record.md`](../../docs/spec/record.md) the record and [`docs/spec/profile.md`](../../docs/spec/profile.md) the profile, and a statement enters a page in the change that makes the code and a test hold it, so that the pages and the crate never differ. Each page's last section names the test of each statement.
 - **Every line carries `format_version`, which is the one constant `FORMAT_VERSION` and the number in each committed file's name,** so that a reader knows what it reads. Adding a field never raises it; a change that an older reader would misread does. Held by `src/output/tests/schema.rs`.
 - **Every record carries `format_version` 0, the one constant `RECORD_VERSION` and the number in its schema's name; `Record::read` refuses a record deeper than `DEPTH`, then another version, then a value outside the page's sets, then a record that does not hold together,** so that a comparer never reads a record it would misread. Held by `src/record/tests/`.
 - **A reader ignores a field that it does not know, and refuses a `format_version` that it does not know before it reads any other field,** so that a later writer can add and an older reader never misreads. `Output::read` is that reader. Held by `src/output/tests/read.rs`.
 - **`Output::read` and `Record::read` read a `format_version` by one rule, which `src/version.rs` states once: its plain spelling alone, digits with no sign, fraction or exponent,** so that no number that the parser rounds, as it rounds `1e-400` to 0, passes for a version: `1.0` is not version 1, nor `0.0` version 0. The schemas state the version by its value and admit both, so the plain spelling is the readers' rule alone. Held by `src/output/tests/read.rs`, `src/record/tests/read.rs` and `src/record/tests/schema.rs`.
 - **No line nests objects and lists deeper than `DEPTH`, 64 levels, which `src/depth.rs` states once,** so that a reader can bound what it reads: `Output::read` refuses a deeper line with `ReadError::TooDeep`, and `Record::read` a deeper record with `RecordError::TooDeep`, each first of all and whatever its version. Held by `src/output/tests/read.rs` and `src/record/tests/read.rs`, and for every line the program prints by the census of `faces/cli`.
 - **No object of a line is closed in its schema,** so that a line with a field added later still meets the schema of version 1. Held by `no_object_of_a_line_is_closed_in_the_schema` and `no_object_of_a_description_is_closed_in_the_schema`, in `src/output/tests/`.
-- **`schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json`, `registry.v1.json` and `schemas/record.v0.json` are what `src/output/schema.rs` and `src/record/schema.rs` state, written only by `cargo xtask gen`,** which runs the example `schemas`; `gen --check` names a stale one. A file edited by hand fails `src/output/tests/schema.rs`: never edit one. Every file that the crate publishes is a schema or has one there. A schema whose change an older reader could not read, as `breaks` judges each kind of 3.3 of the page, is refused by both commands, and `gen` then writes no file; `cargo xtask verify` judges the committed schemas that a change touches against the base's once the base holds a release entry, each by the format that its `$id` states wherever it stands, through the example's `--against` (`OUT-003`). Held by `src/output/tests/breaks.rs` and `src/output/tests/schema.rs`.
+- **`schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json`, `registry.v1.json`, `schemas/record.v0.json` and `schemas/profile.v0.json` are what `src/output/schema.rs`, `src/record/schema.rs` and `src/profile/schema.rs` state, written only by `cargo xtask gen`,** which runs the example `schemas`; `gen --check` names a stale one. A file edited by hand fails `src/output/tests/schema.rs`: never edit one. Every file that the crate publishes is a schema or has one there. A schema whose change an older reader could not read, as `breaks` judges each kind of 3.3 of the page, is refused by both commands, and `gen` then writes no file; `cargo xtask verify` judges the committed schemas that a change touches against the base's once the base holds a release entry, each by the format that its `$id` states wherever it stands, through the example's `--against` (`OUT-003`). Held by `src/output/tests/breaks.rs` and `src/output/tests/schema.rs`.
 - **Every reason is a member of `Reason`, in `src/output/reason.rs` and nowhere else,** with its one code, its message, its fix and the keys of its details, so that no two crates name one reason. It is added by an edit there and its constructor on `Refusal`; its row enters the page in the same change.
 - **A refusal is made by its reason's constructor,** so that its message and its fix are the registry's text and its details hold the declared keys. One read from a line holds what the line carried, and its reason may be unknown here.
+- **A text that the caller gave is carried no longer than `ECHO`, 128 characters, cut with `…`, by `echo`, which `src/output/bound.rs` states once,** so that a face and the application cut alike. A constructor of a refusal takes its values as they are given: whoever makes a refusal of a caller's text cuts it first. Held by `src/output/tests/bound.rs`, for the cut.
 - **`Code` and `ExitClass` are closed,** because another exit class would change what every script that reads the exit status sees. The number `5` is not used.
 - **A line is written by `Output::line` and nothing else:** its fields in the page's order, no space between tokens, and no character raw that could end a line for some reader or steer a terminal (`src/output/text.rs`). Held by `src/output/tests/line.rs`.
 - **A message says what happened and its fix what to do, each a full sentence, and a fix never repeats its message.** Held by `src/output/tests/registry.rs`, which also refuses the words that a message never says.
 - **The validator, `jsonschema`, is a test's dependency alone, pinned exactly,** so that no program ships it.
+
+## Map
+
+<!-- begin generated map -->
+- [`src/profile/`](src/profile/AGENTS.md): the profile: what `profile` returns of a codebase's graph, as the page `docs/spec/profile.md` states it.
+<!-- end generated map -->
 
 ## Language
 
@@ -38,10 +45,12 @@ Owns:
 - **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings.
 - **fingerprint**: with a finding's code, the identity of its breach.
 - **hop**: one edge of a finding's chain: the file, its line, the file it loads, and whether the edge is certain.
+- **echo**: a text that the caller gave as an output carries it, `echo`: whole up to `ECHO`, 128 characters, and else cut there with `…`.
+- **listed**: the files that a part of a profile names, `Listed`: how many there are in all, and the first `LISTED`, 100, of them.
 
 Reads from below: nothing.
 
-Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it.
+Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it.
 
 Never says: a word of the engine's own that no page states, such as door, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
 
@@ -50,7 +59,7 @@ Synonyms to avoid: response and reply, for output; status, for exit class; error
 ## Commands
 
 ```sh
-cargo nextest run -p ordy-formats  # the line, the reader, the registry and the committed files
+cargo nextest run -p ordy-formats  # the line, the readers, the registry, the profile and the committed files
 cargo test --doc -p ordy-formats  # the examples in the documentation
 cargo xtask gen  # writes the schemas and the registry from the code
 cargo xtask gen --check  # names a stale one, and writes nothing
@@ -58,6 +67,6 @@ cargo xtask gen --check  # names a stale one, and writes nothing
 
 ## Pointers
 
-- [`docs/spec/output.md`](../../docs/spec/output.md) and [`docs/spec/record.md`](../../docs/spec/record.md), the pages that this crate holds
+- [`docs/spec/output.md`](../../docs/spec/output.md), [`docs/spec/record.md`](../../docs/spec/record.md) and [`docs/spec/profile.md`](../../docs/spec/profile.md), the pages that this crate holds
 - [`src/output/reason.rs`](src/output/reason.rs), the registry of reasons
 - [`schemas/`](schemas/output.v1.json), the committed schemas; [`registry.v1.json`](registry.v1.json), the registry as data

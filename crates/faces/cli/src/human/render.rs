@@ -4,6 +4,8 @@
 use formats::{Output, plain};
 use serde_json::Value;
 
+use crate::human::profile;
+
 /// How many spaces one level of nesting adds.
 const STEP: usize = 2;
 
@@ -47,7 +49,7 @@ fn put(text: &mut String, label: &str, value: &Value, depth: usize) {
     }
 }
 
-/// Returns the rendering of `output` for a person: each field of the line under its own name, in the line's order, nested fields indented, and every character that the line escapes written as its escape.
+/// Returns the rendering of `output` for a person: each field of the line under its own name, in the line's order, nested fields indented, and every character that the line escapes written as its escape; or, for a result that reads as a profile, the few lines that say what it counts.
 ///
 /// It is made from the output alone, and its layout is no promise.
 ///
@@ -60,6 +62,9 @@ fn put(text: &mut String, label: &str, value: &Value, depth: usize) {
 /// ```
 #[must_use]
 pub fn render(output: &Output) -> String {
+    if let Some(rendering) = profile::rendering(output) {
+        return rendering;
+    }
     let mut text = String::new();
     if let Value::Object(fields) = output.value() {
         for (key, field) in &fields {

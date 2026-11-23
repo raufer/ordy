@@ -383,3 +383,42 @@ fn a_long_line_of_files_is_as_many_components_and_closed_into_a_ring_it_is_one()
     assert!(line.iter().all(|files| files.len() == 1));
     assert_eq!(ring, [paths]);
 }
+
+/// A file with many edges, each to a file that loads it back, is one component with them all.
+///
+/// Scenario: one file loads each of 50,000 others, and each of them loads it back. The first walk comes back to the one file 50,000 times; a walk that read its edges again from their start on each return would take a number of steps that grows with the square of 50,000, and would not end inside a test's time.
+///
+/// Expected behavior:
+/// - the components are 1, of 50,001 files.
+#[test]
+fn a_file_with_many_edges_each_to_a_file_that_loads_it_back_is_one_component_with_them_all() {
+    let mut builder = Builder::default();
+    builder.file("hub.py", Kind::Source);
+    for leaf in 0..50_000 {
+        let leaf = format!("leaf{leaf:05}.py");
+        builder.file(&leaf, Kind::Source);
+        builder.edge(
+            "hub.py",
+            &leaf,
+            Certainty::Certain,
+            Loads::AtImport,
+            STATEMENT,
+        );
+        builder.edge(
+            &leaf,
+            "hub.py",
+            Certainty::Certain,
+            Loads::AtImport,
+            STATEMENT,
+        );
+    }
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let found = graph
+        .view(Certainty::Certain, &Followed::up_to(Point::Mentioned))
+        .components();
+
+    let sizes: Vec<usize> = found.iter().map(<[_]>::len).collect();
+    assert_eq!(sizes, [50_001]);
+}

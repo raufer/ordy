@@ -2,36 +2,45 @@
 //! The bytes of one small graph, written out by hand from the layout: the header, each entry of the table and each section. The seal is what another implementation of SHA-256, Python's `hashlib`, gives for the bytes written out here.
 
 use super::sample::{frozen, parts};
-use crate::{Certainty, Edge, Graph, Head, Kind, Loads, Section};
+use crate::{Certainty, Edge, Given, Graph, Head, Kind, Loads, Section};
 
 /// The seal of the small graph's snapshot.
-const SEAL: [u8; 8] = [0xbb, 0x36, 0xf9, 0x13, 0x73, 0xfb, 0x84, 0x64];
+const SEAL: [u8; 8] = [0x41, 0x09, 0x99, 0xf4, 0x61, 0x98, 0xae, 0x1c];
 
 /// Where each section of the small graph starts and how many bytes it
 /// holds, in the table's order: the first starts where the 28 bytes of the
-/// header and the 20 entries of 16 bytes end, at 348, and each next one
+/// header and the 29 entries of 16 bytes end, at 492, and each next one
 /// where the one before it ends.
-const TABLE: [(u64, u64); 20] = [
-    (348, 16),
-    (364, 16),
-    (380, 16),
-    (396, 16),
-    (412, 16),
-    (428, 16),
-    (444, 16),
-    (460, 12),
-    (472, 12),
-    (484, 12),
-    (496, 8),
-    (504, 12),
-    (516, 12),
-    (528, 8),
-    (536, 12),
-    (548, 3),
-    (551, 12),
-    (563, 30),
-    (593, 6),
-    (599, 6),
+const TABLE: [(u64, u64); 29] = [
+    (492, 16),
+    (508, 16),
+    (524, 16),
+    (540, 16),
+    (556, 16),
+    (572, 16),
+    (588, 16),
+    (604, 12),
+    (616, 12),
+    (628, 12),
+    (640, 8),
+    (648, 12),
+    (660, 16),
+    (676, 12),
+    (688, 12),
+    (700, 12),
+    (712, 16),
+    (728, 12),
+    (740, 16),
+    (756, 12),
+    (768, 3),
+    (771, 3),
+    (774, 2),
+    (776, 12),
+    (788, 30),
+    (818, 6),
+    (824, 9),
+    (833, 11),
+    (844, 16),
 ];
 
 /// Returns the whole snapshot of the small graph, written out: the
@@ -52,13 +61,13 @@ fn golden() -> Vec<u8> {
 
 /// A freeze writes the small graph as the bytes written out by hand.
 ///
-/// Scenario: the small graph of three files, four edges, two units and two module names is given to a builder out of its order, with one edge given as possible and as certain, and frozen; the 605 bytes expected are the header, the table and the 20 sections written out in this file and in `sample.rs`.
+/// Scenario: the small graph of three files, four edges, two units, three dotted names that give something, two of them module names, three edges into two external packages and two missing imports is given to a builder out of its order, with one edge given as possible and as certain, and frozen; the 860 bytes expected are the header, the table and the 29 sections written out in this file and in `sample.rs`.
 ///
 /// Expected behavior:
-/// - the snapshot is 605 bytes;
+/// - the snapshot is 860 bytes;
 /// - its bytes are exactly the bytes written out;
-/// - the first entry of the table, at byte 28, is the numbers 348 and 16 in eight bytes each, the lowest byte first;
-/// - the first section, at byte 348, is the numbers 0, 4, 8 and 12 in four bytes each, the lowest byte first;
+/// - the first entry of the table, at byte 28, is the numbers 492 and 16 in eight bytes each, the lowest byte first;
+/// - the first section, at byte 492, is the numbers 0, 4, 8 and 12 in four bytes each, the lowest byte first;
 /// - the sections put together by the tests' own writer are the same bytes, seal included.
 #[test]
 fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
@@ -66,14 +75,14 @@ fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
 
     let snapshot = frozen();
 
-    assert_eq!(snapshot.as_bytes().len(), 605);
+    assert_eq!(snapshot.as_bytes().len(), 860);
     assert_eq!(snapshot.as_bytes(), expected);
     assert_eq!(
         snapshot.as_bytes()[28..44],
-        [0x5c, 0x01, 0, 0, 0, 0, 0, 0, 0x10, 0, 0, 0, 0, 0, 0, 0]
+        [0xec, 0x01, 0, 0, 0, 0, 0, 0, 0x10, 0, 0, 0, 0, 0, 0, 0]
     );
     assert_eq!(
-        snapshot.as_bytes()[348..364],
+        snapshot.as_bytes()[492..508],
         [0, 0, 0, 0, 4, 0, 0, 0, 8, 0, 0, 0, 12, 0, 0, 0]
     );
     assert_eq!(parts().assembled(), expected);
@@ -81,7 +90,7 @@ fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
 
 /// The bytes written out by hand open as the small graph.
 ///
-/// Scenario: the 605 bytes written out are opened as a graph of the head, and each of its lists is read.
+/// Scenario: the 860 bytes written out are opened as a graph of the head, and each of its lists is read.
 ///
 /// Expected behavior:
 /// - the files are `a.py`, `b.py` and `t.py`, of the kinds source, source and test;
@@ -89,7 +98,10 @@ fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
 /// - the edges from `a.py` are a certain one at import by `import statement` and a possible one later by `parent package`, both to `b.py`; none goes from `b.py`; those from `t.py` are a certain one for types only to `a.py` and a possible one at import to `b.py`;
 /// - the edges to `b.py` are the two from `a.py`, then the one from `t.py`;
 /// - the units are `lib`, of `a.py` and `b.py`, and `old`, of no file; `t.py` is in no unit;
-/// - the module names are `a` for `a.py` and `pkg.b` for `b.py`, and `t.py` has none.
+/// - the module names are `a` for `a.py` and `pkg.b` for `b.py`, and `t.py` has none;
+/// - the dotted names that give something are `a`, which gives `a.py`, `pkg`, which gives a package with no file, and `pkg.b`, which gives `b.py`;
+/// - the external packages are `httpx` and `pytest`: an edge goes into `httpx` from `a.py` at import, and from `t.py` into `httpx` later and into `pytest` at import;
+/// - the missing imports are two, both of `a.py` and of `pkg.gone`: at import, then later.
 #[test]
 fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
     let bytes = golden();
@@ -137,6 +149,41 @@ fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
     assert_eq!(graph.unit_of(t), None);
     let modules: Vec<_> = files.iter().map(|file| graph.module(*file)).collect();
     assert_eq!(modules, [Some("a"), Some("pkg.b"), None]);
+    let given: Vec<_> = graph.given().collect();
+    assert_eq!(
+        given,
+        [
+            ("a", Given::File(a)),
+            ("pkg", Given::Package),
+            ("pkg.b", Given::File(b))
+        ]
+    );
+    let roots: Vec<_> = graph.externals().map(|id| graph.import_root(id)).collect();
+    assert_eq!(roots, [Some("httpx"), Some("pytest")]);
+    let entering = |file| -> Vec<_> {
+        let edges = graph.externals_from(file);
+        edges
+            .map(|edge| (graph.import_root(edge.package).unwrap(), edge.loads))
+            .collect()
+    };
+    assert_eq!(entering(a), [("httpx", Loads::AtImport)]);
+    assert_eq!(entering(b), []);
+    assert_eq!(
+        entering(t),
+        [("httpx", Loads::Later), ("pytest", Loads::AtImport)]
+    );
+    let missing: Vec<_> = graph
+        .missing_from(a)
+        .map(|missing| (missing.name, missing.loads))
+        .collect();
+    assert_eq!(
+        missing,
+        [("pkg.gone", Loads::AtImport), ("pkg.gone", Loads::Later)]
+    );
+    assert_eq!(
+        (graph.missing_count(), graph.missing_from(t).count()),
+        (2, 0)
+    );
 }
 
 /// The table names the sections in one order, the sections of numbers first.
@@ -144,7 +191,7 @@ fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
 /// Scenario: the list of every section is read beside the order that the layout states, written out here.
 ///
 /// Expected behavior:
-/// - the list holds the 20 sections in the order written out, the 15 sections of numbers and then the 5 of bytes.
+/// - the list holds the 29 sections in the order written out, the 20 sections of numbers and then the 9 of bytes.
 #[test]
 fn the_table_names_the_sections_in_one_order_the_sections_of_numbers_first() {
     let listed = Section::ALL;
@@ -167,11 +214,20 @@ fn the_table_names_the_sections_in_one_order_the_sections_of_numbers_first() {
             Section::ModuleNameOffsets,
             Section::ModuleFiles,
             Section::FileModules,
+            Section::ExternalNameOffsets,
+            Section::ExternalOffsets,
+            Section::ExternalTargets,
+            Section::MissingOffsets,
+            Section::MissingNameOffsets,
             Section::Kinds,
+            Section::ExternalLoads,
+            Section::MissingLoads,
             Section::PathText,
             Section::LabelText,
             Section::UnitNameText,
             Section::ModuleNameText,
+            Section::ExternalNameText,
+            Section::MissingNameText,
         ]
     );
 }

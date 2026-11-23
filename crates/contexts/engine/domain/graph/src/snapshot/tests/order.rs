@@ -4,58 +4,104 @@
 use super::planted::Change::{self, Byte, Pop, Set};
 use super::planted::opened;
 use crate::Section::{
-    FileModules, FileUnits, InManners, InSources, Kinds, LabelOffsets, ModuleNameOffsets,
-    ModuleNameText, OutManners, OutTargets,
+    ExternalLoads, ExternalNameOffsets, ExternalNameText, ExternalTargets, FileModules, FileUnits,
+    InManners, InSources, Kinds, LabelOffsets, MissingLoads, MissingNameOffsets, MissingNameText,
+    ModuleFiles, ModuleNameText, OutManners, OutTargets, UnitNameOffsets, UnitNameText,
 };
 use crate::{Fault, OpenError, Section};
 
+/// The steps of the order, in turn: what plants a step's fault in the
+/// small graph, and the section and the fault that it is refused with.
+const STEPS: [(&[Change], Section, Fault); 20] = [
+    (&[Pop(FileUnits)], FileUnits, Fault::Miscounted),
+    (
+        &[Set(UnitNameOffsets, 2, 5)],
+        UnitNameOffsets,
+        Fault::Offsets,
+    ),
+    (
+        &[Byte(UnitNameText, 0, b'p')],
+        UnitNameText,
+        Fault::Unsorted,
+    ),
+    (&[Byte(Kinds, 0, 2)], Kinds, Fault::Unknown),
+    (&[Set(OutTargets, 0, 3)], OutTargets, Fault::OutOfRange),
+    (&[Set(InSources, 0, 3)], InSources, Fault::OutOfRange),
+    (
+        &[Set(InManners, 1, 0x0000_0001)],
+        InSources,
+        Fault::Unmirrored,
+    ),
+    (
+        &[
+            Set(OutManners, 1, 0x0000_0101),
+            Set(InManners, 2, 0x0000_0101),
+        ],
+        LabelOffsets,
+        Fault::Unused,
+    ),
+    (&[Set(FileUnits, 0, 1)], FileUnits, Fault::Unpaired),
+    (
+        &[Byte(ModuleNameText, 8, b'.')],
+        ModuleNameText,
+        Fault::EmptyPart,
+    ),
+    (
+        &[Byte(ModuleNameText, 6, b'h')],
+        ModuleNameText,
+        Fault::Unparented,
+    ),
+    (&[Set(ModuleFiles, 0, 3)], ModuleFiles, Fault::OutOfRange),
+    (&[Set(FileModules, 2, 0)], FileModules, Fault::Unpaired),
+    (
+        &[Byte(ExternalNameText, 7, b'.')],
+        ExternalNameText,
+        Fault::Dotted,
+    ),
+    (
+        &[
+            Byte(ExternalNameText, 0, b'a'),
+            Set(ExternalNameOffsets, 1, 1),
+        ],
+        ExternalNameText,
+        Fault::Given,
+    ),
+    (
+        &[Set(ExternalTargets, 2, 0), Byte(ExternalLoads, 2, 2)],
+        ExternalNameOffsets,
+        Fault::Unused,
+    ),
+    (
+        &[Byte(MissingNameText, 4, b'.')],
+        MissingNameText,
+        Fault::EmptyPart,
+    ),
+    (
+        &[
+            Byte(MissingNameText, 0, b'a'),
+            Set(MissingNameOffsets, 1, 1),
+        ],
+        MissingNameText,
+        Fault::Given,
+    ),
+    (
+        &[Byte(MissingNameText, 9, b'x')],
+        MissingNameText,
+        Fault::Rootless,
+    ),
+    (&[Byte(MissingLoads, 0, 3)], MissingLoads, Fault::Unknown),
+];
+
 /// The sections are held in one order, through its last step.
 ///
-/// Scenario: the members are 11 snapshots of the small graph, each sealed again. The first holds one fault for each of the 11 steps of the order: a count, offsets, a text out of its order, a module name with an empty part, a kind, an edge from a file, an edge to a file, the two directions, a label of no edge, a file's unit, and a file's module name. Each next one holds one fault fewer, the fault that the one before it was refused for.
+/// Scenario: the members are 20 snapshots of the small graph, each sealed again. The first holds one fault for each of the 20 steps of the order: a count, offsets, a text out of its order, a kind, an edge from a file, an edge to a file, the two directions, a label of no edge, a file's unit, a dotted name with an empty part, a dotted name whose parent is not held, what a dotted name gives, a file's module name, an import root with a dot, an import root that gives something, an external package of no edge, a missing import's name with an empty part, one that gives something, one whose first part gives nothing, and a missing import's hop word. Each next one holds one fault fewer, the fault that the one before it was refused for.
 ///
 /// Expected behavior:
-/// - the 11 snapshots are refused, in turn, as `Miscounted` at the files' module names, `Offsets` at the module names' offsets, `Unsorted` at the module names, `EmptyPart` at the module names, `Unknown` at the kinds, `OutOfRange` at the targets, `OutOfRange` at the sources, `Unmirrored` at the sources, `Unused` at the labels' offsets, `Unpaired` at the files' units, and `Unpaired` at the files' module names.
+/// - the 20 snapshots are refused, in turn, as `Miscounted` at the files' units, `Offsets` at the units' names' offsets, `Unsorted` at the units' names, `Unknown` at the kinds, `OutOfRange` at the targets, `OutOfRange` at the sources, `Unmirrored` at the sources, `Unused` at the labels' offsets, `Unpaired` at the files' units, `EmptyPart` and then `Unparented` at the dotted names, `OutOfRange` at what the dotted names give, `Unpaired` at the files' module names, `Dotted` and then `Given` at the import roots, `Unused` at the import roots' offsets, `EmptyPart`, `Given` and then `Rootless` at the missing imports' names, and `Unknown` at the missing imports' hop words.
 #[test]
 fn the_sections_are_held_in_one_order_through_its_last_step() {
-    let steps: [(&[Change], Section, Fault); 11] = [
-        (&[Pop(FileModules)], FileModules, Fault::Miscounted),
-        (
-            &[Set(ModuleNameOffsets, 2, 5)],
-            ModuleNameOffsets,
-            Fault::Offsets,
-        ),
-        (
-            &[Byte(ModuleNameText, 0, b'q')],
-            ModuleNameText,
-            Fault::Unsorted,
-        ),
-        (
-            &[Byte(ModuleNameText, 5, b'.')],
-            ModuleNameText,
-            Fault::EmptyPart,
-        ),
-        (&[Byte(Kinds, 0, 2)], Kinds, Fault::Unknown),
-        (&[Set(OutTargets, 0, 3)], OutTargets, Fault::OutOfRange),
-        (&[Set(InSources, 0, 3)], InSources, Fault::OutOfRange),
-        (
-            &[Set(InManners, 1, 0x0000_0001)],
-            InSources,
-            Fault::Unmirrored,
-        ),
-        (
-            &[
-                Set(OutManners, 1, 0x0000_0101),
-                Set(InManners, 2, 0x0000_0101),
-            ],
-            LabelOffsets,
-            Fault::Unused,
-        ),
-        (&[Set(FileUnits, 0, 1)], FileUnits, Fault::Unpaired),
-        (&[Set(FileModules, 0, 1)], FileModules, Fault::Unpaired),
-    ];
-
-    for (first, (_, section, fault)) in steps.iter().enumerate() {
-        let changes: Vec<Change> = steps[first..]
+    for (first, (_, section, fault)) in STEPS.iter().enumerate() {
+        let changes: Vec<Change> = STEPS[first..]
             .iter()
             .flat_map(|(changes, _, _)| changes.iter().copied())
             .collect();

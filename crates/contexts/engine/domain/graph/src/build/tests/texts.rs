@@ -6,10 +6,10 @@ use crate::{BuildError, Builder, Certainty, Kind, Loads};
 
 /// Each refusal of a freeze says what happened and what to do, in two sentences.
 ///
-/// Scenario: each of the ten things that make no graph is written as text, with a path, a unit and a module name that differ from one another.
+/// Scenario: each of the sixteen things that make no graph is written as text, with a path, a unit and a dotted name that differ from one another.
 ///
 /// Expected behavior:
-/// - each text is exactly the one below: what was given, with each path, unit and module name in its own place, and then what to give in its stead.
+/// - each text is exactly the one below: what was given, with each path, unit and dotted name in its own place, and then what to give in its stead.
 #[test]
 fn each_refusal_of_a_freeze_says_what_happened_and_what_to_do() {
     let text = |text: &str| text.to_owned();
@@ -28,13 +28,26 @@ fn each_refusal_of_a_freeze_says_what_happened_and_what_to_do() {
             other: text("lib"),
         },
         BuildError::Module { path: path.clone() },
-        BuildError::EmptyPart {
-            path: path.clone(),
-            module,
-        },
-        BuildError::Modules { path },
-        BuildError::Ambiguous {
+        BuildError::EmptyPart { module },
+        BuildError::Modules { path: path.clone() },
+        BuildError::Gives {
             module: text("a.b"),
+            path: path.clone(),
+        },
+        BuildError::TwiceGiven {
+            module: text("a.b"),
+        },
+        BuildError::Unparented {
+            module: text("a.b"),
+        },
+        BuildError::External { path: path.clone() },
+        BuildError::ImportRoot {
+            package: text("a.b"),
+        },
+        BuildError::Missing { path: path.clone() },
+        BuildError::MissingName {
+            path,
+            name: text("a..b"),
         },
         BuildError::TooLarge,
     ];
@@ -50,10 +63,16 @@ fn each_refusal_of_a_freeze_says_what_happened_and_what_to_do() {
             "The unit `core` holds `a/b.py`, which is no file of the graph. Give the file, or leave it out of the unit.",
             "The file `a/b.py` is in the units `core` and `lib`. Keep each file in one unit at most.",
             "A module name is given to `a/b.py`, which is no file of the graph. Give the file, or leave its module name out.",
-            "The file `a/b.py` is given the module name `a..b`, which is empty or has an empty part. Give it a name of one or more parts joined by dots, none of them empty.",
+            "The dotted name `a..b` is empty or has an empty part. Give a name of one or more parts joined by dots, none of them empty.",
             "The file `a/b.py` is given two module names. Give each file one module name at most.",
-            "Two files are given the module name `a.b`. Give each module name to one file.",
-            "The graph holds more files, edges, labels or text than a snapshot counts. Freeze a part of the codebase.",
+            "The dotted name `a.b` is said to give `a/b.py`, which is no file of the graph. Give the file, or leave out what the name gives.",
+            "The dotted name `a.b` is said to give two things. Say once what each dotted name gives: one file, or a package with no file.",
+            "The dotted name `a.b` gives something, and the name less its last part gives nothing. Say what each prefix of a name gives: a file, or a package with no file.",
+            "An edge into an external package goes from `a/b.py`, which is no file of the graph. Give the file, or leave the edge out.",
+            "The external package `a.b` is no import root: it is empty, holds a dot, or is a dotted name that gives something. Name an external package by the first part of a name, where that part gives nothing.",
+            "A missing import is given for `a/b.py`, which is no file of the graph. Give the file, or leave the missing import out.",
+            "The missing import `a..b` of `a/b.py` is no missing import: it has an empty part; or it is written from the top and is empty, gives something, or has a first part that gives nothing. Give the dotted name that was looked up, whose first part gives something, or the name as it is written, with its dots.",
+            "The graph holds more files, edges, labels, external packages or text than a snapshot counts. Freeze a part of the codebase.",
         ]
     );
 }

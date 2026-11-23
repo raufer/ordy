@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use fastrand::Rng;
 use model::{Followed, Point};
-use ordy_graph::{Certainty, Graph, Head, Kind, Loads};
+use ordy_graph::{Certainty, Given, Graph, Head, Kind, Loads};
 
 use crate::drawn::{Content, LABELS, content};
 
@@ -186,7 +186,7 @@ fn drawn(content: &Content) -> Vec<Said> {
 /// - the test files read back are the model's test files, and the source files its source files;
 /// - the edges that go from each file are, with their manner, the edges drawn, each once and certain where any giving of it was certain; and the edges that go to each file are the same edges;
 /// - the units read back have the model's names, and each the model's files;
-/// - each file has the kind, the unit and the module name that was drawn for it, and each module name drawn resolves to itself, with no part dropped, and to its file.
+/// - each file has the kind, the unit and the module name that was drawn for it, and each further dotted name drawn to give something resolves to itself, with no part dropped, and gives what was drawn for it.
 #[test]
 fn the_frozen_graph_answers_as_the_reference_model_does_on_drawn_graphs() {
     for seed in 0..SEEDS {
@@ -254,12 +254,14 @@ fn the_frozen_graph_answers_as_the_reference_model_does_on_drawn_graphs() {
             );
         }
         assert_eq!(answered(&graph).unwrap(), drawn(&content), "seed {seed}");
-        for (path, module) in &content.modules {
-            let resolved = graph.resolve(module).unwrap();
-            let files: Vec<_> = resolved.files().collect();
-            assert_eq!(resolved.module(), module, "seed {seed}");
-            assert_eq!(resolved.dropped(), 0, "seed {seed}: {module}");
-            assert_eq!(files, [graph.file(path).unwrap()], "seed {seed}: {module}");
+        for (name, path) in &content.given {
+            let resolved = graph.resolve(name).unwrap();
+            let expected = path.as_ref().map_or(Given::Package, |path| {
+                Given::File(graph.file(path).unwrap())
+            });
+            assert_eq!(resolved.module(), name, "seed {seed}");
+            assert_eq!(resolved.dropped(), 0, "seed {seed}: {name}");
+            assert_eq!(resolved.given(), expected, "seed {seed}: {name}");
         }
     }
 }

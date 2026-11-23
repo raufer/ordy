@@ -18,10 +18,11 @@
 //! form (2.1 of the rules page), `listing.rs` that an implementation lists every breach,
 //! its certainty, its proof and each state as the model does (3.2, 5.2,
 //! 5.3, 5.6 and section 7 of the rules page), `points.rs` that a later
-//! point never follows fewer edges (2.10 of the graph page, 3.8 of the
-//! selector page, 4.8 of the rules page); and the folder `judged/` holds
+//! point never follows fewer edges (2.10 of the graph page, 3.8 and 3.16 of
+//! the selector page, 4.8 of the rules page); and the folder `judged/` holds
 //! the two laws of what a rule judges: `names.rs`, that what a file names it
-//! reaches (3.15 of the selector page, 1.15 of the rules page), and
+//! reaches (2.14 of the graph page, 3.15 of the selector page, 1.15 of the
+//! rules page), and
 //! `universe.rs`, that a rule that says nothing of tests never judges a test
 //! file (1.12 and 6.5 of the rules page).
 

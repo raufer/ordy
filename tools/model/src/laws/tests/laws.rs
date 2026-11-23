@@ -287,6 +287,40 @@ fn what_a_file_names_it_reaches_on_the_model_and_each_check_fails_where_it_alone
     assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
 }
 
+/// The law that what a file names it reaches compares up to one point: each of its three checks fails on the implementation that is right up to `mentioned` and wrong before it.
+///
+/// Scenario: `what_a_file_names_it_reaches` runs over the seeds 0 to 1999, on `strategy::graph` with test files and edges of each certainty, hop word and mechanism, on each implementation of `names.rs` whose names ignore their point: one whose imports name up to `mentioned` whatever point they are given, one whose importers do, and one whose forbids with `direct = true` judge what their members name up to `mentioned` whatever their rule's point, their sets read as the model reads them. A law that compared what a set names up to a point with what it reaches up to `mentioned`, or that drew its forbid up to `mentioned` alone, would hold on each.
+///
+/// Expected behavior:
+/// - the imports' implementation is broken at selector 3.15, imports, and exits `1`;
+/// - the importers' implementation is broken at selector 3.15, importers, and exits `1`;
+/// - the forbid's implementation is broken at rules 1.15, and exits `1`.
+#[test]
+fn what_a_file_names_it_reaches_up_to_one_point_and_each_check_fails_on_names_that_ignore_their_point()
+ {
+    let wrong = [
+        Hop::ImportsAtEveryPoint,
+        Hop::ImportersAtEveryPoint,
+        Hop::DirectAtEveryPoint,
+    ]
+    .map(|hop| {
+        check(SEEDS, |random| {
+            what_a_file_names_it_reaches(&WrongHop(hop), random)
+        })
+    });
+
+    assert_eq!(
+        wrong.each_ref().map(broken_statement),
+        [
+            Some("selector 3.15, imports"),
+            Some("selector 3.15, importers"),
+            Some("rules 1.15"),
+        ],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
+}
+
 /// The law that a rule that says nothing of tests never judges one, 1.12 and 6.5 of the rules page, holds on the model, and each of its two checks fails on the implementation wrong for it alone.
 ///
 /// Scenario: `a_rule_that_says_nothing_never_judges_a_test` runs over the seeds 0 to 1999, its strategy `strategy::rule` made to say nothing of tests, on `strategy::graph` with test files and on the same graph with the edges of its test files changed by `strategy::rewired`; on the model, and on each implementation of `wrong/universe.rs`: one that judges every rule with the tests too, one whose graph joins two files wherever a test file stands between them, and one that makes a rule's unit graph from every file of the graph.

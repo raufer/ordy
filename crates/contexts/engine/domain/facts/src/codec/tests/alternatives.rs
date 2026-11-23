@@ -82,6 +82,7 @@ const fn parse(parse: &ParseStatus) -> u8 {
         ParseStatus::Valid => 0,
         ParseStatus::NotUtf8 { .. } => 1,
         ParseStatus::Invalid(_) => 2,
+        ParseStatus::Encoded { .. } => 3,
     }
 }
 
@@ -183,6 +184,9 @@ fn what_a_file_says() -> Vec<(u8, u8)> {
         ParseStatus::Valid,
         ParseStatus::NotUtf8 { offset: 0 },
         ParseStatus::Invalid(Vec::new()),
+        ParseStatus::Encoded {
+            encoding: String::new(),
+        },
     ];
     let cap = Cap::Depth {
         bound: 0,
@@ -220,20 +224,20 @@ fn what_a_file_says() -> Vec<(u8, u8)> {
 /// Scenario: every alternative of each of the eleven sums is encoded alone, and its first byte is read beside the index that this file's matches give it.
 ///
 /// Expected behavior:
-/// - the version that the indices belong to is 1.0;
-/// - `Clause` writes 0 to 3, each of the first three with and without a `finally`, `Guard` 0 to 6, `Body` 0 to 2, `Within` 0 and 1, `Imported` 0 to 2, `Origin` 0 and 1, `ParseStatus` 0 to 2, `Cap` 0, `Defined` 0 to 2, `Change` 0 to 3 and `Extent` 0 and 1, each its match's index.
+/// - the version that the indices belong to is 2.0;
+/// - `Clause` writes 0 to 3, each of the first three with and without a `finally`, `Guard` 0 to 6, `Body` 0 to 2, `Within` 0 and 1, `Imported` 0 to 2, `Origin` 0 and 1, `ParseStatus` 0 to 3, `Cap` 0, `Defined` 0 to 2, `Change` 0 to 3 and `Extent` 0 and 1, each its match's index.
 #[test]
 fn every_alternative_of_every_sum_is_written_as_the_index_that_minor_0_gives_it() {
     let mut seen = where_a_statement_stands();
     seen.extend(what_a_file_says());
 
-    assert_eq!(VERSION, Version { major: 1, minor: 0 });
+    assert_eq!(VERSION, Version { major: 2, minor: 0 });
     let indices: Vec<u8> = seen.iter().map(|(_, index)| *index).collect();
     assert_eq!(
         indices,
         [
-            0, 0, 1, 1, 2, 2, 3, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 0, 1, 0, 1, 2, 0, 1, 0, 1, 2, 0, 0,
-            0, 0, 0, 1, 1, 1, 0, 2, 2, 0, 0, 2, 3, 1
+            0, 0, 1, 1, 2, 2, 3, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 0, 1, 0, 1, 2, 0, 1, 0, 1, 2, 3, 0,
+            0, 0, 0, 0, 1, 1, 1, 0, 2, 2, 0, 0, 2, 3, 1
         ]
     );
     for (wrote, index) in &seen {

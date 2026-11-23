@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Reads a text under the one grammar of the extractor, and gives its
+//! statements and its parse status in the facts' words.
+
+use facts::{ParseStatus, Unparsed};
+use ruff_python_ast::{Mod, PythonVersion, Stmt};
+use ruff_python_parser::{Mode, ParseOptions, Parsed};
+
+use crate::text::Lines;
+
+/// The grammar that every file is read under: Python 3.15's, the latest
+/// that the parser reads, which admits `lazy import`. It is part of what
+/// the extractor's version names, and no setting of a run.
+const GRAMMAR: PythonVersion = PythonVersion::PY315;
+
+/// What the parser says of a file that it does not read for its size, in
+/// its own words.
+const TOO_LONG: &str = "Lexer only supports files with a size up to 4GB";
+
+/// Holds what the parser read of one text.
+pub(crate) struct Tree(Parsed<Mod>);
+
+impl Tree {
+    /// Returns the statements of the module, in the order written.
+    pub(crate) fn statements(&self) -> &[Stmt] {
+        match self.0.syntax() {
+            Mod::Module(module) => &module.body,
+            Mod::Expression(_) => &[],
+        }
+    }
+
+    /// Returns the parse status: valid, or refused at each place that the
+    /// parser names, in the order of their lines and, on one line, in the
+    /// parser's own order. A place that the grammar of an earlier version
+    /// alone admits is refused like any other, in the parser's words.
+    pub(crate) fn status(&self, lines: &Lines<'_>) -> ParseStatus {
+        let refused = self.0.errors().iter().map(|error| Unparsed {
+            line: lines.refused(error.location.start().to_usize()),
+            message: error.error.to_string(),
+        });
+        let removed = self
+            .0
+            .unsupported_syntax_errors()
+            .iter()
+            .map(|error| Unparsed {
+                line: lines.refused(error.range.start().to_usize()),
+                message: error.to_string(),
+            });
+        let mut places: Vec<Unparsed> = refused.chain(removed).collect();
+        if places.is_empty() {
+            return ParseStatus::Valid;
+        }
+        places.sort_by_key(|place| place.line);
+        ParseStatus::Invalid(places)
+    }
+}
+
+/// Returns whether the parser reads a text of `length` bytes: it counts
+/// offsets in 32 bits, and ends the process on a longer text.
+pub(crate) fn fits(length: usize) -> bool {
+    u32::try_from(length).is_ok()
+}
+
+/// Returns the parse status of a text that the parser does not read for its
+/// size: refused on its first line, in the parser's words.
+pub(crate) fn too_long() -> ParseStatus {
+    ParseStatus::Invalid(vec![Unparsed {
+        line: std::num::NonZeroU32::MIN,
+        message: TOO_LONG.to_owned(),
+    }])
+}
+
+/// Returns the parse status of a text whose reading stopped with a panic
+/// that said `said`: refused on its first line, in those words.
+pub(crate) fn stopped(said: String) -> ParseStatus {
+    ParseStatus::Invalid(vec![Unparsed {
+        line: std::num::NonZeroU32::MIN,
+        message: said,
+    }])
+}
+
+/// Returns what the parser reads of `text`, a module's, whatever it meets:
+/// the parser reads a file whole, so every place that the grammar refuses is
+/// in its answer, and not only the first.
+pub(crate) fn parse(text: &str) -> Tree {
+    let options = ParseOptions::from(Mode::Module).with_target_version(GRAMMAR);
+    Tree(ruff_python_parser::parse_unchecked(text, options))
+}

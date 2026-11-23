@@ -27,5 +27,7 @@ pub struct Version {
     pub minor: u32,
 }
 
-/// The version that this crate writes, and the major that it reads: 1.0.
-pub const VERSION: Version = Version { major: 1, minor: 0 };
+/// The version that this crate writes, and the major that it reads: 2.0.
+/// Major 1 wrote, with each definition and each import, the whole list of
+/// what it stands in, and no enclosures.
+pub const VERSION: Version = Version { major: 2, minor: 0 };

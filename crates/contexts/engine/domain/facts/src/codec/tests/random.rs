@@ -7,8 +7,8 @@
 use std::num::NonZeroU32;
 
 use crate::{
-    Body, Cap, Change, Clause, ContentId, Defined, Definition, Extent, Extractor, Facts, Guard,
-    Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
+    Body, Cap, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts,
+    Guard, Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
 };
 
 /// Texts that reach each length of a varint's first byte and each width of UTF-8.
@@ -125,6 +125,27 @@ impl Random {
         }
     }
 
+    /// Returns up to three enclosures, each at the top or inside one before
+    /// it.
+    fn enclosures(&mut self) -> Vec<Enclosure> {
+        let count = self.below(4);
+        (0..count)
+            .map(|at| Enclosure {
+                within: self.within(),
+                inside: self.stands(at),
+            })
+            .collect()
+    }
+
+    /// Returns the top, or one of the first `held` enclosures, each half
+    /// the time where there is one.
+    fn stands(&mut self, held: usize) -> Option<u32> {
+        if held == 0 || self.below(2) == 0 {
+            return None;
+        }
+        u32::try_from(self.below(held)).ok()
+    }
+
     /// Returns a module that `from` names, from the top or by any level.
     fn origin(&mut self) -> Origin {
         if self.below(2) == 0 {
@@ -158,7 +179,7 @@ impl Random {
         Import {
             imported,
             place: self.place(),
-            within: self.some(Self::within),
+            within: None,
             lazy: self.below(2) == 0,
             used_while_loading: (self.below(2) == 0).then(|| self.place()),
         }
@@ -170,7 +191,7 @@ impl Random {
             defined: self.pick(&[Defined::Class, Defined::Function, Defined::Assignment]),
             name: self.text(),
             place: self.place(),
-            within: self.some(Self::within),
+            within: None,
         }
     }
 
@@ -190,12 +211,15 @@ impl Random {
         }
     }
 
-    /// Returns a parse status of any of the three kinds.
+    /// Returns a parse status of any of the four kinds.
     fn parse(&mut self) -> ParseStatus {
-        match self.below(3) {
+        match self.below(4) {
             0 => ParseStatus::Valid,
             1 => ParseStatus::NotUtf8 {
                 offset: self.pick(&OFFSETS),
+            },
+            2 => ParseStatus::Encoded {
+                encoding: self.text(),
             },
             _ => ParseStatus::Invalid(self.some(|random| Unparsed {
                 line: random.counted(),
@@ -205,10 +229,12 @@ impl Random {
     }
 
     /// Returns facts of any shape, of the bytes of a text drawn from
-    /// [`TEXTS`], whether or not they hold together.
+    /// [`TEXTS`], whose every definition and import stands at the top or in
+    /// an enclosure that the facts hold, whether or not a file whose text
+    /// was not read says something.
     fn shaped(&mut self) -> Facts {
         let bytes = self.text();
-        Facts {
+        let mut facts = Facts {
             header: Header {
                 extractor: Extractor::new(self.number()),
                 content: ContentId::of(bytes.as_bytes()),
@@ -218,40 +244,66 @@ impl Random {
                     line: random.counted(),
                 }),
             },
+            enclosures: self.enclosures(),
             definitions: self.some(Self::definition),
             imports: self.some(Self::import),
             lazy_modules: self.some(Self::names),
             all: self.some(Self::names),
+        };
+        let held = facts.enclosures.len();
+        for definition in &mut facts.definitions {
+            definition.within = self.stands(held);
         }
+        for import in &mut facts.imports {
+            import.within = self.stands(held);
+        }
+        facts
     }
 
-    /// Returns facts of any shape that holds together: those of a file that
-    /// is not UTF-8 hold nothing but their header.
+    /// Returns facts of any shape that holds together: those of a file
+    /// whose text was not read hold nothing but their header.
     pub(super) fn holding_together(&mut self) -> Facts {
         let mut facts = self.shaped();
-        if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) {
+        if not_read(&facts) {
             silence(&mut facts);
         }
         facts
     }
 
     /// Returns facts of any shape, those that do not hold together among
-    /// them: of the facts of a file that is not UTF-8, half hold nothing
-    /// but their header, and half whatever was drawn, which the writer
-    /// refuses where it is a definition, an import, a name list or a cap.
+    /// them: of the facts of a file whose text was not read, half hold
+    /// nothing but their header, and half whatever was drawn; and one in
+    /// eight of the others has its first import, where it has one, name an
+    /// enclosure past those that the facts hold. The writer refuses both.
     pub(super) fn facts(&mut self) -> Facts {
         let mut facts = self.shaped();
-        if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) && self.below(2) == 0 {
-            silence(&mut facts);
+        if not_read(&facts) {
+            if self.below(2) == 0 {
+                silence(&mut facts);
+            }
+        } else if self.below(8) == 0 {
+            let past = u32::try_from(facts.enclosures.len()).ok();
+            if let Some(import) = facts.imports.first_mut() {
+                import.within = past;
+            }
         }
         facts
     }
+}
+
+/// Returns whether `facts` are of a file whose text was not read.
+fn not_read(facts: &Facts) -> bool {
+    matches!(
+        facts.header.parse,
+        ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. }
+    )
 }
 
 /// Leaves `facts` nothing but their header's extractor, content id and
 /// parse status.
 fn silence(facts: &mut Facts) {
     facts.header.caps.clear();
+    facts.enclosures.clear();
     facts.definitions.clear();
     facts.imports.clear();
     facts.lazy_modules.clear();

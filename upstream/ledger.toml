@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The ledger of the upstream tests: one row for each test function of the
-# copies beside it, which says what importa has done about that test.
+# copies beside it, which says what ordy has done about that test.
 # `AGENTS.md` beside it gives the rules, and `UPSTREAM-001` of `cargo xtask
 # verify` holds them.
 #
@@ -13,9 +13,9 @@
 #     { state = "covered", path = "<a file of this repository>", test = "<a test in that file>" }
 #     { state = "does not apply", reason = "<why, in a full sentence>" }
 #
-# A row leaves "not yet covered" in the change that adds the test of importa
+# A row leaves "not yet covered" in the change that adds the test of ordy
 # that covers the upstream test, or that says why the upstream test does not
-# apply to importa. A row never goes back to "not yet covered", and it is
+# apply to ordy. A row never goes back to "not yet covered", and it is
 # removed only once its copy no longer holds its test. A change that moves a
 # pin to another commit adds a row for each test that the commit brings.
 

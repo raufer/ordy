@@ -4,7 +4,7 @@
 use super::{Block, Case, Layer, Sketch, Sketched, Unread, json, raw_html, read, sketches};
 
 /// A case of a heading, a paragraph, a block of another language and the two layers' blocks.
-const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nimporta check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \nwaits_for = [\"graph.md 2.6\"]\n~~~\n";
+const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nordy check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \nwaits_for = [\"graph.md 2.6\"]\n~~~\n";
 
 /// A case's two layers are the blocks of their info strings, each with the line where its text starts.
 ///

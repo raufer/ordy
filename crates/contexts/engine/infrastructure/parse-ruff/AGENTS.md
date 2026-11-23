@@ -25,11 +25,11 @@ Translates at: `src/syntax/parse.rs`, where the parser's errors become a parse s
 ## Commands
 
 ```sh
-cargo nextest run -p importa-parse-ruff  # the extractor: its unit tests and its integration binary
-cargo test --doc -p importa-parse-ruff  # the example in the documentation
-GOLDENS=overwrite cargo nextest run -p importa-parse-ruff -E 'test(the_facts_of_each_real_looking_source_are_its_golden)'  # writes the goldens again, after the change was read
-cargo bench -p importa-parse-ruff --bench parse -- benches/sample  # the benchmark of a tree
-cargo bench -p importa-parse-ruff --bench parse -- --named benches/sample/grammar.py  # one run for the files named
+cargo nextest run -p ordy-parse-ruff  # the extractor: its unit tests and its integration binary
+cargo test --doc -p ordy-parse-ruff  # the example in the documentation
+GOLDENS=overwrite cargo nextest run -p ordy-parse-ruff -E 'test(the_facts_of_each_real_looking_source_are_its_golden)'  # writes the goldens again, after the change was read
+cargo bench -p ordy-parse-ruff --bench parse -- benches/sample  # the benchmark of a tree
+cargo bench -p ordy-parse-ruff --bench parse -- --named benches/sample/grammar.py  # one run for the files named
 ```
 
 ## Pointers

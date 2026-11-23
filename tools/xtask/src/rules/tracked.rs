@@ -172,7 +172,7 @@ mod tests {
     /// two ways out.
     ///
     /// Scenario: the finding is asked for the tracked path
-    /// `python/src/importa/__pycache__/planted.py`.
+    /// `python/src/ordy/__pycache__/planted.py`.
     ///
     /// Expected behavior:
     /// - the finding is exactly the line below: `TREE-001` at line 1 of the
@@ -180,11 +180,11 @@ mod tests {
     ///   remove it from the index or to narrow the rule.
     #[test]
     fn a_tracked_file_that_git_ignores_is_found_at_its_first_line_with_the_two_ways_out() {
-        let found = ignored("python/src/importa/__pycache__/planted.py").to_string();
+        let found = ignored("python/src/ordy/__pycache__/planted.py").to_string();
 
         assert_eq!(
             found,
-            "[TREE-001] python/src/importa/__pycache__/planted.py:1: The file is tracked, and a rule of a `.gitignore` names it, so a tool that follows git's ignore rules does not read it. — fix: Remove the file from the index with `git rm --cached`, or narrow the rule so that it does not name the file; `git check-ignore -v --no-index` shows the rule."
+            "[TREE-001] python/src/ordy/__pycache__/planted.py:1: The file is tracked, and a rule of a `.gitignore` names it, so a tool that follows git's ignore rules does not read it. — fix: Remove the file from the index with `git rm --cached`, or narrow the rule so that it does not name the file; `git check-ignore -v --no-index` shows the rule."
         );
     }
 

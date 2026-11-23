@@ -12,7 +12,7 @@
 use std::num::NonZeroU32;
 
 use facts::{Cap, Facts, Guard, Imported, ParseStatus};
-use importa_parse_ruff::{DEPTH, extract};
+use ordy_parse_ruff::{DEPTH, extract};
 
 use crate::given::{guard, import, module, read};
 

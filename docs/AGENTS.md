@@ -37,7 +37,7 @@ Never says: a name, a path or a title that is not in this repository.
 ## Commands
 
 ```sh
-cargo nextest run -p importa-cli -E 'test(the_two_example_lines_of_the_page_are_the_goldens_of_their_cases)'  # the page's examples against the goldens
+cargo nextest run -p ordy-cli -E 'test(the_two_example_lines_of_the_page_are_the_goldens_of_their_cases)'  # the page's examples against the goldens
 cargo nextest run -p replay -E 'binary(it)'  # each case's first layer on the model, and its command lines under bash and zsh
 ```
 

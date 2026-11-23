@@ -5,10 +5,10 @@
 //! output here is what it printed for the planted manifest, cut to the lines
 //! `verify` reads.
 //!
-//! The stand-in workspace is a chain, `importa-program` on `importa-graph` on
-//! `importa-facts`, each named for its folder. `importa-graph` keeps the unit
+//! The stand-in workspace is a chain, `ordy-program` on `ordy-graph` on
+//! `ordy-facts`, each named for its folder. `ordy-graph` keeps the unit
 //! tests of `src/walk/` in `src/walk/tests.rs` and tests its surface in
-//! `tests/reach.rs`; `importa-facts` has a build script, and a test that runs
+//! `tests/reach.rs`; `ordy-facts` has a build script, and a test that runs
 //! for five seconds. Each command line and each report of `cases/selection/`
 //! is what a run of `verify` started and read there, the workspace's folder
 //! written `/r`.
@@ -24,7 +24,7 @@ use xtask::finding::Exit;
 use crate::fake::{Answer, Fake, MANIFEST, exits, run};
 
 /// The tree's tool and three stand-ins in a chain: the libraries
-/// `importa-facts` and `importa-graph`, and the host `importa-program`, a
+/// `ordy-facts` and `ordy-graph`, and the host `ordy-program`, a
 /// binary alone. Each stand-in is as `cargo metadata --no-deps` printed it for
 /// the stand-in workspace, cut to its name, its manifest, each dependency's
 /// name, kind, rename and path, and each target's name and kind.
@@ -33,9 +33,9 @@ fn stand_ins() -> String {
     format!(
         r#"{{"packages":[
         {{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],{pins}}},
-        {{"name":"importa-facts","manifest_path":"/r/crates/contexts/engine/domain/facts/Cargo.toml","dependencies":[],"targets":[{{"name":"importa_facts","kind":["lib"]}},{{"name":"long","kind":["test"]}},{{"name":"totals","kind":["test"]}},{{"name":"build-script-build","kind":["custom-build"]}}]}},
-        {{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[{{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"}}],"targets":[{{"name":"importa_graph","kind":["lib"]}},{{"name":"reach","kind":["test"]}}]}},
-        {{"name":"importa-program","manifest_path":"/r/crates/hosts/program/Cargo.toml","dependencies":[{{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"}}],"targets":[{{"name":"importa-program","kind":["bin"]}}]}}],
+        {{"name":"ordy-facts","manifest_path":"/r/crates/contexts/engine/domain/facts/Cargo.toml","dependencies":[],"targets":[{{"name":"ordy_facts","kind":["lib"]}},{{"name":"long","kind":["test"]}},{{"name":"totals","kind":["test"]}},{{"name":"build-script-build","kind":["custom-build"]}}]}},
+        {{"name":"ordy-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[{{"name":"ordy-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"}}],"targets":[{{"name":"ordy_graph","kind":["lib"]}},{{"name":"reach","kind":["test"]}}]}},
+        {{"name":"ordy-program","manifest_path":"/r/crates/hosts/program/Cargo.toml","dependencies":[{{"name":"ordy-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"}}],"targets":[{{"name":"ordy-program","kind":["bin"]}}]}}],
         "workspace_root":"/r","target_directory":"/r/target","version":1}}"#
     )
 }
@@ -43,9 +43,9 @@ fn stand_ins() -> String {
 const FACTS: &str = "crates/contexts/engine/domain/facts/src/lib.rs";
 const GRAPH: &str = "crates/contexts/engine/domain/graph/src/lib.rs";
 const PROGRAM: &str = "crates/hosts/program/src/main.rs";
-/// A source file of `importa-graph` that only `src/walk/tests.rs` tests.
+/// A source file of `ordy-graph` that only `src/walk/tests.rs` tests.
 const STEPS: &str = "crates/contexts/engine/domain/graph/src/walk/steps.rs";
-/// A source file of `importa-graph` that only `tests/reach.rs` tests.
+/// A source file of `ordy-graph` that only `tests/reach.rs` tests.
 const REACH: &str = "crates/contexts/engine/domain/graph/src/walk/reach.rs";
 
 /// What nextest reported for a fault in [`STEPS`].
@@ -67,16 +67,16 @@ fn every_test_of(name: &str) -> String {
 }
 
 /// The stand-in workspace with `path` changed, where nextest fails with
-/// `report` when it runs every test of `importa-graph`, and passes any
+/// `report` when it runs every test of `ordy-graph`, and passes any
 /// narrower run.
 fn faulty(path: &str, report: &str) -> Fake {
     changed(&[path])
-        .answering(&every_test_of("importa-graph"), exits(100, ""))
+        .answering(&every_test_of("ordy-graph"), exits(100, ""))
         .with_file(REPORT, report)
 }
 
 /// The stand-in workspace in git, with `paths` changed against `main`; cargo
-/// refuses the doc tests of `importa-program` alone, as it refuses a crate
+/// refuses the doc tests of `ordy-program` alone, as it refuses a crate
 /// with no library. Its hubs, which the stage `guides` judges, are those of
 /// `cases/selection/hubs.txt`.
 fn changed(paths: &[&str]) -> Fake {
@@ -87,11 +87,11 @@ fn changed(paths: &[&str]) -> Fake {
     let refused = Answer::Exits(
         101,
         String::new(),
-        "error: no library targets found in package `importa-program`\n".to_owned(),
+        "error: no library targets found in package `ordy-program`\n".to_owned(),
     );
     Fake::clean()
         .answering("cargo metadata", exits(0, &stand_ins()))
-        .answering("cargo test --doc -p importa-program", refused)
+        .answering("cargo test --doc -p ordy-program", refused)
         .holding(include_str!("cases/selection/hubs.txt"))
         .in_git(&tracked, "")
 }
@@ -105,7 +105,7 @@ fn note<'a>(err: &'a [String], stage: &str) -> Option<&'a str> {
 
 /// The graph is read once for a change of some crates, and not for any other.
 ///
-/// Scenario: `verify --fast` runs on the stand-in workspace for three changes: a source file of `importa-facts`, which touches some crates; `README.md`, which touches none; and `Cargo.lock`, which touches every crate.
+/// Scenario: `verify --fast` runs on the stand-in workspace for three changes: a source file of `ordy-facts`, which touches some crates; `README.md`, which touches none; and `Cargo.lock`, which touches every crate.
 ///
 /// Expected behavior:
 /// - each run exits clean;
@@ -135,15 +135,15 @@ fn the_graph_is_read_once_for_a_change_of_some_crates_and_not_for_any_other() {
 
 /// A fault that only the tests a folder's files share find is found.
 ///
-/// Scenario: `src/walk/steps.rs` of `importa-graph` is changed, and the test
+/// Scenario: `src/walk/steps.rs` of `ordy-graph` is changed, and the test
 /// in `src/walk/tests.rs` fails when nextest runs every test of
-/// `importa-graph`.
+/// `ordy-graph`.
 ///
 /// Expected behavior:
 /// - `verify --base main` exits 1;
 /// - its one finding is `[nextest]`, at the line of `src/walk/tests.rs` that
 ///   panicked;
-/// - nextest is started once, on every test of `importa-graph`.
+/// - nextest is started once, on every test of `ordy-graph`.
 #[test]
 fn a_fault_that_only_the_tests_a_folder_shares_find_is_found() {
     let fake = faulty(STEPS, UNIT);
@@ -157,19 +157,19 @@ fn a_fault_that_only_the_tests_a_folder_shares_find_is_found() {
             "[nextest] crates/contexts/engine/domain/graph/src/walk/tests.rs:8: The test `walk::tests::the_degree_counts_the_edges_that_leave` failed: assertion `left == right` failed. — fix: Run `cargo nextest run --workspace walk::tests::the_degree_counts_the_edges_that_leave` to read its output, and correct the test or the code."
         ]
     );
-    assert_eq!(fake.lines("nextest run"), [every_test_of("importa-graph")]);
+    assert_eq!(fake.lines("nextest run"), [every_test_of("ordy-graph")]);
 }
 
 /// A fault that only a crate's integration test finds is found.
 ///
-/// Scenario: `src/walk/reach.rs` of `importa-graph` is changed, and the test
-/// in `tests/reach.rs` fails when nextest runs every test of `importa-graph`.
+/// Scenario: `src/walk/reach.rs` of `ordy-graph` is changed, and the test
+/// in `tests/reach.rs` fails when nextest runs every test of `ordy-graph`.
 ///
 /// Expected behavior:
 /// - `verify --base main` exits 1;
 /// - its one finding is `[nextest]`, at the line of `tests/reach.rs` that
 ///   panicked;
-/// - nextest is started once, on every test of `importa-graph`.
+/// - nextest is started once, on every test of `ordy-graph`.
 #[test]
 fn a_fault_that_only_an_integration_test_finds_is_found() {
     let fake = faulty(REACH, INTEGRATION);
@@ -183,19 +183,19 @@ fn a_fault_that_only_an_integration_test_finds_is_found() {
             "[nextest] crates/contexts/engine/domain/graph/tests/reach.rs:8: The test `an_edge_leads_from_its_start_to_its_end` failed: assertion failed: reach(&[(1, 2)], 1, 2). — fix: Run `cargo nextest run --workspace an_edge_leads_from_its_start_to_its_end` to read its output, and correct the test or the code."
         ]
     );
-    assert_eq!(fake.lines("nextest run"), [every_test_of("importa-graph")]);
+    assert_eq!(fake.lines("nextest run"), [every_test_of("ordy-graph")]);
 }
 
 /// A changed test file, manifest or build script runs every test of its
 /// crate.
 ///
-/// Scenario: a file under `tests/` of `importa-facts`, its manifest and its
+/// Scenario: a file under `tests/` of `ordy-facts`, its manifest and its
 /// build script are each the one changed path.
 ///
 /// Expected behavior:
 /// - each run exits clean;
-/// - nextest is started once, on every test of `importa-facts`, and the doc
-///   tests of `importa-facts` once.
+/// - nextest is started once, on every test of `ordy-facts`, and the doc
+///   tests of `ordy-facts` once.
 #[test]
 fn a_changed_test_file_manifest_or_build_script_runs_every_test_of_its_crate() {
     for file in ["tests/totals.rs", "Cargo.toml", "build.rs"] {
@@ -206,12 +206,12 @@ fn a_changed_test_file_manifest_or_build_script_runs_every_test_of_its_crate() {
         assert_eq!(run.exit, Exit::Clean, "{file}");
         assert_eq!(
             fake.lines("nextest run"),
-            [every_test_of("importa-facts")],
+            [every_test_of("ordy-facts")],
             "{file}"
         );
         assert_eq!(
             fake.lines("cargo test --doc"),
-            ["cargo test --doc -p importa-facts --message-format json"],
+            ["cargo test --doc -p ordy-facts --message-format json"],
             "{file}"
         );
     }
@@ -221,12 +221,12 @@ fn a_changed_test_file_manifest_or_build_script_runs_every_test_of_its_crate() {
 /// crate's tests.
 ///
 /// Scenario: `tools/xtask/nextest.toml` is the one changed path: the timeout
-/// of its profile is cut, and nextest ends a test of `importa-facts` that runs
+/// of its profile is cut, and nextest ends a test of `ordy-facts` that runs
 /// for longer when it runs every test of the workspace.
 ///
 /// Expected behavior:
 /// - `verify --tests --base main` exits 1;
-/// - its one finding is `[nextest]`, at the manifest of `importa-facts`,
+/// - its one finding is `[nextest]`, at the manifest of `ordy-facts`,
 ///   since no file of the stand-in declares the test, and says that nextest
 ///   ended it;
 /// - nextest and the doc tests are each started once, over the whole
@@ -255,13 +255,13 @@ fn a_change_to_the_tool_s_nextest_configuration_runs_every_crate_s_tests() {
 
 /// A change to one crate runs no test of another.
 ///
-/// Scenario: a source file of `importa-graph` is changed; `importa-program`
-/// depends on `importa-graph`, `importa-graph` on `importa-facts`, and `xtask`
+/// Scenario: a source file of `ordy-graph` is changed; `ordy-program`
+/// depends on `ordy-graph`, `ordy-graph` on `ordy-facts`, and `xtask`
 /// on neither.
 ///
 /// Expected behavior:
-/// - nextest and the doc tests are each started once, on `importa-graph`;
-/// - no command line chooses `importa-facts`, `importa-program`, `xtask` or
+/// - nextest and the doc tests are each started once, on `ordy-graph`;
+/// - no command line chooses `ordy-facts`, `ordy-program`, `xtask` or
 ///   the whole workspace.
 #[test]
 fn a_change_to_one_crate_runs_no_test_of_another() {
@@ -270,14 +270,14 @@ fn a_change_to_one_crate_runs_no_test_of_another() {
     let run = run("verify --base main", &fake);
 
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(fake.lines("nextest run"), [every_test_of("importa-graph")]);
+    assert_eq!(fake.lines("nextest run"), [every_test_of("ordy-graph")]);
     assert_eq!(
         fake.lines("cargo test --doc"),
-        ["cargo test --doc -p importa-graph --message-format json"]
+        ["cargo test --doc -p ordy-graph --message-format json"]
     );
     for other in [
-        "-p importa-facts",
-        "-p importa-program",
+        "-p ordy-facts",
+        "-p ordy-program",
         "-p xtask",
         "--workspace",
         "fmt --all",

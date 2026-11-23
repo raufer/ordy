@@ -103,7 +103,7 @@ impl Import {
     /// ```
     /// use std::num::NonZeroU32;
     ///
-    /// use importa_facts::{Import, Imported, Place};
+    /// use ordy_facts::{Import, Imported, Place};
     ///
     /// let import = Import {
     ///     imported: Imported::Module { module: "os.path".to_owned(), alias: None },

@@ -5,7 +5,7 @@
 //! gives the same bytes.
 
 use facts::{ContentId, Extractor, Facts};
-use importa_parse_ruff::{EXTRACTOR, extract};
+use ordy_parse_ruff::{EXTRACTOR, extract};
 
 /// The files that the readings read: one that imports, one that the grammar
 /// refuses, one that is not UTF-8, and one that says nothing.

@@ -133,7 +133,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
 
 /// Every command line of a canonical case hands its words under bash and under zsh.
 ///
-/// Scenario: each line of the second layer of each case that `CASES` names is run under the two shells of `SHELLS`, in an empty folder, with `importa` handing its words to the stand-in program `words`.
+/// Scenario: each line of the second layer of each case that `CASES` names is run under the two shells of `SHELLS`, in an empty folder, with `ordy` handing its words to the stand-in program `words`.
 ///
 /// Expected behavior:
 /// - no line fails, under either shell, and each hands exactly the words its case states;

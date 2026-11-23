@@ -136,8 +136,8 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
 /// # Examples
 ///
 /// ```
-/// let answered = importa_cli::answer(&importa_cli::tree(), &["--human".to_owned()], None, "1.2.3");
-/// assert_eq!(answered.form(), importa_cli::Form::Human);
+/// let answered = ordy_cli::answer(&ordy_cli::tree(), &["--human".to_owned()], None, "1.2.3");
+/// assert_eq!(answered.form(), ordy_cli::Form::Human);
 /// assert_eq!(answered.exit(), 0);
 /// ```
 #[must_use]

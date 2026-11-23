@@ -60,7 +60,7 @@ fn with_no_rule_in_force_nothing_is_asked_and_the_run_is_clean() {
 ///
 /// Scenario: a change edits a file whose one test the model gives 86%
 /// under a rule that gates, with a floor of 70; the base's text of the
-/// file is quiet; the run is under `IMPORTA_SEMANTIC=enforce`.
+/// file is quiet; the run is under `ORDY_SEMANTIC=enforce`.
 ///
 /// Expected behavior:
 /// - the exit is 1;
@@ -72,7 +72,7 @@ fn with_no_rule_in_force_nothing_is_asked_and_the_run_is_clean() {
 #[test]
 fn a_unit_that_fires_is_a_finding_and_exit_1_where_the_run_enforces() {
     let far = Far::changed(RULE, HEAD)
-        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+        .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
         .scanning("The head.", planted(0.86));
 
     let run = ran("semantic", &far);
@@ -106,7 +106,7 @@ fn a_run_that_reports_prints_the_finding_and_exits_0() {
     for mode in [None, Some("report")] {
         let far = Far::changed(RULE, HEAD)
             .later(|fake| match mode {
-                Some(mode) => fake.with_var("IMPORTA_SEMANTIC", mode),
+                Some(mode) => fake.with_var("ORDY_SEMANTIC", mode),
                 None => fake,
             })
             .scanning("The head.", planted(0.86));
@@ -118,7 +118,7 @@ fn a_run_that_reports_prints_the_finding_and_exits_0() {
         assert_eq!(
             notes(&run).last().copied(),
             Some(
-                "`IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does not fail the run."
+                "`ORDY_SEMANTIC` is `report`: what the model found is printed, and does not fail the run."
             ),
             "{mode:?}"
         );
@@ -138,7 +138,7 @@ fn a_finding_of_a_rule_that_does_not_gate_never_fails_a_run() {
     let advisory = RULE.replace("gate: true", "gate: false");
     assert_ne!(advisory, RULE);
     let far = Far::changed(&advisory, HEAD)
-        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+        .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
         .scanning("The head.", planted(0.86));
 
     let run = ran("semantic", &far);
@@ -160,7 +160,7 @@ fn a_finding_of_a_rule_that_does_not_gate_never_fails_a_run() {
 fn a_unit_at_the_floor_is_quiet_and_one_just_past_it_fires() {
     for (sure, findings, exit) in [(0.70, 0, Exit::Clean), (0.7001, 1, Exit::Findings)] {
         let far = Far::changed(RULE, HEAD)
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
             .scanning("The head.", planted(sure));
 
         let run = ran("semantic", &far);
@@ -172,7 +172,7 @@ fn a_unit_at_the_floor_is_quiet_and_one_just_past_it_fires() {
 
 /// A mode that is neither `report` nor `enforce` is refused.
 ///
-/// Scenario: a change's one test would fire, and `IMPORTA_SEMANTIC` is
+/// Scenario: a change's one test would fire, and `ORDY_SEMANTIC` is
 /// `loud`.
 ///
 /// Expected behavior:
@@ -183,7 +183,7 @@ fn a_unit_at_the_floor_is_quiet_and_one_just_past_it_fires() {
 #[test]
 fn a_mode_that_is_neither_report_nor_enforce_is_refused() {
     let far = Far::changed(RULE, HEAD)
-        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "loud"))
+        .later(|fake| fake.with_var("ORDY_SEMANTIC", "loud"))
         .scanning("The head.", planted(0.86));
 
     let run = ran("semantic", &far);
@@ -192,7 +192,7 @@ fn a_mode_that_is_neither_report_nor_enforce_is_refused() {
     assert_eq!(
         tool_lines(&run.err),
         [
-            "tool `xtask` failed: `IMPORTA_SEMANTIC` is `loud`, which names no mode. — fix: Set `IMPORTA_SEMANTIC` to `report` or to `enforce`, or unset it."
+            "tool `xtask` failed: `ORDY_SEMANTIC` is `loud`, which names no mode. — fix: Set `ORDY_SEMANTIC` to `report` or to `enforce`, or unset it."
         ]
     );
     assert_eq!(run.out, Vec::<String>::new());
@@ -218,7 +218,7 @@ fn each_silence_of_the_far_side_is_exit_3_while_nothing_has_fired() {
     silent.extend(SILENT.iter().map(|said| failing(said)));
     for answer in silent {
         let far = Far::changed(RULE, HEAD)
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
             .scanning("The head.", answer);
 
         let run = ran("semantic", &far);
@@ -284,7 +284,7 @@ fn a_refused_key_and_a_rejected_request_are_a_failed_tool() {
 fn silence_at_the_base_after_a_unit_fired_is_a_failed_tool() {
     for mode in ["report", "enforce"] {
         let far = Far::changed(RULE, HEAD)
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode))
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", mode))
             .scanning("The head.", planted(0.86))
             .scanning("The base.", failing(SILENT[1]));
 

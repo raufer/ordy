@@ -12,9 +12,9 @@
 === no-cargo
 {"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop, and judged nothing: tool `cargo` failed: The program `cargo` was not found on `PATH`. — fix: Install the Rust toolchain with `rustup`, and put `cargo` on `PATH`.","hookEventName":"Stop"}}
 === lock-held
-{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. Another run of `verify` held the lock `/h/.cache/importa/stop.lock` for 45 s. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
+{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. Another run of `verify` held the lock `/h/.cache/ordy/stop.lock` for 45 s. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
 === lock-failed
-{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. The lock `/h/.cache/importa/stop.lock` could not be taken: Permission denied. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
+{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. The lock `/h/.cache/ordy/stop.lock` could not be taken: Permission denied. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
 === tool-failed
 {"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop, and judged nothing: tool `uvx` failed: The program `uvx` was not found on `PATH`. — fix: Install `uv` 0.13.6, which brings `uvx`, and put it on `PATH`.","hookEventName":"Stop"}}
 === git-failed

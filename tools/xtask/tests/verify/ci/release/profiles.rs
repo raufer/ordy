@@ -44,8 +44,8 @@ fn written<'t>(text: &'t str, keys: &[&str]) -> Option<&'t str> {
 ///   codegen unit, and states no `panic`, so that a panic in the extension
 ///   module is unwound;
 /// - the profile `dist` inherits `release` and aborts on a panic;
-/// - the program's project is the distribution `importa-cli`, built under
-///   `dist`, and the Python package's is `importa-api`, which names no
+/// - the program's project is the distribution `ordy`, built under
+///   `dist`, and the Python package's is `ordy-api`, which names no
 ///   profile, so that the workflow and an installer build it under
 ///   `release`;
 /// - neither project lets maturin write its bill of materials.
@@ -73,9 +73,9 @@ fn what_a_release_ships_is_built_under_its_two_profiles_and_carries_no_bill_of_m
             written(PACKAGE, &["tool", "maturin", "profile"])
         ),
         (
-            Some("\"importa-cli\""),
+            Some("\"ordy\""),
             Some("\"dist\""),
-            Some("\"importa-api\""),
+            Some("\"ordy-api\""),
             None
         )
     );

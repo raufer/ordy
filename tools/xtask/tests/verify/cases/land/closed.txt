@@ -11,11 +11,12 @@
 # answer for the head's checks is the one that GitHub gives when it is asked
 # for the suites of the app `15368` alone, made by hand from the recorded
 # answer by leaving out the suites of other apps, as the filter does.
-# The pull request's `author`, and the questions for it and for the reviews
-# as `land` asks them, were written in by hand: GitHub gives `raufer` as
-# the pull request's `user.login`, and the reviews were answered empty.
-=== gh api repos/{owner}/{repo}/pulls/92 --jq {state,merged,draft,base:.base.ref,head:.head.sha,author:.user.login,title,body,commits,changed_files}
-{"author":"raufer","base":"smoke-nf-base","body":"A smoke of the hardening of CI. It is closed once its run has ended, and never merges.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)","changed_files":1,"commits":1,"draft":true,"head":"b773880f88b0ea29923e13cb303d6c57577851ec","merged":false,"state":"closed","title":"test(ci): smoke, the control: a document alone (green, with no warning)"}
+# The answer to the pull request's own question is recorded again, through
+# the real `gh`, by the command line as `land` runs it, which asks the
+# author's login and the id of the author's account. The question for the
+# reviews as `land` asks it was written in by hand, and answered empty.
+=== gh api repos/{owner}/{repo}/pulls/92 --jq {state,merged,draft,base:.base.ref,head:.head.sha,author:.user.login,author_id:.user.id,title,body,commits,changed_files}
+{"author":"raufer","author_id":9954385,"base":"smoke-nf-base","body":"A smoke of the hardening of CI. It is closed once its run has ended, and never merges.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)","changed_files":1,"commits":1,"draft":true,"head":"b773880f88b0ea29923e13cb303d6c57577851ec","merged":false,"state":"closed","title":"test(ci): smoke, the control: a document alone (green, with no warning)"}
 === gh api graphql -f query=query($owner:String!,$repo:String!,$head:String!,$check:String!,$app:Int!){repository(owner:$owner,name:$repo){ref(qualifiedName:"refs/heads/main"){target{oid} compare(headRef:$head){behindBy}} object(expression:$head){... on Commit{checkSuites(first:100,filterBy:{appId:$app}){nodes{app{databaseId} checkRuns(first:100,filterBy:{checkName:$check}){nodes{databaseId status conclusion}}}}}}}} -F owner={owner} -F repo={repo} -f head=b773880f88b0ea29923e13cb303d6c57577851ec -f check=ci-ok -F app=15368
 {"data":{"repository":{"ref":{"target":{"oid":"6901dffa6ae30bc8d8e9a8ae5a7b0ecf41d4fd55"},"compare":{"behindBy":5}},"object":{"checkSuites":{"nodes":[{"app":{"databaseId":15368},"checkRuns":{"nodes":[{"databaseId":136934428265,"status":"COMPLETED","conclusion":"SUCCESS"}]}}]}}}}}
 

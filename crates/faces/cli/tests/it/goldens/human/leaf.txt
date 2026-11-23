@@ -1,13 +1,13 @@
 format_version: 1
 ok: true
-command: importa describe
+command: ordy describe
 args:
   name: describe
 result:
   leaf:
     path: describe
     description: Describe the command tree, or one leaf of it.
-    template: importa describe [<name>]
+    template: ordy describe [<name>]
     parameters:
       type: object
       properties:
@@ -147,8 +147,8 @@ result:
           type: string
           pattern: ^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$
     examples:
-      - importa describe
-      - importa describe describe
+      - ordy describe
+      - ordy describe describe
     effect: read
     errors:
       -
@@ -168,5 +168,5 @@ result:
         fix: Set the setting to one of the values that `expected` gives, or unset it.
 next_actions:
   -
-    command: importa describe
+    command: ordy describe
     description: List every leaf of the tree, and the options that every command takes.

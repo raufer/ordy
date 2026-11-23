@@ -1,6 +1,6 @@
 # Governance
 
-importa has one maintainer today. This file says who decides what, so that you know how a change is reviewed here before you send one.
+ordy has one maintainer today. This file says who decides what, so that you know how a change is reviewed here before you send one.
 
 ## What the maintainer approves
 

@@ -28,7 +28,7 @@ pub(crate) fn stand_in(paths: &[&str]) -> Tree {
                 let leaf = Leaf {
                     path: (*path).to_owned(),
                     description: "A stand-in leaf.".to_owned(),
-                    template: format!("importa {path}"),
+                    template: format!("ordy {path}"),
                     parameters: Map::new(),
                     result: Map::new(),
                     examples: Vec::new(),

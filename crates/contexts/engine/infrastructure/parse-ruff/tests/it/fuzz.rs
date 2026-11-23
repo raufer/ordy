@@ -6,7 +6,7 @@
 //! reaching the parser, or its walk, are red.
 
 use facts::{Facts, ParseStatus};
-use importa_parse_ruff::extract;
+use ordy_parse_ruff::extract;
 
 /// The sources that the mutations start from: the public sample of the
 /// benchmark, and the three sources of the goldens.

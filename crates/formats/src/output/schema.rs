@@ -128,7 +128,7 @@ pub fn output_schema() -> Value {
         "$schema": DIALECT,
         "$id": format!("output.v{FORMAT_VERSION}"),
         "title": "Output",
-        "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
+        "description": "What every command of `ordy` prints: one JSON value, written as one line. Version 1.",
         "oneOf": [{ "$ref": "#/$defs/Result" }, { "$ref": "#/$defs/Refusal" }],
         "$defs": {
             "Result": {

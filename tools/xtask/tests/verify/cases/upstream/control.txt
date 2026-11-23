@@ -123,7 +123,7 @@ commit = "0123456789abcdef0123456789abcdef01234567"
 
 [grimp."tests/test_graph.py"]
 test_finds_the_shortest_chain = { state = "covered", path = "tools/xtask/src/finding.rs", test = "tests::a_finding_exits_one" }
-test_finds_descendants = { state = "does not apply", reason = "It measures the depth of a walk that importa does not make." }
+test_finds_descendants = { state = "does not apply", reason = "It measures the depth of a walk that ordy does not make." }
 "TestLayers::test_layers_are_kept" = { state = "does not apply", reason = "It measures upstream's speed." }
 "TestLayers::test_layers_are_broken" = { state = "not yet covered" }
 "_Base::test_reads_a_file" = { state = "not yet covered" }

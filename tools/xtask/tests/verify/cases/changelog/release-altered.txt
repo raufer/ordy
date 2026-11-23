@@ -40,7 +40,7 @@ exit 0
 100644 107e85b94dca3f2287a7e1494d623eceb7823e03 0	crates/faces/cli/tests/it/goldens.rs\0100644 cfdbd3be7d8aea88b75c74ae8afe77835fa4db36 0	crates/faces/cli/tests/it/goldens/json/bare.json\0100644 9a5940a6534dac764046817d1667dac8cdd1b74d 0	crates/faces/cli/tests/it/goldens/json/escape.json\0100644 790b76e53e2a2fb437bc1583ac332e7441913e43 0	crates/faces/cli/tests/it/goldens/json/help.json\0100644 4105ec2a253682e630738fe5d87ae935b2e3b470 0	crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0100644 790b76e53e2a2fb437bc1583ac332e7441913e43 0	crates/faces/cli/tests/it/goldens/json/leaf.json\0100644 c4b88687e1bcfdc3b85d740f4636dae7c743aa2b 0	crates/faces/cli/tests/it/goldens/json/long-name.json\0100644 cfdbd3be7d8aea88b75c74ae8afe77835fa4db36 0	crates/faces/cli/tests/it/goldens/json/tree.json\0100644 25745ffd76009d60d456fffa9a90858f55156fe1 0	crates/faces/cli/tests/it/goldens/json/unknown-command.json\0100644 384381544c322643dfdc56ebefab4c511e357d42 0	crates/faces/cli/tests/it/goldens/json/unknown-name.json\0100644 d6c662d4c7ae05a72d1c8f55fc78f9a70f5bbf75 0	crates/faces/cli/tests/it/goldens/json/unknown-option.json\0100644 ba573fa9945e92aba754ac5376a3f3b33de006cb 0	crates/faces/cli/tests/it/goldens/json/version.json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0100644 fa1813b42f4679e32931b0b986814cc435eb6ec2 0	crates/formats/schemas/output.v1.json\0
 === /r/tools/xtask/surfaces.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The surfaces of importa, as data: one row for each surface that the table of
+# The surfaces of ordy, as data: one row for each surface that the table of
 # `docs/versioning.md` lists, under the same name, the same tier and the same
 # files. A file of `changes/` names the surfaces that its change touches by
 # these names.
@@ -51,12 +51,12 @@ exit 0
 # that alters or removes one of these files, or alters a row's `files`, brings
 # a file under `changes/` that names the surface (`CHANGE-002`). Every file
 # with the same ending, directly in the folder of a stable surface's file, is
-# one that some row names (`[surfaces]`), and every command that `importa
+# one that some row names (`[surfaces]`), and every command that `ordy
 # describe` lists has a row. The goldens of the rendering for a person state
 # no surface, since the rendering is not covered.
 
 [[surface]]
-name = "importa describe"
+name = "ordy describe"
 tier = "stable"
 files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
 
@@ -86,15 +86,15 @@ day = "2026-11-21"
 name = "describe-command"
 kind = "added"
 breaks = false
-surfaces = ["importa describe"]
-text = "`importa describe` printed the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+surfaces = ["ordy describe"]
+text = "`ordy describe` printed the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
 [[change]]
 name = "description-shape"
 kind = "added"
 breaks = false
 surfaces = ["description.v1"]
-text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
+text = "What `ordy describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
 
 [[change]]
 name = "output-line"
@@ -114,29 +114,29 @@ text = "The registry is published as data: the seven exit classes, the six codes
 name = "version-option"
 kind = "added"
 breaks = false
-surfaces = ["importa describe"]
+surfaces = ["ordy describe"]
 text = "Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command."
 
 === /r/CHANGELOG.md
 # Changelog
 
-Each release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.
+Each release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.
 
 ## 0.1.0 - 2026-11-21
 
 ### Added
 
-- `importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`importa describe`]
-- What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`. [`description.v1`]
+- `ordy describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`ordy describe`]
+- What `ordy describe` returns is one object whose one key names what it describes: `tree` or `leaf`. [`description.v1`]
 - Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow. [`output.v1`]
 - The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details. [`registry.v1`]
-- Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command. [`importa describe`]
+- Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command. [`ordy describe`]
 
-=== /r/crates/hosts/importa/Cargo.toml
+=== /r/crates/hosts/ordy/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa"
-description = "The program `importa`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic."
+name = "ordy"
+description = "The program `ordy`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -165,7 +165,7 @@ formats.workspace = true
 [workspace]
 resolver = "3"
 members = [
-    "crates/hosts/importa",
+    "crates/hosts/ordy",
     "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/formats",
@@ -182,13 +182,13 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The crates of the workspace that another one depends on, each by the word of
-# its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
+# its folder: the package is `ordy-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
-cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
-formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
+cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.0.1" }
+formats = { package = "ordy-formats", path = "crates/formats", version = "0.0.1" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a

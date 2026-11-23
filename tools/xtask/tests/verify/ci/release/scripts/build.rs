@@ -49,7 +49,7 @@ mkdir -p release-out
 for target in $(cat "$work/archives"); do
   dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/$target-dist-manifest.json"
 done
-find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
+find target/distrib -maxdepth 1 -type f \( -name 'ordy-*.tar.xz' -o -name 'ordy-*.zip' -o -name 'ordy-*.sha256' \) \
   -exec cp {} release-out/ \;
 ls -l release-out
 "#;
@@ -58,10 +58,10 @@ ls -l release-out
 pub(in crate::ci::release) const BUILD_THE_INSTALLERS_THE_FORMULA_AND_THE_CHECKSUMS_WITH_DIST:
     &str = r#"set -euo pipefail
 mkdir -p target/distrib release-out
-find release-in -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' -o -name '*-dist-manifest.json' \) \
+find release-in -type f \( -name 'ordy-*.tar.xz' -o -name 'ordy-*.zip' -o -name 'ordy-*.sha256' -o -name '*-dist-manifest.json' \) \
   -exec cp {} target/distrib/ \;
 dist build --artifacts=global --no-local-paths --output-format=json > release-out/dist-manifest-global.json
-archives=$(find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' \) | sort)
+archives=$(find target/distrib -maxdepth 1 -type f \( -name 'ordy-*.tar.xz' -o -name 'ordy-*.zip' \) | sort)
 if [ "$(printf '%s\n' "$archives" | grep -c .)" != 6 ]; then
   echo "::error title=release::dist's global build found $(printf '%s\n' "$archives" | grep -c .) archives, where the six targets owe six"
   exit 1
@@ -74,11 +74,11 @@ for archive in $archives; do
     exit 1
   fi
 done
-if [ "$(grep -c 'sha256 "' target/distrib/importa.rb)" != 4 ]; then
+if [ "$(grep -c 'sha256 "' target/distrib/ordy.rb)" != 4 ]; then
   echo "::error title=release::the formula does not give each of its four archives a SHA-256"
   exit 1
 fi
-for file in importa-installer.sh importa-installer.ps1 importa.rb sha256.sum source.tar.gz source.tar.gz.sha256; do
+for file in ordy-installer.sh ordy-installer.ps1 ordy.rb sha256.sum source.tar.gz source.tar.gz.sha256; do
   cp "target/distrib/$file" release-out/
 done
 ls -l release-out
@@ -257,7 +257,7 @@ cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.
 pub(in crate::ci::release) const WRITE_THE_NOTICES_OF_THE_CRATES_THAT_EACH_HOST_LINKS: &str = r"set -euo pipefail
 mkdir -p release-out/program release-out/module
 cargo fetch --locked
-cargo-about generate --config about.toml --manifest-path crates/hosts/importa/Cargo.toml \
+cargo-about generate --config about.toml --manifest-path crates/hosts/ordy/Cargo.toml \
   --frozen --fail --output-file release-out/program/THIRD-PARTY-NOTICES.txt about.hbs
 cargo-about generate --config about.toml --manifest-path crates/hosts/pymodule/Cargo.toml \
   --frozen --fail --output-file release-out/module/THIRD-PARTY-NOTICES.txt about.hbs

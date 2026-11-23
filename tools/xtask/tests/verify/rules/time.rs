@@ -82,7 +82,7 @@ fn a_test_past_its_allowance_alone_too_is_found_at_its_function() {
     assert_eq!(
         fake.lines("--profile verify-alone"),
         [format!(
-            "cargo nextest run -p importa-slow -E binary_id(=importa-slow) & test(=tests::a_long_wait_ends) {ALONE}"
+            "cargo nextest run -p ordy-slow -E binary_id(=ordy-slow) & test(=tests::a_long_wait_ends) {ALONE}"
         )]
     );
 }

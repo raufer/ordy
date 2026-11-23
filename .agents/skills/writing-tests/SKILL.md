@@ -83,7 +83,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 | What a test of ours carries of a copy keeps its project's licence and its notice | the stage `reuse`, for a file with no licence; nothing yet for the right one |
 | A row leaves `not yet covered` in the change that adds the test that covers it, and names that test | `UPSTREAM-001`, for a covered row that names no test of the repository, and for a row that goes back; nothing yet for a row left behind when its test arrives |
 | The pull request says what each upstream test taught | nothing yet |
-| An area closes with what importa holds that its upstream tests do not | nothing yet |
+| An area closes with what ordy holds that its upstream tests do not | nothing yet |
 
 ## The way out
 
@@ -104,9 +104,9 @@ Held by the stage `pytest`, for a Python test that a run skips, deselects or exp
 ```sh
 cargo xtask verify  # the lints, then every test of each crate the change touches
 cargo xtask verify --tests  # the tests alone
-cargo nextest run -p importa-cli  # one crate's unit tests and its integration binary
-cargo nextest run -p importa-cli -E 'binary(it)'  # its integration binary alone
-cargo test --doc -p importa-formats  # one crate's examples in the documentation
+cargo nextest run -p ordy-cli  # one crate's unit tests and its integration binary
+cargo nextest run -p ordy-cli -E 'binary(it)'  # its integration binary alone
+cargo test --doc -p ordy-formats  # one crate's examples in the documentation
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the tool's cases of the planted faults
 ```
 

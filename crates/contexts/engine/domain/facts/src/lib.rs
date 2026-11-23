@@ -29,7 +29,7 @@
 //! ```
 //! use std::num::NonZeroU32;
 //!
-//! use importa_facts::{ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place};
+//! use ordy_facts::{ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place};
 //!
 //! let bytes = b"import json\n";
 //! let facts = Facts {

@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use facts::{Cap, Facts, ParseStatus};
-use importa_parse_ruff::extract;
+use ordy_parse_ruff::extract;
 
 use crate::Faults;
 use crate::measure::{all, bare, best, each, now, rate, share, spread, whole};

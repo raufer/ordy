@@ -79,7 +79,7 @@ fn the_command_refuses_what_does_not_read_or_does_not_agree_and_writes_nothing()
 fn a_release_is_refused_where_a_crate_that_is_no_host_takes_the_workspace_s_version() {
     let inheriting = tree().with_file(
         "/r/crates/faces/cli/Cargo.toml",
-        "[package]\nname = \"importa-cli\"\nversion.workspace = true\n",
+        "[package]\nname = \"ordy-cli\"\nversion.workspace = true\n",
     );
     let tool = tree().with_file(
         "/r/tools/xtask/Cargo.toml",
@@ -153,7 +153,7 @@ fn a_release_is_begun_on_a_tree_that_is_as_its_commit_holds_it() {
     assert_eq!(
         dirty.lines("git status"),
         [
-            "git status --porcelain --no-renames --untracked-files=all -z -- releases changes CHANGELOG.md Cargo.lock python/uv.lock Cargo.toml crates/faces/cli/Cargo.toml python/pyproject.toml python/src/importa/version.py"
+            "git status --porcelain --no-renames --untracked-files=all -z -- releases changes CHANGELOG.md Cargo.lock python/uv.lock Cargo.toml crates/faces/cli/Cargo.toml python/pyproject.toml python/src/ordy/version.py"
         ]
     );
     assert_eq!(refused.exit, Exit::Findings);
@@ -212,7 +212,7 @@ fn a_step_that_fails_names_what_the_run_did_and_how_to_restore_the_tree() {
     assert_eq!(
         failed(&lock),
         [
-            "tool `release` failed: `uv lock --check` did not end with code 0. It printed: Error: the lockfile needs to be updated. Before it the run wrote or removed `changes/a-fix.toml`, `CHANGELOG.md`, `Cargo.toml`, `crates/faces/cli/Cargo.toml`, `python/pyproject.toml`, `python/src/importa/version.py`, `Cargo.lock`, `python/uv.lock` and `releases/0.1.1.toml`. — fix: Restore the tree with `git checkout HEAD -- changes/a-fix.toml CHANGELOG.md Cargo.toml crates/faces/cli/Cargo.toml python/pyproject.toml python/src/importa/version.py Cargo.lock python/uv.lock` and `git clean -f -- releases/0.1.1.toml`: it is then as its commit holds it. Mend what the message names before a release is prepared from that tree."
+            "tool `release` failed: `uv lock --check` did not end with code 0. It printed: Error: the lockfile needs to be updated. Before it the run wrote or removed `changes/a-fix.toml`, `CHANGELOG.md`, `Cargo.toml`, `crates/faces/cli/Cargo.toml`, `python/pyproject.toml`, `python/src/ordy/version.py`, `Cargo.lock`, `python/uv.lock` and `releases/0.1.1.toml`. — fix: Restore the tree with `git checkout HEAD -- changes/a-fix.toml CHANGELOG.md Cargo.toml crates/faces/cli/Cargo.toml python/pyproject.toml python/src/ordy/version.py Cargo.lock python/uv.lock` and `git clean -f -- releases/0.1.1.toml`: it is then as its commit holds it. Mend what the message names before a release is prepared from that tree."
         ]
     );
 }

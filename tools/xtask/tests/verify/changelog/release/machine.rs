@@ -19,7 +19,7 @@ use crate::fake::{Fake, Run, metadata};
 pub(super) fn described() -> String {
     metadata("0.13.6").replacen(
         "\"packages\":[",
-        "\"packages\":[{\"name\":\"importa\",\"manifest_path\":\"/r/crates/hosts/importa/Cargo.toml\",\"dependencies\":[],\"targets\":[{\"name\":\"importa\",\"kind\":[\"bin\"]}]},{\"name\":\"importa-pymodule\",\"manifest_path\":\"/r/crates/hosts/pymodule/Cargo.toml\",\"dependencies\":[],\"targets\":[]},{\"name\":\"importa-cli\",\"manifest_path\":\"/r/crates/faces/cli/Cargo.toml\",\"dependencies\":[],\"targets\":[]},{\"name\":\"importa-formats\",\"manifest_path\":\"/r/crates/formats/Cargo.toml\",\"dependencies\":[],\"targets\":[]},",
+        "\"packages\":[{\"name\":\"ordy\",\"manifest_path\":\"/r/crates/hosts/ordy/Cargo.toml\",\"dependencies\":[],\"targets\":[{\"name\":\"ordy\",\"kind\":[\"bin\"]}]},{\"name\":\"ordy-pymodule\",\"manifest_path\":\"/r/crates/hosts/pymodule/Cargo.toml\",\"dependencies\":[],\"targets\":[]},{\"name\":\"ordy-cli\",\"manifest_path\":\"/r/crates/faces/cli/Cargo.toml\",\"dependencies\":[],\"targets\":[]},{\"name\":\"ordy-formats\",\"manifest_path\":\"/r/crates/formats/Cargo.toml\",\"dependencies\":[],\"targets\":[]},",
         1,
     )
 }

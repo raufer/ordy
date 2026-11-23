@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 
 use facts::ParseStatus;
-use importa_parse_ruff::extract;
+use ordy_parse_ruff::extract;
 
 /// Each source by its name, with how many imports and definitions a reading
 /// of it by hand counts.

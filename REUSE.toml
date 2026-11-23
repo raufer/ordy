@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Every file is The importa Authors', under `MIT OR Apache-2.0`. A file that
+# Every file is The ordy Authors', under `MIT OR Apache-2.0`. A file that
 # can carry a comment carries its own SPDX licence line; a file that cannot is
 # licensed here. The copies under `upstream/` alone are other projects', and
 # keep their own licence and copyright line, at the end of this file.
@@ -8,12 +8,12 @@ version = 1
 [[annotations]]
 path = "**"
 precedence = "aggregate"
-SPDX-FileCopyrightText = "The importa Authors"
+SPDX-FileCopyrightText = "The ordy Authors"
 
 [[annotations]]
-path = ["README.md", "NOTICE", "Cargo.lock", "AGENTS.md", "tools/**/*.md", "REVIEW.md", ".github/pull_request_template.md", "CONTRIBUTING.md", "SECURITY.md", "GOVERNANCE.md", "crates/**/*.md", "docs/**/*.md", "crates/formats/schemas/*.json", "crates/formats/registry.v1.json", "crates/faces/cli/tests/it/goldens/**", "upstream/AGENTS.md", ".agents/**/*.md", ".claude/**/*.md", "python/**/*.md", "python/uv.lock", "python/src/importa/py.typed", ".claude/settings.json", "tools/xtask/perch/*.json", "crates/hosts/pymodule/pyo3-config.txt", "python/NOTICE", "CHANGELOG.md", "about.toml", "about.hbs", "crates/contexts/engine/infrastructure/parse-ruff/tests/it/goldens/*.facts"]
+path = ["README.md", "NOTICE", "Cargo.lock", "AGENTS.md", "tools/**/*.md", "REVIEW.md", ".github/pull_request_template.md", "CONTRIBUTING.md", "SECURITY.md", "GOVERNANCE.md", "crates/**/*.md", "docs/**/*.md", "crates/formats/schemas/*.json", "crates/formats/registry.v1.json", "crates/faces/cli/tests/it/goldens/**", "upstream/AGENTS.md", ".agents/**/*.md", ".claude/**/*.md", "python/**/*.md", "python/uv.lock", "python/src/ordy/py.typed", ".claude/settings.json", "tools/xtask/perch/*.json", "crates/hosts/pymodule/pyo3-config.txt", "python/NOTICE", "CHANGELOG.md", "about.toml", "about.hbs", "crates/contexts/engine/infrastructure/parse-ruff/tests/it/goldens/*.facts"]
 precedence = "override"
-SPDX-FileCopyrightText = "The importa Authors"
+SPDX-FileCopyrightText = "The ordy Authors"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
 
 # grimp's tests and its list of authors, as `upstream/grimp/PIN.toml` pins

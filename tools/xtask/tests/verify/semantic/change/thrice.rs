@@ -46,7 +46,7 @@ fn silent() -> Answer {
 fn answering(head: Vec<Answer>) -> Far {
     Far::changed(SPOKEN, "// The head.\n")
         .later(|fake| {
-            fake.with_var("IMPORTA_SEMANTIC", "enforce")
+            fake.with_var("ORDY_SEMANTIC", "enforce")
                 .with_file("/r/crates/AGENTS.md", HUB)
                 .with_file("/r/.perch/rules/cases.toml", OFFENDER)
         })

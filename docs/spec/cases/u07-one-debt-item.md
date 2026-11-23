@@ -95,13 +95,13 @@ waits_for = ["output.md 6.1", "rules.md 9", "graph.md 5"]
 "ledger/export.py" = "import importlib\n\nsender = importlib.import_module('mail.' + 'send')\n"
 
 [[commands]]
-line = "importa debt next"
+line = "ordy debt next"
 words = ["debt", "next"]
 exit = 0
 answer = "Sketch: one item, the cut of `ledger/notify.py` importing `mail.send`, with its brief: it clears eight breaches of `ledger-loads-no-mail`."
 
 [[commands]]
-line = "importa check --cut ledger/notify.py mail/send.py"
+line = "ordy check --cut ledger/notify.py mail/send.py"
 words = ["check", "--cut", "ledger/notify.py", "mail/send.py"]
 exit = 0
 answer = "Sketch: no new breach, eight cleared and three owed."

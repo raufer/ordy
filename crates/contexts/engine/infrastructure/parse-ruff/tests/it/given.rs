@@ -5,7 +5,7 @@
 use std::num::NonZeroU32;
 
 use facts::{Body, Clause, Facts, Guard, Import, Imported, Origin, Place, Within};
-use importa_parse_ruff::extract;
+use ordy_parse_ruff::extract;
 
 /// Returns the facts of the file whose text is `source`.
 pub(crate) fn read(source: &str) -> Facts {

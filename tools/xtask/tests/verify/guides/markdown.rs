@@ -167,10 +167,10 @@ fn guide_003_a_hub_with_no_header_is_a_finding() {
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
         heads(&run.out),
-        ["[GUIDE-003] crates/hosts/importa/AGENTS.md:1"]
+        ["[GUIDE-003] crates/hosts/ordy/AGENTS.md:1"]
     );
     assert_eq!(
-        said(&run.out, "[GUIDE-003] crates/hosts/importa/AGENTS.md:1"),
+        said(&run.out, "[GUIDE-003] crates/hosts/ordy/AGENTS.md:1"),
         "The hub does not open with its header, the one sentence that says what the part is: its first line is blank, a heading, or no line of text."
     );
 }

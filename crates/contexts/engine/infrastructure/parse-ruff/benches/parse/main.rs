@@ -29,7 +29,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use facts::ParseStatus;
-use importa_parse_ruff::extract;
+use ordy_parse_ruff::extract;
 
 /// What the command line asks for.
 enum Asked {

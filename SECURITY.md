@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Report it in private, through [GitHub's private vulnerability reporting](https://github.com/reveal-hub/importa/security/advisories/new): on the repository's Security tab, "Report a vulnerability". Never open a public issue for one.
+Report it in private, through [GitHub's private vulnerability reporting](https://github.com/reveal-hub/ordy/security/advisories/new): on the repository's Security tab, "Report a vulnerability". Never open a public issue for one.
 
 ## What you can expect
 

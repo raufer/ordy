@@ -36,7 +36,7 @@ pub const EXTRACTOR: Extractor = Extractor::new(1);
 /// # Examples
 ///
 /// ```
-/// use importa_parse_ruff::{EXTRACTOR, extract};
+/// use ordy_parse_ruff::{EXTRACTOR, extract};
 ///
 /// let facts = extract(b"if TYPE_CHECKING:\n    from typing import Any\nlazy import json\n");
 ///

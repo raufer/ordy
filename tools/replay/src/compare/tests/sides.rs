@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The sides themselves: a commit of the oracle's that the engine does not answer, a side that answers no commit, and a side that failed.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use formats::Verdict;
 
@@ -178,6 +178,8 @@ fn an_engine_that_gives_one_acyclic_breach_twice_fails_the_comparison_at_a_share
         Answer::Judged(Judged {
             verdict: Verdict::Broken,
             breaches: breaches.into_iter().collect(),
+            proofs: BTreeMap::new(),
+            units: BTreeSet::new(),
             acyclic,
         })
     };

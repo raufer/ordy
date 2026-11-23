@@ -16,7 +16,7 @@ Sketches:
 
 - **Sketch, [`selector.md`](../selector.md) 5:** `changed:` as an atom, and which of the test files of a set hold tests that a run collects, which the conftest does not; here what the change touches is written out as paths.
 - **Sketch, [`graph.md`](../graph.md) 5:** how a file's kind is read from its path; here each test file is written out.
-- **Sketch, [`graph.md`](../graph.md) 1.4:** a conftest's scope, which the graph below writes as an edge from each test under its folder.
+- **Sketch, [`graph.md`](../graph.md) 5:** a conftest's scope, which the graph below writes as an edge from each test under its folder.
 - **Sketch, [`graph.md`](../graph.md) 5:** a test selected because its recording says that it opened `shop/prices.yaml`, and a policy that widens the selection for `uv.lock`.
 
 ```toml layer-1
@@ -79,7 +79,7 @@ Only `query` takes a selector, and it is quoted. The answers are sketches:
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 1.4", "graph.md 5", "selector.md 5"]
+waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5"]
 
 [tree]
 "tests/api/conftest.py" = "import pytest\n"

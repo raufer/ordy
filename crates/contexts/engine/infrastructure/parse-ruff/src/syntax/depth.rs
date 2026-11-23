@@ -56,16 +56,22 @@
 //! bracket or a `lambda`'s parameters open, a string or an f-string is not
 //! closed, or the lexer refuses a token.
 //!
-//! A statement whose count passes the bound is not read, and nothing after
-//! it: the text before it is whole statements within the bound.
+//! A statement at the top whose count passes the bound is left out, from
+//! its start to the start of the next statement at the top, and the count
+//! starts again there: every statement read is within the bound. From the
+//! statement that holds the first place that is not well formed, the rest
+//! of the file is one statement, since nothing there is taken as closed;
+//! it is left out where it could pass the bound, or where it already has.
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use ruff_python_ast::StringFlags;
 use ruff_python_ast::token::TokenKind;
 use ruff_python_parser::{Mode, lexer::lex};
 
 use super::dotted::Dotted;
+use super::top::Statements;
 use super::weight::{BLOCK, BRACKET, KEYWORD, Kind, TEXT, Weight, character, weight, word};
 
 /// The deepest that a statement that the extractor reads may nest, in the
@@ -125,6 +131,24 @@ struct Nesting<'a> {
     /// Where the import statement being read stands, while each of its
     /// tokens is where the grammar of an import puts it.
     dotted: Option<Dotted>,
+}
+
+impl<'a> Nesting<'a> {
+    /// Returns the nesting before a statement at the top, whose first line
+    /// is written with `first`, an indentation or none.
+    fn new(first: &'a str) -> Self {
+        let mut indentations = BTreeSet::new();
+        if !first.is_empty() {
+            indentations.insert(first);
+        }
+        Self {
+            levels: vec![Level::of(Kind::Statement, 0)],
+            counted: 0,
+            indentations,
+            start: Start::Statement,
+            dotted: None,
+        }
+    }
 }
 
 impl Nesting<'_> {
@@ -345,73 +369,61 @@ fn heavy(text: &str, bound: usize) -> bool {
     BLOCK * indentations.len() + counted + last > bound
 }
 
-/// Where the statements at the top of a text start, as its tokens pass.
-struct Statements {
-    /// Where the statement at the top that holds the token read last starts.
-    start: usize,
-    /// Whether the next token starts a logical line.
-    fresh: bool,
-    /// Whether the line at the top read last opens with `@`: the lines
-    /// after a decorator, down to its `def` or its `class`, are its
-    /// statement's.
-    decorated: bool,
-}
-
-impl Statements {
-    /// Takes a token of `kind` that starts at `offset`, on a line that
-    /// starts at `top` where it is written with no indentation, and returns
-    /// whether a statement at the top starts with it: the first token of a
-    /// logical line, at the start of such a line. A token that the lexer
-    /// refuses for the indentation of its line starts where its line
-    /// starts, and starts no statement at the top: its line stands in the
-    /// statement before it.
-    fn take(&mut self, kind: TokenKind, offset: usize, top: Option<usize>) -> bool {
-        if matches!(kind, TokenKind::Newline) {
-            self.fresh = true;
-            return false;
-        }
-        let silent = matches!(
-            kind,
-            TokenKind::Indent
-                | TokenKind::Dedent
-                | TokenKind::Comment
-                | TokenKind::NonLogicalNewline
-                | TokenKind::EndOfFile
-        );
-        if silent || !self.fresh {
-            return false;
-        }
-        self.fresh = false;
-        if top != Some(offset) {
-            return false;
-        }
-        // A clause of the statement before it starts at the top too.
-        let clause = matches!(
-            kind,
-            TokenKind::Elif | TokenKind::Else | TokenKind::Except | TokenKind::Finally
-        );
-        let starts = !self.decorated && !clause;
-        if starts {
-            self.start = offset;
-        }
-        self.decorated = matches!(kind, TokenKind::At);
-        starts
+/// Returns whether the line that starts at `start` is written with an
+/// indentation, as [`indentation`] reads one, from its first bytes alone.
+fn indented(text: &str, start: usize) -> bool {
+    let bytes = text.as_bytes();
+    match bytes.get(start) {
+        Some(b' ' | b'\t' | b'\x0c') => true,
+        Some(b'\\') => matches!(bytes.get(start + 1), Some(b'\n' | b'\r')),
+        Some(_) | None => false,
     }
 }
 
-/// Returns where the first statement at the top of `text` that could nest
-/// deeper than [`DEPTH`] starts, and nothing where no statement could: the
-/// text before that offset is whole statements, none deeper than the bound.
-pub(crate) fn too_deep(text: &str) -> Option<usize> {
+/// Returns whether no line that starts in `text` after `from` could start a
+/// statement at the top: each is blank or written with an indentation, so
+/// that a statement read at `from` runs to the end. Each
+/// kind of line end is looked for from where the last one was found, so
+/// that the text is passed once.
+fn runs_to_the_end(text: &str, from: usize) -> bool {
+    let bytes = text.as_bytes();
+    let find = |end: char, at: usize| {
+        text.get(at..)
+            .and_then(|rest| rest.find(end))
+            .map(|found| at + found)
+    };
+    let (mut feed, mut carriage) = (find('\n', from), find('\r', from));
+    loop {
+        let end = match (feed, carriage) {
+            (Some(feed), Some(carriage)) => feed.min(carriage),
+            (Some(end), None) | (None, Some(end)) => end,
+            (None, None) => return true,
+        };
+        let start = end + 1;
+        if feed == Some(end) {
+            feed = find('\n', start);
+        }
+        if carriage == Some(end) {
+            carriage = find('\r', start);
+        }
+        let blank = matches!(bytes.get(start), None | Some(b'\n' | b'\r'));
+        if !blank && !indented(text, start) {
+            return false;
+        }
+    }
+}
+
+/// Returns the place in `text` of each statement at the top that could nest
+/// deeper than [`DEPTH`], in the order of the text: from its start to the
+/// start of the next statement at the top, or to the end of the text. What
+/// stands outside them is whole statements, none deeper than the bound. A
+/// statement past the bound is followed for where it ends alone, its count
+/// done; from a string left open in it, it runs to the end of the text.
+pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
     let bound = usize::try_from(DEPTH).unwrap_or(usize::MAX);
     let mut lexer = lex(text, Mode::Module);
-    let mut nesting = Nesting {
-        levels: vec![Level::of(Kind::Statement, 0)],
-        counted: 0,
-        indentations: BTreeSet::new(),
-        start: Start::Statement,
-        dotted: None,
-    };
+    let lead = first_line(text);
+    let mut nesting = Nesting::new(indentation(text, lead));
     let mut statements = Statements {
         start: 0,
         fresh: true,
@@ -421,42 +433,61 @@ pub(crate) fn too_deep(text: &str) -> Option<usize> {
     // with no indentation: after a byte order mark, for the first, whose
     // first token stands past that place where the line is indented; and
     // the lexer opens a block for that indentation, as for any other.
-    let lead = first_line(text);
     let mut top = Some(lead);
-    let first = indentation(text, lead);
-    if !first.is_empty() {
-        nesting.indentations.insert(first);
-    }
+    // The statements left out so far, and whether the one being read is.
+    let (mut caps, mut over) = (Vec::new(), false);
     loop {
         let kind = lexer.next_token();
         let range = lexer.current_range();
         let offset = range.start().to_usize();
         let unclosed = matches!(kind, TokenKind::String) && lexer.current_flags().is_unclosed();
         let ends = matches!(kind, TokenKind::EndOfFile);
-        if unclosed || (ends && !nesting.closed()) {
+        let open = !over && ends && !nesting.closed();
+        if unclosed || open || (over && ends) {
             let rest = text.get(statements.start..).unwrap_or_default();
-            return heavy(rest, bound).then_some(statements.start);
+            if over || heavy(rest, bound) {
+                caps.push(statements.start..text.len());
+            }
+            return caps;
         }
         if ends {
-            return None;
+            return caps;
         }
+        let before = statements.start;
         if statements.take(kind, offset, top) {
             nesting.indentations.clear();
+            if over {
+                caps.push(before..offset);
+                nesting = Nesting::new("");
+                over = false;
+            }
         }
         if matches!(kind, TokenKind::Newline | TokenKind::NonLogicalNewline) {
             let line = range.end().to_usize();
+            if over {
+                top = (!indented(text, line)).then_some(line);
+                continue;
+            }
             let written = indentation(text, line);
             top = written.is_empty().then_some(line);
             if !written.is_empty() {
                 nesting.indentations.insert(written);
             }
         }
+        if over {
+            continue;
+        }
         if !nesting.take(kind) {
             let rest = text.get(statements.start..).unwrap_or_default();
-            return heavy(rest, bound).then_some(statements.start);
+            if heavy(rest, bound) {
+                caps.push(statements.start..text.len());
+            }
+            return caps;
         }
-        if nesting.depth() > bound {
-            return Some(statements.start);
+        over = nesting.depth() > bound;
+        if over && runs_to_the_end(text, offset) {
+            caps.push(statements.start..text.len());
+            return caps;
         }
     }
 }

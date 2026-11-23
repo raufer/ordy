@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The extractor: one file's bytes read into its facts.
 
+use std::borrow::Cow;
+use std::ops::Range;
+
 use facts::{Cap, ContentId, Extractor, Facts, Header, ParseStatus};
 
 use crate::encoding::declared;
@@ -14,7 +17,7 @@ use crate::walk::{Read, read};
 /// to what is read, to the parser's pin, to the version of one of Unicode's
 /// tables that the parser reads names with, to the grammar that a file is
 /// read under, or to a bound.
-pub const EXTRACTOR: Extractor = Extractor::new(2);
+pub const EXTRACTOR: Extractor = Extractor::new(3);
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -48,10 +51,13 @@ pub(crate) const STACK: usize = 16 << 20;
 /// - any other file is read whole under the grammar of Python 3.15, whatever
 ///   the parser meets, with each place that the grammar refuses.
 ///
-/// A statement at the top of the file that nests deeper than [`DEPTH`], or
-/// from which on the text is not well formed and could, ends the reading:
-/// the facts hold what stands before it, and one [`Cap::Depth`] with its
-/// line. The parser runs on a stack of its own, sized for the bound, so
+/// A statement at the top of the file that nests deeper than [`DEPTH`] is
+/// left out, and the reading goes on after it: the facts hold what stands
+/// outside each statement left out, and a [`Cap::Depth`] with the line of
+/// each, in the order of the file. From a statement that holds the first
+/// place where the text is not well formed, the rest of the file is one
+/// statement, left out where it could nest deeper than the bound. The
+/// parser runs on a stack of its own, sized for the bound, so
 /// that no input outruns it; where the system gives no thread for one, it
 /// runs on the caller's. Nothing that Python refuses for where a statement
 /// stands is refused here: the parser admits a `lazy import` inside a
@@ -76,7 +82,7 @@ pub fn extract(bytes: &[u8]) -> Facts {
         return facts(
             content,
             ParseStatus::Encoded { encoding },
-            None,
+            Vec::new(),
             Read::default(),
         );
     }
@@ -87,29 +93,57 @@ pub fn extract(bytes: &[u8]) -> Facts {
             return facts(
                 content,
                 ParseStatus::NotUtf8 { offset },
-                None,
+                Vec::new(),
                 Read::default(),
             );
         }
     };
     if !fits(text.len()) {
-        return facts(content, too_long(), None, Read::default());
+        return facts(content, too_long(), Vec::new(), Read::default());
     }
-    // What is read is the text before the statement that ends the reading,
-    // and that statement starts a line: its line is the one after the last
-    // of the text that is read.
-    let cut = too_deep(text);
-    let within = cut.map_or(text, |cut| text.get(..cut).unwrap_or_default());
-    let lines = Lines::of(within);
-    let cap = cut.map(|cut| Cap::Depth {
-        bound: DEPTH,
-        line: lines.place(cut).line,
-    });
+    // What is read is the text with each statement left out made its line
+    // ends, so that every line after it is where it is in the file; each
+    // starts a line, its cap's.
+    let left_out = too_deep(text);
+    let (within, starts) = blanked(text, &left_out);
+    let lines = Lines::of(&within);
+    let caps = starts
+        .iter()
+        .map(|start| Cap::Depth {
+            bound: DEPTH,
+            line: lines.place(*start).line,
+        })
+        .collect();
     // A parser that stops with a panic is answered as a place that it
     // refuses, in the words that it stopped with.
-    let (parse, said) = on_a_stack_of_its_own(|| reading(within, &lines))
+    let (parse, said) = on_a_stack_of_its_own(|| reading(&within, &lines))
         .unwrap_or_else(|said| (stopped(said), Read::default()));
-    facts(content, parse, cap, said)
+    facts(content, parse, caps, said)
+}
+
+/// Returns `text` with each statement of `left_out` made as many line ends
+/// as it holds, each a bare carriage return, which no line end before it
+/// joins as a line feed would join a carriage return: the statements are
+/// read as blank lines, and each line after them is where it is in the
+/// file. Returns too where each of them starts in that text. Each place of
+/// `left_out` starts and ends between two characters, in the order of the
+/// text.
+fn blanked<'a>(text: &'a str, left_out: &[Range<usize>]) -> (Cow<'a, str>, Vec<usize>) {
+    if left_out.is_empty() {
+        return (Cow::Borrowed(text), Vec::new());
+    }
+    let (mut within, mut starts, mut kept) = (String::new(), Vec::new(), 0);
+    for statement in left_out {
+        within.push_str(text.get(kept..statement.start).unwrap_or_default());
+        starts.push(within.len());
+        let held = text.get(statement.clone()).unwrap_or_default();
+        let ends = (held.matches('\n').count() + held.matches('\r').count())
+            .saturating_sub(held.matches("\r\n").count());
+        within.push_str(&"\r".repeat(ends));
+        kept = statement.end;
+    }
+    within.push_str(text.get(kept..).unwrap_or_default());
+    (Cow::Owned(within), starts)
 }
 
 /// Returns what `read` gives, run on a thread whose stack holds [`STACK`]
@@ -146,14 +180,14 @@ fn reading(text: &str, lines: &Lines<'_>) -> (ParseStatus, Read) {
 }
 
 /// Returns the facts of the bytes of `content`, read as far as `parse` and
-/// `cap` say, with what their statements said.
-fn facts(content: ContentId, parse: ParseStatus, cap: Option<Cap>, said: Read) -> Facts {
+/// `caps` say, with what their statements said.
+fn facts(content: ContentId, parse: ParseStatus, caps: Vec<Cap>, said: Read) -> Facts {
     Facts {
         header: Header {
             extractor: EXTRACTOR,
             content,
             parse,
-            caps: cap.into_iter().collect(),
+            caps,
         },
         enclosures: said.enclosures,
         definitions: said.definitions,

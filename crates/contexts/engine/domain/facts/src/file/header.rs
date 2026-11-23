@@ -48,8 +48,9 @@ impl Extractor {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ParseStatus {
     /// The grammar admits every statement of the text that was read: the
-    /// whole file's where the header holds no cap, and the text before the
-    /// cap's line where it holds one. `Facts::whole` answers both at once.
+    /// whole file's where the header holds no cap, and the text outside the
+    /// statement of each cap where it holds some. `Facts::whole` answers
+    /// both at once.
     Valid,
     /// The bytes are UTF-8 up to the byte at `offset` and not from there,
     /// so no statement was read: the facts hold no enclosure, definition,
@@ -83,23 +84,24 @@ pub struct Unparsed {
     pub message: String,
 }
 
-/// Names a bound that the extractor stopped at: what stands past it is not
-/// in the facts.
+/// Names a bound that a statement of the file passed: that statement is not
+/// in the facts, and what stands around it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cap {
     /// The extractor read no statement that nests deeper than `bound`, so
-    /// that no nesting outruns its stack. How depth is counted, and how
-    /// much a statement past the bound takes out of the facts with it, are
-    /// the extractor's own, which its version names: a file that Python
-    /// runs may hit the bound, a chain of more operators than it among
-    /// them, and so may a file whose brackets or strings are not well
-    /// formed, whose nesting no count can bound.
+    /// that no nesting outruns its stack, and left out the one that starts
+    /// at `line`. How depth is counted, and how much text a statement past
+    /// the bound takes out of the facts with it, are the extractor's own,
+    /// which its version names: a file that Python runs may hit the bound,
+    /// a chain of more operators than it among them, and so may a file
+    /// whose brackets or strings are not well formed, whose nesting no
+    /// count can bound.
     Depth {
         /// The deepest that a statement read nests, as the extractor counts
         /// depth.
         bound: u32,
-        /// The line of the first statement that the bound left out,
-        /// counted from 1.
+        /// The line of the statement that the bound left out, counted
+        /// from 1.
         line: NonZeroU32,
     },
 }

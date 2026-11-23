@@ -3,7 +3,7 @@
 //!
 //! [`Facts`] hold what one Python file says, as written: a [`Header`], with
 //! the [`Extractor`] that read the file, its [`ContentId`], its
-//! [`ParseStatus`] and each [`Cap`] that the extractor stopped at; each
+//! [`ParseStatus`] and each [`Cap`] that a statement passed; each
 //! [`Definition`]; each [`Import`], with what it names ([`Imported`]), the
 //! [`Place`] of its statement, the bodies and the guards that the statement
 //! stands in ([`Within`], each held once as an [`Enclosure`]), whether it is lazy, and where its bound name is

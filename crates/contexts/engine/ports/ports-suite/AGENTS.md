@@ -4,7 +4,7 @@ A crate of the engine's `ports` that only tests depend on: for each trait of `po
 ## Rules
 
 - **A check is a function named `assert_…` that panics where an adapter fails it, and its doc lists what it checks,** so that a test that calls it lists those outcomes as its own, as [`form.md`](../../../../../.agents/skills/writing-tests/references/form.md) asks. Held by nothing yet.
-- **Each check is proved to bite:** a tree that lies in one way fails the check that holds that way, and a tree that does not lie passes every check, so that an adapter that passes is known to be held. Held by the six planted faults and their control, in [`src/tree/tests.rs`](src/tree/tests.rs).
+- **Each check is proved to bite:** a tree that lies in one way fails the check that holds that way, and a tree that does not lie passes every check, so that an adapter that passes is known to be held. Held by the eleven planted faults, the guard that both cases of bytes are met, and their control, in [`src/tree/tests.rs`](src/tree/tests.rs).
 - **Every adapter is given the same two trees,** `Prepared::base` and `Prepared::head`, which differ by one change of each kind, with the one answer to what changed between them, so that every adapter is held to the same. Held by nothing yet.
 - **Only tests depend on this crate.** Held by MAP-012.
 

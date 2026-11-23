@@ -234,13 +234,62 @@ fn more_files_that_left_than_arrived_leave_the_rest_removed() {
     );
 }
 
+/// Files are paired by their bytes, whatever the order of their paths.
+///
+/// Scenario: the members are two pairs of trees, in each of which two files move and the paths and the bytes stand in opposite orders, on the side that the files left in the first pair and on the side that they reached in the second: `a.py` of `zz` and `b.py` of `aa` become `x.py` of `aa` and `y.py` of `zz`; and `a.py` of `aa` and `b.py` of `zz` become `x.py` of `zz` and `y.py` of `aa`.
+///
+/// Expected behavior:
+/// - in each pair, `a.py` is moved to `y.py` and `b.py` to `x.py`, each carried whole, and nothing is added, removed or changed.
+#[test]
+fn files_are_paired_by_their_bytes_whatever_the_order_of_their_paths() {
+    let pairs = [
+        [
+            ("a.py", "zz"),
+            ("b.py", "aa"),
+            ("x.py", "aa"),
+            ("y.py", "zz"),
+        ],
+        [
+            ("a.py", "aa"),
+            ("b.py", "zz"),
+            ("x.py", "zz"),
+            ("y.py", "aa"),
+        ],
+    ];
+
+    for [first, second, third, fourth] in pairs {
+        let base = tree()
+            .with_file(path(first.0), first.1)
+            .with_file(path(second.0), second.1);
+        let head = tree()
+            .with_file(path(third.0), third.1)
+            .with_file(path(fourth.0), fourth.1);
+
+        let changes = head.changed_since(&base);
+
+        let moved = |from, to| Moved {
+            from: path(from),
+            to: path(to),
+            carried: Carried::Whole,
+        };
+        assert_eq!(
+            changes,
+            Ok(Changes {
+                moved: vec![moved("a.py", "y.py"), moved("b.py", "x.py")],
+                ..Changes::default()
+            }),
+            "{first:?} {second:?}"
+        );
+    }
+}
+
 /// A place whose kind or whose link's target differs is changed, and a link is never a move.
 ///
-/// Scenario: a base holds a link `link` to `a.py`, a file `swap`, a nested tree `vendor`, and a link `old` to `t`; the head holds `link` to `b.py`, a link `swap` to `a.py`, a file `vendor`, and a link `new` to `t`.
+/// Scenario: a base holds a link `link` to `a.py`, a file `swap`, a nested tree `vendor`, and a link `old` to `t`; the head holds `link` to `b.py`, a link `swap` to `a.py`, a file `vendor`, a link `new` to `t`, and a file `copy.txt` whose bytes are `t`, the text of the old link's target.
 ///
 /// Expected behavior:
 /// - `link`, `swap` and `vendor` are changed;
-/// - `old` is removed and `new` added, with no move, though the two links state one target.
+/// - `old` is removed, and `new` and `copy.txt` added, with no move, though the two links state one target and the file holds its text.
 #[test]
 fn a_place_whose_kind_or_target_differs_is_changed_and_a_link_is_never_a_move() {
     let base = tree()
@@ -252,14 +301,15 @@ fn a_place_whose_kind_or_target_differs_is_changed_and_a_link_is_never_a_move() 
         .with_link(path("link"), "b.py")
         .with_link(path("swap"), "a.py")
         .with_file(path("vendor"), "a file")
-        .with_link(path("new"), "t");
+        .with_link(path("new"), "t")
+        .with_file(path("copy.txt"), "t");
 
     let changes = head.changed_since(&base);
 
     assert_eq!(
         changes,
         Ok(Changes {
-            added: vec![path("new")],
+            added: vec![path("copy.txt"), path("new")],
             removed: vec![path("old")],
             changed: vec![path("link"), path("swap"), path("vendor")],
             moved: Vec::new(),

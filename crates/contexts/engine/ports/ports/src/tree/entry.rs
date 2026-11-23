@@ -39,8 +39,13 @@ pub enum Kind {
 /// A token is its tree's own. Two files of one tree, or of two trees that
 /// one adapter gave of one place, carry equal tokens exactly where their
 /// bytes are equal. Tokens of two adapters are never compared with each
-/// other: each adapter states what its tokens are. A token's bytes are for
-/// keeping and comparing, and mean nothing else to a caller.
+/// other: each adapter states what its tokens are, and so how strong they
+/// are. A token's bytes are for keeping and comparing, and mean nothing
+/// else to a caller.
+///
+/// A token decides one thing: whether a file's bytes changed. It is never
+/// the key under which what is known of a file is kept: that key is the
+/// content id of the file's bytes, whatever its token is.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Token(Vec<u8>);
 

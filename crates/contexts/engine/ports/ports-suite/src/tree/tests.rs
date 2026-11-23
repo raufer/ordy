@@ -23,6 +23,16 @@ enum Fault {
     /// It gives a token of the tree's revision and the file's bytes, so
     /// that the same bytes carry another token in another tree.
     TokenOfTheRevision,
+    /// It tells one change more than there is: `README.md`, changed.
+    OneChangeMore,
+    /// It tells a change since a tree of its own revision.
+    ChangedSinceItself,
+    /// It gives bytes, none, where nothing stands and for a folder.
+    BytesForNothing,
+    /// It gives a token where nothing stands and for a folder.
+    TokenForNothing,
+    /// It gives a token for a link.
+    TokenForALink,
 }
 
 /// A tree in memory that lies in one way.
@@ -47,7 +57,13 @@ impl Tree for Planted {
     }
 
     fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
-        let tokens = self.honest.tokens(paths)?;
+        let tokens = match (self.fault, self.honest.tokens(paths)) {
+            (Fault::TokenForNothing, Err(TreeError::NoSuchFile { .. }))
+            | (Fault::TokenForALink, Err(TreeError::NotAFile { .. })) => {
+                return Ok(paths.iter().map(|_| Token::new("made up")).collect());
+            }
+            (_, answer) => answer?,
+        };
         Ok(match self.fault {
             Fault::OneToken => tokens.iter().map(|_| Token::new("one")).collect(),
             Fault::TokenOfTheRevision => tokens
@@ -56,7 +72,15 @@ impl Tree for Planted {
                     Token::new([self.revision().to_string().as_bytes(), token.as_bytes()].concat())
                 })
                 .collect(),
-            Fault::Unordered | Fault::OtherBytes | Fault::FollowsLinks | Fault::NoChange => tokens,
+            Fault::Unordered
+            | Fault::OtherBytes
+            | Fault::FollowsLinks
+            | Fault::NoChange
+            | Fault::OneChangeMore
+            | Fault::ChangedSinceItself
+            | Fault::BytesForNothing
+            | Fault::TokenForNothing
+            | Fault::TokenForALink => tokens,
         })
     }
 
@@ -67,15 +91,30 @@ impl Tree for Planted {
                 Ok(bytes)
             }
             (Fault::FollowsLinks, Err(TreeError::NotAFile { .. })) => Ok(b"from outside".to_vec()),
+            (Fault::BytesForNothing, Err(TreeError::NoSuchFile { .. })) => Ok(Vec::new()),
             (_, answer) => answer,
         }
     }
 
     fn changed_since(&self, base: &Self) -> Result<Changes, TreeError> {
-        if self.fault == Fault::NoChange {
-            return Ok(Changes::default());
+        let mut changes = Changes::between(base, self)?;
+        let more = match self.fault {
+            Fault::NoChange => return Ok(Changes::default()),
+            Fault::OneChangeMore => true,
+            Fault::ChangedSinceItself => base.revision() == self.revision(),
+            Fault::Unordered
+            | Fault::OneToken
+            | Fault::OtherBytes
+            | Fault::FollowsLinks
+            | Fault::TokenOfTheRevision
+            | Fault::BytesForNothing
+            | Fault::TokenForNothing
+            | Fault::TokenForALink => false,
+        };
+        if more {
+            changes.changed.push(TreePath::new("README.md")?);
         }
-        Changes::between(base, self)
+        Ok(changes.sorted())
     }
 }
 
@@ -164,6 +203,100 @@ fn a_tree_that_says_that_nothing_changed_fails_the_check_of_what_it_tells() {
     let expected = Prepared::plainly_changed().expect("the suite's paths are paths");
 
     assert_tells(&base, &head, &expected);
+}
+
+/// A tree that gives bytes where nothing stands fails the check of what it refuses.
+///
+/// Scenario: the suite's base, behind a tree that gives no bytes, and no refusal, for a path that it does not hold and for a folder, is held to its refusals.
+///
+/// Expected behavior:
+/// - the check panics at the bytes of `no/such/file.py`.
+#[test]
+#[should_panic(expected = "the bytes of `no/such/file.py`")]
+fn a_tree_that_gives_bytes_where_nothing_stands_fails_the_check_of_what_it_refuses() {
+    let prepared = prepared();
+
+    assert_refuses(&planted(&prepared, "r1", Fault::BytesForNothing), &prepared);
+}
+
+/// A tree that gives a token where nothing stands fails the check of what it refuses.
+///
+/// Scenario: the suite's base, behind a tree that gives a token, and no refusal, for a path that it does not hold and for a folder, is held to its refusals.
+///
+/// Expected behavior:
+/// - the check panics at the token of `no/such/file.py`.
+#[test]
+#[should_panic(expected = "the token of `no/such/file.py`")]
+fn a_tree_that_gives_a_token_where_nothing_stands_fails_the_check_of_what_it_refuses() {
+    let prepared = prepared();
+
+    assert_refuses(&planted(&prepared, "r1", Fault::TokenForNothing), &prepared);
+}
+
+/// A tree that gives a token for a link fails the check of what it refuses.
+///
+/// Scenario: the suite's base with a link `escape` out of the tree, behind a tree that gives a token for a link, is held to its refusals.
+///
+/// Expected behavior:
+/// - the check panics at the token of `escape`.
+#[test]
+#[should_panic(expected = "the token of `escape`")]
+fn a_tree_that_gives_a_token_for_a_link_fails_the_check_of_what_it_refuses() {
+    let prepared = prepared();
+
+    assert_refuses(&planted(&prepared, "r1", Fault::TokenForALink), &prepared);
+}
+
+/// A tree that tells a change that the plain comparison does not find fails the check of what it tells.
+///
+/// Scenario: the suite's base and head, each behind a tree that tells `README.md` as changed beside the true changes, are held to an expected answer that holds the same untruth, so that only the plain comparison can find it.
+///
+/// Expected behavior:
+/// - the check panics at what the plain comparison gives with no move.
+#[test]
+#[should_panic(expected = "with no move, what the plain comparison gives")]
+fn a_tree_that_tells_a_change_that_the_plain_comparison_does_not_find_fails_the_check() {
+    let base = planted(&Prepared::base(), "r1", Fault::OneChangeMore);
+    let head = planted(&Prepared::head(), "r2", Fault::OneChangeMore);
+    let mut expected = Prepared::plainly_changed().expect("the suite's paths are paths");
+    expected
+        .changed
+        .push(TreePath::new("README.md").expect("the path is a path"));
+    expected = expected.sorted();
+
+    assert_tells(&base, &head, &expected);
+}
+
+/// A tree that changed since itself fails the check of what it tells.
+///
+/// Scenario: the suite's base and head, each behind a tree that tells a change only since a tree of its own revision, are held to the suite's plain answer.
+///
+/// Expected behavior:
+/// - the check panics, saying that nothing changed from the head to itself.
+#[test]
+#[should_panic(expected = "nothing changed from the head to itself")]
+fn a_tree_that_changed_since_itself_fails_the_check_of_what_it_tells() {
+    let base = planted(&Prepared::base(), "r1", Fault::ChangedSinceItself);
+    let head = planted(&Prepared::head(), "r2", Fault::ChangedSinceItself);
+    let expected = Prepared::plainly_changed().expect("the suite's paths are paths");
+
+    assert_tells(&base, &head, &expected);
+}
+
+/// Two trees that differ in no file fail the check that tokens follow bytes, since one of its two cases is not met.
+///
+/// Scenario: the suite's base, in memory with no fault, is held with itself to tokens that follow the bytes.
+///
+/// Expected behavior:
+/// - the check panics, saying that 9 files kept their bytes and 0 did not.
+#[test]
+#[should_panic(expected = "9 files kept their bytes and 0 did not")]
+fn two_trees_that_differ_in_no_file_fail_the_check_that_tokens_follow_bytes() {
+    let base = Prepared::base()
+        .in_memory(Revision::Fixed("r1".to_owned()))
+        .expect("a prepared tree stands in memory");
+
+    assert_follows_bytes(&base, &base);
 }
 
 /// A tree whose tokens differ from one revision to the next for the same bytes fails the check that tokens follow bytes.

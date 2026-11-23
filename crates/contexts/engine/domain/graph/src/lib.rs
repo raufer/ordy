@@ -28,6 +28,9 @@
 //! the same content whatever order it was given in, or a [`BuildError`]
 //! for what makes no graph.
 //!
+//! [`kind`] reads a file's kind from its path alone: a test file by its
+//! name, or by a folder `tests` on its path.
+//!
 //! A [`Graph`] reads a snapshot's bytes in place and never changes them:
 //! [`Graph::of`] reads what a freeze gave, and [`Graph::open`] any bytes,
 //! those of a file mapped into memory among them, after it has held them to
@@ -102,7 +105,7 @@ pub use build::{BuildError, Builder};
 pub use edge::{Certainty, Edge, Loads};
 pub use graph::{Edges, External, Given, Graph, Missing, Resolved};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
-pub use kind::Kind;
+pub use kind::{Kind, kind};
 pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice, Written, link};
 pub use roots::{Project, Root, Source, States, Unfound, roots};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};

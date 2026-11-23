@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a project's file states where it cannot be read (1.30): its roots are not known, whatever else it states.
+
+use super::super::super::{Reading, TOP, Unfound, Value, stated};
+use super::{
+    DEV_DIRS, FLAT, Held, MODULE, MODULE_ROOT, MODULES, PACKAGE_DIR, PACKAGES, PDM_DIR,
+    POETRY_PACKAGES, WHEEL, WHERE, each_held, file, hatch, lib_dir, list, st, table, text,
+};
+
+/// Returns what a file that cannot be read gives: the reading, and no roots, for the top's project, whose roots cannot be read.
+fn unread() -> Held {
+    (Reading::Unread, Err(Unfound::Unread(TOP.to_owned())))
+}
+
+/// A file of setuptools that cannot be read leaves the project's roots unknown, and the codebase unread, whatever else it states.
+///
+/// Scenario: projects of `setuptools.build_meta` at the tree's top, each with its package in its folder, whose `tool` is a text; whose `tool.setuptools` is a list; whose `package-dir` is a list; gives the empty name a number, beside a `where` of `src`; gives the empty name `../x`, above the top; gives `demo_pkg` the folder `/x`, from the system's root; whose `package-dir` gives the empty name `lib` beside a `packages` that is a text; whose `where` is a text; whose `find` is a text; whose `where` is `../x`, beside a `setup.py`; whose `py-modules` lists a number; and whose `packages` is a number.
+///
+/// Expected behavior:
+/// - each of the twelve is read as unread;
+/// - the codebase of each has no roots, for the top's project, whose roots cannot be read.
+#[test]
+fn a_file_of_setuptools_that_cannot_be_read_leaves_the_roots_unknown() {
+    let dir = |name: &str, folder: Value| st(vec![(PACKAGE_DIR, table(vec![(name, folder)]))]);
+    let cases: [(Value, &[&str]); 12] = [
+        (st(vec![(&["tool"], text("x"))]), FLAT),
+        (st(vec![(&["tool", "setuptools"], list(&["x"]))]), FLAT),
+        (st(vec![(PACKAGE_DIR, list(&["lib"]))]), FLAT),
+        (
+            st(vec![
+                (PACKAGE_DIR, table(vec![("", Value::Other)])),
+                (WHERE, list(&["src"])),
+            ]),
+            FLAT,
+        ),
+        (dir("", text("../x")), FLAT),
+        (dir("demo_pkg", text("/x")), FLAT),
+        (
+            st(vec![(PACKAGE_DIR, lib_dir()), (PACKAGES, text("x"))]),
+            FLAT,
+        ),
+        (st(vec![(WHERE, text("src"))]), FLAT),
+        (st(vec![(PACKAGES, table(vec![("find", text("x"))]))]), FLAT),
+        (
+            st(vec![(WHERE, list(&["../x"]))]),
+            &["demo_pkg/__init__.py", "setup.py"],
+        ),
+        (st(vec![(MODULES, Value::List(vec![Value::Other]))]), FLAT),
+        (st(vec![(PACKAGES, Value::Other)]), FLAT),
+    ];
+
+    assert_eq!(each_held(&cases), vec![unread(); 12]);
+}
+
+/// A file of no TOML, or of another backend, that cannot be read leaves the project's roots unknown, and the codebase unread, whatever else it states.
+///
+/// Scenario: projects at the tree's top, each with its package in its folder: one whose file is no TOML; whose `build-system` is a text; whose backend is a number; of hatchling, whose `tool.hatch` is a number; whose wheel's `packages` is a text; names `/demo_pkg`, from the system's root; names the empty text; names `..`, above the top; whose `dev-mode-dirs` name the empty text, alone and beside the wheel's `packages` naming `demo_pkg`; name `/x`, from the system's root, beside the wheel's own `dev-mode-dirs`; whose wheel's `sources` stand beside a `packages` that is a text; of `uv_build`, whose `module-root` is a list, `../x`, above the top, and `/x`, from the system's root; of poetry-core, which lists a `packages` item that is no table, and an item whose `from` is a list; of flit-core, which names the module `a..b`, and names it by a list; and of pdm-backend, whose `package-dir` is a list, and `../x`, above the top.
+///
+/// Expected behavior:
+/// - the file that is no TOML is read as unread;
+/// - each of the twenty others is read as unread, and the codebase of each has no roots, for the top's project, whose roots cannot be read.
+#[test]
+fn a_file_of_another_backend_that_cannot_be_read_leaves_the_roots_unknown() {
+    let of = |backend: &str, keys: &'static [&'static str], value: Value| {
+        file(Some(backend), vec![(keys, value)])
+    };
+    let poetry = |item: Value| {
+        of(
+            "poetry.core.masonry.api",
+            POETRY_PACKAGES,
+            Value::List(vec![item]),
+        )
+    };
+    let sources: &[&str] = &["tool", "hatch", "build", "targets", "wheel", "sources"];
+    let wheel_dirs: &[&str] = &[
+        "tool",
+        "hatch",
+        "build",
+        "targets",
+        "wheel",
+        "dev-mode-dirs",
+    ];
+    let cases: [(Value, &[&str]); 20] = [
+        (
+            file(None, vec![(&["build-system"], text("setuptools"))]),
+            FLAT,
+        ),
+        (
+            file(
+                None,
+                vec![(&["build-system", "build-backend"], Value::Other)],
+            ),
+            FLAT,
+        ),
+        (hatch(vec![(&["tool", "hatch"], Value::Other)]), FLAT),
+        (hatch(vec![(WHEEL, text("src"))]), FLAT),
+        (hatch(vec![(WHEEL, list(&["/demo_pkg"]))]), FLAT),
+        (hatch(vec![(WHEEL, list(&[""]))]), FLAT),
+        (hatch(vec![(WHEEL, list(&[".."]))]), FLAT),
+        (hatch(vec![(DEV_DIRS, list(&[""]))]), FLAT),
+        (
+            hatch(vec![(DEV_DIRS, list(&[""])), (WHEEL, list(&["demo_pkg"]))]),
+            FLAT,
+        ),
+        (
+            hatch(vec![
+                (DEV_DIRS, list(&["/x"])),
+                (wheel_dirs, list(&["src"])),
+            ]),
+            FLAT,
+        ),
+        (
+            hatch(vec![(sources, table(Vec::new())), (WHEEL, text("x"))]),
+            FLAT,
+        ),
+        (of("uv_build", MODULE_ROOT, list(&["src"])), FLAT),
+        (of("uv_build", MODULE_ROOT, text("../x")), FLAT),
+        (of("uv_build", MODULE_ROOT, text("/x")), FLAT),
+        (poetry(text("demo_pkg")), FLAT),
+        (
+            poetry(table(vec![
+                ("include", text("demo_pkg")),
+                ("from", list(&["lib"])),
+            ])),
+            FLAT,
+        ),
+        (of("flit_core.buildapi", MODULE, text("a..b")), FLAT),
+        (of("flit_core.buildapi", MODULE, list(&["demo_pkg"])), FLAT),
+        (of("pdm.backend", PDM_DIR, list(&["lib"])), FLAT),
+        (of("pdm.backend", PDM_DIR, text("../x")), FLAT),
+    ];
+    let paths = vec![
+        "demo_pkg/__init__.py".to_owned(),
+        "pyproject.toml".to_owned(),
+    ];
+
+    assert_eq!(stated(TOP, None, &paths), Reading::Unread);
+    assert_eq!(each_held(&cases), vec![unread(); 20]);
+}

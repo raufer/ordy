@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into its edges: which of a tree's entries are its files, how its roots are found, each file's kind and its module name, the file that a dotted name gives, and what each import names (1.7 to 1.22 and 2.18 to 2.28 of `docs/spec/graph.md`).
+//! A codebase as written, read into its edges: which of a tree's entries are its files, how its roots are found, each file's kind and its module name, the file that a dotted name gives, and what each import names (1.7 to 1.31 and 2.18 to 2.28 of `docs/spec/graph.md`).
 //!
 //! `tree.rs` reads a tree's entries into the codebase's files and what is
-//! left out; `roots.rs` finds its roots, given, stated or inferred;
+//! left out; `stated.rs` reads what a project's file states of its roots;
+//! `roots.rs` finds its roots, given, stated or inferred;
 //! `kind.rs` reads a file's kind, source or test, from its path;
 //! `codebase.rs` holds a [`Codebase`]: its files, its roots in their order,
 //! and each [`Import`] as its statement writes it; `names.rs` a file's
@@ -18,6 +19,7 @@ mod lookup;
 mod names;
 mod read;
 mod roots;
+mod stated;
 mod tree;
 
 #[cfg(test)]
@@ -29,4 +31,5 @@ pub use lookup::{Given, Looked, look_up};
 pub use names::{KEYWORDS, module_name, package, writable};
 pub use read::{AsRead, External, Missing, PARENT_PACKAGE, read};
 pub use roots::{Project, Root, Source, States, Unfound, roots};
+pub use stated::{Reading, Value, stated};
 pub use tree::{Entry, Held, Left, Stands, held};

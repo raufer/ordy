@@ -743,11 +743,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-graph"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+ "model",
+ "ordy-facts",
+ "zerocopy",
+]
+
+[[package]]
 name = "ordy-parse-ruff"
 version = "0.0.1"
 dependencies = [
  "ruff_python_ast",
  "ruff_python_parser",
+]
+
+[[package]]
+name = "ordy-ports"
+version = "0.0.1"
+dependencies = [
+ "ordy-ports-suite",
+]
+
+[[package]]
+name = "ordy-ports-suite"
+version = "0.0.1"
+dependencies = [
+ "ordy-ports",
 ]
 
 [[package]]

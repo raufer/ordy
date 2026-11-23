@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "ordy-ports"
+description = "What the engine asks of the outside: a tree of files at a revision, a cache, a project's own facts, recordings, a parser and a worker."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The in-memory form of each trait passes that trait's suite, in the crate's
+# integration binary: a suite is a test's dependency alone (MAP-012).
+[dev-dependencies]
+ports-suite.workspace = true

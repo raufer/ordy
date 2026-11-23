@@ -10,9 +10,9 @@ use crate::rules::{
 };
 use crate::selector::{Reading, Selector, Unbound};
 
-pub(super) mod larger;
 pub(super) mod names;
 pub(super) mod universe;
+pub(super) mod wider;
 
 /// Wrong for `selectors_are_an_algebra`: its dependents follow each edge forwards, as reach does.
 pub(super) struct ForwardDependents;

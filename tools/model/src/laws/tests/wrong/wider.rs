@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Implementations each wrong for one row of the law of a larger universe, so that each check of `a_larger_universe_is_stricter_or_looser_as_the_form_says` is seen to fail at its own statement.
+//! Implementations each wrong for one row of the law of a wider universe, so that each check of `a_wider_universe_is_stricter_or_looser_as_the_form_says` is seen to fail at its own statement.
 
 use crate::graph::{Files, Graph, Kind};
 use crate::laws::{Implementation, Model};
@@ -18,7 +18,7 @@ pub(crate) enum Row {
 }
 
 /// The model, but wrong for its row alone.
-pub(crate) struct WrongLarger(pub(crate) Row);
+pub(crate) struct WrongWider(pub(crate) Row);
 
 /// Returns `rule` naming as its universe the files that the set it names
 /// leaves out, where it names one and its form is of `row`.
@@ -50,7 +50,7 @@ fn left_out(rule: &Rule, row: Row) -> Rule {
     }
 }
 
-impl Implementation for WrongLarger {
+impl Implementation for WrongWider {
     fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
         Model.select(graph, selector)
     }

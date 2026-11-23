@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A larger universe is stricter or looser as the rule's form and sign say (4.11 of `docs/spec/rules.md`).
+//! A wider universe is stricter or looser as the rule's form and sign say (4.11 of `docs/spec/rules.md`).
 
 use crate::graph::Graph;
 use crate::rules::{Form, Holds, Rule, Side, Universe};
@@ -16,29 +16,29 @@ use crate::laws::strategy::{self, Mix};
 /// possible edges, judged with each of two universes of
 /// [`strategy::nested`], the second holding every file of the first. A
 /// forbid, an acyclic rule or a bound's upper side that holds on smaller
-/// graphs or on both finds with the larger universe every breach that it
-/// finds with the smaller, each certain one certain; a bound's lower side
+/// graphs or on both finds with the wider universe every breach that it
+/// finds with the narrower, each certain one certain; a bound's lower side
 /// with no subject that holds on larger graphs or on both finds with the
-/// larger universe no breach that it does not find with the smaller. A case
+/// wider universe no breach that it does not find with the narrower. A case
 /// meets the law's premise where the rule is one of those, and could fail
 /// where the two universes differ on the graph.
 ///
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn a_larger_universe_is_stricter_or_looser_as_the_form_says(
+pub fn a_wider_universe_is_stricter_or_looser_as_the_form_says(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
     let drawn = strategy::rule(random, &graph);
-    let (smaller, larger) = strategy::nested(random, &graph);
-    held_with_both(implementation, &graph, &drawn, (smaller, larger))
+    let (narrower, wider) = strategy::nested(random, &graph);
+    held_with_both(implementation, &graph, &drawn, (narrower, wider))
 }
 
 /// Holds 4.11 of the rules page of `rule` on `graph`, judged with the
-/// smaller and then with the larger of `universes`, the second holding
-/// every file of the first: stricter with the larger for a forbid, an
+/// narrower and then with the wider of `universes`, the second holding
+/// every file of the first: stricter with the wider for a forbid, an
 /// acyclic rule and an upper side that hold on smaller graphs or on both,
 /// looser for a lower side with no subject that holds on larger graphs or
 /// on both, and nothing of any other rule, which meets no premise.
@@ -50,15 +50,15 @@ pub(crate) fn held_with_both(
     implementation: &dyn Implementation,
     graph: &Graph,
     rule: &Rule,
-    (smaller, larger): (Universe, Universe),
+    (narrower, wider): (Universe, Universe),
 ) -> Result<Case, String> {
-    let differ = smaller.of(graph).files() != larger.of(graph).files();
+    let differ = narrower.of(graph).files() != wider.of(graph).files();
     let within = Rule {
-        universe: smaller,
+        universe: narrower,
         ..rule.clone()
     };
     let beyond = Rule {
-        universe: larger,
+        universe: wider,
         ..rule.clone()
     };
     let holds = implementation.holds(&within);

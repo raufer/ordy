@@ -3,18 +3,19 @@
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
-    a_larger_universe_is_stricter_or_looser_as_the_form_says,
     a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says,
     a_rule_judges_no_file_outside_the_universe_that_it_names,
-    a_rule_that_says_nothing_never_judges_a_test, check, lists_every_breach_as_the_model_does,
-    names_each_breach_in_its_canonical_form, no_answer_depends_on_order, selectors_are_an_algebra,
-    the_unit_graph_proves_kept_alone, verdicts_are_three_valued, what_a_file_names_it_reaches,
+    a_rule_that_says_nothing_never_judges_a_test,
+    a_wider_universe_is_stricter_or_looser_as_the_form_says, check,
+    lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
+    no_answer_depends_on_order, selectors_are_an_algebra, the_unit_graph_proves_kept_alone,
+    verdicts_are_three_valued, what_a_file_names_it_reaches,
 };
 
 use super::points::{Check, WrongFor};
-use super::wrong::larger::{Row, WrongLarger};
 use super::wrong::names::{Hop, WrongHop};
 use super::wrong::universe::{Judged, WrongUniverse};
+use super::wrong::wider::{Row, WrongWider};
 use super::wrong::{
     EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, SignBlind, WholeBreach,
 };
@@ -394,23 +395,23 @@ fn a_rule_judges_no_file_outside_the_universe_that_it_names_on_the_model_and_eac
     assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
 }
 
-/// The law that a larger universe is stricter or looser as the rule's form says, 4.11 and 4.12 of the rules page, holds on the model, and each of its two checks fails on the implementation wrong for it alone.
+/// The law that a wider universe is stricter or looser as the rule's form says, 4.11 and 4.12 of the rules page, holds on the model, and each of its two checks fails on the implementation wrong for it alone.
 ///
-/// Scenario: `a_larger_universe_is_stricter_or_looser_as_the_form_says` runs over the seeds 0 to 1999, its strategy `strategy::rule` judged with each of two universes of `strategy::nested`, the second holding every file of the first, on `strategy::graph` with test files and certain and possible edges; on the model, and on each implementation of `wrong/larger.rs`: one whose forbids, acyclic rules and upper sides that name their universe judge the files that the set leaves out, and one whose lower sides with no subject do.
+/// Scenario: `a_wider_universe_is_stricter_or_looser_as_the_form_says` runs over the seeds 0 to 1999, its strategy `strategy::rule` judged with each of two universes of `strategy::nested`, the second holding every file of the first, on `strategy::graph` with test files and certain and possible edges; on the model, and on each implementation of `wrong/wider.rs`: one whose forbids, acyclic rules and upper sides that name their universe judge the files that the set leaves out, and one whose lower sides with no subject do.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - the first implementation is broken at rules 4.11, stricter, and exits `1`;
 /// - the second is broken at rules 4.11, looser, and exits `1`.
 #[test]
-fn a_larger_universe_is_stricter_or_looser_as_the_form_says_on_the_model_and_each_check_fails_where_it_alone_is_wrong()
+fn a_wider_universe_is_stricter_or_looser_as_the_form_says_on_the_model_and_each_check_fails_where_it_alone_is_wrong()
  {
     let model = check(SEEDS, |random| {
-        a_larger_universe_is_stricter_or_looser_as_the_form_says(&Model, random)
+        a_wider_universe_is_stricter_or_looser_as_the_form_says(&Model, random)
     });
     let wrong = [Row::Stricter, Row::Looser].map(|row| {
         check(SEEDS, |random| {
-            a_larger_universe_is_stricter_or_looser_as_the_form_says(&WrongLarger(row), random)
+            a_wider_universe_is_stricter_or_looser_as_the_form_says(&WrongWider(row), random)
         })
     });
 
@@ -446,7 +447,7 @@ fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
         what_a_file_names_it_reaches,
         a_rule_that_says_nothing_never_judges_a_test,
         a_rule_judges_no_file_outside_the_universe_that_it_names,
-        a_larger_universe_is_stricter_or_looser_as_the_form_says,
+        a_wider_universe_is_stricter_or_looser_as_the_form_says,
     ];
 
     let outcomes: Vec<Outcome> = members

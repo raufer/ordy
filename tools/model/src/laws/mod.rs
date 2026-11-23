@@ -25,7 +25,7 @@
 //! rules page); `universe.rs`, that a rule that says nothing of tests never
 //! judges a test file (1.12 and 6.5 of the rules page), and that a rule
 //! judges no file outside the universe that it names (1.21 and 6.5); and
-//! `larger.rs`, that a larger universe is stricter or looser as the rule's
+//! `wider.rs`, that a wider universe is stricter or looser as the rule's
 //! form says (4.11 and 4.12 of the rules page).
 
 mod algebra;
@@ -53,9 +53,9 @@ pub use harness::{Case, Outcome, SHARE, check};
 pub use identity::names_each_breach_in_its_canonical_form;
 pub use implementation::{Implementation, Model};
 pub use judged::{
-    a_larger_universe_is_stricter_or_looser_as_the_form_says,
     a_rule_judges_no_file_outside_the_universe_that_it_names,
-    a_rule_that_says_nothing_never_judges_a_test, what_a_file_names_it_reaches,
+    a_rule_that_says_nothing_never_judges_a_test,
+    a_wider_universe_is_stricter_or_looser_as_the_form_says, what_a_file_names_it_reaches,
 };
 pub use listing::lists_every_breach_as_the_model_does;
 pub use order::{no_answer_depends_on_order, shuffled_rule};

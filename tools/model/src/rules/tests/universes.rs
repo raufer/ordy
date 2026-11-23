@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A universe that a rule names, each test against a statement of sections 1 and 4 of `docs/spec/rules.md`: the set that names it, what each form judges in it, a universe of no file, and a larger universe where neither is known.
+//! A universe that a rule names, each test against a statement of sections 1 and 4 of `docs/spec/rules.md`: the set that names it, what each form judges in it, a universe of no file, and a wider universe where the page states nothing.
 
 use crate::graph::Certainty::Certain;
 use crate::graph::{EVERY, Edge, Files, Graph, Kind};
@@ -342,7 +342,7 @@ fn a_universe_that_names_no_file_leaves_a_rule_nothing_to_judge() {
     );
 }
 
-/// Of a larger universe neither is known for a lower side that has a subject, for a forbid that reads the graph at a negative place, and for a lower side with no subject that reads it at a positive one: each is kept, broken and kept again as its universe grows.
+/// Of a wider universe nothing is stated for a lower side that has a subject, for a forbid that reads the graph at a negative place, and for a lower side with no subject that reads it at a positive one: each turns twice as its universe widens, kept, broken and kept again, or broken, kept and broken again.
 ///
 /// Scenario: on the files `a`, `b`, `c` and `x`, `b` loads `a`, three rules are each judged naming three universes, each holding the one before. A lower side of at least one, for each member of `a` and `c`, counting `x` united with what of `self` is `a`, names `a`; `a` and `c`; and `a`, `c` and `x`. A forbid of `a` less the reach of `b`, to `a`, names no file; `a`; and `a` and `b`. A lower side of at least one, with no subject, counting `a` less the reach of `b`, names the same three.
 ///
@@ -351,7 +351,7 @@ fn a_universe_that_names_no_file_leaves_a_rule_nothing_to_judge() {
 /// - the forbid is kept on no file, broken by `a` with itself, and kept once the reach of `b` holds `a`;
 /// - the lower side with no subject is broken on no file, kept counting `a`, and broken once the reach of `b` holds `a`.
 #[test]
-fn of_a_larger_universe_neither_is_known_where_the_page_says_so() {
+fn a_rule_of_which_the_page_states_nothing_turns_twice_as_its_universe_widens() {
     let given = graph(&["a", "b", "c", "x"], &[("b", "a")]);
     let less_the_reach_of_b = Selector::difference(
         Selector::paths(&["a"]),
@@ -433,5 +433,48 @@ fn a_universe_named_by_kind_is_judged_as_the_universe_of_that_kind() {
             forbidden("a", "b", &["a", "t", "b"]),
             forbidden("t", "b", &["t", "b"])
         ]
+    );
+}
+
+/// A rule is judged on a base that holds none of its universe's files: one that has a subject is kept there, on nothing, and each breach of its head is new.
+///
+/// Scenario: a forbid of `a` to `b` names as its universe the unit `u`. The base holds `a` and `b`, `a` loading `b`, and no unit; the head holds the same, with the unit `u` of the two files. The rule is judged on the base, and its head is compared with the base.
+///
+/// Expected behavior:
+/// - on the base, where the universe names no file, the rule is judged and kept, with no breach, though `a` loads `b` there;
+/// - the head's one breach, `a` with `b`, is new.
+#[test]
+fn a_rule_is_judged_on_a_base_that_holds_none_of_its_universe_s_files() {
+    let with = |units: Vec<crate::graph::Unit>| {
+        Graph::new(
+            files(&["a", "b"]),
+            vec![Edge::new("a", "b", Certain)],
+            units,
+        )
+        .unwrap()
+    };
+    let (base, head) = (
+        with(Vec::new()),
+        with(vec![crate::graph::Unit::new("u", &["a", "b"])]),
+    );
+    let forbid = rule(
+        Form::Forbid {
+            subject: of_files(&["a"]),
+            to: Selector::paths(&["b"]),
+            forbids: Forbids::Reaching,
+        },
+        Universe::Named(Plain::Unit("u".to_owned())),
+    );
+
+    let on_base = judge(&forbid, &base).unwrap();
+    let compared = crate::rules::compare(&forbid, &base, &head).unwrap();
+
+    assert_eq!(
+        (on_base.verdict, on_base.breaches.len()),
+        (Verdict::Kept, 0)
+    );
+    assert_eq!(
+        compared,
+        [(forbidden("a", "b", &["a", "b"]), crate::rules::State::New)]
     );
 }

@@ -9,23 +9,24 @@ use crate::first::Held;
 use super::given::{pages, planted};
 
 /// A case whose forbid names its universe, on a graph where `a.py` reaches
-/// `c.py` through the test file `t.py`, inside the universe, and through
-/// `x.py`, outside it.
+/// `c.py` through `b.py`, outside the universe, and through the test file
+/// `t.py`, inside it: with `b.py` judged, the chain would pass it, since
+/// its path comes first.
 const NAMED: &str = r#"# A universe that a rule names
 
 ```toml layer-1
 [graphs.tree]
-files = ["a.py", "c.py", "t.py", "x.py"]
+files = ["a.py", "b.py", "c.py", "t.py"]
 tests = ["t.py"]
-certain = [["a.py", "t.py"], ["t.py", "c.py"], ["a.py", "x.py"], ["x.py", "c.py"]]
+certain = [["a.py", "b.py"], ["b.py", "c.py"], ["a.py", "t.py"], ["t.py", "c.py"]]
 
 [[rules]]
 id = "a-reaches-no-c"
 form = "forbid"
-subject = ["a.py", "x.py"]
+subject = ["a.py", "b.py"]
 grain = "files"
 to = ["c.py"]
-universe = { difference = [["a.py", "c.py", "t.py", "x.py"], ["x.py"]] }
+universe = { difference = [["a.py", "b.py", "c.py", "t.py"], ["b.py"]] }
 
 [[judged]]
 rule = "a-reaches-no-c"
@@ -52,10 +53,10 @@ answer = "a sketch"
 
 /// A rule's `universe` names the files that it judges, of either kind, in place of what `tests` says.
 ///
-/// Scenario: on a graph where `a.py` reaches `c.py` through the test file `t.py` and through `x.py`, a case judges a forbid of `a.py` and `x.py` to `c.py` whose `universe` is the four files less `x.py`; it is checked on the model.
+/// Scenario: on a graph where `a.py` reaches `c.py` through `b.py` and through the test file `t.py`, two routes of one length of which the one through `b.py` comes first, a case judges a forbid of `a.py` and `b.py` to `c.py` whose `universe` is the four files less `b.py`; it is checked on the model.
 ///
 /// Expected behavior:
-/// - the case holds, having compared one judgment: the forbid is broken by `a.py` alone, by the chain through the test file, `x.py` being no member and no file of a route.
+/// - the case holds, having compared one judgment: the forbid is broken by `a.py` alone, `b.py` being no member, and by the chain through the test file, `b.py` being no file of a route.
 #[test]
 fn a_rule_s_universe_names_the_files_that_it_judges_in_a_case() {
     let checked = checked("named.md", NAMED, &Model, &pages());

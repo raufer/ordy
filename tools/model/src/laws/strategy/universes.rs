@@ -82,8 +82,8 @@ pub fn nested(random: &mut Random, graph: &Graph) -> (Universe, Universe) {
         _ => {
             let set = named(random, graph, 2);
             let more = Box::new(named(random, graph, 2));
-            let larger = Plain::Union(Box::new(set.clone()), more);
-            (Universe::Named(set), Universe::Named(larger))
+            let wider = Plain::Union(Box::new(set.clone()), more);
+            (Universe::Named(set), Universe::Named(wider))
         }
     }
 }

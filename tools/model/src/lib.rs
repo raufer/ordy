@@ -16,7 +16,8 @@
 //! as a property of any [`Implementation`], and the harness that runs a
 //! property over a range of seeds.
 //!
-//! The model depends on nothing, and every answer is a set or a sorted
+//! The model depends on nothing of the workspace, and outside it on
+//! Unicode's tables of identifiers alone, and every answer is a set or a sorted
 //! list, so that no answer depends on the order in which anything was
 //! given. A crate depends on it in its tests alone.
 

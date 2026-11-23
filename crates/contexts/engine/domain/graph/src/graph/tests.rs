@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the frozen graph's reading: the order of each list, what a name resolves to, an id that names nothing, and that reading changes nothing.
+//! The tests of the frozen graph's reading: the order of each list, an id that names nothing, and that reading changes nothing; `names.rs` holds those of the names, the external packages and the missing imports.
+
+mod names;
 
 use crate::{Builder, Certainty, Graph, Head, Kind, Loads, MechanismId, Snapshot};
 
@@ -208,54 +210,6 @@ fn a_unit_gives_its_files_in_the_order_of_their_paths_and_a_file_its_unit() {
     assert_eq!(unit_of("billing/__init__.py"), Some(units[0]));
     assert_eq!(unit_of("billing/ledger.py"), Some(units[0]));
     assert_eq!(unit_of("app.py"), None);
-}
-
-/// A dotted name resolves to its longest module name, and says how many parts it dropped.
-///
-/// Scenario: in the graph of the package, the module names are `app`, `billing` and `billing.ledger`, each as it was given, and `notes.txt` was given none; five dotted names that hold a module name are resolved, then four that hold none, then five that are empty or have an empty part.
-///
-/// Expected behavior:
-/// - each file gives the module name that it was given, and `notes.txt` none;
-/// - `billing.ledger` resolves to itself, with no part dropped, and to `billing/ledger.py`; `billing.ledger.Entry.new` to the same, with 2 parts dropped;
-/// - `billing` resolves to itself and to `billing/__init__.py`; `billing.invoice` and `billing.ledgers` to the same, each with 1 part dropped, the last since `billing.ledger` is no prefix of it that ends at a dot;
-/// - `billin`, `apps`, `ledger` and `Billing.ledger` resolve to nothing;
-/// - the empty name, `.`, `.billing`, `billing.` and `billing..ledger` resolve to nothing, though `billing` is what is left of the last two once a part is dropped.
-#[test]
-fn a_dotted_name_resolves_to_its_longest_module_name_and_says_how_many_parts_it_dropped() {
-    let snapshot = package();
-    let graph: Graph<'_, Head> = Graph::of(&snapshot);
-    let file = |path| graph.file(path).unwrap();
-
-    let resolved = |name| {
-        graph.resolve(name).map(|resolved| {
-            let files: Vec<_> = resolved
-                .files()
-                .map(|file| graph.path(file).unwrap())
-                .collect();
-            (resolved.module(), resolved.dropped(), files)
-        })
-    };
-
-    assert_eq!(graph.module(file("app.py")), Some("app"));
-    assert_eq!(graph.module(file("billing/__init__.py")), Some("billing"));
-    assert_eq!(
-        graph.module(file("billing/ledger.py")),
-        Some("billing.ledger")
-    );
-    assert_eq!(graph.module(file("notes.txt")), None);
-    let ledger = |dropped| Some(("billing.ledger", dropped, vec!["billing/ledger.py"]));
-    let billing = |dropped| Some(("billing", dropped, vec!["billing/__init__.py"]));
-    assert_eq!(resolved("billing.ledger"), ledger(0));
-    assert_eq!(resolved("billing.ledger.Entry.new"), ledger(2));
-    assert_eq!(resolved("billing"), billing(0));
-    assert_eq!(resolved("billing.invoice"), billing(1));
-    assert_eq!(resolved("billing.ledgers"), billing(1));
-    for name in ["billin", "apps", "ledger", "Billing.ledger"] {
-        assert_eq!(resolved(name), None, "{name}");
-    }
-    for name in ["", ".", ".billing", "billing.", "billing..ledger"] {
-        assert_eq!(resolved(name), None, "{name}");
-    }
 }
 
 /// A place of the graph's files gives its file back, and a place past them gives none.

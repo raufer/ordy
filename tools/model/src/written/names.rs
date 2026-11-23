@@ -5,8 +5,8 @@ use super::codebase::{Codebase, TOP};
 use super::lookup::{Given, look_up};
 
 /// The keywords of Python, which no import statement can write as a part
-/// of a dotted name.
-const KEYWORDS: [&str; 35] = [
+/// of a dotted name (1.9).
+pub const KEYWORDS: [&str; 35] = [
     "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
     "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import",
     "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
@@ -25,15 +25,17 @@ pub(super) fn under<'f>(root: &str, file: &'f str) -> Option<&'f str> {
 }
 
 /// Returns whether an import statement can write `part`: an identifier of
-/// Python, a letter or `_` and then letters, digits and `_`, that is no
-/// keyword (1.9).
+/// Python, whose first character is `_` or one of Unicode's `XID_Start`
+/// and whose others are of its `XID_Continue`, that is no keyword (1.9).
+/// The part is taken as it is written: Python folds an identifier to its
+/// normal form NFKC, and this reading does not.
 #[must_use]
 pub fn writable(part: &str) -> bool {
     let mut characters = part.chars();
     characters
         .next()
-        .is_some_and(|first| first == '_' || first.is_alphabetic())
-        && characters.all(|character| character == '_' || character.is_alphanumeric())
+        .is_some_and(|first| first == '_' || unicode_ident::is_xid_start(first))
+        && characters.all(unicode_ident::is_xid_continue)
         && !KEYWORDS.contains(&part)
 }
 

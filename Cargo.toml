@@ -17,6 +17,7 @@ members = [
     "crates/contexts/engine/domain/facts",
     "crates/contexts/engine/domain/graph",
     "crates/formats",
+    "crates/mechanisms/fold",
     "tools/xtask",
     "tools/model",
     "tools/replay",

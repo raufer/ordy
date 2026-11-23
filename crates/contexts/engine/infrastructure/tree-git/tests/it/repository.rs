@@ -205,7 +205,7 @@ fn a_repository_of_another_object_format_is_refused_by_the_name_of_its_format() 
 
 /// A folder that is not absolute is read from where the process stood when it was opened.
 ///
-/// Scenario: the suite's head is recorded in a repository, which is opened by a path that is not absolute, from where the test's process stands; its working tree is made, and then the process moves to another folder.
+/// Scenario: the suite's head is recorded in a repository, which is opened by a path that is not absolute: as many climbs as the folder in which the test's process stands has folders above it, and then the repository's path from the root. Its working tree is made, and then the process moves to a folder that lies deeper than the one it stood in, from which the same path names no folder.
 ///
 /// Expected behavior:
 /// - the tree holds what the suite's head holds, read after the process moved.
@@ -213,11 +213,14 @@ fn a_repository_of_another_object_format_is_refused_by_the_name_of_its_format() 
 fn a_folder_that_is_not_absolute_is_read_from_where_the_process_stood_when_it_was_opened() {
     let folder = checkout(room(), "repository-relative", &Prepared::head());
     let stood = std::env::current_dir().expect("the process stands in a folder");
-    let climb: PathBuf = stood
+    let depth = stood
         .components()
         .filter(|part| matches!(part, Component::Normal(_)))
-        .map(|_| "..")
-        .collect();
+        .count();
+    let climb: PathBuf = std::iter::repeat_n("..", depth).collect();
+    let deeper: PathBuf = std::iter::repeat_n("deeper", depth).collect();
+    let elsewhere = folder.home().join(deeper);
+    std::fs::create_dir_all(&elsewhere).expect("the deeper folder is made");
     let from_the_root = folder
         .path()
         .strip_prefix("/")
@@ -227,7 +230,7 @@ fn a_folder_that_is_not_absolute_is_read_from_where_the_process_stood_when_it_wa
         .working_tree()
         .expect("the repository has a working tree");
 
-    std::env::set_current_dir(folder.home()).expect("the process moves");
+    std::env::set_current_dir(&elsewhere).expect("the process moves");
 
     assert_holds(&tree, &Prepared::head());
     std::env::set_current_dir(stood).expect("the process moves back");

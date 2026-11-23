@@ -83,8 +83,10 @@ impl User {
     /// Returns the user's exclude file, whether or not it is there: the
     /// one that the user's configuration states, the later file's word
     /// over the earlier's as git reads them, or the default place where
-    /// none states one. A configuration that cannot be read states
-    /// nothing.
+    /// none states one. What can be read of the configuration is
+    /// honoured: a file that cannot be read states nothing, and an include
+    /// that is missing, cannot be expanded or leads back to itself is
+    /// passed over.
     pub(super) fn exclude_file(&self) -> Option<PathBuf> {
         let folder = self
             .config_home

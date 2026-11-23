@@ -4,16 +4,10 @@
 use super::given::path;
 use crate::tree::{Revision, Token, TreeError};
 
-/// Each refusal of a request of a tree says what happened and what to do, with the name or the path that it is about.
-///
-/// Scenario: the members are the six alternatives of the tree's error that refuse a revision or a path, each made with `r1`, `pkg/mod.py`, `pkg` or the bytes `../x`, as its alternative takes, and written as text.
-///
-/// Expected behavior:
-/// - each text is exactly the one written beside it here.
-#[test]
-fn each_refusal_of_a_request_of_a_tree_says_what_happened_and_what_to_do() {
+/// Returns the six refusals of a revision or of a path, each with its text.
+fn of_a_request() -> [(TreeError, &'static str); 6] {
     let revision = || "r1".to_owned();
-    let cases = [
+    [
         (
             TreeError::NoSuchRevision {
                 revision: revision(),
@@ -51,22 +45,12 @@ fn each_refusal_of_a_request_of_a_tree_says_what_happened_and_what_to_do() {
             },
             "`pkg/mod.py` cannot stand beneath `pkg`, which is a file, a link or a nested tree, and no folder. Put one of the two at another path.",
         ),
-    ];
-
-    for (error, text) in cases {
-        assert_eq!(error.to_string(), text);
-    }
+    ]
 }
 
-/// Each refusal of a folder says what happened and what to give, with the folder that it is about.
-///
-/// Scenario: the members are the six alternatives of the tree's error that refuse a folder, each made with `/srv/code`, and `/srv/code/src` where it names a folder inside another, and written as text.
-///
-/// Expected behavior:
-/// - each text is exactly the one written beside it here.
-#[test]
-fn each_refusal_of_a_folder_says_what_happened_and_what_to_give() {
-    let cases = [
+/// Returns the six refusals of a folder, each with its text.
+fn of_a_folder() -> [(TreeError, &'static str); 6] {
+    [
         (
             TreeError::NoSuchFolder {
                 folder: "/srv/code".to_owned(),
@@ -105,9 +89,18 @@ fn each_refusal_of_a_folder_says_what_happened_and_what_to_give() {
             },
             "The folder `/srv/code` could not be read: permission denied. Mend what refused, and ask again.",
         ),
-    ];
+    ]
+}
 
-    for (error, text) in cases {
+/// Each refusal says what happened and what to do, with the name or the path that it is about.
+///
+/// Scenario: the members are the twelve alternatives of the tree's error, each made with `r1`, `pkg/mod.py`, `pkg`, the bytes `../x`, or `/srv/code` and `/srv/code/src`, as its alternative takes, and written as text.
+///
+/// Expected behavior:
+/// - each text is exactly the one written beside it here.
+#[test]
+fn each_refusal_says_what_happened_and_what_to_do() {
+    for (error, text) in of_a_request().into_iter().chain(of_a_folder()) {
         assert_eq!(error.to_string(), text);
     }
 }

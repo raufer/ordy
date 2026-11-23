@@ -285,6 +285,37 @@ fn a_file_that_git_is_told_to_assume_unchanged_is_read_from_disk_all_the_same() 
     assert_holds(&tree, &Prepared::head().file("pkg/kept.py", "import sys\n"));
 }
 
+/// What is neither a file, a link nor a folder is no entry and no file.
+///
+/// Scenario: on a clean checkout of the suite's head, the tracked file `pkg/kept.py` is replaced on disk by a named pipe, which the `mkfifo` program makes.
+///
+/// Expected behavior:
+/// - the program makes the pipe;
+/// - the tree holds the head's entries without `pkg/kept.py`;
+/// - the bytes of `pkg/kept.py` are refused as no such file.
+#[test]
+fn what_is_neither_a_file_a_link_nor_a_folder_is_no_entry_and_no_file() {
+    let folder = checkout(room(), "working-pipe", &Prepared::head());
+    let place = folder.path().join("pkg/kept.py");
+    std::fs::remove_file(&place).expect("the file is removed");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&place)
+        .status()
+        .expect("the program starts");
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    assert!(made.success());
+    assert_holds(&tree, &Prepared::head().without("pkg/kept.py"));
+    let asked = TreePath::new("pkg/kept.py").expect("the path is a path");
+    assert_eq!(
+        tree.bytes(&asked),
+        Err(TreeError::NoSuchFile {
+            path: asked.clone()
+        })
+    );
+}
+
 /// A folder that a sparse index holds in place of its files is no path of the tree.
 ///
 /// Scenario: a repository records `a.py`, `in/kept.py`, `out/dropped.py` and `out/deep/dropped.py`, and is then made sparse with a sparse index, keeping the folder `in`: git removes the folder `out` from disk, and its index holds `out/` as one folder in place of the two files.

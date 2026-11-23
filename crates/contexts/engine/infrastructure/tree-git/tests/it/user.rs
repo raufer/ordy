@@ -11,7 +11,7 @@ use ports::{Tree as _, TreeError, WorkingTrees as _};
 use ports_suite::tree::{Folder, Prepared, assert_holds};
 
 use crate::git::{add, checkout, git, listed_by_git};
-use crate::room::room;
+use crate::room::{Locked, room};
 
 /// The variable that hands the repository's folder to the second run of
 /// the test that runs itself.
@@ -131,6 +131,51 @@ fn the_working_tree_ignores_what_the_user_s_own_exclude_file_names() {
         &as_no_user,
         &listed.file(".venv/lib.py", OF_THE_ENVIRONMENT),
     );
+}
+
+/// A user's configuration is read as far as it can be read.
+///
+/// Scenario: on a clean checkout of the suite's head, `.venv/lib.py` and `notes.txt` are made, unrecorded. The members are three homes, in each of which the configuration states an exclude file that names `.venv/`, and the default place, which is read only where no configuration states a file, names `notes.txt`. In the first, `.gitconfig` first includes a file under the home of a user by name, which this adapter expands for nobody. In the second, `.gitconfig` first includes itself. In the third, `git/config` under `.config` states the file, and `.gitconfig`, which is read after it, is at the mode `000`.
+///
+/// Expected behavior:
+/// - the third's `.gitconfig` is a file that the test's user cannot read;
+/// - as each user, the tree holds the head's entries and `notes.txt`, and nothing under `.venv`: what could be read of the configuration is honoured.
+#[test]
+fn a_user_s_configuration_is_read_as_far_as_it_can_be_read() {
+    let stated = "[core]\n\texcludesFile = ~/my-ignore\n";
+    let unexpanded = format!("[include]\n\tpath = ~nobody-of-that-name/more\n{stated}");
+    let of_itself = format!("[include]\n\tpath = ~/.gitconfig\n{stated}");
+    let rest = [
+        ("my-ignore", ".venv/\n"),
+        (".config/git/ignore", "notes.txt\n"),
+    ];
+    let homes = [
+        ("unexpanded", ".gitconfig", unexpanded.as_str(), None),
+        ("of-itself", ".gitconfig", of_itself.as_str(), None),
+        ("unread", ".config/git/config", stated, Some(".gitconfig")),
+    ];
+    let folder = with_unrecorded_work("user-as-far");
+    let listed = Prepared::head().file("notes.txt", "notes\n");
+
+    for (name, file, text, closed) in homes {
+        let home = folder.home().join(name);
+        at_home(&home, &[(file, text)]).expect("the home's files are written");
+        at_home(&home, &rest).expect("the home's files are written");
+        let closed = closed.map(|closed| home.join(closed));
+        let _locked = closed.as_ref().map(|closed| {
+            std::fs::write(closed, stated).expect("the file is written");
+            Locked::at(closed, 0o000).expect("the file's mode is set")
+        });
+
+        let as_the_user = Repositories::of(User::at(&home))
+            .working_tree(folder.path())
+            .expect("the folder holds a working tree");
+
+        if let Some(closed) = &closed {
+            assert!(std::fs::read(closed).is_err(), "{name}");
+        }
+        assert_holds(&as_the_user, &listed);
+    }
 }
 
 /// A user is found by the values of git's three variables.

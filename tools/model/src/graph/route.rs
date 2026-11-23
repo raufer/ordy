@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reach, dependents and the chain, on one set of edges (3.1 to 3.7 of `docs/spec/graph.md`).
+//! Reach, dependents and the chain, on one set of edges, and imports and importers, one hop on the edges that files name (3.1 to 3.7 and 2.12 to 2.14 of `docs/spec/graph.md`).
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -19,6 +19,29 @@ pub fn reach(from: &Files, edges: &Edges) -> Files {
 #[must_use]
 pub fn dependents(to: &Files, edges: &Edges) -> Files {
     walk(to, edges, |(before, after)| (after, before))
+}
+
+/// Returns the imports of `from` on `named`: every file that a file of
+/// `from` names, by one edge, and no other (3.10 to 3.12 of
+/// `docs/spec/selector.md`).
+#[must_use]
+pub fn imports(from: &Files, named: &Edges) -> Files {
+    named
+        .iter()
+        .filter(|(before, _)| from.contains(before))
+        .map(|(_, after)| after.clone())
+        .collect()
+}
+
+/// Returns the importers of `to` on `named`: every file that names a file
+/// of `to`, by one edge, and no other.
+#[must_use]
+pub fn importers(to: &Files, named: &Edges) -> Files {
+    named
+        .iter()
+        .filter(|(_, after)| to.contains(after))
+        .map(|(before, _)| before.clone())
+        .collect()
 }
 
 /// Returns every file that `start` reaches when each edge is read through

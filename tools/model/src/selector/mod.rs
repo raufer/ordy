@@ -10,5 +10,6 @@ mod set;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use evaluate::names;
 pub use evaluate::{Binding, Reading, Unbound, evaluate};
 pub use set::{Own, Selector};

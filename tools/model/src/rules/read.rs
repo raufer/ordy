@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The breaches that one reading of a graph finds, with their proofs (sections 1 to 3 of `docs/spec/rules.md`).
+//! The breaches that one reading of a graph finds, with their proofs, on the graph of the rule's universe (sections 1 to 3 of `docs/spec/rules.md`).
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Files, Graph, chain};
-use crate::selector::{Binding, Reading, Selector, Unbound, evaluate};
+use crate::graph::{Edges, File, Files, Graph, chain};
+use crate::selector::{Binding, Reading, Selector, Unbound, evaluate, names};
 
 use super::breach::{Identity, Member, Proof};
-use super::rule::{Form, Grain, Rule, Side, Subject};
+use super::rule::{Forbids, Form, Grain, Rule, Side, Subject};
 
 /// A subject's members, each with the files that it holds.
 type Members = Vec<(Member, Files)>;
 
 /// Returns the breaches that `reading` of `graph` finds of `rule`, each by
-/// its identity, with its proof, on the edges that the rule follows (1.9):
-/// a reach follows the rule's edges for what it is not given itself.
+/// its identity, with its proof, on the graph of the rule's universe (1.10)
+/// and the edges that the rule follows (1.9): a reach follows the rule's
+/// edges for what it is not given itself, and a forbid with `direct = true`
+/// judges what its members name (1.13, 1.14).
 ///
 /// # Errors
 ///
@@ -25,16 +27,26 @@ pub fn read(
     graph: &Graph,
     reading: Reading<'_>,
 ) -> Result<BTreeMap<Identity, Proof>, Unbound> {
+    let graph = &rule.universe.of(graph);
     let reading = reading.following(&rule.followed);
     let routes = graph.followed(reading.positive, &rule.followed);
     let id = rule.id.clone();
     let mut found = BTreeMap::new();
     match &rule.form {
-        Form::Forbid { subject, to } => {
+        Form::Forbid {
+            subject,
+            to,
+            forbids,
+        } => {
+            let named = names(graph, reading, None);
             for hand in in_hand(subject, graph, reading)? {
                 for reached in evaluate(to, graph, reading, Some(hand.binding()))? {
                     let target = Files::from([reached.clone()]);
-                    if let Some(route) = chain(&hand.files, &target, &routes) {
+                    let proof = match forbids {
+                        Forbids::Reaching => chain(&hand.files, &target, &routes),
+                        Forbids::Naming => hop(&hand.files, &reached, &named),
+                    };
+                    if let Some(route) = proof {
                         let identity = Identity::Forbid {
                             rule: id.clone(),
                             member: hand.member.clone(),
@@ -94,6 +106,16 @@ pub fn read(
         }
     }
     Ok(found)
+}
+
+/// Returns the edge by which a file of `files` names `reached`, of those
+/// files the first by its path, as a chain of one hop (section 3's table);
+/// `None` where none names it.
+fn hop(files: &Files, reached: &File, named: &Edges) -> Option<Vec<File>> {
+    files
+        .iter()
+        .find(|file| named.contains(&((*file).clone(), reached.clone())))
+        .map(|file| vec![file.clone(), reached.clone()])
 }
 
 /// Returns the members of `subject`, each with its files, in the order of

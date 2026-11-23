@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The reference model: the plainest reading of the specification, which every fast path is tested against.
 //!
-//! [`graph`] reads `docs/spec/graph.md`: files, certain and possible
-//! edges, each edge's hop word and mechanism, the edges that a rule or a
-//! question follows,
+//! [`graph`] reads `docs/spec/graph.md`: files and the kind of each,
+//! certain and possible edges, each edge's hop word and mechanism, the
+//! edges that a rule or a question follows, what a file names,
 //! routes, reach, dependents, chains and the unit graph.
 //! [`selector`] reads `docs/spec/selector.md`: what a [`Selector`] names,
 //! under a [`Reading`] and with `self` bound. [`rules`] reads
 //! `docs/spec/rules.md`: the three forms, their breaches and proofs, the
-//! sign of each rule, the three verdicts, the unit graph and the
-//! comparison of a base and a head. [`laws`] holds each law of those pages
+//! sign of each rule, the three verdicts, the files that a rule judges, the
+//! unit graph and the comparison of a base and a head. [`laws`] holds each law of those pages
 //! as a property of any [`Implementation`], and the harness that runs a
 //! property over a range of seeds.
 //!
@@ -23,12 +23,12 @@ pub mod rules;
 pub mod selector;
 
 pub use graph::{
-    Certainty, EVERY, Edge, Edges, File, Files, Followed, Graph, Loads, Malformed, Mechanism,
+    Certainty, EVERY, Edge, Edges, File, Files, Followed, Graph, Kind, Loads, Malformed, Mechanism,
     Point, Unit,
 };
 pub use laws::{Implementation, Model};
 pub use rules::{
-    Breach, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, State,
-    Subject, Verdict,
+    Breach, Forbids, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, Side,
+    State, Subject, Universe, Verdict,
 };
 pub use selector::{Binding, Own, Reading, Selector, Unbound};

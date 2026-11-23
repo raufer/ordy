@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The set that a selector names on a reading of a graph, with the member in hand (sections 1 to 4 of `docs/spec/selector.md`).
+//! The set that a selector names on a reading of a graph, with the member in hand, and what a graph's files name on it (sections 1 to 4 of `docs/spec/selector.md`).
 
-use crate::graph::{Certainty, Files, Followed, Graph, dependents, reach};
+use crate::graph::{
+    Certainty, Edges, Files, Followed, Graph, Point, dependents, importers, imports, reach,
+};
 
 use super::set::Selector;
 
@@ -106,6 +108,7 @@ pub fn evaluate(
                 .collect()
         }
         Selector::Unit(name) => graph.unit_files(name),
+        Selector::Kind(kind) => graph.files_of(*kind),
         Selector::Union(first, second) => set(first, reading)?
             .union(&set(second, reading)?)
             .cloned()
@@ -131,7 +134,27 @@ pub fn evaluate(
             &set(part, reading)?,
             &graph.followed(reading.positive, &own.over(reading.followed)),
         ),
+        Selector::Imports(part, own) => imports(&set(part, reading)?, &names(graph, reading, *own)),
+        Selector::Importers(part, own) => {
+            importers(&set(part, reading)?, &names(graph, reading, *own))
+        }
         Selector::Member => binding.ok_or(Unbound)?.member.clone(),
         Selector::Siblings => binding.ok_or(Unbound)?.siblings.clone(),
     })
+}
+
+/// Returns what the files of `graph` name on the graph that `reading` reads
+/// at a positive place, up to `own`, or the reading's point where it is
+/// none: its edges by an import statement whose hop word the point
+/// includes, of no other mechanism that the reading follows (2.12 to 2.16
+/// of `docs/spec/graph.md`, 3.11 of `docs/spec/selector.md`).
+pub(crate) fn names(graph: &Graph, reading: Reading<'_>, own: Option<Point>) -> Edges {
+    let point = own.unwrap_or(reading.followed.up_to);
+    #[cfg(test)]
+    let point = if crate::rules::fault::carries(crate::rules::fault::Fault::NamesIgnoreThePoint) {
+        Point::Mentioned
+    } else {
+        point
+    };
+    graph.named(reading.positive, point)
 }

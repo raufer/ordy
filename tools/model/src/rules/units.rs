@@ -23,7 +23,8 @@ pub enum OnUnits {
     FilesAlone,
 }
 
-/// Returns what the unit graph of `graph` shows of `rule`.
+/// Returns what the unit graph of `graph` shows of `rule`: the unit graph of
+/// the graph of its universe (6.5).
 ///
 /// # Errors
 ///
@@ -32,7 +33,7 @@ pub enum OnUnits {
 pub fn on_units(rule: &Rule, graph: &Graph) -> Result<OnUnits, Unbound> {
     match holds(rule) {
         Holds::OnSmaller | Holds::OnBoth => {
-            let found = read(rule, &unit_graph(graph), strict())?;
+            let found = read(rule, &unit_graph(&rule.universe.of(graph)), strict())?;
             Ok(if found.is_empty() {
                 OnUnits::Kept
             } else {

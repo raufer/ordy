@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The graphs of a first layer, each by its name: its files, its certain and its possible edges, each with its hop word and its mechanism, and its units.
+//! The graphs of a first layer, each by its name: its files, its test files, its certain and its possible edges, each with its hop word and its mechanism, and its units.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,7 +42,8 @@ pub(crate) fn graphs(at: At<'_>, value: &Value<'_>) -> Result<Graphs, String> {
     Ok(graphs)
 }
 
-/// Returns the graph of the table `value`: `files`, the lists of edges
+/// Returns the graph of the table `value`: `files`, `tests`, the files of
+/// them that are test files, every other a source file, the lists of edges
 /// `certain` and `possible`, and `units`, each of its keys a unit's name; or
 /// a fault where they make no graph. An edge is two paths, then its hop
 /// word (`at import`, `later` or `for types only`), then its mechanism's
@@ -96,11 +97,18 @@ fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
             });
         }
     }
+    let tests = fields
+        .optional("tests")
+        .map(|given| texts(at, given))
+        .transpose()?
+        .unwrap_or_default();
     fields.done()?;
-    Graph::new(files, edges, units).map_err(|malformed| {
-        at.fault(
-            listed.span().start,
-            &format!("The files, edges and units make no graph: {malformed:?}."),
-        )
-    })
+    Graph::new(files, edges, units)
+        .and_then(|graph| graph.with_tests(tests))
+        .map_err(|malformed| {
+            at.fault(
+                listed.span().start,
+                &format!("The files, test files, edges and units make no graph: {malformed:?}."),
+            )
+        })
 }

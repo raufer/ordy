@@ -3,7 +3,7 @@
 
 use crate::graph::Certainty::{Certain, Possible};
 use crate::graph::Followed;
-use crate::rules::{Breach, Form, Rule, Side, State, compare};
+use crate::rules::{Breach, Forbids, Form, Rule, Side, State, Universe, compare};
 use crate::selector::Selector;
 
 use super::given::graph;
@@ -61,8 +61,10 @@ fn a_head_s_breach_is_owed_by_its_identity_in_the_same_reading_and_new_otherwise
         form: Form::Forbid {
             subject: of_files(&["a"]),
             to: Selector::paths(&["c", "d"]),
+            forbids: Forbids::Reaching,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
     };
 
     let on_shorter = compare(&rule, &base, &shorter).unwrap();
@@ -116,6 +118,7 @@ fn an_upper_side_s_breach_is_new_where_its_count_rises_above_the_base_s() {
             limit: 1,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
     };
 
     let compared = heads.map(|head| states(&compare(&rule, &base, &head).unwrap()));
@@ -150,6 +153,7 @@ fn an_upper_side_s_count_is_compared_with_the_base_s_on_the_same_reading() {
             limit: 1,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
     };
 
     let compared = compare(&rule, &base, &head).unwrap();

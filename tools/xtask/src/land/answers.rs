@@ -34,6 +34,9 @@ pub struct Pull {
     pub head: String,
     /// Who opened it, by login; empty for an account that is gone.
     pub author: String,
+    /// The id of the account that opened it, which GitHub keeps through a
+    /// change of the account's login; none for an account that is gone.
+    pub author_id: Option<u64>,
     /// Its title.
     pub title: String,
     /// Its description, empty when it has none.
@@ -232,6 +235,7 @@ pub fn pull(text: &str) -> Result<Pull, String> {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned(),
+        author_id: value.get("author_id").and_then(Value::as_u64),
         title: text_at(&value, "title")?,
         // A pull request with no description answers `null`.
         body: value

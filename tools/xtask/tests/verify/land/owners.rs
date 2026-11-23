@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Who may open a pull request that lands, and who may stop one, on the
 //! recorded answers of pull request 83 made by hand into one that may land
-//! ([`super::assert_may_land`]): the author, against the project's bot and
-//! the code owner; the code owner's latest review; and the file of code
-//! owners that names that owner, in its form and its place.
+//! ([`super::assert_may_land`]): the author, against the project's bot,
+//! told by its account's id, and the code owner; the code owner's latest
+//! review; and the file of code owners that names that owner, in its form
+//! and its place.
 
 use xtask::finding::Exit;
 
@@ -19,15 +20,24 @@ const STOP: &str = "[land] pull/83:1: The latest review of the code owner `@rauf
 /// What a fix says when the code owner cannot be read.
 const UNREAD: &str = "Leave it to the maintainer to merge by hand after an independent read, and put on `main` a file of code owners whose every line names the same one user, and no team or address.";
 
+/// The account of the code owner `raufer`, as the recorded answers give it:
+/// the login and the account's id (JSON).
+const RAUFER: (&str, &str) = ("\"raufer\"", "9954385");
+
+/// The id of the account of the project's bot (JSON).
+const BOT: &str = "359646967";
+
 /// Runs `land --check 83` over the pull request that may land, opened by
-/// `author` (JSON: a quoted login, or `null`), whose reviews are `reviews`,
-/// each as `(login, state)`, and whose tip holds the file of code owners of
+/// `author`, a login and the id of its account (JSON: a quoted login and a
+/// number, or `null` for each), whose reviews are `reviews`, each as
+/// `(login, state)`, and whose tip holds the file of code owners of
 /// `owners`, as `(path, text)`; holds that each text changed stands once.
-fn assert_judged(author: &str, reviews: &[(&str, &str)], owners: &[(&str, &str)]) -> Run {
+fn assert_judged(author: (&str, &str), reviews: &[(&str, &str)], owners: &[(&str, &str)]) -> Run {
+    let (login, id) = author;
     let case = assert_edited(
         &assert_may_land(),
-        "{\"author\":\"raufer\",",
-        &format!("{{\"author\":{author},"),
+        "{\"author\":\"raufer\",\"author_id\":9954385,",
+        &format!("{{\"author\":{login},\"author_id\":{id},"),
     );
     let lines: Vec<String> = reviews
         .iter()
@@ -45,7 +55,7 @@ fn assert_judged(author: &str, reviews: &[(&str, &str)], owners: &[(&str, &str)]
 /// bot nor the code owner `@raufer`.
 fn opened_by(by: &str) -> String {
     format!(
-        "[land] pull/83:1: The pull request was opened by {by}, who is neither the project's bot `ordy-bot[bot]` nor the code owner `@raufer`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
+        "[land] pull/83:1: The pull request was opened by {by}, who is neither the project's bot, the account `359646967`, nor the code owner `@raufer`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
     )
 }
 
@@ -72,7 +82,7 @@ fn opened_by(by: &str) -> String {
 #[test]
 fn a_request_for_changes_by_the_code_owner_stops_a_change_until_an_approval_or_its_dismissal() {
     let owners = [(".github/CODEOWNERS", CODEOWNERS)];
-    let author = "\"raufer\"";
+    let author = RAUFER;
     let asked = ("raufer", "CHANGES_REQUESTED");
     let stopped = [
         assert_judged(author, &[("raufer", "APPROVED"), asked], &owners),
@@ -101,33 +111,57 @@ fn a_request_for_changes_by_the_code_owner_stops_a_change_until_an_approval_or_i
 }
 
 /// A pull request lands only when the project's bot or the code owner
-/// opened it.
+/// opened it, and the bot is its account's id, whatever login it carries.
 ///
 /// Scenario: the pull request that may land, with no review, opened in turn
-/// by `ordy-bot[bot]`, by `Raufer`, by `someone`, and by an account that
-/// is gone, which GitHub answers as `null`.
+/// by the bot's account, `359646967`, under the login `ordy-bot[bot]` and
+/// then under another, `any-name[bot]`; by the code owner as `Raufer`; by
+/// the account `1` under the bot's login `ordy-bot[bot]`; by another App's
+/// account, `other-app[bot]` with the id `359646968`; by `someone`, the
+/// account `2`; by `someone` again, with `null` for the id; and by an
+/// account that is gone, which GitHub answers as `null` for the login and
+/// for the id.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
-/// - the first two exit clean, with the message that the pull request
-///   lands with: the code owner's login is compared without case;
-/// - the other two exit with findings, each with exactly the one finding
-///   that names who opened it and leaves it to the maintainer.
+/// - the first three exit clean, with the message that the pull request
+///   lands with: the bot's login decides nothing, and the code owner's
+///   login is compared without case;
+/// - the other five exit with findings, each with exactly the one finding
+///   that names who opened it, by login and by account where the answer
+///   gives one, and leaves it to the maintainer: the bot's login on another
+///   account is not the bot.
 #[test]
 fn a_pull_request_lands_only_when_the_bot_or_the_code_owner_opened_it() {
     let owners = [(".github/CODEOWNERS", CODEOWNERS)];
 
-    let bot = assert_judged("\"ordy-bot[bot]\"", &[], &owners);
-    let owner = assert_judged("\"Raufer\"", &[], &owners);
-    let someone = assert_judged("\"someone\"", &[], &owners);
-    let gone = assert_judged("null", &[], &owners);
+    let bot = assert_judged(("\"ordy-bot[bot]\"", BOT), &[], &owners);
+    let renamed = assert_judged(("\"any-name[bot]\"", BOT), &[], &owners);
+    let owner = assert_judged(("\"Raufer\"", RAUFER.1), &[], &owners);
+    let namesake = assert_judged(("\"ordy-bot[bot]\"", "1"), &[], &owners);
+    let other_app = assert_judged(("\"other-app[bot]\"", "359646968"), &[], &owners);
+    let someone = assert_judged(("\"someone\"", "2"), &[], &owners);
+    let unnumbered = assert_judged(("\"someone\"", "null"), &[], &owners);
+    let gone = assert_judged(("null", "null"), &[], &owners);
 
-    for run in [&bot, &owner] {
+    for run in [&bot, &renamed, &owner] {
         assert_eq!(run.exit, Exit::Clean);
         assert_eq!(run.out, MESSAGE);
     }
+    assert_eq!(namesake.exit, Exit::Findings);
+    assert_eq!(
+        namesake.out,
+        [opened_by("`ordy-bot[bot]`, the account `1`")]
+    );
+    assert_eq!(other_app.exit, Exit::Findings);
+    assert_eq!(
+        other_app.out,
+        [opened_by("`other-app[bot]`, the account `359646968`")]
+    );
     assert_eq!(someone.exit, Exit::Findings);
-    assert_eq!(someone.out, [opened_by("`someone`")]);
+    assert_eq!(someone.out, [opened_by("`someone`, the account `2`")]);
+    assert_eq!(unnumbered.exit, Exit::Findings);
+    assert_eq!(unnumbered.out, [opened_by("`someone`")]);
     assert_eq!(gone.exit, Exit::Findings);
     assert_eq!(gone.out, [opened_by("an account that is gone")]);
 }
@@ -137,7 +171,7 @@ fn a_pull_request_lands_only_when_the_bot_or_the_code_owner_opened_it() {
 ///
 /// Scenario: the pull request that may land, with no review: opened by
 /// `raufer`, with no file of code owners at `main`'s tip; then opened by
-/// `ordy-bot[bot]`, with none; then opened by `ordy-bot[bot]`, with
+/// the bot's account, with none; then opened by the bot's account, with
 /// a `.github/CODEOWNERS` whose one line names two users.
 ///
 /// Expected behavior:
@@ -157,10 +191,10 @@ fn a_file_of_code_owners_that_cannot_be_read_holds_every_change() {
         )
     };
 
-    let by_owner = assert_judged("\"raufer\"", &[], &[]);
-    let by_bot = assert_judged("\"ordy-bot[bot]\"", &[], &[]);
+    let by_owner = assert_judged(RAUFER, &[], &[]);
+    let by_bot = assert_judged(("\"ordy-bot[bot]\"", BOT), &[], &[]);
     let two = assert_judged(
-        "\"ordy-bot[bot]\"",
+        ("\"ordy-bot[bot]\"", BOT),
         &[],
         &[(".github/CODEOWNERS", "* @raufer @other\n")],
     );
@@ -172,7 +206,7 @@ fn a_file_of_code_owners_that_cannot_be_read_holds_every_change() {
         by_owner.out,
         [
             format!(
-                "[land] pull/83:1: The pull request was opened by `raufer`, who is not the project's bot `ordy-bot[bot]`, and the code owner cannot be read: {none}. — fix: {UNREAD}"
+                "[land] pull/83:1: The pull request was opened by `raufer`, the account `9954385`, who is not the project's bot, the account `359646967`, and the code owner cannot be read: {none}. — fix: {UNREAD}"
             ),
             unseen(none),
         ]
@@ -202,7 +236,7 @@ fn a_file_of_code_owners_that_cannot_be_read_holds_every_change() {
 ///   `raufer` is neither the bot nor the code owner `@first`.
 #[test]
 fn the_code_owner_is_read_from_the_first_file_that_the_tip_holds_in_github_s_order() {
-    let author = "\"raufer\"";
+    let author = RAUFER;
 
     let top = assert_judged(author, &[], &[("CODEOWNERS", "* @raufer\n")]);
     let both = assert_judged(
@@ -221,7 +255,7 @@ fn the_code_owner_is_read_from_the_first_file_that_the_tip_holds_in_github_s_ord
     assert_eq!(
         both.out,
         [
-            "[land] pull/83:1: The pull request was opened by `raufer`, who is neither the project's bot `ordy-bot[bot]` nor the code owner `@first`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
+            "[land] pull/83:1: The pull request was opened by `raufer`, the account `9954385`, who is neither the project's bot, the account `359646967`, nor the code owner `@first`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
         ]
     );
 }

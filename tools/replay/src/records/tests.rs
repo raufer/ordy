@@ -343,11 +343,11 @@ fn a_finding_s_chain_is_read_as_the_proof_that_it_is() {
 
 /// A record that holds a name which is not read as one module is refused at its line, in a fingerprint and in a hop.
 ///
-/// Scenario: the members are thirteen records, each of one finding with one hop and one name at fault, and a fourteenth of two findings, whose second names `shop/../a.py` first. In the finding's first name: a part `..`, `shop/domain/../web/views.py`; a part `.`; an empty part, `shop//a.py`; a path from the root, `/shop/a.py`; a folder whose name holds a dot, `shop/v1.2/a.py`; a unit whose last part holds a dot, `shop/do.main`; a file whose name holds a dot beside its ending, `shop/a.b.py`; such a file at the top, `shop.a.py`; a file with no name, `shop/.py`; and a dotted name with an empty part, `shop..a`. Then `shop/../a.py` as the finding's second name, as its hop's `file`, and as its hop's `imports`.
+/// Scenario: the members are thirteen records, each of one finding with one hop and one name at fault, and a fourteenth of three findings, of which the second alone, as given and by the order of the names, names `shop/m/../a.py` first. In the finding's first name: a part `..`, `shop/domain/../web/views.py`; a part `.`; an empty part, `shop//a.py`; a path from the root, `/shop/a.py`; a folder whose name holds a dot, `shop/v1.2/a.py`; a unit whose last part holds a dot, `shop/do.main`; a file whose name holds a dot beside its ending, `shop/a.b.py`; such a file at the top, `shop.a.py`; a file with no name, `shop/.py`; and a dotted name with an empty part, `shop..a`. Then `shop/../a.py` as the finding's second name, as its hop's `file`, and as its hop's `imports`.
 ///
 /// Expected behavior:
 /// - each of the thirteen is refused at line 1, naming the name and why: a part `.` or `..`, an empty part, a part that holds a `.`, or a dotted name with an empty part;
-/// - the record of two findings is refused at line 1 for its second finding's name.
+/// - the record of three findings is refused at line 1 for its second finding's name.
 #[test]
 fn a_record_with_a_name_that_is_not_read_as_one_module_is_refused_at_its_line() {
     let empty = "a path with an empty part names no file of the codebase from its top";
@@ -392,9 +392,10 @@ fn a_record_with_a_name_that_is_not_read_as_one_module_is_refused_at_its_line() 
     }
     let second = chained(&[
         (["shop/a.py", "shop/b.py"], &[]),
-        (["shop/../a.py", "shop/b.py"], &[]),
+        (["shop/m/../a.py", "shop/b.py"], &[]),
+        (["shop/z.py", "shop/b.py"], &[]),
     ]);
     let refused =
-        format!("The record names `shop/../a.py`, which is not read as a module: {relative}.");
+        format!("The record names `shop/m/../a.py`, which is not read as a module: {relative}.");
     assert_eq!(read(&second), Err(Unread::at(1, refused)));
 }

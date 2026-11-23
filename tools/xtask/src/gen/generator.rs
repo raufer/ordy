@@ -23,9 +23,9 @@ pub struct Generator {
     /// What to do when it judges a change a break, as an instruction.
     pub mend: &'static str,
     /// The folder, from the root, of the committed files that `verify`
-    /// judges against the base's folder where a change touches it, through
-    /// this generator's `--against`, in the stage `schemas`; none for a
-    /// generator that judges none.
+    /// judges against the folder before the change where a change touches
+    /// it, through this generator's `--against`, in the stage `schemas`;
+    /// none for a generator that judges none.
     pub judges: Option<&'static str>,
 }
 

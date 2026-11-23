@@ -90,7 +90,7 @@ const LISTED: &str = "100644 blob 1111111111111111111111111111111111111111\tcrat
 /// folder of schemas: the folder's listing, and the text of each of its two
 /// files.
 fn with_the_base_s_folder(fake: Fake) -> Fake {
-    released::holding(fake, "main", &[("0.1.0.toml", released::FILE)])
+    released::holding(fake, "main", &["0.1.0.toml"])
         .answering("git ls-tree -z 0123456789ab -- crates/formats/schemas/", exits(0, LISTED))
         .answering(
             "git ls-tree -z --name-only 0123456789ab -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json",
@@ -163,7 +163,7 @@ fn a_base_that_holds_no_file_in_the_folder_is_held_to_nothing() {
     let fake = released::holding(
         Fake::clean().in_git("A\0crates/formats/schemas/output.v1.json\0", ""),
         "main",
-        &[("0.1.0.toml", released::FILE)],
+        &["0.1.0.toml"],
     )
     .answering(
         "git ls-tree -z 0123456789ab -- crates/formats/schemas/",

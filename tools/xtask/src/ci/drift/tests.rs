@@ -5,7 +5,7 @@ use super::{expected, rules};
 /// `in-force`.
 fn stated(in_force: &str) -> String {
     format!(
-        "in-force = {in_force}\n\n[held]\nmerge = [\"squash\"]\ncode-owners = true\ncheck = \"ci-ok\"\ncheck-app = 15368\nforce-push = false\ndeletion = false\nlinear-history = true\n"
+        "in-force = {in_force}\n\n[held]\nmerge = [\"squash\"]\ncode-owners = true\ncheck = \"ci-ok\"\ncheck-app = 15368\ncheck-up-to-date = true\nforce-push = false\ndeletion = false\nlinear-history = true\n"
     )
 }
 
@@ -13,11 +13,12 @@ fn stated(in_force: &str) -> String {
 ///
 /// Scenario: an expectation that states the rules in force, a pull request
 /// squashed with the code owners' review, the check `ci-ok` of the app
-/// 15368, no force push, no deletion and a linear history.
+/// 15368 on a branch that holds `main`, no force push, no deletion and a
+/// linear history.
 ///
 /// Expected behavior:
-/// - the five values of `in-force`, `merge`, `code-owners`, `check` and
-///   `check-app` are read as stated;
+/// - the six values of `in-force`, `merge`, `code-owners`, `check`,
+///   `check-app` and `check-up-to-date` are read as stated;
 /// - the three keys that a rule holds by being there each ask for their
 ///   rule: the rule against a force push, the rule against a deletion, and
 ///   the rule of a linear history, by the names that GitHub gives them.
@@ -29,6 +30,7 @@ fn the_expectation_is_read_whole_each_key_with_its_value() {
     assert_eq!(read.merge, ["squash"]);
     assert!(read.code_owners);
     assert_eq!((read.check.as_str(), read.check_app), ("ci-ok", 15368));
+    assert!(read.check_up_to_date);
     assert_eq!(
         read.present,
         ["non_fast_forward", "deletion", "required_linear_history"]
@@ -40,7 +42,8 @@ fn the_expectation_is_read_whole_each_key_with_its_value() {
 ///
 /// Scenario: in turn, a text that is no TOML; one with no `[held]`; and the
 /// whole form with one line taken out or changed: `in-force` as a word,
-/// `merge` as one word, `check-app` as a word, and no `linear-history`.
+/// `merge` as one word, `check-app` as a word, `check-up-to-date` as a
+/// word, and no `linear-history`.
 ///
 /// Expected behavior:
 /// - the text that is no TOML is refused as such;
@@ -66,6 +69,10 @@ fn an_expectation_that_lacks_a_key_is_refused_with_what_it_lacks() {
         (
             whole.replace("check-app = 15368", "check-app = \"actions\""),
             "It states no `check-app` as a number.",
+        ),
+        (
+            whole.replace("check-up-to-date = true", "check-up-to-date = \"yes\""),
+            "It states no `check-up-to-date` as `true` or `false`.",
         ),
         (
             whole.replace("linear-history = true\n", ""),

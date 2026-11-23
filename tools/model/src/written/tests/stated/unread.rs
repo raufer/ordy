@@ -3,8 +3,8 @@
 
 use super::super::super::{Reading, TOP, Unfound, Value, stated};
 use super::{
-    BUILD_PACKAGES, DEV_DIRS, FLAT, Held, MODULE, MODULE_ROOT, MODULES, PACKAGE_DIR, PACKAGES,
-    PDM_DIR, POETRY_PACKAGES, WHEEL, WHERE, each_held, file, hatch, lib_dir, list, st, table, text,
+    DEV_DIRS, FLAT, Held, MODULE, MODULE_ROOT, MODULES, PACKAGE_DIR, PACKAGES, PDM_DIR,
+    POETRY_PACKAGES, WHEEL, WHERE, each_held, file, hatch, lib_dir, list, st, table, text,
 };
 
 /// Returns what a file that cannot be read gives: the reading, and no roots, for the top's project, whose roots cannot be read.
@@ -54,7 +54,7 @@ fn a_file_of_setuptools_that_cannot_be_read_leaves_the_roots_unknown() {
 
 /// A file of no TOML, or of another backend, that cannot be read leaves the project's roots unknown, and the codebase unread, whatever else it states.
 ///
-/// Scenario: projects at the tree's top, each with its package in its folder: one whose file is no TOML; whose `build-system` is a text; whose backend is a number; of hatchling, whose `tool.hatch` is a number; whose wheel's `packages` is a text; names `/demo_pkg`, from the system's root; names the empty text; names `.`, the top itself, whose folder above is outside the tree, alone and beside `dev-mode-dirs` of `lib`; whose `dev-mode-dirs` name the empty text; name `lib` beside a build-level `packages` that is a text; whose wheel's `sources` stand beside a `packages` that is a text; of `uv_build`, whose `module-root` is a list, `../x`, above the top, and `/x`, from the system's root; of poetry-core, which lists a `packages` item that is no table, and an item whose `from` is a list; of flit-core, which names the module `a..b`, and names it by a list; and of pdm-backend, whose `package-dir` is a list, and `../x`, above the top.
+/// Scenario: projects at the tree's top, each with its package in its folder: one whose file is no TOML; whose `build-system` is a text; whose backend is a number; of hatchling, whose `tool.hatch` is a number; whose wheel's `packages` is a text; names `/demo_pkg`, from the system's root; names the empty text; names `..`, above the top; whose `dev-mode-dirs` name the empty text, alone and beside the wheel's `packages` naming `demo_pkg`; name `/x`, from the system's root, beside the wheel's own `dev-mode-dirs`; whose wheel's `sources` stand beside a `packages` that is a text; of `uv_build`, whose `module-root` is a list, `../x`, above the top, and `/x`, from the system's root; of poetry-core, which lists a `packages` item that is no table, and an item whose `from` is a list; of flit-core, which names the module `a..b`, and names it by a list; and of pdm-backend, whose `package-dir` is a list, and `../x`, above the top.
 ///
 /// Expected behavior:
 /// - the file that is no TOML is read as unread;
@@ -72,6 +72,14 @@ fn a_file_of_another_backend_that_cannot_be_read_leaves_the_roots_unknown() {
         )
     };
     let sources: &[&str] = &["tool", "hatch", "build", "targets", "wheel", "sources"];
+    let wheel_dirs: &[&str] = &[
+        "tool",
+        "hatch",
+        "build",
+        "targets",
+        "wheel",
+        "dev-mode-dirs",
+    ];
     let cases: [(Value, &[&str]); 20] = [
         (
             file(None, vec![(&["build-system"], text("setuptools"))]),
@@ -88,16 +96,16 @@ fn a_file_of_another_backend_that_cannot_be_read_leaves_the_roots_unknown() {
         (hatch(vec![(WHEEL, text("src"))]), FLAT),
         (hatch(vec![(WHEEL, list(&["/demo_pkg"]))]), FLAT),
         (hatch(vec![(WHEEL, list(&[""]))]), FLAT),
-        (hatch(vec![(WHEEL, list(&["."]))]), FLAT),
-        (
-            hatch(vec![(DEV_DIRS, list(&["lib"])), (WHEEL, list(&["."]))]),
-            FLAT,
-        ),
+        (hatch(vec![(WHEEL, list(&[".."]))]), FLAT),
         (hatch(vec![(DEV_DIRS, list(&[""]))]), FLAT),
         (
+            hatch(vec![(DEV_DIRS, list(&[""])), (WHEEL, list(&["demo_pkg"]))]),
+            FLAT,
+        ),
+        (
             hatch(vec![
-                (DEV_DIRS, list(&["lib"])),
-                (BUILD_PACKAGES, text("x")),
+                (DEV_DIRS, list(&["/x"])),
+                (wheel_dirs, list(&["src"])),
             ]),
             FLAT,
         ),

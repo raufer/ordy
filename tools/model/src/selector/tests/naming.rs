@@ -5,8 +5,8 @@ use crate::graph::{
     Certainty, EVERY, Edge, Files, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Point,
 };
 use crate::laws::{Implementation, Model};
-use crate::rules::{Proof, Rule, Universe, Verdict};
-use crate::selector::{Reading, Selector, evaluate};
+use crate::rules::{Forbids, Form, Grain, Proof, Rule, Subject, Universe, Verdict};
+use crate::selector::{Binding, Reading, Selector, Unbound, evaluate};
 
 use super::set;
 
@@ -242,4 +242,83 @@ fn a_selector_names_a_member_through_imports_and_importers_and_a_kind_names_none
 
     let stated: Vec<bool> = members.iter().map(|(_, stated)| *stated).collect();
     assert_eq!(named, stated);
+}
+
+/// The imports and the importers of `self` name a set only where a member is in hand, and a rule that holds them where none is in hand is an error.
+///
+/// Scenario: on the files `a` and `b`, `a` naming `b` by an import statement, the imports of `self` and the importers of `self` are asked with no member in hand, and then with the member `a` in hand. Then three rules are judged: a forbid whose subject is the imports of `self`, a bound with no subject that counts the importers of `siblings(self)`, and a forbid of `a` whose second set is the imports of `self`.
+///
+/// Expected behavior:
+/// - with no member in hand, the imports of `self` and the importers of `self` are each unbound;
+/// - with `a` in hand, the imports of `self` are `b`, and its importers no file;
+/// - the forbid whose subject is the imports of `self`, and the bound with no subject, are each unbound, judged on no graph;
+/// - the forbid of `a` to the imports of `self` is judged, and broken by `a`, `b`.
+#[test]
+fn the_imports_and_the_importers_of_self_are_unbound_where_no_member_is_in_hand() {
+    let graph = Graph::new(
+        ["a", "b"].map(str::to_owned).to_vec(),
+        vec![Edge::new("a", "b", Certainty::Certain)],
+        Vec::new(),
+    )
+    .unwrap();
+    let of_self = [
+        Selector::imports(Selector::Member),
+        Selector::importers(Selector::Member),
+    ];
+    let (member, siblings) = (set(&["a"]), Files::new());
+    let binding = Binding {
+        member: &member,
+        siblings: &siblings,
+        member_flipped: &member,
+        siblings_flipped: &siblings,
+    };
+    let rule = |form| Rule {
+        id: "rule".to_owned(),
+        form,
+        followed: EVERY.clone(),
+        universe: Universe::Sources,
+    };
+    let forbid = |subject, to| {
+        rule(Form::Forbid {
+            subject: Subject {
+                set: subject,
+                grain: Grain::Files,
+            },
+            to,
+            forbids: Forbids::Reaching,
+        })
+    };
+    let in_subject = forbid(Selector::imports(Selector::Member), Selector::paths(&["b"]));
+    let in_count = Rule::bound(
+        "rule",
+        None,
+        &Selector::importers(Selector::Siblings),
+        None,
+        Some(0),
+        &EVERY,
+    )
+    .remove(0);
+    let in_second_set = forbid(Selector::paths(&["a"]), Selector::imports(Selector::Member));
+
+    let unbound = of_self
+        .each_ref()
+        .map(|selector| evaluate(selector, &graph, on(Certainty::Possible), None));
+    let bound = of_self
+        .each_ref()
+        .map(|selector| evaluate(selector, &graph, on(Certainty::Possible), Some(binding)));
+    let errors = [&in_subject, &in_count].map(|rule| Model.judge(&graph, rule));
+    let judged = Model.judge(&graph, &in_second_set).unwrap();
+
+    assert_eq!(unbound, [Err(Unbound), Err(Unbound)]);
+    assert_eq!(bound, [Ok(set(&["b"])), Ok(Files::new())]);
+    assert_eq!(errors, [Err(Unbound), Err(Unbound)]);
+    assert_eq!(judged.verdict, Verdict::Broken);
+    assert_eq!(
+        judged
+            .breaches
+            .iter()
+            .map(|breach| &breach.proof)
+            .collect::<Vec<_>>(),
+        [&Proof::Chain(vec!["a".to_owned(), "b".to_owned()])]
+    );
 }

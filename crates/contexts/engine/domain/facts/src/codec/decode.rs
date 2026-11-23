@@ -111,7 +111,7 @@ impl Facts {
         let (Some(held), Some(body)) = (sealed.get(..SEAL), sealed.get(SEAL..)) else {
             return Err(DecodeError::Corrupt);
         };
-        if held != seal(version, body) {
+        if held != seal(&[version, body]) {
             return Err(DecodeError::Corrupt);
         }
         let (facts, after) = postcard::take_from_bytes::<Self>(body)

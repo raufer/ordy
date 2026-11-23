@@ -16,4 +16,5 @@ mod tests;
 
 pub use decode::DecodeError;
 pub use encode::EncodeError;
+pub use seal::seal;
 pub use version::{VERSION, Version};

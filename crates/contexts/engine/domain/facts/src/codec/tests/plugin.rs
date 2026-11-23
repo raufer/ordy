@@ -81,7 +81,7 @@ pub(super) fn hex(digits: &str) -> Vec<u8> {
 /// Returns `version`, the seal that the codec gives the bytes, then
 /// `after`: the bytes of facts as a writer of that version seals them.
 pub(super) fn sealed(version: &[u8], after: &[u8]) -> Vec<u8> {
-    [version, &seal(version, after), after].concat()
+    [version, &seal(&[version, after]), after].concat()
 }
 
 /// Returns the place at `line` and `column`, neither of them 0.

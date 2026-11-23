@@ -70,7 +70,7 @@ impl Facts {
         let version = postcard::to_extend(&VERSION, Vec::new()).map_err(|error| refused(&error))?;
         let facts = postcard::to_extend(self, Vec::new()).map_err(|error| refused(&error))?;
         let mut bytes = version.clone();
-        bytes.extend(seal(&version, &facts));
+        bytes.extend(seal(&[&version, &facts]));
         bytes.extend(facts);
         Ok(bytes)
     }

@@ -143,7 +143,7 @@ const fn reached(read: &Result<Facts, DecodeError>) -> bool {
 /// the seal are reached.
 fn resealed(bytes: &mut [u8]) {
     if bytes.len() >= 10 {
-        let fresh = seal(&bytes[..2], &bytes[10..]);
+        let fresh = seal(&[&bytes[..2], &bytes[10..]]);
         bytes[2..10].copy_from_slice(&fresh);
     }
 }

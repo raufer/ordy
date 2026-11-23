@@ -10,10 +10,10 @@
 use std::num::NonZeroU32;
 
 use super::super::encode::refused;
-use super::plugin::{at, latin, sealed};
+use super::plugin::{at, hex, latin, sealed};
 use crate::{
     Cap, Change, DecodeError, Defined, Definition, EncodeError, Extent, Facts, Import, Imported,
-    Names, VERSION, Version,
+    Names, VERSION, Version, seal,
 };
 
 /// What the writer and the reader say of facts of a file that is not UTF-8
@@ -106,6 +106,35 @@ fn bytes_that_state_no_version_are_refused_as_unversioned() {
     let read = given.map(Facts::decode);
 
     assert_eq!(read, [const { Err(DecodeError::Unversioned) }; 4]);
+}
+
+/// A seal is the first 8 bytes of the SHA-256 of its runs of bytes, one after the other.
+///
+/// Scenario: the members are the three messages of FIPS 180-2's examples for SHA-256, each given as runs of bytes: no bytes, as no run and as one empty run; `abc`, whole, as `a` and `bc`, and as `ab`, an empty run and `c`; and the message of 56 bytes from `abcdbcde` to `nopq`, whole and cut after its first 8 bytes. Then `bc` and `a`, the runs of `abc` in the other order.
+///
+/// Expected behavior:
+/// - each way of giving a message has the first 8 bytes of the digest that the standard gives the message: `e3b0c44298fc1c14`, `ba7816bf8f01cfea` and `248d6a61d20638b8`;
+/// - the runs of `abc` in the other order have another seal.
+#[test]
+fn a_seal_is_the_first_8_bytes_of_the_sha_256_of_its_runs_one_after_the_other() {
+    let long = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    let given: [(&[&[u8]], &str); 7] = [
+        (&[], "e3b0c44298fc1c14"),
+        (&[b""], "e3b0c44298fc1c14"),
+        (&[b"abc"], "ba7816bf8f01cfea"),
+        (&[b"a", b"bc"], "ba7816bf8f01cfea"),
+        (&[b"ab", b"", b"c"], "ba7816bf8f01cfea"),
+        (&[long], "248d6a61d20638b8"),
+        (&[&long[..8], &long[8..]], "248d6a61d20638b8"),
+    ];
+
+    let seals = given.map(|(parts, _)| seal(parts).to_vec());
+    let reversed = seal(&[b"bc", b"a"]).to_vec();
+
+    for ((_, digest), sealed) in given.iter().zip(&seals) {
+        assert_eq!(sealed, &hex(digest), "{digest}");
+    }
+    assert_ne!(reversed, hex("ba7816bf8f01cfea"));
 }
 
 /// Bytes that do not hold their seal are refused as corrupt, wherever they were damaged.

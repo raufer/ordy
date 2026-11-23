@@ -16,7 +16,7 @@
 //!
 //! [`Facts::encode`] gives their bytes, the same on every platform: the
 //! codec's [`VERSION`], a seal of 8 bytes of the SHA-256 of every other
-//! byte, then the facts, in postcard's wire format. [`Facts::decode`]
+//! byte ([`seal`]), then the facts, in postcard's wire format. [`Facts::decode`]
 //! reads them back: it refuses a major that it does not read before it
 //! reads anything else, refuses bytes that do not hold their seal, and
 //! ignores what a newer minor appends. Every facts that the writer accepts
@@ -62,7 +62,7 @@
 mod codec;
 mod file;
 
-pub use codec::{DecodeError, EncodeError, VERSION, Version};
+pub use codec::{DecodeError, EncodeError, VERSION, Version, seal};
 pub use file::{
     Body, Cap, Change, Clause, ContentId, Defined, Definition, Extent, Extractor, Facts, Guard,
     Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,

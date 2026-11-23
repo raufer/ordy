@@ -6,10 +6,11 @@
 # force, whoever declares it.
 #
 # The rules are in force: a run holds GitHub's answer to `[held]`, with a
-# finding for each difference, and says in its summary how many rules GitHub
-# holds. Where they are switched off on purpose, the change that says why
-# sets `in-force` to false, and a run then passes only while GitHub holds no
-# rule for `main`.
+# finding for each difference. Its summary counts the rules that GitHub
+# holds where the run is clean, and the differences where it is not. Where
+# the rules are switched off on purpose, the change that says why sets
+# `in-force` to false, and a run then passes only while GitHub holds no rule
+# for `main`.
 in-force = true
 
 [held]
@@ -17,11 +18,13 @@ in-force = true
 # each pull request is off, on the maintainer's word: a change to a held
 # path lands on two whole reads by agents, which `cargo xtask land` holds,
 # and a required review would hold each pull request of the project's bot.
-# A pull request is squashed by the repository's own settings, which allow
-# no merge commit and no rebase, not by a rule. What keeps a change to a
-# pull request is the required check below: a commit reaches `main` only
-# once `ci-ok` passed on it, on a branch that holds `main`, and `ci-ok` runs
-# on a pull request.
+# The required check below holds that a commit pushed to `main`, or the head
+# of a pull request merged into it, carries a green `ci-ok` on a branch that
+# holds `main`; a squashed commit never ran `ci-ok` itself. Nothing in the
+# rules keeps a change to a pull request, or squashed: one who may write to
+# the repository may push a green commit straight to `main`, unsquashed and
+# past `cargo xtask land`. `cargo xtask land` and the repository's own
+# settings, which allow no merge commit and no rebase, do.
 merge = []
 # No code owners' review is asked, since no rule asks a review.
 # `.github/CODEOWNERS` names who owns each held path.

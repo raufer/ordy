@@ -61,6 +61,7 @@ fn planted(lie: Lie) -> Planted {
             parse: ParseStatus::Valid,
             caps: Vec::new(),
         },
+        enclosures: Vec::new(),
         definitions: Vec::new(),
         imports: Vec::new(),
         lazy_modules: Vec::new(),

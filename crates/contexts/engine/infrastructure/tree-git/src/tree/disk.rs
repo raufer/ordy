@@ -9,6 +9,10 @@
 //! does a part that the system would read otherwise than as one name, a
 //! climb, a drive, another root, a name with a dot or a space dropped from
 //! its end, or a stream of a file, since no folder lists such a name.
+//! Two looks are the exception, and neither finds a path of the tree:
+//! where a folder lists `.git` or `.gitignore` in another case alone, the
+//! name of exactly those bytes, which git opens, is asked of the system,
+//! to tell whether the disk folds case and so gives git the entry there.
 //!
 //! A tree is one reading of the disk's names: which names a folder lists
 //! is remembered from the first look at it, with whether the folder was

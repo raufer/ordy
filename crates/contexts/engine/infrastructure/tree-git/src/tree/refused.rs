@@ -59,7 +59,9 @@ enum DotGit {
     Closed(TreeError),
     /// Nothing that git takes for a repository: no entry of that name, a
     /// link that leads nowhere, a folder that holds no repository, or a
-    /// file that names none.
+    /// file that names none. Also, where git refuses it, a file that names
+    /// a linked working tree's own folder whose `commondir` cannot be
+    /// read, which the library takes for no repository.
     NoRepository,
 }
 

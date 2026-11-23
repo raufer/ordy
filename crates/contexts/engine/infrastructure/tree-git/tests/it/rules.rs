@@ -176,6 +176,48 @@ fn a_folder_s_rules_in_a_file_named_in_another_case_are_read_where_the_disk_fold
     }
 }
 
+/// Of a folder's rules in two spellings, `.gitignore` and `.GITIGNORE`, the file that git opens by the name `.gitignore` is read.
+///
+/// Scenario: a repository records `a.py`; then `.gitignore`, which names `*.log`, `x.log` and `x.tmp` are made, unrecorded, and after them `.GITIGNORE`, which names `*.tmp`. A disk that keeps case apart holds two files, and git opens `.gitignore`; a disk that folds case holds one, under the first name written, and the second write lands on it. Whether the disk keeps case apart is asked of `X.LOG`, which no folder lists.
+///
+/// Expected behavior:
+/// - the folder lists `.GITIGNORE` exactly where the disk keeps case apart;
+/// - the tree's paths are the ones that git itself lists in the working tree, on either disk;
+/// - where the disk keeps case apart, the tree holds `a.py`, both rules files and `x.tmp`, and no `x.log`; where it folds case, it holds `a.py`, `.gitignore`, which names `*.tmp`, and `x.log`, and no `x.tmp`.
+#[test]
+fn of_a_folder_s_rules_in_two_spellings_the_file_that_git_opens_is_read() {
+    let recorded = Prepared::new().file("a.py", "a = 1\n");
+    let folder = checkout(room(), "rules-two-spellings", &recorded);
+    let (home, top) = (folder.home(), folder.path());
+    let unrecorded = Prepared::new()
+        .file(".gitignore", "*.log\n")
+        .file("x.log", "noise\n")
+        .file("x.tmp", "noise\n");
+    add(home, &unrecorded, top);
+    std::fs::write(top.join(".GITIGNORE"), "*.tmp\n").expect("the file is written");
+    let apart = !top.join("X.LOG").exists();
+    let listed: Vec<_> = std::fs::read_dir(top)
+        .expect("the folder is listed")
+        .map(|entry| entry.expect("the folder is listed").file_name())
+        .collect();
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    assert_eq!(listed.iter().any(|name| name == ".GITIGNORE"), apart);
+    assert_eq!(paths(&tree), Ok(listed_by_git(home, top)));
+    let held = if apart {
+        recorded
+            .file(".gitignore", "*.log\n")
+            .file(".GITIGNORE", "*.tmp\n")
+            .file("x.tmp", "noise\n")
+    } else {
+        recorded
+            .file(".gitignore", "*.tmp\n")
+            .file("x.log", "noise\n")
+    };
+    assert_holds(&tree, &held);
+}
+
 /// A link named as a folder's rules states nothing, as git reads none through one.
 ///
 /// Scenario: on a clean checkout of the suite's head stand, unrecorded, a file `rules` that names `*.log`, a link `.gitignore` to it, and `x.log`.

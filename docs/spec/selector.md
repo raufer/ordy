@@ -10,7 +10,7 @@ What a selector names, and the law of each of its operators. A selector names a 
 4. A selector is a path, a list of paths, a unit or a kind, or is built from selectors by the operators of sections 2 and 3, or is one of the two names of section 4. It holds nothing else: no other name, no loop and no arithmetic.
 5. A selector names the same set whatever order the graph's files, edges and units, and the selector's own paths, were given in.
 6. A **kind**, `kind:source` or `kind:test`, names the graph's files of that kind (1.5 of [`graph.md`](graph.md)), and no file where the graph has none.
-7. A selector asked inside a rule names only files that the rule judges (1.10 of [`rules.md`](rules.md)), and one asked outside a rule names files of either kind: so inside a rule that says nothing of tests, `kind:test` and the path of a test file name no file.
+7. A selector asked inside a rule names only files that the rule judges (1.10 of [`rules.md`](rules.md)), and one asked outside a rule names files of either kind, as does the selector by which a rule names its universe (1.18 of [`rules.md`](rules.md)), which is asked before any file is judged: so inside a rule that says nothing of tests, `kind:test` and the path of a test file name no file.
 
 ## 2. Union, intersection and difference
 

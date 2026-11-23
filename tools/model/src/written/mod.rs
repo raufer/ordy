@@ -23,7 +23,7 @@ mod tests;
 
 pub use codebase::{Codebase, Import, Imported, Origin, TOP};
 pub use lookup::{Given, Looked, look_up};
-pub use names::{module_name, package, writable};
+pub use names::{KEYWORDS, module_name, package, writable};
 pub use read::{AsRead, External, Missing, PARENT_PACKAGE, read};
 pub use roots::{Project, Root, Source, States, Unfound, roots};
 pub use tree::{Entry, Held, Left, Stands, held};

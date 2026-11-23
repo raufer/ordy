@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, and `tests/found.rs` those of a tree's files and of the roots.
 
-use super::{Codebase, Given, look_up, module_name, package};
+use super::{Codebase, Given, KEYWORDS, look_up, module_name, package, writable};
 
 mod found;
 mod possible;
@@ -77,13 +77,14 @@ fn a_file_s_module_name_is_its_path_from_its_root_and_a_file_that_no_statement_w
     assert_eq!(lacking, [const { None }; 10], "{unnamed:?}");
 }
 
-/// A file whose name is a keyword of Python has no module name, each of the thirty-five, and one whose name is a soft keyword has one.
+/// A file whose name is a keyword of Python has no module name, each of the thirty-five, which are the model's public list, and one whose name is a soft keyword has one.
 ///
 /// Scenario: the members are the thirty-five keywords of Python, written out here, each as the name of a file under the top, alone in its codebase; and the four soft keywords `match`, `case`, `type` and `_`, each likewise.
 ///
 /// Expected behavior:
 /// - no file named for a keyword has a module name;
-/// - each file named for a soft keyword has that name.
+/// - each file named for a soft keyword has that name;
+/// - the model's public list of keywords is the thirty-five, in their order.
 #[test]
 fn a_file_named_for_a_keyword_has_no_module_name_and_one_named_for_a_soft_keyword_has() {
     let keywords = [
@@ -103,6 +104,37 @@ fn a_file_named_for_a_keyword_has_no_module_name_and_one_named_for_a_soft_keywor
 
     assert_eq!(of_keywords, [const { None }; 35]);
     assert_eq!(of_soft, soft.map(|word| Some(word.to_owned())));
+    assert_eq!(KEYWORDS, keywords);
+}
+
+/// A part is one that an import statement can write where its first character is `_` or starts an identifier of Python and each other continues one, by Unicode's tables, and a part is taken as it is written, with no normal form.
+///
+/// Scenario: the members are twelve parts, each asked whether a statement can write it. Seven that Python compiles: `l`, U+00B7 and `l`, whose middle dot continues an identifier and is no letter or digit; U+0915, U+094D and U+0937, whose sign in the middle continues one; U+2118 alone, which starts one and is no letter; U+00AA alone; `_`; `a9`; and U+FB01 and `le`, whose normal form NFKC is `file`. And five that it refuses: `a` and U+00B2, a digit of a sort that continues none; U+24B6 alone, a letter of a sort that starts none; U+00B7 and `l`, whose first character only continues one; `9a`; and the empty part. Then the file named U+FB01 and `le.py`, alone under the top, is asked its module name.
+///
+/// Expected behavior:
+/// - each of the seven can be written, and none of the five;
+/// - the file's module name is its name as it is written, with U+FB01, where Python folds it to `file`.
+#[test]
+fn a_part_is_an_identifier_by_unicode_s_tables_and_is_taken_as_it_is_written() {
+    let compiled = [
+        "l\u{b7}l",
+        "\u{915}\u{94d}\u{937}",
+        "\u{2118}",
+        "\u{aa}",
+        "_",
+        "a9",
+        "\u{fb01}le",
+    ];
+    let refused = ["a\u{b2}", "\u{24b6}", "\u{b7}l", "9a", ""];
+    let ligature = "\u{fb01}le.py";
+
+    let can = compiled.map(writable);
+    let cannot = refused.map(writable);
+    let named = module_name(ligature, &codebase(&[ligature], &["."]));
+
+    assert_eq!(can, [true; 7], "{compiled:?}");
+    assert_eq!(cannot, [false; 5], "{refused:?}");
+    assert_eq!(named, Some("\u{fb01}le".to_owned()));
 }
 
 /// A file's module name is its name under the deepest root by which the lookup gives that file, and a file that no root's name gives has none.

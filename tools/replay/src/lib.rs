@@ -2,8 +2,8 @@
 //! The comparers that hold the engine's answers against recorded ones: the verdicts of import-linter against a file of records.
 //!
 //! Each side is read into one form, [`Answers`]: for each commit, each
-//! rule's verdict and the fingerprints of its breaches, or that the side
-//! failed there. [`import_linter`] reads the oracle's verdicts, and
+//! rule's verdict, the fingerprints of its breaches and the proofs listed
+//! for them, or that the side failed there. [`import_linter`] reads the oracle's verdicts, and
 //! [`records`] a file of records of `docs/spec/record.md`, the engine's,
 //! each name read as the module it names; [`explained`] reads the
 //! explanations that a person gives for what the engine says beyond the
@@ -15,9 +15,9 @@
 //!
 //! | Exit | Meaning |
 //! |---|---|
-//! | `0` | equal, or an explained superset |
+//! | `0` | equal, or an explained superset; and the usage, for `--help` or `-h` |
 //! | `1` | unexplained: each difference on standard output, one a line |
-//! | `2` | the comparer failed: a file it cannot read, a side that failed at any commit, or a side that answers no commit; one line on standard error |
+//! | `2` | the comparer failed: a file it cannot read or that is not whole, a side that failed at any commit, or a side that answers no commit; one line on standard error |
 //!
 //! [`cases`] reads a case of the specification, `docs/spec/cases/`, into
 //! its two layers, which the integration tests judge on the reference model
@@ -31,5 +31,5 @@ pub mod explained;
 pub mod import_linter;
 pub mod records;
 
-pub use answers::{Answer, Answers, Commit, Judged, Unread};
+pub use answers::{Answer, Answers, Commit, Judged, Proof, Unread, under};
 pub use compare::{Comparison, Difference, Explained, Failure, Outcome, compare};

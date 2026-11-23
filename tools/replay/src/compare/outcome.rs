@@ -60,6 +60,50 @@ pub enum Difference {
         /// The breach's fingerprint.
         fingerprint: Vec<String>,
     },
+    /// The oracle lists a direct import as a proof of a breach, and no finding of the engine's has that one import as its chain.
+    MissingImport {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The fingerprint of the breach that the import proves: the oracle's pair.
+        pair: Vec<String>,
+        /// The import: the module that it stands in, then the module that it names.
+        import: Vec<String>,
+    },
+    /// A finding of the engine's carries hops that are no chain between its two names.
+    BrokenChain {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The finding's fingerprint.
+        fingerprint: Vec<String>,
+    },
+    /// The shortest proof under a pair of the oracle's is not as long on both sides.
+    Length {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The oracle's pair.
+        pair: Vec<String>,
+        /// How many imports the shortest proof that the oracle lists for the pair holds.
+        oracle: usize,
+        /// How many hops the shortest valid chain of a finding under the pair holds, or none where no such finding carries one.
+        engine: Option<usize>,
+    },
+    /// A finding of the engine's under a pair is proved by one import that the oracle does not list.
+    ExtraImport {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The finding's fingerprint.
+        fingerprint: Vec<String>,
+        /// The import: the module that it stands in, then the module that it names.
+        import: Vec<String>,
+    },
     /// The engine finds a breach that the oracle does not.
     ExtraBreach {
         /// The commit.
@@ -135,6 +179,10 @@ pub struct Comparison {
     pub commits: usize,
     /// How many rules were compared, counted once at each commit.
     pub rules: usize,
+    /// How many breaches the oracle finds at the commits compared, each rule's counted at each commit.
+    pub breaches: usize,
+    /// How many findings the engine holds at the commits compared, each rule's counted at each commit, and those that name one pair of modules once.
+    pub findings: usize,
     /// How many commits the oracle alone answers for: each is a difference.
     pub oracle_alone: usize,
     /// How many commits the engine alone answers for, which change no outcome.
@@ -162,7 +210,7 @@ pub enum Failure {
         /// The second of the two explanations.
         given: Explanation,
     },
-    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit, or the engine gives one breach twice: each failure, the oracle's commits first, each side in the order of its commits.
+    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit, or the engine gives one breach twice, or names a member by a unit's name where the oracle lists direct imports: each failure, the oracle's commits first, each side in the order of its commits.
     Failed(Vec<Failed>),
 }
 

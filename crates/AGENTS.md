@@ -7,7 +7,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 - **A crate is laid out as [`inside-a-crate.md`](../.agents/skills/architecture/references/inside-a-crate.md) says:** its root, its folders and the names of its files.
 - **A test sits where [`kinds-and-places.md`](../.agents/skills/writing-tests/references/kinds-and-places.md) says its kind does.**
 - **A test has the form that [`form.md`](../.agents/skills/writing-tests/references/form.md) states.** The reference says what holds each part.
-- **[`map.toml`](map.toml) states what each row, context and layer may depend on,** so that a crate's place comes first: the domain's one order, a face on an application alone, only a host on `infrastructure`, a suite in tests alone, a supplier through the crates that its line of `deny.toml` names as its wrappers. Held by MAP-001 to MAP-007, MAP-012.
+- **[`map.toml`](map.toml) states what each row, context and layer may depend on,** so that a crate's place comes first: [`the-map.md`](../.agents/skills/architecture/references/the-map.md) says the rest. Held by MAP-001 to MAP-007, MAP-012.
 - **A new row needs a new direction of dependency, and a new crate a boundary that a `mod` cannot hold, or a second program.** Otherwise the new thing is a `mod`.
 
 ## Map
@@ -17,6 +17,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 - [`faces/`](faces/AGENTS.md): what a caller meets: a face adapts, and never decides.
 - [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
 - [`formats/`](formats/AGENTS.md): the published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description and a run's record, with their schemas.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of ordy.
 <!-- end generated map -->
 
 ## Language

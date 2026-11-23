@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The check of what a tree refuses: what is no file of it, whatever a
+//! disk beneath an adapter would give there.
+
+use std::collections::BTreeSet;
+
+use ports::{Tree, TreeError, TreePath};
+
+use super::asked::path;
+use super::prepared::{Placed, Prepared, reached};
+
+/// The bytes of `é` as one composed letter, as a prepared path spells it.
+const COMPOSED: &[u8] = "\u{e9}".as_bytes();
+
+/// The bytes of `é` as `e` and a combining accent, another spelling of the
+/// same letter.
+const DECOMPOSED: &[u8] = "e\u{301}".as_bytes();
+
+/// Returns `spelled` with the case of each ASCII letter changed, and
+/// nothing where it holds no such letter.
+fn in_the_other_case(spelled: &[u8]) -> Option<Vec<u8>> {
+    let changed: Vec<u8> = spelled
+        .iter()
+        .map(|byte| {
+            if byte.is_ascii_lowercase() {
+                byte.to_ascii_uppercase()
+            } else {
+                byte.to_ascii_lowercase()
+            }
+        })
+        .collect();
+    (changed != spelled).then_some(changed)
+}
+
+/// Returns `spelled` with each composed `é` decomposed, and nothing where
+/// it holds none.
+fn decomposed(spelled: &[u8]) -> Option<Vec<u8>> {
+    let mut changed = Vec::new();
+    let mut rest = spelled;
+    while let Some(at) = rest
+        .windows(COMPOSED.len())
+        .position(|window| window == COMPOSED)
+    {
+        changed.extend_from_slice(rest.get(..at)?);
+        changed.extend_from_slice(DECOMPOSED);
+        rest = rest.get(at + COMPOSED.len()..)?;
+    }
+    changed.extend_from_slice(rest);
+    (changed != spelled).then_some(changed)
+}
+
+/// Returns each path at which a tree that holds what `prepared` says holds
+/// no file, in the order in which [`assert_refuses`] lists them.
+fn absent(prepared: &Prepared) -> Vec<TreePath> {
+    let held: BTreeSet<&[u8]> = prepared.placed().map(|(spelled, _)| spelled).collect();
+    let mut absent = vec![path(b"no/such/file.py")];
+    let mut folders = BTreeSet::new();
+    for spelled in &held {
+        let mut parts: Vec<&[u8]> = spelled.split(|byte| *byte == b'/').collect();
+        while parts.len() > 1 {
+            parts.pop();
+            folders.insert(parts.join(&b'/'));
+        }
+    }
+    absent.extend(folders.iter().map(|folder| path(folder)));
+    for (link, placed) in prepared.placed() {
+        let Placed::Link(target) = placed else {
+            continue;
+        };
+        let Some(mut folder) = reached(link, target) else {
+            continue;
+        };
+        folder.push(b'/');
+        for rest in held.iter().filter_map(|other| other.strip_prefix(&*folder)) {
+            absent.push(path(&[link, b"/", rest].concat()));
+        }
+    }
+    absent.extend(
+        held.iter()
+            .map(|spelled| path(&[spelled, b"/inside.py".as_slice()].concat())),
+    );
+    let respelled = held
+        .iter()
+        .filter_map(|spelled| in_the_other_case(spelled))
+        .chain(held.iter().filter_map(|spelled| decomposed(spelled)));
+    absent.extend(
+        respelled
+            .filter(|spelled| !held.contains(spelled.as_slice()))
+            .map(|spelled| path(&spelled)),
+    );
+    absent
+}
+
+/// Asserts that `tree`, which holds what `prepared` says, refuses what is
+/// no file of it. It checks that the bytes and the token of each of these
+/// are refused as no such file:
+///
+/// - `no/such/file.py`, which no prepared tree holds;
+/// - each folder that stands above a prepared path;
+/// - each path that a disk would reach through a prepared link to a
+///   folder of the tree: the link's path, and what stands beneath that
+///   folder;
+/// - `inside.py` beneath each prepared file, link and nested tree;
+/// - each prepared path spelled in the other case, and each spelled with
+///   its `é` decomposed, where the tree holds no such spelling;
+///
+/// and that the bytes and the token of each of these are refused as not a
+/// file:
+///
+/// - each prepared link, and each prepared nested tree.
+///
+/// # Panics
+///
+/// Where the tree fails one of these.
+pub fn assert_refuses<T: Tree>(tree: &T, prepared: &Prepared) {
+    for place in absent(prepared) {
+        let refusal = Err(TreeError::NoSuchFile {
+            path: place.clone(),
+        });
+        assert_eq!(tree.bytes(&place), refusal, "the bytes of {place:?}");
+        let refusal = Err(TreeError::NoSuchFile {
+            path: place.clone(),
+        });
+        assert_eq!(
+            tree.tokens(std::slice::from_ref(&place)),
+            refusal,
+            "the token of {place:?}"
+        );
+    }
+    for (spelled, placed) in prepared.placed() {
+        if matches!(placed, Placed::Link(_) | Placed::Nested) {
+            let place = path(spelled);
+            let refusal = Err(TreeError::NotAFile {
+                path: place.clone(),
+            });
+            assert_eq!(tree.bytes(&place), refusal, "the bytes of {place:?}");
+            let refusal = Err(TreeError::NotAFile {
+                path: place.clone(),
+            });
+            assert_eq!(
+                tree.tokens(std::slice::from_ref(&place)),
+                refusal,
+                "the token of {place:?}"
+            );
+        }
+    }
+}

@@ -5,7 +5,7 @@
 //! implementations; `first.rs` plants in the first layer, `compared.rs` in
 //! what a judgment and a set are compared by, `closed.rs` each key that no
 //! reader takes and each rule or set that names no member in hand,
-//! `names.rs` in a case's imports and importers, `universe.rs` in the universe that a rule names, `second.rs` in the second layer and in what the shells hand over, and
+//! `names.rs` in a case's imports and importers, `universe.rs` in the universe that a rule names, `written.rs` in a graph given as its codebase is written, `second.rs` in the second layer and in what the shells hand over, and
 //! `refused.rs` each character that a terminal reads otherwise, each half of
 //! a run's failure, and what a second layer waits for.
 
@@ -17,3 +17,4 @@ mod names;
 mod refused;
 mod second;
 mod universe;
+mod written;

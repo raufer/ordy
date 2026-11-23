@@ -14,22 +14,19 @@
 in-force = true
 
 [held]
-# No rule `pull_request` holds `main`. The rule that would ask a review of
-# each pull request is off, on the maintainer's word: a change to a held
-# path lands on two whole reads by agents, which `cargo xtask land` holds,
-# and a required review would hold each pull request of the project's bot.
-# The required check below holds that a commit pushed to `main`, or the head
-# of a pull request merged into it, carries a green `ci-ok` on a branch that
-# holds `main`; a squashed commit never ran `ci-ok` itself. Nothing in the
-# rules keeps a change to a pull request, or squashed: one who may write to
-# the repository may push a green commit straight to `main`, unsquashed and
-# past `cargo xtask land`. `cargo xtask land` and the repository's own
-# settings, which allow no merge commit and no rebase, do.
-merge = []
-# No code owners' review is asked, since no rule asks a review.
-# `.github/CODEOWNERS` names who owns each held path.
+# A change reaches `main` through a pull request, squashed: a rule
+# `pull_request` holds `main` and allows a squash alone. It asks no
+# person's approval, since a change to a held path lands on two whole reads
+# by agents, which `cargo xtask land` holds; and it asks that each thread of
+# a review be resolved. The comparison reads neither the approvals that the
+# rule asks nor the threads.
+merge = ["squash"]
+# No code owners' review is asked. `.github/CODEOWNERS` names who owns each
+# held path.
 code-owners = false
-# `ci-ok` is required, and only the report of the Actions app counts.
+# `ci-ok` is required, and only the report of the Actions app counts: the
+# head of a pull request merged into `main` carries a green `ci-ok`, on a
+# branch that holds `main`; the squashed commit never ran `ci-ok` itself.
 check = "ci-ok"
 check-app = 15368
 # A branch must hold `main` before `ci-ok` counts, so that the check ran on

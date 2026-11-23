@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into its edges: which of a tree's entries are its files, how its roots are found, each file's kind and its module name, the file that a dotted name gives, and what each import names (1.7 to 1.22 and 2.18 to 2.28 of `docs/spec/graph.md`).
+//! A codebase as written, read into its edges: which of a tree's entries are its files, how its roots are found, each file's kind and its module name, the file that a dotted name gives, and what each import names (1.7 to 1.31 and 2.18 to 2.28 of `docs/spec/graph.md`).
 //!
 //! `tree.rs` reads a tree's entries into the codebase's files and what is
 //! left out; `stated.rs` reads what a project's file states of its roots;

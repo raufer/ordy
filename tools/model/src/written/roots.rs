@@ -64,8 +64,8 @@ pub enum Unfound {
     Unread(String),
 }
 
-/// Returns the path of `part` in `folder`.
-fn joined(folder: &str, part: &str) -> String {
+/// Returns the path of `part` in `folder`, a path from the tree's top or [`TOP`].
+pub(super) fn joined(folder: &str, part: &str) -> String {
     if folder == TOP {
         part.to_owned()
     } else {
@@ -74,7 +74,7 @@ fn joined(folder: &str, part: &str) -> String {
 }
 
 /// Returns whether `file` stands under `folder`.
-fn under(folder: &str, file: &str) -> bool {
+pub(super) fn under(folder: &str, file: &str) -> bool {
     folder == TOP
         || file
             .strip_prefix(folder)

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states of its roots (1.23 to 1.31): for each build backend, the layouts that a build of the project in place puts on Python's path, as measured on the backend's version that section 5 names; `stated/forms.rs`, each form that is not read or cannot be read, and a folder read from a project's folder.
+//! What a project's file states of its roots (1.23 to 1.31): the layouts that a build of a project in place puts on Python's path, as measured on the backends' versions that section 5 names, each held as the reading and as the roots found from it. This file holds setuptools and hatchling; `stated/others.rs` the four other backends, and a folder read from a project's folder; `stated/forms.rs` each form that is not read; `stated/unread.rs` each file that cannot be read.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::super::{Project, Reading, TOP, Unfound, Value, roots, stated};
 
 mod forms;
+mod others;
+mod unread;
 
 /// Returns `text` as a value of a file.
 fn text(text: &str) -> Value {
@@ -27,36 +30,48 @@ fn table(pairs: Vec<(&str, Value)>) -> Value {
     )
 }
 
-/// Returns the value at `keys`, one table a level down, that holds `value` at the last.
-fn nested(keys: &[&str], value: Value) -> Value {
-    keys.iter()
-        .rev()
-        .fold(value, |inner, key| table(vec![(key, inner)]))
+/// Puts `value` at `keys` of `fields`, making the tables on the way.
+fn put(fields: &mut BTreeMap<String, Value>, keys: &[&str], value: Value) {
+    let Some((first, rest)) = keys.split_first() else {
+        return;
+    };
+    if rest.is_empty() {
+        fields.insert((*first).to_owned(), value);
+        return;
+    }
+    let inner = fields
+        .entry((*first).to_owned())
+        .or_insert_with(|| Value::Table(BTreeMap::new()));
+    if let Value::Table(inner) = inner {
+        put(inner, rest, value);
+    }
 }
 
-/// Returns the file of the project `demo-pkg`, built by `backend` or by none, with `tool` as its table `tool` where it is given.
-fn file(backend: Option<&str>, tool: Option<Value>) -> Value {
-    let mut pairs = vec![(
-        "project",
-        table(vec![("name", text("demo-pkg")), ("version", text("0.1.0"))]),
-    )];
+/// A key's path from a file's top, and its value.
+type Keyed<'k> = (&'k [&'k str], Value);
+
+/// Returns the file of the project `demo-pkg`, built by `backend` or by none, with each of `keyed` put in it, in its order.
+fn file(backend: Option<&str>, keyed: Vec<Keyed<'_>>) -> Value {
+    let mut fields = BTreeMap::new();
+    put(&mut fields, &["project", "name"], text("demo-pkg"));
     if let Some(backend) = backend {
-        pairs.push((
-            "build-system",
-            table(vec![
-                ("requires", list(&["a-backend"])),
-                ("build-backend", text(backend)),
-            ]),
-        ));
+        put(
+            &mut fields,
+            &["build-system", "build-backend"],
+            text(backend),
+        );
     }
-    if let Some(tool) = tool {
-        pairs.push(("tool", tool));
+    for (keys, value) in keyed {
+        put(&mut fields, keys, value);
     }
-    table(pairs)
+    Value::Table(fields)
 }
 
-/// Returns the roots of a tree whose top is the one project, with `file` as its `pyproject.toml` and `files` beside it: the folders found, or why there are none.
-fn rooted(file: &Value, files: &[&str]) -> Result<Vec<String>, Unfound> {
+/// What a case gives: the reading of the project's file, and the roots found from it, or why there are none.
+type Held = (Reading, Result<Vec<String>, Unfound>);
+
+/// Returns what a tree whose top is the one project gives, with `file` as its `pyproject.toml` and `files` beside it.
+fn held(file: &Value, files: &[&str]) -> Held {
     let mut paths: Vec<String> = files.iter().map(|path| (*path).to_owned()).collect();
     paths.push("pyproject.toml".to_owned());
     let reading = stated(TOP, Some(file), &paths);
@@ -73,21 +88,32 @@ fn rooted(file: &Value, files: &[&str]) -> Result<Vec<String>, Unfound> {
         folder: TOP.to_owned(),
         states: reading.states(),
     };
-    roots(&codebase, &[], &[project])
-        .map(|found| found.into_iter().map(|root| root.folder).collect())
+    let found = roots(&codebase, &[], &[project])
+        .map(|found| found.into_iter().map(|root| root.folder).collect());
+    (reading, found)
 }
 
-/// Returns the roots of each of `cases`, a file with the files beside it.
-fn each_rooted(cases: &[(Value, &[&str])]) -> Vec<Result<Vec<String>, Unfound>> {
+/// Returns what each of `cases`, a file with the files beside it, gives.
+fn each_held(cases: &[(Value, &[&str])]) -> Vec<Held> {
     cases
         .iter()
-        .map(|(file, files)| rooted(file, files))
+        .map(|(file, files)| held(file, files))
         .collect()
 }
 
 /// Returns `folders` as the roots that a reading finds.
 fn found(folders: &[&str]) -> Vec<String> {
     folders.iter().map(|folder| (*folder).to_owned()).collect()
+}
+
+/// Returns what a file that states `folders` gives: the reading, and those folders as the roots.
+fn states(folders: &[&str]) -> Held {
+    (Reading::Roots(found(folders)), Ok(found(folders)))
+}
+
+/// Returns what a file that states nothing gives: the reading, and `inferred` as the root.
+fn nothing(inferred: &str) -> Held {
+    (Reading::Nothing, Ok(found(&[inferred])))
 }
 
 /// The package `demo_pkg` under `src`.
@@ -103,249 +129,255 @@ const THREE: &[&str] = &[
     "a/one/__init__.py",
 ];
 
-/// A project of setuptools, or of no backend, is rooted where a build of it in place finds its packages.
+/// setuptools' folders by package name.
+const PACKAGE_DIR: &[&str] = &["tool", "setuptools", "package-dir"];
+/// setuptools' list or table of packages.
+const PACKAGES: &[&str] = &["tool", "setuptools", "packages"];
+/// The folders where setuptools finds packages.
+const WHERE: &[&str] = &["tool", "setuptools", "packages", "find", "where"];
+/// setuptools' modules.
+const MODULES: &[&str] = &["tool", "setuptools", "py-modules"];
+
+/// Returns setuptools' `package-dir` that gives the empty name `lib`.
+fn lib_dir() -> Value {
+    table(vec![("", text("lib"))])
+}
+
+/// Returns the file of a project of `setuptools.build_meta` with each of `keyed`.
+fn st(keyed: Vec<Keyed<'_>>) -> Value {
+    file(Some("setuptools.build_meta"), keyed)
+}
+
+/// A project of setuptools, or of no backend, is rooted where a build of it in place finds its packages, `find` before `package-dir`.
 ///
-/// Scenario: projects of setuptools' backend, at the tree's top: one that states no key, its package under `src`; one that states none, its package in its folder; one whose `package-dir` gives the empty name `lib`, its package there; one whose `packages.find.where` is `src`; one whose `where` is `b`, `c` and `a`, a package in each; one that lists `packages`; one that lists `py-modules`, its module in its folder; and two projects that name no backend: one that states no key, its package under `src`, and one whose `package-dir` gives the empty name `lib`. As setuptools 84.2.1 builds each in place, it puts `src`, `lib` or `src` on the path, or maps each package to the folder that holds it.
+/// Scenario: projects at the tree's top, as setuptools 84.2.1 builds each in place: of `setuptools.build_meta`, no key, the package under `src` and in the folder; `package-dir` giving the empty name `lib`; `where` of `src`; `where` of `b`, `c` and `a`; a `find` with no `where`, the package under `src`; `packages` listing the package; `py-modules` listing a module; `package-dir` of `lib` beside `where` of `src`, the package under `src` and another under `lib`; `package-dir` of `lib` beside `packages`, and beside `py-modules`; of no backend, no key, and `package-dir` of `lib`; and of `setuptools.build_meta:__legacy__`, `package-dir` of `lib`.
 ///
 /// Expected behavior:
-/// - the roots are `src`; the top; `lib`; `src`; `b`, `c` and `a`, in the order written; the top; the top; `src`; and `lib`.
+/// - the files with no key state nothing, and are rooted at `src` and at the top;
+/// - `package-dir` states `lib`; `where` states `src`, and `b`, `c` and `a` in the order written; a `find` with no `where` states the top;
+/// - `packages` and `py-modules` state the top;
+/// - beside `package-dir`, `where` states `src`, and `packages` and `py-modules` state `lib`;
+/// - with no backend, nothing and `lib`; with the legacy backend, `lib`.
 #[test]
 fn a_project_of_setuptools_is_rooted_where_its_build_finds_its_packages() {
-    let setuptools = |tool: Option<Value>| file(Some("setuptools.build_meta"), tool);
-    let cases: [(Value, &[&str]); 9] = [
-        (setuptools(None), SRC),
-        (setuptools(None), FLAT),
+    let find = table(vec![("find", table(Vec::new()))]);
+    let cases: [(Value, &[&str]); 14] = [
+        (st(Vec::new()), SRC),
+        (st(Vec::new()), FLAT),
+        (st(vec![(PACKAGE_DIR, lib_dir())]), LIB),
+        (st(vec![(WHERE, list(&["src"]))]), SRC),
+        (st(vec![(WHERE, list(&["b", "c", "a"]))]), THREE),
+        (st(vec![(PACKAGES, find)]), SRC),
+        (st(vec![(PACKAGES, list(&["demo_pkg"]))]), FLAT),
+        (st(vec![(MODULES, list(&["demo_mod"]))]), &["demo_mod.py"]),
         (
-            setuptools(Some(nested(
-                &["setuptools", "package-dir"],
-                table(vec![("", text("lib"))]),
-            ))),
+            st(vec![(PACKAGE_DIR, lib_dir()), (WHERE, list(&["src"]))]),
+            &["src/demo_pkg/__init__.py", "lib/other/__init__.py"],
+        ),
+        (
+            st(vec![
+                (PACKAGE_DIR, lib_dir()),
+                (PACKAGES, list(&["demo_pkg"])),
+            ]),
             LIB,
         ),
         (
-            setuptools(Some(nested(
-                &["setuptools", "packages", "find", "where"],
-                list(&["src"]),
-            ))),
-            SRC,
+            st(vec![
+                (PACKAGE_DIR, lib_dir()),
+                (MODULES, list(&["demo_mod"])),
+            ]),
+            &["lib/demo_mod.py"],
         ),
-        (
-            setuptools(Some(nested(
-                &["setuptools", "packages", "find", "where"],
-                list(&["b", "c", "a"]),
-            ))),
-            THREE,
-        ),
-        (
-            setuptools(Some(nested(
-                &["setuptools", "packages"],
-                list(&["demo_pkg"]),
-            ))),
-            FLAT,
-        ),
-        (
-            setuptools(Some(nested(
-                &["setuptools", "py-modules"],
-                list(&["demo_mod"]),
-            ))),
-            &["demo_mod.py"],
-        ),
-        (file(None, None), SRC),
+        (file(None, Vec::new()), SRC),
+        (file(None, vec![(PACKAGE_DIR, lib_dir())]), LIB),
         (
             file(
-                None,
-                Some(nested(
-                    &["setuptools", "package-dir"],
-                    table(vec![("", text("lib"))]),
-                )),
+                Some("setuptools.build_meta:__legacy__"),
+                vec![(PACKAGE_DIR, lib_dir())],
             ),
             LIB,
         ),
     ];
 
+    let got = each_held(&cases);
+
+    assert_eq!(got[0..2], [nothing("src"), nothing(TOP)]);
     assert_eq!(
-        each_rooted(&cases),
+        got[2..6],
         [
-            Ok(found(&["src"])),
-            Ok(found(&[TOP])),
-            Ok(found(&["lib"])),
-            Ok(found(&["src"])),
-            Ok(found(&["b", "c", "a"])),
-            Ok(found(&[TOP])),
-            Ok(found(&[TOP])),
-            Ok(found(&["src"])),
-            Ok(found(&["lib"])),
+            states(&["lib"]),
+            states(&["src"]),
+            states(&["b", "c", "a"]),
+            states(&[TOP]),
         ]
+    );
+    assert_eq!(got[6..8], [states(&[TOP]), states(&[TOP])]);
+    assert_eq!(
+        got[8..11],
+        [states(&["src"]), states(&["lib"]), states(&["lib"])]
+    );
+    assert_eq!(
+        got[11..14],
+        [nothing("src"), states(&["lib"]), states(&["lib"])]
     );
 }
 
-/// A project of hatchling is rooted where a build of it in place puts its folders, in the order of their paths.
+/// hatchling's wheel's packages.
+const WHEEL: &[&str] = &["tool", "hatch", "build", "targets", "wheel", "packages"];
+/// hatchling's build-level packages.
+const BUILD_PACKAGES: &[&str] = &["tool", "hatch", "build", "packages"];
+/// hatchling's folders for a build in place.
+const DEV_DIRS: &[&str] = &["tool", "hatch", "build", "dev-mode-dirs"];
+/// hatchling's files forced into the wheel.
+const FORCE_INCLUDE: &[&str] = &[
+    "tool",
+    "hatch",
+    "build",
+    "targets",
+    "wheel",
+    "force-include",
+];
+
+/// flit-core's module's name.
+const MODULE: &[&str] = &["tool", "flit", "module", "name"];
+/// `uv_build`'s folder of modules.
+const MODULE_ROOT: &[&str] = &["tool", "uv", "build-backend", "module-root"];
+/// poetry-core's packages.
+const POETRY_PACKAGES: &[&str] = &["tool", "poetry", "packages"];
+/// pdm-backend's folder of packages.
+const PDM_DIR: &[&str] = &["tool", "pdm", "build", "package-dir"];
+
+/// Returns the file of a project of hatchling with each of `keyed`.
+fn hatch(keyed: Vec<Keyed<'_>>) -> Value {
+    file(Some("hatchling.build"), keyed)
+}
+
+/// Returns the file of a project of hatchling whose wheel's `packages` are `names`.
+fn wheel(names: &[&str]) -> Value {
+    hatch(vec![(WHEEL, list(names))])
+}
+
+/// A project of hatchling is rooted where a build of it in place puts the folder above each package that holds a Python file, the packages taken in the order of their paths.
 ///
-/// Scenario: projects of `hatchling.build` at the tree's top: one that states no key, its package under `src`; one that states none, its package in its folder; one whose `packages` names `lib/demo_pkg`; one whose `packages` names `src`, the package itself; one whose `packages` names `b/demo_pkg`, `c/two` and `a/one`; one whose `dev-mode-dirs` are `b`, `c` and `a`; one whose `packages` is empty, its package under `src`; and one whose `packages` names `src/demo_pkg` and whose `force-include` adds a file to the package. As hatchling 1.33.0 builds each in place, it puts these folders on the path, in the order of their paths.
+/// Scenario: projects of `hatchling.build` at the tree's top, as hatchling 1.33.0 builds each in place: no key, the package under `src` and in the folder; the wheel's `packages` naming `lib/demo_pkg`; `src`, itself the package; `b/demo_pkg`, `c/two` and `a/one`; `src/core` and `src-extra/plugin`; `lib/demo_pkg` and `data/assets`, which holds a JSON file alone; `lib/demo_pkg` and `src/demo`, beside which `src/demo_extra` stands; `src/demo_pkg/.`; `src/demo_pkg/..`; the module file `lib/demo_mod.py`; `a/b/pkg`, of three parts; an empty list, the package under `src`; and `src/demo_pkg` with a `force-include`.
 ///
 /// Expected behavior:
-/// - the roots are `src`; the top; `lib`; the top; `a`, `b` and `c`; `a`, `b` and `c`; the top; and `src`;
-/// - the last is read as stating `src`, its `force-include` changing nothing of it.
+/// - the files with no key state nothing, and are rooted at `src` and at the top;
+/// - the wheel's packages state `lib`; the top; `a`, `b` and `c`; `src-extra` and then `src`; `lib` alone; `lib` alone; `src`; the top; `lib`; `a/b`; the top for the empty list; and `src` beside the `force-include`.
 #[test]
-fn a_project_of_hatchling_is_rooted_where_its_build_puts_its_folders() {
-    let hatchling = |tool: Option<Value>| file(Some("hatchling.build"), tool);
-    let packages = |names: &[&str]| {
-        hatchling(Some(nested(
-            &["hatch", "build", "targets", "wheel", "packages"],
-            list(names),
-        )))
-    };
-    let forced = table(vec![(
-        "hatch",
-        nested(
-            &["build", "targets", "wheel"],
-            table(vec![
-                ("packages", list(&["src/demo_pkg"])),
-                (
-                    "force-include",
-                    table(vec![("extra/tool.py", text("demo_pkg/tool.py"))]),
-                ),
-            ]),
-        ),
-    )]);
-    let cases: [(Value, &[&str]); 8] = [
-        (hatchling(None), SRC),
-        (hatchling(None), FLAT),
-        (packages(&["lib/demo_pkg"]), LIB),
+fn a_project_of_hatchling_is_rooted_above_its_packages() {
+    let forced = hatch(vec![
+        (WHEEL, list(&["src/demo_pkg"])),
         (
-            packages(&["src"]),
+            FORCE_INCLUDE,
+            table(vec![("extra/tool.py", text("demo_pkg/tool.py"))]),
+        ),
+    ]);
+    let cases: [(Value, &[&str]); 14] = [
+        (hatch(Vec::new()), SRC),
+        (hatch(Vec::new()), FLAT),
+        (wheel(&["lib/demo_pkg"]), LIB),
+        (
+            wheel(&["src"]),
             &["src/__init__.py", "src/contexts/__init__.py"],
         ),
-        (packages(&["b/demo_pkg", "c/two", "a/one"]), THREE),
+        (wheel(&["b/demo_pkg", "c/two", "a/one"]), THREE),
         (
-            hatchling(Some(nested(
-                &["hatch", "build", "dev-mode-dirs"],
-                list(&["b", "c", "a"]),
-            ))),
-            THREE,
+            wheel(&["src/core", "src-extra/plugin"]),
+            &["src/core/__init__.py", "src-extra/plugin/__init__.py"],
         ),
-        (packages(&[]), SRC),
         (
-            hatchling(Some(forced)),
-            &["src/demo_pkg/__init__.py", "extra/tool.py"],
+            wheel(&["lib/demo_pkg", "data/assets"]),
+            &["lib/demo_pkg/__init__.py", "data/assets/x.json"],
         ),
+        (
+            wheel(&["lib/demo_pkg", "src/demo"]),
+            &["lib/demo_pkg/__init__.py", "src/demo_extra/__init__.py"],
+        ),
+        (wheel(&["src/demo_pkg/."]), SRC),
+        (wheel(&["src/demo_pkg/.."]), SRC),
+        (wheel(&["lib/demo_mod.py"]), &["lib/demo_mod.py"]),
+        (wheel(&["a/b/pkg"]), &["a/b/pkg/__init__.py"]),
+        (wheel(&[]), SRC),
+        (forced, &["src/demo_pkg/__init__.py", "extra/tool.py"]),
     ];
 
+    let got = each_held(&cases);
+
+    assert_eq!(got[0..2], [nothing("src"), nothing(TOP)]);
     assert_eq!(
-        each_rooted(&cases),
+        got[2..5],
+        [states(&["lib"]), states(&[TOP]), states(&["a", "b", "c"])]
+    );
+    assert_eq!(
+        got[5..8],
         [
-            Ok(found(&["src"])),
-            Ok(found(&[TOP])),
-            Ok(found(&["lib"])),
-            Ok(found(&[TOP])),
-            Ok(found(&["a", "b", "c"])),
-            Ok(found(&["a", "b", "c"])),
-            Ok(found(&[TOP])),
-            Ok(found(&["src"])),
+            states(&["src-extra", "src"]),
+            states(&["lib"]),
+            states(&["lib"]),
         ]
     );
-    let forced = stated(TOP, Some(&cases[7].0), &[]);
-    assert_eq!(forced, Reading::Roots(vec!["src".to_owned()]));
+    assert_eq!(
+        got[8..12],
+        [
+            states(&["src"]),
+            states(&[TOP]),
+            states(&["lib"]),
+            states(&["a/b"]),
+        ]
+    );
+    assert_eq!(got[12..14], [states(&[TOP]), states(&["src"])]);
 }
 
-/// Returns the files of the four other backends' projects that state a key, each with the files beside it: flit-core's module `other_mod` under `src`; `uv_build`'s `module-root` empty and `lib`; poetry-core's `packages` from `lib`, from `b`, `c` and `a`, and none; and pdm-backend's `package-dir` `lib`.
-fn stating_keys() -> [(Value, &'static [&'static str]); 7] {
-    let stating =
-        |backend: &str, keys: &[&str], value: Value| file(Some(backend), Some(nested(keys, value)));
-    let poetry = |froms: &[(&str, &str)]| {
-        let items = froms
-            .iter()
-            .map(|(include, from)| table(vec![("include", text(include)), ("from", text(from))]))
-            .collect();
-        stating(
-            "poetry.core.masonry.api",
-            &["poetry", "packages"],
-            Value::List(items),
-        )
-    };
-    [
-        (
-            stating(
-                "flit_core.buildapi",
-                &["flit", "module", "name"],
-                text("other_mod"),
-            ),
-            &["src/other_mod/__init__.py"],
-        ),
-        (
-            stating(
-                "uv_build",
-                &["uv", "build-backend", "module-root"],
-                text(""),
-            ),
-            FLAT,
-        ),
-        (
-            stating(
-                "uv_build",
-                &["uv", "build-backend", "module-root"],
-                text("lib"),
-            ),
-            LIB,
-        ),
-        (poetry(&[("demo_pkg", "lib")]), LIB),
-        (
-            poetry(&[("demo_pkg", "b"), ("two", "c"), ("one", "a")]),
-            THREE,
-        ),
-        (poetry(&[]), SRC),
-        (
-            stating("pdm.backend", &["pdm", "build", "package-dir"], text("lib")),
-            LIB,
-        ),
-    ]
-}
-
-/// A project of flit-core, `uv_build`, poetry-core or pdm-backend is rooted where a build of it in place puts its folder.
+/// A project of hatchling is rooted at its `dev-mode-dirs` where it gives them, in the order of their paths, and else above its build-level `packages` where the wheel's target names none.
 ///
-/// Scenario: projects at the tree's top, each with no key and its package under `src`, then in its folder; and then: of flit-core, one whose `module.name` is `other_mod`, standing under `src`; of `uv_build`, whose `module-root` is the empty text and `lib`; of poetry-core, whose `packages` take `demo_pkg` from `lib`, three packages from `b`, `c` and `a`, and none, its package under `src`; and of pdm-backend, whose `package-dir` is `lib`. As flit-core 4.2.0, the `uv_build` of uv 0.13.6, poetry-core 2.5.0 and pdm-backend 2.5.0 build each in place, each puts these folders on the path.
+/// Scenario: projects of `hatchling.build` at the tree's top, as hatchling 1.33.0 builds each in place: `dev-mode-dirs` of `b`, `c` and `a`; of `.` and `-x`; of `b`, `c` and `a` beside the wheel's `packages` naming `b/demo_pkg`; of `lib` beside the wheel's `packages` naming `data/assets`, which holds a JSON file alone; the build-level `packages` naming `lib/demo_pkg`; and both, the wheel's naming `src/demo_pkg`, a package under each.
 ///
 /// Expected behavior:
-/// - each of the four backends roots the project with no key at `src` and at the top;
-/// - flit-core's module under `src` is rooted at `src`;
-/// - `uv_build`'s are rooted at the top and at `lib`;
-/// - poetry-core's at `lib`; at `a`, `b` and `c`, in the order of their paths; and, for its empty `packages`, at `src`, inferred, its file read as stating nothing;
-/// - pdm-backend's at `lib`.
+/// - `dev-mode-dirs` state `a`, `b` and `c`; the top and then `-x`; `a`, `b` and `c`; and `lib`, whatever the wheel's `packages` say;
+/// - the build-level `packages` state `lib`, and the wheel's win over them, `src`.
 #[test]
-fn a_project_of_the_four_other_backends_is_rooted_where_its_build_puts_its_folder() {
-    let backends = [
-        "flit_core.buildapi",
-        "uv_build",
-        "poetry.core.masonry.api",
-        "pdm.backend",
+fn a_project_of_hatchling_is_rooted_at_its_dev_mode_dirs_and_else_above_its_build_s_packages() {
+    let cases: [(Value, &[&str]); 6] = [
+        (hatch(vec![(DEV_DIRS, list(&["b", "c", "a"]))]), THREE),
+        (
+            hatch(vec![(DEV_DIRS, list(&[".", "-x"]))]),
+            &["demo_pkg/__init__.py", "-x/y.py"],
+        ),
+        (
+            hatch(vec![
+                (DEV_DIRS, list(&["b", "c", "a"])),
+                (WHEEL, list(&["b/demo_pkg"])),
+            ]),
+            THREE,
+        ),
+        (
+            hatch(vec![
+                (DEV_DIRS, list(&["lib"])),
+                (WHEEL, list(&["data/assets"])),
+            ]),
+            &["lib/demo_pkg/__init__.py", "data/assets/x.json"],
+        ),
+        (hatch(vec![(BUILD_PACKAGES, list(&["lib/demo_pkg"]))]), LIB),
+        (
+            hatch(vec![
+                (BUILD_PACKAGES, list(&["lib/demo_pkg"])),
+                (WHEEL, list(&["src/demo_pkg"])),
+            ]),
+            &["lib/demo_pkg/__init__.py", "src/demo_pkg/__init__.py"],
+        ),
     ];
-    let no_key: Vec<(Value, &[&str])> = backends
-        .iter()
-        .flat_map(|backend| {
-            [
-                (file(Some(backend), None), SRC),
-                (file(Some(backend), None), FLAT),
-            ]
-        })
-        .collect();
-    let stated_keys = stating_keys();
 
-    let src_then_top: Vec<_> = (0..4)
-        .flat_map(|_| [Ok(found(&["src"])), Ok(found(&[TOP]))])
-        .collect();
-    assert_eq!(each_rooted(&no_key), src_then_top);
-    let rooted = each_rooted(&stated_keys);
-    assert_eq!(rooted[0], Ok(found(&["src"])));
-    assert_eq!(rooted[1..3], [Ok(found(&[TOP])), Ok(found(&["lib"]))]);
+    let got = each_held(&cases);
+
     assert_eq!(
-        rooted[3..6],
+        got[0..4],
         [
-            Ok(found(&["lib"])),
-            Ok(found(&["a", "b", "c"])),
-            Ok(found(&["src"]))
+            states(&["a", "b", "c"]),
+            states(&[TOP, "-x"]),
+            states(&["a", "b", "c"]),
+            states(&["lib"]),
         ]
     );
-    let empty = stated(TOP, Some(&stated_keys[5].0), &[]);
-    assert_eq!(empty, Reading::Nothing);
-    assert_eq!(rooted[6], Ok(found(&["lib"])));
+    assert_eq!(got[4..6], [states(&["lib"]), states(&["src"])]);
 }

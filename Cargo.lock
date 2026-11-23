@@ -476,6 +476,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "importa-graph"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+ "model",
+ "sha2",
+ "zerocopy",
+]
+
+[[package]]
 name = "importa-parse-ruff"
 version = "0.0.1"
 dependencies = [

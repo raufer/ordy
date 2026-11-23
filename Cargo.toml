@@ -13,6 +13,7 @@ members = [
     "crates/faces/cli",
     "crates/contexts/engine/infrastructure/parse-ruff",
     "crates/contexts/engine/domain/facts",
+    "crates/contexts/engine/domain/graph",
     "crates/formats",
     "tools/xtask",
     "tools/model",

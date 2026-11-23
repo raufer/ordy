@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-graph"
+description = "How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The snapshot's numbers are read in place through zerocopy's checked casts:
+# a run of bytes read as little-endian numbers of no alignment, with no
+# pointer code of this crate's own. The seal is the first 8 bytes of a
+# SHA-256, from RustCrypto's `sha2`, in pure Rust; the defaults that it takes
+# off are an allocator and object identifiers, which the crate uses neither.
+[dependencies]
+sha2 = { version = "0.11.1", default-features = false }
+zerocopy = { version = "0.8.63", default-features = false }
+
+# The reference model, which the frozen graph is held equal to on random
+# graphs, and the draws of those graphs: `fastrand`'s generator, fixed by the
+# seed that each test states.
+[dev-dependencies]
+fastrand = { version = "2.5.0", default-features = false }
+model = { path = "../../../../../tools/model", version = "0.0.1" }

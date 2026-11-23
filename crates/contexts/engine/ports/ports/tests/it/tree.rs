@@ -2,10 +2,15 @@
 //! The in-memory form of a tree, and of the revisions that give one, held
 //! to the suite of the tree.
 
-use ordy_ports::{MemoryRevisions, MemoryTree, Revision, Revisions as _, Tree, TreeError};
+use std::path::Path;
+
+use ordy_ports::{
+    MemoryFolders, MemoryRevisions, MemoryTree, Revision, Revisions as _, Tree, TreeError,
+};
 use ports_suite::tree::{
     Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
-    assert_names_one_revision, assert_refuses, assert_tells, assert_tokens_as_asked,
+    assert_names_one_revision, assert_refuses, assert_refuses_folders, assert_stands_at,
+    assert_tells, assert_tokens_as_asked,
 };
 
 /// Returns the in-memory form of `prepared`, at the fixed revision `id`.
@@ -191,4 +196,32 @@ fn the_in_memory_form_holds_a_name_that_is_not_utf_8_by_its_bytes() {
     let tree = held(&prepared, "r1").expect("a prepared tree stands in memory");
 
     assert_holds(&tree, &prepared);
+}
+
+/// A disk in memory gives the working tree at a folder, and refuses what is no folder that it can read.
+///
+/// Scenario: a disk in memory holds the suite's head, made as the fixed revision `r2`, at the folder `/srv/code`; a file at `/srv/code/README.md`; and a folder `/srv/locked` that cannot be read. The working trees at those three places, at `/srv/absent` and beneath the file are asked.
+///
+/// Expected behavior:
+/// - the tree at `/srv/code` is given, says that it is the working tree, and holds what the suite's head holds;
+/// - `/srv/absent` is refused as no such folder, with the folder asked;
+/// - `/srv/code/README.md` is refused as not a folder, with the folder asked;
+/// - `/srv/code/README.md/beneath` is refused as no such folder, with the folder asked;
+/// - `/srv/locked` is refused as unreadable.
+#[test]
+fn a_disk_in_memory_gives_the_working_tree_at_a_folder_and_refuses_what_is_no_folder_that_it_can_read()
+ {
+    let head = held(&Prepared::head(), "r2").expect("a prepared tree stands in memory");
+    let disk = MemoryFolders::new()
+        .with("/srv/code", head)
+        .with_file("/srv/code/README.md")
+        .with_unreadable("/srv/locked");
+
+    assert_stands_at(&disk, Path::new("/srv/code"), &Prepared::head());
+    assert_refuses_folders(
+        &disk,
+        Path::new("/srv/absent"),
+        Path::new("/srv/code/README.md"),
+        Path::new("/srv/locked"),
+    );
 }

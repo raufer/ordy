@@ -4,16 +4,10 @@
 use super::given::path;
 use crate::tree::{Revision, Token, TreeError};
 
-/// Each refusal says what happened and what to do, with the name or the path that it is about.
-///
-/// Scenario: the members are the eight alternatives of the tree's error, each made with `r1`, `pkg/mod.py`, `pkg`, the bytes `../x` or `/srv/code` as its alternative takes, and written as text.
-///
-/// Expected behavior:
-/// - each text is exactly the one written beside it here.
-#[test]
-fn each_refusal_says_what_happened_and_what_to_do() {
+/// Returns the six refusals of a revision or of a path, each with its text.
+fn of_a_request() -> [(TreeError, &'static str); 6] {
     let revision = || "r1".to_owned();
-    let cases = [
+    [
         (
             TreeError::NoSuchRevision {
                 revision: revision(),
@@ -51,11 +45,42 @@ fn each_refusal_says_what_happened_and_what_to_do() {
             },
             "`pkg/mod.py` cannot stand beneath `pkg`, which is a file, a link or a nested tree, and no folder. Put one of the two at another path.",
         ),
+    ]
+}
+
+/// Returns the six refusals of a folder, each with its text.
+fn of_a_folder() -> [(TreeError, &'static str); 6] {
+    [
+        (
+            TreeError::NoSuchFolder {
+                folder: "/srv/code".to_owned(),
+            },
+            "No folder `/srv/code` is there. Give a folder that is there.",
+        ),
+        (
+            TreeError::NotAFolder {
+                folder: "/srv/code".to_owned(),
+            },
+            "`/srv/code` is there, and is no folder. Give a folder.",
+        ),
         (
             TreeError::NoRepository {
                 folder: "/srv/code".to_owned(),
             },
-            "`/srv/code` is in no repository, or is not there. Give a folder that is there, in a repository.",
+            "`/srv/code` is a folder, and inside no repository. Give the top folder of a repository.",
+        ),
+        (
+            TreeError::InsideRepository {
+                folder: "/srv/code/src".to_owned(),
+                top: "/srv/code".to_owned(),
+            },
+            "`/srv/code/src` is inside a repository, and is not its top. Give the repository's top folder, `/srv/code`.",
+        ),
+        (
+            TreeError::NoWorkingTree {
+                folder: "/srv/code".to_owned(),
+            },
+            "`/srv/code` is a repository with no working tree, or lies inside one. Give the top folder of a repository that has a working tree.",
         ),
         (
             TreeError::Unreadable {
@@ -64,9 +89,18 @@ fn each_refusal_says_what_happened_and_what_to_do() {
             },
             "The folder `/srv/code` could not be read: permission denied. Mend what refused, and ask again.",
         ),
-    ];
+    ]
+}
 
-    for (error, text) in cases {
+/// Each refusal says what happened and what to do, with the name or the path that it is about.
+///
+/// Scenario: the members are the twelve alternatives of the tree's error, each made with `r1`, `pkg/mod.py`, `pkg`, the bytes `../x`, or `/srv/code` and `/srv/code/src`, as its alternative takes, and written as text.
+///
+/// Expected behavior:
+/// - each text is exactly the one written beside it here.
+#[test]
+fn each_refusal_says_what_happened_and_what_to_do() {
+    for (error, text) in of_a_request().into_iter().chain(of_a_folder()) {
         assert_eq!(error.to_string(), text);
     }
 }

@@ -2,12 +2,13 @@
 //! The in-memory form of a tree and of the revisions that give one: what
 //! stands for the outside world in tests.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use super::entry::{Entry, Stands, Token};
 use super::error::TreeError;
 use super::path::TreePath;
-use super::port::{Revisions, Tree};
+use super::port::{Revisions, Tree, WorkingTrees};
 use super::revision::Revision;
 
 /// Holds a tree in memory: what a test states that the outside holds.
@@ -203,6 +204,67 @@ impl Revisions for MemoryRevisions {
             Some(tree) => Ok(tree.clone()),
             None if self.cut => Err(TreeError::Shallow { revision }),
             None => Err(TreeError::NoSuchRevision { revision }),
+        }
+    }
+}
+
+/// Holds, in memory, what stands at each folder that a test names: what a
+/// test states that a disk holds.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MemoryFolders {
+    /// The working tree that stands at each folder.
+    trees: BTreeMap<PathBuf, MemoryTree>,
+    /// The places at which a file stands, and no folder.
+    files: BTreeSet<PathBuf>,
+    /// The folders that are there and cannot be read.
+    unreadable: BTreeSet<PathBuf>,
+}
+
+impl MemoryFolders {
+    /// Returns a disk at which nothing stands.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the disk with `tree` as what stands at `folder`.
+    #[must_use]
+    pub fn with(mut self, folder: impl Into<PathBuf>, tree: MemoryTree) -> Self {
+        self.trees.insert(folder.into(), tree);
+        self
+    }
+
+    /// Returns the disk with a file at `place`, where no folder stands.
+    #[must_use]
+    pub fn with_file(mut self, place: impl Into<PathBuf>) -> Self {
+        self.files.insert(place.into());
+        self
+    }
+
+    /// Returns the disk with a folder at `folder` that cannot be read.
+    #[must_use]
+    pub fn with_unreadable(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.unreadable.insert(folder.into());
+        self
+    }
+}
+
+impl WorkingTrees for MemoryFolders {
+    type Tree = MemoryTree;
+
+    fn working_tree(&self, folder: &Path) -> Result<MemoryTree, TreeError> {
+        let named = folder.display().to_string();
+        if let Some(tree) = self.trees.get(folder) {
+            Ok(tree.clone().at(Revision::Working))
+        } else if self.files.contains(folder) {
+            Err(TreeError::NotAFolder { folder: named })
+        } else if self.unreadable.contains(folder) {
+            Err(TreeError::Unreadable {
+                what: format!("The folder `{named}`"),
+                why: "the disk in memory holds it as unreadable".to_owned(),
+            })
+        } else {
+            Err(TreeError::NoSuchFolder { folder: named })
         }
     }
 }

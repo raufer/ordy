@@ -25,6 +25,10 @@ workspace = true
 formats = { workspace = true }
 serde = { version = "1.0.229", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["preserve_order", "std"] }
+# The characters that may open and continue an identifier of Python, Unicode's
+# XID_Start and XID_Continue, by which a part of a record's path is one that
+# an import statement can write; the lock holds it already.
+unicode-ident = { version = "1.0.27", default-features = false }
 # The Markdown of a case of `docs/spec/cases/`, read by the parser that the
 # tool reads the hubs with, with no extension.
 pulldown-cmark = { version = "0.13.6", default-features = false }

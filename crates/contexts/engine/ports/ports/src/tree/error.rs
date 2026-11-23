@@ -49,8 +49,34 @@ pub enum TreeError {
         /// The path that is no folder.
         above: TreePath,
     },
-    /// The folder is in no repository, or is not there.
+    /// Nothing stands where a folder was named.
+    NoSuchFolder {
+        /// The folder that was given.
+        folder: String,
+    },
+    /// What stands where a folder was named is no folder.
+    NotAFolder {
+        /// The folder that was given.
+        folder: String,
+    },
+    /// The folder is there and can be read, and neither it nor a folder
+    /// above it is a repository, where a repository's tree was asked for.
     NoRepository {
+        /// The folder that was given.
+        folder: String,
+    },
+    /// The folder is there, inside a repository, and is not its top, where
+    /// a repository's tree was asked for: a folder beneath the top, or the
+    /// repository's own folder.
+    InsideRepository {
+        /// The folder that was given.
+        folder: String,
+        /// The top folder of the repository that the folder is inside.
+        top: String,
+    },
+    /// The folder is a repository that has no working tree, or lies inside
+    /// one, where a working tree was asked for.
+    NoWorkingTree {
         /// The folder that was given.
         folder: String,
     },
@@ -94,9 +120,25 @@ impl fmt::Display for TreeError {
                 formatter,
                 "`{path}` cannot stand beneath `{above}`, which is a file, a link or a nested tree, and no folder. Put one of the two at another path."
             ),
+            Self::NoSuchFolder { folder } => write!(
+                formatter,
+                "No folder `{folder}` is there. Give a folder that is there."
+            ),
+            Self::NotAFolder { folder } => write!(
+                formatter,
+                "`{folder}` is there, and is no folder. Give a folder."
+            ),
             Self::NoRepository { folder } => write!(
                 formatter,
-                "`{folder}` is in no repository, or is not there. Give a folder that is there, in a repository."
+                "`{folder}` is a folder, and inside no repository. Give the top folder of a repository."
+            ),
+            Self::InsideRepository { folder, top } => write!(
+                formatter,
+                "`{folder}` is inside a repository, and is not its top. Give the repository's top folder, `{top}`."
+            ),
+            Self::NoWorkingTree { folder } => write!(
+                formatter,
+                "`{folder}` is a repository with no working tree, or lies inside one. Give the top folder of a repository that has a working tree."
             ),
             Self::Unreadable { what, why } => write!(
                 formatter,

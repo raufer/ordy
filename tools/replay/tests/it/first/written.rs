@@ -4,17 +4,21 @@
 //! `roots` is the ordered list of the roots, `.` for the top. `written` is a
 //! list of statements, each a table of `in`, the file that holds it; either
 //! `import`, a dotted name, or `from`, a dotted name or dots and then a
-//! dotted name or none, with `names`, the names that it imports, or `star =
-//! true`; and `stands`, the hop word of where it stands (`at import`,
-//! `later` or `for types only`), at import where it is not given. `external`
-//! and `missing` are what the reading keeps, each a list of a file, an
-//! import root or a name, and a hop word: the reading must keep exactly
-//! those, and none where the key is not given.
+//! dotted name or none, with `names`, the names that it imports, one at
+//! least, or `star = true`; and `stands`, the hop word of where it stands
+//! (`at import`, `later` or `for types only`), at import where it is not
+//! given. Each part of a dotted name, and each name imported, is one that a
+//! statement can write: an identifier that is no keyword. `binds` is the
+//! names that files bind at their top level, each a list of a file and a
+//! name. `external` and `missing` are what the reading keeps, each a list
+//! of a file, an import root or a name, and a hop word: the reading must
+//! keep exactly those, and none where the key is not given. The three are
+//! given with `roots` and `written` alone.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
-use model::written::{External, Missing, read};
+use model::written::{External, Missing, read, writable};
 use model::{Codebase, Edge, Import, Imported, Loads, Origin};
 
 use super::fields::{At, Fields, Value, list, table, text, texts, truth, word};
@@ -31,9 +35,10 @@ fn hop_word(spelled: &str) -> Loads {
     }
 }
 
-/// Returns whether `name` is a dotted name: parts joined by dots, none empty.
+/// Returns whether `name` is a dotted name that a statement can write:
+/// parts joined by dots, each an identifier that is no keyword.
 fn dotted(name: &str) -> bool {
-    !name.is_empty() && name.split('.').all(|part| !part.is_empty())
+    name.split('.').all(writable)
 }
 
 /// Returns the module that `from` spells: a dotted name from the top, or
@@ -102,7 +107,20 @@ fn statement(
         }
         (None, Some(from), Some(names), None) => {
             let origin = origin(at, from)?;
-            texts(at, names)?
+            let imported = texts(at, names)?;
+            if imported.is_empty() {
+                return Err(at.fault(
+                    names.span().start,
+                    "A `from` imports one name at least, and `names` holds none.",
+                ));
+            }
+            if let Some(name) = imported.iter().find(|name| !writable(name)) {
+                return Err(at.fault(
+                    names.span().start,
+                    &format!("`{name}` is no name that a statement imports: it is no identifier, or is a keyword."),
+                ));
+            }
+            imported
                 .into_iter()
                 .map(|name| Imported::Name {
                     origin: origin.clone(),
@@ -126,15 +144,19 @@ fn statement(
         .collect())
 }
 
+/// What a reading keeps of one sort: each a file, a name and a hop word.
+type Kept = BTreeSet<(String, String, Loads)>;
+
 /// Returns the triples of the list at `key`, each a file, a name and a hop
-/// word; none where the key is not given.
+/// word, with the byte of the list; none, and no byte, where the key is not
+/// given.
 fn kept(
     at: At<'_>,
     fields: &mut Fields<'_, '_>,
     key: &'static str,
-) -> Result<BTreeSet<(String, String, Loads)>, String> {
+) -> Result<(Kept, Option<usize>), String> {
     let Some(given) = fields.optional(key) else {
-        return Ok(BTreeSet::new());
+        return Ok((BTreeSet::new(), None));
     };
     let mut triples = BTreeSet::new();
     for item in list(at, given)? {
@@ -152,14 +174,44 @@ fn kept(
         }
         triples.insert((file, name, hop_word(&stands)));
     }
-    Ok(triples)
+    Ok((triples, Some(given.span().start)))
+}
+
+/// The names that files bind at their top level: each a file and a name.
+type Bound = Vec<(String, String)>;
+
+/// Returns the names that files bind at their top level, of the list at
+/// `binds`, each a file of `files` and a name, with the byte of the list;
+/// none, and no byte, where the key is not given.
+fn binds(
+    at: At<'_>,
+    fields: &mut Fields<'_, '_>,
+    files: &[String],
+) -> Result<(Bound, Option<usize>), String> {
+    let Some(given) = fields.optional("binds") else {
+        return Ok((Vec::new(), None));
+    };
+    let mut bound = Vec::new();
+    for item in list(at, given)? {
+        let pair = <[String; 2]>::try_from(texts(at, item)?).ok();
+        let Some([file, name]) = pair.filter(|[file, name]| files.contains(file) && writable(name))
+        else {
+            return Err(at.fault(
+                item.span().start,
+                "An item of `binds` is a list of a file of the graph and a name that it binds, an identifier that is no keyword.",
+            ));
+        };
+        bound.push((file, name));
+    }
+    Ok((bound, Some(given.span().start)))
 }
 
 /// Returns the edges that the graph's `roots` and `written` are read into,
 /// where the table gives them, or none where it gives neither; or a fault
-/// where it gives one without the other, where a statement cannot be read,
-/// or where the reading keeps other external packages or missing imports
-/// than `external` and `missing` state.
+/// where it gives one without the other, or `binds`, `external` or
+/// `missing` without them, where a statement cannot be read, or where the
+/// reading keeps other external packages or missing imports than
+/// `external` and `missing` state.
 pub(crate) fn written(
     at: At<'_>,
     fields: &mut Fields<'_, '_>,
@@ -167,16 +219,19 @@ pub(crate) fn written(
 ) -> Result<Vec<Edge>, String> {
     let roots = fields.optional("roots");
     let statements = fields.optional("written");
-    let external = kept(at, fields, "external")?;
-    let missing = kept(at, fields, "missing")?;
+    let (bound, bound_at) = binds(at, fields, files)?;
+    let (external, external_at) = kept(at, fields, "external")?;
+    let (missing, missing_at) = kept(at, fields, "missing")?;
     let (roots, statements) = match (roots, statements) {
         (Some(roots), Some(statements)) => (roots, statements),
-        (None, None) if external.is_empty() && missing.is_empty() => return Ok(Vec::new()),
         (given, other) => {
-            let start = given.or(other).map_or(0, |value| value.span().start);
+            let alone = given.or(other).map(|value| value.span().start);
+            let Some(start) = alone.or(bound_at).or(external_at).or(missing_at) else {
+                return Ok(Vec::new());
+            };
             return Err(at.fault(
                 start,
-                "A graph that is read from its statements gives `roots` and `written`, each with the other, and `external` and `missing` with them alone.",
+                "A graph that is read from its statements gives `roots` and `written`, each with the other, and `binds`, `external` and `missing` with them alone.",
             ));
         }
     };
@@ -188,8 +243,9 @@ pub(crate) fn written(
         files: files.to_vec(),
         roots: texts(at, roots)?,
         imports,
+        binds: bound,
     });
-    let read_external: BTreeSet<_> = reading
+    let read_external: Kept = reading
         .external
         .into_iter()
         .map(
@@ -200,7 +256,7 @@ pub(crate) fn written(
              }| (file, package, loads),
         )
         .collect();
-    let read_missing: BTreeSet<_> = reading
+    let read_missing: Kept = reading
         .missing
         .into_iter()
         .map(|Missing { file, name, loads }| (file, name, loads))

@@ -21,7 +21,7 @@ Sketches:
 
 - **Sketch, [`rules.md`](../rules.md) 9:** the import of a contract into a rule that keeps its meaning, by writing the contract's universe, the files of its root packages, into the rule as a universe that it names; and how `direct`, a point and the tests are spelled in a rule file. Here each rule is written in the pages' words.
 - **Sketch, [`selector.md`](../selector.md) 5:** `except` with a pattern of paths; here each set is written out.
-- **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its statements; here each edge is written out as 2.21 and 2.22 give it for the second layer's statements, `from sdk.pay import client` naming `sdk/pay/client.py` and loading `sdk/pay/__init__.py` on the way, with the hop word that the order of 2.6 gives where its statement stands, and less the edges to the contexts' own `__init__.py` files, which the graph leaves out.
+- **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its statements; here each edge is written out as 2.21 and 2.22 give it for the second layer's statements, `from sdk.pay import client` naming `sdk/pay/client.py` and loading `sdk/pay/__init__.py` on the way, with the hop word that the order of 2.6 gives where its statement stands, and less what the graph leaves out: the contexts' own `__init__.py` files and `sdk/__init__.py`, with the edges by a parent package to them, and the edge by a parent package, for types only, from `charge.py` to `sdk/pay/__init__.py`.
 
 ```toml layer-1
 [graphs.tree]

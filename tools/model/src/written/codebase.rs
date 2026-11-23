@@ -19,6 +19,9 @@ pub struct Codebase {
     /// Each import, with the file whose statement writes it, in the order
     /// given.
     pub imports: Vec<(File, Import)>,
+    /// Each name that a file binds at its top level, by a definition or by
+    /// an import that binds it, with the file (2.24).
+    pub binds: Vec<(File, String)>,
 }
 
 /// One import: one name that an import statement imports, as written, with

@@ -16,6 +16,7 @@ fn codebase(files: &[&str], roots: &[&str]) -> Codebase {
         files: owned(files),
         roots: owned(roots),
         imports: Vec::new(),
+        binds: Vec::new(),
     }
 }
 
@@ -31,9 +32,9 @@ fn file(path: &str) -> Given {
     Given::File(path.to_owned())
 }
 
-/// A file's module name is its path from its root, its ending dropped and its parts joined by dots, an `__init__` naming its folder, and a file that no statement can write has none.
+/// A file's name under a root is its path from the root, its ending dropped and its parts joined by dots, an `__init__.py` naming its folder, and a file that no statement can write has none.
 ///
-/// Scenario: the members are seventeen files, each beside its roots and the module name that 1.8 and 1.9 of the graph page give it: a module, an `__init__` and a `__main__`, names that are a soft keyword, not ASCII and in capitals, and a file under a root that is a folder; then an `__init__` in its root, parts that are no identifier or are a keyword, two other endings, a stub's among them, and a file that no root holds.
+/// Scenario: the members are seventeen files, each alone in its codebase, beside its root and the module name that 1.8 to 1.10 of the graph page give it: a module, an `__init__.py` and a `__main__.py`, names that are a soft keyword, not ASCII and in capitals, and a file under a root that is a folder; then an `__init__.py` in its root, parts that are no identifier or are a keyword, two other endings, a stub's among them, a file that its root does not hold, and a file of a folder whose name its root's name only opens.
 ///
 /// Expected behavior:
 /// - each of the seven files that a statement can write has the module name beside it;
@@ -58,12 +59,13 @@ fn a_file_s_module_name_is_its_path_from_its_root_and_a_file_that_no_statement_w
         ("pkg/class/x.py", "."),
         ("notes.txt", "."),
         ("p.pyi", "."),
-        ("p/__init__.pyi", "."),
         ("tools/gen.py", "src"),
+        ("srcx/a.py", "src"),
     ];
+    let name = |file: &str, root: &str| module_name(file, &codebase(&[file], &[root]));
 
-    let read = named.map(|(file, root, _)| module_name(file, &owned(&[root])));
-    let lacking = unnamed.map(|(file, root)| module_name(file, &owned(&[root])));
+    let read = named.map(|(file, root, _)| name(file, root));
+    let lacking = unnamed.map(|(file, root)| name(file, root));
 
     assert_eq!(
         read,
@@ -73,50 +75,90 @@ fn a_file_s_module_name_is_its_path_from_its_root_and_a_file_that_no_statement_w
     assert_eq!(lacking, [const { None }; 10], "{unnamed:?}");
 }
 
-/// Where roots nest, a file's module name is the one under the deepest root that holds it, whatever the roots' order.
+/// A file whose name is a keyword of Python has no module name, each of the thirty-five, and one whose name is a soft keyword has one.
 ///
-/// Scenario: the roots are the top and `src`, given in both orders; the module names of `src/pkg/x.py`, which both hold, and of `tests/t.py`, which the top alone holds, are asked.
+/// Scenario: the members are the thirty-five keywords of Python, written out here, each as the name of a file under the top, alone in its codebase; and the four soft keywords `match`, `case`, `type` and `_`, each likewise.
 ///
 /// Expected behavior:
-/// - `src/pkg/x.py` is `pkg.x` in both orders, and never `src.pkg.x`;
-/// - `tests/t.py` is `tests.t` in both orders.
+/// - no file named for a keyword has a module name;
+/// - each file named for a soft keyword has that name.
 #[test]
-fn where_roots_nest_a_file_s_module_name_is_the_one_under_the_deepest_root() {
-    let orders = [owned(&[".", "src"]), owned(&["src", "."])];
+fn a_file_named_for_a_keyword_has_no_module_name_and_one_named_for_a_soft_keyword_has() {
+    let keywords = [
+        "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
+        "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
+        "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
+        "try", "while", "with", "yield",
+    ];
+    let soft = ["match", "case", "type", "_"];
+    let name = |word: &str| {
+        let file = format!("{word}.py");
+        module_name(&file, &codebase(&[&file], &["."]))
+    };
 
-    let inner = orders
-        .each_ref()
-        .map(|roots| module_name("src/pkg/x.py", roots));
-    let outer = orders
-        .each_ref()
-        .map(|roots| module_name("tests/t.py", roots));
+    let of_keywords = keywords.map(name);
+    let of_soft = soft.map(name);
 
-    assert_eq!(inner, [Some("pkg.x".to_owned()), Some("pkg.x".to_owned())]);
-    assert_eq!(
-        outer,
-        [Some("tests.t".to_owned()), Some("tests.t".to_owned())]
-    );
+    assert_eq!(of_keywords, [const { None }; 35]);
+    assert_eq!(of_soft, soft.map(|word| Some(word.to_owned())));
 }
 
-/// A file's package is its module name where it is an `__init__`, and that name less its last part otherwise, and a file directly under its root or with no module name has none.
+/// A file's module name is its name under the deepest root by which the lookup gives that file, and a file that no root's name gives has none.
 ///
-/// Scenario: under the top, the packages of a module in a package, of a package's `__init__`, of a module in a folder with no `__init__`, of a module directly under the root and of a file with no module name are asked.
+/// Scenario: four codebases. Under the top and `src`, in both orders, `src/pkg/x.py` and `tests/t.py`. Under the top and then `src`, the package `src` itself, with `src/__init__.py` and `src/mod.py`. Under the top and `src`, in both orders, `src/pkg/x.py` beside a package `pkg` at the top, which hides it. And under the top, the module `p.py` beside the package `p`.
+///
+/// Expected behavior:
+/// - `src/pkg/x.py` is `pkg.x` and `tests/t.py` is `tests.t`, in both orders of the roots;
+/// - `src/__init__.py` is `src`, its name under the top, and `src/mod.py` is `mod`, its name under `src`;
+/// - the hidden `src/pkg/x.py` is `src.pkg.x`, its name under the top, in both orders, since `pkg.x` gives no file;
+/// - `p/__init__.py` is `p`, and `p.py`, which the name `p` does not give, has no module name.
+#[test]
+fn a_file_s_module_name_is_its_name_under_the_deepest_root_by_which_the_lookup_gives_it() {
+    let orders = [[".", "src"], ["src", "."]];
+    let plain = orders.map(|roots| codebase(&["src/pkg/x.py", "tests/t.py"], &roots));
+    let package = codebase(&["src/__init__.py", "src/mod.py"], &[".", "src"]);
+    let hidden = orders.map(|roots| codebase(&["pkg/__init__.py", "src/pkg/x.py"], &roots));
+    let beside = codebase(&["p.py", "p/__init__.py"], &["."]);
+    let some = |name: &str| Some(name.to_owned());
+
+    let inner = plain
+        .each_ref()
+        .map(|given| module_name("src/pkg/x.py", given));
+    let outer = plain
+        .each_ref()
+        .map(|given| module_name("tests/t.py", given));
+    let of_package = ["src/__init__.py", "src/mod.py"].map(|file| module_name(file, &package));
+    let of_hidden = hidden
+        .each_ref()
+        .map(|given| module_name("src/pkg/x.py", given));
+    let of_beside = ["p/__init__.py", "p.py"].map(|file| module_name(file, &beside));
+
+    assert_eq!(inner, [some("pkg.x"), some("pkg.x")]);
+    assert_eq!(outer, [some("tests.t"), some("tests.t")]);
+    assert_eq!(of_package, [some("src"), some("mod")]);
+    assert_eq!(of_hidden, [some("src.pkg.x"), some("src.pkg.x")]);
+    assert_eq!(of_beside, [some("p"), None]);
+}
+
+/// A file's package is its module name where it is an `__init__.py`, and that name less its last part otherwise, and a file directly under its root or with no module name has none.
+///
+/// Scenario: under the top, the package `a.b` with its module `q` in a folder `a` with no `__init__.py`, the module `ns.q` in a folder with no `__init__.py`, the module `m` and the file `my-mod.py`; the package of each of five files is asked.
 ///
 /// Expected behavior:
 /// - `a/b/q.py` and `a/b/__init__.py` are each of the package `a.b`, and `ns/q.py` of `ns`;
 /// - `m.py` and `my-mod.py` have no package.
 #[test]
 fn a_file_s_package_is_its_module_name_for_an_init_and_that_name_less_its_last_part_otherwise() {
-    let roots = owned(&["."]);
-
-    let packages = [
+    let files = [
         "a/b/q.py",
         "a/b/__init__.py",
         "ns/q.py",
         "m.py",
         "my-mod.py",
-    ]
-    .map(|file| package(file, &roots));
+    ];
+    let given = codebase(&files, &["."]);
+
+    let packages = files.map(|file| package(file, &given));
 
     assert_eq!(
         packages,
@@ -182,12 +224,12 @@ fn a_dotted_name_is_looked_up_part_by_part_with_each_file_before_its_last_part_o
 
 /// In one place a package's `__init__.py` is taken before a module of the same name, and a module before a folder with no `__init__.py`, which is a package with no file where a file stands under it.
 ///
-/// Scenario: under the top, `p/__init__.py` and `p/q.py` beside `p.py`; `s.py` beside `s/t.py`, whose folder has no `__init__.py`; `w/x.py` alone in its folder; `docs/readme.md`; and `a/__init__.py` with `a/sub/m.py`, whose folder has no `__init__.py`. Eleven names are looked up.
+/// Scenario: under the top, `p/__init__.py` and `p/q.py` beside `p.py`; `s.py` beside `s/t.py`, whose folder has no `__init__.py`; `w/x.py` alone in its folder; `docs/readme.md`; and `a/__init__.py` with `a/sub/m.py`, whose folder has no `__init__.py`. Twelve names are looked up.
 ///
 /// Expected behavior:
 /// - `p` gives `p/__init__.py` and `p.q` gives `p/q.py`: the package is taken, and nothing names `p.py`;
 /// - `s` gives `s.py`, and `s.t` gives nothing, a module being no package, with `s.py` on the way: nothing names `s/t.py`;
-/// - `w` and `docs` each give a package with no file, `w.x` gives `w/x.py` with nothing on the way, and `nope` gives nothing, its first part held nowhere;
+/// - `w` and `docs` each give a package with no file, `w.x` gives `w/x.py` with nothing on the way, and `nope` and `do` each give nothing, their first part held nowhere, `do` only opening the name of the folder `docs`;
 /// - `a.sub` gives a package with no file and `a.sub.m` gives `a/sub/m.py`, each with `a/__init__.py` alone on the way.
 #[test]
 fn a_package_is_taken_before_a_module_and_a_module_before_a_folder_with_no_init() {
@@ -207,7 +249,7 @@ fn a_package_is_taken_before_a_module_and_a_module_before_a_folder_with_no_init(
     );
 
     let taken = ["p", "p.q", "s", "s.t"].map(|name| looked(name, &given));
-    let folders = ["w", "docs", "w.x", "nope"].map(|name| looked(name, &given));
+    let folders = ["w", "docs", "w.x", "nope", "do"].map(|name| looked(name, &given));
     let inside = ["a.sub", "a.sub.m"].map(|name| looked(name, &given));
 
     assert_eq!(
@@ -225,6 +267,7 @@ fn a_package_is_taken_before_a_module_and_a_module_before_a_folder_with_no_init(
             (Vec::new(), Given::Package, true),
             (Vec::new(), Given::Package, true),
             (Vec::new(), file("w/x.py"), true),
+            (Vec::new(), Given::Nothing, false),
             (Vec::new(), Given::Nothing, false),
         ]
     );

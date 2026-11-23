@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports (2.21 to 2.27 of `docs/spec/graph.md`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::graph::{Certainty, Edge, File, IMPORT_STATEMENT, Loads};
 
@@ -38,11 +38,12 @@ pub struct Missing {
     pub loads: Loads,
 }
 
-/// What a codebase as written is read into (2.21 to 2.27).
+/// A codebase as read: what a codebase as written is read into (2.21 to
+/// 2.27).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Reading {
-    /// The edges between files, each once, in their order: every one
-    /// certain.
+pub struct AsRead {
+    /// The edges between files, each once, in their order: each certain,
+    /// save the one that 2.24 gives as possible.
     pub edges: Vec<Edge>,
     /// The edges into external packages.
     pub external: BTreeSet<External>,
@@ -61,7 +62,7 @@ fn from_the_top(origin: &Origin, file: &str, codebase: &Codebase) -> Result<Stri
         Origin::Relative { level, module } => {
             let dots = usize::try_from(level.get()).unwrap_or(usize::MAX);
             let written = || format!("{}{}", ".".repeat(dots), module.as_deref().unwrap_or(""));
-            let package = package(file, &codebase.roots).ok_or_else(written)?;
+            let package = package(file, codebase).ok_or_else(written)?;
             let parts: Vec<&str> = package.split('.').collect();
             let kept = parts.len().checked_sub(dots - 1).filter(|kept| *kept > 0);
             let mut name: Vec<&str> = parts
@@ -75,30 +76,46 @@ fn from_the_top(origin: &Origin, file: &str, codebase: &Codebase) -> Result<Stri
 }
 
 /// Returns the name that `imported`, written in `file`, is looked up by,
-/// and what it gives: the whole name of `import a.b.c`; for `from a.b
-/// import c`, `a.b.c` where it gives a file or a package with no file, and
-/// `a.b` where that one gives a file (2.17, 2.21); for a star, `a.b`.
-/// `Err` holds a relative name that names nothing, as written (2.23).
-fn named(imported: &Imported, file: &str, codebase: &Codebase) -> Result<(String, Looked), String> {
+/// what it gives, and the certainty of the edge to the file that it names:
+/// the whole name of `import a.b.c`; for `from a.b import c`, `a.b.c` where
+/// it gives a file or a package with no file, and `a.b` where that one
+/// gives a file (2.17, 2.21); for a star, `a.b`. The edge is possible where
+/// `from a.b import c` names the file of `a.b.c` and the file of `a.b`
+/// binds `c` at its top level, and certain otherwise (2.24). `Err` holds a
+/// relative name that names nothing, as written (2.23).
+fn named(
+    imported: &Imported,
+    file: &str,
+    codebase: &Codebase,
+) -> Result<(String, Looked, Certainty), String> {
     match imported {
-        Imported::Module { module } => Ok((module.clone(), look_up(module, codebase))),
+        Imported::Module { module } => Ok((
+            module.clone(),
+            look_up(module, codebase),
+            Certainty::Certain,
+        )),
         Imported::Star { origin } => {
             let name = from_the_top(origin, file, codebase)?;
             let looked = look_up(&name, codebase);
-            Ok((name, looked))
+            Ok((name, looked, Certainty::Certain))
         }
         Imported::Name { origin, name } => {
             let module = from_the_top(origin, file, codebase)
                 .map_err(|written| format!("{written}{}{name}", dot(&written)))?;
             let whole = format!("{module}.{name}");
             let looked = look_up(&whole, codebase);
-            if looked.gives == Given::Nothing {
-                let of_module = look_up(&module, codebase);
-                if matches!(of_module.gives, Given::File(_)) {
-                    return Ok((module, of_module));
+            let of_module = look_up(&module, codebase);
+            match (&looked.gives, of_module.gives.clone()) {
+                (Given::Nothing, Given::File(_)) => Ok((module, of_module, Certainty::Certain)),
+                (Given::File(_), Given::File(binder))
+                    if codebase.binds.contains(&(binder.clone(), name.clone())) =>
+                {
+                    Ok((whole, looked, Certainty::Possible))
+                }
+                (Given::File(_) | Given::Package | Given::Nothing, _) => {
+                    Ok((whole, looked, Certainty::Certain))
                 }
             }
-            Ok((whole, looked))
         }
     }
 }
@@ -109,7 +126,7 @@ fn dot(written: &str) -> &'static str {
     if written.ends_with('.') { "" } else { "." }
 }
 
-impl Reading {
+impl AsRead {
     /// Returns the external packages of the reading, each a node named by
     /// its import root (2.26).
     #[must_use]
@@ -125,11 +142,12 @@ impl Reading {
 /// its external packages (2.26) and each file's missing imports (2.27).
 /// Each import gives an edge by an import statement to the file that it
 /// names, and an edge by a parent package to each file on the way; a
-/// missing import names the last file that its name gives on the way; and
-/// no edge goes from a file to itself.
+/// missing import names the last file that its name gives on the way; no
+/// edge goes from a file to itself; and an edge read once as certain and
+/// once as possible is certain (2.3).
 #[must_use]
-pub fn read(codebase: &Codebase) -> Reading {
-    let mut edges = BTreeSet::new();
+pub fn read(codebase: &Codebase) -> AsRead {
+    let mut edges: BTreeMap<(&File, File, Loads, &str), Certainty> = BTreeMap::new();
     let (mut external, mut missing) = (BTreeSet::new(), BTreeSet::new());
     for (file, Import { imported, loads }) in &codebase.imports {
         let kept = |name: String| Missing {
@@ -137,7 +155,7 @@ pub fn read(codebase: &Codebase) -> Reading {
             name,
             loads: *loads,
         };
-        let (name, looked) = match named(imported, file, codebase) {
+        let (name, looked, certainty) = match named(imported, file, codebase) {
             Ok(named) => named,
             Err(written) => {
                 missing.insert(kept(written));
@@ -162,22 +180,26 @@ pub fn read(codebase: &Codebase) -> Reading {
             }
         };
         let loaded = on_the_way
-            .map(|parent| (parent, PARENT_PACKAGE))
-            .chain(names.map(|target| (target, IMPORT_STATEMENT)));
-        for (target, mechanism) in loaded {
+            .map(|parent| (parent, PARENT_PACKAGE, Certainty::Certain))
+            .chain(names.map(|target| (target, IMPORT_STATEMENT, certainty)));
+        for (target, mechanism, certainty) in loaded {
             if target != file {
-                edges.insert(Edge::known(
-                    file,
-                    target,
-                    Certainty::Certain,
-                    *loads,
-                    mechanism,
-                ));
+                let sure = edges
+                    .entry((file, target.clone(), *loads, mechanism))
+                    .or_insert(certainty);
+                *sure = (*sure).min(certainty);
             }
         }
     }
-    Reading {
-        edges: edges.into_iter().collect(),
+    let mut edges: Vec<Edge> = edges
+        .into_iter()
+        .map(|((from, to, loads, mechanism), certainty)| {
+            Edge::known(from, &to, certainty, loads, mechanism)
+        })
+        .collect();
+    edges.sort();
+    AsRead {
+        edges,
         external,
         missing,
     }

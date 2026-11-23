@@ -6,13 +6,14 @@ use std::num::NonZeroU32;
 
 use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
 use crate::written::{
-    Codebase, External, Import, Imported, Missing, Origin, PARENT_PACKAGE, Reading, read,
+    AsRead, Codebase, External, Import, Imported, Missing, Origin, PARENT_PACKAGE, read,
 };
 
 use super::owned;
 
-/// Returns `codebase` of `files` under the top, with `imports`, read.
-fn reading(files: &[&str], imports: &[(&str, Import)]) -> Reading {
+/// Returns `codebase` of `files` under the top, with `imports` and the
+/// names that files bind at their top level, `binds`, read.
+fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, &str)]) -> AsRead {
     read(&Codebase {
         files: owned(files),
         roots: owned(&["."]),
@@ -20,7 +21,16 @@ fn reading(files: &[&str], imports: &[(&str, Import)]) -> Reading {
             .iter()
             .map(|(file, import)| ((*file).to_owned(), import.clone()))
             .collect(),
+        binds: binds
+            .iter()
+            .map(|&(file, name)| (file.to_owned(), name.to_owned()))
+            .collect(),
     })
+}
+
+/// Returns `codebase` of `files` under the top, with `imports`, read.
+fn reading(files: &[&str], imports: &[(&str, Import)]) -> AsRead {
+    bound(files, imports, &[])
 }
 
 /// Returns the certain edge from `from` to `to`, whose target `loads` so,
@@ -149,7 +159,7 @@ fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way
 
 /// A name whose first part is held nowhere is an external package's, a node named by its import root with an edge into it, and a name held in part and no further is a missing import, kept by its name, which names the last file that the name gives on the way.
 ///
-/// Scenario: on the plain codebase with `w/x.py` in a folder with no `__init__.py` and the stub `only.pyi`, the file `q.py` holds ten statements: `import zz.sub` and `from zz.sub import thing`; `import only`; `import a.b.nothing`, `import a.x.y`, `from a.x import y` and `import m.sub`; `from m import nothing`; `from w import nothing`; and `import w`.
+/// Scenario: on the plain codebase with `w/x.py` in a folder with no `__init__.py` and the stub `only.pyi`, which this version does not read, as a later one may, the file `q.py` holds ten statements: `import zz.sub` and `from zz.sub import thing`; `import only`; `import a.b.nothing`, `import a.x.y`, `from a.x import y` and `import m.sub`; `from m import nothing`; `from w import nothing`; and `import w`.
 ///
 /// Expected behavior:
 /// - the edges into external packages are one to `only`, which no file with the ending `.py` holds, and one to `zz`, each at import, and the packages are those two;
@@ -352,4 +362,72 @@ fn a_reading_is_the_same_whatever_order_its_files_and_imports_were_given_in() {
         ),
         (1, vec![missing("m.py", "a.x"), missing(script, ".helper")])
     );
+}
+
+/// A missing import keeps the hop word of its statement, as its edges do, and a name that gives a package with no file names no file and is no missing import.
+///
+/// Scenario: on the plain codebase with `a/sub/m.py` in a folder with no `__init__.py`, the file `q.py` holds `import a.b.nothing`, standing later, and, at import, `import a.sub` and `from a import sub`.
+///
+/// Expected behavior:
+/// - the one missing import is `a.b.nothing`, kept as standing later;
+/// - it names `a/b/__init__.py`, with `a/__init__.py` on the way, each later;
+/// - `import a.sub` and `from a import sub` each give the edge by a parent package to `a/__init__.py`, at import, and no edge by an import statement: the name gives a package with no file, and falls back to no file.
+#[test]
+fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file() {
+    let imports = [
+        Import::module("a.b.nothing", Loads::Later),
+        module("a.sub"),
+        name("a", "sub"),
+    ]
+    .map(|import| ("q.py", import));
+
+    let read = reading(&[&PLAIN[..], &["a/sub/m.py", "q.py"]].concat(), &imports);
+
+    assert_eq!(
+        read.missing.into_iter().collect::<Vec<_>>(),
+        [Missing {
+            file: "q.py".to_owned(),
+            name: "a.b.nothing".to_owned(),
+            loads: Loads::Later
+        }]
+    );
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            edge("q.py", "a/b/__init__.py", Loads::Later, IMPORT_STATEMENT),
+            edge("q.py", "a/__init__.py", Loads::Later, PARENT_PACKAGE),
+            edge("q.py", "a/__init__.py", Loads::AtImport, PARENT_PACKAGE),
+        ])
+    );
+}
+
+/// The edge of `from p import n` to the file of `p.n` is possible where the file of `p` binds `n` at its top level, and certain otherwise, and an edge read once as certain and once as possible is certain.
+///
+/// Scenario: under the top, the package `p` and its module `n`. `q.py` holds `from p import n`; `r.py` holds `from p import n` and `import p.n`. The codebase is read with `p/__init__.py` binding `n` at its top level, and again with no name bound.
+///
+/// Expected behavior:
+/// - with `n` bound, the edge from `q.py` to `p/n.py` is possible, and its edge to `p/__init__.py`, by a parent package, certain;
+/// - with `n` bound, the edge from `r.py` to `p/n.py` is certain, once: `import p.n` gives it as certain;
+/// - with no name bound, each edge is certain.
+#[test]
+fn the_edge_of_from_p_import_n_is_possible_where_the_file_of_p_binds_n() {
+    let files = ["p/__init__.py", "p/n.py", "q.py", "r.py"];
+    let imports = [
+        ("q.py", name("p", "n")),
+        ("r.py", name("p", "n")),
+        ("r.py", module("p.n")),
+    ];
+    let at = Loads::AtImport;
+    let to_n = |from: &str, certainty| Edge::known(from, "p/n.py", certainty, at, IMPORT_STATEMENT);
+    let parents = ["q.py", "r.py"].map(|from| edge(from, "p/__init__.py", at, PARENT_PACKAGE));
+
+    let with_n_bound = bound(&files, &imports, &[("p/__init__.py", "n")]);
+    let with_none = reading(&files, &imports);
+
+    let expected = |of_q| {
+        let [q, r] = parents.clone();
+        sorted(&[to_n("q.py", of_q), q, to_n("r.py", Certainty::Certain), r])
+    };
+    assert_eq!(with_n_bound.edges, expected(Certainty::Possible));
+    assert_eq!(with_none.edges, expected(Certainty::Certain));
 }

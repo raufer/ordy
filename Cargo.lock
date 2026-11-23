@@ -1682,6 +1682,9 @@ version = "0.1.0"
 dependencies = [
  "ordy-cli",
  "ordy-formats",
+ "ordy-parse-ruff",
+ "ordy-run",
+ "ordy-tree-git",
 ]
 
 [[package]]

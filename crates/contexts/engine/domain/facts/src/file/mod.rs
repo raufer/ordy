@@ -24,4 +24,4 @@ pub use header::{Cap, Extractor, Header, ParseStatus, Unparsed};
 pub use import::{Import, Imported, Origin};
 pub use names::{Change, Extent, Names};
 pub use place::Place;
-pub use within::{Body, Clause, Guard, Within};
+pub use within::{Body, Clause, Enclosure, Guard, Within};

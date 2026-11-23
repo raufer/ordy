@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The encoding that a file declares for itself, as Python reads the
+//! declaration: a comment on the first line, or on the second where the
+//! first holds a comment or nothing, in which `coding` is followed by `:`
+//! or `=`, then spaces or tabs, then the encoding's name.
+
+/// The names under which a file declares UTF-8, once the name is written in
+/// small letters with `-` for each `_`: Python's own names for the codec,
+/// and for the one that reads UTF-8 past a byte order mark. A name that
+/// opens with `utf-8-` declares UTF-8 too, as Python's tokenizer reads it.
+const UTF_8: [&str; 9] = [
+    "utf-8",
+    "utf8",
+    "u8",
+    "utf",
+    "csutf8",
+    "cp65001",
+    "utf8-ucs2",
+    "utf8-ucs4",
+    "utf8-sig",
+];
+
+/// Returns the encoding that the file of `bytes` declares, as written,
+/// where it declares one that is not UTF-8: the text of such a file is not
+/// what its bytes read as UTF-8.
+pub(crate) fn declared(bytes: &[u8]) -> Option<String> {
+    let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let mut lines = text.split(|byte| *byte == b'\n').take(2);
+    let first = lines.next()?;
+    let name = match named(first) {
+        Line::Names(name) => name,
+        Line::Code => return None,
+        Line::Silent => match named(lines.next()?) {
+            Line::Names(name) => name,
+            Line::Code | Line::Silent => return None,
+        },
+    };
+    let written = String::from_utf8_lossy(name).into_owned();
+    let normal = written.to_ascii_lowercase().replace('_', "-");
+    let utf_8 = UTF_8.contains(&normal.as_str()) || normal.starts_with("utf-8-");
+    (!utf_8).then_some(written)
+}
+
+/// What one of a file's first two lines says of its encoding.
+enum Line<'a> {
+    /// A comment that names an encoding.
+    Names(&'a [u8]),
+    /// A comment that names none, or a line of nothing but spaces: the next
+    /// line may name one.
+    Silent,
+    /// Anything else: no line after it names the encoding.
+    Code,
+}
+
+/// Returns what `line` says of the file's encoding.
+fn named(line: &[u8]) -> Line<'_> {
+    let Some(start) = line
+        .iter()
+        .position(|byte| !matches!(byte, b' ' | b'\t' | b'\x0c'))
+    else {
+        return Line::Silent;
+    };
+    let comment = line.get(start..).unwrap_or_default();
+    match comment.first() {
+        Some(b'#') => {}
+        Some(b'\r') | None => return Line::Silent,
+        Some(_) => return Line::Code,
+    }
+    let mut rest = comment;
+    while let Some(at) = rest.windows(6).position(|window| window == b"coding") {
+        let after = rest.get(at + 6..).unwrap_or_default();
+        if let Some(b':' | b'=') = after.first() {
+            let name = after.get(1..).unwrap_or_default();
+            let skipped = name
+                .iter()
+                .take_while(|byte| matches!(byte, b' ' | b'\t'))
+                .count();
+            let name = name.get(skipped..).unwrap_or_default();
+            let length = name
+                .iter()
+                .take_while(|byte| {
+                    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
+                })
+                .count();
+            if length > 0 {
+                return Line::Names(name.get(..length).unwrap_or_default());
+            }
+        }
+        rest = after;
+    }
+    Line::Silent
+}

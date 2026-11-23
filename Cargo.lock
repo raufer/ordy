@@ -1733,6 +1733,8 @@ dependencies = [
 name = "ordy-parse-ruff"
 version = "0.0.1"
 dependencies = [
+ "fastrand",
+ "ordy-facts",
  "ruff_python_ast",
  "ruff_python_parser",
 ]

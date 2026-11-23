@@ -1,5 +1,5 @@
 How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph.
-A crate of the engine's `domain`. Of what its line names, it holds today the builder that takes a graph's content in any order, the snapshot that a freeze gives, the frozen graph that reads a snapshot's bytes in place, and what a dotted name resolves to; it holds no alignment of two graphs, and no set or chain asked of a graph. It depends on `facts`, for the seal and the version's type, and its tests alone on the reference model.
+A crate of the engine's `domain`. Of what its line names, it holds today the builder that takes a graph's content in any order, the snapshot that a freeze gives, the frozen graph that reads a snapshot's bytes in place, what a dotted name resolves to, the view of a graph as it is followed, and the components of a view; it holds no alignment of two graphs, and no reach, dependents or chain. It depends on `facts`, for the seal and the version's type, and its tests alone on the reference model.
 
 ## Rules
 
@@ -15,6 +15,7 @@ A crate of the engine's `domain`. Of what its line names, it holds today the bui
 - **The bytes are read where they lie, through `zerocopy`'s checked casts, as numbers of no alignment,** so that a file mapped into memory by an adapter is read as any other bytes; the crate holds no file. Nothing of `zerocopy`'s own types leaves the crate. Held by `unsafe_code` and UNSAFE-001, for the casts; by nothing yet, for a signature.
 - **A file's kind and its module name are taken as given:** nothing here reads either from a path. A module name is one or more parts joined by dots, none of them empty, so that the empty name is refused and no name resolves to a file by it. Held by `each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order`.
 - **A dotted name resolves to the longest module name that is the whole of it, or what is left once parts are dropped from its end, and the answer says which module name matched and how many parts were dropped,** so that a caller tells a name resolved whole from one resolved to a parent. A name that is empty or has an empty part resolves to nothing. The lookup is this crate's own: no statement of [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) gives it (1.4), and where the page states how a name resolves, that statement holds in its place. Held by `a_dotted_name_resolves_to_its_longest_module_name_and_says_how_many_parts_it_dropped`.
+- **A view reads the certain graph or the possible one and follows its edges up to a point, of the mechanisms named, or of every one where none is named; its components are the largest sets of files each of which reaches every other, a file alone among them,** listed by their first paths, each in the order of its paths, so that the answer is the same on every run. What a page counts of them is that page's. Held by `a_view_s_components_are_the_sets_that_the_model_s_reach_gives_on_drawn_graphs`, in `tests/it/components.rs`, and by the tests of `src/view/tests.rs`.
 
 ## Language
 
@@ -27,6 +28,8 @@ Owns:
 - **role**: which of two compared graphs a graph and its ids are of, `Role`: the base, `Base`, or the head, `Head`.
 - **id**: the place of a file, a mechanism or a unit in its graph's order, `FileId`, `MechanismId`, `UnitId`.
 - **manner**: an edge's certainty, its hop word and its mechanism together, which a snapshot keeps in one number of 4 bytes.
+- **view**: a graph as it is followed: the certain graph or the possible one, up to a point and of a set of mechanisms, `View`.
+- **component**: a largest set of files each of which reaches every other on a view, `Components`.
 - **signature**: the 12 bytes that every snapshot opens with.
 - **table**: the 20 entries after the header, each the start and the length of a section.
 - **layout**: where each part of a snapshot stands and what it holds: the header, the table and the sections in their order, as `src/snapshot/layout.rs` states it, under the version `VERSION`.
@@ -35,7 +38,7 @@ Owns:
 
 Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal is its `seal`, and a version its `Version`.
 
-Reads from the specification: file, path, kind, module, edge, certain, possible, hop word, mechanism, label and unit, each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does.
+Reads from the specification: file, path, kind, module, edge, certain, possible, hop word, mechanism, label, point, follows, reaches and unit, each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does.
 
 Never says: rule, breach, selection, contract; a parser's node; the name of a packaging tool.
 

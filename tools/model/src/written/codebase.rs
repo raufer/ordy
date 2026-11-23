@@ -19,8 +19,11 @@ pub struct Codebase {
     /// Each import, with the file whose statement writes it, in the order
     /// given.
     pub imports: Vec<(File, Import)>,
-    /// Each name that a file binds at its top level, by a definition or by
-    /// an import that binds it, with the file (2.24).
+    /// Each name that a file binds at its top level, with the file: by a
+    /// definition, by an assignment, or by an import other than one that
+    /// names the module of that name in the file's own package, and none
+    /// bound in the body of an `if TYPE_CHECKING:`. A function
+    /// `__getattr__` there is the name `__getattr__` (2.24).
     pub binds: Vec<(File, String)>,
 }
 

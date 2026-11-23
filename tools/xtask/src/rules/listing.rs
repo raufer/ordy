@@ -182,8 +182,8 @@ mod tests {
             target: PathBuf::from("/r/target"),
             cargo: "cargo".to_owned(),
             packages: vec![
-                package("importa-formats", "crates/formats/Cargo.toml"),
-                package("importa-cli", "crates/faces/cli/Cargo.toml"),
+                package("ordy-formats", "crates/formats/Cargo.toml"),
+                package("ordy-cli", "crates/faces/cli/Cargo.toml"),
                 package("xtask", "tools/xtask/Cargo.toml"),
             ],
             pins: Vec::new(),
@@ -219,9 +219,9 @@ mod tests {
     /// The crates that a change affects are listed by folder, in the order
     /// of the workspace's members.
     ///
-    /// Scenario: a workspace of `importa-formats`, `importa-cli` and the
+    /// Scenario: a workspace of `ordy-formats`, `ordy-cli` and the
     /// tool, in that order. The change is in turn a document alone, a file
-    /// of the tool then one of `importa-formats`, the root manifest, and
+    /// of the tool then one of `ordy-formats`, the root manifest, and
     /// unknown.
     ///
     /// Expected behavior:

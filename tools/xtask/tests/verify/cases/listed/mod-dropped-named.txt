@@ -5,7 +5,7 @@
 
 === $ cargo metadata --format-version 1 --no-deps
 exit 0
-{"packages":[{"manifest_path":"/r/crates/hosts/importa/Cargo.toml","name":"importa"},{"manifest_path":"/r/crates/faces/cli/Cargo.toml","name":"importa-cli"},{"manifest_path":"/r/crates/formats/Cargo.toml","name":"importa-formats"},{"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"ast-grep":"0.51.3","cargo-deny":"0.21.0","cargo-nextest":"0.9.152","reuse":"6.3.0","uv":"0.13.6"}},"name":"xtask"}],"target_directory":"/r/target","version":1,"workspace_root":"/r"}
+{"packages":[{"manifest_path":"/r/crates/hosts/ordy/Cargo.toml","name":"ordy"},{"manifest_path":"/r/crates/faces/cli/Cargo.toml","name":"ordy-cli"},{"manifest_path":"/r/crates/formats/Cargo.toml","name":"ordy-formats"},{"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"ast-grep":"0.51.3","cargo-deny":"0.21.0","cargo-nextest":"0.9.152","reuse":"6.3.0","uv":"0.13.6"}},"name":"xtask"}],"target_directory":"/r/target","version":1,"workspace_root":"/r"}
 
 === $ git rev-parse --show-toplevel
 exit 0
@@ -42,7 +42,7 @@ exit 0
 100644 blob 57054ade84b8415d96e808352a44517ebe645c10	crates/formats/src/output/tests/line.rs\0
 === /lists/before.json
 {"rust-suites":{
-"importa-formats":{"cwd":"/b/crates/formats","testcases":{
+"ordy-formats":{"cwd":"/b/crates/formats","testcases":{
 "output::tests::line::a_line_escapes_every_character_that_the_page_names_and_no_character_beside_them":{"filter-match":{"status":"matches"}},
 "output::tests::line::a_line_holds_no_control_character_raw_nor_a_quotation_mark_unescaped":{"filter-match":{"status":"matches"}},
 "output::tests::line::a_refusal_made_before_a_leaf_read_its_words_carries_no_args":{"filter-match":{"status":"matches"}},
@@ -76,7 +76,7 @@ exit 0
 
 === /lists/after.json
 {"rust-suites":{
-"importa-formats":{"cwd":"/r/crates/formats","testcases":{
+"ordy-formats":{"cwd":"/r/crates/formats","testcases":{
 "output::tests::read::a_brace_or_a_bracket_inside_a_text_is_not_a_level":{"filter-match":{"status":"matches"}},
 "output::tests::read::a_reader_compares_the_version_as_a_number_however_the_line_writes_it":{"filter-match":{"status":"matches"}},
 "output::tests::read::a_reader_ignores_a_field_that_it_does_not_know":{"filter-match":{"status":"matches"}},

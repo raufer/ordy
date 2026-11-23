@@ -40,7 +40,7 @@ Analyzed 3 files, 4 dependencies.
 A module of the package imports only the modules below it KEPT
 
 Contracts: 1 kept, 0 broken.
-=== cargo check --package importa-pymodule --message-format json: exit 0
+=== cargo check --package ordy-pymodule --message-format json: exit 0
 {"reason":"build-finished","success":true}
 === uvx --from maturin==1.16.0 maturin build --target-dir /r/target/xtask/maturin --out /r/target/xtask/wheels/python: exit 1
 === stderr
@@ -52,11 +52,11 @@ Contracts: 1 kept, 0 broken.
 === file python/LICENSE-MIT
 === file python/NOTICE
 === file python/pyproject.toml
-=== file python/src/importa/__init__.py
-=== file python/src/importa/_native.pyi
-=== file python/src/importa/native.py
-=== file python/src/importa/py.typed
-=== file python/src/importa/version.py
+=== file python/src/ordy/__init__.py
+=== file python/src/ordy/_native.pyi
+=== file python/src/ordy/native.py
+=== file python/src/ordy/py.typed
+=== file python/src/ordy/version.py
 === file python/tests/test_distribution.py
 === file python/tests/test_native.py
 === file python/tests/test_version.py

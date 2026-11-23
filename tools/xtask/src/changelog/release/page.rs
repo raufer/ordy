@@ -37,7 +37,7 @@ use crate::system::System;
 pub const PAGE: &str = "CHANGELOG.md";
 
 /// What opens the page, above the first version.
-const TOP: &str = "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n";
+const TOP: &str = "# Changelog\n\nEach release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n";
 
 /// What a version that gathered no file says.
 const NONE: &str = "No surface changed.";
@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn the_page_lists_the_versions_newest_first_and_the_changes_by_kind() {
         let mut two = change("two-surfaces", "added");
-        two.surfaces = vec!["importa describe".to_owned(), "output.v1".to_owned()];
+        two.surfaces = vec!["ordy describe".to_owned(), "output.v1".to_owned()];
         let entries = [
             entry(9, 0, "2026-11-21", vec![change("first", "added")]),
             entry(9, 1, "2026-11-28", Vec::new()),
@@ -291,7 +291,7 @@ mod tests {
 
         assert_eq!(
             page(&entries),
-            "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.10.0 - 2026-12-05\n\n### Added\n\n- Says two-surfaces. [`importa describe`, `output.v1`]\n\n### Changed\n\n- **Breaks.** Says c-change. [`output.v1`]\n- Says b-change. [`output.v1`]\n\n### Removed\n\n- **Breaks.** Says d-removal. [`output.v1`]\n\n### Fixed\n\n- Says a-fix. [`output.v1`]\n\n## 0.9.1 - 2026-11-28\n\nNo surface changed.\n\n## 0.9.0 - 2026-11-21\n\n### Added\n\n- Says first. [`output.v1`]\n"
+            "# Changelog\n\nEach release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.10.0 - 2026-12-05\n\n### Added\n\n- Says two-surfaces. [`ordy describe`, `output.v1`]\n\n### Changed\n\n- **Breaks.** Says c-change. [`output.v1`]\n- Says b-change. [`output.v1`]\n\n### Removed\n\n- **Breaks.** Says d-removal. [`output.v1`]\n\n### Fixed\n\n- Says a-fix. [`output.v1`]\n\n## 0.9.1 - 2026-11-28\n\nNo surface changed.\n\n## 0.9.0 - 2026-11-21\n\n### Added\n\n- Says first. [`output.v1`]\n"
         );
     }
 
@@ -341,8 +341,8 @@ mod tests {
     fn a_text_is_shown_as_written_with_each_opening_character_escaped() {
         assert_eq!(shown("  The line is printed.  "), "The line is printed.");
         assert_eq!(
-            shown("`importa describe` prints the tree."),
-            "`importa describe` prints the tree."
+            shown("`ordy describe` prints the tree."),
+            "`ordy describe` prints the tree."
         );
         assert_eq!(
             shown("a \\ * _ [ ] < > & # | ~ b"),

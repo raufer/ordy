@@ -4,11 +4,11 @@
 # under, which is the tree's less the licence that only the tree's own crates bring.
 # Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[{"name":"model","kind":null,"rename":"model","path":"/r/tools/model","target":null}],"targets":[{"name":"importa_graph","kind":["lib"]}]},{"name":"model","manifest_path":"/r/tools/model/Cargo.toml","dependencies":[],"targets":[{"name":"model","kind":["lib"]}]},{"name":"importa-measures","manifest_path":"/r/crates/contexts/engine/domain/measures/Cargo.toml","dependencies":[{"name":"model","kind":"dev","rename":"model","path":"/r/tools/model","target":null}],"targets":[{"name":"importa_measures","kind":["lib"]},{"name":"demo","kind":["example"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"replay","kind":null,"rename":"replay","path":"/r/tools/replay","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"replay","manifest_path":"/r/tools/replay/Cargo.toml","dependencies":[{"name":"importa-fold","kind":null,"rename":"fold","path":"/r/crates/mechanisms/fold","target":null},{"name":"model","kind":"dev","rename":"model","path":"/r/tools/model","target":null}],"targets":[{"name":"replay","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[{"name":"model","kind":null,"rename":"model","path":"/r/tools/model","target":null}],"targets":[{"name":"ordy_graph","kind":["lib"]}]},{"name":"model","manifest_path":"/r/tools/model/Cargo.toml","dependencies":[],"targets":[{"name":"model","kind":["lib"]}]},{"name":"ordy-measures","manifest_path":"/r/crates/contexts/engine/domain/measures/Cargo.toml","dependencies":[{"name":"model","kind":"dev","rename":"model","path":"/r/tools/model","target":null}],"targets":[{"name":"ordy_measures","kind":["lib"]},{"name":"demo","kind":["example"]}]},{"name":"ordy","manifest_path":"/r/crates/hosts/ordy/Cargo.toml","dependencies":[{"name":"replay","kind":null,"rename":"replay","path":"/r/tools/replay","target":null}],"targets":[{"name":"ordy","kind":["bin"]}]},{"name":"replay","manifest_path":"/r/tools/replay/Cargo.toml","dependencies":[{"name":"ordy-fold","kind":null,"rename":"fold","path":"/r/crates/mechanisms/fold","target":null},{"name":"model","kind":"dev","rename":"model","path":"/r/tools/model","target":null}],"targets":[{"name":"replay","kind":["lib"]}]},{"name":"ordy-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-002] crates/contexts/engine/domain/graph/Cargo.toml:16: `graph` depends on `model`, the tool in `tools/model`, and a crate depends on that tool in its tests alone. — fix: Move `model` from `[dependencies]` to `[dev-dependencies]`, or remove it.
 [MAP-002] crates/contexts/engine/domain/measures/Cargo.toml:16: `measures` depends in its tests on `model`, the tool in `tools/model`, and Cargo gives its example `demo` that dependency too, while a crate depends on that tool in its tests alone. — fix: Move the example `demo` to a crate whose tests do not depend on `model`, or remove it.
-[MAP-002] crates/hosts/importa/Cargo.toml:16: `importa` depends on `replay`, the tool in `tools/replay`, and nothing depends on that tool. — fix: Remove the dependency, and move what both need into a crate that `importa` may depend on.
+[MAP-002] crates/hosts/ordy/Cargo.toml:16: `ordy` depends on `replay`, the tool in `tools/replay`, and nothing depends on that tool. — fix: Remove the dependency, and move what both need into a crate that `ordy` may depend on.
 [MAP-002] tools/replay/Cargo.toml:16: The tool `replay` depends on `fold`, in row `mechanisms`, and the tool `replay` may depend only on `formats`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.
 [MAP-002] tools/replay/Cargo.toml:19: The tool `replay` depends in its tests on `model`, in tool `model`, and the tool `replay` may depend only on `formats`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.
 === Cargo.toml
@@ -24,7 +24,7 @@ resolver = "3"
 members = [
     "crates/contexts/engine/domain/graph",
     "crates/contexts/engine/domain/measures",
-    "crates/hosts/importa",
+    "crates/hosts/ordy",
     "crates/mechanisms/fold",
     "tools/model",
     "tools/replay",
@@ -38,7 +38,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -147,16 +147,16 @@ include-dev = false
 deny = [
     # The Python parser, which `parse-ruff` wraps. Its syntax tree is a crate
     # of its own, which the parser itself depends on.
-    { crate = "ruff_python_parser", wrappers = ["importa-parse-ruff"], reason = "MAP-006: the Python parser" },
-    { crate = "ruff_python_ast", wrappers = ["importa-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
+    { crate = "ruff_python_parser", wrappers = ["ordy-parse-ruff"], reason = "MAP-006: the Python parser" },
+    { crate = "ruff_python_ast", wrappers = ["ordy-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
     # The git library, which `tree-git` wraps: whichever of the two it is.
-    { crate = "gix", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
-    { crate = "git2", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "gix", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "git2", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
     # The memory-mapping crate, which `cache-disk` wraps.
-    { crate = "memmap2", wrappers = ["importa-cache-disk"], reason = "MAP-006: a file mapped into memory" },
+    { crate = "memmap2", wrappers = ["ordy-cache-disk"], reason = "MAP-006: a file mapped into memory" },
     # PyO3 enters through two: the face that wraps handles, and the host that
     # is the extension.
-    { crate = "pyo3", wrappers = ["importa-python", "importa-pymodule"], reason = "MAP-006: Python's objects" },
+    { crate = "pyo3", wrappers = ["ordy-python", "ordy-pymodule"], reason = "MAP-006: Python's objects" },
 ]
 
 [sources]
@@ -168,7 +168,7 @@ allow-git = []
 === crates/contexts/engine/domain/graph/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-graph"
+name = "ordy-graph"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -185,7 +185,7 @@ model = { path = "../../../../../tools/model", package = "model" }
 === crates/contexts/engine/domain/measures/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-measures"
+name = "ordy-measures"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -199,10 +199,10 @@ workspace = true
 
 [dev-dependencies]
 model = { path = "../../../../../tools/model", package = "model" }
-=== crates/hosts/importa/Cargo.toml
+=== crates/hosts/ordy/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa"
+name = "ordy"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -219,7 +219,7 @@ replay = { path = "../../../tools/replay", package = "replay" }
 === crates/mechanisms/fold/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-fold"
+name = "ordy-fold"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -260,7 +260,7 @@ publish = false
 workspace = true
 
 [dependencies]
-fold = { path = "../../crates/mechanisms/fold", package = "importa-fold" }
+fold = { path = "../../crates/mechanisms/fold", package = "ordy-fold" }
 
 [dev-dependencies]
 model = { path = "../model", package = "model" }
@@ -282,7 +282,7 @@ A stand-in.
 <!-- begin generated map -->
 - [`hosts/`](hosts/AGENTS.md): the programs: each composes, and holds no logic.
 - [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
-- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of importa.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of ordy.
 <!-- end generated map -->
 
 ## Language
@@ -335,12 +335,12 @@ The programs: each composes, and holds no logic.
 ## Map
 
 <!-- begin generated map -->
-- [`importa/`](importa/AGENTS.md): a stand-in for `importa`.
+- [`ordy/`](ordy/AGENTS.md): a stand-in for `ordy`.
 <!-- end generated map -->
-=== crates/hosts/importa/AGENTS.md
-A stand-in for `importa`.
+=== crates/hosts/ordy/AGENTS.md
+A stand-in for `ordy`.
 === crates/mechanisms/AGENTS.md
-Closed formal machinery that knows no word of importa.
+Closed formal machinery that knows no word of ordy.
 
 ## Map
 
@@ -385,9 +385,9 @@ Owns: no word.
 === crates/contexts/engine/domain/measures/src/lib.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stand-in for `measures`.
-=== crates/hosts/importa/src/main.rs
+=== crates/hosts/ordy/src/main.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A stand-in for `importa`.
+//! A stand-in for `ordy`.
 === crates/mechanisms/fold/src/lib.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stand-in for `fold`.

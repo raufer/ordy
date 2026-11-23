@@ -145,7 +145,7 @@ impl Scratch {
 
     /// The folder that stands for the cache's folder of built programs.
     pub(crate) fn built(&self) -> PathBuf {
-        self.path("cache/importa/xtask")
+        self.path("cache/ordy/xtask")
     }
 
     /// Makes `path` a program that runs the lines of `body` under `sh`:

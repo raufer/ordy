@@ -323,7 +323,7 @@ fn a_build_by_hand_with_no_folder_to_build_in_says_so() {
     assert_eq!(
         by_hand.out,
         format!(
-            "hook.sh: the cache folder `{blocked}/importa/xtask` cannot be written, so the program is built under the checkout's own build folder.\n"
+            "hook.sh: the cache folder `{blocked}/ordy/xtask` cannot be written, so the program is built under the checkout's own build folder.\n"
         )
     );
     assert_eq!(

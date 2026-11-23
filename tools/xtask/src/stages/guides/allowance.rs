@@ -194,7 +194,7 @@ mod tests {
     /// A tree whose one crate is the program, with `text` as the hub of the row `hosts`, a hub of 60 lines and 600 tokens.
     fn hosts(text: &str) -> Tree {
         let mut tree = Tree {
-            crates: vec!["crates/hosts/importa".to_owned()],
+            crates: vec!["crates/hosts/ordy".to_owned()],
             ..Tree::default()
         };
         tree.hubs.insert("crates/hosts".to_owned(), text.to_owned());

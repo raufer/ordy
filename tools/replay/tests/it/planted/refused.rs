@@ -14,23 +14,23 @@ use crate::second::{Cited, Line, SHELLS, handed};
 /// Each line that a terminal reads otherwise, as a TOML string, and the
 /// character that the failure names, as the failure escapes it.
 const READ_OTHERWISE: [(&str, &str); 17] = [
-    ("'importa why a.py; c.py'", ";"),
-    ("'importa why a.py | c.py'", "|"),
-    ("'importa why a.py & c.py'", "&"),
-    ("'importa why `a.py`'", "`"),
-    ("'importa why $HOME'", "$"),
-    ("'importa why < a.py'", "<"),
-    ("'importa why > a.py'", ">"),
-    ("\"importa why\\na.py\"", "\\n"),
-    ("'importa check # a note'", "#"),
-    ("'importa why a!b'", "!"),
-    ("'importa why \"a!b\"'", "!"),
-    ("'importa why \"a\\!b\"'", "!"),
-    ("'importa why a{1,2}'", "{"),
-    ("'importa why a}'", "}"),
-    ("'importa why a.py \\'", "\\\\"),
-    ("\"importa why 'a' #b\"", "#"),
-    ("\"importa why \\\"a\\\" #b\"", "#"),
+    ("'ordy why a.py; c.py'", ";"),
+    ("'ordy why a.py | c.py'", "|"),
+    ("'ordy why a.py & c.py'", "&"),
+    ("'ordy why `a.py`'", "`"),
+    ("'ordy why $HOME'", "$"),
+    ("'ordy why < a.py'", "<"),
+    ("'ordy why > a.py'", ">"),
+    ("\"ordy why\\na.py\"", "\\n"),
+    ("'ordy check # a note'", "#"),
+    ("'ordy why a!b'", "!"),
+    ("'ordy why \"a!b\"'", "!"),
+    ("'ordy why \"a\\!b\"'", "!"),
+    ("'ordy why a{1,2}'", "{"),
+    ("'ordy why a}'", "}"),
+    ("'ordy why a.py \\'", "\\\\"),
+    ("\"ordy why 'a' #b\"", "#"),
+    ("\"ordy why \\\"a\\\" #b\"", "#"),
 ];
 
 /// Each character that a terminal reads otherwise than the shells' `-c`, or that starts a second call, is refused at its line.
@@ -44,7 +44,7 @@ const READ_OTHERWISE: [(&str, &str); 17] = [
 fn each_character_that_a_terminal_reads_otherwise_is_refused() {
     for (typed, character) in READ_OTHERWISE {
         let text = planted(
-            "line = 'importa why a.py --to c.py'",
+            "line = 'ordy why a.py --to c.py'",
             &format!("line = {typed}"),
         );
 
@@ -55,18 +55,18 @@ fn each_character_that_a_terminal_reads_otherwise_is_refused() {
         assert_eq!(
             found,
             [format!(
-                "planted.md:34: A line is one call of `importa` that a terminal reads as the shells' `-c` does, and `{character}` is read otherwise here."
+                "planted.md:34: A line is one call of `ordy` that a terminal reads as the shells' `-c` does, and `{character}` is read otherwise here."
             )],
             "{typed}"
         );
     }
     for typed in [
-        "'''importa query 'a#b{c}!d' \"e#f\"'''",
-        "'''importa why \"a\\\"#b\"'''",
-        "'importa why a\\#b'",
+        "'''ordy query 'a#b{c}!d' \"e#f\"'''",
+        "'''ordy why \"a\\\"#b\"'''",
+        "'ordy why a\\#b'",
     ] {
         let text = planted(
-            "line = 'importa why a.py --to c.py'",
+            "line = 'ordy why a.py --to c.py'",
             &format!("line = {typed}"),
         );
         assert!(
@@ -78,7 +78,7 @@ fn each_character_that_a_terminal_reads_otherwise_is_refused() {
 
 /// A line handed to the shells directly is refused as a case's reading refuses it, and run under no shell.
 ///
-/// Scenario: the lines `importa check # a note` and `importa query "a!b"`, each stating the words that `-c` would hand, are handed to the two shells of `SHELLS` directly, with a stand-in that does not exist.
+/// Scenario: the lines `ordy check # a note` and `ordy query "a!b"`, each stating the words that `-c` would hand, are handed to the two shells of `SHELLS` directly, with a stand-in that does not exist.
 ///
 /// Expected behavior:
 /// - each gives one failure, at its line, which names `#` and `!`, and none for the missing stand-in, since no shell runs it.
@@ -86,8 +86,8 @@ fn each_character_that_a_terminal_reads_otherwise_is_refused() {
 fn a_line_handed_directly_is_refused_as_reading_refuses_it() {
     let empty = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cases/empty");
     let lines = [
-        ("importa check # a note", vec!["check"]),
-        ("importa query \"a!b\"", vec!["query", "a!b"]),
+        ("ordy check # a note", vec!["check"]),
+        ("ordy query \"a!b\"", vec!["query", "a!b"]),
     ];
 
     let found: Vec<Vec<String>> = lines
@@ -111,8 +111,8 @@ fn a_line_handed_directly_is_refused_as_reading_refuses_it() {
     assert_eq!(
         found,
         [
-            vec!["planted.md:3: A line is one call of `importa` that a terminal reads as the shells' `-c` does, and `#` is read otherwise here.".to_owned()],
-            vec!["planted.md:3: A line is one call of `importa` that a terminal reads as the shells' `-c` does, and `!` is read otherwise here.".to_owned()],
+            vec!["planted.md:3: A line is one call of `ordy` that a terminal reads as the shells' `-c` does, and `#` is read otherwise here.".to_owned()],
+            vec!["planted.md:3: A line is one call of `ordy` that a terminal reads as the shells' `-c` does, and `!` is read otherwise here.".to_owned()],
         ]
     );
 }
@@ -128,7 +128,7 @@ fn program(name: &str, body: &str) -> PathBuf {
 
 /// A run that exits otherwise than `0` is a failure though it writes nothing, and one that writes to standard error is a failure though it exits `0`.
 ///
-/// Scenario: the line `importa check` is run under bash, once with a stand-in that exits `1` and writes nothing, and once with one that writes `a note` to standard error and then hands its words to `words`.
+/// Scenario: the line `ordy check` is run under bash, once with a stand-in that exits `1` and writes nothing, and once with one that writes `a note` to standard error and then hands its words to `words`.
 ///
 /// Expected behavior:
 /// - the first gives one failure, with the exit status `1` and nothing written;
@@ -144,7 +144,7 @@ fn an_exit_and_a_note_on_standard_error_are_each_a_failure() {
         ),
     );
     let line = Line {
-        typed: "importa check".to_owned(),
+        typed: "ordy check".to_owned(),
         words: vec!["check".to_owned()],
         at: 3,
     };

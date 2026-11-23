@@ -7,17 +7,18 @@ use crate::changelog::release::version::Version;
 
 /// The root's manifest of a stand-in: the product at `0.1.0`, and two
 /// requirements on its own crates at `0.0.1`.
-const ROOT: &str = "[workspace]\nmembers = [\"crates/hosts/importa\", \"crates/hosts/pymodule\", \"crates/faces/cli\", \"crates/formats\", \"tools/xtask\"]\n\n[workspace.package]\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.1\" }\nformats = { package = \"importa-formats\", path = \"crates/formats\", version = \"0.0.1\" }\nserde_json = { version = \"1.0.154\" }\n";
+const ROOT: &str = "[workspace]\nmembers = [\"crates/hosts/ordy\", \"crates/hosts/pymodule\", \"crates/faces/cli\", \"crates/formats\", \"tools/xtask\"]\n\n[workspace.package]\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\ncli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.1\" }\nformats = { package = \"ordy-formats\", path = \"crates/formats\", version = \"0.0.1\" }\nserde_json = { version = \"1.0.154\" }\n";
 
 /// The manifest of a host, which takes the workspace's version.
-const HOST: &str = "[package]\nname = \"importa\"\nversion.workspace = true\n";
+const HOST: &str = "[package]\nname = \"ordy\"\nversion.workspace = true\n";
 
 /// The manifest of a crate that is no host, at `0.0.1`.
-const CRATE: &str = "[package]\nname = \"importa-cli\"\nversion = \"0.0.1\"\ndescription = \"At 0.0.1 and 0.1.0.\"\n";
+const CRATE: &str =
+    "[package]\nname = \"ordy-cli\"\nversion = \"0.0.1\"\ndescription = \"At 0.0.1 and 0.1.0.\"\n";
 
 /// The Python member's project file: its own version, and the program's
 /// that it requires, beside a requirement on another distribution.
-const PROJECT: &str = "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\ndependencies = [\"left==0.1.0\", \"importa-cli==0.1.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n";
+const PROJECT: &str = "[project]\nname = \"ordy-api\"\nversion = \"0.1.0\"\ndependencies = [\"left==0.1.0\", \"ordy==0.1.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n";
 
 /// The module of the Python package that states its version.
 const MODULE: &str = "\"\"\"The package's version.\"\"\"\n\nfrom typing import Final\n\nVERSION: Final = \"0.1.0\"\n\"\"\"The version, such as \"0.1.0\".\"\"\"\n";
@@ -39,11 +40,11 @@ fn tree(altered: &[(&str, String)], path: &str) -> Option<String> {
     }
     let text = match path {
         "Cargo.toml" => ROOT,
-        "crates/hosts/importa/Cargo.toml" | "crates/hosts/pymodule/Cargo.toml" => HOST,
+        "crates/hosts/ordy/Cargo.toml" | "crates/hosts/pymodule/Cargo.toml" => HOST,
         "crates/faces/cli/Cargo.toml" | "crates/formats/Cargo.toml" => CRATE,
         "tools/xtask/Cargo.toml" => "[package]\nname = \"xtask\"\nversion = \"0.0.0\"\n",
         "python/pyproject.toml" => PROJECT,
-        "python/src/importa/version.py" => MODULE,
+        "python/src/ordy/version.py" => MODULE,
         _ => return None,
     };
     Some(text.to_owned())
@@ -93,26 +94,26 @@ fn a_release_raises_each_number_where_it_is_stated_and_nothing_else() {
             "crates/faces/cli/Cargo.toml",
             "crates/formats/Cargo.toml",
             "python/pyproject.toml",
-            "python/src/importa/version.py"
+            "python/src/ordy/version.py"
         ]
     );
     let raised = numbers.raised(at(2, 0));
-    let crate_raised = "[package]\nname = \"importa-cli\"\nversion = \"0.0.2\"\ndescription = \"At 0.0.1 and 0.1.0.\"\n";
+    let crate_raised = "[package]\nname = \"ordy-cli\"\nversion = \"0.0.2\"\ndescription = \"At 0.0.1 and 0.1.0.\"\n";
     assert_eq!(
         raised,
         [
             (
                 "Cargo.toml".to_owned(),
-                "[workspace]\nmembers = [\"crates/hosts/importa\", \"crates/hosts/pymodule\", \"crates/faces/cli\", \"crates/formats\", \"tools/xtask\"]\n\n[workspace.package]\nversion = \"0.2.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\nformats = { package = \"importa-formats\", path = \"crates/formats\", version = \"0.0.2\" }\nserde_json = { version = \"1.0.154\" }\n".to_owned()
+                "[workspace]\nmembers = [\"crates/hosts/ordy\", \"crates/hosts/pymodule\", \"crates/faces/cli\", \"crates/formats\", \"tools/xtask\"]\n\n[workspace.package]\nversion = \"0.2.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\ncli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\nformats = { package = \"ordy-formats\", path = \"crates/formats\", version = \"0.0.2\" }\nserde_json = { version = \"1.0.154\" }\n".to_owned()
             ),
             ("crates/faces/cli/Cargo.toml".to_owned(), crate_raised.to_owned()),
             ("crates/formats/Cargo.toml".to_owned(), crate_raised.to_owned()),
             (
                 "python/pyproject.toml".to_owned(),
-                "[project]\nname = \"importa-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"importa-cli==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
+                "[project]\nname = \"ordy-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"ordy==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
             ),
             (
-                "python/src/importa/version.py".to_owned(),
+                "python/src/ordy/version.py".to_owned(),
                 "\"\"\"The package's version.\"\"\"\n\nfrom typing import Final\n\nVERSION: Final = \"0.2.0\"\n\"\"\"The version, such as \"0.1.0\".\"\"\"\n".to_owned()
             ),
         ]
@@ -133,7 +134,7 @@ fn a_tree_with_no_python_member_states_its_numbers_in_its_manifests_alone() {
         tree(
             &[
                 ("python/pyproject.toml", String::new()),
-                ("python/src/importa/version.py", String::new()),
+                ("python/src/ordy/version.py", String::new()),
             ],
             path,
         )
@@ -169,7 +170,7 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
     assert_eq!(
         refused(&[(
             "crates/faces/cli/Cargo.toml",
-            "[package]\nname = \"importa-cli\"\nversion = \"0.3.0\"\n".to_owned()
+            "[package]\nname = \"ordy-cli\"\nversion = \"0.3.0\"\n".to_owned()
         )]),
         [format!(
             "[release] crates/faces/cli/Cargo.toml:3: `crates/faces/cli/Cargo.toml` states `0.3.0` where a crate that is no host states `0.0.N`. — fix: {fix}"
@@ -190,7 +191,7 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
     assert_eq!(
         refused(&[(
             "crates/formats/Cargo.toml",
-            "[package]\nname = \"importa-formats\"\nversion = \"0.0.2\"\n".to_owned()
+            "[package]\nname = \"ordy-formats\"\nversion = \"0.0.2\"\n".to_owned()
         )]),
         [
             "[release] crates/formats/Cargo.toml:1: `crates/formats/Cargo.toml` states `0.0.2`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement under `[workspace.dependencies]`, the same `0.0.N`."
@@ -199,7 +200,7 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
     assert_eq!(
         refused(&[(
             "crates/faces/cli/Cargo.toml",
-            "[package]\nname = \"importa-cli\"\n".to_owned()
+            "[package]\nname = \"ordy-cli\"\n".to_owned()
         )]),
         [format!(
             "[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states no `version`, and does not take the workspace's. — fix: {fix}"
@@ -224,14 +225,14 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
 
 /// A place of the Python package that does not state the program's version is a finding.
 ///
-/// Scenario: the stand-in's numbers are read five times with one file of the Python member altered: the project's version is `0.2.0`; it requires `importa-cli==0.2.0`; it requires the program at no version; the module states `0.2.0`; the module states its version twice.
+/// Scenario: the stand-in's numbers are read five times with one file of the Python member altered: the project's version is `0.2.0`; it requires `ordy==0.2.0`; it requires the program at no version; the module states `0.2.0`; the module states its version twice.
 ///
 /// Expected behavior:
 /// - each is one `[release]` finding, which names the file and what it should state, and whose fix names the three places;
 /// - the first is at line 3 of the project file, the second at line 4, the third at line 1, the fourth at line 5 of the module, and the fifth at line 1.
 #[test]
 fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() {
-    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/importa/version.py`, and `version` and the requirement `importa-cli==` of `[project]` in `python/pyproject.toml`.";
+    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/ordy/version.py`, and `version` and the requirement `ordy==` of `[project]` in `python/pyproject.toml`.";
     let project = |line: u32, expected: &str| {
         vec![format!(
             "[release] python/pyproject.toml:{line}: `python/pyproject.toml` does not state `{expected}`, and the program is at `0.1.0`. — fix: {fix}"
@@ -239,7 +240,7 @@ fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() 
     };
     let module = |line: u32| {
         vec![format!(
-            "[release] python/src/importa/version.py:{line}: `python/src/importa/version.py` does not state `0.1.0`, and the program is at `0.1.0`. — fix: {fix}"
+            "[release] python/src/ordy/version.py:{line}: `python/src/ordy/version.py` does not state `0.1.0`, and the program is at `0.1.0`. — fix: {fix}"
         )]
     };
 
@@ -253,56 +254,53 @@ fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() 
     assert_eq!(
         refused(&[(
             "python/pyproject.toml",
-            PROJECT.replace("importa-cli==0.1.0", "importa-cli==0.2.0")
+            PROJECT.replace("ordy==0.1.0", "ordy==0.2.0")
         )]),
-        project(4, "importa-cli==0.1.0")
+        project(4, "ordy==0.1.0")
     );
     assert_eq!(
         refused(&[(
             "python/pyproject.toml",
-            PROJECT.replace("\"importa-cli==0.1.0\"", "\"importa-cli\"")
+            PROJECT.replace("\"ordy==0.1.0\"", "\"ordy\"")
         )]),
-        project(1, "importa-cli==0.1.0")
+        project(1, "ordy==0.1.0")
     );
     assert_eq!(
         refused(&[(
-            "python/src/importa/version.py",
+            "python/src/ordy/version.py",
             MODULE.replace("Final = \"0.1.0\"", "Final = \"0.2.0\"")
         )]),
         module(5)
     );
     assert_eq!(
         refused(&[(
-            "python/src/importa/version.py",
+            "python/src/ordy/version.py",
             format!("{MODULE}VERSION: Final = \"0.1.0\"\n")
         )]),
         module(1)
     );
 }
 
-/// The program is required on the index by its distribution's name, and a requirement on the crate's own name is not its.
+/// The program is required on the index by its own name, and a requirement on a longer name that opens with it is not its.
 ///
-/// Scenario: the stand-in's numbers are read twice with the project file altered: it requires `importa==0.1.0` in place of `importa-cli==0.1.0`; and it requires both.
+/// Scenario: the stand-in's numbers are read twice with the project file altered: it requires `ordy-cli==0.1.0` in place of `ordy==0.1.0`; and it requires both.
 ///
 /// Expected behavior:
-/// - the first is one `[release]` finding at line 1 of the project file, which says that it does not state `importa-cli==0.1.0`;
-/// - the second reads, and a release at `0.2.0` raises `importa-cli==0.1.0` and leaves `importa==0.1.0` as it is.
+/// - the first is one `[release]` finding at line 1 of the project file, which says that it does not state `ordy==0.1.0`;
+/// - the second reads, and a release at `0.2.0` raises `ordy==0.1.0` and leaves `ordy-cli==0.1.0` as it is.
 #[test]
-fn the_program_is_required_by_its_distribution_s_name_and_not_by_the_crate_s() {
-    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/importa/version.py`, and `version` and the requirement `importa-cli==` of `[project]` in `python/pyproject.toml`.";
-    let both = PROJECT.replace(
-        "\"importa-cli==0.1.0\"]",
-        "\"importa==0.1.0\", \"importa-cli==0.1.0\"]",
-    );
+fn the_program_is_required_by_its_own_name_and_not_by_a_longer_one() {
+    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/ordy/version.py`, and `version` and the requirement `ordy==` of `[project]` in `python/pyproject.toml`.";
+    let both = PROJECT.replace("\"ordy==0.1.0\"]", "\"ordy-cli==0.1.0\", \"ordy==0.1.0\"]");
     let read = |path: &str| tree(&[("python/pyproject.toml", both.clone())], path);
 
     assert_eq!(
         refused(&[(
             "python/pyproject.toml",
-            PROJECT.replace("importa-cli==0.1.0", "importa==0.1.0")
+            PROJECT.replace("ordy==0.1.0", "ordy-cli==0.1.0")
         )]),
         [format!(
-            "[release] python/pyproject.toml:1: `python/pyproject.toml` does not state `importa-cli==0.1.0`, and the program is at `0.1.0`. — fix: {fix}"
+            "[release] python/pyproject.toml:1: `python/pyproject.toml` does not state `ordy==0.1.0`, and the program is at `0.1.0`. — fix: {fix}"
         )]
     );
     let raised: Vec<(String, String)> = located(&MEMBERS, TOOL, &read)
@@ -314,7 +312,7 @@ fn the_program_is_required_by_its_distribution_s_name_and_not_by_the_crate_s() {
         raised,
         [(
             "python/pyproject.toml".to_owned(),
-            "[project]\nname = \"importa-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"importa==0.1.0\", \"importa-cli==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
+            "[project]\nname = \"ordy-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"ordy-cli==0.1.0\", \"ordy==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
         )]
     );
 }

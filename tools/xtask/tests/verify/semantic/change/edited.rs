@@ -163,8 +163,8 @@ fn a_rule_that_gates_from_a_change_has_a_note_of_its_own_and_is_no_finding() {
     ];
     for (head, base, named) in members {
         for mode in ["report", "enforce"] {
-            let far = editing(rules, Some(head), base)
-                .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode));
+            let far =
+                editing(rules, Some(head), base).later(|fake| fake.with_var("ORDY_SEMANTIC", mode));
 
             let run = ran("semantic", &far);
 

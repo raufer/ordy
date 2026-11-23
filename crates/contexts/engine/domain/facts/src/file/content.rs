@@ -22,7 +22,7 @@ impl ContentId {
     /// # Examples
     ///
     /// ```
-    /// use importa_facts::ContentId;
+    /// use ordy_facts::ContentId;
     ///
     /// assert_eq!(
     ///     ContentId::of(b"abc").to_string(),

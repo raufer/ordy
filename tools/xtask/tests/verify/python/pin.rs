@@ -213,7 +213,7 @@ fn a_range_of_maturin_in_any_other_form_is_refused_and_no_part_of_it_is_dropped(
         "requires = ['maturin>=1.16,<2']",
         "requires = [\n    \"maturin>=1.16,<2\",\n]",
         "requires = [\"maturin>=1.16,<2\"]\nrequires = [\"maturin>=1.16,<2\"]",
-        "name = \"importa\"",
+        "name = \"ordy\"",
     ] {
         let refusal = range(other).err().unwrap_or_default();
         assert!(

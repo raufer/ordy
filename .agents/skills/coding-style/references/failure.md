@@ -71,7 +71,7 @@ Held by `a_missing_tool_alone_exits_two_and_names_the_tool` and `a_finding_and_a
 
 In Rust: `main` returns an `ExitCode`, and nothing calls `std::process::exit`.
 
-Exemplar: [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs). Held by `exit`.
+Exemplar: [`crates/hosts/ordy/src/main.rs`](../../../../crates/hosts/ordy/src/main.rs). Held by `exit`.
 
 ## No `unsafe`
 

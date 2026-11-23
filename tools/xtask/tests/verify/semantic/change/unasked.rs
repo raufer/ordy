@@ -163,7 +163,7 @@ fn a_covered_file_that_is_a_link_is_a_finding_and_is_never_read_through() {
     for mode in ["report", "enforce"] {
         let far = Far::on(
             editing(PATH, RULE)
-                .with_var("IMPORTA_SEMANTIC", mode)
+                .with_var("ORDY_SEMANTIC", mode)
                 .linking(&format!("/r/{PATH}")),
         );
 
@@ -208,7 +208,7 @@ fn a_rule_s_document_that_is_a_link_or_lies_under_one_is_a_finding() {
     for (rules, link, document) in members {
         let far = Far::on(
             editing(PATH, rules)
-                .with_var("IMPORTA_SEMANTIC", "enforce")
+                .with_var("ORDY_SEMANTIC", "enforce")
                 .with_file("/r/docs/guide.md", "A guide.\n")
                 .with_file("/r/crates/AGENTS.md", "The crates.\n")
                 .linking(link),
@@ -243,7 +243,7 @@ fn a_covered_file_that_is_not_text_is_a_finding_at_the_file() {
     let far = Far::on(
         Fake::clean()
             .with_var("PERCH_BASE_URL", ENDPOINT)
-            .with_var("IMPORTA_SEMANTIC", "enforce")
+            .with_var("ORDY_SEMANTIC", "enforce")
             .in_git(&format!("M\0{PATH}\0"), "")
             .answering("git ls-files -z --cached", exits(0, &format!("{PATH}\0")))
             .with_file(RULES, RULE),

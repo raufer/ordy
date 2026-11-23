@@ -118,7 +118,7 @@ fn settings_that_state_no_rule_and_a_folder_that_holds_no_rule_file_are_no_fault
 fn a_comment_after_a_value_is_no_part_of_the_value() {
     let commented = "- name: TEST-005.outcomes\n  where: \"crates/**/*.rs\"   # the sources\n  each: test\n  min: 70\n  gate: true\n  ensure: Every outcome that the list names is asserted.   # never sent\n";
     let far = Far::changed(commented, HEAD)
-        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+        .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
         .scanning("The head.", planted(0.86));
 
     let run = ran("semantic", &far);
@@ -148,7 +148,7 @@ fn a_rule_file_that_is_not_yaml_holds_no_rule_and_nothing_of_it_is_asked() {
     let broken = format!("{RULE}   stray: line\n");
     for mode in ["report", "enforce"] {
         let far = Far::changed(&broken, HEAD)
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode))
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", mode))
             .scanning("The head.", planted(0.86));
 
         let run = ran("semantic", &far);

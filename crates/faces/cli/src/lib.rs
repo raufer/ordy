@@ -12,10 +12,10 @@
 //! # Examples
 //!
 //! ```
-//! let tree = importa_cli::tree();
+//! let tree = ordy_cli::tree();
 //! let words = ["describe".to_owned(), "nope".to_owned()];
-//! let answered = importa_cli::answer(&tree, &words, None, "1.2.3");
-//! assert!(answered.text().starts_with(r#"{"format_version":1,"ok":false,"command":"importa describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","#));
+//! let answered = ordy_cli::answer(&tree, &words, None, "1.2.3");
+//! assert!(answered.text().starts_with(r#"{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","#));
 //! assert_eq!(answered.exit(), 3);
 //! ```
 

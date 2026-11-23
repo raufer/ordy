@@ -45,7 +45,7 @@ holds = "itself"
 may_depend_on = []
 
 [row.mechanisms]
-says = "Closed formal machinery that knows no word of importa."
+says = "Closed formal machinery that knows no word of ordy."
 holds = "crates"
 may_depend_on = []
 

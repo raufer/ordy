@@ -156,7 +156,7 @@ fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_n
         "rustfmt.toml",
         "tools/xtask/.rustfmt.toml",
         "rust-toolchain",
-        "crates/hosts/importa/rust-toolchain.toml",
+        "crates/hosts/ordy/rust-toolchain.toml",
         ".cargo/config",
         "crates/formats/.cargo/config.toml",
         ".github/rules.toml",

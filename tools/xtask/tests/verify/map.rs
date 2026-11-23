@@ -222,12 +222,12 @@ fn the_clean_stand_in_with_every_exception_gives_no_finding() {
             "{path}"
         );
     }
-    assert!(manifest(case, "crates/hosts/importa/Cargo.toml").contains(&"cli.workspace = true"));
+    assert!(manifest(case, "crates/hosts/ordy/Cargo.toml").contains(&"cli.workspace = true"));
 }
 
 /// MAP-002: a crate in no row's folder, in no layer, in an unlisted tool's folder, or not named for its folder.
 ///
-/// Scenario: a stand-in workspace with a crate in `crates/glossary`, one in `crates/contexts/engine/store`, one in `tools/helper`, and `importa-path` in `crates/utils/paths`.
+/// Scenario: a stand-in workspace with a crate in `crates/glossary`, one in `crates/contexts/engine/store`, one in `tools/helper`, and `ordy-path` in `crates/utils/paths`.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
@@ -299,7 +299,7 @@ fn map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_th
         [
             "[MAP-002] crates/contexts/engine/domain/graph/Cargo.toml:16",
             "[MAP-002] crates/contexts/engine/domain/measures/Cargo.toml:16",
-            "[MAP-002] crates/hosts/importa/Cargo.toml:16",
+            "[MAP-002] crates/hosts/ordy/Cargo.toml:16",
             "[MAP-002] tools/replay/Cargo.toml:16",
             "[MAP-002] tools/replay/Cargo.toml:19",
         ]
@@ -331,11 +331,11 @@ fn map_003_a_face_never_depends_on_a_domain_crate_nor_on_compat() {
             "[MAP-003] crates/faces/cli/Cargo.toml:16",
             "[MAP-003] crates/faces/cli/Cargo.toml:17",
             "[MAP-003] crates/faces/cli/Cargo.toml:20",
-            "[MAP-001] crates/hosts/importa/Cargo.toml:16",
+            "[MAP-001] crates/hosts/ordy/Cargo.toml:16",
         ]
     );
     assert!(printed.contains(&"[MAP-003] crates/faces/cli/Cargo.toml:17: `cli`, in row `faces`, depends on `compat`, in layer `application` of context `engine`, and only `engine.application.run` may depend on `compat`. — fix: Remove the dependency, and reach what `cli` needs of `compat` through `engine.application.run`.".to_owned()));
-    assert!(printed.contains(&"[MAP-001] crates/hosts/importa/Cargo.toml:16: `importa`, in row `hosts`, depends on `compat`, in layer `application` of context `engine`, and only `engine.application.run` may depend on `compat`. — fix: Remove the dependency, and reach what `importa` needs of `compat` through `engine.application.run`.".to_owned()));
+    assert!(printed.contains(&"[MAP-001] crates/hosts/ordy/Cargo.toml:16: `ordy`, in row `hosts`, depends on `compat`, in layer `application` of context `engine`, and only `engine.application.run` may depend on `compat`. — fix: Remove the dependency, and reach what `ordy` needs of `compat` through `engine.application.run`.".to_owned()));
 }
 
 /// MAP-004: `facts` depends on no crate of the workspace.
@@ -468,7 +468,7 @@ fn map_012_a_suite_is_only_ever_a_test_s_dependency() {
             "[MAP-001] crates/contexts/engine/ports/ports-suite/Cargo.toml:17",
             "[MAP-012] crates/contexts/engine/ports/ports/Cargo.toml:16",
             "[MAP-001] crates/contexts/session/domain/session/Cargo.toml:16",
-            "[MAP-012] crates/hosts/importa/Cargo.toml:16",
+            "[MAP-012] crates/hosts/ordy/Cargo.toml:16",
         ]
     );
     assert!(printed.contains(&"[MAP-012] crates/contexts/engine/application/compat/Cargo.toml:16: `compat` depends in its build script on `ports-suite`, a suite by its name, and a suite is only ever a test's dependency. — fix: Move `ports-suite` from `[build-dependencies]` to `[dev-dependencies]`.".to_owned()));
@@ -477,7 +477,7 @@ fn map_012_a_suite_is_only_ever_a_test_s_dependency() {
 
 /// A dependency declared under another key than its crate's name is found at that key.
 ///
-/// Scenario: line 16 of the recorded manifest of `cli` declares the crate `importa-graph` under the key `graph`.
+/// Scenario: line 16 of the recorded manifest of `cli` declares the crate `ordy-graph` under the key `graph`.
 ///
 /// Expected behavior:
 /// - the finding is at line 16, and names the crate by its word, `graph`.
@@ -492,7 +492,7 @@ fn a_renamed_dependency_is_found_at_its_own_key() {
     assert_eq!(
         manifest(case, "crates/faces/cli/Cargo.toml").get(15),
         Some(
-            &"graph = { path = \"../../contexts/engine/domain/graph\", package = \"importa-graph\" }"
+            &"graph = { path = \"../../contexts/engine/domain/graph\", package = \"ordy-graph\" }"
         )
     );
 }

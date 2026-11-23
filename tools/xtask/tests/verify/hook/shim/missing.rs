@@ -87,7 +87,7 @@ fn with_the_program_missing_a_refusal_says_what_became_of_the_build() {
     assert_eq!(
         no_folder.err,
         refused(&format!(
-            "Its build could not be started: the cache folder `{blocked}/importa/xtask` cannot be written, and the checkout's own build folder, `{}`, cannot be written either.",
+            "Its build could not be started: the cache folder `{blocked}/ordy/xtask` cannot be written, and the checkout's own build folder, `{}`, cannot be written either.",
             scratch.own().display()
         ))
     );
@@ -352,7 +352,7 @@ fn where_no_cache_folder_can_be_had_the_program_is_built_in_the_checkout() {
     assert_eq!(
         first.err,
         refused(&format!(
-            "Its build was started behind this call, under the checkout's own build folder, since the cache folder `{blocked}/importa/xtask` cannot be written, and writes to `{}/{KEY}.log`; {mend}.",
+            "Its build was started behind this call, under the checkout's own build folder, since the cache folder `{blocked}/ordy/xtask` cannot be written, and writes to `{}/{KEY}.log`; {mend}.",
             own.display()
         ))
     );
@@ -417,7 +417,7 @@ fn the_program_is_built_from_an_export_of_the_commit() {
     let own = lines
         .first()
         .and_then(|folder| folder.strip_suffix(".src"))
-        .and_then(|folder| folder.rsplit_once(&format!("importa/xtask/{KEY}.")))
+        .and_then(|folder| folder.rsplit_once(&format!("ordy/xtask/{KEY}.")))
         .map(|(_, number)| number);
     assert!(
         own.is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())),

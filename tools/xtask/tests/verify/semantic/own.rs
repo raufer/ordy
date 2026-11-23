@@ -73,7 +73,7 @@ fn a_finding_of_the_command_s_own_fails_a_run_under_either_mode() {
         for mode in [None, Some("enforce")] {
             let far = Far::changed(&rules, &head)
                 .later(|fake| match mode {
-                    Some(mode) => fake.with_var("IMPORTA_SEMANTIC", mode),
+                    Some(mode) => fake.with_var("ORDY_SEMANTIC", mode),
                     None => fake,
                 })
                 .scanning("The head.", answer.clone());

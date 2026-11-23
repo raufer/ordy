@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Nine bases that hold something at `releases` and no release entry that
+# reads: a note alone, an empty entry, a malformed entry, an entry under
+# another version's name, an entry under another ending, an entry one folder
+# down, a symbolic link, a file named `releases`, and an entry named for a
+# pre-release. Each was made in a repository of its own and committed on
+# `main`.
+# Recorded from the real git there: what it printed for three listings of the
+# base, the stage's own, of the one name; the names under the folder; and the
+# entries under the folder with their kinds. git's NUL is written `\0`.
+=== a note alone
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/README.md\0
+--- git ls-tree -z main -- releases/: exit 0
+100644 blob 6bc95e82a187051953a302d0b0d9884f23956a65	releases/README.md\0
+=== an empty entry
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/0.1.0.toml\0
+--- git ls-tree -z main -- releases/: exit 0
+100644 blob e69de29bb2d1d6434b8b29ae775ad8c2e48c5391	releases/0.1.0.toml\0
+=== a malformed entry
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/0.1.0.toml\0
+--- git ls-tree -z main -- releases/: exit 0
+100644 blob 3b3d8e36aad02d91e718f30a8e38797927c596e3	releases/0.1.0.toml\0
+=== an entry under another version's name
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/0.2.0.toml\0
+--- git ls-tree -z main -- releases/: exit 0
+100644 blob bd269e75bc8fb2a5c651cca54ceb65f5214441a8	releases/0.2.0.toml\0
+=== an entry under another ending
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/0.1.0.txt\0
+--- git ls-tree -z main -- releases/: exit 0
+100644 blob bd269e75bc8fb2a5c651cca54ceb65f5214441a8	releases/0.1.0.txt\0
+=== an entry one folder down
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/old\0
+--- git ls-tree -z main -- releases/: exit 0
+040000 tree c39ab658f78bd4e5c772904425bab1b7502be04b	releases/old\0
+=== a link
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/0.1.0.toml\0
+--- git ls-tree -z main -- releases/: exit 0
+120000 blob 98b1f41d6091c24f26d8231d6b581465e514babf	releases/0.1.0.toml\0
+=== a file named releases
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+
+--- git ls-tree -z main -- releases/: exit 0
+
+=== an entry named for a pre-release
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+--- git ls-tree -z --name-only main -- releases/: exit 0
+releases/0.1.0-rc.1.toml\0
+--- git ls-tree -z main -- releases/: exit 0
+100644 blob bd269e75bc8fb2a5c651cca54ceb65f5214441a8	releases/0.1.0-rc.1.toml\0

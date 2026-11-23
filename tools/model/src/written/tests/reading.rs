@@ -13,7 +13,7 @@ use super::owned;
 
 /// Returns `codebase` of `files` under the top, with `imports` and the
 /// names that files bind at their top level, `binds`, read.
-fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, &str)]) -> AsRead {
+pub(super) fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, &str)]) -> AsRead {
     read(&Codebase {
         files: owned(files),
         roots: owned(&["."]),
@@ -29,18 +29,18 @@ fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, &str)]) -> 
 }
 
 /// Returns `codebase` of `files` under the top, with `imports`, read.
-fn reading(files: &[&str], imports: &[(&str, Import)]) -> AsRead {
+pub(super) fn reading(files: &[&str], imports: &[(&str, Import)]) -> AsRead {
     bound(files, imports, &[])
 }
 
 /// Returns the certain edge from `from` to `to`, whose target `loads` so,
 /// known by `mechanism`.
-fn edge(from: &str, to: &str, loads: Loads, mechanism: &str) -> Edge {
+pub(super) fn edge(from: &str, to: &str, loads: Loads, mechanism: &str) -> Edge {
     Edge::known(from, to, Certainty::Certain, loads, mechanism)
 }
 
 /// Returns `edges` in their order, each once.
-fn sorted(edges: &[Edge]) -> Vec<Edge> {
+pub(super) fn sorted(edges: &[Edge]) -> Vec<Edge> {
     edges
         .iter()
         .cloned()
@@ -50,17 +50,17 @@ fn sorted(edges: &[Edge]) -> Vec<Edge> {
 }
 
 /// Returns the import `import module`, standing at import.
-fn module(module: &str) -> Import {
+pub(super) fn module(module: &str) -> Import {
     Import::module(module, Loads::AtImport)
 }
 
 /// Returns the import `from module import name`, standing at import.
-fn name(module: &str, name: &str) -> Import {
+pub(super) fn name(module: &str, name: &str) -> Import {
     Import::name(module, name, Loads::AtImport)
 }
 
 /// Returns the import `from <dots><module> import name`, standing at import.
-fn relative(dots: u32, module: &str, name: &str) -> Import {
+pub(super) fn relative(dots: u32, module: &str, name: &str) -> Import {
     Import::relative(
         NonZeroU32::new(dots).unwrap(),
         module,
@@ -223,7 +223,7 @@ fn an_external_package_is_a_node_by_its_import_root_and_a_missing_import_names_i
 /// - in `a/b/q.py`: `d` is `a/b/d.py`; `nothing` falls to the package's own file, `a/b/__init__.py`; `..` gives `a/e.py`, twice; and `a/__init__.py` and `a/b/__init__.py` are on the way;
 /// - in `a/pk/__init__.py`, the package is the file's own: `inner` is `a/pk/inner.py`, `a/__init__.py` is on the way, and no edge goes from the file to itself;
 /// - in `ns/q.py`, `y` is `ns/y.py`, with no file on the way;
-/// - the missing imports are `...a`, which drops every part and names no file, `a.b.nothing.x`, which names `a/b/__init__.py`, the two of `top.py`, which has no package, as written, `.a` and `.a.x`, and `..ns`.
+/// - the missing imports are `...a`, which drops every part and names no file, `a.b.nothing.x`, which names `a/b/__init__.py`, the two of `top.py`, which has no package, each by its dots, its module and its name, `.a` for `from . import a` and `.a.x` for `from .a import x`, and `..ns`.
 #[test]
 fn a_relative_name_is_read_from_the_importing_file_s_package_by_its_level() {
     let files = [
@@ -399,35 +399,4 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
             edge("q.py", "a/__init__.py", Loads::AtImport, PARENT_PACKAGE),
         ])
     );
-}
-
-/// The edge of `from p import n` to the file of `p.n` is possible where the file of `p` binds `n` at its top level, and certain otherwise, and an edge read once as certain and once as possible is certain.
-///
-/// Scenario: under the top, the package `p` and its module `n`. `q.py` holds `from p import n`; `r.py` holds `from p import n` and `import p.n`. The codebase is read with `p/__init__.py` binding `n` at its top level, and again with no name bound.
-///
-/// Expected behavior:
-/// - with `n` bound, the edge from `q.py` to `p/n.py` is possible, and its edge to `p/__init__.py`, by a parent package, certain;
-/// - with `n` bound, the edge from `r.py` to `p/n.py` is certain, once: `import p.n` gives it as certain;
-/// - with no name bound, each edge is certain.
-#[test]
-fn the_edge_of_from_p_import_n_is_possible_where_the_file_of_p_binds_n() {
-    let files = ["p/__init__.py", "p/n.py", "q.py", "r.py"];
-    let imports = [
-        ("q.py", name("p", "n")),
-        ("r.py", name("p", "n")),
-        ("r.py", module("p.n")),
-    ];
-    let at = Loads::AtImport;
-    let to_n = |from: &str, certainty| Edge::known(from, "p/n.py", certainty, at, IMPORT_STATEMENT);
-    let parents = ["q.py", "r.py"].map(|from| edge(from, "p/__init__.py", at, PARENT_PACKAGE));
-
-    let with_n_bound = bound(&files, &imports, &[("p/__init__.py", "n")]);
-    let with_none = reading(&files, &imports);
-
-    let expected = |of_q| {
-        let [q, r] = parents.clone();
-        sorted(&[to_n("q.py", of_q), q, to_n("r.py", Certainty::Certain), r])
-    };
-    assert_eq!(with_n_bound.edges, expected(Certainty::Possible));
-    assert_eq!(with_none.edges, expected(Certainty::Certain));
 }

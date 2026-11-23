@@ -9,8 +9,9 @@
 //! (`at import`, `later` or `for types only`), at import where it is not
 //! given. Each part of a dotted name, and each name imported, is one that a
 //! statement can write: an identifier that is no keyword. `binds` is the
-//! names that files bind at their top level, each a list of a file and a
-//! name. `external` and `missing` are what the reading keeps, each a list
+//! names that files bind at their top level, as 2.24 of the page reads
+//! them, each a list of a file and a name, a file's `__getattr__` among
+//! them; a file's star imports are among its statements. `external` and `missing` are what the reading keeps, each a list
 //! of a file, an import root or a name, and a hop word: the reading must
 //! keep exactly those, and none where the key is not given. The three are
 //! given with `roots` and `written` alone.

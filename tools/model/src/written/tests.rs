@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read.
+//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, and `tests/possible.rs` those of the one edge read as possible.
 
 use super::{Codebase, Given, look_up, module_name, package};
 
+mod possible;
 mod reading;
 
 /// Returns the list of `texts`, each owned.

@@ -32,7 +32,9 @@ pub struct Missing {
     /// The file whose statement writes it.
     pub file: File,
     /// The dotted name that was looked up, or, for a relative name that
-    /// names nothing, its dots and then what follows them, as written.
+    /// names nothing, its dots, the module named after them and the name
+    /// imported, joined by a dot: `.a.x` for `from .a import x`, `.x` for
+    /// `from . import x`, and the dots and the module for a star.
     pub name: String,
     /// The hop word of where the statement stands.
     pub loads: Loads,
@@ -54,8 +56,9 @@ pub struct AsRead {
 /// Returns the dotted name that `origin` names, written in `file`: the
 /// name itself where it is written from the top; and for a relative name
 /// the file's package, less one part fewer than the level's count, and
-/// then what follows the dots (2.23). `Err` holds the name as written,
-/// where the file has no package or the level drops every part.
+/// then what follows the dots (2.23). `Err` holds the dots and the module
+/// named after them, where the file has no package or the level drops
+/// every part.
 fn from_the_top(origin: &Origin, file: &str, codebase: &Codebase) -> Result<String, String> {
     match origin {
         Origin::Absolute { module } => Ok(module.clone()),
@@ -76,47 +79,79 @@ fn from_the_top(origin: &Origin, file: &str, codebase: &Codebase) -> Result<Stri
 }
 
 /// Returns the name that `imported`, written in `file`, is looked up by,
-/// what it gives, and the certainty of the edge to the file that it names:
-/// the whole name of `import a.b.c`; for `from a.b import c`, `a.b.c` where
-/// it gives a file or a package with no file, and `a.b` where that one
-/// gives a file (2.17, 2.21); for a star, `a.b`. The edge is possible where
-/// `from a.b import c` names the file of `a.b.c` and the file of `a.b`
-/// binds `c` at its top level, and certain otherwise (2.24). `Err` holds a
-/// relative name that names nothing, as written (2.23).
-fn named(
+/// and what it gives: the whole name of `import a.b.c`; for `from a.b
+/// import c`, `a.b.c` where it gives a file or a package with no file, and
+/// `a.b` where that one gives a file (2.17, 2.21); for a star, `a.b`.
+/// `Err` holds a relative name that names nothing, by its dots, the module
+/// named after them and the name imported (2.23, 2.27).
+fn target(
     imported: &Imported,
     file: &str,
     codebase: &Codebase,
-) -> Result<(String, Looked, Certainty), String> {
+) -> Result<(String, Looked), String> {
     match imported {
-        Imported::Module { module } => Ok((
-            module.clone(),
-            look_up(module, codebase),
-            Certainty::Certain,
-        )),
+        Imported::Module { module } => Ok((module.clone(), look_up(module, codebase))),
         Imported::Star { origin } => {
             let name = from_the_top(origin, file, codebase)?;
             let looked = look_up(&name, codebase);
-            Ok((name, looked, Certainty::Certain))
+            Ok((name, looked))
         }
         Imported::Name { origin, name } => {
             let module = from_the_top(origin, file, codebase)
                 .map_err(|written| format!("{written}{}{name}", dot(&written)))?;
             let whole = format!("{module}.{name}");
             let looked = look_up(&whole, codebase);
-            let of_module = look_up(&module, codebase);
-            match (&looked.gives, of_module.gives.clone()) {
-                (Given::Nothing, Given::File(_)) => Ok((module, of_module, Certainty::Certain)),
-                (Given::File(_), Given::File(binder))
-                    if codebase.binds.contains(&(binder.clone(), name.clone())) =>
-                {
-                    Ok((whole, looked, Certainty::Possible))
-                }
-                (Given::File(_) | Given::Package | Given::Nothing, _) => {
-                    Ok((whole, looked, Certainty::Certain))
+            if looked.gives == Given::Nothing {
+                let of_module = look_up(&module, codebase);
+                if matches!(of_module.gives, Given::File(_)) {
+                    return Ok((module, of_module));
                 }
             }
+            Ok((whole, looked))
         }
+    }
+}
+
+/// Returns the certainty of the edge by which `imported`, written in
+/// `file`, names the file `named` (2.24): possible where it is `from a.b
+/// import c` that names the file of `a.b.c`, and the file of `a.b` makes
+/// the name `c` at its top level without loading `a.b.c`; and certain
+/// otherwise. A file makes the name so where the codebase gives it as
+/// bound, where the file holds a star import that stands at import, and
+/// where it binds `__getattr__`;
+/// and it loads `a.b.c` where a statement of its own that stands at import
+/// names that file or loads it on the way.
+fn certainty(imported: &Imported, file: &str, named: &File, codebase: &Codebase) -> Certainty {
+    let Imported::Name { origin, name } = imported else {
+        return Certainty::Certain;
+    };
+    let Ok(module) = from_the_top(origin, file, codebase) else {
+        return Certainty::Certain;
+    };
+    let whole = look_up(&format!("{module}.{name}"), codebase).gives;
+    let Given::File(binder) = look_up(&module, codebase).gives else {
+        return Certainty::Certain;
+    };
+    if whole != Given::File(named.clone()) {
+        return Certainty::Certain;
+    }
+    let own = || {
+        codebase
+            .imports
+            .iter()
+            .filter(|(holder, import)| *holder == binder && import.loads == Loads::AtImport)
+    };
+    let loads = own().any(|(holder, import)| {
+        target(&import.imported, holder, codebase).is_ok_and(|(_, looked)| {
+            looked.gives == Given::File(named.clone()) || looked.on_the_way.contains(named)
+        })
+    });
+    let binds = |bound: &str| codebase.binds.contains(&(binder.clone(), bound.to_owned()));
+    let star = own().any(|(_, import)| matches!(import.imported, Imported::Star { .. }));
+    if !loads && (binds(name) || binds("__getattr__") || star) {
+        Certainty::Possible
+    } else {
+        Certainty::Certain
     }
 }
 
@@ -155,8 +190,8 @@ pub fn read(codebase: &Codebase) -> AsRead {
             name,
             loads: *loads,
         };
-        let (name, looked, certainty) = match named(imported, file, codebase) {
-            Ok(named) => named,
+        let (name, looked) = match target(imported, file, codebase) {
+            Ok(found) => found,
             Err(written) => {
                 missing.insert(kept(written));
                 continue;
@@ -181,7 +216,10 @@ pub fn read(codebase: &Codebase) -> AsRead {
         };
         let loaded = on_the_way
             .map(|parent| (parent, PARENT_PACKAGE, Certainty::Certain))
-            .chain(names.map(|target| (target, IMPORT_STATEMENT, certainty)));
+            .chain(names.map(|named| {
+                let sure = certainty(imported, file, named, codebase);
+                (named, IMPORT_STATEMENT, sure)
+            }));
         for (target, mechanism, certainty) in loaded {
             if target != file {
                 let sure = edges

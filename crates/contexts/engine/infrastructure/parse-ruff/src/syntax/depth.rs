@@ -71,7 +71,7 @@ use ruff_python_ast::token::TokenKind;
 use ruff_python_parser::{Mode, lexer::lex};
 
 use super::dotted::Dotted;
-use super::top::Statements;
+use super::top::{Next, Statements, indentation, piece, runs_to_the_end};
 use super::weight::{BLOCK, BRACKET, KEYWORD, Kind, TEXT, Weight, character, weight, word};
 
 /// The deepest that a statement that the extractor reads may nest, in the
@@ -301,27 +301,6 @@ impl Nesting<'_> {
     }
 }
 
-/// Returns the indentation that the line starting at `start` is written
-/// with, as its bytes: the spaces, the tabs and the form feeds that open
-/// it, with each backslash that continues it on the next line. The lexer
-/// reads a line's indentation from these bytes and from nothing else.
-fn indentation(text: &str, start: usize) -> &str {
-    let bytes = text.as_bytes();
-    let mut end = start;
-    loop {
-        match bytes.get(end) {
-            Some(b' ' | b'\t' | b'\x0c') => end += 1,
-            Some(b'\\') => match (bytes.get(end + 1), bytes.get(end + 2)) {
-                (Some(b'\r'), Some(b'\n')) => end += 3,
-                (Some(b'\n' | b'\r'), _) => end += 2,
-                (Some(_) | None, _) => break,
-            },
-            Some(_) | None => break,
-        }
-    }
-    text.get(start..end).unwrap_or_default()
-}
-
 /// Returns where the first line of `text` starts: after its byte order
 /// mark, where it opens with one.
 fn first_line(text: &str) -> usize {
@@ -369,50 +348,6 @@ fn heavy(text: &str, bound: usize) -> bool {
     BLOCK * indentations.len() + counted + last > bound
 }
 
-/// Returns whether the line that starts at `start` is written with an
-/// indentation, as [`indentation`] reads one, from its first bytes alone.
-fn indented(text: &str, start: usize) -> bool {
-    let bytes = text.as_bytes();
-    match bytes.get(start) {
-        Some(b' ' | b'\t' | b'\x0c') => true,
-        Some(b'\\') => matches!(bytes.get(start + 1), Some(b'\n' | b'\r')),
-        Some(_) | None => false,
-    }
-}
-
-/// Returns whether no line that starts in `text` after `from` could start a
-/// statement at the top: each is blank or written with an indentation, so
-/// that a statement read at `from` runs to the end. Each
-/// kind of line end is looked for from where the last one was found, so
-/// that the text is passed once.
-fn runs_to_the_end(text: &str, from: usize) -> bool {
-    let bytes = text.as_bytes();
-    let find = |end: char, at: usize| {
-        text.get(at..)
-            .and_then(|rest| rest.find(end))
-            .map(|found| at + found)
-    };
-    let (mut feed, mut carriage) = (find('\n', from), find('\r', from));
-    loop {
-        let end = match (feed, carriage) {
-            (Some(feed), Some(carriage)) => feed.min(carriage),
-            (Some(end), None) | (None, Some(end)) => end,
-            (None, None) => return true,
-        };
-        let start = end + 1;
-        if feed == Some(end) {
-            feed = find('\n', start);
-        }
-        if carriage == Some(end) {
-            carriage = find('\r', start);
-        }
-        let blank = matches!(bytes.get(start), None | Some(b'\n' | b'\r'));
-        if !blank && !indented(text, start) {
-            return false;
-        }
-    }
-}
-
 /// Returns the place in `text` of each statement at the top that could nest
 /// deeper than [`DEPTH`], in the order of the text: from its start to the
 /// start of the next statement at the top, or to the end of the text. What
@@ -434,12 +369,25 @@ pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
     // first token stands past that place where the line is indented; and
     // the lexer opens a block for that indentation, as for any other.
     let mut top = Some(lead);
-    // The statements left out so far, and whether the one being read is.
+    // The statements left out so far, whether the one being read is, and
+    // the line ends that the scan for a later statement has found.
     let (mut caps, mut over) = (Vec::new(), false);
+    let mut line_ends = [Next::default(); 2];
     loop {
         let kind = lexer.next_token();
         let range = lexer.current_range();
         let offset = range.start().to_usize();
+        // A token that starts a statement at the top ends the one before
+        // it, before anything of the token is judged.
+        let before = statements.start;
+        if statements.take(kind, offset, top) {
+            nesting.indentations.clear();
+            if over {
+                caps.push(before..offset);
+                nesting = Nesting::new("");
+                over = false;
+            }
+        }
         let unclosed = matches!(kind, TokenKind::String) && lexer.current_flags().is_unclosed();
         let ends = matches!(kind, TokenKind::EndOfFile);
         let open = !over && ends && !nesting.closed();
@@ -453,19 +401,10 @@ pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
         if ends {
             return caps;
         }
-        let before = statements.start;
-        if statements.take(kind, offset, top) {
-            nesting.indentations.clear();
-            if over {
-                caps.push(before..offset);
-                nesting = Nesting::new("");
-                over = false;
-            }
-        }
         if matches!(kind, TokenKind::Newline | TokenKind::NonLogicalNewline) {
             let line = range.end().to_usize();
             if over {
-                top = (!indented(text, line)).then_some(line);
+                top = piece(text.as_bytes(), line).is_none().then_some(line);
                 continue;
             }
             let written = indentation(text, line);
@@ -485,7 +424,7 @@ pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
             return caps;
         }
         over = nesting.depth() > bound;
-        if over && runs_to_the_end(text, offset) {
+        if over && runs_to_the_end(text, &mut line_ends, offset) {
             caps.push(statements.start..text.len());
             return caps;
         }

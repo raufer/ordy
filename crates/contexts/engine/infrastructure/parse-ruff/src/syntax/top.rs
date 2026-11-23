@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where the statements at the top of a text start: the first token of a
 //! logical line written with no indentation, its decorators and its
-//! clauses being the statement's own.
+//! clauses being the statement's own; the indentation that a line is
+//! written with; and whether any line after a place could start one.
 
 use ruff_python_ast::token::TokenKind;
 
@@ -56,5 +57,84 @@ impl Statements {
         }
         self.decorated = matches!(kind, TokenKind::At);
         starts
+    }
+}
+
+/// Returns the indentation that the line starting at `start` is written
+/// with, as its bytes: the spaces, the tabs and the form feeds that open
+/// it, with each backslash that continues it on the next line. The lexer
+/// reads a line's indentation from these bytes and from nothing else.
+pub(super) fn indentation(text: &str, start: usize) -> &str {
+    let mut end = start;
+    while let Some(length) = piece(text.as_bytes(), end) {
+        end += length;
+    }
+    text.get(start..end).unwrap_or_default()
+}
+
+/// Returns how many bytes the piece of an indentation that stands at `at`
+/// takes: a space, a tab or a form feed, or a backslash with the line end
+/// that it continues; and nothing where no such piece stands there.
+pub(super) fn piece(bytes: &[u8], at: usize) -> Option<usize> {
+    match bytes.get(at) {
+        Some(b' ' | b'\t' | b'\x0c') => Some(1),
+        Some(b'\\') => match (bytes.get(at + 1), bytes.get(at + 2)) {
+            (Some(b'\r'), Some(b'\n')) => Some(3),
+            (Some(b'\n' | b'\r'), _) => Some(2),
+            (Some(_) | None, _) => None,
+        },
+        Some(_) | None => None,
+    }
+}
+
+/// The first line end of one kind at or after the place last asked for:
+/// found once, and kept while places are asked in their order.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Next {
+    /// Where it was looked for from, once it was.
+    from: Option<usize>,
+    /// Where it stands, or nothing where none stands from there on.
+    at: Option<usize>,
+}
+
+impl Next {
+    /// Returns the first `end` in `text` at or after `at`, looking again
+    /// only where what is kept does not answer: so places asked in their
+    /// order pass the text once.
+    fn find(&mut self, text: &str, end: char, at: usize) -> Option<usize> {
+        let kept = self
+            .from
+            .is_some_and(|from| from <= at && self.at.is_none_or(|found| found >= at));
+        if !kept {
+            self.from = Some(at);
+            self.at = text
+                .get(at..)
+                .and_then(|rest| rest.find(end))
+                .map(|found| at + found);
+        }
+        self.at
+    }
+}
+
+/// Returns whether no line that starts in `text` after `from` could start a
+/// statement at the top: each is blank or written with an indentation, so
+/// that a statement read at `from` runs to the end. Each kind of line end
+/// is looked for through `ends`, which keeps what it found for the next
+/// call, so that the calls of one reading pass the text once.
+pub(super) fn runs_to_the_end(text: &str, ends: &mut [Next; 2], from: usize) -> bool {
+    let bytes = text.as_bytes();
+    let [feed, carriage] = ends;
+    let mut at = from;
+    loop {
+        let end = match (feed.find(text, '\n', at), carriage.find(text, '\r', at)) {
+            (Some(feed), Some(carriage)) => feed.min(carriage),
+            (Some(end), None) | (None, Some(end)) => end,
+            (None, None) => return true,
+        };
+        at = end + 1;
+        let blank = matches!(bytes.get(at), None | Some(b'\n' | b'\r'));
+        if !blank && piece(bytes, at).is_none() {
+            return false;
+        }
     }
 }

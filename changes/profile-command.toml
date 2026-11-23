@@ -2,4 +2,4 @@
 kind = "added"
 breaks = false
 surfaces = ["ordy describe", "ordy profile"]
-text = "`ordy describe` lists the leaf `profile`, which reads the working tree of a repository's top and counts what the graph of its files holds: its files of each kind, its cycles at import, and what was not read or was left out."
+text = "`ordy describe` lists the leaf `profile`, which reads the working tree of a repository's top and counts what the graph of its files holds: its files of each kind, its cycles at import, and what was not read or was left out, a file of which a part past a cap was left out among it."

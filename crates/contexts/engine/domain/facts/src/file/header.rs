@@ -90,7 +90,11 @@ pub struct Unparsed {
 pub enum Cap {
     /// The extractor read no statement that nests deeper than `bound`, so
     /// that no nesting outruns its stack, and left out the one that starts
-    /// at `line`. How depth is counted, and how much text a statement past
+    /// at `line`, reading what follows as after a statement that may bind
+    /// any name: no spelling of `TYPE_CHECKING` holds past it, and each of
+    /// the two lists of names is set there to names that the text does not
+    /// give, [`Extent::Partial`](crate::Extent::Partial). How depth is
+    /// counted, and how much text a statement past
     /// the bound takes out of the facts with it, are the extractor's own,
     /// which its version names: a file that Python runs may hit the bound,
     /// a chain of more operators than it among them, and so may a file

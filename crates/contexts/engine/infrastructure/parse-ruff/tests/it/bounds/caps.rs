@@ -5,11 +5,11 @@
 //! where the file has it. From the first place that is not well formed, the
 //! rest of the file is one statement, as `src/syntax/depth.rs` says.
 
-use facts::{Cap, ParseStatus};
+use facts::{Cap, Change, Extent, Guard, Names, ParseStatus};
 use ordy_parse_ruff::extract;
 
 use super::limits::{blocks, capped, found, modules};
-use crate::given::{import, imports, module, read};
+use crate::given::{at, function, guard, import, imports, module, read, stands};
 
 /// Returns a cap of the bound, 4,096, at each of `lines`.
 fn caps(lines: &[u32]) -> Vec<Cap> {
@@ -162,14 +162,14 @@ fn the_lines_of_a_statement_left_out_are_kept_as_the_file_ends_them() {
 
 /// A line whose indentation the lexer refuses stays in the statement left out that holds it.
 ///
-/// Scenario: two files hold `import before`; then, from line 2, an `if` whose body nests 1,025 parentheses on line 3, holds a deeper line, and then a line indented six spaces, an indentation that no line before it has, that assigns `z`; then `import after`. In the second, a backslash and a line end stand before the six spaces, which continue the line's indentation.
+/// Scenario: three files hold `import before`; then, from line 2, an `if` whose body nests 1,025 parentheses on line 3, holds a deeper line, and then a line indented six spaces, an indentation that no line before it has, that assigns `z`; then `import after`. In the second, a backslash and a line end stand before the six spaces, which continue the line's indentation; in the third, a form feed, which an indentation holds too.
 ///
 /// Expected behavior:
 /// - each file has one cap, at line 2;
 /// - of each, `before` and `after` are read, and no definition: the assignment to `z` is left out with the `if`.
 #[test]
 fn a_line_whose_indentation_is_refused_stays_in_the_statement_left_out() {
-    let files = ["", "\\\n"].map(|continued| {
+    let files = ["", "\\\n", "\x0c"].map(|continued| {
         format!(
             "import before\nif a:\n{}        b\n{continued}      z = 1\nimport after\n",
             deep("    x = ")
@@ -226,4 +226,140 @@ fn nesting_far_past_the_bound_is_answered_with_a_cap() {
             (&ParseStatus::Valid, 0, 0)
         );
     }
+}
+
+/// A statement left out ends every spelling of `TYPE_CHECKING` in the module's scope, as a statement that may bind any name would, and the import written again gives it back.
+///
+/// Scenario: the members are six files, each with a statement that nests 1,025 parentheses, `D`, and then `import d` under a test: a `try` that imports the name from `typing` and, in its `except ImportError`, assigns it `False` and holds `D` on the same line, before `if TYPE_CHECKING:`; the name imported from `typing`, then `TYPE_CHECKING = bool(D)`, before `if TYPE_CHECKING:`; `typing` imported, then `D`, before `if typing.TYPE_CHECKING:`; the same with `typing_extensions`; the name imported, then `D`, then a function that imports the name from `typing` in its own body before its test; and the name imported, then `D`, then the import written again, before `if TYPE_CHECKING:`.
+///
+/// Expected behavior:
+/// - in the first four, `d` stands in one guard, an `if`: its statement is read as one that runs;
+/// - in the fifth, `d` stands in the function and `TypeChecking`: the function's own import gives its own spelling;
+/// - in the sixth, `d` stands in `TypeChecking`.
+#[test]
+fn a_statement_left_out_ends_every_spelling_of_type_checking_in_the_module() {
+    let d = deep("x = ");
+    let deep_value = format!("({}0{})", "(".repeat(1_024), ")".repeat(1_024));
+    let members = [
+        (
+            format!(
+                "try:\n    from typing import TYPE_CHECKING\nexcept ImportError:\n    TYPE_CHECKING = False; {d}if TYPE_CHECKING:\n    import d\n"
+            ),
+            vec![guard(Guard::If)],
+        ),
+        (
+            format!(
+                "from typing import TYPE_CHECKING\nTYPE_CHECKING = bool{deep_value}\nif TYPE_CHECKING:\n    import d\n"
+            ),
+            vec![guard(Guard::If)],
+        ),
+        (
+            format!("import typing\n{d}if typing.TYPE_CHECKING:\n    import d\n"),
+            vec![guard(Guard::If)],
+        ),
+        (
+            format!(
+                "import typing_extensions\n{d}if typing_extensions.TYPE_CHECKING:\n    import d\n"
+            ),
+            vec![guard(Guard::If)],
+        ),
+        (
+            format!(
+                "from typing import TYPE_CHECKING\n{d}def f():\n    from typing import TYPE_CHECKING\n    if TYPE_CHECKING:\n        import d\n"
+            ),
+            vec![function("f"), guard(Guard::TypeChecking)],
+        ),
+        (
+            format!(
+                "from typing import TYPE_CHECKING\n{d}from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import d\n"
+            ),
+            vec![guard(Guard::TypeChecking)],
+        ),
+    ];
+
+    for (source, expected) in &members {
+        let stood: Vec<_> = stands(&extract(source.as_bytes()))
+            .into_iter()
+            .filter(|(name, _)| name == "d")
+            .collect();
+        assert_eq!(
+            stood,
+            [("d".to_owned(), expected.clone())],
+            "{:?}",
+            source.get(..40)
+        );
+    }
+}
+
+/// A statement left out sets both lists of names, where it stands, to names that the text does not give.
+///
+/// Scenario: two files set `__all__` to `["a"]` on line 1 and `__lazy_modules__` to `{"b"}` on line 2, and hold on line 3 a statement that nests 1,025 parentheses. In the first, `__all__ += ["c"]` follows on line 4. In the second, a line `)` follows, which closes nothing, then `x = ` and 5,000 `not` before `a`, so that the rest of the file is left out from line 4.
+///
+/// Expected behavior:
+/// - in the first, `__all__` is set to `a`, whole, at line 1, set to no literal, in part, at line 3, and extended with `c`, whole, at line 4; `__lazy_modules__` is set to `b` at line 2 and to no literal, in part, at line 3;
+/// - in the second, each list is set in part at line 3 and at line 4, after what lines 1 and 2 set.
+#[test]
+fn a_statement_left_out_sets_both_name_lists_in_part_where_it_stands() {
+    let opening = format!(
+        "__all__ = [\"a\"]\n__lazy_modules__ = {{\"b\"}}\n{}",
+        deep("x = ")
+    );
+    let middle = format!("{opening}__all__ += [\"c\"]\n");
+    let tail = format!("{opening})\nx = {}a\n", "not ".repeat(5_000));
+    let names = |line, change, names: &[&str], extent| Names {
+        place: at(line, 1),
+        guards: Vec::new(),
+        change,
+        names: names.iter().map(|name| (*name).to_owned()).collect(),
+        extent,
+    };
+    let unknown = |line| names(line, Change::Sets, &[], Extent::Partial);
+
+    let read_middle = extract(middle.as_bytes());
+    let read_tail = extract(tail.as_bytes());
+
+    assert_eq!(
+        read_middle.all,
+        [
+            names(1, Change::Sets, &["a"], Extent::Whole),
+            unknown(3),
+            names(4, Change::Extends, &["c"], Extent::Whole),
+        ]
+    );
+    assert_eq!(
+        read_middle.lazy_modules,
+        [names(2, Change::Sets, &["b"], Extent::Whole), unknown(3)]
+    );
+    assert_eq!(
+        read_tail.all,
+        [
+            names(1, Change::Sets, &["a"], Extent::Whole),
+            unknown(3),
+            unknown(4)
+        ]
+    );
+    assert_eq!(
+        read_tail.lazy_modules,
+        [
+            names(2, Change::Sets, &["b"], Extent::Whole),
+            unknown(3),
+            unknown(4)
+        ]
+    );
+}
+
+/// A string left open at the start of the statement after one left out is weighed with that statement alone.
+///
+/// Scenario: a file holds `import before`, a statement that nests 1,025 parentheses on line 2, a line `'abc` that opens a string and leaves it open, and `import after`.
+///
+/// Expected behavior:
+/// - the file has one cap, at line 2: the statement left out ends where the string's line starts, and that statement could not pass the bound;
+/// - `before` and `after` are read.
+#[test]
+fn a_string_left_open_after_a_statement_left_out_is_weighed_on_its_own() {
+    let source = format!("import before\n{}'abc\nimport after\n", deep("x = "));
+
+    let facts = extract(source.as_bytes());
+
+    assert_eq!(found(&facts), (caps(&[2]), modules(&["before", "after"])));
 }

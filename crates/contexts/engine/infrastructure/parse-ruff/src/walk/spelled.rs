@@ -28,6 +28,10 @@
 //! was, and holds from where it is written in that function, or in that
 //! class's own body.
 //!
+//! A statement at the top that the reading left out, past the bound on
+//! nesting, may bind any name: every spelling ends there, in the module's
+//! scope.
+//!
 //! Each scope is read in the order written, as one pass of the file. What
 //! is not seen: a star import that brings the name; `:=` and a `case` in
 //! code that does not run while the module loads; a binding in a function
@@ -163,6 +167,15 @@ impl Spelled {
     pub(super) fn ends(&mut self, name: &str) {
         if let Some(at) = index(name) {
             self.bind(at, Bound::Other);
+        }
+    }
+
+    /// Takes a statement at the top that the reading left out, which may
+    /// bind any name: every spelling ends in the module's scope, as if it
+    /// bound `TYPE_CHECKING`, `typing` and `typing_extensions` otherwise.
+    pub(super) fn left_out(&mut self) {
+        for name in NAMES {
+            self.ends(name);
         }
     }
 

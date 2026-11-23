@@ -116,7 +116,7 @@ pub fn extract(bytes: &[u8]) -> Facts {
         .collect();
     // A parser that stops with a panic is answered as a place that it
     // refuses, in the words that it stopped with.
-    let (parse, said) = on_a_stack_of_its_own(|| reading(&within, &lines))
+    let (parse, said) = on_a_stack_of_its_own(|| reading(&within, &lines, &starts))
         .unwrap_or_else(|said| (stopped(said), Read::default()));
     facts(content, parse, caps, said)
 }
@@ -172,10 +172,11 @@ pub(crate) fn on_a_stack_of_its_own<T: Send>(read: impl Fn() -> T + Sync) -> Res
     })
 }
 
-/// Returns the parse status of `text` and what its statements say.
-fn reading(text: &str, lines: &Lines<'_>) -> (ParseStatus, Read) {
+/// Returns the parse status of `text` and what its statements say, a
+/// statement at the top left out at each of `left_out`.
+fn reading(text: &str, lines: &Lines<'_>, left_out: &[usize]) -> (ParseStatus, Read) {
     let tree = parse(text);
-    let said = read(tree.statements(), lines);
+    let said = read(tree.statements(), lines, left_out);
     (tree.status(lines), said)
 }
 

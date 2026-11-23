@@ -142,3 +142,21 @@ fn a_cut_history_in_memory_gives_what_it_holds_and_refuses_any_other_name_as_a_s
     assert_is_cut(&cut, "main", "main~5");
     assert_names_one_revision(&cut, &["main", "v1"], "next");
 }
+
+/// A name moved to another revision gives that revision's id.
+///
+/// Scenario: in the same whole history, the name `main` is given the head, the revision `r2`, in place of the base; the ids of `main` and `next`, now two names of one revision, and of `v1`, which still names the base, are asked.
+///
+/// Expected behavior:
+/// - two names of one revision are asked, and each tree is a fixed revision;
+/// - `main` and `next` give one id, so `main` says its new revision's id and not the one that it said before;
+/// - `v1` gives another id.
+#[test]
+fn a_name_moved_to_another_revision_gives_that_revision_s_id() {
+    let head = held(&Prepared::head(), "r2").expect("a prepared tree stands in memory");
+    let moved = history()
+        .expect("the prepared trees stand in memory")
+        .with("main", head);
+
+    assert_names_one_revision(&moved, &["main", "next"], "v1");
+}

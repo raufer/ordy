@@ -20,17 +20,29 @@ const HOSTS: &str = "crates/hosts/";
 /// The texts that these tests read, each by its path from the repository's
 /// top: the root's manifest, the manifest of each member, and the Python
 /// package's two files that state the program's version.
-const HELD: [(&str, &str); 12] = [
+const HELD: [(&str, &str); 16] = [
     ("Cargo.toml", include_str!("../../../../../../Cargo.toml")),
     (
         "crates/contexts/engine/domain/facts/Cargo.toml",
         include_str!("../../../../../../crates/contexts/engine/domain/facts/Cargo.toml"),
     ),
     (
+        "crates/contexts/engine/domain/graph/Cargo.toml",
+        include_str!("../../../../../../crates/contexts/engine/domain/graph/Cargo.toml"),
+    ),
+    (
         "crates/contexts/engine/infrastructure/parse-ruff/Cargo.toml",
         include_str!(
             "../../../../../../crates/contexts/engine/infrastructure/parse-ruff/Cargo.toml"
         ),
+    ),
+    (
+        "crates/contexts/engine/ports/ports-suite/Cargo.toml",
+        include_str!("../../../../../../crates/contexts/engine/ports/ports-suite/Cargo.toml"),
+    ),
+    (
+        "crates/contexts/engine/ports/ports/Cargo.toml",
+        include_str!("../../../../../../crates/contexts/engine/ports/ports/Cargo.toml"),
     ),
     (
         "crates/faces/cli/Cargo.toml",
@@ -47,6 +59,10 @@ const HELD: [(&str, &str); 12] = [
     (
         "crates/hosts/pymodule/Cargo.toml",
         include_str!("../../../../../../crates/hosts/pymodule/Cargo.toml"),
+    ),
+    (
+        "crates/mechanisms/fold/Cargo.toml",
+        include_str!("../../../../../../crates/mechanisms/fold/Cargo.toml"),
     ),
     (
         "python/pyproject.toml",

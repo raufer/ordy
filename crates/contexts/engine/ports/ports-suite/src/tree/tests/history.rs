@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The history that lies: revisions in memory behind one lie at a time.
+
+use ports::{MemoryRevisions, MemoryTree, Revision, Revisions, TreeError};
+
+use crate::tree::prepared::Prepared;
+
+/// Names the one way in which a planted history lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Lie {
+    /// It lies in no way.
+    None,
+    /// It gives the tree under `main` for a name that it does not hold.
+    GivesATree,
+    /// It refuses a name that it does not hold as a cut history does,
+    /// though it is whole.
+    CutThoughWhole,
+    /// It refuses a name that it does not hold as a whole history does,
+    /// though it is cut.
+    WholeThoughCut,
+    /// It refuses, as a cut history does, a name that it holds.
+    RefusesWhatItHolds,
+    /// Its trees say the name that was asked as their id.
+    IdIsTheName,
+    /// Its trees under `main` and `v1` say that they are the working tree.
+    NamesSayWorking,
+    /// Its tree under `next` says that it is the working tree.
+    OtherSaysWorking,
+    /// Its trees say one id, whatever their revision.
+    OneIdForAll,
+}
+
+/// A history in memory that lies in one way.
+pub(super) struct Planted {
+    /// The honest history.
+    honest: MemoryRevisions,
+    /// The way in which this one lies.
+    lie: Lie,
+}
+
+/// Names whether a planted history is whole or cut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kept {
+    /// The history is whole.
+    Whole,
+    /// The history is cut, as a shallow clone's is.
+    Cut,
+}
+
+/// Returns a history, whole or cut as `kept` says, that holds the suite's
+/// base as the revision `r1` under the names `main` and `v1`, and its head
+/// as `r2` under `next`, and that lies as `lie` says.
+pub(super) fn planted(kept: Kept, lie: Lie) -> Planted {
+    let tree = |prepared: Prepared, id: &str| {
+        prepared
+            .in_memory(Revision::Fixed(id.to_owned()))
+            .expect("a prepared tree stands in memory")
+    };
+    let base = tree(Prepared::base(), "r1");
+    let honest = MemoryRevisions::new()
+        .with("main", base.clone())
+        .with("v1", base)
+        .with("next", tree(Prepared::head(), "r2"));
+    Planted {
+        honest: match kept {
+            Kept::Whole => honest,
+            Kept::Cut => honest.cut(),
+        },
+        lie,
+    }
+}
+
+impl Revisions for Planted {
+    type Tree = MemoryTree;
+
+    fn tree(&self, name: &str) -> Result<MemoryTree, TreeError> {
+        let revision = name.to_owned();
+        match (self.honest.tree(name), self.lie) {
+            (Ok(_), Lie::RefusesWhatItHolds) => Err(TreeError::Shallow { revision }),
+            (Ok(tree), Lie::IdIsTheName) => Ok(tree.at(Revision::Fixed(revision))),
+            (Ok(tree), Lie::NamesSayWorking) if name != "next" => Ok(tree.at(Revision::Working)),
+            (Ok(tree), Lie::OtherSaysWorking) if name == "next" => Ok(tree.at(Revision::Working)),
+            (Ok(tree), Lie::OneIdForAll) => Ok(tree.at(Revision::Fixed("one".to_owned()))),
+            (Err(TreeError::NoSuchRevision { .. }), Lie::GivesATree) => self.honest.tree("main"),
+            (Err(TreeError::NoSuchRevision { .. }), Lie::CutThoughWhole) => {
+                Err(TreeError::Shallow { revision })
+            }
+            (Err(TreeError::Shallow { .. }), Lie::WholeThoughCut) => {
+                Err(TreeError::NoSuchRevision { revision })
+            }
+            (answer, _) => answer,
+        }
+    }
+}

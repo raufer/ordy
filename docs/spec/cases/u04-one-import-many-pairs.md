@@ -127,7 +127,7 @@ breaches = [
 The answers are sketches:
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
-- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check that finds a breach. Its line is a result: `ok` is true, since the command ran, and the verdict is in the result. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
+- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)). Its line is a result: `ok` is true, since the command ran, and its findings are in the result, each with its state. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "output.md 9", "rules.md 9"]
@@ -146,7 +146,7 @@ to = "store"
 line = "ordy check"
 words = ["check"]
 exit = 4
-answer = "Sketch: a result whose verdict is broken and whose findings are grouped under two causes: `web/hub.py` importing `store.db`, the cause of 23 new breaches, and `web/page1.py` importing `store.cache`, the cause of 1; each finding's chain in the record."
+answer = "Sketch: a result whose new breaches are grouped under two causes: `web/hub.py` importing `store.db`, the cause of 23 new breaches, and `web/page1.py` importing `store.cache`, the cause of 1; each finding's chain in the record."
 
 [[commands]]
 line = "ordy why web/page3.py --to store/rows.py"

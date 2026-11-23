@@ -35,9 +35,10 @@ pub struct Changes {
 /// head.
 ///
 /// A move that carried its bytes whole says that the bytes are the same,
-/// and nothing of the file being the same: an empty file removed here and
-/// another added there is one. So what a caller keeps across a move is
-/// what depends on the bytes alone, and never what depends on the path.
+/// and nothing of the file being the same: a file removed here and another
+/// of the same bytes added there is one, whatever each was. So what a
+/// caller keeps across a move is what depends on the bytes alone, and
+/// never what depends on the path. An empty file never moves.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Moved {
     /// The path that the file left, which the head does not hold.
@@ -51,8 +52,8 @@ pub struct Moved {
 /// Names how a move is known, which is how far it can be trusted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Carried {
-    /// The same bytes stand at the new path. Another file of the same
-    /// bytes, as two empty files are, reads the same.
+    /// The same bytes stand at the new path, and they are not empty.
+    /// Another file of the same bytes reads the same.
     Whole,
     /// Other bytes stand at the new path, which the adapter takes for the
     /// old file's by their likeness: a guess.
@@ -71,11 +72,14 @@ impl Changes {
     /// changed where what stands there, its link's target or its file's
     /// token differs. Then a removed file and an added file of one token are a
     /// move that carried its bytes whole, paired in the order of their
-    /// paths where several share the token.
+    /// paths where several share the token. An empty file never moves,
+    /// since nothing tells one empty file from another: it is removed, and
+    /// the other added. So the one file of each pair is read.
     ///
     /// # Errors
     ///
-    /// As [`Tree::entries`] and [`Tree::tokens`], of either tree.
+    /// As [`Tree::entries`], [`Tree::tokens`] and [`Tree::bytes`], of
+    /// either tree.
     pub fn between<T: Tree>(base: &T, head: &T) -> Result<Self, TreeError> {
         let before = stood(base)?;
         let after = stood(head)?;
@@ -97,17 +101,19 @@ impl Changes {
                 (false, Stood::Link(_) | Stood::Nested) => changes.added.push(path.clone()),
             }
         }
-        Ok(changes.paired(left, arrived))
+        changes.paired(head, left, arrived)
     }
 
     /// Returns these changes with each removed file of `left` and each
-    /// added file of `arrived`, a move where two share a token, in the
-    /// order of their paths, and a removal or an addition otherwise.
-    fn paired(
+    /// added file of `arrived`, files of `head`: a move where two share a
+    /// token and hold a byte, in the order of their paths, and a removal
+    /// or an addition otherwise.
+    fn paired<T: Tree>(
         mut self,
+        head: &T,
         mut left: Vec<(Token, TreePath)>,
         mut arrived: Vec<(Token, TreePath)>,
-    ) -> Self {
+    ) -> Result<Self, TreeError> {
         left.sort();
         arrived.sort();
         let mut arrived = arrived.into_iter().peekable();
@@ -115,17 +121,20 @@ impl Changes {
             while let Some((_, to)) = arrived.next_if(|(other, _)| *other < token) {
                 self.added.push(to);
             }
-            match arrived.next_if(|(other, _)| *other == token) {
-                Some((_, to)) => self.moved.push(Moved {
-                    from,
-                    to,
-                    carried: Carried::Whole,
-                }),
-                None => self.removed.push(from),
+            let Some((_, to)) = arrived.next_if(|(other, _)| *other == token) else {
+                self.removed.push(from);
+                continue;
+            };
+            if head.bytes(&to)?.is_empty() {
+                self.removed.push(from);
+                self.added.push(to);
+            } else {
+                let carried = Carried::Whole;
+                self.moved.push(Moved { from, to, carried });
             }
         }
         self.added.extend(arrived.map(|(_, to)| to));
-        self.sorted()
+        Ok(self.sorted())
     }
 
     /// Returns the same changes with no move: each move as the removal of

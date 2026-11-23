@@ -7,7 +7,7 @@ use ports::Revision;
 use super::history::{Kept, Lie, planted};
 use crate::tree::prepared::reached;
 use crate::tree::{
-    Prepared, assert_follows_bytes, assert_holds, assert_is_cut, assert_knows_no,
+    Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
     assert_names_one_revision, assert_refuses, assert_tells, assert_tokens_as_asked,
 };
 
@@ -17,8 +17,8 @@ use crate::tree::{
 ///
 /// Expected behavior:
 /// - each holds its prepared entries, in the order of their paths, with their bytes and with tokens that are equal exactly where bytes are;
-/// - the base gives its tokens as asked: one for each path asked, in the order asked, and the refusal for the first path that is no file;
-/// - each refuses what is no file of it: `no/such/file.py`, each folder, what a disk reaches through `links/folder`, `inside.py` beneath each entry, each other spelling, and each link and nested tree;
+/// - the base gives its tokens as asked: one for each path asked, in the order asked, the refusal for the first path that is no file, and for a link asked before a path that is not there;
+/// - each refuses what is no file of it, asked alone and after a file: `no/such/file.py`, each folder, what a disk reaches through `links/folder`, `inside.py` beneath each entry, each other spelling and each other reading of a name, and each link and nested tree;
 /// - what changed is the suite's plain answer, which with no move is the plain comparison's, and nothing changed from the head to itself;
 /// - of the paths that both trees hold as files, some kept their bytes and some did not, and each carries the same token in both exactly where it kept its bytes.
 #[test]
@@ -47,7 +47,8 @@ fn a_tree_that_does_not_lie_passes_every_check_of_a_tree() {
 ///
 /// Expected behavior:
 /// - the whole history refuses `nope` as no such revision;
-/// - in each, two names of one revision are asked, each tree is a fixed revision, `main` and `v1` give one id, and `next` gives another;
+/// - in each, two names of one revision are asked, each tree is a fixed revision, `main` and `v1` give one id and list the same entries, and `next` gives another id;
+/// - the whole history gives the suite's base under `main` and its head under `next`, each tree holding what was prepared;
 /// - the cut history gives `main`, and refuses `main~5` as a cut history refuses.
 #[test]
 fn a_history_that_does_not_lie_passes_every_check_of_a_history() {
@@ -57,6 +58,8 @@ fn a_history_that_does_not_lie_passes_every_check_of_a_history() {
     assert_knows_no(&whole, "nope");
     assert_names_one_revision(&whole, &["main", "v1"], "next");
     assert_names_one_revision(&cut, &["main", "v1"], "next");
+    assert_gives(&whole, "main", &Prepared::base());
+    assert_gives(&whole, "next", &Prepared::head());
     assert_is_cut(&cut, "main", "main~5");
 }
 

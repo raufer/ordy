@@ -26,9 +26,9 @@ use super::revision::Revision;
 pub trait Tree {
     /// Returns which revision the tree is.
     ///
-    /// A tree that [`Revisions`] gave is a fixed revision, under the id
-    /// that the history gives it, which is never the name that was asked:
-    /// two names of one revision give one id.
+    /// A tree that [`Revisions`] gave is a fixed revision, under the
+    /// history's own id for it, whichever name was asked: two names of one
+    /// revision give one id.
     fn revision(&self) -> Revision;
 
     /// Returns every entry of the tree, in the order of their paths, byte

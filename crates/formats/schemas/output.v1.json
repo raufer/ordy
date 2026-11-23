@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "output.v1",
   "title": "Output",
-  "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
+  "description": "What every command of `ordy` prints: one JSON value, written as one line. Version 1.",
   "oneOf": [
     {
       "$ref": "#/$defs/Result"
@@ -24,7 +24,7 @@
         },
         "command": {
           "type": "string",
-          "pattern": "^importa( [\\s\\S]+)?$"
+          "pattern": "^ordy( [\\s\\S]+)?$"
         },
         "args": {
           "type": "object"
@@ -58,7 +58,7 @@
         },
         "command": {
           "type": "string",
-          "pattern": "^importa( [\\s\\S]+)?$"
+          "pattern": "^ordy( [\\s\\S]+)?$"
         },
         "args": {
           "type": "object"
@@ -125,7 +125,7 @@
       "properties": {
         "command": {
           "type": "string",
-          "pattern": "^importa( [\\s\\S]+)?$"
+          "pattern": "^ordy( [\\s\\S]+)?$"
         },
         "description": {
           "type": "string",

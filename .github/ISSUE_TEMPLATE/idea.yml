@@ -3,7 +3,7 @@
 # required and the proposal is not, so that a problem with no answer yet can
 # still be reported.
 name: An idea
-description: A problem that importa could solve, and how.
+description: A problem that ordy could solve, and how.
 body:
   - type: textarea
     id: problem

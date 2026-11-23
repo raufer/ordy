@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-formats"
+name = "ordy-formats"
 description = "The published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description and a run's record, with their schemas."
 version = "0.0.1"
 edition.workspace = true

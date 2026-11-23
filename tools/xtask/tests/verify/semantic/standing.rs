@@ -61,7 +61,7 @@ fn a_document_that_is_not_there_or_is_a_link_is_a_finding_whatever_the_change_to
         } else {
             aside(&rules, &[])
         }
-        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode));
+        .later(|fake| fake.with_var("ORDY_SEMANTIC", mode));
 
         let run = ran("semantic", &far);
 
@@ -239,7 +239,7 @@ fn a_rule_that_covers_no_tracked_file_is_a_finding_at_its_where() {
 fn a_rule_that_nothing_measures_is_a_finding_in_a_change_s_run() {
     for mode in ["report", "enforce"] {
         let far = aside(RULE, &[(".perch/rules/cases.toml", "")])
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode));
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", mode));
 
         let run = ran("semantic", &far);
 

@@ -11,7 +11,7 @@ A crate of the engine's `ports` that only tests depend on: for each trait of `po
 ## Commands
 
 ```sh
-cargo nextest run -p importa-ports-suite  # the suite's own proof: each lie, and the control
+cargo nextest run -p ordy-ports-suite  # the suite's own proof: each lie, and the control
 ```
 
 ## Pointers

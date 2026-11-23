@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The benchmark of the parser on one of GitHub's hosted runners: the program
-# `benches/parse/` of `importa-parse-ruff`, which
+# `benches/parse/` of `ordy-parse-ruff`, which
 # `crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md` describes, run
 # on its public sample and on the standard library of CPython 3.15.2, and the
 # program itself timed for one named file. It measures and judges nothing:
@@ -72,7 +72,7 @@ jobs:
       - name: Build the benchmark
         run: |
           set -euo pipefail
-          cargo bench --locked --package importa-parse-ruff --bench parse --no-run
+          cargo bench --locked --package ordy-parse-ruff --bench parse --no-run
 
       # Each tree, then forty runs of the program for each file named: no
       # file, the sample, the standard library's file of the median size, and
@@ -82,11 +82,11 @@ jobs:
           set -euo pipefail
           mkdir -p bench-reports
           { uname -srm; nproc; grep -m 1 'model name' /proc/cpuinfo; } > bench-reports/machine.txt
-          cargo bench --locked --quiet --package importa-parse-ruff --bench parse -- \
+          cargo bench --locked --quiet --package ordy-parse-ruff --bench parse -- \
             benches/sample --faults > bench-reports/sample.tsv
-          cargo bench --locked --quiet --package importa-parse-ruff --bench parse -- \
+          cargo bench --locked --quiet --package ordy-parse-ruff --bench parse -- \
             "$RUNNER_TEMP/stdlib" --faults > bench-reports/stdlib-3.15.2.tsv
-          program=$(cargo bench --locked --package importa-parse-ruff --bench parse --no-run --message-format=json \
+          program=$(cargo bench --locked --package ordy-parse-ruff --bench parse --no-run --message-format=json \
             | jq -r 'select(.reason == "compiler-artifact" and .target.kind == ["bench"]) | .executable')
           test -x "$program"
           count=$(find "$RUNNER_TEMP/stdlib" -type f -name '*.py' | wc -l)

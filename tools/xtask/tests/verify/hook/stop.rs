@@ -45,10 +45,7 @@ fn a_stop_with_findings_sends_the_turn_on_once_with_every_finding() {
     assert_eq!(run.exit, Exit::Clean);
     assert_eq!(run.out, [part(STOP, "findings")]);
     assert_eq!(run.err, Vec::<String>::new());
-    assert_eq!(
-        fake.lines("lock "),
-        ["lock /h/.cache/importa/stop.lock 45s"]
-    );
+    assert_eq!(fake.lines("lock "), ["lock /h/.cache/ordy/stop.lock 45s"]);
     assert!(fake.ran("cargo clippy"));
     assert!(!fake.ran("nextest run"));
 }
@@ -151,19 +148,13 @@ fn a_stop_without_the_lock_judges_nothing_and_says_so() {
     let (run, fake) = stop(unformatted().with_lock_held(), "first");
     assert_eq!(run.exit, Exit::Clean);
     assert_eq!(run.out, [part(STOP, "lock-held")]);
-    assert_eq!(
-        fake.lines("lock "),
-        ["lock /h/.cache/importa/stop.lock 45s"]
-    );
+    assert_eq!(fake.lines("lock "), ["lock /h/.cache/ordy/stop.lock 45s"]);
     assert!(!fake.ran("cargo fmt"));
 
     let (run, fake) = stop(unformatted().with_lock_failing(), "first");
     assert_eq!(run.exit, Exit::Clean);
     assert_eq!(run.out, [part(STOP, "lock-failed")]);
-    assert_eq!(
-        fake.lines("lock "),
-        ["lock /h/.cache/importa/stop.lock 45s"]
-    );
+    assert_eq!(fake.lines("lock "), ["lock /h/.cache/ordy/stop.lock 45s"]);
     assert!(!fake.ran("cargo fmt"));
 }
 
@@ -175,7 +166,7 @@ fn a_stop_without_the_lock_judges_nothing_and_says_so() {
 /// neither.
 ///
 /// Expected behavior:
-/// - the lock is `importa/stop.lock` under the cache folder that is set;
+/// - the lock is `ordy/stop.lock` under the cache folder that is set;
 /// - under `.cache` of the home when the cache folder is empty;
 /// - under `xtask/hook` of the build folder when neither is set.
 #[test]
@@ -193,7 +184,7 @@ fn the_lock_is_one_file_for_the_machine() {
                 .with_var("HOME", "/h")
                 .with_var("XDG_CACHE_HOME", "/x")
         ),
-        ["lock /x/importa/stop.lock 45s"]
+        ["lock /x/ordy/stop.lock 45s"]
     );
     assert_eq!(
         asked(
@@ -201,7 +192,7 @@ fn the_lock_is_one_file_for_the_machine() {
                 .with_var("HOME", "/h")
                 .with_var("XDG_CACHE_HOME", "")
         ),
-        ["lock /h/.cache/importa/stop.lock 45s"]
+        ["lock /h/.cache/ordy/stop.lock 45s"]
     );
     assert_eq!(
         asked(Fake::clean()),

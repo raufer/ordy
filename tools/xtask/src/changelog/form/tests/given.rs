@@ -12,7 +12,7 @@ pub(super) const PATH: &str = "changes/describe-command.toml";
 pub(super) const LINE: &str = concat!("# SPDX-", "License-Identifier: MIT OR Apache-2.0");
 
 /// The four keys of a file that has its form, one a line from line 2.
-pub(super) const KEYS: &str = "kind = \"added\"\nbreaks = false\nsurfaces = [\"importa describe\"]\ntext = \"`importa describe` prints the command tree.\"\n";
+pub(super) const KEYS: &str = "kind = \"added\"\nbreaks = false\nsurfaces = [\"ordy describe\"]\ntext = \"`ordy describe` prints the command tree.\"\n";
 
 /// Holds that `from` stands in the four keys, and returns a file that has
 /// its form but for one thing: `from` written `to`.

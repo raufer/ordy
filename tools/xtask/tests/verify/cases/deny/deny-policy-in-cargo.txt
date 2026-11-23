@@ -6,12 +6,12 @@
 # licence that `unicode-ident` carries and that the tree's policy does not allow.
 # Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"unicode-ident","kind":null,"rename":null,"target":null}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":"dev","rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"unicode-ident","kind":null,"rename":null,"target":null}],"targets":[{"name":"ordy_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":"dev","rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [deny] deny.toml:1: The repository's root holds no `deny.toml`, the one file that the stage `deny` gives cargo-deny as the policy, so cargo-deny judged every crate by its own defaults, and the workspace's policy held nothing. — fix: Restore `deny.toml` at the repository's root. The stage gives cargo-deny that path alone, so a policy under another name, such as `.deny.toml` or `.cargo/deny.toml`, is never read.
 === cargo deny --offline --format json --config deny.toml check licenses bans sources: exit 4
 {"fields":{"level":"WARN","message":"config path '/r/deny.toml' doesn't exist, falling back to default config","timestamp":"2026-11-20T20:23:57.293749Z"},"type":"log"}
-{"fields":{"code":"rejected","graphs":[{"Krate":{"name":"importa-fold","version":"0.1.0"}}],"labels":[{"column":12,"line":4,"message":"","span":"MIT OR Apache-2.0"},{"column":12,"line":4,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":19,"line":4,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
+{"fields":{"code":"rejected","graphs":[{"Krate":{"name":"ordy-fold","version":"0.1.0"}}],"labels":[{"column":12,"line":4,"message":"","span":"MIT OR Apache-2.0"},{"column":12,"line":4,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":19,"line":4,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"itoa","version":"1.0.19"},"parents":[{"Krate":{"name":"serde_json","version":"1.0.154"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]}]}],"labels":[{"column":12,"line":34,"message":"","span":"MIT OR Apache-2.0"},{"column":12,"line":34,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":19,"line":34,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"memchr","version":"2.8.3"},"parents":[{"Krate":{"name":"quick-xml","version":"0.42.0"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]},{"Krate":{"name":"serde_json","version":"1.0.154"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"},"repeat":true}]}]}],"labels":[{"column":12,"line":48,"message":"","span":"Unlicense OR MIT"},{"column":12,"line":48,"message":"rejected: license is not explicitly allowed","span":"Unlicense"},{"column":25,"line":48,"message":"rejected: license is not explicitly allowed","span":"MIT"}],"message":"failed to satisfy license requirements","notes":["Unlicense - The Unlicense:","  - OSI approved","  - FSF Free/Libre","MIT - MIT License:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"quick-xml","version":"0.42.0"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]}],"labels":[{"column":12,"line":44,"message":"","span":"MIT"},{"column":12,"line":44,"message":"rejected: license is not explicitly allowed","span":"MIT"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
@@ -21,7 +21,7 @@
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"toml","version":"1.2.1+spec-1.1.0"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]}],"labels":[{"column":12,"line":49,"message":"","span":"MIT OR Apache-2.0"},{"column":12,"line":49,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":19,"line":49,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"toml_datetime","version":"1.1.3+spec-1.1.0"},"parents":[{"Krate":{"name":"toml","version":"1.2.1+spec-1.1.0"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]}]}],"labels":[{"column":12,"line":45,"message":"","span":"MIT OR Apache-2.0"},{"column":12,"line":45,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":19,"line":45,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"toml_parser","version":"1.1.5+spec-1.1.0"},"parents":[{"Krate":{"name":"toml","version":"1.2.1+spec-1.1.0"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]}]}],"labels":[{"column":12,"line":45,"message":"","span":"MIT OR Apache-2.0"},{"column":12,"line":45,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":19,"line":45,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
-{"fields":{"code":"rejected","graphs":[{"Krate":{"name":"unicode-ident","version":"1.0.27"},"parents":[{"Krate":{"name":"importa-fold","version":"0.1.0"}}]}],"labels":[{"column":12,"line":36,"message":"","span":"(MIT OR Apache-2.0) AND Unicode-3.0"},{"column":13,"line":36,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":20,"line":36,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"},{"column":36,"line":36,"message":"rejected: license is not explicitly allowed","span":"Unicode-3.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre","Unicode-3.0 - Unicode License v3:","  - OSI approved"],"severity":"error"},"type":"diagnostic"}
+{"fields":{"code":"rejected","graphs":[{"Krate":{"name":"unicode-ident","version":"1.0.27"},"parents":[{"Krate":{"name":"ordy-fold","version":"0.1.0"}}]}],"labels":[{"column":12,"line":36,"message":"","span":"(MIT OR Apache-2.0) AND Unicode-3.0"},{"column":13,"line":36,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":20,"line":36,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"},{"column":36,"line":36,"message":"rejected: license is not explicitly allowed","span":"Unicode-3.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre","Unicode-3.0 - Unicode License v3:","  - OSI approved"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"winnow","version":"1.0.5"},"parents":[{"Krate":{"name":"toml","version":"1.2.1+spec-1.1.0"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]},{"Krate":{"name":"toml_parser","version":"1.1.5+spec-1.1.0"},"parents":[{"Krate":{"name":"toml","version":"1.2.1+spec-1.1.0"},"repeat":true}]}]}],"labels":[{"column":12,"line":42,"message":"","span":"MIT"},{"column":12,"line":42,"message":"rejected: license is not explicitly allowed","span":"MIT"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"xtask","version":"0.1.0"}}],"labels":[{"column":12,"line":4,"message":"","span":"MIT OR Apache-2.0"},{"column":12,"line":4,"message":"rejected: license is not explicitly allowed","span":"MIT"},{"column":19,"line":4,"message":"rejected: license is not explicitly allowed","span":"Apache-2.0"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre","Apache-2.0 - Apache License 2.0:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"rejected","graphs":[{"Krate":{"name":"zmij","version":"1.0.23"},"parents":[{"Krate":{"name":"serde_json","version":"1.0.154"},"parents":[{"Krate":{"name":"xtask","version":"0.1.0"}}]}]}],"labels":[{"column":12,"line":34,"message":"","span":"MIT"},{"column":12,"line":34,"message":"rejected: license is not explicitly allowed","span":"MIT"}],"message":"failed to satisfy license requirements","notes":["MIT - MIT License:","  - OSI approved","  - FSF Free/Libre"],"severity":"error"},"type":"diagnostic"}
@@ -48,7 +48,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -159,16 +159,16 @@ include-dev = false
 deny = [
     # The Python parser, which `parse-ruff` wraps. Its syntax tree is a crate
     # of its own, which the parser itself depends on.
-    { crate = "ruff_python_parser", wrappers = ["importa-parse-ruff"], reason = "MAP-006: the Python parser" },
-    { crate = "ruff_python_ast", wrappers = ["importa-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
+    { crate = "ruff_python_parser", wrappers = ["ordy-parse-ruff"], reason = "MAP-006: the Python parser" },
+    { crate = "ruff_python_ast", wrappers = ["ordy-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
     # The git library, which `tree-git` wraps: whichever of the two it is.
-    { crate = "gix", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
-    { crate = "git2", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "gix", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "git2", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
     # The memory-mapping crate, which `cache-disk` wraps.
-    { crate = "memmap2", wrappers = ["importa-cache-disk"], reason = "MAP-006: a file mapped into memory" },
+    { crate = "memmap2", wrappers = ["ordy-cache-disk"], reason = "MAP-006: a file mapped into memory" },
     # PyO3 enters through two: the face that wraps handles, and the host that
     # is the extension.
-    { crate = "pyo3", wrappers = ["importa-python", "importa-pymodule"], reason = "MAP-006: Python's objects" },
+    { crate = "pyo3", wrappers = ["ordy-python", "ordy-pymodule"], reason = "MAP-006: Python's objects" },
 ]
 
 [sources]
@@ -180,7 +180,7 @@ allow-git = []
 === crates/mechanisms/fold/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-fold"
+name = "ordy-fold"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -210,14 +210,14 @@ A stand-in.
 ## Map
 
 <!-- begin generated map -->
-- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of importa.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of ordy.
 <!-- end generated map -->
 
 ## Language
 
 Owns: no word.
 === crates/mechanisms/AGENTS.md
-Closed formal machinery that knows no word of importa.
+Closed formal machinery that knows no word of ordy.
 
 ## Map
 

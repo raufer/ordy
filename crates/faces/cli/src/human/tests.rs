@@ -8,7 +8,7 @@ use crate::render;
 
 /// The rendering shows each field of the line under its own name, in the line's order, and nothing else.
 ///
-/// Scenario: the refusal of `importa describe nope`, with its arguments and one next action, is rendered.
+/// Scenario: the refusal of `ordy describe nope`, with its arguments and one next action, is rendered.
 ///
 /// Expected behavior:
 /// - each field of the line stands on a line of its own, `name: value`, in the line's order;
@@ -19,19 +19,19 @@ fn the_rendering_shows_each_field_of_the_line_in_order_and_nothing_else() {
     let mut args = Map::new();
     args.insert("name".to_owned(), json!("nope"));
     let output = Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Refusal {
             args: Some(args),
             refusal: Refusal::unknown_name("nope"),
         },
-        vec![NextAction::new("importa describe", "List every leaf.")],
+        vec![NextAction::new("ordy describe", "List every leaf.")],
     );
 
     assert_eq!(
         render(&output),
         "format_version: 1
 ok: false
-command: importa describe
+command: ordy describe
 args:
   name: nope
 error:
@@ -43,7 +43,7 @@ error:
 fix: Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.
 next_actions:
   -
-    command: importa describe
+    command: ordy describe
     description: List every leaf.
 "
     );
@@ -59,7 +59,7 @@ next_actions:
 #[test]
 fn an_empty_object_and_an_empty_list_are_rendered_none() {
     let output = Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Result {
             args: Map::new(),
             result: json!({ "counts": [1, 2], "missing": null, "whole": true }),
@@ -71,7 +71,7 @@ fn an_empty_object_and_an_empty_list_are_rendered_none() {
         render(&output),
         "format_version: 1
 ok: true
-command: importa describe
+command: ordy describe
 args: none
 result:
   counts:
@@ -104,7 +104,7 @@ fn the_rendering_writes_as_an_escape_every_character_that_the_line_escapes() {
     for code in 0..=0x2100_u32 {
         let character = char::from_u32(code).unwrap();
         let output = Output::new(
-            "importa describe",
+            "ordy describe",
             Outcome::Refusal {
                 args: None,
                 refusal: Refusal::unknown_name(&format!("a{character}b")),
@@ -144,7 +144,7 @@ fn a_key_is_rendered_as_a_text_is() {
     let mut args = Map::new();
     args.insert("k\u{1b}\u{202e}".to_owned(), json!(1));
     let output = Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Result {
             args,
             result: json!(null),

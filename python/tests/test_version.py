@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The tests of `importa.version`."""
+"""The tests of `ordy.version`."""
 
 import re
 from importlib import metadata
 
 import pytest
 
-import importa
-from importa.native import built
-from importa.version import VERSION, numbers
+import ordy
+from ordy.native import built
+from ordy.version import VERSION, numbers
 
 
 def test_the_package_states_the_workspace_s_version(workspace_version: str) -> None:
@@ -25,7 +25,7 @@ def test_the_package_states_the_workspace_s_version(workspace_version: str) -> N
     - the extension module was built from that same version.
     """
     assert workspace_version == VERSION
-    assert importa.__version__ == workspace_version
+    assert ordy.__version__ == workspace_version
     assert built() == workspace_version
 
 
@@ -99,12 +99,12 @@ def test_a_version_that_is_not_three_whole_numbers_is_refused(version: str) -> N
 def test_the_distribution_states_the_package_s_version_and_requires_the_program_at_it() -> None:
     """The installed distribution states the package's version, and requires the program at it.
 
-    Scenario: the metadata of the distribution `importa-api` is read, as the
+    Scenario: the metadata of the distribution `ordy-api` is read, as the
     wheel that holds the package installed it.
 
     Expected behavior:
     - the distribution's version is the package's;
-    - it requires one distribution, the program's, `importa-cli`, at exactly that version.
+    - it requires one distribution, the program's, `ordy`, at exactly that version.
     """
-    assert metadata.version("importa-api") == VERSION
-    assert metadata.requires("importa-api") == [f"importa-cli=={VERSION}"]
+    assert metadata.version("ordy-api") == VERSION
+    assert metadata.requires("ordy-api") == [f"ordy=={VERSION}"]

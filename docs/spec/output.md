@@ -1,10 +1,10 @@
 # The output
 
-What every command of `importa` prints, and what a program that reads it may rely on. This page states version 1 of the format. Section 10 names what holds each statement.
+What every command of `ordy` prints, and what a program that reads it may rely on. This page states version 1 of the format. Section 10 names what holds each statement.
 
 ## 1. The one line
 
-1. Every call of `importa` prints exactly one JSON object, its **output**, on one **line** of standard output, ended by one line feed. The program does not ask what its output is attached to: it prints the same line to a terminal as to a pipe. Section 7 gives the one other **form**, which a person asks for.
+1. Every call of `ordy` prints exactly one JSON object, its **output**, on one **line** of standard output, ended by one line feed. The program does not ask what its output is attached to: it prints the same line to a terminal as to a pipe. Section 7 gives the one other **form**, which a person asks for.
 2. A call that is not answered with what was asked is answered with a line too: a **refusal**. A **setting** is a variable of the environment that the program reads, with the values that it takes. An unknown command, an unknown option and a setting with a value that is not understood are each a refusal, never text of another form.
 3. The line is written in UTF-8, with no space between tokens, and its fields in the order of section 2. A reader reads each field by its name; the order and the spacing are not promised.
 4. When the line is printed, nothing else is written to standard output. In this version nothing is written to standard error either. A later release may write a note there, such as a warning that a command, an option or a field is to be removed, and a program never reads standard error for a value.
@@ -12,13 +12,13 @@ What every command of `importa` prints, and what a program that reads it may rel
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"importa describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"importa describe describe","description":"Describe `describe`: its template, its parameters and its refusals."}]}
+{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."}]}
 ```
 
 A refusal:
 
 ```json
-{"format_version":1,"ok":false,"command":"importa describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"importa describe describe","description":"Describe `describe`, the leaf nearest to what was asked."},{"command":"importa describe","description":"List every leaf of the tree, and the options that every command takes."}]}
+{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe describe","description":"Describe `describe`, the leaf nearest to what was asked."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
 ```
 
 ## 2. The fields
@@ -27,7 +27,7 @@ A refusal:
 |---|---|---|---|
 | `format_version` | whole number | always | The version of this format: `1`. Section 3. |
 | `ok` | boolean | always | `true` when the command ran, and `false` when the line is a refusal. It says nothing else: what the command found is in `result`. |
-| `command` | text | always | The program's name and the path of the leaf that answered, such as `importa describe`. When no leaf answered, the program's name and the words that were read as a path; for the program's version (5.5), the program's name alone. |
+| `command` | text | always | The program's name and the path of the leaf that answered, such as `ordy describe`. When no leaf answered, the program's name and the words that were read as a path; for the program's version (5.5), the program's name alone. |
 | `args` | object | when `ok` is `true`; in a refusal, when a leaf read its arguments | The arguments the leaf ran with, by name, and `{}` when it was given none, as it is for the program's version (5.5). A refusal for `unknown_command` or `unknown_option` has no `args`, since no leaf read any. |
 | `result` | any JSON value | when `ok` is `true` | What the leaf returns, of the form that its description declares (section 6); for the program's version, the object of 5.5. |
 | `error` | object | when `ok` is `false` | The refusal: `code`, `reason`, `message` and `details`, below. |
@@ -47,7 +47,7 @@ Each of `next_actions` is a **next action**, an object with two fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `command` | text | A command that runs as it is written. It begins with `importa `, holds no placeholder, and is made from the tree, never from the caller's own words. |
+| `command` | text | A command that runs as it is written. It begins with `ordy `, holds no placeholder, and is made from the tree, never from the caller's own words. |
 | `description` | text | What the command does, in a sentence (6.7). |
 
 A text is never empty. A line whose `ok` is `true` carries `result` and neither `error` nor `fix`; a line whose `ok` is `false` carries `error` and `fix` and no `result`.
@@ -99,7 +99,7 @@ The reasons:
 | `unknown_command` | `usage` | the first words of the **command line**, the words after the program's name, spell no path of the tree | `command` |
 | `unknown_option` | `usage` | a word of the command line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
-| `invalid_setting` | `usage` | the variable `IMPORTA_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
+| `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
 
 How a command line's words are read, which decides the reason:
 
@@ -107,7 +107,7 @@ How a command line's words are read, which decides the reason:
 2. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own. With no positional word the leaf is `describe`.
 3. A command line is refused for the first of these that holds: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
 4. `details.command` of `unknown_command` holds the first positional words, as many as the longest path of the tree has: one, in this tree.
-5. A command line that gives `--version`, and that none of the first three of 5.3 refuses, runs no leaf and returns the program's version: the line's `command` is `importa`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
+5. A command line that gives `--version`, and that none of the first three of 5.3 refuses, runs no leaf and returns the program's version: the line's `command` is `ordy`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
 
 The next actions of each refusal:
 
@@ -121,7 +121,7 @@ The nearest leaf is the one whose path is the fewest single-character insertions
 
 ## 6. What `describe` returns
 
-`importa describe` returns the tree. `importa describe <name>` returns the leaf whose path is `<name>`; the words of a path may be given apart. The result is a **description**: one object whose one key names what it describes.
+`ordy describe` returns the tree. `ordy describe <name>` returns the leaf whose path is `<name>`; the words of a path may be given apart. The result is a **description**: one object whose one key names what it describes.
 
 The **tree**, under `tree`:
 
@@ -144,8 +144,8 @@ A **leaf**, under `leaf`:
 | `errors` | list | The refusals that a command line to this leaf can meet, each with its `reason`, its `code`, its `exit_class` and its `fix`. |
 
 1. The tree of this version holds one leaf, `describe`, whose effect is `read`.
-2. `<path> --help` returns what `importa describe <path>` returns, and `importa --help` what `importa describe` returns: the line says `"command":"importa describe"` in each case, and the leaf that the command line named does not run.
-3. The bare program, `importa`, returns what `importa describe` returns.
+2. `<path> --help` returns what `ordy describe <path>` returns, and `ordy --help` what `ordy describe` returns: the line says `"command":"ordy describe"` in each case, and the leaf that the command line named does not run.
+3. The bare program, `ordy`, returns what `ordy describe` returns.
 4. The result of `describe` is valid against `crates/formats/schemas/description.v1.json`, which is also the `result` that its own description declares. The whole line is valid against `crates/formats/schemas/output.v1.json`.
 5. After the tree, the next actions describe each leaf. After a leaf, the next action lists the tree.
 6. Every reason that a leaf lists in `errors` is one that a command line to that leaf provokes, and a leaf lists every reason that such a command line can meet.
@@ -153,7 +153,7 @@ A **leaf**, under `leaf`:
 
 ## 7. The rendering for a person
 
-1. A person asks for a **rendering** in place of the line with the option `--human`, or with the variable `IMPORTA_OUTPUT` set to `human`. `IMPORTA_OUTPUT=json`, an empty value and no value all ask for the line. The option wins over the variable.
+1. A person asks for a **rendering** in place of the line with the option `--human`, or with the variable `ORDY_OUTPUT` set to `human`. `ORDY_OUTPUT=json`, an empty value and no value all ask for the line. The option wins over the variable.
 2. Any other value of the variable is refused as `invalid_setting`, with the option or without it, so that a misspelt setting is never read as the default.
 3. The rendering is made from the output alone: it shows the same fields and no fact that the line lacks. A result is rendered on standard output, and a refusal on standard error. The exit class is the line's.
 4. The rendering sends a terminal no control character: each one is written as its escape, as in the line (section 8).
@@ -183,9 +183,9 @@ A **leaf**, under `leaf`:
 
 | Statement | Held by |
 |---|---|
-| 1.1, 1.4, 4.3, and that the status of the process is the line's class | `crates/hosts/importa/tests/it/process.rs` |
+| 1.1, 1.4, 4.3, and that the status of the process is the line's class | `crates/hosts/ordy/tests/it/process.rs` |
 | that the line is the same to a terminal as to a pipe (1.1) | the code alone: no crate asks what a stream is attached to |
-| 1.2 | `crates/hosts/importa/tests/it/process.rs`, and the goldens of the refusals under `crates/faces/cli/tests/it/goldens/` |
+| 1.2 | `crates/hosts/ordy/tests/it/process.rs`, and the goldens of the refusals under `crates/faces/cli/tests/it/goldens/` |
 | 1.3, section 2, 4.2 | `crates/formats/src/output/tests/line.rs`, which writes each kind of line and checks it against `output.v1.json`; `crates/formats/src/output/tests/read.rs`, for a field read by its name |
 | the two example lines of section 1 | `crates/faces/cli/tests/it/goldens.rs` |
 | 3.1 | `crates/formats/src/output/tests/schema.rs`, for the number in each file's name and the format that each schema states; `crates/formats/src/output/tests/read.rs`, for the plain spelling and each spelling that is not, and for a line that writes the version `1.0`, which meets `output.v1.json` and which the reader refuses |
@@ -193,9 +193,9 @@ A **leaf**, under `leaf`:
 | that a field can be added to any object (3.2) | `crates/formats/src/output/tests/line.rs` and `crates/formats/src/output/tests/schema.rs` |
 | when the number is raised (3.2, 3.3) | `crates/formats/src/output/tests/breaks.rs`, which plants each kind but the last in the committed schema of an output, and an added field and an `enum` that no set of 3.4 closes grown, which raise nothing, and holds the closed sets to 3.4; `cargo xtask gen` refuses each such change to a committed schema and writes nothing, and `cargo xtask verify` judges the committed schemas that a change touches against the base's once the base holds a release entry, each by the format that its `$id` states, wherever it stands (`OUT-003`); for another meaning, no test: it is the rule for whoever changes the format |
 | section 4's table, 4.1, the codes and the reasons of section 5 with their keys | `crates/formats/src/output/tests/registry.rs` |
-| the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/importa/tests/it/process.rs` |
+| the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/ordy/tests/it/process.rs` |
 | that the registry's file and its schema are what the code states, and that the registry meets its schema (section 5) | `crates/formats/src/output/tests/schema.rs` |
-| the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/importa/tests/it/process.rs`, for the version that the program's manifest states |
+| the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/ordy/tests/it/process.rs`, for the version that the program's manifest states |
 | when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the command line before the setting and the setting before the leaf |
 | the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
@@ -206,7 +206,7 @@ A **leaf**, under `leaf`:
 | 6.3, 6.5 | `crates/faces/cli/tests/it/goldens.rs` and `crates/faces/cli/src/describe/tests.rs` |
 | 6.7 | `crates/faces/cli/src/describe/tests.rs`, which writes out the description of the leaf and of each option; `crates/faces/cli/src/tree/tests.rs`, for each next action; for a description that a later command brings, no test: it is the rule for whoever writes one |
 | 7.1, 7.2 | `crates/faces/cli/src/answer/tests.rs` |
-| 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/importa/tests/it/process.rs`, for the stream and the exit |
+| 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/ordy/tests/it/process.rs`, for the stream and the exit |
 | 7.4 | `crates/faces/cli/src/human/tests.rs` |
 | 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs` |
 | 8.2 | `crates/formats/src/output/tests/line.rs` |

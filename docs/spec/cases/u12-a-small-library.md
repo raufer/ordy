@@ -69,7 +69,7 @@ waits_for = ["output.md 6.1", "output.md 7.5", "graph.md 1.4", "rules.md 9"]
 name = "tally"
 version = "0.3.0"
 
-[[tool.importa.units]]
+[[tool.ordy.units]]
 match = "tally"
 layers = ["cli", "service", "core"]
 '''
@@ -80,13 +80,13 @@ layers = ["cli", "service", "core"]
 "tally/output.py" = "from tally.cli import console\n"
 
 [[commands]]
-line = "importa check --human"
+line = "ordy check --human"
 words = ["check", "--human"]
 exit = 4
 answer = "Sketch: three breaches rendered for a person, each with its chain through `tally/__init__.py`, and the fix: import the version from a module that imports nothing."
 
 [[commands]]
-line = "importa why tally/core.py --to tally/cli.py --human"
+line = "ordy why tally/core.py --to tally/cli.py --human"
 words = ["why", "tally/core.py", "--to", "tally/cli.py", "--human"]
 exit = 0
 answer = "Sketch: the chain `tally/core.py`, `tally/__init__.py`, `tally/cli.py`, rendered."

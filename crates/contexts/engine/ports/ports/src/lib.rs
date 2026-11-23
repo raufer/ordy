@@ -13,7 +13,7 @@
 //! # Examples
 //!
 //! ```
-//! use importa_ports::{Carried, Changes, MemoryTree, Moved, Revision, Stands, Tree, TreePath};
+//! use ordy_ports::{Carried, Changes, MemoryTree, Moved, Revision, Stands, Tree, TreePath};
 //!
 //! let old = TreePath::new("pkg/old.py")?;
 //! let new = TreePath::new("pkg/new.py")?;
@@ -29,7 +29,7 @@
 //!         ..Changes::default()
 //!     }
 //! );
-//! # Ok::<(), importa_ports::TreeError>(())
+//! # Ok::<(), ordy_ports::TreeError>(())
 //! ```
 
 mod tree;

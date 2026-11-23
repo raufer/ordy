@@ -17,18 +17,18 @@ fn dependency(key: &str, section: Section) -> Dependency {
 
 /// A crate's word is its name less the product's prefix, and a folder gives the name back.
 ///
-/// Scenario: the names `importa-formats`, `importa` and `xtask` are each cut to a word, and the folders `formats` and `importa` each give a name.
+/// Scenario: the names `ordy-formats`, `ordy` and `xtask` are each cut to a word, and the folders `formats` and `ordy` each give a name.
 ///
 /// Expected behavior:
-/// - the words are `formats`, `importa` and `xtask`;
-/// - the folder `formats` is named `importa-formats`, and the folder `importa`, the program's, `importa` alone.
+/// - the words are `formats`, `ordy` and `xtask`;
+/// - the folder `formats` is named `ordy-formats`, and the folder `ordy`, the program's, `ordy` alone.
 #[test]
 fn a_word_is_a_name_less_the_prefix_and_a_folder_gives_the_name() {
-    assert_eq!(word("importa-formats"), "formats");
-    assert_eq!(word("importa"), "importa");
+    assert_eq!(word("ordy-formats"), "formats");
+    assert_eq!(word("ordy"), "ordy");
     assert_eq!(word("xtask"), "xtask");
-    assert_eq!(published("formats"), "importa-formats");
-    assert_eq!(published("importa"), "importa");
+    assert_eq!(published("formats"), "ordy-formats");
+    assert_eq!(published("ordy"), "ordy");
 }
 
 /// A dependency is found on the line of its own section.
@@ -58,15 +58,15 @@ fn a_dependency_is_found_in_its_own_section() {
 
 /// A renamed dependency is found at the key that declares it.
 ///
-/// Scenario: line 6 of a manifest declares the crate `importa-formats` under the key `formats`.
+/// Scenario: line 6 of a manifest declares the crate `ordy-formats` under the key `formats`.
 ///
 /// Expected behavior:
 /// - the dependency is on line 6, where its key is, whatever its crate is named.
 #[test]
 fn a_renamed_dependency_is_found_at_its_key_not_its_name() {
-    let manifest = "[package]\nname = \"cli\"\n\n[dependencies]\nrun = { path = \"z\" }\nformats = { path = \"y\", package = \"importa-formats\" }\n";
+    let manifest = "[package]\nname = \"cli\"\n\n[dependencies]\nrun = { path = \"z\" }\nformats = { path = \"y\", package = \"ordy-formats\" }\n";
     let renamed = Dependency {
-        name: "importa-formats".to_owned(),
+        name: "ordy-formats".to_owned(),
         key: "formats".to_owned(),
         section: Section::Normal,
         folder: None,
@@ -183,7 +183,7 @@ fn each_entry_of_members_comes_with_its_line() {
 
 /// Cargo's description gives each dependency's section, key and folder, and each example.
 ///
-/// Scenario: the description of `importa-cli` declares `importa-formats` for its tests under the target `cfg(unix)`, the same crate for its build script under the key `f2`, a third-party crate with no path, a library, an example named `ex` and a bench named `speed`.
+/// Scenario: the description of `ordy-cli` declares `ordy-formats` for its tests under the target `cfg(unix)`, the same crate for its build script under the key `f2`, a third-party crate with no path, a library, an example named `ex` and a bench named `speed`.
 ///
 /// Expected behavior:
 /// - the member's folder is `crates/faces/cli` and its word `cli`;
@@ -192,9 +192,9 @@ fn each_entry_of_members_comes_with_its_line() {
 /// - the first keeps the target that cargo names for it, `cfg(unix)`, and the others have none.
 #[test]
 fn the_metadata_gives_each_section_rename_folder_and_example() {
-    let text = r#"{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml",
-        "dependencies":[{"name":"importa-formats","kind":"dev","rename":null,"path":"/r/crates/formats","target":"cfg(unix)"},
-                        {"name":"importa-formats","kind":"build","rename":"f2","path":"/r/crates/formats","target":null},
+    let text = r#"{"packages":[{"name":"ordy-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml",
+        "dependencies":[{"name":"ordy-formats","kind":"dev","rename":null,"path":"/r/crates/formats","target":"cfg(unix)"},
+                        {"name":"ordy-formats","kind":"build","rename":"f2","path":"/r/crates/formats","target":null},
                         {"name":"memchr","kind":null,"rename":null}],
         "targets":[{"name":"cli","kind":["lib"]},{"name":"ex","kind":["example"]},{"name":"speed","kind":["bench"]}]}]}"#;
 
@@ -214,7 +214,7 @@ fn the_metadata_gives_each_section_rename_folder_and_example() {
     assert_eq!(
         sections,
         [
-            (Section::Tests, "importa-formats", Some("crates/formats")),
+            (Section::Tests, "ordy-formats", Some("crates/formats")),
             (Section::Build, "f2", Some("crates/formats")),
             (Section::Normal, "memchr", None),
         ]

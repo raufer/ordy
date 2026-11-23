@@ -30,14 +30,14 @@ Held by `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint
 
 **A stand-in workspace is a workspace by every stage's rules,** because every stage judges it, the stages that other changes add among them.
 
-- Its crates are named for their folders, `importa-<folder>`.
+- Its crates are named for their folders, `ordy-<folder>`.
 - They sit in folders of the map's form.
 - They depend only as the map allows, save for the planted fault.
 - Every file carries its SPDX line.
 - Its files, its folders and its manifests meet the sizes, the names and the inheritance of lints, as any crate's do.
 - A description of it, the `cargo metadata` text that the fake machine answers with, holds every key that the real one prints for what the tool reads, `dependencies` among them.
 
-Exemplar: `stand_ins` in [`tools/xtask/tests/verify/selection.rs`](../../../../tools/xtask/tests/verify/selection.rs) describes a chain, `importa-program` on `importa-graph` on `importa-facts`, each in a folder of the map's form.
+Exemplar: `stand_ins` in [`tools/xtask/tests/verify/selection.rs`](../../../../tools/xtask/tests/verify/selection.rs) describes a chain, `ordy-program` on `ordy-graph` on `ordy-facts`, each in a folder of the map's form.
 
 Held by the stages that judge it. `a_description_without_dependencies_is_cargo_s_failure`, in [`tools/xtask/tests/verify/map/stage.rs`](../../../../tools/xtask/tests/verify/map/stage.rs), shows what a description that lacks a key becomes.
 
@@ -50,7 +50,7 @@ A golden is a run's text. The rule that an expected value never comes from a run
 To add a case:
 
 1. Add its row to `cases` in [`crates/faces/cli/tests/it/goldens.rs`](../../../../crates/faces/cli/tests/it/goldens.rs), with the exit that the page gives it.
-2. Write the files: `GOLDENS=overwrite cargo nextest run -p importa-cli -E 'test(every_answer_is_its_golden_in_both_forms)'`.
+2. Write the files: `GOLDENS=overwrite cargo nextest run -p ordy-cli -E 'test(every_answer_is_its_golden_in_both_forms)'`.
 3. Read each file that it wrote against the page, field by field. This reading is what ties a golden to the page: the test only compares it with the next run.
 4. Commit the files with the change.
 

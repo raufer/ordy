@@ -2,7 +2,7 @@
 //! The program's version: where a manifest states it, and that manifest's
 //! text with the version raised.
 //!
-//! The program is the host named `importa`, whose manifest is
+//! The program is the host named `ordy`, whose manifest is
 //! [`MANIFEST`]. Its version is the `version` of that manifest's
 //! `[package]`; where that says `workspace = true`,
 //! it is `version` of `[workspace.package]` in the manifest at the root. A
@@ -19,12 +19,12 @@ use crate::map::table::line_of;
 use crate::system::System;
 
 /// The crate whose version a release carries.
-pub const PROGRAM: &str = "importa";
+pub const PROGRAM: &str = "ordy";
 
 /// The program's distribution on Python's package index, which the Python
-/// package requires at the program's version: the index refuses the crate's
-/// own name, as too like another project's.
-pub const DISTRIBUTION: &str = "importa-cli";
+/// package requires at the program's version: it carries the program's own
+/// name.
+pub const DISTRIBUTION: &str = "ordy";
 
 /// The id of a finding that refuses to prepare a release.
 pub const OWN: &str = "release";
@@ -35,7 +35,7 @@ pub const ROOT: &str = "Cargo.toml";
 
 /// The program's manifest, from the root: the host named for the program,
 /// in the folder that the map gives a host.
-pub const MANIFEST: &str = "crates/hosts/importa/Cargo.toml";
+pub const MANIFEST: &str = "crates/hosts/ordy/Cargo.toml";
 
 /// Holds where the program's version is stated.
 #[derive(Clone, Debug, PartialEq, Eq)]

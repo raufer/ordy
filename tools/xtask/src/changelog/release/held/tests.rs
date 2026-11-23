@@ -26,7 +26,7 @@ fn entry() -> Entry {
 }
 
 /// The page that the entry of [`entry`] gives.
-const PAGE: &str = "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.1.0 - 2026-11-21\n\n### Added\n\n- The line is printed. [`output.v1`]\n";
+const PAGE: &str = "# Changelog\n\nEach release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.1.0 - 2026-11-21\n\n### Added\n\n- The line is printed. [`output.v1`]\n";
 
 /// Returns each finding as its line.
 fn printed(entries: &[Entry], committed: Option<&str>) -> Vec<String> {

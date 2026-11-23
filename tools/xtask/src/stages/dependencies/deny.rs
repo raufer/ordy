@@ -292,7 +292,7 @@ fn kind_of(up: &Value) -> Option<&str> {
 }
 
 /// The direct parent that cargo-deny's `unmatched-wrapper` names, from
-/// "direct parent 'importa-run = 0.1.0' of banned crate …".
+/// "direct parent 'ordy-run = 0.1.0' of banned crate …".
 fn parent_named(message: &str) -> Option<&str> {
     message
         .strip_prefix("direct parent '")?
@@ -361,18 +361,18 @@ fn fix(diagnostic: &Diagnostic) -> String {
 mod tests {
     use super::{diagnostics, parent_named};
 
-    /// What cargo-deny 0.21.0 printed for `importa-run` depending on
-    /// `memmap2`, which `importa-cache-disk` alone may wrap, with a licence
+    /// What cargo-deny 0.21.0 printed for `ordy-run` depending on
+    /// `memmap2`, which `ordy-cache-disk` alone may wrap, with a licence
     /// allowed that no crate carries and a wrapper that no crate is; cut to
     /// the fields that are read.
     const PRINTED: &str = concat!(
-        r#"{"fields":{"code":"unmatched-wrapper","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"importa-cache-disk","version":"0.1.0"}},{"Krate":{"name":"importa-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":71,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"direct parent 'importa-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper","severity":"warning"},"type":"diagnostic"}"#,
+        r#"{"fields":{"code":"unmatched-wrapper","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"ordy-cache-disk","version":"0.1.0"}},{"Krate":{"name":"ordy-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":68,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"direct parent 'ordy-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper","severity":"warning"},"type":"diagnostic"}"#,
         "\n",
         r#"{"fields":{"code":"banned","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"}}],"labels":[],"message":"crate 'memmap2 = 0.9.12' is explicitly banned","severity":"error"},"type":"diagnostic"}"#,
         "\n",
         r#"{"fields":{"code":"license-not-encountered","graphs":[],"labels":[{"column":6,"line":25,"message":"unmatched license allowance","span":"MIT-0"}],"message":"license was not encountered","severity":"error"},"type":"diagnostic"}"#,
         "\n",
-        r#"{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":35,"line":45,"message":"unmatched wrapper","span":"importa-tree-git"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}"#,
+        r#"{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":35,"line":45,"message":"unmatched wrapper","span":"ordy-tree-git"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}"#,
         "\n",
         r#"{"fields":{"bans":{"errors":1}},"type":"summary"}"#,
         "\n"
@@ -409,15 +409,15 @@ mod tests {
     /// Scenario: the message of an unmatched wrapper, and a message of another form, are each read.
     ///
     /// Expected behavior:
-    /// - the first gives the direct parent's name, `importa-run`;
+    /// - the first gives the direct parent's name, `ordy-run`;
     /// - the second gives none.
     #[test]
     fn the_unmatched_parent_is_read_from_the_message() {
         assert_eq!(
             parent_named(
-                "direct parent 'importa-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper"
+                "direct parent 'ordy-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper"
             ),
-            Some("importa-run")
+            Some("ordy-run")
         );
         assert_eq!(
             parent_named("crate 'memmap2 = 0.9.12' is explicitly banned"),

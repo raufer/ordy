@@ -17,8 +17,8 @@ A crate of the engine's `ports`: each trait that the application calls and an ad
 ## Commands
 
 ```sh
-cargo nextest run -p importa-ports  # the tree's types, and the in-memory form held to the suite
-cargo test --doc -p importa-ports  # the example in the documentation
+cargo nextest run -p ordy-ports  # the tree's types, and the in-memory form held to the suite
+cargo test --doc -p ordy-ports  # the example in the documentation
 ```
 
 ## Pointers

@@ -6,7 +6,7 @@
 # cases of the stand-in crate, and each case to its name, its binary and its time.
 # The crate's one slow test waits five seconds.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-slow","manifest_path":"/r/crates/mechanisms/slow/Cargo.toml","dependencies":[],"targets":[{"name":"importa_slow","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-slow","manifest_path":"/r/crates/mechanisms/slow/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_slow","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --tests
 [TEST-027] crates/mechanisms/slow/src/lib.rs:14: The test `tests::a_long_wait_ends` took 5.04 s, and 5.02 s timed again alone, past the 4 s a test may take. — fix: Make the test faster: pass the clock in as a parameter, wait on no real time, and do the work it repeats once.
 === Cargo.toml
@@ -31,7 +31,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -101,7 +101,7 @@ unused_dependencies = "deny"
 === crates/mechanisms/slow/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-slow"
+name = "ordy-slow"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -139,14 +139,14 @@ mod tests {
 }
 === target/nextest/verify/junit.xml
 <testsuites name="nextest-run">
-    <testsuite name="importa-slow">
-        <testcase name="tests::a_sum_is_made" classname="importa-slow" time="0.045"/>
-        <testcase name="tests::a_long_wait_ends" classname="importa-slow" time="5.038"/>
+    <testsuite name="ordy-slow">
+        <testcase name="tests::a_sum_is_made" classname="ordy-slow" time="0.045"/>
+        <testcase name="tests::a_long_wait_ends" classname="ordy-slow" time="5.038"/>
     </testsuite>
 </testsuites>
 === target/nextest/verify-alone/junit.xml
 <testsuites name="nextest-run">
-    <testsuite name="importa-slow">
-        <testcase name="tests::a_long_wait_ends" classname="importa-slow" time="5.024"/>
+    <testsuite name="ordy-slow">
+        <testcase name="tests::a_long_wait_ends" classname="ordy-slow" time="5.024"/>
     </testsuite>
 </testsuites>

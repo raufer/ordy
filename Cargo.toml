@@ -8,7 +8,7 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/hosts/importa",
+    "crates/hosts/ordy",
     "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/contexts/engine/infrastructure/parse-ruff",
@@ -31,15 +31,15 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The crates of the workspace that another one depends on, each by the word of
-# its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
+# its folder: the package is `ordy-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
-cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
-formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
-ports = { package = "importa-ports", path = "crates/contexts/engine/ports/ports", version = "0.0.1" }
-ports-suite = { package = "importa-ports-suite", path = "crates/contexts/engine/ports/ports-suite", version = "0.0.1" }
+cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.0.1" }
+formats = { package = "ordy-formats", path = "crates/formats", version = "0.0.1" }
+ports = { package = "ordy-ports", path = "crates/contexts/engine/ports/ports", version = "0.0.1" }
+ports-suite = { package = "ordy-ports-suite", path = "crates/contexts/engine/ports/ports-suite", version = "0.0.1" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -154,7 +154,7 @@ targets = [
     "x86_64-unknown-linux-musl",
 ]
 install-path = "CARGO_HOME"
-tap = "reveal-hub/homebrew-importa"
+tap = "reveal-hub/homebrew-ordy"
 publish-jobs = []
 include = ["NOTICE", "THIRD-PARTY-NOTICES.txt"]
 precise-builds = true

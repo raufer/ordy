@@ -2,14 +2,14 @@
 //! The process: what the built program writes to each stream, and the status it exits with.
 //!
 //! The program runs with no variable but those a test sets, so that the
-//! caller's own `IMPORTA_OUTPUT` never reaches it. What a leaf answers is
+//! caller's own `ORDY_OUTPUT` never reaches it. What a leaf answers is
 //! held by the command tree's own tests; these hold the process alone.
 
 use std::process::{Command, Output, Stdio};
 
 /// Runs the built program with `words`, and with `variables` as its whole environment.
-fn importa(words: &[&str], variables: &[(&str, &str)]) -> std::io::Result<Output> {
-    Command::new(env!("CARGO_BIN_EXE_importa"))
+fn ordy(words: &[&str], variables: &[(&str, &str)]) -> std::io::Result<Output> {
+    Command::new(env!("CARGO_BIN_EXE_ordy"))
         .args(words)
         .env_clear()
         .envs(variables.iter().copied())
@@ -31,7 +31,7 @@ fn the_program_prints_its_one_line_and_exits_with_the_line_s_class() {
     let mut statuses = Vec::new();
 
     for words in lines {
-        let printed = importa(words, &[]).unwrap();
+        let printed = ordy(words, &[]).unwrap();
         let stdout = String::from_utf8(printed.stdout).unwrap();
 
         assert_eq!(stdout.find('\n'), Some(stdout.len() - 1), "{words:?}");
@@ -55,8 +55,8 @@ fn the_program_prints_its_one_line_and_exits_with_the_line_s_class() {
 /// - each rendering opens with the format's version and `ok`, and is no JSON line.
 #[test]
 fn with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_error() {
-    let result = importa(&["describe", "--human"], &[]).unwrap();
-    let refusal = importa(&["describe", "nope", "--human"], &[]).unwrap();
+    let result = ordy(&["describe", "--human"], &[]).unwrap();
+    let refusal = ordy(&["describe", "nope", "--human"], &[]).unwrap();
 
     assert!(result.stdout.starts_with(b"format_version: 1\nok: true\n"));
     assert_eq!(String::from_utf8_lossy(&result.stderr), "");
@@ -70,18 +70,18 @@ fn with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_
     assert_eq!(refusal.status.code(), Some(3));
 }
 
-/// The variable `IMPORTA_OUTPUT` asks for the rendering, and a value that is not understood is refused.
+/// The variable `ORDY_OUTPUT` asks for the rendering, and a value that is not understood is refused.
 ///
-/// Scenario: the program runs with `describe` under `IMPORTA_OUTPUT=human`, under `IMPORTA_OUTPUT=json`, and under `IMPORTA_OUTPUT=loud`.
+/// Scenario: the program runs with `describe` under `ORDY_OUTPUT=human`, under `ORDY_OUTPUT=json`, and under `ORDY_OUTPUT=loud`.
 ///
 /// Expected behavior:
 /// - under `human` the rendering is printed, and under `json` the line, each with status `0`;
 /// - under `loud` the line is the refusal `invalid_setting`, with status `2`.
 #[test]
 fn the_variable_asks_for_the_rendering_and_a_value_not_understood_is_refused() {
-    let human = importa(&["describe"], &[("IMPORTA_OUTPUT", "human")]).unwrap();
-    let json = importa(&["describe"], &[("IMPORTA_OUTPUT", "json")]).unwrap();
-    let loud = importa(&["describe"], &[("IMPORTA_OUTPUT", "loud")]).unwrap();
+    let human = ordy(&["describe"], &[("ORDY_OUTPUT", "human")]).unwrap();
+    let json = ordy(&["describe"], &[("ORDY_OUTPUT", "json")]).unwrap();
+    let loud = ordy(&["describe"], &[("ORDY_OUTPUT", "loud")]).unwrap();
 
     assert!(human.stdout.starts_with(b"format_version: 1\nok: true\n"));
     assert!(
@@ -109,7 +109,7 @@ fn the_program_exits_1_with_one_note_when_it_cannot_write_its_output() {
     let (reader, writer) = std::io::pipe().unwrap();
     drop(reader);
 
-    let printed = Command::new(env!("CARGO_BIN_EXE_importa"))
+    let printed = Command::new(env!("CARGO_BIN_EXE_ordy"))
         .arg("describe")
         .env_clear()
         .stdin(Stdio::null())
@@ -121,7 +121,7 @@ fn the_program_exits_1_with_one_note_when_it_cannot_write_its_output() {
     let note = String::from_utf8(printed.stderr).unwrap();
     assert_eq!(printed.status.code(), Some(1));
     assert!(
-        note.starts_with("note: `importa` could not write its output: "),
+        note.starts_with("note: `ordy` could not write its output: "),
         "{note}"
     );
     assert_eq!(note.matches('\n').count(), 1);
@@ -143,7 +143,7 @@ fn a_standard_output_closed_or_not_writable_when_the_program_started_is_not_dete
     ] {
         let printed = Command::new("/bin/sh")
             .args(["-c", redirected])
-            .arg(env!("CARGO_BIN_EXE_importa"))
+            .arg(env!("CARGO_BIN_EXE_ordy"))
             .env_clear()
             .stdin(Stdio::null())
             .output()
@@ -164,12 +164,12 @@ fn a_standard_output_closed_or_not_writable_when_the_program_started_is_not_dete
 /// - standard error is empty, and the status is `0`.
 #[test]
 fn with_version_the_program_prints_the_version_that_its_manifest_states() {
-    let printed = importa(&["--version"], &[]).unwrap();
+    let printed = ordy(&["--version"], &[]).unwrap();
 
     assert_eq!(
         String::from_utf8_lossy(&printed.stdout),
         format!(
-            "{{\"format_version\":1,\"ok\":true,\"command\":\"importa\",\"args\":{{}},\"result\":{{\"version\":\"{}\"}},\"next_actions\":[{{\"command\":\"importa describe\",\"description\":\"List every leaf of the tree, and the options that every command takes.\"}}]}}\n",
+            "{{\"format_version\":1,\"ok\":true,\"command\":\"ordy\",\"args\":{{}},\"result\":{{\"version\":\"{}\"}},\"next_actions\":[{{\"command\":\"ordy describe\",\"description\":\"List every leaf of the tree, and the options that every command takes.\"}}]}}\n",
             env!("CARGO_PKG_VERSION")
         )
     );

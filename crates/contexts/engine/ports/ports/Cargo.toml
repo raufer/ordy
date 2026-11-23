@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-ports"
+name = "ordy-ports"
 description = "What the engine asks of the outside: a tree of files at a revision, a cache, a project's own facts, recordings, a parser and a worker."
 version = "0.0.1"
 edition.workspace = true

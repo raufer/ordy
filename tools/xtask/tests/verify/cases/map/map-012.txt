@@ -4,14 +4,14 @@
 # under, which is the tree's less the licence that only the tree's own crates bring.
 # Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":"build","rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"importa_compat","kind":["lib"]},{"name":"build-script-build","kind":["custom-build"]}]},{"name":"importa-ports-suite","manifest_path":"/r/crates/contexts/engine/ports/ports-suite/Cargo.toml","dependencies":[{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports","target":null},{"name":"importa-trees","kind":null,"rename":"trees","path":"/r/crates/contexts/engine/ports/trees","target":null}],"targets":[{"name":"importa_ports_suite","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":"dev","rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"importa_ports","kind":["lib"]},{"name":"demo","kind":["example"]}]},{"name":"importa-trees","manifest_path":"/r/crates/contexts/engine/ports/trees/Cargo.toml","dependencies":[],"targets":[{"name":"importa_trees","kind":["lib"]}]},{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-session","manifest_path":"/r/crates/contexts/session/domain/session/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"importa_session","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[{"name":"ordy-ports-suite","kind":"build","rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"ordy_compat","kind":["lib"]},{"name":"build-script-build","kind":["custom-build"]}]},{"name":"ordy-ports-suite","manifest_path":"/r/crates/contexts/engine/ports/ports-suite/Cargo.toml","dependencies":[{"name":"ordy-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports","target":null},{"name":"ordy-trees","kind":null,"rename":"trees","path":"/r/crates/contexts/engine/ports/trees","target":null}],"targets":[{"name":"ordy_ports_suite","kind":["lib"]}]},{"name":"ordy-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[{"name":"ordy-ports-suite","kind":"dev","rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"ordy_ports","kind":["lib"]},{"name":"demo","kind":["example"]}]},{"name":"ordy-trees","manifest_path":"/r/crates/contexts/engine/ports/trees/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_trees","kind":["lib"]}]},{"name":"ordy-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"ordy-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"ordy_run","kind":["lib"]}]},{"name":"ordy-session","manifest_path":"/r/crates/contexts/session/domain/session/Cargo.toml","dependencies":[{"name":"ordy-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"ordy_session","kind":["lib"]}]},{"name":"ordy","manifest_path":"/r/crates/hosts/ordy/Cargo.toml","dependencies":[{"name":"ordy-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite","target":null}],"targets":[{"name":"ordy","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-012] crates/contexts/engine/application/compat/Cargo.toml:16: `compat` depends in its build script on `ports-suite`, a suite by its name, and a suite is only ever a test's dependency. — fix: Move `ports-suite` from `[build-dependencies]` to `[dev-dependencies]`.
 [MAP-012] crates/contexts/engine/application/run/Cargo.toml:16: `run` depends on `ports-suite`, a suite by its name, and a suite is only ever a test's dependency. — fix: Move `ports-suite` from `[dependencies]` to `[dev-dependencies]`.
 [MAP-001] crates/contexts/engine/ports/ports-suite/Cargo.toml:17: `ports-suite`, in layer `ports` of context `engine`, depends on `trees`, in layer `ports` of context `engine`, and a crate depends on a crate of its own layer only where its `may_also_depend_on` in `crates/map.toml` names that crate, and that of `ports-suite` names nothing. — fix: Remove the dependency, or move what `ports-suite` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
 [MAP-012] crates/contexts/engine/ports/ports/Cargo.toml:16: `ports` depends in its tests on `ports-suite`, and Cargo gives its example `demo` that dependency too, while a suite is only ever a test's dependency. — fix: Move the example `demo` to a crate whose tests do not depend on `ports-suite`, or remove it.
 [MAP-001] crates/contexts/session/domain/session/Cargo.toml:16: `session`, in layer `domain` of context `session`, depends on `ports-suite`, in layer `ports` of context `engine`, and layer `domain` may depend on no other layer and on no row. — fix: Remove the dependency, or move what `session` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
-[MAP-012] crates/hosts/importa/Cargo.toml:16: `importa` depends on `ports-suite`, a suite by its name, and a suite is only ever a test's dependency. — fix: Move `ports-suite` from `[dependencies]` to `[dev-dependencies]`.
+[MAP-012] crates/hosts/ordy/Cargo.toml:16: `ordy` depends on `ports-suite`, a suite by its name, and a suite is only ever a test's dependency. — fix: Move `ports-suite` from `[dependencies]` to `[dev-dependencies]`.
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -29,7 +29,7 @@ members = [
     "crates/contexts/engine/ports/ports-suite",
     "crates/contexts/engine/ports/trees",
     "crates/contexts/session/domain/session",
-    "crates/hosts/importa",
+    "crates/hosts/ordy",
     "tools/xtask",
 ]
 
@@ -40,7 +40,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -149,16 +149,16 @@ include-dev = false
 deny = [
     # The Python parser, which `parse-ruff` wraps. Its syntax tree is a crate
     # of its own, which the parser itself depends on.
-    { crate = "ruff_python_parser", wrappers = ["importa-parse-ruff"], reason = "MAP-006: the Python parser" },
-    { crate = "ruff_python_ast", wrappers = ["importa-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
+    { crate = "ruff_python_parser", wrappers = ["ordy-parse-ruff"], reason = "MAP-006: the Python parser" },
+    { crate = "ruff_python_ast", wrappers = ["ordy-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
     # The git library, which `tree-git` wraps: whichever of the two it is.
-    { crate = "gix", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
-    { crate = "git2", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "gix", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "git2", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
     # The memory-mapping crate, which `cache-disk` wraps.
-    { crate = "memmap2", wrappers = ["importa-cache-disk"], reason = "MAP-006: a file mapped into memory" },
+    { crate = "memmap2", wrappers = ["ordy-cache-disk"], reason = "MAP-006: a file mapped into memory" },
     # PyO3 enters through two: the face that wraps handles, and the host that
     # is the extension.
-    { crate = "pyo3", wrappers = ["importa-python", "importa-pymodule"], reason = "MAP-006: Python's objects" },
+    { crate = "pyo3", wrappers = ["ordy-python", "ordy-pymodule"], reason = "MAP-006: Python's objects" },
 ]
 
 [sources]
@@ -170,7 +170,7 @@ allow-git = []
 === crates/contexts/engine/application/compat/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-compat"
+name = "ordy-compat"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -183,11 +183,11 @@ publish = false
 workspace = true
 
 [build-dependencies]
-ports-suite = { path = "../../ports/ports-suite", package = "importa-ports-suite" }
+ports-suite = { path = "../../ports/ports-suite", package = "ordy-ports-suite" }
 === crates/contexts/engine/application/run/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-run"
+name = "ordy-run"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -200,11 +200,11 @@ publish = false
 workspace = true
 
 [dependencies]
-ports-suite = { path = "../../ports/ports-suite", package = "importa-ports-suite" }
+ports-suite = { path = "../../ports/ports-suite", package = "ordy-ports-suite" }
 === crates/contexts/engine/ports/ports/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-ports"
+name = "ordy-ports"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -217,11 +217,11 @@ publish = false
 workspace = true
 
 [dev-dependencies]
-ports-suite = { path = "../ports-suite", package = "importa-ports-suite" }
+ports-suite = { path = "../ports-suite", package = "ordy-ports-suite" }
 === crates/contexts/engine/ports/ports-suite/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-ports-suite"
+name = "ordy-ports-suite"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -234,12 +234,12 @@ publish = false
 workspace = true
 
 [dependencies]
-ports = { path = "../ports", package = "importa-ports" }
-trees = { path = "../trees", package = "importa-trees" }
+ports = { path = "../ports", package = "ordy-ports" }
+trees = { path = "../trees", package = "ordy-trees" }
 === crates/contexts/engine/ports/trees/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-trees"
+name = "ordy-trees"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -253,7 +253,7 @@ workspace = true
 === crates/contexts/session/domain/session/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-session"
+name = "ordy-session"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -266,11 +266,11 @@ publish = false
 workspace = true
 
 [dependencies]
-ports-suite = { path = "../../../engine/ports/ports-suite", package = "importa-ports-suite" }
-=== crates/hosts/importa/Cargo.toml
+ports-suite = { path = "../../../engine/ports/ports-suite", package = "ordy-ports-suite" }
+=== crates/hosts/ordy/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa"
+name = "ordy"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -283,7 +283,7 @@ publish = false
 workspace = true
 
 [dependencies]
-ports-suite = { path = "../../contexts/engine/ports/ports-suite", package = "importa-ports-suite" }
+ports-suite = { path = "../../contexts/engine/ports/ports-suite", package = "ordy-ports-suite" }
 === AGENTS.md
 A stand-in.
 
@@ -394,10 +394,10 @@ The programs: each composes, and holds no logic.
 ## Map
 
 <!-- begin generated map -->
-- [`importa/`](importa/AGENTS.md): a stand-in for `importa`.
+- [`ordy/`](ordy/AGENTS.md): a stand-in for `ordy`.
 <!-- end generated map -->
-=== crates/hosts/importa/AGENTS.md
-A stand-in for `importa`.
+=== crates/hosts/ordy/AGENTS.md
+A stand-in for `ordy`.
 === tools/AGENTS.md
 A stand-in.
 
@@ -436,9 +436,9 @@ Owns: no word.
 === crates/contexts/session/domain/session/src/lib.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stand-in for `session`.
-=== crates/hosts/importa/src/main.rs
+=== crates/hosts/ordy/src/main.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A stand-in for `importa`.
+//! A stand-in for `ordy`.
 === tools/xtask/src/lib.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The tests of `importa.native`, and of the extension module against its stub."""
+"""The tests of `ordy.native`, and of the extension module against its stub."""
 
 import ast
 import importlib
@@ -10,8 +10,8 @@ from importlib import resources
 
 import pytest
 
-import importa
-from importa.native import agree, built
+import ordy
+from ordy.native import agree, built
 
 
 def declared(stub: str) -> set[str]:
@@ -87,8 +87,8 @@ def test_the_stub_declares_exactly_the_names_that_the_extension_module_has() -> 
     - the stub declares `version` alone;
     - the extension module has `version` alone.
     """
-    stub = resources.files("importa").joinpath("_native.pyi").read_text(encoding="utf-8")
-    module = importlib.import_module("importa._native")
+    stub = resources.files("ordy").joinpath("_native.pyi").read_text(encoding="utf-8")
+    module = importlib.import_module("ordy._native")
 
     typed = declared(stub)
     loaded = {name for name in dir(module) if not name.startswith("_")}
@@ -110,7 +110,7 @@ def test_the_package_refuses_to_load_beside_an_extension_module_of_another_versi
     - loading it raises `ImportError`, whose message names `9.9.9` and the
       workspace's version, and says what to do.
     """
-    module = importlib.import_module("importa._native")
+    module = importlib.import_module("ordy._native")
     monkeypatch.setattr(module, "version", lambda: "9.9.9")
     message = (
         "The extension module was built from version `9.9.9`, and the package is "
@@ -118,7 +118,7 @@ def test_the_package_refuses_to_load_beside_an_extension_module_of_another_versi
     )
 
     with pytest.raises(ImportError, match=f"^{re.escape(message)}$"):
-        importlib.reload(importa)
+        importlib.reload(ordy)
 
 
 def test_loading_the_extension_module_leaves_the_gil_as_the_interpreter_was_built() -> None:
@@ -136,7 +136,7 @@ def test_loading_the_extension_module_leaves_the_gil_as_the_interpreter_was_buil
     Expected behavior:
     - the GIL is enabled exactly when the interpreter was built with one.
     """
-    importlib.import_module("importa._native")
+    importlib.import_module("ordy._native")
     probe = getattr(sys, "_is_gil_enabled", None)
     enabled = True if probe is None else bool(probe())
     without = sysconfig.get_config_var("Py_GIL_DISABLED") == 1

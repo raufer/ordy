@@ -36,18 +36,18 @@ echo "$python" > "$RUNNER_TEMP/python.txt"
 
 /// The script of the step "Build the benchmark".
 pub(super) const BUILD_THE_BENCHMARK: &str = r"set -euo pipefail
-cargo bench --locked --package importa-parse-ruff --bench parse --no-run
+cargo bench --locked --package ordy-parse-ruff --bench parse --no-run
 ";
 
 /// The script of the step "Run the benchmark".
 pub(super) const RUN_THE_BENCHMARK: &str = r#"set -euo pipefail
 mkdir -p bench-reports
 { uname -srm; nproc; grep -m 1 'model name' /proc/cpuinfo; } > bench-reports/machine.txt
-cargo bench --locked --quiet --package importa-parse-ruff --bench parse -- \
+cargo bench --locked --quiet --package ordy-parse-ruff --bench parse -- \
   benches/sample --faults > bench-reports/sample.tsv
-cargo bench --locked --quiet --package importa-parse-ruff --bench parse -- \
+cargo bench --locked --quiet --package ordy-parse-ruff --bench parse -- \
   "$RUNNER_TEMP/stdlib" --faults > bench-reports/stdlib-3.15.2.tsv
-program=$(cargo bench --locked --package importa-parse-ruff --bench parse --no-run --message-format=json \
+program=$(cargo bench --locked --package ordy-parse-ruff --bench parse --no-run --message-format=json \
   | jq -r 'select(.reason == "compiler-artifact" and .target.kind == ["bench"]) | .executable')
 test -x "$program"
 count=$(find "$RUNNER_TEMP/stdlib" -type f -name '*.py' | wc -l)

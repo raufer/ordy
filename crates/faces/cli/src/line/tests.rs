@@ -165,8 +165,8 @@ fn version_is_an_option_that_every_command_takes_anywhere_on_the_line() {
 /// Scenario: on a tree with the leaves `describe`, `graph` and `graph reach`, whose longest path has two words, the command line `grap reach a` is read; on a tree whose one leaf is `describe`, the command line `nope more`.
 ///
 /// Expected behavior:
-/// - the first is refused with `command` `importa grap reach` and `details.command` `grap reach`: two words, not three;
-/// - the second with `importa nope` and `nope`: one word;
+/// - the first is refused with `command` `ordy grap reach` and `details.command` `grap reach`: two words, not three;
+/// - the second with `ordy nope` and `nope`: one word;
 /// - the next actions describe the nearest leaves, then list the tree, and hold none of the words that were given.
 #[test]
 fn first_words_that_spell_no_path_are_refused_unknown_command() {
@@ -176,25 +176,27 @@ fn first_words_that_spell_no_path_are_refused_unknown_command() {
     assert_eq!(
         refused(&read(&two, &words("grap reach a"))),
         Some((
-            "importa grap reach".to_owned(),
+            "ordy grap reach".to_owned(),
             Some(Reason::UnknownCommand),
             r#"{"command":"grap reach"}"#.to_owned(),
-            words("importa describe graph reach,importa describe graph,importa describe describe,importa describe")
-                .join(" ")
-                .split(',')
-                .map(str::to_owned)
-                .collect(),
+            words(
+                "ordy describe graph reach,ordy describe graph,ordy describe describe,ordy describe"
+            )
+            .join(" ")
+            .split(',')
+            .map(str::to_owned)
+            .collect(),
         ))
     );
     assert_eq!(
         refused(&read(&one, &words("nope more"))),
         Some((
-            "importa nope".to_owned(),
+            "ordy nope".to_owned(),
             Some(Reason::UnknownCommand),
             r#"{"command":"nope"}"#.to_owned(),
             vec![
-                "importa describe describe".to_owned(),
-                "importa describe".to_owned()
+                "ordy describe describe".to_owned(),
+                "ordy describe".to_owned()
             ],
         ))
     );
@@ -205,9 +207,9 @@ fn first_words_that_spell_no_path_are_refused_unknown_command() {
 /// Scenario: on a tree whose one leaf is `describe`, a command line whose one word is `foo` and three spaces, and a command line whose one word is a space, are read; then the empty command line, on a tree that has no leaf to describe it.
 ///
 /// Expected behavior:
-/// - the first is refused with `command` `importa foo` and the three spaces, the same word that `details.command` holds;
-/// - the second with `command` `importa`, a space, and the word, which is a space;
-/// - the third, where no word was read, with `command` `importa` alone, and no space after it.
+/// - the first is refused with `command` `ordy foo` and the three spaces, the same word that `details.command` holds;
+/// - the second with `command` `ordy`, a space, and the word, which is a space;
+/// - the third, where no word was read, with `command` `ordy` alone, and no space after it.
 #[test]
 fn the_command_of_a_line_that_names_no_leaf_holds_the_words_as_they_were_given() {
     let tree = stand_in(&["describe"]);
@@ -216,17 +218,17 @@ fn the_command_of_a_line_that_names_no_leaf_holds_the_words_as_they_were_given()
     assert_eq!(
         told(&read(&tree, &["foo   ".to_owned()])),
         Some((
-            "importa foo   ".to_owned(),
+            "ordy foo   ".to_owned(),
             r#"{"command":"foo   "}"#.to_owned()
         ))
     );
     assert_eq!(
         told(&read(&tree, &[" ".to_owned()])),
-        Some(("importa  ".to_owned(), r#"{"command":" "}"#.to_owned()))
+        Some(("ordy  ".to_owned(), r#"{"command":" "}"#.to_owned()))
     );
     assert_eq!(
         told(&read(&stand_in(&["graph"]), &[])),
-        Some(("importa".to_owned(), r#"{"command":""}"#.to_owned()))
+        Some(("ordy".to_owned(), r#"{"command":""}"#.to_owned()))
     );
 }
 
@@ -235,24 +237,19 @@ fn the_command_of_a_line_that_names_no_leaf_holds_the_words_as_they_were_given()
 /// Scenario: on a tree with the leaves `describe` and `graph`, the command lines `graph --nope a`, `--nope`, `graph -h` and `nope --nope` are read.
 ///
 /// Expected behavior:
-/// - `graph --nope a` is refused with `command` `importa graph`, the option as it was given, and next actions that describe `graph` and list the tree;
-/// - `--nope` alone is refused under `importa describe`, the leaf of a command line that names none;
+/// - `graph --nope a` is refused with `command` `ordy graph`, the option as it was given, and next actions that describe `graph` and list the tree;
+/// - `--nope` alone is refused under `ordy describe`, the leaf of a command line that names none;
 /// - a short option is an option too, and `-h` is refused;
 /// - a command line with an unknown path and an unknown option is refused for the path first.
 #[test]
 fn an_option_that_no_command_takes_is_refused_unknown_option_after_the_path_is_found() {
     let tree = stand_in(&["describe", "graph"]);
-    let next = |path: &str| {
-        vec![
-            format!("importa describe {path}"),
-            "importa describe".to_owned(),
-        ]
-    };
+    let next = |path: &str| vec![format!("ordy describe {path}"), "ordy describe".to_owned()];
 
     assert_eq!(
         refused(&read(&tree, &words("graph --nope a"))),
         Some((
-            "importa graph".to_owned(),
+            "ordy graph".to_owned(),
             Some(Reason::UnknownOption),
             r#"{"option":"--nope"}"#.to_owned(),
             next("graph"),
@@ -261,7 +258,7 @@ fn an_option_that_no_command_takes_is_refused_unknown_option_after_the_path_is_f
     assert_eq!(
         refused(&read(&tree, &words("--nope"))),
         Some((
-            "importa describe".to_owned(),
+            "ordy describe".to_owned(),
             Some(Reason::UnknownOption),
             r#"{"option":"--nope"}"#.to_owned(),
             next("describe"),
@@ -302,7 +299,7 @@ fn a_refused_line_keeps_the_option_that_asks_for_the_rendering() {
 /// Expected behavior:
 /// - the text of 128 characters is carried whole;
 /// - the text of 129 is carried as its first 128 characters and `…`;
-/// - the refusal of the long word holds 128 of its characters and `…` in `details.command`, and its `command` is `importa `, those characters and `…`;
+/// - the refusal of the long word holds 128 of its characters and `…` in `details.command`, and its `command` is `ordy `, those characters and `…`;
 /// - the refusal of the long option holds its first 128 characters, the two hyphens among them, and `…` in `details.option`.
 #[test]
 fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
@@ -316,10 +313,7 @@ fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
     assert_eq!(
         refused(&read(&tree, &["a".repeat(300)]))
             .map(|(command, _, details, _)| (command, details)),
-        Some((
-            format!("importa {cut}"),
-            format!(r#"{{"command":"{cut}"}}"#)
-        ))
+        Some((format!("ordy {cut}"), format!(r#"{{"command":"{cut}"}}"#)))
     );
     let option = format!("--{}…", "a".repeat(126));
     assert_eq!(

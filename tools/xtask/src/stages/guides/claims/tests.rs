@@ -240,7 +240,7 @@ fn a_span_claims_a_path_when_its_first_part_is_at_the_top_or_beside_the_hub() {
 
 /// A code span names code when it is a path of Rust names whose first is a crate of the workspace.
 ///
-/// Scenario: a workspace of the tool, `importa-formats` and `importa-cli`; spans name a crate by its word, by its library's name and by the tool's name, with and without `()`; others open with a name that is no crate, hold one name, or hold what is no Rust name.
+/// Scenario: a workspace of the tool, `ordy-formats` and `ordy-cli`; spans name a crate by its word, by its library's name and by the tool's name, with and without `()`; others open with a name that is no crate, hold one name, or hold what is no Rust name.
 ///
 /// Expected behavior:
 /// - a span that opens with a crate gives the crate's folder and its last name;
@@ -249,8 +249,8 @@ fn a_span_claims_a_path_when_its_first_part_is_at_the_top_or_beside_the_hub() {
 fn a_span_names_code_when_it_opens_with_a_crate_of_the_workspace() {
     let metadata = r#"{"packages":[
         {"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml"},
-        {"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml"},
-        {"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml"}],
+        {"name":"ordy-formats","manifest_path":"/r/crates/formats/Cargo.toml"},
+        {"name":"ordy-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml"}],
         "workspace_root":"/r","target_directory":"/r/target","version":1}"#;
     let context = Context::from_metadata(metadata, "cargo").expect("the metadata is whole");
     let named = |span: &'static str| code_name(&context, span);
@@ -260,7 +260,7 @@ fn a_span_names_code_when_it_opens_with_a_crate_of_the_workspace() {
         Some(("crates/formats".to_owned(), "line"))
     );
     assert_eq!(
-        named("importa_formats::Output"),
+        named("ordy_formats::Output"),
         Some(("crates/formats".to_owned(), "Output"))
     );
     assert_eq!(

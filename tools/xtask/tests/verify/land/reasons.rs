@@ -434,7 +434,11 @@ fn unresolved_review_threads_counted_over_every_page_are_a_finding() {
 fn the_reasons_are_found_in_their_order_through_the_last() {
     let case = assert_edited(OPEN_BEHIND, "\"draft\":false", "\"draft\":true");
     let case = assert_edited(&case, "\"base\":\"main\"", "\"base\":\"release\"");
-    let case = assert_edited(&case, "\"author\":\"raufer\"", "\"author\":\"someone\"");
+    let case = assert_edited(
+        &case,
+        "\"author\":\"raufer\",\"author_id\":9954385",
+        "\"author\":\"someone\",\"author_id\":2",
+    );
     let case = assert_edited(
         &case,
         "--jq .[]|{login:.user.login,state}\n",

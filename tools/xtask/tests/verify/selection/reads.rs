@@ -45,7 +45,7 @@ const LEFT: [&str; 9] = [
 fn two_crates() -> String {
     metadata("0.13.6").replace(
         "],\"workspace_root\"",
-        r#",{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[],"targets":[{"name":"importa_cli","kind":["lib"]},{"name":"it","kind":["test"]}]}],"workspace_root""#,
+        r#",{"name":"ordy-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_cli","kind":["lib"]},{"name":"it","kind":["test"]}]}],"workspace_root""#,
     )
 }
 
@@ -131,7 +131,7 @@ fn a_file_that_left_the_list_of_the_build_still_runs_the_tests_of_the_tool_that_
 /// Expected behavior:
 /// - for the six that the tool reads, nextest is started once, on every
 ///   test of `xtask` alone;
-/// - for the page on the output, on every test of `importa-cli` alone;
+/// - for the page on the output, on every test of `ordy-cli` alone;
 /// - the note of the tests' stage adds nothing: each path was followed to
 ///   its end, and none is the top.
 #[test]
@@ -143,7 +143,7 @@ fn a_file_of_no_crate_that_a_crate_s_source_reads_runs_that_crate_s_tests() {
         ("docs/versioning.md", "-p xtask"),
         (".claude/hooks/hook.sh", "-p xtask"),
         (".github/workflows/release.yml", "-p xtask"),
-        ("docs/spec/output.md", "-p importa-cli"),
+        ("docs/spec/output.md", "-p ordy-cli"),
     ] {
         let fake = reading(TREE, file);
 
@@ -158,13 +158,13 @@ fn a_file_of_no_crate_that_a_crate_s_source_reads_runs_that_crate_s_tests() {
 /// both.
 ///
 /// Scenario: on the stand-in tree a golden of the command line's face
-/// changes, a file of `importa-cli` that the tool embeds; then a golden
+/// changes, a file of `ordy-cli` that the tool embeds; then a golden
 /// beside it, which the tool does not embed.
 ///
 /// Expected behavior:
 /// - for the embedded golden, nextest is started once, on every test of
-///   `importa-cli`, which holds it, and of `xtask`, which reads it;
-/// - for the other, on every test of `importa-cli` alone.
+///   `ordy-cli`, which holds it, and of `xtask`, which reads it;
+/// - for the other, on every test of `ordy-cli` alone.
 #[test]
 fn a_file_of_one_crate_that_another_reads_runs_the_tests_of_both() {
     let embedded = reading(TREE, "crates/faces/cli/tests/it/goldens/json/tree.json");
@@ -175,9 +175,9 @@ fn a_file_of_one_crate_that_another_reads_runs_the_tests_of_both() {
 
     assert_eq!(
         embedded.lines("nextest run"),
-        [nextest("-p importa-cli -p xtask")]
+        [nextest("-p ordy-cli -p xtask")]
     );
-    assert_eq!(beside.lines("nextest run"), [nextest("-p importa-cli")]);
+    assert_eq!(beside.lines("nextest run"), [nextest("-p ordy-cli")]);
 }
 
 /// A file that no crate holds or reads runs no test, and with nothing
@@ -263,7 +263,7 @@ fn the_stop_hook_and_verify_fast_are_handed_the_same_crates() {
             .collect()
     };
     let tool = "cargo clippy -p xtask ";
-    let both = "cargo clippy -p importa-cli -p xtask ";
+    let both = "cargo clippy -p ordy-cli -p xtask ";
     let golden = "crates/faces/cli/tests/it/goldens/json/tree.json";
     for (file, crates) in LEFT
         .into_iter()

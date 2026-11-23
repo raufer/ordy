@@ -203,7 +203,7 @@ fn routed(member: &'static str, through: &[&'static str]) -> Routed {
 /// Expected behavior:
 /// - the first is `equal`, exit `0`, with 1 breach against 2 findings: neither the chain's files nor its ends are the oracle's;
 /// - the second is `unexplained`, exit `1`: the oracle's shortest proof holds 3 imports, and the records' 4;
-/// - the third is `unexplained`, exit `1`: the findings under the pair carry no chain;
+/// - the third is `unexplained`, exit `1`: the findings under the pair carry no valid chain;
 /// - the fourth is `unexplained`, exit `1`: the records' shortest holds 2;
 /// - the fifth is an `explained superset`, exit `0`, whose extra is the pair.
 #[test]
@@ -241,7 +241,7 @@ fn the_shortest_proof_under_a_pair_is_as_long_on_both_sides_whichever_chain_is_l
             record(&[(four.0, &[])]),
             None,
             vec![
-                differs("the findings of the records under it carry no chain"),
+                differs("the findings of the records under it carry no valid chain"),
                 outcome("unexplained", 1, 1),
             ],
             1,

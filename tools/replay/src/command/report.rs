@@ -119,7 +119,7 @@ fn of_proofs(found: &Difference) -> Option<String> {
             engine,
         } => {
             let found = engine.map_or_else(
-                || "the findings of the records under it carry no chain".to_owned(),
+                || "the findings of the records under it carry no valid chain".to_owned(),
                 |hops| format!("the records' shortest holds {hops}"),
             );
             (

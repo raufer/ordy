@@ -34,6 +34,7 @@ Owns:
 - **component**: a largest set of files each of which reaches every other on a view, `Components`.
 - **resolution**: what a dotted name resolves to, `Resolved`: the longest prefix that gives something, the parts dropped, and what it gives.
 - **unfound**: why a codebase has no roots, `Unfound`.
+- **twice**: why a codebase is not linked, a path given twice with two kinds or with facts that differ, `Twice`.
 - **signature**: the 12 bytes that every snapshot opens with.
 - **table**: the 29 entries after the header, each the start and the length of a section.
 - **layout**: where each part of a snapshot stands and what it holds, as `src/snapshot/layout.rs` states it, under the version `VERSION`.

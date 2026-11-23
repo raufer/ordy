@@ -211,13 +211,13 @@ fn loaded<'bytes>(
 
 /// A path given twice, of one kind and with the same facts, is one file, and one given with another kind or other facts is refused.
 ///
-/// Scenario: a codebase under the top holds `first.py`, `second.py` and `m.py`, and gives `app.py` twice. The members are 5 codebases: both `app.py` a source file that holds `import first`, the second from facts written out again, with a package `pkg` whose module `pkg/a.py`, given twice too, holds `from . import b`; the second `app.py` holding `import second`; the second a test file with the same facts; the first pair again with `m.py` given twice too, the second time holding an import; and both `app.py` and `m.py` given twice with facts that differ.
+/// Scenario: a codebase under the top holds `first.py`, `second.py` and `m.py`, and gives `app.py` twice. The members are 5 codebases: both `app.py` a source file that holds `import first`, the second from facts written out again, with a package `pkg` whose module `pkg/a.py`, given twice too, holds `from . import b`; the second `app.py` holding `import second`; the second a test file with the same facts; the first pair again with `m.py` given twice too, the second time holding an import; and `z.py`, then `app.py`, each given twice with facts that differ, the pair of `z.py` first in the list.
 ///
 /// Expected behavior:
 /// - the first codebase is linked: its graph holds seven files, `app.py` loads `first.py` alone, and `pkg/a.py` loads `pkg/b.py` and, on the way, the package's file, with no missing import: the file given again is read once, as the module that it is;
 /// - the second and the third are refused as `Twice`, with `app.py`, whichever of the two comes first in the list;
 /// - the fourth is refused with `m.py`, and not with `app.py`, which is of one kind and says one thing;
-/// - the fifth is refused with `app.py`, the first of the two in the order of the paths.
+/// - the fifth is refused with `app.py`, the first of the two in the order of the paths, and not with `z.py`, the first in the list.
 #[test]
 fn a_path_given_twice_is_one_file_where_both_say_the_same_and_is_refused_otherwise() {
     let (first, again, second) = (
@@ -264,7 +264,8 @@ fn a_path_given_twice_is_one_file_where_both_say_the_same_and_is_refused_otherwi
 
     let both = given(
         vec![
-            file("m.py", &second, source),
+            file("z.py", &first, source),
+            file("z.py", &second, source),
             app(&first, source),
             app(&second, source),
         ],

@@ -52,8 +52,9 @@ fn root(rng: &mut Rng, holding: &[&'static str]) -> &'static str {
 
 /// Returns what one reading is drawn with: up to 10 files in the first
 /// eleven folders; one time in three, 1 to 3 given roots; and up to 4
-/// projects, each of which states nothing, states 1 or 2 roots, or, one
-/// time in twelve, states what cannot be read.
+/// projects, each of a folder of its own, each of which states nothing,
+/// states 1 or 2 roots, or, one time in twelve, states what cannot be
+/// read.
 fn drawn(rng: &mut Rng) -> Drawn {
     let stands: Vec<&'static str> = (0..rng.usize(0..=10))
         .map(|_| FOLDERS.get(rng.usize(0..11)).copied().unwrap_or("."))
@@ -83,7 +84,7 @@ fn drawn(rng: &mut Rng) -> Drawn {
     } else {
         Vec::new()
     };
-    let projects = (0..rng.usize(0..=4))
+    let mut projects: Vec<(&'static str, Option<Vec<&'static str>>)> = (0..rng.usize(0..=4))
         .map(|_| {
             let states = match rng.usize(0..12) {
                 0 => None,
@@ -93,6 +94,12 @@ fn drawn(rng: &mut Rng) -> Drawn {
             (folder(rng), states)
         })
         .collect();
+    let mut seen = Vec::new();
+    projects.retain(|(folder, _)| {
+        let first = !seen.contains(folder);
+        seen.push(*folder);
+        first
+    });
     Drawn {
         files,
         given,
@@ -120,7 +127,7 @@ fn as_here(found: Result<Vec<written::Root>, written::Unfound>) -> Result<Vec<Ro
 
 /// The roots of a codebase, or why it has none, are the reference model's.
 ///
-/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top and one folder twice among them, each of which states nothing, states 1 or 2 roots, or states what cannot be read. Each is given to the model and to `roots`.
+/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 or 2 roots, or states what cannot be read. Each is given to the model and to `roots`.
 ///
 /// Expected behavior:
 /// - the roots are the model's, in the same order, each with the same source, and a refusal is the model's, with the same root and project;

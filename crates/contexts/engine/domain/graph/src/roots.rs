@@ -79,6 +79,12 @@ pub enum Unfound {
         /// The project's folder.
         project: String,
     },
+    /// A project's folder is given twice, so that which of the two is
+    /// read would depend on the order in which they were given.
+    Twice {
+        /// The project's folder.
+        project: String,
+    },
 }
 
 impl fmt::Display for Unfound {
@@ -95,6 +101,10 @@ impl fmt::Display for Unfound {
             Self::Unread { project } => write!(
                 formatter,
                 "What the project `{project}` states of its roots cannot be read from its `{PYPROJECT}`. Give the roots."
+            ),
+            Self::Twice { project } => write!(
+                formatter,
+                "The project `{project}` is given twice. Give each project of the tree once."
             ),
         }
     }
@@ -192,9 +202,11 @@ impl<'given> Folders<'given> {
 ///
 /// # Errors
 ///
-/// Returns why the codebase has no roots: the first root, given or
-/// stated, under which no file of the codebase stands, or the first
-/// project whose roots cannot be read.
+/// Returns why the codebase has no roots: the first given root under
+/// which no file of the codebase stands; or, where none is given, the
+/// first project in their order whose folder is given twice; or else the
+/// first project that states a root under which no file stands, or whose
+/// roots cannot be read.
 ///
 /// # Examples
 ///
@@ -243,6 +255,15 @@ pub fn roots(
         ordered.push(&top);
     }
     ordered.sort_by_key(|project| (project.folder != TOP, project.folder));
+    let twice = ordered.windows(2).find_map(|pair| match pair {
+        [first, second] if first.folder == second.folder => Some(first.folder),
+        _ => None,
+    });
+    if let Some(project) = twice {
+        return Err(Unfound::Twice {
+            project: project.to_owned(),
+        });
+    }
     for project in ordered {
         match &project.states {
             States::Unread => {

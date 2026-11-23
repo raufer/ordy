@@ -24,14 +24,32 @@
 //!
 //! The crate that holds the schemas is run as any program of the workspace
 //! is, so that the tool depends on nothing of it. Where no base is known,
-//! as outside a git repository, and where the base holds no file in the
-//! folder, the stage judges nothing.
+//! as outside a git repository, the stage judges nothing. Where the base
+//! holds nothing at `releases`, and where the commit that the change is
+//! measured from holds no file in the folder, the stage compares no schema,
+//! and still judges the folder's own files for `[schemas]`, which neither
+//! has a say in.
+//!
+//! A format is promised from the first release on: before it no reader of a
+//! format exists, so no change to a committed schema breaks one. Whether a
+//! reader exists is a fact of the base as it is named, at its tip, and not
+//! of the commit that the change is measured from: a branch that parted
+//! before the first release is judged once its base is released. So the
+//! stage asks the base whether it holds anything at `releases` before it
+//! compares a folder, and where the base holds nothing there, no file of
+//! that name and no folder, its note says so. Anything there is taken for a
+//! release, so that what is not known is never read as no release: what a
+//! file there is, is for the lints of the changelog to judge (`CHANGE-003`).
+//! A base that git cannot list is a failed tool.
+
+use std::sync::OnceLock;
 
 use serde_json::Value;
 
 use crate::base;
-use crate::changed::{Change, Changed};
+use crate::changed::{Change, Changed, git};
 use crate::changelog::form;
+use crate::changelog::release::entry;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::r#gen::report;
@@ -45,9 +63,17 @@ pub const OWN: &str = "schemas";
 /// What this stage reads from git, as a failure of git names it.
 const READING: &str = "the base's committed schemas";
 
+/// What this stage lists from git to learn whether a release was made, as
+/// a failure of git names it.
+const RELEASES: &str = "what the base holds at `releases`";
+
 /// The stage that judges a change to a committed schema against its base.
-#[derive(Clone, Copy, Debug)]
-pub struct Schemas;
+#[derive(Debug, Default)]
+pub struct Schemas {
+    /// What the note adds, once a run has found that the base holds
+    /// nothing at `releases`: that no schema was compared, and why.
+    uncompared: OnceLock<String>,
+}
 
 impl Stage for Schemas {
     fn name(&self) -> &'static str {
@@ -67,7 +93,15 @@ impl Stage for Schemas {
     }
 
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
-        run(GENERATORS, context, system)
+        let (outcome, uncompared) = run(GENERATORS, context, system);
+        if let Some(why) = uncompared {
+            self.uncompared.get_or_init(|| why);
+        }
+        outcome
+    }
+
+    fn detail(&self, _context: &Context) -> Option<String> {
+        self.uncompared.get().cloned()
     }
 }
 
@@ -79,31 +113,76 @@ fn judged(generators: &[Generator]) -> impl Iterator<Item = (&Generator, &'stati
 }
 
 /// Judges each folder of each generator of `generators` that judges one,
-/// where the change touches it, against the base's folder.
+/// where the change touches it: the folder's own files, and, once the base
+/// holds something at `releases`, the folder against the one that the
+/// commit measured from holds. A change that touches such a folder asks the
+/// base first.
+///
+/// Returns what it found, and the sentence that the note adds where no
+/// schema was compared, since the base holds nothing there.
 #[must_use]
-pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> Outcome {
-    let Change::Known { from, paths, .. } = context.against() else {
-        return Outcome::default();
+pub fn run(
+    generators: &[Generator],
+    context: &Context,
+    system: &dyn System,
+) -> (Outcome, Option<String>) {
+    let Change::Known { base, from, paths } = context.against() else {
+        return (Outcome::default(), None);
     };
+    let touched = |folder: &str| paths.iter().any(|changed| changed.path.starts_with(folder));
+    let mut uncompared = None;
+    if judged(generators).any(|(_, folder)| touched(folder)) {
+        match released(base, context, system) {
+            Ok(true) => {}
+            Ok(false) => {
+                uncompared = Some(format!(
+                    "It compared no schema with the one before the change: the base `{base}` holds nothing at `{}`, and before the first release no reader of a format exists.",
+                    entry::FOLDER
+                ));
+            }
+            Err(failed) => return (Outcome::failed(failed), None),
+        }
+    }
     let retired = match retired(paths, from, context, system) {
         Ok(retired) => retired,
-        Err(failed) => return Outcome::failed(failed),
+        Err(failed) => return (Outcome::failed(failed), None),
     };
     let mut outcome = Outcome::default();
     for (generator, folder) in judged(generators) {
-        if paths.iter().any(|changed| changed.path.starts_with(folder)) {
-            outcome.absorb(judge(
-                generator,
-                generators,
-                (folder, from, &retired),
-                context,
-                system,
-            ));
+        if touched(folder) {
+            if uncompared.is_none() {
+                outcome.absorb(judge(
+                    generator,
+                    generators,
+                    (folder, from, &retired),
+                    context,
+                    system,
+                ));
+            }
             outcome.absorb(Outcome::found(claimed_twice(folder, context, system)));
         }
     }
     outcome.settle();
-    outcome
+    (outcome, uncompared)
+}
+
+/// Returns whether `base`, the base as it is named, holds anything at
+/// `releases` at its tip: a file of that name, or a folder, which git keeps
+/// only while it holds something, be that a file, a folder or a link. The
+/// listing is the stage's own, of the one name, since [`base::files`]
+/// leaves a folder out. Nothing there is read.
+///
+/// # Errors
+///
+/// Returns a failure of git when it cannot list the base.
+fn released(base: &str, context: &Context, system: &dyn System) -> Result<bool, ToolFailure> {
+    let listed = git(
+        system,
+        &context.root,
+        &["ls-tree", "-z", "--name-only", base, "--", entry::FOLDER],
+        RELEASES,
+    )?;
+    Ok(listed.stdout.split('\0').any(|name| !name.is_empty()))
 }
 
 /// Returns the surfaces that a waiting file which the change adds declares

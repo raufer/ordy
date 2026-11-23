@@ -203,6 +203,31 @@ fn a_file_added_with_the_bytes_of_one_that_stays_is_added_and_no_move() {
     );
 }
 
+/// An empty file removed here and another added there are a removal and an addition, and no move.
+///
+/// Scenario: a base holds an empty `a/__init__.py` and `a/mod.py` of one line; the head holds an empty `b/__init__.py` and that line at `b/mod.py`.
+///
+/// Expected behavior:
+/// - `a/mod.py` is moved to `b/mod.py`, carried whole;
+/// - `a/__init__.py` is removed and `b/__init__.py` added: an empty file never moves.
+#[test]
+fn an_empty_file_removed_here_and_another_added_there_are_no_move() {
+    let base = files(&[("a/__init__.py", ""), ("a/mod.py", "x = 1\n")]);
+    let head = files(&[("b/__init__.py", ""), ("b/mod.py", "x = 1\n")]);
+
+    let changes = head.changed_since(&base);
+
+    assert_eq!(
+        changes,
+        Ok(Changes {
+            added: vec![path("b/__init__.py")],
+            removed: vec![path("a/__init__.py")],
+            changed: Vec::new(),
+            moved: vec![moved("a/mod.py", "b/mod.py", Carried::Whole)],
+        })
+    );
+}
+
 /// A place where another thing stands, or whose link names another target, is changed; a link and a nested tree are added and removed, and never moved.
 ///
 /// Scenario: a base holds a link `link` to `a.py`, a file `swap`, a nested tree `vendor`, a link `old` to `t`, and a nested tree `gone_tree`; the head holds `link` to `b.py`, a link `swap` to `a.py`, a file `vendor`, a link `new` to `t`, a nested tree `new_tree`, and a file `copy.txt` whose bytes are `t`, the text of the old link's target.

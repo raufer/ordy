@@ -15,6 +15,7 @@ use super::layout::{NONE, Section};
 use super::read::{Sections, Texts, between, place};
 use crate::edge::{Manner, identity};
 use crate::kind::Kind;
+use crate::name::is_dotted;
 
 /// How many labels a snapshot can hold: as many as the two bytes of an
 /// edge's mechanism tell apart.
@@ -66,6 +67,10 @@ pub(super) fn checked(sections: &Sections<'_>) -> Result<(), OpenError> {
         (Section::ModuleNameOffsets, Section::ModuleNameText),
     ] {
         ordered(text, sections.texts(offsets, text))?;
+    }
+    let names = sections.texts(Section::ModuleNameOffsets, Section::ModuleNameText);
+    if (0..names.len()).any(|at| !names.text(at).is_some_and(is_dotted)) {
+        return Err(refused(Section::ModuleNameText, Fault::EmptyPart));
     }
     if sections
         .bytes(Section::Kinds)

@@ -12,7 +12,7 @@ use Change::{Byte, Clear, Cut, Pop, Set};
 
 /// One change of the small graph's sections.
 #[derive(Clone, Copy)]
-enum Change {
+pub(super) enum Change {
     /// The number at a place of a section of numbers is set.
     Set(Section, usize, u32),
     /// The byte at a place of a section is set.
@@ -31,7 +31,7 @@ type Planted = (&'static str, &'static [Change], Section);
 
 /// Returns what opening the small graph's sections says after `changes`
 /// were made to them and they were put together and sealed.
-fn opened(changes: &[Change]) -> Result<(), OpenError> {
+pub(super) fn opened(changes: &[Change]) -> Result<(), OpenError> {
     let mut parts: Parts = parts();
     for change in changes {
         match *change {
@@ -428,55 +428,27 @@ fn a_file_and_its_unit_or_its_module_name_that_do_not_agree_are_refused_as_unpai
     assert_each_is_refused(Fault::Unpaired, &planted);
 }
 
-/// The sections are held in one order, through its last step.
+/// A module name that is empty or has an empty part is refused.
 ///
-/// Scenario: the members are 10 snapshots of the small graph, each sealed again. The first holds one fault for each of the 10 steps of the order: a count, offsets, a text out of its order, a kind, an edge from a file, an edge to a file, the two directions, a label of no edge, a file's unit, and a file's module name. Each next one holds one fault fewer, the fault that the one before it was refused for.
+/// Scenario: the members are 2 changes of the small graph's module names, `a` and `pkg.b`, each sealed again: the last letter of `pkg.b` made a dot, so that the name is `pkg..`; and the first name's end set to where it starts, so that the names are the empty name and `apkg.b`.
 ///
 /// Expected behavior:
-/// - the 10 snapshots are refused, in turn, as `Miscounted` at the files' module names, `Offsets` at the module names' offsets, `Unsorted` at the module names, `Unknown` at the kinds, `OutOfRange` at the targets, `OutOfRange` at the sources, `Unmirrored` at the sources, `Unused` at the labels' offsets, `Unpaired` at the files' units, and `Unpaired` at the files' module names.
+/// - the small graph opens as it is;
+/// - each change is refused as `EmptyPart`, at the module names.
 #[test]
-fn the_sections_are_held_in_one_order_through_its_last_step() {
-    let steps: [(&[Change], Section, Fault); 10] = [
-        (&[Pop(FileModules)], FileModules, Fault::Miscounted),
+fn a_module_name_that_is_empty_or_has_an_empty_part_is_refused() {
+    let planted: [Planted; 2] = [
         (
-            &[Set(ModuleNameOffsets, 2, 5)],
-            ModuleNameOffsets,
-            Fault::Offsets,
-        ),
-        (
-            &[Byte(ModuleNameText, 0, b'q')],
+            "the name `pkg..`",
+            &[Byte(ModuleNameText, 5, b'.')],
             ModuleNameText,
-            Fault::Unsorted,
-        ),
-        (&[Byte(Kinds, 0, 2)], Kinds, Fault::Unknown),
-        (&[Set(OutTargets, 0, 3)], OutTargets, Fault::OutOfRange),
-        (&[Set(InSources, 0, 3)], InSources, Fault::OutOfRange),
-        (
-            &[Set(InManners, 1, 0x0000_0001)],
-            InSources,
-            Fault::Unmirrored,
         ),
         (
-            &[
-                Set(OutManners, 1, 0x0000_0101),
-                Set(InManners, 2, 0x0000_0101),
-            ],
-            LabelOffsets,
-            Fault::Unused,
+            "the empty name",
+            &[Set(ModuleNameOffsets, 1, 0)],
+            ModuleNameText,
         ),
-        (&[Set(FileUnits, 0, 1)], FileUnits, Fault::Unpaired),
-        (&[Set(FileModules, 0, 1)], FileModules, Fault::Unpaired),
     ];
 
-    for (first, (_, section, fault)) in steps.iter().enumerate() {
-        let changes: Vec<Change> = steps[first..]
-            .iter()
-            .flat_map(|(changes, _, _)| changes.iter().copied())
-            .collect();
-        let refused = OpenError::Malformed {
-            section: *section,
-            fault: *fault,
-        };
-        assert_eq!(opened(&changes), Err(refused), "from step {first}");
-    }
+    assert_each_is_refused(Fault::EmptyPart, &planted);
 }

@@ -28,6 +28,8 @@ pub enum Fault {
     /// Two neighbouring items of the section are not in their order, or
     /// are one item twice.
     Unsorted,
+    /// A module name of the section is empty, or has an empty part.
+    EmptyPart,
     /// A byte of the section stands for no kind, no certainty or no hop
     /// word.
     Unknown,

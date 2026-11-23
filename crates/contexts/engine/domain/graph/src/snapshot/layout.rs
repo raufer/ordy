@@ -2,19 +2,24 @@
 //! The layout of a snapshot: a header of 28 bytes, a table of 20 entries, then the 20 sections, one after the other in the table's order.
 //!
 //! The header is the signature, 12 bytes; the version, its major and then
-//! its minor, a number of 4 bytes each; and the seal, 8 bytes. An entry of the table is two numbers of 8
-//! bytes: where its section starts, counted from the first byte of the
-//! snapshot, and how many bytes it holds. Every number is little-endian.
+//! its minor, a number of 4 bytes each; and the seal, 8 bytes: the seal of
+//! `facts`, of the 20 bytes before it and of every byte after it. An entry
+//! of the table is two numbers of 8 bytes: where its section starts,
+//! counted from the first byte of the snapshot, and how many bytes it
+//! holds. Every number is little-endian.
 //! The first section starts where the table ends, each next one where the
 //! one before it ends, and the last ends where the bytes of minor 0 end:
 //! what a later minor appends follows it. The sections of numbers of 4
 //! bytes come first, then the sections of bytes, so that every number
 //! stands at a multiple of 4 from the snapshot's start.
 
+use facts::Version;
+
 /// The signature that every snapshot opens with: 12 bytes of ASCII.
 pub(crate) const SIGNATURE: [u8; 12] = *b"frozen graph";
 
-/// Names a version of the layout by its major and its minor.
+/// The version of the layout that this crate writes, and the major that
+/// it reads: 1.0.
 ///
 /// A minor appends bytes after the last section of the minor before it,
 /// and changes nothing that an earlier minor wrote, so that a reader of an
@@ -23,15 +28,6 @@ pub(crate) const SIGNATURE: [u8; 12] = *b"frozen graph";
 /// width among them, is a new major, which a reader of another major
 /// refuses. A snapshot is kept to save a freeze, so a new major costs one
 /// freeze of each graph.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Version {
-    /// The major: a reader reads its own alone.
-    pub major: u32,
-    /// The minor: a reader reads every minor of its major.
-    pub minor: u32,
-}
-
-/// The version that this crate writes, and the major that it reads: 1.0.
 pub const VERSION: Version = Version { major: 1, minor: 0 };
 
 /// Where the major stands: after the signature.

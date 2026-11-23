@@ -13,7 +13,6 @@ use super::layout::{
     TABLE_END, VERSION,
 };
 use super::read::Sections;
-use super::seal::seal;
 
 /// Returns where each section of the snapshot `bytes` lies.
 ///
@@ -52,7 +51,7 @@ pub(crate) fn opened(bytes: &[u8]) -> Result<Layout, OpenError> {
     ) else {
         return Err(OpenError::Corrupt);
     };
-    if held != seal(before, after) {
+    if held != facts::seal(&[before, after]) {
         return Err(OpenError::Corrupt);
     }
     let (layout, end) = table(bytes)?;

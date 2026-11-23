@@ -25,18 +25,24 @@ pub enum Loads {
 
 /// An edge of the graph of the role `R`: the file `from` can load the file
 /// `to`.
+///
+/// Two edges compare in the order of their fields below, which is the
+/// order in which a graph gives them: by the file that they go from, the
+/// file that they go to, their mechanism, their hop word, and last their
+/// certainty. So the edges that go from one file, and those that go to
+/// one file, arrive rising.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Edge<R: Role> {
     /// The file that can load.
     pub from: FileId<R>,
     /// The file that it can load.
     pub to: FileId<R>,
-    /// How sure the graph is of the edge.
-    pub certainty: Certainty,
-    /// When `to` loads, by its hop word.
-    pub loads: Loads,
     /// How the edge is known: the id of its label.
     pub mechanism: MechanismId<R>,
+    /// When `to` loads, by its hop word.
+    pub loads: Loads,
+    /// How sure the graph is of the edge.
+    pub certainty: Certainty,
 }
 
 /// The manner of an edge: how sure the graph is of it, when its target

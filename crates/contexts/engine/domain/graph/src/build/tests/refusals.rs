@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the builder: what a freeze makes of content given twice or out of its order, and each thing that makes no graph, in the order in which a freeze looks for it.
+//! Each thing that makes no graph, with what a freeze names of it, and the order in which a freeze looks for them.
 
-use super::{BuildError, Builder};
-use crate::{Certainty, Graph, Head, Kind, Loads};
-
-/// The label that these tests give their edges.
-const STATEMENT: &str = "import statement";
-
-/// Gives `builder` a certain edge at import, by an import statement.
-fn edge(builder: &mut Builder, from: &str, to: &str) {
-    builder.edge(from, to, Certainty::Certain, Loads::AtImport, STATEMENT);
-}
+use super::given::edge;
+use crate::build::intern::Interner;
+use crate::{BuildError, Builder, Certainty, Graph, Head, Kind, Loads};
 
 /// A content that makes no graph: what gives it to a builder, and the
 /// refusal that a freeze owes it.
@@ -21,104 +14,6 @@ fn refused(given: fn(&mut Builder)) -> Option<BuildError> {
     let mut builder = Builder::default();
     given(&mut builder);
     builder.freeze().err()
-}
-
-/// The same content given in another order, and some of it twice, freezes to the same bytes.
-///
-/// Scenario: two files, an edge between them, a unit and a module name are given to one builder in one order, and to another in the reverse order with each file, the edge and the module name given twice.
-///
-/// Expected behavior:
-/// - both freeze, and to the same bytes.
-#[test]
-fn the_same_content_given_in_another_order_and_twice_freezes_to_the_same_bytes() {
-    let mut first = Builder::default();
-    first.file("a.py", Kind::Source);
-    first.file("b.py", Kind::Test);
-    edge(&mut first, "a.py", "b.py");
-    first.unit("u", &["a.py", "b.py"]);
-    first.module("a.py", "a");
-    let mut second = Builder::default();
-    second.module("a.py", "a");
-    second.module("a.py", "a");
-    second.unit("u", &["b.py", "a.py", "b.py"]);
-    edge(&mut second, "a.py", "b.py");
-    edge(&mut second, "a.py", "b.py");
-    second.file("b.py", Kind::Test);
-    second.file("a.py", Kind::Source);
-    second.file("b.py", Kind::Test);
-    second.file("a.py", Kind::Source);
-
-    let (first, second) = (first.freeze().unwrap(), second.freeze().unwrap());
-
-    assert_eq!(first.as_bytes(), second.as_bytes());
-}
-
-/// An edge given as certain and as possible is one certain edge, and edges of another hop word or mechanism stand beside it.
-///
-/// Scenario: between two files, in one direction, an edge at import by an import statement is given as possible, then as certain, then as possible again; an edge later by an import statement and an edge at import by a parent package are each given once, as possible.
-///
-/// Expected behavior:
-/// - the graph holds 3 edges;
-/// - the edge at import by an import statement is certain;
-/// - the other two are possible.
-#[test]
-fn an_edge_given_as_certain_and_as_possible_is_one_certain_edge() {
-    let mut builder = Builder::default();
-    builder.file("a.py", Kind::Source);
-    builder.file("b.py", Kind::Source);
-    builder.edge(
-        "a.py",
-        "b.py",
-        Certainty::Possible,
-        Loads::AtImport,
-        STATEMENT,
-    );
-    builder.edge(
-        "a.py",
-        "b.py",
-        Certainty::Certain,
-        Loads::AtImport,
-        STATEMENT,
-    );
-    builder.edge(
-        "a.py",
-        "b.py",
-        Certainty::Possible,
-        Loads::AtImport,
-        STATEMENT,
-    );
-    builder.edge("a.py", "b.py", Certainty::Possible, Loads::Later, STATEMENT);
-    builder.edge(
-        "a.py",
-        "b.py",
-        Certainty::Possible,
-        Loads::AtImport,
-        "parent package",
-    );
-
-    let snapshot = builder.freeze().unwrap();
-
-    let graph: Graph<'_, Head> = Graph::of(&snapshot);
-    let a = graph.file("a.py").unwrap();
-    let manner: Vec<_> = graph
-        .edges_from(a)
-        .map(|edge| {
-            (
-                graph.label(edge.mechanism).unwrap(),
-                edge.loads,
-                edge.certainty,
-            )
-        })
-        .collect();
-    assert_eq!(graph.edge_count(), 3);
-    assert_eq!(manner[0], (STATEMENT, Loads::AtImport, Certainty::Certain));
-    assert_eq!(
-        manner[1..],
-        [
-            (STATEMENT, Loads::Later, Certainty::Possible),
-            ("parent package", Loads::AtImport, Certainty::Possible)
-        ]
-    );
 }
 
 /// Gives `builder` four files, `a.py`, `m.py`, `q.py` and `z.py`.
@@ -172,6 +67,14 @@ fn modules_of_strangers(builder: &mut Builder) {
     builder.module("a.py", "a");
 }
 
+/// Gives `builder` four files, the empty module name for `z.py`, and a
+/// module name of two dots in a row for `a.py`.
+fn hollow_modules(builder: &mut Builder) {
+    four_files(builder);
+    builder.module("z.py", "");
+    builder.module("a.py", "a..b");
+}
+
 /// Gives `builder` four files, and two module names each for `z.py` and
 /// `a.py`.
 fn two_modules_each(builder: &mut Builder) {
@@ -191,7 +94,7 @@ fn one_module_twice(builder: &mut Builder) {
 
 /// Each thing that makes no graph is refused with its own error, which names what comes first in order.
 ///
-/// Scenario: the members are 8 contents, each with one kind of fault planted twice, the later one in order given first: two files of both kinds; an edge from and an edge to paths that are no files; two pairs of units of one name; a unit that holds two paths that are no files; two files in two units, one of them in a third; module names given to two paths that are no files; two files given two module names each; and two module names given to two files each.
+/// Scenario: the members are 9 contents, each with one kind of fault planted twice, the later one in order given first: two files of both kinds; an edge from and an edge to paths that are no files; two pairs of units of one name; a unit that holds two paths that are no files; two files in two units, one of them in a third; module names given to two paths that are no files; two files given a module name with an empty part; two files given two module names each; and two module names given to two files each.
 ///
 /// Expected behavior:
 /// - a graph with none of these, whose one file, one edge and one unit's file are each given twice, freezes;
@@ -200,7 +103,7 @@ fn one_module_twice(builder: &mut Builder) {
 fn each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order() {
     let text = |text: &str| text.to_owned();
     let path = text("a.py");
-    let cases: [Refused; 8] = [
+    let cases: [Refused; 9] = [
         (both_kinds, BuildError::Kinds { path: path.clone() }),
         (edges_of_strangers, BuildError::Edge { path: path.clone() }),
         (units_twice, BuildError::Named { unit: text("a") }),
@@ -222,6 +125,13 @@ fn each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order() {
         (
             modules_of_strangers,
             BuildError::Module { path: path.clone() },
+        ),
+        (
+            hollow_modules,
+            BuildError::EmptyPart {
+                path: path.clone(),
+                module: text("a..b"),
+            },
         ),
         (two_modules_each, BuildError::Modules { path }),
         (
@@ -248,7 +158,7 @@ fn each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order() {
 /// Gives `builder` three files, and each fault from the one at `first` to
 /// the one at `last`, in the order in which a freeze looks for them.
 fn faults(builder: &mut Builder, first: usize, last: usize) {
-    let faults: [fn(&mut Builder); 9] = [
+    let faults: [fn(&mut Builder); 10] = [
         |builder| {
             builder.file("k.py", Kind::Source);
             builder.file("k.py", Kind::Test);
@@ -264,6 +174,7 @@ fn faults(builder: &mut Builder, first: usize, last: usize) {
             builder.unit("two", &["a.py"]);
         },
         |builder| builder.module("nowhere.py", "nowhere"),
+        |builder| builder.module("c.py", "c."),
         |builder| {
             builder.module("a.py", "a");
             builder.module("a.py", "also");
@@ -289,49 +200,48 @@ fn faults(builder: &mut Builder, first: usize, last: usize) {
 
 /// A freeze looks for what makes no graph in one order, through its last step.
 ///
-/// Scenario: the members are 9 contents of three files. The first holds one fault of each of the first 8 kinds, and each of the next 7 holds one kind fewer, the kind that the one before it was refused for; the ninth holds the eighth kind, a module name of two files, and the last kind, 65,537 labels.
+/// Scenario: the members are 10 contents of three files. The first holds one fault of each of the first 9 kinds, and each of the next 8 holds one kind fewer, the kind that the one before it was refused for; the tenth holds the ninth kind, a module name of two files, and the last kind, 65,537 labels.
 ///
 /// Expected behavior:
-/// - the first 8 contents are refused, in turn, as `Kinds`, `Edge`, `Named`, `Unit`, `Shared`, `Module`, `Modules` and `Ambiguous`;
-/// - the ninth is refused as `Ambiguous` too, and not as `TooLarge`.
+/// - the first 9 contents are refused, in turn, as `Kinds`, `Edge`, `Named`, `Unit`, `Shared`, `Module`, `EmptyPart`, `Modules` and `Ambiguous`;
+/// - the tenth is refused as `Ambiguous` too, and not as `TooLarge`.
 #[test]
 fn a_freeze_looks_for_what_makes_no_graph_in_one_order_through_its_last_step() {
     let text = |text: &str| text.to_owned();
     let path = text("nowhere.py");
+    let unit = BuildError::Unit {
+        unit: text("stray"),
+        path: path.clone(),
+    };
+    let shared = BuildError::Shared {
+        path: text("a.py"),
+        unit: text("one"),
+        other: text("two"),
+    };
+    let hollow = BuildError::EmptyPart {
+        path: text("c.py"),
+        module: text("c."),
+    };
     let ambiguous = BuildError::Ambiguous {
         module: text("same"),
     };
     let expected = [
-        (0, 7, BuildError::Kinds { path: text("k.py") }),
-        (1, 7, BuildError::Edge { path: path.clone() }),
+        (0, 8, BuildError::Kinds { path: text("k.py") }),
+        (1, 8, BuildError::Edge { path: path.clone() }),
         (
             2,
-            7,
+            8,
             BuildError::Named {
                 unit: text("twice"),
             },
         ),
-        (
-            3,
-            7,
-            BuildError::Unit {
-                unit: text("stray"),
-                path: path.clone(),
-            },
-        ),
-        (
-            4,
-            7,
-            BuildError::Shared {
-                path: text("a.py"),
-                unit: text("one"),
-                other: text("two"),
-            },
-        ),
-        (5, 7, BuildError::Module { path }),
-        (6, 7, BuildError::Modules { path: text("a.py") }),
-        (7, 7, ambiguous.clone()),
-        (7, 8, ambiguous),
+        (3, 8, unit),
+        (4, 8, shared),
+        (5, 8, BuildError::Module { path }),
+        (6, 8, hollow),
+        (7, 8, BuildError::Modules { path: text("a.py") }),
+        (8, 8, ambiguous.clone()),
+        (8, 9, ambiguous),
     ];
 
     for (first, last, expected) in expected {
@@ -351,7 +261,7 @@ fn a_freeze_looks_for_what_makes_no_graph_in_one_order_through_its_last_step() {
 /// Scenario: two graphs of one file are given edges from the file to itself, each by a label of its own: 65,536 of them, as many as the two bytes of an edge's mechanism tell apart, and one more.
 ///
 /// Expected behavior:
-/// - the graph of 65,536 labels freezes, and holds 65,536 mechanisms;
+/// - the graph of 65,536 labels freezes, and its bytes open as a graph of 65,536 mechanisms;
 /// - the graph of 65,537 labels is refused as `TooLarge`.
 #[test]
 fn a_graph_of_65_536_labels_freezes_and_one_of_65_537_is_refused_as_too_large() {
@@ -368,6 +278,63 @@ fn a_graph_of_65_536_labels_freezes_and_one_of_65_537_is_refused_as_too_large() 
     let (fits, one_more) = (labelled(65_536), labelled(65_537));
 
     let fits = fits.unwrap();
-    assert_eq!(Graph::<Head>::of(&fits).mechanisms().len(), 65_536);
+    let opened = Graph::<Head>::open(fits.as_bytes()).unwrap();
+    assert_eq!(opened.mechanisms().len(), 65_536);
+    assert_eq!(one_more.err(), Some(BuildError::TooLarge));
+}
+
+/// A module name that is empty or has an empty part is refused, and a name of whole parts is not.
+///
+/// Scenario: the members are 7 module names, each given to the one file of a graph of its own: the empty name, `.`, `.a`, `a.` and `a..b`; then `a` and `a.b`.
+///
+/// Expected behavior:
+/// - each of the first five is refused as `EmptyPart`, with the file's path and the name;
+/// - `a` and `a.b` freeze.
+#[test]
+fn a_module_name_that_is_empty_or_has_an_empty_part_is_refused_and_a_name_of_whole_parts_is_not() {
+    let named = |module: &str| {
+        let mut builder = Builder::default();
+        builder.file("a.py", Kind::Source);
+        builder.module("a.py", module);
+        builder.freeze().err()
+    };
+
+    for module in ["", ".", ".a", "a.", "a..b"] {
+        let refused = BuildError::EmptyPart {
+            path: "a.py".to_owned(),
+            module: module.to_owned(),
+        };
+        assert_eq!(named(module), Some(refused), "{module}");
+    }
+    for module in ["a", "a.b"] {
+        assert_eq!(named(module), None, "{module}");
+    }
+}
+
+/// A builder that keeps as many paths as it can keeps no further one, and its freeze is refused as too large.
+///
+/// Scenario: two builders keep 2 paths at most, where a builder keeps as many as there are numbers of 4 bytes below the last, which stands for none. Each is given 2 files, the first of them twice; the second is then given a third file.
+///
+/// Expected behavior:
+/// - the first freezes, to a graph of 2 files;
+/// - the second is refused as `TooLarge`.
+#[test]
+fn a_builder_that_keeps_as_many_paths_as_it_can_is_refused_as_too_large_at_one_more() {
+    let given = |paths: &[&str]| {
+        let mut builder = Builder {
+            paths: Interner::keeping(2),
+            ..Builder::default()
+        };
+        for path in paths {
+            builder.file(path, Kind::Source);
+        }
+        builder.freeze()
+    };
+
+    let fits = given(&["a.py", "b.py", "a.py"]);
+    let one_more = given(&["a.py", "b.py", "a.py", "c.py"]);
+
+    let fits = fits.unwrap();
+    assert_eq!(Graph::<Head>::of(&fits).files().len(), 2);
     assert_eq!(one_more.err(), Some(BuildError::TooLarge));
 }

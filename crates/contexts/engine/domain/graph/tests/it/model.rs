@@ -186,7 +186,7 @@ fn drawn(content: &Content) -> Vec<Said> {
 /// - the test files read back are the model's test files, and the source files its source files;
 /// - the edges that go from each file are, with their manner, the edges drawn, each once and certain where any giving of it was certain; and the edges that go to each file are the same edges;
 /// - the units read back have the model's names, and each the model's files;
-/// - each file has the kind, the unit and the module name that was drawn for it, and each module name drawn resolves to its file.
+/// - each file has the kind, the unit and the module name that was drawn for it, and each module name drawn resolves to itself, with no part dropped, and to its file.
 #[test]
 fn the_frozen_graph_answers_as_the_reference_model_does_on_drawn_graphs() {
     for seed in 0..SEEDS {
@@ -255,11 +255,36 @@ fn the_frozen_graph_answers_as_the_reference_model_does_on_drawn_graphs() {
         }
         assert_eq!(answered(&graph).unwrap(), drawn(&content), "seed {seed}");
         for (path, module) in &content.modules {
-            assert_eq!(
-                graph.resolve(module),
-                graph.file(path),
-                "seed {seed}: {module}"
-            );
+            let resolved = graph.resolve(module).unwrap();
+            let files: Vec<_> = resolved.files().collect();
+            assert_eq!(resolved.module(), module, "seed {seed}");
+            assert_eq!(resolved.dropped(), 0, "seed {seed}: {module}");
+            assert_eq!(files, [graph.file(path).unwrap()], "seed {seed}: {module}");
+        }
+    }
+}
+
+/// The edges at each file of a drawn graph rise in the order in which two edges compare.
+///
+/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, each given to a builder in a shuffled order and frozen; the edges that go from each file, and those that go to it, are read.
+///
+/// Expected behavior:
+/// - the edges that go from each file rise, each greater than the one before it;
+/// - the edges that go to each file rise so too.
+#[test]
+fn the_edges_at_each_file_of_a_drawn_graph_rise_in_the_order_in_which_two_edges_compare() {
+    for seed in 0..SEEDS {
+        let mut rng = Rng::with_seed(seed);
+        let content = content(&mut rng);
+        let order = content.order(&mut rng);
+        let snapshot = content.frozen(&order, &mut rng).unwrap();
+
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+        for file in graph.files() {
+            let rising = |before: &_, after: &_| before < after;
+            assert!(graph.edges_from(file).is_sorted_by(rising), "seed {seed}");
+            assert!(graph.edges_to(file).is_sorted_by(rising), "seed {seed}");
         }
     }
 }

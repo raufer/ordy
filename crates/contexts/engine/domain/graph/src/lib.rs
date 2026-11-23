@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph.
 //!
+//! Of what that line names, the crate holds today the builder, the
+//! snapshot, the frozen graph and what a dotted name resolves to. It holds
+//! no alignment of two graphs, and no set or chain asked of a graph.
+//!
 //! A [`Builder`] takes a graph's content in any order: each file with its
 //! path and its [`Kind`]; each edge from a file to a file with its manner,
 //! which is its [`Certainty`], when its target [`Loads`] and the label of
@@ -44,9 +48,14 @@
 //!     .edges_from(app)
 //!     .filter_map(|edge| graph.path(edge.to))
 //!     .collect();
+//! let resolved = graph
+//!     .resolve("billing.ledger.Entry")
+//!     .ok_or("the name resolves")?;
+//! let files: Vec<_> = resolved.files().filter_map(|file| graph.path(file)).collect();
 //!
 //! assert_eq!(loaded, ["billing/ledger.py"]);
-//! assert_eq!(graph.resolve("billing.ledger.Entry"), graph.file("billing/ledger.py"));
+//! assert_eq!((resolved.module(), resolved.dropped()), ("billing.ledger", 1));
+//! assert_eq!(files, ["billing/ledger.py"]);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
@@ -55,11 +64,12 @@ mod edge;
 mod graph;
 mod id;
 mod kind;
+mod name;
 mod snapshot;
 
 pub use build::{BuildError, Builder};
 pub use edge::{Certainty, Edge, Loads};
-pub use graph::{Edges, Graph};
+pub use graph::{Edges, Graph, Resolved};
 pub use id::{Base, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::Kind;
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};

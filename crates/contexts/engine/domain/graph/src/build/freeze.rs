@@ -11,6 +11,7 @@ use super::builder::{Builder, Given};
 use super::error::BuildError;
 use crate::edge::{Manner, identity};
 use crate::kind::Kind;
+use crate::name::is_dotted;
 use crate::snapshot::{Arc, Content, Snapshot, written};
 
 /// Returns the place of the text at `number` among the texts that `ranks`
@@ -42,8 +43,9 @@ impl Builder {
     /// [`BuildError::Named`], two units of one name; [`BuildError::Unit`],
     /// a unit that holds a path that is no file; [`BuildError::Shared`], a
     /// file in two units; [`BuildError::Module`], a module name given to a
-    /// path that is no file; [`BuildError::Modules`], a file given two
-    /// module names; [`BuildError::Ambiguous`], two files given one module
+    /// path that is no file; [`BuildError::EmptyPart`], a module name that
+    /// is empty or has an empty part; [`BuildError::Modules`], a file
+    /// given two module names; [`BuildError::Ambiguous`], two files given one module
     /// name; and [`BuildError::TooLarge`], more than a snapshot counts.
     pub fn freeze(self) -> Result<Snapshot, BuildError> {
         if self.full {
@@ -230,6 +232,18 @@ impl Builder {
         if let Some(path) = stranger {
             return Err(BuildError::Module {
                 path: path.to_owned(),
+            });
+        }
+        let hollow = self
+            .modules
+            .iter()
+            .filter(|(_, name)| !is_dotted(name))
+            .map(|(path, name)| (self.paths.text(*path), &**name))
+            .min();
+        if let Some((path, module)) = hollow {
+            return Err(BuildError::EmptyPart {
+                path: path.to_owned(),
+                module: module.to_owned(),
             });
         }
         let mut by_file: Vec<(u32, &str)> = self

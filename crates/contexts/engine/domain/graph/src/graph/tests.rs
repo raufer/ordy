@@ -95,6 +95,8 @@ fn the_files_stand_in_the_order_of_their_paths_and_each_is_found_by_its_path() {
 /// - the mechanisms are `import statement`, then `parent package`, and each is found by its label, and `folded` by none;
 /// - the edges from `a.py` are those to `b.py`, by an import statement at import and then for types only, then by a parent package; and then the one to `c.py`;
 /// - the edges to `b.py` are the three from `a.py` in the same order, then the one from `c.py`;
+/// - the edges from `a.py`, and those to `b.py`, rise in the order in which two edges compare;
+/// - the edges from `a.py` say that they are 4 before one is taken and 3 after, and 3 more arrive;
 /// - no edge goes from `b.py`, and none to `a.py`.
 #[test]
 fn the_edges_at_a_file_stand_by_their_other_end_then_their_mechanism_then_their_hop_word() {
@@ -162,6 +164,13 @@ fn the_edges_at_a_file_stand_by_their_other_end_then_their_mechanism_then_their_
         to_b,
         [to_b_from_a[0], to_b_from_a[1], to_b_from_a[2], from_c]
     );
+    assert!(graph.edges_from(a).is_sorted());
+    assert!(graph.edges_to(b).is_sorted());
+    let mut left = graph.edges_from(a);
+    assert_eq!((left.len(), left.size_hint()), (4, (4, Some(4))));
+    left.next();
+    assert_eq!((left.len(), left.size_hint()), (3, (3, Some(3))));
+    assert_eq!(left.count(), 3);
     assert_eq!(graph.edges_from(b).len(), 0);
     assert_eq!(graph.edges_to(a).len(), 0);
 }
@@ -201,22 +210,31 @@ fn a_unit_gives_its_files_in_the_order_of_their_paths_and_a_file_its_unit() {
     assert_eq!(unit_of("app.py"), None);
 }
 
-/// A dotted name resolves to the file whose module name is its longest prefix that ends at a dot.
+/// A dotted name resolves to its longest module name, and says how many parts it dropped.
 ///
-/// Scenario: in the graph of the package, the module names are `app`, `billing` and `billing.ledger`, each as it was given, and `notes.txt` was given none; nine dotted names are resolved.
+/// Scenario: in the graph of the package, the module names are `app`, `billing` and `billing.ledger`, each as it was given, and `notes.txt` was given none; five dotted names that hold a module name are resolved, then four that hold none, then five that are empty or have an empty part.
 ///
 /// Expected behavior:
 /// - each file gives the module name that it was given, and `notes.txt` none;
-/// - `billing.ledger` and `billing.ledger.Entry.new` resolve to `billing/ledger.py`;
-/// - `billing`, `billing.invoice` and `billing.ledgers` resolve to `billing/__init__.py`, the last since `billing.ledger` is no prefix of it that ends at a dot;
-/// - `billin`, `apps`, `ledger` and the empty name resolve to no file.
+/// - `billing.ledger` resolves to itself, with no part dropped, and to `billing/ledger.py`; `billing.ledger.Entry.new` to the same, with 2 parts dropped;
+/// - `billing` resolves to itself and to `billing/__init__.py`; `billing.invoice` and `billing.ledgers` to the same, each with 1 part dropped, the last since `billing.ledger` is no prefix of it that ends at a dot;
+/// - `billin`, `apps`, `ledger` and `Billing.ledger` resolve to nothing;
+/// - the empty name, `.`, `.billing`, `billing.` and `billing..ledger` resolve to nothing, though `billing` is what is left of the last two once a part is dropped.
 #[test]
-fn a_dotted_name_resolves_to_the_file_whose_module_name_is_its_longest_prefix() {
+fn a_dotted_name_resolves_to_its_longest_module_name_and_says_how_many_parts_it_dropped() {
     let snapshot = package();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let file = |path| graph.file(path).unwrap();
 
-    let resolved = |name| graph.resolve(name).map(|file| graph.path(file).unwrap());
+    let resolved = |name| {
+        graph.resolve(name).map(|resolved| {
+            let files: Vec<_> = resolved
+                .files()
+                .map(|file| graph.path(file).unwrap())
+                .collect();
+            (resolved.module(), resolved.dropped(), files)
+        })
+    };
 
     assert_eq!(graph.module(file("app.py")), Some("app"));
     assert_eq!(graph.module(file("billing/__init__.py")), Some("billing"));
@@ -225,18 +243,74 @@ fn a_dotted_name_resolves_to_the_file_whose_module_name_is_its_longest_prefix() 
         Some("billing.ledger")
     );
     assert_eq!(graph.module(file("notes.txt")), None);
-    assert_eq!(resolved("billing.ledger"), Some("billing/ledger.py"));
-    assert_eq!(
-        resolved("billing.ledger.Entry.new"),
-        Some("billing/ledger.py")
-    );
-    assert_eq!(resolved("billing"), Some("billing/__init__.py"));
-    assert_eq!(resolved("billing.invoice"), Some("billing/__init__.py"));
-    assert_eq!(resolved("billing.ledgers"), Some("billing/__init__.py"));
-    assert_eq!(resolved("billin"), None);
-    assert_eq!(resolved("apps"), None);
-    assert_eq!(resolved("ledger"), None);
-    assert_eq!(resolved(""), None);
+    let ledger = |dropped| Some(("billing.ledger", dropped, vec!["billing/ledger.py"]));
+    let billing = |dropped| Some(("billing", dropped, vec!["billing/__init__.py"]));
+    assert_eq!(resolved("billing.ledger"), ledger(0));
+    assert_eq!(resolved("billing.ledger.Entry.new"), ledger(2));
+    assert_eq!(resolved("billing"), billing(0));
+    assert_eq!(resolved("billing.invoice"), billing(1));
+    assert_eq!(resolved("billing.ledgers"), billing(1));
+    for name in ["billin", "apps", "ledger", "Billing.ledger"] {
+        assert_eq!(resolved(name), None, "{name}");
+    }
+    for name in ["", ".", ".billing", "billing.", "billing..ledger"] {
+        assert_eq!(resolved(name), None, "{name}");
+    }
+}
+
+/// A place of the graph's files gives its file back, and a place past them gives none.
+///
+/// Scenario: in the graph of the package, of 4 files, the file at each place from 0 to 3 is asked, then the file at 4 and at the largest number of 4 bytes.
+///
+/// Expected behavior:
+/// - the file at each place is the file that the graph lists there, and its index is the place;
+/// - no file is at 4, and none at the largest number of 4 bytes.
+#[test]
+fn a_place_of_the_graph_s_files_gives_its_file_back_and_a_place_past_them_gives_none() {
+    let snapshot = package();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let listed: Vec<_> = graph.files().collect();
+
+    for (place, file) in (0..4).zip(&listed) {
+        assert_eq!(graph.file_at(place), Some(*file), "{place}");
+        assert_eq!(file.index(), place);
+    }
+    assert_eq!(graph.file_at(4), None);
+    assert_eq!(graph.file_at(u32::MAX), None);
+}
+
+/// A graph counts its files, its edges, its mechanisms and its units, each from its own list.
+///
+/// Scenario: a graph of 7 files, 11 edges of 3 labels, 2 units of 5 files in all and 1 module name is frozen and read: no two of its lists hold as many items, and none but those of its edges holds 11.
+///
+/// Expected behavior:
+/// - the graph holds 11 edges, as many as go from its files, and as many as go to them;
+/// - it holds 7 files, 3 mechanisms and 2 units.
+#[test]
+fn a_graph_counts_its_files_its_edges_its_mechanisms_and_its_units_each_from_its_own_list() {
+    let paths = ["0.py", "1.py", "2.py", "3.py", "4.py", "5.py", "6.py"];
+    let mut builder = Builder::default();
+    for path in paths {
+        builder.file(path, Kind::Source);
+    }
+    for (edge, label) in ["x", "y", "z"].into_iter().cycle().take(11).enumerate() {
+        let (from, to) = (paths[edge % 7], paths[edge % 5]);
+        builder.edge(from, to, Certainty::Certain, Loads::AtImport, label);
+    }
+    builder.unit("u", &paths[..3]);
+    builder.unit("v", &paths[3..5]);
+    builder.module("6.py", "six");
+    let snapshot = builder.freeze().unwrap();
+
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let from: usize = graph.files().map(|file| graph.edges_from(file).len()).sum();
+    let to: usize = graph.files().map(|file| graph.edges_to(file).len()).sum();
+    assert_eq!((graph.edge_count(), from, to), (11, 11, 11));
+    assert_eq!(graph.files().len(), 7);
+    assert_eq!(graph.mechanisms().len(), 3);
+    assert_eq!(graph.units().len(), 2);
 }
 
 /// An id of a larger graph of the same role names nothing in a smaller one.
@@ -320,20 +394,25 @@ fn a_frozen_graph_is_a_copied_borrow_of_its_bytes_and_reading_it_changes_none() 
 
 /// Two graphs are equal when their snapshots are the same bytes, and differ by any part of their content.
 ///
-/// Scenario: the graph of the package is frozen twice, and compared with itself and with the graph of one file.
+/// Scenario: the graph of the package is frozen twice, and compared with itself and with a graph of one file, `alone.py`, a source file; and that graph is compared with the graph of the same file as a test file.
 ///
 /// Expected behavior:
 /// - the two graphs of the package are equal;
-/// - the graph of the package and the graph of one file are not.
+/// - the graph of the package and the graph of one file are not;
+/// - the two graphs of one file are as many bytes, and are not equal.
 #[test]
 fn two_graphs_are_equal_when_their_snapshots_are_the_same_bytes() {
     let (first, second) = (package(), package());
-    let mut builder = Builder::default();
-    builder.file("alone.py", Kind::Source);
-    let other = builder.freeze().unwrap();
+    let [other, tested] = [Kind::Source, Kind::Test].map(|kind| {
+        let mut builder = Builder::default();
+        builder.file("alone.py", kind);
+        builder.freeze().unwrap()
+    });
 
     let first: Graph<'_, Head> = Graph::of(&first);
 
     assert_eq!(first, Graph::of(&second));
     assert_ne!(first, Graph::of(&other));
+    assert_eq!(other.as_bytes().len(), tested.as_bytes().len());
+    assert_ne!(Graph::<Head>::of(&other), Graph::of(&tested));
 }

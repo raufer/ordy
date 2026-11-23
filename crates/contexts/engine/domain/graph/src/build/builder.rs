@@ -95,8 +95,9 @@ impl Builder {
     }
 
     /// Gives the file at `path` its module name, `name`: the dotted name by
-    /// which an import statement names the file. The name is kept as it is
-    /// given, and nothing is read from the path.
+    /// which an import statement names the file, one or more parts joined
+    /// by dots, none of them empty. The name is kept as it is given, and
+    /// nothing is read from the path.
     pub fn module(&mut self, path: &str, name: &str) {
         if let Some(path) = self.path(path) {
             self.modules.push((path, name.into()));

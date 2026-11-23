@@ -480,8 +480,8 @@ name = "importa-graph"
 version = "0.0.1"
 dependencies = [
  "fastrand",
+ "importa-facts",
  "model",
- "sha2",
  "zerocopy",
 ]
 

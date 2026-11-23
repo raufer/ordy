@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the snapshot, a file for each behaviour: the bytes of one
 //! small graph written out by hand, each fault that a section or the table
-//! can hold planted in them, and bytes that are damaged, cut short or made
-//! up, with the small graph and its sections that they share.
+//! can hold planted in them, the order in which the sections are held,
+//! the most labels, bytes that are damaged, cut short or made up, and the
+//! text of each reason why bytes do not open, with the small graph and its
+//! sections that they share.
 
 mod golden;
 mod hostile;
+mod labels;
+mod order;
 mod planted;
 mod sample;
 mod table;
+mod texts;

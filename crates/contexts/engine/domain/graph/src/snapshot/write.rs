@@ -8,7 +8,6 @@
 
 use super::layout::{HEADER, Layout, NONE, SEALED_FROM, SECTIONS, SIGNATURE, TABLE_END, VERSION};
 use super::owned::Snapshot;
-use super::seal::seal;
 use crate::kind::Kind;
 
 /// An edge as a snapshot keeps it: its two files, each by its place among
@@ -50,12 +49,12 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     let mut file_units = vec![NONE; files];
     for (unit, (_, members)) in content.units.iter().enumerate() {
         for member in members {
-            *file_units.get_mut(usize::try_from(*member).ok()?)? = u32::try_from(unit).ok()?;
+            *file_units.get_mut(usize::try_from(*member).ok()?)? = numbered(unit)?;
         }
     }
     let mut file_modules = vec![NONE; files];
     for (module, (_, file)) in content.modules.iter().enumerate() {
-        *file_modules.get_mut(usize::try_from(*file).ok()?)? = u32::try_from(module).ok()?;
+        *file_modules.get_mut(usize::try_from(*file).ok()?)? = numbered(module)?;
     }
     let unit_names: Vec<&str> = content.units.iter().map(|(name, _)| *name).collect();
     let module_names: Vec<&str> = content.modules.iter().map(|(name, _)| *name).collect();
@@ -88,6 +87,12 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     writer.texts(&unit_names);
     writer.texts(&module_names);
     writer.sealed()
+}
+
+/// Returns `place` as the number of a unit or of a module name; none where
+/// it is past the numbers of 4 bytes, or is the one that stands for "none".
+fn numbered(place: usize) -> Option<u32> {
+    u32::try_from(place).ok().filter(|number| *number != NONE)
 }
 
 /// Returns how many edges go from each of `files` files of `content`.
@@ -197,7 +202,7 @@ impl Writer {
             *end = start;
         }
         bytes.extend_from_slice(&self.body);
-        let seal = seal(bytes.get(..SEALED_FROM)?, bytes.get(HEADER..)?);
+        let seal = facts::seal(&[bytes.get(..SEALED_FROM)?, bytes.get(HEADER..)?]);
         for (slot, byte) in bytes.iter_mut().skip(SEALED_FROM).zip(seal) {
             *slot = byte;
         }

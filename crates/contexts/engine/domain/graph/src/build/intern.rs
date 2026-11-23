@@ -2,25 +2,65 @@
 //! Keeps each text that a builder is given once, under a number.
 
 use std::collections::HashMap;
+use std::fmt;
+
+/// The most texts that are kept: as many as there are numbers of 4 bytes
+/// below the last one, which stands for "none" in a snapshot and so
+/// numbers no text.
+const MOST: usize = 0xFFFF_FFFF;
 
 /// The texts given so far, each once, numbered in the order in which each
 /// first arrived. The table is only ever looked up, never walked, so no
 /// answer depends on its order.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone)]
 pub(super) struct Interner {
     /// The number of each text.
     numbers: HashMap<Box<str>, u32>,
     /// The texts, each at its number.
     texts: Vec<Box<str>>,
+    /// The most texts that are kept.
+    most: usize,
+}
+
+/// Prints the texts in the order in which each first arrived, and never
+/// the table that numbers them, whose order differs from one interner to
+/// the next.
+impl fmt::Debug for Interner {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_list().entries(&self.texts).finish()
+    }
+}
+
+impl Default for Interner {
+    fn default() -> Self {
+        Self {
+            numbers: HashMap::new(),
+            texts: Vec::new(),
+            most: MOST,
+        }
+    }
 }
 
 impl Interner {
+    /// Returns an interner that keeps `most` texts at most, where the
+    /// tests hold what a builder does at its last text.
+    #[cfg(test)]
+    pub(super) fn keeping(most: usize) -> Self {
+        Self {
+            most,
+            ..Self::default()
+        }
+    }
+
     /// Returns the number of `text`, which it keeps from its first
-    /// arrival; none where the texts are past what a number of 4 bytes
-    /// counts.
+    /// arrival; none where as many texts are kept already as an interner
+    /// keeps.
     pub(super) fn number(&mut self, text: &str) -> Option<u32> {
         if let Some(number) = self.numbers.get(text) {
             return Some(*number);
+        }
+        if self.texts.len() >= self.most {
+            return None;
         }
         let number = u32::try_from(self.texts.len()).ok()?;
         self.numbers.insert(text.into(), number);

@@ -47,6 +47,14 @@ pub enum BuildError {
         /// The path.
         path: String,
     },
+    /// A file is given a module name that is empty, or that has an empty
+    /// part: one that opens or ends with a dot, or holds two dots in a row.
+    EmptyPart {
+        /// The file's path.
+        path: String,
+        /// The module name.
+        module: String,
+    },
     /// A file is given two module names.
     Modules {
         /// The file's path.
@@ -90,6 +98,10 @@ impl fmt::Display for BuildError {
             Self::Module { path } => write!(
                 formatter,
                 "A module name is given to `{path}`, which is no file of the graph. Give the file, or leave its module name out."
+            ),
+            Self::EmptyPart { path, module } => write!(
+                formatter,
+                "The file `{path}` is given the module name `{module}`, which is empty or has an empty part. Give it a name of one or more parts joined by dots, none of them empty."
             ),
             Self::Modules { path } => write!(
                 formatter,

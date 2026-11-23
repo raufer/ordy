@@ -114,9 +114,9 @@ fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
     let edge = |from, to, certainty, loads, mechanism| Edge {
         from,
         to,
-        certainty,
-        loads,
         mechanism,
+        loads,
+        certainty,
     };
     let first = edge(a, b, Certainty::Certain, Loads::AtImport, statement);
     let second = edge(a, b, Certainty::Possible, Loads::Later, package);

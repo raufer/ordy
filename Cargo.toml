@@ -36,6 +36,7 @@ repository = "https://github.com/reveal-hub/importa"
 # its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
 cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
+facts = { package = "importa-facts", path = "crates/contexts/engine/domain/facts", version = "0.0.1" }
 formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
 
 # The workspace's lints, set once. A crate inherits them with

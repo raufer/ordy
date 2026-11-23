@@ -13,13 +13,13 @@ publish = false
 [lints]
 workspace = true
 
-# The snapshot's numbers are read in place through zerocopy's checked casts:
-# a run of bytes read as little-endian numbers of no alignment, with no
-# pointer code of this crate's own. The seal is the first 8 bytes of a
-# SHA-256, from RustCrypto's `sha2`, in pure Rust; the defaults that it takes
-# off are an allocator and object identifiers, which the crate uses neither.
+# `facts` gives the seal that a snapshot carries of itself, and the type of
+# its version, so that each has one home. The snapshot's numbers are read in
+# place through zerocopy's checked casts: a run of bytes read as
+# little-endian numbers of no alignment, with no pointer code of this
+# crate's own.
 [dependencies]
-sha2 = { version = "0.11.1", default-features = false }
+facts.workspace = true
 zerocopy = { version = "0.8.63", default-features = false }
 
 # The reference model, which the frozen graph is held equal to on random

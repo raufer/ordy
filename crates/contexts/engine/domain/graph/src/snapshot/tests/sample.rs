@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 20 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
 
-use sha2::{Digest, Sha256};
-
 use crate::{Builder, Certainty, Graph, Head, Kind, Loads, Section, Snapshot};
 
 /// The number that stands for "none" in a section, written out.
@@ -74,6 +72,20 @@ pub(super) fn numbers(numbers: &[u32]) -> Vec<u8> {
 pub(super) struct Parts(pub(super) Vec<Vec<u8>>);
 
 impl Parts {
+    /// Returns the sections of the snapshot `bytes`, each read where the
+    /// table of 20 entries says that it lies.
+    pub(super) fn of_snapshot(bytes: &[u8]) -> Self {
+        let number = |at: usize| {
+            let number = u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
+            usize::try_from(number).unwrap()
+        };
+        let section = |entry: usize| {
+            let (start, length) = (number(28 + 16 * entry), number(36 + 16 * entry));
+            bytes[start..start + length].to_vec()
+        };
+        Self((0..20).map(section).collect())
+    }
+
     /// Returns the bytes of `section`, to be changed.
     pub(super) fn of(&mut self, section: Section) -> &mut Vec<u8> {
         let at = Section::ALL
@@ -159,17 +171,13 @@ pub(super) fn parts() -> Parts {
     ])
 }
 
-/// Returns `bytes` sealed again by the layout's rule, written here a second
-/// time: bytes 20 to 27 are the first 8 bytes of the SHA-256 of the 20
-/// bytes before them and of every byte after them. Bytes shorter than a
-/// header are returned as they are.
+/// Returns `bytes` sealed again as the layout states: bytes 20 to 27 are
+/// the seal of the 20 bytes before them and of every byte after them.
+/// Bytes shorter than a header are returned as they are.
 pub(super) fn resealed(mut bytes: Vec<u8>) -> Vec<u8> {
     if bytes.len() >= 28 {
-        let digest = Sha256::new()
-            .chain_update(&bytes[..20])
-            .chain_update(&bytes[28..])
-            .finalize();
-        bytes[20..28].copy_from_slice(&digest[..8]);
+        let seal = facts::seal(&[&bytes[..20], &bytes[28..]]);
+        bytes[20..28].copy_from_slice(&seal);
     }
     bytes
 }

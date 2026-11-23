@@ -20,6 +20,17 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         ids(self.sections.bytes(Section::Kinds).len(), FileId::new)
     }
 
+    /// Returns the file at `index` of the graph's files, in the order of
+    /// their paths, counted from 0: the id whose [`FileId::index`] is
+    /// `index`; none where the graph holds no file there. So a caller
+    /// keeps what it knows of each file in a list of as many places as the
+    /// graph has files, and comes back from a place to its file.
+    #[must_use]
+    pub fn file_at(&self, index: u32) -> Option<FileId<R>> {
+        let files = self.sections.bytes(Section::Kinds).len();
+        (place(index) < files).then_some(FileId::new(index))
+    }
+
     /// Returns the file at `path`; none where the graph has none there.
     #[must_use]
     pub fn file(&self, path: &str) -> Option<FileId<R>> {

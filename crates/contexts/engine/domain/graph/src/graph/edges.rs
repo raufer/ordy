@@ -47,9 +47,9 @@ impl<R: Role> Iterator for Edges<'_, R> {
         Some(Edge {
             from,
             to,
-            certainty: manner.certainty,
-            loads: manner.loads,
             mechanism: MechanismId::new(u32::from(manner.mechanism)),
+            loads: manner.loads,
+            certainty: manner.certainty,
         })
     }
 
@@ -63,7 +63,8 @@ impl<R: Role> ExactSizeIterator for Edges<'_, R> {}
 impl<'bytes, R: Role> Graph<'bytes, R> {
     /// Returns the edges that go from `file`, what it can load, by their
     /// target, then their mechanism, then their hop word; none for a file
-    /// that the graph does not hold.
+    /// that the graph does not hold. A target that several edges go to
+    /// arrives several times in a row, once for each edge.
     #[must_use]
     pub fn edges_from(&self, file: FileId<R>) -> Edges<'bytes, R> {
         let sections = [
@@ -76,7 +77,8 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
 
     /// Returns the edges that go to `file`, what can load it, by their
     /// source, then their mechanism, then their hop word; none for a file
-    /// that the graph does not hold.
+    /// that the graph does not hold. A source that several edges go from
+    /// arrives several times in a row, once for each edge.
     #[must_use]
     pub fn edges_to(&self, file: FileId<R>) -> Edges<'bytes, R> {
         let sections = [Section::InOffsets, Section::InSources, Section::InManners];

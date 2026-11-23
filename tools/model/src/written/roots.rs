@@ -44,8 +44,6 @@ pub enum States {
 pub struct Project {
     /// The project's folder: a path from the top, or [`TOP`].
     pub folder: String,
-    /// The project's name, where its file gives one.
-    pub name: Option<String>,
     /// What its file says of where its modules are.
     pub states: States,
 }
@@ -83,37 +81,22 @@ fn under(folder: &str, file: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// Returns the roots inferred for `project`, whose own files are `own`, in
-/// their order (1.18): its folder `src`, where a file of the project stands
-/// under it; its folder of the project's name, where a file of the project
-/// stands under it and it holds no `__init__.py`; and its own folder.
-fn inferred(project: &Project, own: &[&File]) -> Vec<String> {
-    let holds = |folder: &str| own.iter().any(|file| under(folder, file));
+/// Returns the root inferred for `project`, whose own files are `own`
+/// (1.18): its folder `src`, where a file of the project stands under it;
+/// and its own folder otherwise.
+fn inferred(project: &Project, own: &[&File]) -> String {
     let src = joined(&project.folder, "src");
-    let named = project
-        .name
-        .as_ref()
-        .map(|name| joined(&project.folder, name))
-        .filter(|named| {
-            holds(named)
-                && !own
-                    .iter()
-                    .any(|file| **file == format!("{named}/__init__.py"))
-        });
-    [
-        Some(src).filter(|src| holds(src)),
-        named,
-        Some(project.folder.clone()),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    if own.iter().any(|file| under(&src, file)) {
+        src
+    } else {
+        project.folder.clone()
+    }
 }
 
 /// Returns the roots of the codebase of `files`, in their order, each with
 /// its source: those `given`, where any is (1.16); and otherwise, for each
 /// of `projects` and for the tree's top, in the order of their paths, the
-/// top first, the roots that it states, or those inferred from its own
+/// top first, the roots that it states, or the one inferred from its own
 /// files, the files under it that stand under no project inside it (1.15,
 /// 1.17, 1.18). A folder that is found twice is one root, at its first
 /// place (1.20).
@@ -121,10 +104,11 @@ fn inferred(project: &Project, own: &[&File]) -> Vec<String> {
 /// # Errors
 ///
 /// Returns why the codebase has no roots (1.19): the first root, given or
-/// stated, under which no file of the codebase stands, or the first
-/// project whose roots cannot be read.
+/// stated, under which no file of the codebase stands, the top among them
+/// where the codebase holds no file, or the first project whose roots
+/// cannot be read.
 pub fn roots(files: &[File], given: &[String], projects: &[Project]) -> Result<Vec<Root>, Unfound> {
-    let holds = |folder: &str| folder == TOP || files.iter().any(|file| under(folder, file));
+    let holds = |folder: &str| files.iter().any(|file| under(folder, file));
     let mut found: Vec<Root> = Vec::new();
     let mut add = |folder: &str, source: Source| {
         if !found.iter().any(|root| root.folder == folder) {
@@ -145,7 +129,6 @@ pub fn roots(files: &[File], given: &[String], projects: &[Project]) -> Result<V
     }
     let top = Project {
         folder: TOP.to_owned(),
-        name: None,
         states: States::Nothing,
     };
     let mut ordered: Vec<&Project> = projects.iter().collect();
@@ -186,11 +169,7 @@ pub fn roots(files: &[File], given: &[String], projects: &[Project]) -> Result<V
                     );
                 }
             }
-            States::Nothing => {
-                for root in inferred(project, &own) {
-                    add(&root, Source::Inferred);
-                }
-            }
+            States::Nothing => add(&inferred(project, &own), Source::Inferred),
         }
     }
     Ok(found)

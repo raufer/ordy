@@ -89,3 +89,27 @@ fn a_comprehension_s_own_names_are_looked_up_and_never_looked_through() {
         Some(None)
     );
 }
+
+/// A run of lines continued by backslashes, in a text that is not well formed, is one indentation, read once.
+///
+/// Scenario: a file's first line is `)`, which closes nothing and makes the text not well formed; then 2,000,000 lines that each hold a backslash alone, which continues the line, and then `import after`. The line after `)` is written with an indentation of all of them, and no line end inside it starts a line: a reading that read an indentation again at each of them would read the run once for each line.
+///
+/// Expected behavior:
+/// - the file hits no cap: the run is one indentation, which counts two;
+/// - `import after` is read, at line 2,000,002 column 1.
+#[test]
+fn a_run_of_continued_lines_is_one_indentation_read_once() {
+    let text = format!(")\n{}import after\n", "\\\n".repeat(2_000_000));
+
+    let facts = extract(text.as_bytes());
+
+    assert_eq!(facts.header.caps, []);
+    assert_eq!(
+        facts
+            .imports
+            .iter()
+            .map(|import| (import.binds(), import.place))
+            .collect::<Vec<_>>(),
+        [(Some("after"), at(2_000_002, 1))]
+    );
+}

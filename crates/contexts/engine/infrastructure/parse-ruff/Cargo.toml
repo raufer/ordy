@@ -19,6 +19,8 @@ workspace = true
 # nowhere else (MAP-006, `deny.toml`).
 [dependencies]
 facts.workspace = true
+# The trait of a parser, which `Ruff` implements.
+ports.workspace = true
 ruff_python_ast = "0.0.22"
 ruff_python_parser = "0.0.22"
 

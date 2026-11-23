@@ -12,27 +12,24 @@ use super::failure::{said, unreadable};
 
 /// Returns why `folder`, which was given as `named`, was not opened, where
 /// the library failed with `error`: nothing stands there; what stands
-/// there is no folder; the folder cannot be read; it holds a repository
-/// that cannot be read, or one whose objects are named by a format that
-/// is not read; or it holds none, and is refused by what stands above it.
+/// there is no folder; the folder cannot be read; it is the top of a
+/// repository that cannot be read, or of one whose objects are named by a
+/// format that is not read; or it is the top of none, and is refused by
+/// what stands above it.
 pub(super) fn refused(folder: &Path, named: &str, error: &gix::Error) -> TreeError {
     let named = named.to_owned();
     let metadata = match std::fs::metadata(folder) {
         Ok(metadata) => metadata,
-        Err(error) => {
-            let absent = matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory);
-            return if absent {
-                TreeError::NoSuchFolder { folder: named }
-            } else {
-                unreadable(&format!("The folder `{named}`"), &error)
-            };
-        }
+        Err(error) if absent(&error) => return TreeError::NoSuchFolder { folder: named },
+        Err(error) => return unreadable(&format!("The folder `{named}`"), &error),
     };
     if !metadata.is_dir() {
         return TreeError::NotAFolder { folder: named };
     }
-    match std::fs::symlink_metadata(folder.join(".git")) {
-        Ok(_) => {
+    match dot_git(folder, &named) {
+        DotGit::Closed(refusal) => refusal,
+        DotGit::NoRepository => above(folder, named),
+        DotGit::Repository => {
             let why = other_format(folder).map_or_else(
                 || said(error),
                 |format| {
@@ -43,18 +40,83 @@ pub(super) fn refused(folder: &Path, named: &str, error: &gix::Error) -> TreeErr
             );
             unreadable(&format!("The repository `{named}`"), &why)
         }
-        Err(missing) if missing.kind() == ErrorKind::NotFound => above(folder, named),
-        Err(other) => unreadable(&format!("The folder `{named}`"), &other),
     }
 }
 
-/// Returns the refusal of `folder`, given as `named`, which holds no
-/// `.git`: it lies inside a repository, whose top is said; or it is, or
-/// lies inside, a repository that has no working tree; or neither it nor
-/// a folder above it is a repository. The search goes up folder by folder
-/// on the folder's own disk, reads no variable of the process, and opens
-/// nothing that it finds.
+/// Returns whether `error` says that nothing stands at a place.
+fn absent(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+}
+
+/// Says what stands as the `.git` of a folder, as git reads it.
+enum DotGit {
+    /// What git takes for a repository: its own folder, or a file that
+    /// names it, with a `HEAD` in it that can be read.
+    Repository,
+    /// What git would read there could not be read, for the system's
+    /// reason: whether a repository stands there is not known, and this is
+    /// the refusal.
+    Closed(TreeError),
+    /// Nothing that git takes for a repository: no entry of that name, a
+    /// link that leads nowhere, a folder that holds no repository, or a
+    /// file that names none.
+    NoRepository,
+}
+
+/// Returns what stands as the `.git` of `place`, which a refusal says as
+/// `said_as`, by what git reads of it: the entry itself, through a link;
+/// the folder that it names, where it is a file; and the `HEAD` in that
+/// folder. Whether its names can be listed is not asked, since git lists
+/// none.
+fn dot_git(place: &Path, said_as: &str) -> DotGit {
+    let dot_git = place.join(".git");
+    let closed = |what: &str, error: &std::io::Error| {
+        DotGit::Closed(unreadable(&format!("The {what} `{said_as}`"), error))
+    };
+    let own = match std::fs::metadata(&dot_git) {
+        Ok(metadata) if metadata.is_dir() => dot_git.clone(),
+        Ok(_) => match std::fs::read(&dot_git) {
+            Ok(_) => match gix::discover::path::from_gitdir_file(&dot_git) {
+                Ok(named) => named,
+                Err(_) => return DotGit::NoRepository,
+            },
+            Err(error) if absent(&error) => return DotGit::NoRepository,
+            Err(error) => return closed("repository", &error),
+        },
+        Err(error) if absent(&error) => return DotGit::NoRepository,
+        Err(error) => return closed("folder", &error),
+    };
+    match std::fs::File::open(own.join("HEAD")) {
+        Ok(_) if gix::discover::is_git(&dot_git).is_ok() => DotGit::Repository,
+        Ok(_) => DotGit::NoRepository,
+        Err(error) if absent(&error) => DotGit::NoRepository,
+        Err(error) => closed("repository", &error),
+    }
+}
+
+/// Returns the refusal of `folder`, given as `named`, which is the top of
+/// no repository: the nearest folder above it whose `.git` cannot be read
+/// is refused as unreadable, by its own name, where no repository stands
+/// nearer; else the folder lies inside a repository, whose top is said; or
+/// it is, or lies inside, a repository that has no working tree; or
+/// neither it nor a folder above it is a repository. The search goes up
+/// folder by folder on the folder's own disk, reads no variable of the
+/// process, and opens nothing that it finds.
 fn above(folder: &Path, named: String) -> TreeError {
+    for place in folder.ancestors().skip(1) {
+        match dot_git(place, &place.display().to_string()) {
+            DotGit::Closed(refusal) => return refusal,
+            DotGit::Repository => break,
+            DotGit::NoRepository => {
+                // A repository's own folder, of one with no working tree
+                // or of the one that the folder lies in, ends the search
+                // as a repository does.
+                if gix::discover::is_git(place).is_ok() {
+                    break;
+                }
+            }
+        }
+    }
     let options = Options {
         trust: TrustPolicy::Assume(gix::sec::Trust::Full),
         ..Options::default()

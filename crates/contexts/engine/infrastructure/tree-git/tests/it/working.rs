@@ -287,12 +287,12 @@ fn a_file_that_git_is_told_to_assume_unchanged_is_read_from_disk_all_the_same() 
 
 /// What is neither a file, a link nor a folder is no entry and no file.
 ///
-/// Scenario: on a clean checkout of the suite's head, the tracked file `pkg/kept.py` is replaced on disk by a named pipe, which the `mkfifo` program makes.
+/// Scenario: on a clean checkout of the suite's head, the `mkfifo` program makes two named pipes: one in place of the tracked file `pkg/kept.py`, and one, unrecorded, at `pkg/pipe`.
 ///
 /// Expected behavior:
-/// - the program makes the pipe;
-/// - the tree holds the head's entries without `pkg/kept.py`;
-/// - the bytes of `pkg/kept.py` are refused as no such file.
+/// - the program makes the pipes;
+/// - the tree holds the head's entries without `pkg/kept.py`, and no `pkg/pipe`;
+/// - the bytes of each are refused as no such file.
 #[test]
 fn what_is_neither_a_file_a_link_nor_a_folder_is_no_entry_and_no_file() {
     let folder = checkout(room(), "working-pipe", &Prepared::head());
@@ -300,6 +300,7 @@ fn what_is_neither_a_file_a_link_nor_a_folder_is_no_entry_and_no_file() {
     std::fs::remove_file(&place).expect("the file is removed");
     let made = std::process::Command::new("mkfifo")
         .arg(&place)
+        .arg(folder.path().join("pkg/pipe"))
         .status()
         .expect("the program starts");
 
@@ -307,13 +308,37 @@ fn what_is_neither_a_file_a_link_nor_a_folder_is_no_entry_and_no_file() {
 
     assert!(made.success());
     assert_holds(&tree, &Prepared::head().without("pkg/kept.py"));
-    let asked = TreePath::new("pkg/kept.py").expect("the path is a path");
-    assert_eq!(
-        tree.bytes(&asked),
-        Err(TreeError::NoSuchFile {
-            path: asked.clone()
-        })
-    );
+    for pipe in ["pkg/kept.py", "pkg/pipe"] {
+        let asked = TreePath::new(pipe).expect("the path is a path");
+        assert_eq!(
+            tree.bytes(&asked),
+            Err(TreeError::NoSuchFile {
+                path: asked.clone()
+            }),
+            "{pipe}"
+        );
+    }
+}
+
+/// A tracked file that became a folder is gone, and what stands beneath it is listed.
+///
+/// Scenario: on a clean checkout of the suite's head, the tracked file `pkg/kept.py` is removed, and a folder is made in its place that holds `inner.py`, unrecorded.
+///
+/// Expected behavior:
+/// - the tree holds the head's entries without `pkg/kept.py`, and `pkg/kept.py/inner.py` with its bytes.
+#[test]
+fn a_tracked_file_that_became_a_folder_is_gone_and_what_stands_beneath_it_is_listed() {
+    let folder = checkout(room(), "working-became-folder", &Prepared::head());
+    std::fs::remove_file(folder.path().join("pkg/kept.py")).expect("the file is removed");
+    let beneath = Prepared::new().file("pkg/kept.py/inner.py", "inner = 1\n");
+    add(folder.home(), &beneath, folder.path());
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    let held = Prepared::head()
+        .without("pkg/kept.py")
+        .file("pkg/kept.py/inner.py", "inner = 1\n");
+    assert_holds(&tree, &held);
 }
 
 /// A folder that a sparse index holds in place of its files is no path of the tree.

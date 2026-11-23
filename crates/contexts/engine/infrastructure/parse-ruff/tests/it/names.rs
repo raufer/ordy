@@ -169,7 +169,7 @@ fn a_method_is_read_with_every_argument_and_an_unknown_change_sets_in_part() {
 ///
 /// Expected behavior:
 /// - the first statement sets the list to its one literal, whole, at line 1;
-/// - each of the thirteen others sets it to no literal, in part, at the line where its statement, its handler or its `match` starts: lines 2, 3, 4, 5, 7, 9, 10, 12, 16, 18, 21, 24 and 27;
+/// - each of the thirteen others sets it to no literal, in part, at the line where its statement, its handler or its `case` starts: lines 2, 3, 4, 5, 7, 9, 10, 12, 16, 19, 22, 25 and 27;
 /// - the `for`, the `with`, the `except` and the three `case` blocks hold nothing that changes the list again.
 #[test]
 fn whatever_binds_all_otherwise_than_a_read_assignment_sets_it_in_part() {
@@ -196,6 +196,95 @@ fn whatever_binds_all_otherwise_than_a_read_assignment_sets_it_in_part() {
         facts.all.first(),
         Some(&names(1, Change::Sets, &["a"], Extent::Whole))
     );
-    assert_eq!(lines, [1, 2, 3, 4, 5, 7, 9, 10, 12, 16, 18, 21, 24, 27]);
+    assert_eq!(lines, [1, 2, 3, 4, 5, 7, 9, 10, 12, 16, 19, 22, 25, 27]);
     assert_eq!(unknown, [true; 13]);
+}
+
+/// A name list bound in the test of an `elif`, or in the pattern or the guard of a `case`, is changed at the start of that clause.
+///
+/// Scenario: a file holds an `if` on line 1 whose first `elif`, on line 3, binds `__all__` by `:=` in its test, and whose second, on line 5, binds `__lazy_modules__` so; then a `match` on line 7 whose first `case`, on line 8, binds `__all__` by `:=` in its guard, and whose second, on line 10, binds `__lazy_modules__` as a capture of its pattern.
+///
+/// Expected behavior:
+/// - `__all__` is set to no literal, in part, twice: at line 3 column 1, where the `elif` starts, and at line 8 column 5, where the `case` starts, each in no guard;
+/// - `__lazy_modules__` is set so twice: at line 5 column 1, and at line 10 column 5.
+#[test]
+fn a_name_list_bound_in_an_elif_or_a_case_is_changed_at_the_clause_s_start() {
+    let source = "if a:\n    pass\nelif (__all__ := [\"a\"]):\n    pass\nelif (__lazy_modules__ := {\"b\"}):\n    pass\nmatch v:\n    case [x] if (__all__ := []):\n        pass\n    case {\"k\": __lazy_modules__}:\n        pass\n";
+
+    let facts = read(source);
+
+    let unknown = |line, column| Names {
+        place: at(line, column),
+        guards: Vec::new(),
+        change: Change::Sets,
+        names: Vec::new(),
+        extent: Extent::Partial,
+    };
+    assert_eq!(facts.all, [unknown(3, 1), unknown(8, 5)]);
+    assert_eq!(facts.lazy_modules, [unknown(5, 1), unknown(10, 5)]);
+}
+
+/// A name list's value gives the literals that it writes, whole only where it is written out.
+///
+/// Scenario: the members are the two lists, `__all__` and `__lazy_modules__`. For each, a file assigns the list fourteen values, one to a line from line 1: a conditional expression, `["t"] if flag else []`; a list comprehension; a set comprehension; a call; a name; `other or ["t"]`; `["t"] * 2`; `["t"] + other`; `["t", *other]`; then a list, a tuple in parentheses, a tuple with none, and a set, each of `"t"` and `"u"`; and `["t"] + ("u",)`.
+///
+/// Expected behavior:
+/// - the first seven set the list to no literal, in part;
+/// - `["t"] + other` and `["t", *other]` set it to `t`, in part;
+/// - the last five set it to `t` and `u`, whole;
+/// - each statement is at column 1 of its line, in no guard, and the other list is not changed.
+#[test]
+fn a_name_list_s_value_gives_its_literals_whole_only_where_written_out() {
+    let values = [
+        "[\"t\"] if flag else []",
+        "[n for n in names]",
+        "{n for n in names}",
+        "make()",
+        "other",
+        "other or [\"t\"]",
+        "[\"t\"] * 2",
+        "[\"t\"] + other",
+        "[\"t\", *other]",
+        "[\"t\", \"u\"]",
+        "(\"t\", \"u\")",
+        "\"t\", \"u\"",
+        "{\"t\", \"u\"}",
+        "[\"t\"] + (\"u\",)",
+    ];
+    let partial = |line| names(line, Change::Sets, &[], Extent::Partial);
+    let seen = |line| names(line, Change::Sets, &["t"], Extent::Partial);
+    let whole = |line| names(line, Change::Sets, &["t", "u"], Extent::Whole);
+    let expected = [
+        partial(1),
+        partial(2),
+        partial(3),
+        partial(4),
+        partial(5),
+        partial(6),
+        partial(7),
+        seen(8),
+        seen(9),
+        whole(10),
+        whole(11),
+        whole(12),
+        whole(13),
+        whole(14),
+    ];
+
+    for list in ["__all__", "__lazy_modules__"] {
+        let mut source = String::new();
+        for value in values {
+            for part in [list, " = ", value, "\n"] {
+                source.push_str(part);
+            }
+        }
+        let facts = read(&source);
+        let (changed, other) = if list == "__all__" {
+            (&facts.all, &facts.lazy_modules)
+        } else {
+            (&facts.lazy_modules, &facts.all)
+        };
+        assert_eq!(changed, &expected, "{list}");
+        assert_eq!(other, &[], "{list}");
+    }
 }

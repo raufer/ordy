@@ -5,7 +5,7 @@
 //! rule's verdict, the fingerprints of its breaches and the proofs listed
 //! for them, or that the side failed there. [`import_linter`] reads the oracle's verdicts, and
 //! [`records`] a file of records of `docs/spec/record.md`, the engine's,
-//! each name read as the module it names; [`explained`] reads the
+//! each name read as the module it names under the codebase's roots; [`explained`] reads the
 //! explanations that a person gives for what the engine says beyond the
 //! oracle. [`compare`](mod@compare) judges the two sides over the oracle's
 //! commits, as section 8 of the page states, and its [`Outcome`] is one of

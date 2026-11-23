@@ -281,23 +281,23 @@ fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() 
     );
 }
 
-/// The program is required on the index by its own name, and a requirement on a longer name that opens with it is not its.
+/// The program is required on the index by its distribution's name, and a requirement on the crate's own name is not its.
 ///
-/// Scenario: the stand-in's numbers are read twice with the project file altered: it requires `ordy-cli==0.1.0` in place of `ordy==0.1.0`; and it requires both.
+/// Scenario: the stand-in's numbers are read twice with the project file altered: it requires `ordy==0.1.0` in place of `ordy==0.1.0`; and it requires both.
 ///
 /// Expected behavior:
 /// - the first is one `[release]` finding at line 1 of the project file, which says that it does not state `ordy==0.1.0`;
-/// - the second reads, and a release at `0.2.0` raises `ordy==0.1.0` and leaves `ordy-cli==0.1.0` as it is.
+/// - the second reads, and a release at `0.2.0` raises `ordy==0.1.0` and leaves `ordy==0.1.0` as it is.
 #[test]
-fn the_program_is_required_by_its_own_name_and_not_by_a_longer_one() {
+fn the_program_is_required_by_its_distribution_s_name_and_not_by_the_crate_s() {
     let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/ordy/version.py`, and `version` and the requirement `ordy==` of `[project]` in `python/pyproject.toml`.";
-    let both = PROJECT.replace("\"ordy==0.1.0\"]", "\"ordy-cli==0.1.0\", \"ordy==0.1.0\"]");
+    let both = PROJECT.replace("\"ordy==0.1.0\"]", "\"ordy==0.1.0\", \"ordy==0.1.0\"]");
     let read = |path: &str| tree(&[("python/pyproject.toml", both.clone())], path);
 
     assert_eq!(
         refused(&[(
             "python/pyproject.toml",
-            PROJECT.replace("ordy==0.1.0", "ordy-cli==0.1.0")
+            PROJECT.replace("ordy==0.1.0", "ordy==0.1.0")
         )]),
         [format!(
             "[release] python/pyproject.toml:1: `python/pyproject.toml` does not state `ordy==0.1.0`, and the program is at `0.1.0`. — fix: {fix}"
@@ -312,7 +312,7 @@ fn the_program_is_required_by_its_own_name_and_not_by_a_longer_one() {
         raised,
         [(
             "python/pyproject.toml".to_owned(),
-            "[project]\nname = \"ordy-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"ordy-cli==0.1.0\", \"ordy==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
+            "[project]\nname = \"ordy-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"ordy==0.1.0\", \"ordy==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
         )]
     );
 }

@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the engine asks of the outside: a tree of files at a revision, a cache, a project's own facts, recordings, a parser and a worker.
+//!
+//! The engine never opens a file and never reads a repository itself: it
+//! asks a trait of this crate, and an adapter of the engine's
+//! `infrastructure` answers. Each trait is a folder: `port.rs` holds the
+//! trait, `memory.rs` its in-memory form, which stands for the outside world
+//! in tests, and the other files what the trait says in. The crate holds the
+//! trait of a tree today ([`Tree`], with [`Revisions`], which gives the tree
+//! at a revision that a caller names); the cache, a project's own facts,
+//! recordings, the parser and the worker each arrive as a folder beside it.
+//!
+//! # Examples
+//!
+//! ```
+//! use importa_ports::{Carried, Changes, Kind, MemoryTree, Moved, Revision, Tree, TreePath};
+//!
+//! let old = TreePath::new("pkg/old.py")?;
+//! let new = TreePath::new("pkg/new.py")?;
+//! let base = MemoryTree::new(Revision::Fixed("r1".to_owned())).with_file(old.clone(), "x = 1\n");
+//! let head = MemoryTree::new(Revision::Fixed("r2".to_owned())).with_file(new.clone(), "x = 1\n");
+//!
+//! assert_eq!(head.bytes(&new)?, b"x = 1\n");
+//! assert_eq!(head.entries()?.first().map(|entry| &entry.kind), Some(&Kind::File));
+//! assert_eq!(
+//!     head.changed_since(&base)?,
+//!     Changes {
+//!         moved: vec![Moved { from: old, to: new, carried: Carried::Whole }],
+//!         ..Changes::default()
+//!     }
+//! );
+//! # Ok::<(), importa_ports::TreeError>(())
+//! ```
+
+mod tree;
+
+pub use tree::{
+    Carried, Changes, Entry, Kind, MemoryRevisions, MemoryTree, Moved, Revision, Revisions, Token,
+    Tree, TreeError, TreePath,
+};

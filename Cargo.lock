@@ -484,6 +484,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "importa-ports"
+version = "0.0.1"
+dependencies = [
+ "importa-ports-suite",
+]
+
+[[package]]
+name = "importa-ports-suite"
+version = "0.0.1"
+dependencies = [
+ "importa-ports",
+]
+
+[[package]]
 name = "importa-pymodule"
 version = "0.1.0"
 dependencies = [

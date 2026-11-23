@@ -353,15 +353,32 @@ fn statements() -> Vec<Statement> {
             table(Vec::new()),
         ),
         (&["tool", "hatch"], Value::Other),
+        (dev_dirs, texts(&["lib"])),
+        (wheel, texts(&[""])),
+        (wheel, texts(&[".."])),
+        (wheel, texts(&["src/.."])),
+        (&["tool", "hatch", "build", "packages"], text("x")),
+        (&["tool", "hatch", "build", "dev-mode-exact"], Value::Other),
+        (
+            &[
+                "tool",
+                "hatch",
+                "build",
+                "targets",
+                "wheel",
+                "dev-mode-dirs",
+            ],
+            texts(&["src"]),
+        ),
     ]
 }
 
 /// The reader gives the model's reading of every file that two statements make, where one key's reading turns on another's.
 ///
-/// Scenario: for a project at the top, every file that names one of the ten backends, or none, and gives two of the twenty statements of setuptools' and hatchling's keys, the second put after the first, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
+/// Scenario: for a project at the top, every file that names one of the ten backends, or none, and gives two of the twenty-seven statements of setuptools' and hatchling's keys, the second put after the first, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
 ///
 /// Expected behavior:
-/// - 13,300 files are read, and the reader's reading of each is the model's.
+/// - 24,570 files are read, and the reader's reading of each is the model's.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_two_statements() {
     let statements = statements();
@@ -377,6 +394,6 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_statements() {
         }
     }
 
-    assert_eq!(files.len(), 13_300);
+    assert_eq!(files.len(), 24_570);
     assert_eq!(differing(&files), Vec::<String>::new());
 }

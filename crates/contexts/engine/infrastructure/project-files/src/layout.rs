@@ -105,17 +105,6 @@ fn under(folder: &str, path: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// Returns the folder above `path`, a path from the tree's top: the top for a path of one part; none for the top itself.
-fn above(path: &str) -> Option<String> {
-    if path == TOP {
-        return None;
-    }
-    Some(
-        path.rsplit_once('/')
-            .map_or_else(|| TOP.to_owned(), |(above, _)| above.to_owned()),
-    )
-}
-
 /// Returns the texts of `value`, the list at `keys`.
 ///
 /// # Errors
@@ -215,12 +204,10 @@ fn packages(folder: &str, file: &Table) -> Result<Packages, Why> {
                 let wheres = find
                     .get("where")
                     .map(|wheres| texts(wheres, &where_at))
+                    .transpose()?
+                    .map(|wheres| all_placed(folder, &wheres))
                     .transpose()?;
-                Ok(Packages::Found(
-                    wheres
-                        .map(|wheres| all_placed(folder, &wheres))
-                        .transpose()?,
-                ))
+                Ok(Packages::Found(wheres))
             }
             Some(Value::Text(_) | Value::List(_) | Value::Other) => {
                 Err(misread(&["tool", "setuptools", "packages", "find"]))
@@ -288,47 +275,66 @@ fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, W
     })
 }
 
-/// The keys of hatchling's tables that place files in a way that this version does not read (1.31).
-const HATCH_NOT_READ: [&[&str]; 6] = [
+/// The keys of hatchling's tables that place files in a way that this version does not read, where `dev-mode-dirs` names no folder (1.31).
+const HATCH_NOT_READ: [&[&str]; 5] = [
     &["tool", "hatch", "build", "sources"],
     &["tool", "hatch", "build", "only-include"],
     &["tool", "hatch", "build", "dev-mode-exact"],
     &["tool", "hatch", "build", "targets", "wheel", "sources"],
     &["tool", "hatch", "build", "targets", "wheel", "only-include"],
-    &[
-        "tool",
-        "hatch",
-        "build",
-        "targets",
-        "wheel",
-        "dev-mode-dirs",
-    ],
 ];
 
-/// Returns the folders that hatchling's list at `keys` names, read from the project's `folder`, where it is given.
+/// The key of the wheel's own `dev-mode-dirs`, which a build in place reads before the build's, and this version does not (1.31).
+const WHEEL_DIRS: &[&str] = &[
+    "tool",
+    "hatch",
+    "build",
+    "targets",
+    "wheel",
+    "dev-mode-dirs",
+];
+
+/// Returns the texts of hatchling's list at `keys`, where it is given.
 ///
 /// # Errors
 ///
-/// As [`listed`] and [`all_placed`], and where a text is empty, which hatchling refuses (1.30).
-fn hatch_folders(folder: &str, file: &Table, keys: &[&str]) -> Result<Option<Vec<String>>, Why> {
-    let Some(items) = listed(file, keys)? else {
-        return Ok(None);
-    };
-    if items.iter().any(|item| item.is_empty()) {
+/// As [`listed`], and where a text is empty, which hatchling refuses (1.30).
+fn hatch_texts<'v>(file: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Why> {
+    let listed = listed(file, keys)?;
+    if listed.iter().flatten().any(|item| item.is_empty()) {
         return Err(format!(
             "`{}` holds an empty text, which hatchling refuses",
             keys.join(".")
         ));
     }
-    all_placed(folder, &items).map(Some)
+    Ok(listed)
 }
 
-/// Returns the folder above each of hatchling's `packages` that is a file ending in `.py` or under which such a file stands, of `paths`, the packages taken in the order of their paths, each folder once (1.26).
+/// Returns `path`, a path from a project's folder, with its parts `.` and empty dropped and each part `..` taken with the part before it, as hatchling normalises it: `.` where nothing is left, and a leading `..` kept.
+fn normalised(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|last| *last != "..") => {
+                parts.pop();
+            }
+            name => parts.push(name),
+        }
+    }
+    if parts.is_empty() {
+        ".".to_owned()
+    } else {
+        parts.join("/")
+    }
+}
+
+/// Returns the folder that a build of hatchling in place puts on the path for each of `packages` that is a file ending in `.py` or under which such a file stands, of `paths`: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26).
 ///
 /// # Errors
 ///
-/// Where such a package is the tree's top, whose folder above is outside the tree (1.30).
-fn above_packages(packages: Vec<String>, paths: &[String]) -> Result<Vec<String>, Why> {
+/// Where a package is written from the system's root or is above the tree's top (1.30).
+fn above_packages(folder: &str, packages: &[&str], paths: &[String]) -> Result<Vec<String>, Why> {
     let holds_python = |package: &str| {
         paths.iter().any(|path| {
             let python = Path::new(path)
@@ -337,40 +343,54 @@ fn above_packages(packages: Vec<String>, paths: &[String]) -> Result<Vec<String>
             python && (path == package || under(package, path))
         })
     };
-    by_path(packages)
-        .into_iter()
-        .filter(|package| holds_python(package))
+    let mut written = packages
+        .iter()
         .map(|package| {
-            above(&package).ok_or_else(|| {
-                format!("the folder above the package `{package}` is above the tree's top")
-            })
+            let normal = normalised(package);
+            let above = normal.rsplit_once('/').map_or("", |(above, _)| above);
+            Ok((
+                normal.matches('/').count(),
+                normal.clone(),
+                placed(folder, package)?,
+                placed(folder, above)?,
+            ))
         })
-        .collect()
+        .collect::<Result<Vec<_>, Why>>()?;
+    written.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
+    Ok(written
+        .into_iter()
+        .filter(|(_, _, package, _)| holds_python(package))
+        .map(|(_, _, _, above)| above)
+        .collect())
 }
 
-/// Returns what a project of hatchling states (1.26, 1.30, 1.31): every key is judged before any is stated.
+/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where they name a folder; and else every key that it reads judged before any is stated.
 fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Why> {
-    let dirs = hatch_folders(folder, file, &["tool", "hatch", "build", "dev-mode-dirs"])?;
-    let wheel = hatch_folders(
-        folder,
+    let dirs = hatch_texts(file, &["tool", "hatch", "build", "dev-mode-dirs"])?
+        .map(|dirs| all_placed(folder, &dirs))
+        .transpose()?;
+    if at(file, WHEEL_DIRS)?.is_some() {
+        return Ok(Reading::NotRead);
+    }
+    if let Some(dirs) = dirs.filter(|dirs| !dirs.is_empty()) {
+        return Ok(stating(by_path(dirs)));
+    }
+    let wheel = hatch_texts(
         file,
         &["tool", "hatch", "build", "targets", "wheel", "packages"],
     )?;
-    let build = hatch_folders(folder, file, &["tool", "hatch", "build", "packages"])?;
+    let build = hatch_texts(file, &["tool", "hatch", "build", "packages"])?;
     let packages = wheel.or(build);
     let folders = packages
-        .clone()
-        .map(|packages| above_packages(packages, paths))
+        .as_deref()
+        .map(|packages| above_packages(folder, packages, paths))
         .transpose()?;
     let mut not_read = false;
     for keys in HATCH_NOT_READ {
         not_read |= at(file, keys)?.is_some();
     }
-    if not_read || dirs.as_ref().is_some_and(Vec::is_empty) {
+    if not_read {
         return Ok(Reading::NotRead);
-    }
-    if let Some(dirs) = dirs {
-        return Ok(stating(by_path(dirs)));
     }
     Ok(match (packages, folders) {
         (None, _) => Reading::Nothing,

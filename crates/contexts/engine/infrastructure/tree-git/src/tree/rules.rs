@@ -47,8 +47,9 @@ pub(super) fn outside(
 pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeError> + 'tree;
 
 /// Returns the rules that `index` holds for the file `rules`, a folder's
-/// `.gitignore`, where a sparse checkout left that file off the disk: git
-/// reads them there.
+/// `.gitignore`, where a sparse checkout left that file off the disk, as
+/// git reads them there, with a full index. A sparse index holds such a
+/// folder as one entry, and gives no rules of it here.
 pub(super) fn left_off(
     repository: &gix::Repository,
     index: &gix::index::State,

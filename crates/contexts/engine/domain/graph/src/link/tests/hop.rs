@@ -16,12 +16,12 @@ fn read_as(import: &Placed<Import>, made: Made) -> Loads {
 
 /// The hop word of an import is read from where its statement stands: for types only, else later, else at import.
 ///
-/// Scenario: the members are 16 imports of one module. Nine stand where a statement runs as its file loads: at the top level, in a class body, in a class body inside a class body, and in a top-level `if`, `with`, `for`, `while` and `match` block and the `try` clause of a `try` statement. Three have a function's or a method's body among their bodies: in a function, in a method, and in a class body inside a function. Four stand in the body of an `if TYPE_CHECKING:`: at the top level, inside a function, with a function inside it, and inside a class body.
+/// Scenario: the members are 18 imports of one module. Nine stand where a statement runs as its file loads: at the top level, in a class body, in a class body inside a class body, and in a top-level `if`, `with`, `for`, `while` and `match` block and the `try` clause of a `try` statement. Three have a function's or a method's body among their bodies: in a function, in a method, and in a class body inside a function. Six stand in the body of an `if TYPE_CHECKING:`: at the top level, inside a function, with a function inside it, inside a class body, and with an `if` block or the `try` clause of a `try` statement inside it, which holds the import.
 ///
 /// Expected behavior:
 /// - each of the nine is at import;
 /// - each of the three is later;
-/// - each of the four is for types only.
+/// - each of the six is for types only.
 #[test]
 fn the_hop_word_of_an_import_is_read_from_where_its_statement_stands() {
     let class = || Within::Body(Body::Class { name: "C".into() });
@@ -49,7 +49,9 @@ fn the_hop_word_of_an_import_is_read_from_where_its_statement_stands() {
         vec![checking.clone()],
         vec![function(), guard(Guard::If), checking.clone()],
         vec![checking.clone(), function()],
-        vec![class(), checking],
+        vec![class(), checking.clone()],
+        vec![checking.clone(), guard(Guard::If)],
+        vec![checking, guard(Guard::Try(Clause::Try { finally: false }))],
     ];
 
     let read = |within: &[Within]| read_as(&standing(module("a"), within), Made::AsWritten);

@@ -8,11 +8,6 @@ use std::borrow::Cow;
 /// the repository ignores case, as git itself passes it over.
 pub(super) const OWN: &[u8] = b".git";
 
-/// The name of the file in which a folder states its own exclude rules:
-/// by these bytes, and in any case of its letters where the repository
-/// ignores case, as a disk that folds case gives it to git.
-const RULES: &[u8] = b".gitignore";
-
 /// Says which spellings of a name the repository holds to be one name, as
 /// its `core.ignoreCase` and `core.precomposeUnicode` state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,19 +27,6 @@ impl Fold {
     /// Returns whether `name` names a repository's own folder.
     pub(super) fn own(self, name: &[u8]) -> bool {
         name == OWN || (self.case && name.eq_ignore_ascii_case(OWN))
-    }
-
-    /// Returns the one of `names`, a folder's names, that is the file of
-    /// its own exclude rules: the name by its exact bytes, or, where the
-    /// folder lists none and the repository ignores case, the first in
-    /// their order that is the name in another case.
-    pub(super) fn rules_among(self, names: &[Vec<u8>]) -> Option<&[u8]> {
-        let exactly = names.iter().find(|name| name.as_slice() == RULES);
-        let listed = exactly.or_else(|| {
-            let in_any_case = |name: &&Vec<u8>| self.case && name.eq_ignore_ascii_case(RULES);
-            names.iter().find(in_any_case)
-        });
-        listed.map(Vec::as_slice)
     }
 
     /// Returns the name `name` as the repository holds it: precomposed,

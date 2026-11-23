@@ -9,6 +9,10 @@
 //! does a part that the system would read otherwise than as one name, a
 //! climb, a drive, another root, a name with a dot or a space dropped from
 //! its end, or a stream of a file, since no folder lists such a name.
+//! Two looks are the exception, and neither finds a path of the tree:
+//! where a folder lists `.git` or `.gitignore` in another case alone, the
+//! name of exactly those bytes, which git opens, is asked of the system,
+//! to tell whether the disk folds case and so gives git the entry there.
 //!
 //! A tree is one reading of the disk's names: which names a folder lists
 //! is remembered from the first look at it, with whether the folder was
@@ -32,6 +36,11 @@ use ports::{TreeError, TreePath};
 
 use super::failure;
 use super::fold::{Fold, OWN};
+
+/// The name by which git opens the file of a folder's own exclude rules,
+/// whatever the repository states of case: the file of these bytes, or
+/// one of the name in another case, where the disk folds case.
+const RULES: &[u8] = b".gitignore";
 
 /// Says what stands at a path on disk: the thing itself, and not what a
 /// link there points at.
@@ -76,6 +85,9 @@ pub(super) struct Listed {
     /// Whether the folder held, at that look, a `.git` that git takes for
     /// a repository: its own folder, or a file that names one.
     repository: bool,
+    /// The one of its names that git opens, at that look, as the file of
+    /// its own exclude rules, where it lists one.
+    pub(super) rules: Option<Vec<u8>>,
 }
 
 /// Remembers what the folders of a working tree hold, so that each is
@@ -294,7 +306,43 @@ fn listed(folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
     }
     let own = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
     let repository = own && gix::discover::is_git(&place.join(".git")).is_ok();
-    Ok(Listed { names, repository })
+    let rules = rules_among(&names, folder, place)?;
+    Ok(Listed {
+        names,
+        repository,
+        rules,
+    })
+}
+
+/// Returns the one of `names`, what the folder at `place`, whose path is
+/// `folder`, lists, that git opens as the file of the folder's own exclude
+/// rules: the name by its exact bytes; else the first in their order that
+/// is the name in another case, where the disk gives something under the
+/// exact bytes too, as a disk that folds case does. So the disk decides
+/// it, as it does for git, which opens the file by its name.
+///
+/// # Errors
+///
+/// [`TreeError::Unreadable`], when what stands under the exact bytes
+/// cannot be looked at.
+fn rules_among(
+    names: &BTreeSet<Vec<u8>>,
+    folder: &[u8],
+    place: &Path,
+) -> Result<Option<Vec<u8>>, TreeError> {
+    if names.contains(RULES) {
+        return Ok(Some(RULES.to_vec()));
+    }
+    let Some(other) = names.iter().find(|name| name.eq_ignore_ascii_case(RULES)) else {
+        return Ok(None);
+    };
+    let mut path = folder.to_vec();
+    if !path.is_empty() {
+        path.push(b'/');
+    }
+    path.extend_from_slice(RULES);
+    let folds = looked(&place.join(".gitignore"), &path)?.is_some();
+    Ok(folds.then(|| other.clone()))
 }
 
 /// Returns what the system says of what stands at `place`, whose path is

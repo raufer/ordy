@@ -84,7 +84,12 @@ pub fn assert_holds<T: Tree>(tree: &T, prepared: &Prepared) {
 ///   tree gives for its path asked alone;
 /// - asked for a file and then for `no/such/file.py` and
 ///   `no/other/file.py`, neither of which a prepared tree holds, the tree
-///   refuses the first of the two as no such file.
+///   refuses the first of the two as no such file;
+/// - where the prepared tree holds a link or a nested tree: asked for the
+///   first of them and then for `no/such/file.py`, the tree refuses the
+///   first as not a file, since it is the first path asked that is no
+///   file, whatever the tree looks for first; and asked for it and then
+///   for the first prepared file, the tree refuses it as not a file too.
 ///
 /// # Panics
 ///
@@ -120,4 +125,29 @@ pub fn assert_tokens_as_asked<T: Tree>(tree: &T, prepared: &Prepared) {
         Err(TreeError::NoSuchFile { path: absent }),
         "the refusal is for the first path asked that is no file"
     );
+    let unfollowed = prepared
+        .placed()
+        .find_map(|(spelled, placed)| match placed {
+            Placed::Link(_) | Placed::Nested => Some(path(spelled)),
+            Placed::File(_) => None,
+        });
+    if let Some(unfollowed) = unfollowed {
+        let asked = [unfollowed.clone(), path(b"no/such/file.py")];
+        assert_eq!(
+            tree.tokens(&asked),
+            Err(TreeError::NotAFile {
+                path: unfollowed.clone()
+            }),
+            "the refusal is for what is no file, asked before a path that is not there"
+        );
+        let asked: Vec<TreePath> = [unfollowed.clone()]
+            .into_iter()
+            .chain(files.first().cloned())
+            .collect();
+        assert_eq!(
+            tree.tokens(&asked),
+            Err(TreeError::NotAFile { path: unfollowed }),
+            "the refusal is for what is no file, asked before a file"
+        );
+    }
 }

@@ -159,7 +159,7 @@ fn a_name_that_is_empty_is_refused_at_the_freeze_with_its_file() {
         ..Codebase::default()
     };
 
-    let refused = link(&codebase).freeze().err();
+    let refused = link(&codebase).unwrap().freeze().err();
 
     let none = BuildError::MissingName {
         path: "app.py".to_owned(),

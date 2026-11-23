@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use fastrand::Rng;
 use model::graph::{self, Edge};
 use model::written::{Given as Looked, PARENT_PACKAGE, look_up, module_name, read, writable};
-use ordy_graph::{BuildError, Certainty, Codebase, Given, Graph, Head, Loads, Snapshot, link};
+use ordy_graph::{Certainty, Codebase, Given, Graph, Head, Loads, Snapshot, link};
 
 use crate::written::{Written, written};
 
 /// Returns the snapshot that `drawn`, linked, freezes to,
 /// its files given in an order drawn from `rng`.
-fn linked(drawn: &Written, rng: &mut Rng) -> Result<Snapshot, BuildError> {
+fn linked(drawn: &Written, rng: &mut Rng) -> Option<Snapshot> {
     let facts = drawn.facts();
     let mut files: Vec<ordy_graph::Written<'_>> = drawn
         .paths
@@ -30,7 +30,7 @@ fn linked(drawn: &Written, rng: &mut Rng) -> Result<Snapshot, BuildError> {
         roots: drawn.roots.clone(),
         lazy: drawn.lazy,
     };
-    link(&codebase).freeze()
+    link(&codebase).ok()?.freeze().ok()
 }
 
 /// Returns the model's hop word for `loads`.

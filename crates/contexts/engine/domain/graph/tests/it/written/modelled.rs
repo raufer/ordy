@@ -4,8 +4,8 @@
 use std::num::NonZeroU32;
 
 use facts::{
-    Change, ContentId, Defined, Definition, Extent, Extractor, Facts, Header, Names, ParseStatus,
-    Place,
+    Body, Change, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts, Header,
+    Names, ParseStatus, Place, Within,
 };
 use model::graph::{IMPORT_STATEMENT, Loads};
 use model::written::{Given, look_up, package, read};
@@ -51,9 +51,27 @@ const AFTER: Place = Place {
     column: NonZeroU32::MIN,
 };
 
+/// Returns the innermost of `chain` as its index among `enclosures`, to
+/// which each body and guard of the chain is added once, after the one
+/// that it stands in; none for a chain of nothing.
+fn enclosed(enclosures: &mut Vec<Enclosure>, chain: Vec<Within>) -> Option<u32> {
+    let mut inside = None;
+    for within in chain {
+        let enclosure = Enclosure { within, inside };
+        let held = enclosures.iter().position(|held| *held == enclosure);
+        let at = held.unwrap_or_else(|| {
+            enclosures.push(enclosure);
+            enclosures.len().saturating_sub(1)
+        });
+        inside = u32::try_from(at).ok();
+    }
+    inside
+}
+
 impl Statement {
-    /// Returns the import as a file's facts hold it.
-    fn as_facts(&self) -> facts::Import {
+    /// Returns the import as a file's facts hold it, with what it stands
+    /// in among `enclosures`.
+    fn as_facts(&self, enclosures: &mut Vec<Enclosure>) -> facts::Import {
         let origin = |origin: &Origin| match origin {
             Origin::Absolute { module } => facts::Origin::Absolute {
                 module: module.clone(),
@@ -81,7 +99,7 @@ impl Statement {
         facts::Import {
             imported,
             place: AFTER,
-            within: self.stands.within(),
+            within: enclosed(enclosures, self.stands.within()),
             lazy: self.lazy,
             used_while_loading: self.used.then_some(PLACE),
         }
@@ -160,18 +178,29 @@ impl Written {
         }
     }
 
-    /// Returns each file's facts, in the order of the paths.
+    /// Returns each file's facts, in the order of the paths: its imports,
+    /// and its definitions that stand in no function or method, whose
+    /// bodies' names a file's facts leave out.
     pub(crate) fn facts(&self) -> Vec<Facts> {
-        let definitions = |file: usize| {
+        let in_function = |within: &[Within]| {
+            within.iter().any(|around| {
+                matches!(
+                    around,
+                    Within::Body(Body::Function { .. } | Body::Method { .. })
+                )
+            })
+        };
+        let definitions = |file: usize, enclosures: &mut Vec<Enclosure>| {
             let drawn = self.definitions.get(file).map(Vec::as_slice);
             drawn
                 .unwrap_or_default()
                 .iter()
+                .filter(|(_, stands)| !in_function(&stands.within()))
                 .map(|(name, stands)| Definition {
                     defined: Defined::Assignment,
                     name: (*name).to_owned(),
                     place: PLACE,
-                    within: stands.within(),
+                    within: enclosed(enclosures, stands.within()),
                 })
                 .collect()
         };
@@ -189,17 +218,26 @@ impl Written {
         self.imports
             .iter()
             .enumerate()
-            .map(|(file, imports)| Facts {
-                header: Header {
-                    extractor: Extractor::new(1),
-                    content: ContentId::of(b""),
-                    parse: ParseStatus::Valid,
-                    caps: Vec::new(),
-                },
-                definitions: definitions(file),
-                imports: imports.iter().map(Statement::as_facts).collect(),
-                lazy_modules: lists(file),
-                all: Vec::new(),
+            .map(|(file, imports)| {
+                let mut enclosures = Vec::new();
+                let imports = imports
+                    .iter()
+                    .map(|import| import.as_facts(&mut enclosures))
+                    .collect();
+                let definitions = definitions(file, &mut enclosures);
+                Facts {
+                    header: Header {
+                        extractor: Extractor::new(1),
+                        content: ContentId::of(b""),
+                        parse: ParseStatus::Valid,
+                        caps: Vec::new(),
+                    },
+                    enclosures,
+                    definitions,
+                    imports,
+                    lazy_modules: lists(file),
+                    all: Vec::new(),
+                }
             })
             .collect()
     }

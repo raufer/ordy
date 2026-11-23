@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What one import names: the dotted name that it is looked up by, the file that it names, the files loaded on the way, an external package or a missing import (2.21 to 2.23, 2.26 and 2.27 of `docs/spec/graph.md`).
 
-use facts::{Import, Imported, Origin};
+use facts::{Facts, Import, Imported, Origin, Within};
 
 use super::codebase::LazyMode;
 use super::hop::{Made, hop_word};
@@ -113,10 +113,12 @@ fn target<'given>(
     }
 }
 
-/// What the imports of one file are read with: the file's module name,
-/// the modules that it lists as lazy, and the codebase's lookup and lazy
-/// mode.
+/// What the imports of one file are read with: the file's facts, its
+/// module name, the modules that it lists as lazy, and the codebase's
+/// lookup and lazy mode.
 pub(super) struct Reading<'file, 'given> {
+    /// The file's facts, which hold what each statement stands in.
+    pub(super) facts: &'given Facts,
     /// The file's module name, where it has one.
     pub(super) named: Option<&'file Named<'file>>,
     /// The modules that the file lists as lazy.
@@ -155,8 +157,9 @@ impl<'given> Statement<'given> {
     /// later part does, which names the last file on the way (2.27).
     pub(super) fn read(import: &'given Import, reading: &Reading<'_, '_>) -> Self {
         let (named, lookup) = (reading.named, reading.lookup);
+        let within = reading.facts.within(import.within);
         let mut read = Self {
-            loads: hop_word(import, reading.makes_lazy(import)),
+            loads: hop_word(import, &within, reading.makes_lazy(import)),
             names: None,
             on_the_way: Vec::new(),
             external: None,
@@ -164,7 +167,9 @@ impl<'given> Statement<'given> {
             from: None,
             binds: import.binds(),
             star: matches!(import.imported, Imported::Star { .. }),
-            in_a_body: import.bodies().next().is_some(),
+            in_a_body: within
+                .iter()
+                .any(|around| matches!(around, Within::Body(_))),
         };
         let (name, looked, from) = match target(&import.imported, named, lookup) {
             Ok(found) => found,

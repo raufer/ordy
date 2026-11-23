@@ -6,8 +6,8 @@ use std::num::NonZeroU32;
 use facts::{Body, Change, Clause, Extent, Facts, Guard, Import, Names, Place, Within};
 
 use super::super::IMPORT_STATEMENT;
-use super::{from, linked, linked_under, loaded, module, says, standing, star};
-use crate::{Certainty, Graph, Head, LazyMode, Loads};
+use super::{Placed, from, linked, linked_under, loaded, module, says, standing, star};
+use crate::{Certainty, Followed, Graph, Head, LazyMode, Loads, Point};
 
 /// Returns the place at the start of the line `line`.
 fn line(line: u32) -> Place {
@@ -18,8 +18,8 @@ fn line(line: u32) -> Place {
 }
 
 /// Returns `import` with its statement on the line `at`.
-fn on(at: u32, mut import: Import) -> Import {
-    import.place = line(at);
+fn on(at: u32, mut import: Placed<Import>) -> Placed<Import> {
+    import.item.place = line(at);
     import
 }
 
@@ -115,11 +115,11 @@ fn an_import_of_a_module_that_its_file_lists_as_lazy_loads_later() {
 
 /// A list of lazy modules is read only where the file's text decides it: where it only grows, in no guard.
 ///
-/// Scenario: the members are 8 files `app.py`, each of which changes its list of lazy modules and then holds `import a`, with `a.py` beside it. Three decide the list: it is set to `a`; it is extended by `a`, with nothing before; and it is set to `b` and then extended by `a`. Five do not: the list is set to `a` in a top-level `if`; set to `a` and then set to `a` again; set to `a`, and then `b` removed from it; set to `a` and then deleted; and set to `a` with another list's names joined to it, then a name popped from it.
+/// Scenario: the members are 10 files `app.py`, each of which changes its list of lazy modules and then holds `import a`, with `a.py` beside it. Four decide that the list holds `a`: it is set to `a`; it is extended by `a`, with nothing before; it is set to `b` and then extended by `a`; and it is set to `a` joined to what is no literal, so that `a` is the one name that its facts hold, and they are not the whole of it. Six do not: the list is set to what is no literal at all, as a conditional is, whose facts hold no name; the list is set to `a` in a top-level `if`; set to `a` and then set to `a` again; set to `a`, and then `b` removed from it; set to `a` and then deleted; and set to `a` with another list's names joined to it, then a name popped from it.
 ///
 /// Expected behavior:
-/// - with each of the three, `app.py` loads `a.py` later;
-/// - with each of the five, it loads `a.py` at import.
+/// - with each of the four, `app.py` loads `a.py` later;
+/// - with each of the six, it loads `a.py` at import.
 #[test]
 fn a_list_of_lazy_modules_is_read_only_where_it_only_grows_in_no_guard() {
     let a = |at, change| lists(at, change, &["a"]);
@@ -127,12 +127,18 @@ fn a_list_of_lazy_modules_is_read_only_where_it_only_grows_in_no_guard() {
     guarded.guards = vec![Guard::If];
     let mut popped = lists(2, Change::Removes, &[]);
     popped.extent = Extent::Partial;
+    let mut joined = a(1, Change::Sets);
+    joined.extent = Extent::Partial;
+    let mut conditional = lists(1, Change::Sets, &[]);
+    conditional.extent = Extent::Partial;
     let decided = [
         vec![a(1, Change::Sets)],
         vec![a(1, Change::Extends)],
         vec![lists(1, Change::Sets, &["b"]), a(2, Change::Extends)],
+        vec![joined],
     ];
     let undecided = [
+        vec![conditional],
         vec![guarded],
         vec![a(1, Change::Sets), a(2, Change::Sets)],
         vec![a(1, Change::Sets), lists(2, Change::Removes, &["b"])],
@@ -154,8 +160,8 @@ fn a_list_of_lazy_modules_is_read_only_where_it_only_grows_in_no_guard() {
 fn eager_and_lazy() -> [(&'static str, Facts); 5] {
     let tried = Within::Guard(Guard::Try(Clause::Try { finally: false }));
     let mut used = module("d");
-    used.lazy = true;
-    used.used_while_loading = Some(line(9));
+    used.item.lazy = true;
+    used.item.used_while_loading = Some(line(9));
     let imports = vec![
         module("a"),
         standing(module("b"), &[tried]),
@@ -202,4 +208,52 @@ fn under_the_lazy_mode_all_an_import_loads_later_save_where_python_keeps_it_eage
     assert_eq!(read(LazyMode::All), all);
     let normal = ["a.py", "b.py", "c.py", "d.py"].map(at_import);
     assert_eq!(read(LazyMode::Normal), normal);
+}
+
+/// An import whose bound name is used while its module loads is read at import wherever its facts place the use: after the statement, or before it in a loop that holds the statement.
+///
+/// Scenario: the members are 3 codebases of `main.py` and `t.py`, where `t.py` holds `import main` on its line 1 and uses the name on line 2 while it loads. In the first, `main.py` holds `lazy import t` on its line 1, and its facts place a use of `t` while the module loads on line 2, as for a use in the body of a generator expression. In the second, read under the lazy mode `all`, `main.py` holds `import t` on line 3, in the body of a `for`, and its facts place the use on line 2, before the statement in that loop. In the third, `main.py` holds `lazy import t` on line 2, in the body of a `while`, and its facts place the use on line 1, in the loop's condition.
+///
+/// Expected behavior:
+/// - in each, `main.py` loads `t.py` at import;
+/// - in each, the two files are one component of the certain graph followed up to `at-import`, so the cycle that a run meets at import is kept.
+#[test]
+fn an_import_whose_name_is_used_while_its_module_loads_is_at_import_wherever_the_use_stands() {
+    let written = |at: u32, used: u32, lazy: Option<()>, within: &[Within]| {
+        let mut import = on(at, standing(module("t"), within));
+        import.item.lazy = lazy.is_some();
+        import.item.used_while_loading = Some(line(used));
+        import
+    };
+    let members = [
+        (written(1, 2, Some(()), &[]), LazyMode::Normal),
+        (
+            written(3, 2, None, &[Within::Guard(Guard::For)]),
+            LazyMode::All,
+        ),
+        (
+            written(2, 1, Some(()), &[Within::Guard(Guard::While)]),
+            LazyMode::Normal,
+        ),
+    ];
+
+    for (member, (import, mode)) in members.into_iter().enumerate() {
+        let mut back = on(1, module("main"));
+        back.item.used_while_loading = Some(line(2));
+        let files = [
+            ("main.py", says(vec![import], vec![])),
+            ("t.py", says(vec![back], vec![])),
+        ];
+        let snapshot = linked_under(&files, &["."], mode);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+        let hop_words: Vec<Loads> = loaded(&graph, "main.py")
+            .into_iter()
+            .map(|edge| edge.2)
+            .collect();
+        assert_eq!(hop_words, [Loads::AtImport], "member {member}");
+        let at_import = graph.view(Certainty::Certain, &Followed::up_to(Point::AtImport));
+        let sizes: Vec<usize> = at_import.components().iter().map(<[_]>::len).collect();
+        assert_eq!(sizes, [2], "member {member}");
+    }
 }

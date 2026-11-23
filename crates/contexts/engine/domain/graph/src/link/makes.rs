@@ -32,15 +32,15 @@ impl<'given> Makes<'given> {
     /// Returns what the file of `facts` makes, where `statements` are its
     /// imports as read.
     pub(super) fn of(facts: &'given Facts, statements: &[Statement<'given>]) -> Self {
-        let outside = |within: &[Within]| {
-            !within.iter().any(|around| {
+        let outside = |innermost: Option<u32>| {
+            !facts.within(innermost).iter().any(|around| {
                 matches!(around, Within::Body(_) | Within::Guard(Guard::TypeChecking))
             })
         };
         let defined = facts
             .definitions
             .iter()
-            .filter(|definition| outside(&definition.within))
+            .filter(|definition| outside(definition.within))
             .map(|definition| definition.name.as_str())
             .collect();
         let imported = statements

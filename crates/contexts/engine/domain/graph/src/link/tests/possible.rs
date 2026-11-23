@@ -3,13 +3,13 @@
 
 use facts::{Body, Definition, Guard, Import, Imported, Within};
 
-use super::{defines, from, imports, linked, loaded, module, says, standing, star};
+use super::{Placed, defines, from, imports, linked, loaded, module, says, standing, star};
 use crate::{Certainty, Graph, Head};
 
 /// Returns the certainty of the edge by which `from pkg import core`,
 /// written in `user.py`, names `pkg/core.py`, where `pkg/__init__.py`
 /// holds `imports` and `definitions`.
-fn certainty(imports: Vec<Import>, definitions: Vec<Definition>) -> Certainty {
+fn certainty(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> Certainty {
     let files = [
         ("other.py", says(vec![], vec![])),
         ("pkg/__init__.py", says(imports, definitions)),
@@ -24,7 +24,7 @@ fn certainty(imports: Vec<Import>, definitions: Vec<Definition>) -> Certainty {
 }
 
 /// Returns `import other as core`.
-fn aliased() -> Import {
+fn aliased() -> Placed<Import> {
     imports(Imported::Module {
         module: "other".to_owned(),
         alias: Some("core".to_owned()),
@@ -42,7 +42,7 @@ fn the_edge_to_the_module_is_possible_where_the_package_s_file_makes_the_name() 
     let function = Within::Body(Body::Function { name: "f".into() });
     let guarded = Within::Guard(Guard::If);
     let mut lazy = from(".", "core");
-    lazy.lazy = true;
+    lazy.item.lazy = true;
     let members = [
         (vec![], vec![defines("core", &[])]),
         (
@@ -80,7 +80,7 @@ fn the_edge_to_the_module_is_certain_where_the_package_s_file_makes_no_name_or_l
     let checking = Within::Guard(Guard::TypeChecking);
     let checked = std::slice::from_ref(&checking);
     let mut lazy = from(".", "core");
-    lazy.lazy = true;
+    lazy.item.lazy = true;
     let members = [
         (vec![], vec![]),
         (vec![], vec![defines("other", &[])]),

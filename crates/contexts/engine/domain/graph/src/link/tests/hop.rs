@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The hop word of each place where a statement stands, as it is written and where something outside it makes it lazy (2.6 of `docs/spec/graph.md`).
 
-use facts::{Body, Clause, Guard, Within};
+use facts::{Body, Clause, Guard, Import, Within};
 
 use super::super::hop::{Made, hop_word};
-use super::{PLACE, module, standing, star};
+use super::{PLACE, Placed, module, standing, star};
 use crate::Loads;
+
+/// Returns the hop word of `import` where it stands, with `made` saying
+/// whether something outside its statement makes it lazy.
+fn read_as(import: &Placed<Import>, made: Made) -> Loads {
+    let within: Vec<&Within> = import.within.iter().collect();
+    hop_word(&import.item, &within, made)
+}
 
 /// The hop word of an import is read from where its statement stands: for types only, else later, else at import.
 ///
@@ -45,7 +52,7 @@ fn the_hop_word_of_an_import_is_read_from_where_its_statement_stands() {
         vec![class(), checking],
     ];
 
-    let read = |within: &[Within]| hop_word(&standing(module("a"), within), Made::AsWritten);
+    let read = |within: &[Within]| read_as(&standing(module("a"), within), Made::AsWritten);
 
     for within in &at_import {
         assert_eq!(read(within), Loads::AtImport, "{within:?}");
@@ -74,9 +81,9 @@ fn a_lazy_import_loads_later_unless_its_bound_name_is_used_while_its_module_load
     let checking = Within::Guard(Guard::TypeChecking);
     let read = |within: &[Within], lazy, used: Option<()>| {
         let mut import = standing(module("a"), within);
-        import.lazy = lazy;
-        import.used_while_loading = used.map(|()| PLACE);
-        hop_word(&import, Made::AsWritten)
+        import.item.lazy = lazy;
+        import.item.used_while_loading = used.map(|()| PLACE);
+        read_as(&import, Made::AsWritten)
     };
 
     assert_eq!(read(&[], true, None), Loads::Later);
@@ -118,7 +125,7 @@ fn an_import_made_lazy_loads_later_save_where_python_keeps_it_eager() {
         ],
         vec![Within::Body(Body::Class { name: "C".into() })],
     ];
-    let read = |within: &[Within], made| hop_word(&standing(module("a"), within), made);
+    let read = |within: &[Within], made| read_as(&standing(module("a"), within), made);
 
     for within in &lazy {
         assert_eq!(read(within, Made::Lazy), Loads::Later, "{within:?}");
@@ -127,9 +134,9 @@ fn an_import_made_lazy_loads_later_save_where_python_keeps_it_eager() {
     for within in &eager {
         assert_eq!(read(within, Made::Lazy), Loads::AtImport, "{within:?}");
     }
-    assert_eq!(hop_word(&star("a"), Made::Lazy), Loads::AtImport);
+    assert_eq!(read_as(&star("a"), Made::Lazy), Loads::AtImport);
     let mut used = module("a");
-    used.used_while_loading = Some(PLACE);
-    assert_eq!(hop_word(&used, Made::Lazy), Loads::AtImport);
+    used.item.used_while_loading = Some(PLACE);
+    assert_eq!(read_as(&used, Made::Lazy), Loads::AtImport);
     assert_eq!(read(&[function], Made::Lazy), Loads::Later);
 }

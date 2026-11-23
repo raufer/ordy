@@ -11,7 +11,8 @@ use super::within::Guard;
 /// module's list of names, with the names that it writes as string literals.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Names {
-    /// Where the statement starts.
+    /// Where the statement starts; for a binding in the test of an `elif`,
+    /// or in the pattern or the guard of a `case`, where that clause starts.
     pub place: Place,
     /// The guards that the statement stands in, from the outside in. It
     /// stands in no body: a name set inside one is no name of the module.

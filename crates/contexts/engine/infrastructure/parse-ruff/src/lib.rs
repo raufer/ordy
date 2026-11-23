@@ -9,12 +9,14 @@
 //! statement that changes `__all__` or `__lazy_modules__`. [`EXTRACTOR`] is
 //! the version that the facts state, and [`DEPTH`] the nesting that the
 //! reading stops at: the parser runs on a thread of its own, whose stack
-//! holds a statement at that bound, so that no input outruns it. The crate
-//! owns no word of its own: it translates a syntax tree, and nothing of the
-//! parser's own types leaves it.
+//! holds a statement at that bound, so that no input outruns it. [`Ruff`]
+//! is the same reading as the engine asks for a parser, under the trait of
+//! `ports`. The crate owns no word of its own: it translates a syntax tree,
+//! and nothing of the parser's own types leaves it.
 
 mod encoding;
 mod extract;
+mod parser;
 mod syntax;
 mod text;
 mod walk;
@@ -23,4 +25,5 @@ mod walk;
 mod tests;
 
 pub use extract::{EXTRACTOR, extract};
+pub use parser::Ruff;
 pub use syntax::DEPTH;

@@ -11,10 +11,11 @@
 //! is exact: the depth at a token is the sum of
 //!
 //! - two for each indentation that a line of the statement at the top of
-//!   the file is written with, each counted once, whatever bracket or block
-//!   the line stands in: the lexer opens a block only for an indentation
-//!   deeper than every one open, so the blocks open at a line are never
-//!   more than the indentations seen, however the parser reads the lines;
+//!   the file is written with, the file's own first line among them, each
+//!   counted once, whatever bracket or block the line stands in: the lexer
+//!   opens a block only for an indentation deeper than every one open, so
+//!   the blocks open at a line are never more than the indentations seen,
+//!   however the parser reads the lines;
 //! - four for each bracket open around the token, five for each field of an
 //!   f-string or a t-string, and one for each bracket closed since the last
 //!   comma of its level, which a call of a call still stands on;
@@ -24,10 +25,23 @@
 //!   `yield`.
 //!
 //! What the parser reads in a loop weighs nothing: a comma, `=`, `or`,
-//! `and`, a comparison, the names of an import, the clauses of an `if`. A
-//! comma starts the count of its level again, since what follows it stands
-//! beside what came before, save after a `yield`, whose value it belongs
-//! to, and between a `lambda` and its colon.
+//! `and`, a comparison, the names of an import and the dots of their
+//! modules' names, where `dotted.rs` says that the parser reads them so,
+//! the clauses of an `if`. A comma starts the count of its level again,
+//! since what follows it stands beside what came before, save after a
+//! `yield`, whose value it belongs to, and between a `lambda` and its
+//! colon.
+//!
+//! Three forms that the parser reads in a loop weigh one each, since the
+//! same tokens nest where the parser reads a text with a syntax error, and
+//! the tokens alone do not tell the two readings apart: `|` between the
+//! alternatives of a `case` pattern, which outside a `match` block is an
+//! operator after the name `case`; the `not` of `not in` and of `is not`,
+//! which is the operator `not` where what stands before it is no operand
+//! of a comparison, as a parameter of a `lambda` or the target of a `for`
+//! is not; and a dot of an import statement that does not start its line,
+//! where `import` or `from` may be read as a name and the dots after it as
+//! attributes.
 //!
 //! **Where the text is not well formed,** the parser recovers in ways that
 //! no count of tokens follows: it may skip a closing bracket, read the
@@ -51,6 +65,7 @@ use ruff_python_ast::StringFlags;
 use ruff_python_ast::token::TokenKind;
 use ruff_python_parser::{Mode, lexer::lex};
 
+use super::dotted::Dotted;
 use super::weight::{BLOCK, BRACKET, KEYWORD, Kind, TEXT, Weight, character, weight, word};
 
 /// The deepest that a statement that the extractor reads may nest, in the
@@ -85,6 +100,17 @@ impl Level {
     }
 }
 
+/// Whether the next token starts a statement.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Start {
+    /// It does: the token before it ended a statement.
+    Statement,
+    /// It does after `lazy`, which started one.
+    Lazy,
+    /// It does not.
+    Within,
+}
+
 /// The nesting at one token of a well-formed text.
 struct Nesting<'a> {
     /// The levels, the statement's first.
@@ -94,9 +120,45 @@ struct Nesting<'a> {
     /// Each indentation that a line of the statement at the top is written
     /// with, as its bytes.
     indentations: BTreeSet<&'a str>,
+    /// Whether the next token starts a statement.
+    start: Start,
+    /// Where the import statement being read stands, while each of its
+    /// tokens is where the grammar of an import puts it.
+    dotted: Option<Dotted>,
 }
 
 impl Nesting<'_> {
+    /// Takes a token of `kind` into the import statement that it may stand
+    /// in, as `dotted.rs` reads one, and returns whether it is a dot that
+    /// the parser reads in a loop. A comment, a line end inside brackets
+    /// and an indentation's token change nothing.
+    fn dotted(&mut self, kind: TokenKind) -> bool {
+        let silent = matches!(
+            kind,
+            TokenKind::Comment
+                | TokenKind::NonLogicalNewline
+                | TokenKind::Indent
+                | TokenKind::Dedent
+        );
+        if silent {
+            return false;
+        }
+        let opens = self.start != Start::Within;
+        self.dotted = if opens && matches!(kind, TokenKind::Import) {
+            Some(Dotted::Module)
+        } else if opens && matches!(kind, TokenKind::From) {
+            Some(Dotted::Level)
+        } else {
+            self.dotted.and_then(|dotted| dotted.next(kind))
+        };
+        self.start = if self.start == Start::Statement && matches!(kind, TokenKind::Lazy) {
+            Start::Lazy
+        } else {
+            Start::Within
+        };
+        matches!(kind, TokenKind::Dot) && self.dotted.is_some()
+    }
+
     /// Returns the depth at the token read last.
     fn depth(&self) -> usize {
         BLOCK * self.indentations.len() + self.counted
@@ -162,6 +224,9 @@ impl Nesting<'_> {
     /// Takes a token of `kind`, and returns whether the text is still well
     /// formed.
     fn take(&mut self, kind: TokenKind) -> bool {
+        if self.dotted(kind) {
+            return true;
+        }
         match weight(kind) {
             Weight::Nothing => {}
             Weight::Count(units) => self.count(units),
@@ -179,6 +244,7 @@ impl Nesting<'_> {
             Weight::Semicolon => {
                 if self.closed() {
                     self.again();
+                    self.start = Start::Statement;
                 }
             }
             Weight::Line => {
@@ -186,6 +252,7 @@ impl Nesting<'_> {
                     return false;
                 }
                 self.again();
+                self.start = Start::Statement;
             }
             Weight::Lambda => {
                 self.count(KEYWORD);
@@ -231,13 +298,28 @@ fn indentation(text: &str, start: usize) -> &str {
     text.get(start..end).unwrap_or_default()
 }
 
+/// Returns where the first line of `text` starts: after its byte order
+/// mark, where it opens with one.
+fn first_line(text: &str) -> usize {
+    if text.starts_with('\u{feff}') { 3 } else { 0 }
+}
+
 /// Returns whether `text`, which is not well formed, could nest deeper than
 /// `bound` under any reading of it: with nothing taken as closed, each
 /// character and each run of letters and digits weighing what it could,
-/// and each indentation of a line counted once.
+/// and each indentation of a line counted once, that of its first line
+/// among them. A line end inside an indentation follows a backslash that
+/// continues the line, in every reading, so it starts no line: the
+/// indentation is read once, and the text in one pass.
 fn heavy(text: &str, bound: usize) -> bool {
     let bytes = text.as_bytes();
     let mut indentations: BTreeSet<&str> = BTreeSet::new();
+    let lead = first_line(text);
+    let first = indentation(text, lead);
+    if !first.is_empty() {
+        indentations.insert(first);
+    }
+    let mut read_to = lead + first.len();
     let (mut counted, mut opened) = (0_usize, None);
     for (at, byte) in bytes.iter().enumerate() {
         if byte.is_ascii_alphanumeric() || *byte == b'_' {
@@ -248,8 +330,9 @@ fn heavy(text: &str, bound: usize) -> bool {
             counted += word(bytes.get(start..at).unwrap_or_default());
         }
         counted += character(*byte);
-        if matches!(byte, b'\n' | b'\r') {
+        if matches!(byte, b'\n' | b'\r') && at >= read_to {
             let written = indentation(text, at + 1);
+            read_to = at + 1 + written.len();
             if !written.is_empty() {
                 indentations.insert(written);
             }
@@ -326,6 +409,8 @@ pub(crate) fn too_deep(text: &str) -> Option<usize> {
         levels: vec![Level::of(Kind::Statement, 0)],
         counted: 0,
         indentations: BTreeSet::new(),
+        start: Start::Statement,
+        dotted: None,
     };
     let mut statements = Statements {
         start: 0,
@@ -334,8 +419,14 @@ pub(crate) fn too_deep(text: &str) -> Option<usize> {
     };
     // Where the line that the lexer reads starts, where the line is written
     // with no indentation: after a byte order mark, for the first, whose
-    // first token stands past that place where the line is indented.
-    let mut top = Some(if text.starts_with('\u{feff}') { 3 } else { 0 });
+    // first token stands past that place where the line is indented; and
+    // the lexer opens a block for that indentation, as for any other.
+    let lead = first_line(text);
+    let mut top = Some(lead);
+    let first = indentation(text, lead);
+    if !first.is_empty() {
+        nesting.indentations.insert(first);
+    }
     loop {
         let kind = lexer.next_token();
         let range = lexer.current_range();

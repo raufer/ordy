@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What each form of statement names: a file, the files on the way, an external package or a missing import (2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`).
+
+use facts::{Body, Guard, Within};
+
+use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
+use super::{from, linked, loaded, module, says, standing, star};
+use crate::{BuildError, Certainty, Codebase, Graph, Head, Kind, Loads, Written, link};
+
+/// What a file keeps of the outside, of one sort: each by its name and
+/// its hop word.
+type Kept<'bytes> = Vec<(&'bytes str, Loads)>;
+
+/// Returns what the file at `path` keeps of the outside in `graph`: its
+/// edges into external packages, by their import root and hop word, and
+/// its missing imports, by their name and hop word.
+fn outside<'bytes>(graph: &Graph<'bytes, Head>, path: &str) -> (Kept<'bytes>, Kept<'bytes>) {
+    let file = graph.file(path).unwrap();
+    let external = graph
+        .externals_from(file)
+        .map(|edge| (graph.import_root(edge.package).unwrap(), edge.loads));
+    let missing = graph
+        .missing_from(file)
+        .map(|import| (import.name, import.loads));
+    (external.collect(), missing.collect())
+}
+
+/// Each import gives an edge to the file that it names and to each package on the way, an edge into an external package, or a missing import.
+///
+/// Scenario: under the top, `pkg/__init__.py`, `pkg/core.py`, `pkg/sub/__init__.py` and `pkg/sub/deep.py` say nothing, and `app.py` holds ten imports: `import pkg.sub.deep`; `from pkg import core`, in a function; `from pkg import helper`, a name that is no module; `import requests.adapters`; `from requests import get`, in the body of an `if TYPE_CHECKING:`; `import pkg.gone.more`; `from pkg.core import x`; `from . import x` and `from .a import *`, in a file with no package; and `import app`, its own file. The codebase is linked, frozen and opened.
+///
+/// Expected behavior:
+/// - `app.py` has seven edges, each certain: to `pkg/__init__.py` by an import statement at import, which `from pkg import helper` and the missing import both name, and by a parent package at import and later; to `pkg/core.py` by an import statement at import and later; to `pkg/sub/__init__.py` by a parent package; and to `pkg/sub/deep.py` by an import statement;
+/// - no edge goes from `app.py` to itself;
+/// - it has two edges into the external package `requests`, at import and for types only;
+/// - it has three missing imports, each at import: `.a`, `.x` and `pkg.gone.more`.
+#[test]
+fn each_import_gives_its_edges_an_edge_into_an_external_package_or_a_missing_import() {
+    let function = Within::Body(Body::Function { name: "f".into() });
+    let checking = Within::Guard(Guard::TypeChecking);
+    let app = says(
+        vec![
+            module("pkg.sub.deep"),
+            standing(from("pkg", "core"), &[function]),
+            from("pkg", "helper"),
+            module("requests.adapters"),
+            standing(from("requests", "get"), &[checking]),
+            module("pkg.gone.more"),
+            from("pkg.core", "x"),
+            from(".", "x"),
+            star(".a"),
+            module("app"),
+        ],
+        vec![],
+    );
+    let empty = || says(vec![], vec![]);
+    let files = [
+        ("app.py", app),
+        ("pkg/__init__.py", empty()),
+        ("pkg/core.py", empty()),
+        ("pkg/sub/__init__.py", empty()),
+        ("pkg/sub/deep.py", empty()),
+    ];
+
+    let snapshot = linked(&files, &["."]);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let edge = |to, loads, label| (to, Certainty::Certain, loads, label);
+    let expected = [
+        edge("pkg/__init__.py", Loads::AtImport, IMPORT_STATEMENT),
+        edge("pkg/__init__.py", Loads::AtImport, PARENT_PACKAGE),
+        edge("pkg/__init__.py", Loads::Later, PARENT_PACKAGE),
+        edge("pkg/core.py", Loads::AtImport, IMPORT_STATEMENT),
+        edge("pkg/core.py", Loads::Later, IMPORT_STATEMENT),
+        edge("pkg/sub/__init__.py", Loads::AtImport, PARENT_PACKAGE),
+        edge("pkg/sub/deep.py", Loads::AtImport, IMPORT_STATEMENT),
+    ];
+    assert_eq!(loaded(&graph, "app.py"), expected);
+    let (external, missing) = outside(&graph, "app.py");
+    let requests = [("requests", Loads::AtImport), ("requests", Loads::ForTypes)];
+    assert_eq!(external, requests);
+    let names = [".a", ".x", "pkg.gone.more"].map(|name| (name, Loads::AtImport));
+    assert_eq!(missing, names);
+}
+
+/// A statement with a level is read from the package of its file, and one that names nothing is a missing import kept as it is written.
+///
+/// Scenario: under the top, `pkg/__init__.py` and `pkg/core.py` say nothing. `pkg/sub/deep.py`, whose package is `pkg.sub`, holds `from . import deep`, its own file; `from .. import core`; `from ... import x`, whose level leaves no part of the package; `from .gone import x`; and `from ..core import *`. `pkg/sub/__init__.py`, whose package is `pkg.sub` too, holds `from . import deep` and `from .. import core`. The codebase is linked, frozen and opened.
+///
+/// Expected behavior:
+/// - `pkg/sub/deep.py` loads `pkg/__init__.py` by a parent package; `pkg/core.py` by an import statement; and `pkg/sub/__init__.py` by an import statement, as the last file on the way of `pkg.sub.gone.x`, and by a parent package; and no edge goes to itself;
+/// - its missing imports are `...x`, as it is written, and `pkg.sub.gone.x`, as it was looked up;
+/// - `pkg/sub/__init__.py` loads `pkg/__init__.py` by a parent package, and `pkg/core.py` and `pkg/sub/deep.py` by an import statement, and has no missing import.
+#[test]
+fn a_statement_with_a_level_is_read_from_the_package_of_its_file() {
+    let deep = says(
+        vec![
+            from(".", "deep"),
+            from("..", "core"),
+            from("...", "x"),
+            from(".gone", "x"),
+            star("..core"),
+        ],
+        vec![],
+    );
+    let sub = says(vec![from(".", "deep"), from("..", "core")], vec![]);
+    let files = [
+        ("pkg/__init__.py", says(vec![], vec![])),
+        ("pkg/core.py", says(vec![], vec![])),
+        ("pkg/sub/__init__.py", sub),
+        ("pkg/sub/deep.py", deep),
+    ];
+
+    let snapshot = linked(&files, &["."]);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let edge = |to, label| (to, Certainty::Certain, Loads::AtImport, label);
+    let expected = [
+        edge("pkg/__init__.py", PARENT_PACKAGE),
+        edge("pkg/core.py", IMPORT_STATEMENT),
+        edge("pkg/sub/__init__.py", IMPORT_STATEMENT),
+        edge("pkg/sub/__init__.py", PARENT_PACKAGE),
+    ];
+    assert_eq!(loaded(&graph, "pkg/sub/deep.py"), expected);
+    let (_, missing) = outside(&graph, "pkg/sub/deep.py");
+    let names = ["...x", "pkg.sub.gone.x"].map(|name| (name, Loads::AtImport));
+    assert_eq!(missing, names);
+    let expected = [
+        edge("pkg/__init__.py", PARENT_PACKAGE),
+        edge("pkg/core.py", IMPORT_STATEMENT),
+        edge("pkg/sub/deep.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(loaded(&graph, "pkg/sub/__init__.py"), expected);
+    assert_eq!(outside(&graph, "pkg/sub/__init__.py").1, []);
+}
+
+/// A dotted name that is empty, which no statement writes, makes a codebase that the freeze refuses with the file and the name.
+///
+/// Scenario: under the top, `app.py` holds an import of the module whose name is the empty text, as no parser reads one, and `a.py` says nothing. The codebase is linked and frozen.
+///
+/// Expected behavior:
+/// - linking keeps the name as a missing import, and not as an edge into an external package of no name: the freeze refuses the codebase as `MissingName`, with `app.py` and the empty name.
+#[test]
+fn a_name_that_is_empty_is_refused_at_the_freeze_with_its_file() {
+    let files = [
+        ("a.py", says(vec![], vec![])),
+        ("app.py", says(vec![module("")], vec![])),
+    ];
+    let codebase = Codebase {
+        files: files
+            .iter()
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .collect(),
+        roots: vec!["."],
+        ..Codebase::default()
+    };
+
+    let refused = link(&codebase).unwrap().freeze().err();
+
+    let none = BuildError::MissingName {
+        path: "app.py".to_owned(),
+        name: String::new(),
+    };
+    assert_eq!(refused, Some(none));
+}

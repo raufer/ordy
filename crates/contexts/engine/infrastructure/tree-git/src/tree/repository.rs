@@ -58,9 +58,9 @@ impl Repository {
     ///
     /// [`TreeError::NoSuchFolder`], when nothing stands at `folder`;
     /// [`TreeError::NotAFolder`], when what stands there is no folder;
-    /// [`TreeError::InsideRepository`], with the top, when it is a folder
-    /// inside a repository and not its top: a folder beneath the top, or
-    /// the repository's own folder; [`TreeError::NoWorkingTree`], when it
+    /// [`TreeError::InsideRepository`], with the top as the system gives it,
+    /// its links resolved, when it is a folder inside a repository and not
+    /// its top: a folder beneath the top, or the repository's own folder; [`TreeError::NoWorkingTree`], when it
     /// lies inside a repository that has no working tree;
     /// [`TreeError::NoRepository`], when it can be read and neither it nor
     /// a folder above it is a repository. A `.git` that git takes for no

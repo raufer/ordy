@@ -54,6 +54,8 @@ A surface is a part of what is covered that the tree holds and that a committed 
 - **stable**: what this page states holds for it;
 - **preview**: it may change or go in any release.
 
+A stable surface is promised from the first release on, and a pre-release is a release for this purpose: whatever is published has readers. Before a first release no reader exists: no change to a surface's file is judged against its base as a break, and the file under `changes/` that records it states `breaks = false`.
+
 | Surface | What it is | Files | Tier |
 |---|---|---|---|
 | `importa describe` | the command that describes the command tree, with its arguments and the options that every command takes | `crates/faces/cli/tests/it/goldens/json/*.json` | stable |
@@ -88,7 +90,7 @@ Section 9 of [`spec/output.md`](spec/output.md) lists what the output itself doe
 - refuses a line whose `format_version` it does not know, and reads no other field of it;
 - still has the `code`, the `fix` and the exit class of a refusal whose reason it does not know: the set of reasons may grow, and the codes and the exit classes are closed.
 
-Adding a field never raises the number. It rises only for a change that a reader of the older version would misread: a field removed, renamed or given another type or another meaning.
+Adding a field never raises the number. It rises only for a change that a reader of the older version would misread: a field removed, renamed or given another type or another meaning. Before the first release no reader exists, and no change raises it.
 
 This page adds how such a change arrives: as the format's next version. It is first offered beside the current one, behind an option, in any release. It becomes the default in a minor, and the older version stays available for at least one minor after that.
 
@@ -153,7 +155,7 @@ surfaces = ["importa describe"]
 text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters, the schema of its result and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 ```
 
-A change of the kind `fixed` that makes a stable rule report more findings, or the default selection narrower, states `breaks = true`.
+A change of the kind `fixed` that makes a stable rule report more findings, or the default selection narrower, states `breaks = true` from the first release on.
 
 `cargo xtask verify` holds each file under `changes/` to this form (`CHANGE-001`). A name of `surfaces` is a row of the table of surfaces; a file of the kind `removed` alone may name a surface that has left it. A `text` holds no bare address outside a code span, since a renderer of the changelog makes a link of one whatever is escaped around it: an address with a scheme, one that opens `www.` and an e-mail address are each written between backticks.
 
@@ -188,6 +190,7 @@ The command then gathers the waiting files into the version's release entry, `re
 |---|---|
 | the table of surfaces: its names, its files and its tiers | `tools/xtask/tests/verify/changelog/table.rs`, against `tools/xtask/surfaces.toml` |
 | that every command has its row | `tools/xtask/tests/verify/changelog/table.rs`, against the commands that `crates/faces/cli/tests/it/goldens/json/tree.json` lists |
+| that before a first release no change to a surface's file is judged against its base as a break | for a committed schema, `tools/xtask/tests/verify/gen/schemas/released.rs`; that the file under `changes/` then states `breaks = false`, no test: it is the rule for whoever writes one |
 | the four keys of a change's file and the six kinds | `tools/xtask/tests/verify/changelog/table.rs`, for the page; the tests under `tools/xtask/src/changelog/form/tests/`, for the lint |
 | the form of a change's file, and the surfaces that it may name | `CHANGE-001`: the tests under `tools/xtask/src/changelog/form/tests/`; for the changes of a release entry that a pull request adds, `tools/xtask/src/changelog/release/added/tests.rs` |
 | what a pull request owes, and which file answers | `CHANGE-002`: the tests under `tools/xtask/src/changelog/owed/tests/`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |

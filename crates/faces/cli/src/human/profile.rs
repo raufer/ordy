@@ -99,14 +99,14 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
         ),
         counted(
             unread.capped.total(),
-            "file read up to a cap",
-            "files read up to a cap"
+            "file with a statement left out at a cap",
+            "files with a statement left out at a cap"
         ),
         counted(unread.missing_imports, "missing import", "missing imports"),
     );
     for (label, listed) in [
         ("not admitted", &unread.not_admitted),
-        ("read up to a cap", &unread.capped),
+        ("with a statement left out at a cap", &unread.capped),
     ] {
         if listed.total() > 0 {
             let _ = writeln!(text, "  {label}:");

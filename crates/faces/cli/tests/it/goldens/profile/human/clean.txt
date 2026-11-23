@@ -1,6 +1,6 @@
 3 files, no cycle at import
   2 source files, 1 test file
-  not read: 0 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports
+  not read: 0 files that the grammar does not admit, 0 files with a statement left out at a cap, 0 missing imports
   left out: 0 links, 0 nested trees, 0 files whose path is no text
   stated roots not read, in 0 files
   read from the revision 3f3e5f9, by ordy 1.2.3

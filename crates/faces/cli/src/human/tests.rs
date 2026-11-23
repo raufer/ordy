@@ -219,7 +219,7 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 
 /// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, what was not read, what was left out, the statements of roots not read, and the commands that may follow.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files, 12 files that the grammar does not admit, one file read up to a cap, 2,057 missing imports, 3 links left out, and the statements of roots of `pyproject.toml` and `lib/pyproject.toml` not read, is rendered with its two next actions.
+/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files, 12 files that the grammar does not admit, one file with a statement left out at a cap, 2,057 missing imports, 3 links left out, and the statements of roots of `pyproject.toml` and `lib/pyproject.toml` not read, is rendered with its two next actions.
 ///
 /// Expected behavior:
 /// - the rendering is exactly the text below;
@@ -253,7 +253,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     c08.py
     c09.py
     … and 31 more
-  not read: 12 files that the grammar does not admit, 1 file read up to a cap, 2,057 missing imports
+  not read: 12 files that the grammar does not admit, 1 file with a statement left out at a cap, 2,057 missing imports
   not admitted:
     n00.py
     n01.py
@@ -266,7 +266,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     n08.py
     n09.py
     … and 2 more
-  read up to a cap:
+  with a statement left out at a cap:
     k00.py
   left out: 3 links, 0 nested trees, 0 files whose path is no text
   stated roots not read, in 2 files:
@@ -320,7 +320,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
         render(&none),
         "2 files, no cycle at import
   1 source file, 1 test file
-  not read: 0 files that the grammar does not admit, 0 files read up to a cap, 1 missing import
+  not read: 0 files that the grammar does not admit, 0 files with a statement left out at a cap, 1 missing import
   left out: 1 link, 1 nested tree, 1 file whose path is no text
   stated roots not read, in 1 file:
     pyproject.toml
@@ -334,7 +334,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   the largest cycle:
     c00.py
     c01.py
-  not read: 0 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports
+  not read: 0 files that the grammar does not admit, 0 files with a statement left out at a cap, 0 missing imports
   left out: 0 links, 0 nested trees, 0 files whose path is no text
   stated roots not read, in 0 files
   read from the revision 3f3e5f9, by ordy 1.2.3
@@ -459,7 +459,7 @@ fn what_was_not_read_is_counted_from_each_list_s_total_and_the_cycles_from_their
     let second = render(&cycles_many);
 
     assert!(
-        first.contains("  not read: 150 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports\n"),
+        first.contains("  not read: 150 files that the grammar does not admit, 0 files with a statement left out at a cap, 0 missing imports\n"),
         "{first}"
     );
     assert!(

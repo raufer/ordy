@@ -34,7 +34,7 @@ impl AsRead {
             .collect()
     }
 
-    /// Returns the paths of the files whose reading stopped at a cap.
+    /// Returns the paths of the files with a statement left out at a cap, the rest of each read.
     pub(crate) fn capped(&self) -> Vec<String> {
         self.files
             .iter()

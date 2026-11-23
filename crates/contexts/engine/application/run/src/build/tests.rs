@@ -69,15 +69,15 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     assert_eq!(read.left_out.not_text(), ["odd\\xff.py"]);
 }
 
-/// A file is not admitted when its bytes are not UTF-8, it declares another encoding or the grammar refuses it, and capped when its reading stopped at a cap.
+/// A file is not admitted when its bytes are not UTF-8, it declares another encoding or the grammar refuses it, and capped when a statement of it was left out at a cap.
 ///
-/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; `old.py`, which it reads as declaring the encoding `latin-1`; and `deep.py`, which it reads as stopped at a cap of depth, and `both.py`, as refused and stopped at a cap.
+/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; `old.py`, which it reads as declaring the encoding `latin-1`; and `deep.py`, which it reads with a statement left out at a cap of depth, and `both.py`, as refused and with a statement left out at a cap.
 ///
 /// Expected behavior:
 /// - the files not admitted are `both.py`, `broken.py`, `latin.py` and `old.py`, in that order;
 /// - the files capped are `both.py` and `deep.py`, in that order.
 #[test]
-fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_its_reading_stopped() {
+fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_a_statement_is_left_out() {
     let line = NonZeroU32::MIN;
     let refused = ParseStatus::Invalid(vec![Unparsed {
         line,

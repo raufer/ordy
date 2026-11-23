@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the names of a graph are held to at the freeze: the dotted names that give something closed under their parents, an import root one part that gives nothing, and a missing import's name one that names nothing.
+
+use crate::{BuildError, Builder, Kind, Loads};
+
+/// Returns a builder of the file `a.py`, whose module name is `a`, and of
+/// the package with no file `ns`.
+fn named() -> Builder {
+    let mut builder = Builder::default();
+    builder.file("a.py", Kind::Source);
+    builder.module("a.py", "a");
+    builder.package("ns");
+    builder
+}
+
+/// A dotted name whose parent gives nothing is refused, and one whose every prefix gives something is not.
+///
+/// Scenario: the members are 4 graphs of one file `a.py`, whose module name is `a`, with the package with no file `ns`. The first is told that `kit.tool` gives the file, and nothing of `kit`; the second that `ns.x.y` is a package with no file, and nothing of `ns.x`; the third that `kit` is a package with no file and that `kit.tool` gives the file; the fourth that `ns.x` and `ns.x.y` are packages with no file.
+///
+/// Expected behavior:
+/// - the first is refused as `Unparented`, with `kit.tool`, and the second with `ns.x.y`;
+/// - the third and the fourth freeze.
+#[test]
+fn a_dotted_name_whose_parent_gives_nothing_is_refused() {
+    let told = |names: &[(&str, Option<&str>)]| {
+        let mut builder = named();
+        for (name, path) in names {
+            match path {
+                Some(path) => builder.gives(name, path),
+                None => builder.package(name),
+            }
+        }
+        builder.freeze().err()
+    };
+    let unparented = |module: &str| {
+        Some(BuildError::Unparented {
+            module: module.to_owned(),
+        })
+    };
+
+    assert_eq!(told(&[("kit.tool", Some("a.py"))]), unparented("kit.tool"));
+    assert_eq!(told(&[("ns.x.y", None)]), unparented("ns.x.y"));
+    assert_eq!(told(&[("kit", None), ("kit.tool", Some("a.py"))]), None);
+    assert_eq!(told(&[("ns.x.y", None), ("ns.x", None)]), None);
+}
+
+/// An external package named by the empty text, by a text with a dot or by a name that gives something is refused.
+///
+/// Scenario: the members are 5 graphs of one file `a.py`, whose module name is `a`, with the package with no file `ns`, each with one edge from the file into an external package named: the empty text; `requests.adapters`; `a`, which gives the file; `ns`, which gives a package with no file; and `requests`.
+///
+/// Expected behavior:
+/// - each of the first four is refused as `ImportRoot`, with the text given;
+/// - the graph whose package is `requests` freezes.
+#[test]
+fn an_external_package_named_by_what_is_no_import_root_is_refused() {
+    let entering = |package: &str| {
+        let mut builder = named();
+        builder.external("a.py", package, Loads::AtImport);
+        builder.freeze().err()
+    };
+
+    for package in ["", "requests.adapters", "a", "ns"] {
+        let refused = BuildError::ImportRoot {
+            package: package.to_owned(),
+        };
+        assert_eq!(entering(package), Some(refused), "{package}");
+    }
+    assert_eq!(entering("requests"), None);
+}
+
+/// A missing import whose name is none is refused, and a name from the top that gives nothing under a part that gives something, or a name as it is written, is not.
+///
+/// Scenario: the members are 13 graphs of one file `a.py`, whose module name is `a`, with the package with no file `ns`, each with one missing import of the file. Seven names are none: the empty name; `ns..x` and `.ns..x`, with an empty part; `ns.`, which ends with a dot; `a` and `ns`, which give something; and `requests.get`, whose first part gives nothing. Six are missing imports: `a.gone` and `ns.gone.deep`, from the top; and `.`, `...`, `.x` and `..ns.x`, each as it is written.
+///
+/// Expected behavior:
+/// - each of the seven is refused as `MissingName`, with the file's path and the name;
+/// - each of the six freezes.
+#[test]
+fn a_missing_import_whose_name_is_none_is_refused() {
+    let missing = |name: &str| {
+        let mut builder = named();
+        builder.missing("a.py", name, Loads::AtImport);
+        builder.freeze().err()
+    };
+
+    for name in ["", "ns..x", ".ns..x", "ns.", "a", "ns", "requests.get"] {
+        let refused = BuildError::MissingName {
+            path: "a.py".to_owned(),
+            name: name.to_owned(),
+        };
+        assert_eq!(missing(name), Some(refused), "{name}");
+    }
+    for name in ["a.gone", "ns.gone.deep", ".", "...", ".x", "..ns.x"] {
+        assert_eq!(missing(name), None, "{name}");
+    }
+}

@@ -13,7 +13,7 @@ fn opened(bytes: &[u8]) -> Result<(), OpenError> {
 
 /// Returns the first section, in the table's order, that ends past `length` bytes of the small graph's snapshot.
 fn first_past(length: usize) -> Section {
-    let mut end = 348;
+    let mut end = 492;
     for (section, part) in Section::ALL.into_iter().zip(parts().0) {
         end += part.len();
         if end > length {
@@ -25,7 +25,7 @@ fn first_past(length: usize) -> Section {
 
 /// Every prefix of a snapshot is refused, by the first part of it that the prefix cuts.
 ///
-/// Scenario: the members are the 605 prefixes of the small graph's snapshot, of 0 to 604 bytes, each opened as it is.
+/// Scenario: the members are the 860 prefixes of the small graph's snapshot, of 0 to 859 bytes, each opened as it is.
 ///
 /// Expected behavior:
 /// - the whole snapshot opens;
@@ -49,16 +49,16 @@ fn every_prefix_of_a_snapshot_is_refused_by_the_first_part_that_it_cuts() {
 
 /// Every prefix of a snapshot that is sealed again is refused, by the first section that it cuts.
 ///
-/// Scenario: the members are the prefixes of the small graph's snapshot of 28 to 604 bytes, each sealed again as a whole snapshot is, so that the seal holds and the table is read. A prefix that cuts the table cuts the first section too, which lies after it.
+/// Scenario: the members are the prefixes of the small graph's snapshot of 28 to 859 bytes, each sealed again as a whole snapshot is, so that the seal holds and the table is read. A prefix that cuts the table cuts the first section too, which lies after it.
 ///
 /// Expected behavior:
-/// - each prefix is refused as `OutOfBounds`, at the first section in the table's order that ends past the prefix: the first section for each prefix of fewer than 364 bytes.
+/// - each prefix is refused as `OutOfBounds`, at the first section in the table's order that ends past the prefix: the first section for each prefix of fewer than 508 bytes.
 #[test]
 fn every_prefix_that_is_sealed_again_is_refused_by_the_first_section_that_it_cuts() {
     let whole = frozen().into_bytes();
 
     for length in 28..whole.len() {
-        let section = if length < 364 {
+        let section = if length < 508 {
             Section::PathOffsets
         } else {
             first_past(length)
@@ -74,7 +74,7 @@ fn every_prefix_that_is_sealed_again_is_refused_by_the_first_section_that_it_cut
 
 /// A snapshot with one byte changed is refused: by its signature, by its major, or as corrupt.
 ///
-/// Scenario: the members are the 605 bytes of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the bytes opened with their seal left as it was.
+/// Scenario: the members are the 860 bytes of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the bytes opened with their seal left as it was.
 ///
 /// Expected behavior:
 /// - a change in the first 12 bytes, the signature, is refused as `Unrecognised`;
@@ -160,12 +160,12 @@ fn what_a_later_minor_appends_is_ignored_and_bytes_after_this_minor_s_sections_a
 
 /// A change of one byte after the header, sealed again, is refused or opens as the bytes that its own content freezes to.
 ///
-/// Scenario: the members are the 577 bytes after the header of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the snapshot sealed again each time. Whatever opens is read whole, its content given to a fresh builder and frozen.
+/// Scenario: the members are the 832 bytes after the header of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the snapshot sealed again each time. Whatever opens is read whole, its content given to a fresh builder and frozen.
 ///
 /// Expected behavior:
-/// - every change of the table, bytes 28 to 347, is refused;
+/// - every change of the table, bytes 28 to 491, is refused;
 /// - every changed snapshot that opens is, byte for byte, what a freeze of its own content writes;
-/// - the lowest bit changed in each of the 3 bytes of the kinds, bytes 548 to 550, opens as the same graph with that one file of the other kind.
+/// - the lowest bit changed in each of the 3 bytes of the kinds, bytes 768 to 770, opens as the same graph with that one file of the other kind.
 #[test]
 fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_freezes_to() {
     let whole = frozen().into_bytes();
@@ -176,7 +176,7 @@ fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_f
             changed[at] ^= change;
             let changed = resealed(changed);
             let opened = Graph::<Head>::open(&changed);
-            if at < 348 {
+            if at < 492 {
                 assert!(
                     opened.is_err(),
                     "byte {at} of the table changed by {change:#04x}"
@@ -192,7 +192,7 @@ fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_f
         }
     }
     let kinds = [Kind::Source, Kind::Source, Kind::Test];
-    for (file, at) in (548..551).enumerate() {
+    for (file, at) in (768..771).enumerate() {
         let mut changed = whole.clone();
         changed[at] ^= 0x01;
         let changed = resealed(changed);
@@ -207,21 +207,42 @@ fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_f
     }
 }
 
-/// Returns a graph drawn from `rng`, frozen: up to 8 files of both kinds, up to 16 edges of every certainty and hop word and of up to 3 labels, up to 3 units that share no file, and a module name for some files.
+/// Returns a graph drawn from `rng`, frozen: up to 8 files of both kinds, up to 16 edges of every certainty and hop word and of up to 3 labels, up to 3 units that share no file, and for some files a module name, a dotted name that gives the file, a package with no file, an edge into one of two external packages and a missing import.
 fn drawn(rng: &mut Rng) -> Vec<u8> {
     let paths = [
         "a.py", "b/c.py", "b/d.py", "e.py", "f/g/h.py", "i.py", "é.py", "z.py",
     ];
     let labels = ["import statement", "parent package", "folded"];
+    let hop_words = [Loads::AtImport, Loads::Later, Loads::ForTypes];
     let files = &paths[..rng.usize(1..=paths.len())];
     let mut builder = Builder::default();
+    builder.package("g");
     for (at, path) in files.iter().enumerate() {
         builder.file(path, if rng.bool() { Kind::Source } else { Kind::Test });
         if rng.bool() {
             builder.module(path, &format!("m{at}.n"));
+            builder.package(&format!("m{at}"));
+        }
+        if rng.bool() {
+            builder.gives(&format!("g{at}.n"), path);
+            builder.package(&format!("g{at}"));
         }
         if rng.bool() {
             builder.unit(&format!("u{at}"), &[path]);
+        }
+        if rng.bool() {
+            builder.external(
+                path,
+                ["httpx", "pytest"][rng.usize(0..2)],
+                hop_words[rng.usize(0..3)],
+            );
+        }
+        if rng.bool() {
+            builder.missing(
+                path,
+                ["g.gone", "g.lost.x", ".rel", ".."][rng.usize(0..4)],
+                hop_words[rng.usize(0..3)],
+            );
         }
     }
     for _ in 0..rng.usize(0..=16) {
@@ -230,7 +251,7 @@ fn drawn(rng: &mut Rng) -> Vec<u8> {
         } else {
             Certainty::Possible
         };
-        let loads = [Loads::AtImport, Loads::Later, Loads::ForTypes][rng.usize(0..3)];
+        let loads = hop_words[rng.usize(0..3)];
         let (from, to) = (
             files[rng.usize(0..files.len())],
             files[rng.usize(0..files.len())],

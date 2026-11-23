@@ -88,23 +88,23 @@ fn a_test_file_asked_for_with_no_case_in_the_report_is_a_finding() {
 /// file and a module outside the package.
 ///
 /// Expected behavior:
-/// - a module `src/importa/<folders>/<name>.py` is mirrored by
+/// - a module `src/ordy/<folders>/<name>.py` is mirrored by
 ///   `tests/<folders>/test_<name>.py`;
 /// - the five others have no mirror.
 #[test]
 fn a_source_file_s_mirror_is_the_test_file_at_the_same_place_under_tests() {
     assert_eq!(
-        mirror("src/importa/version.py").as_deref(),
+        mirror("src/ordy/version.py").as_deref(),
         Some("tests/test_version.py")
     );
     assert_eq!(
-        mirror("src/importa/a/b/handles.py").as_deref(),
+        mirror("src/ordy/a/b/handles.py").as_deref(),
         Some("tests/a/b/test_handles.py")
     );
     for path in [
-        "src/importa/__init__.py",
-        "src/importa/a/__init__.py",
-        "src/importa/py.typed",
+        "src/ordy/__init__.py",
+        "src/ordy/a/__init__.py",
+        "src/ordy/py.typed",
         "tests/test_version.py",
         "src/other/version.py",
     ] {
@@ -131,8 +131,8 @@ fn a_change_to_source_files_and_test_files_runs_their_test_files_alone() {
     ]);
     let change = change(&[
         ("README.md", false),
-        ("python/src/importa/version.py", false),
-        ("python/src/importa/a/b.py", true),
+        ("python/src/ordy/version.py", false),
+        ("python/src/ordy/a/b.py", true),
         ("python/tests/test_version.py", false),
         ("tools/xtask/src/lib.rs", false),
     ]);
@@ -163,19 +163,19 @@ fn a_change_to_source_files_and_test_files_runs_their_test_files_alone() {
 /// - a change that touches no file of the member asks for every test.
 #[test]
 fn a_file_that_every_test_reads_or_that_no_test_file_mirrors_runs_every_test() {
-    let held = owned(&["src/importa/test_inside.py", "tests/test_version.py"]);
+    let held = owned(&["src/ordy/test_inside.py", "tests/test_version.py"]);
     for (path, deleted) in [
         ("python/pyproject.toml", false),
         ("python/uv.lock", false),
         ("python/tests/conftest.py", false),
-        ("python/src/importa/__init__.py", false),
-        ("python/src/importa/py.typed", false),
+        ("python/src/ordy/__init__.py", false),
+        ("python/src/ordy/py.typed", false),
         ("python/AGENTS.md", false),
-        ("python/src/importa/handles.py", false),
+        ("python/src/ordy/handles.py", false),
         ("python/tests/test_gone.py", true),
-        ("python/src/importa/test_inside.py", false),
+        ("python/src/ordy/test_inside.py", false),
     ] {
-        let change = change(&[("python/src/importa/version.py", false), (path, deleted)]);
+        let change = change(&[("python/src/ordy/version.py", false), (path, deleted)]);
 
         assert_eq!(
             chosen(&change, &held),
@@ -387,8 +387,8 @@ fn a_path_that_a_tool_printed_is_given_from_the_repository_s_root() {
     let context = context();
 
     assert_eq!(
-        from_root("/r/python/src/importa/version.py", &context),
-        "python/src/importa/version.py"
+        from_root("/r/python/src/ordy/version.py", &context),
+        "python/src/ordy/version.py"
     );
     assert_eq!(
         from_root("tests/test_version.py", &context),

@@ -16,7 +16,7 @@ use crate::changelog::form::{Read, Said, file_name, read, unread, well_named};
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the four keys;
 /// - the first has no fault, and says `added`, `false`, the one surface
-///   `importa describe`, at line 4, and its text;
+///   `ordy describe`, at line 4, and its text;
 /// - each of the six kinds has no fault, and is the kind that the file says;
 /// - `breaks = true` has no fault, and the file says `true`;
 /// - the file of two surfaces has no fault, and names both in the order it
@@ -31,8 +31,8 @@ fn a_file_that_has_its_form_gives_no_finding_and_says_what_its_four_keys_hold() 
             said: Said {
                 kind: Some("added".to_owned()),
                 breaks: Some(false),
-                surfaces: vec!["importa describe".to_owned()],
-                text: Some("`importa describe` prints the command tree.".to_owned()),
+                surfaces: vec!["ordy describe".to_owned()],
+                text: Some("`ordy describe` prints the command tree.".to_owned()),
             },
             lines: vec![4],
             faults: Vec::new(),
@@ -56,12 +56,12 @@ fn a_file_that_has_its_form_gives_no_finding_and_says_what_its_four_keys_hold() 
     let two = read(
         PATH,
         &assert_planted(
-            "[\"importa describe\"]",
-            "[\n  \"output.v1\",\n  \"importa describe\",\n]",
+            "[\"ordy describe\"]",
+            "[\n  \"output.v1\",\n  \"ordy describe\",\n]",
         ),
     );
     assert_eq!(two.faults, Vec::new());
-    assert_eq!(two.said.surfaces, ["output.v1", "importa describe"]);
+    assert_eq!(two.said.surfaces, ["output.v1", "ordy describe"]);
     assert_eq!(two.lines, [5, 6]);
 }
 
@@ -278,7 +278,7 @@ fn what_lies_under_changes_and_cannot_be_read_is_one_finding_at_its_first_line()
 /// case of its text and the order of its surfaces, and nothing else.
 ///
 /// Scenario: a file of the kind `changed` that does not break, which names
-/// `output.v1` and then `importa describe`, and whose text is `  The Line
+/// `output.v1` and then `ordy describe`, and whose text is `  The Line
 /// gains\ta  field. `, is asked what it says as a reader reads it; then the
 /// same is asked of that file with another kind, with `breaks` true, with
 /// one surface less, and with one word of its text changed.
@@ -286,7 +286,7 @@ fn what_lies_under_changes_and_cannot_be_read_is_one_finding_at_its_first_line()
 /// Expected behavior:
 /// - the text reads `the line gains a field.`: in lower case, each run of
 ///   white space as one space, and none at its ends;
-/// - the surfaces read `importa describe` and then `output.v1`, in the
+/// - the surfaces read `ordy describe` and then `output.v1`, in the
 ///   order of their spelling;
 /// - the kind and `breaks` read as they are;
 /// - each of the four other files reads otherwise than the first.
@@ -295,7 +295,7 @@ fn what_a_file_says_as_a_reader_reads_it_sets_aside_spacing_case_and_order() {
     let said = Said {
         kind: Some("changed".to_owned()),
         breaks: Some(false),
-        surfaces: vec!["output.v1".to_owned(), "importa describe".to_owned()],
+        surfaces: vec!["output.v1".to_owned(), "ordy describe".to_owned()],
         text: Some("  The Line gains\ta  field. ".to_owned()),
     };
 
@@ -306,7 +306,7 @@ fn what_a_file_says_as_a_reader_reads_it_sets_aside_spacing_case_and_order() {
         Said {
             kind: Some("changed".to_owned()),
             breaks: Some(false),
-            surfaces: vec!["importa describe".to_owned(), "output.v1".to_owned()],
+            surfaces: vec!["ordy describe".to_owned(), "output.v1".to_owned()],
             text: Some("the line gains a field.".to_owned()),
         }
     );

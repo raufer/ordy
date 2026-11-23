@@ -2,17 +2,17 @@
 //! The planted leaf `reach`: made well, and each way of running it that one case of `planted.rs` needs.
 
 use formats::{Effect, Leaf, NextAction, Outcome, Output, Reason, Refusal};
-use importa_cli::{Command, Ran, Resolve, Run, Tree, tree};
+use ordy_cli::{Command, Ran, Resolve, Run, Tree, tree};
 use serde_json::{Map, Value, json};
 
 /// The two lines that every leaf states, since a line to any leaf can meet their reasons.
 const SHARED: [(Reason, &str); 2] = [
-    (Reason::UnknownOption, "importa reach --nope"),
-    (Reason::InvalidSetting, "IMPORTA_OUTPUT=loud importa reach"),
+    (Reason::UnknownOption, "ordy reach --nope"),
+    (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy reach"),
 ];
 
 /// The command that lists the tree, which a well-made answer offers next.
-const LISTING: &str = "importa describe";
+const LISTING: &str = "ordy describe";
 
 /// Returns `schema` as the object it is, and an empty object for any other value.
 fn object(schema: Value) -> Map<String, Value> {
@@ -29,10 +29,10 @@ pub(crate) fn leaf() -> Leaf {
     Leaf {
         path: "reach".to_owned(),
         description: "A planted leaf.".to_owned(),
-        template: "importa reach".to_owned(),
+        template: "ordy reach".to_owned(),
         parameters: object(json!({ "type": "object", "additionalProperties": false })),
         result: object(json!({ "type": "integer" })),
-        examples: vec!["importa reach".to_owned()],
+        examples: vec!["ordy reach".to_owned()],
         effect: Effect::Read,
         errors: SHARED.iter().map(|(reason, _)| *reason).collect(),
     }
@@ -59,9 +59,9 @@ pub(crate) fn refusing_on(line: &'static str, run: Run) -> Command {
     command(listing, named, run).refusing(Reason::UnknownName, line)
 }
 
-/// Returns `reach` as [`refusing_on`] makes it, stating that `importa reach nope` provokes `unknown_name`.
+/// Returns `reach` as [`refusing_on`] makes it, stating that `ordy reach nope` provokes `unknown_name`.
 pub(crate) fn refusing(run: Run) -> Command {
-    refusing_on("importa reach nope", run)
+    refusing_on("ordy reach nope", run)
 }
 
 /// Returns the program's tree with `planted` added after its own leaves.
@@ -112,17 +112,17 @@ pub(crate) fn no_next(_: &Tree, args: Map<String, Value>) -> Ran {
 
 /// Runs `reach` with a next action that names no leaf.
 pub(crate) fn next_names_no_leaf(_: &Tree, args: Map<String, Value>) -> Ran {
-    seven(args, &["importa nope"])
+    seven(args, &["ordy nope"])
 }
 
 /// Runs `reach` with a next action that holds a placeholder, and would run all the same.
 pub(crate) fn next_holds_a_placeholder(_: &Tree, args: Map<String, Value>) -> Ran {
-    seven(args, &["importa describe --help <name>"])
+    seven(args, &["ordy describe --help <name>"])
 }
 
 /// Runs `reach` with a next action that sets a variable, and would run all the same.
 pub(crate) fn next_sets_a_variable(_: &Tree, args: Map<String, Value>) -> Ran {
-    seven(args, &["IMPORTA_OUTPUT=human importa describe"])
+    seven(args, &["ORDY_OUTPUT=human ordy describe"])
 }
 
 /// Runs `reach` with a next action that does not begin with the program's name, so that the line fails the schema of an output.
@@ -140,7 +140,7 @@ pub(crate) fn deep(_: &Tree, args: Map<String, Value>) -> Ran {
 /// Returns a refusal as a line carries it, with `reason`, `code` and `details` as given, which no constructor would make.
 fn read_refusal(reason: &str, code: &str, details: &str) -> Refusal {
     let line = format!(
-        r#"{{"format_version":1,"ok":false,"command":"importa reach","error":{{"code":"{code}","reason":"{reason}","message":"A planted refusal.","details":{details}}},"fix":"A planted fix.","next_actions":[]}}"#
+        r#"{{"format_version":1,"ok":false,"command":"ordy reach","error":{{"code":"{code}","reason":"{reason}","message":"A planted refusal.","details":{details}}},"fix":"A planted fix.","next_actions":[]}}"#
     );
     match Output::read(&line).as_ref().map(Output::outcome) {
         Ok(Outcome::Refusal { refusal, .. }) => refusal.clone(),

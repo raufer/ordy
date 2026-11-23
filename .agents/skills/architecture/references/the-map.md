@@ -9,11 +9,11 @@ The facts are in [`crates/map.toml`](../../../../crates/map.toml): read them the
 **A crate's folder is its place, and its name is its folder's,** so that a path says where a crate stands and what it may know.
 
 - **The folder** takes one of three forms: `crates/<row>/<crate>`; `crates/<row>` for a row that is one crate; `crates/contexts/<context>/<layer>/<crate>`. A tool is `tools/<name>`.
-- **The name** that a crate's manifest states is `importa-<word>`, where the word is the crate's last folder. The program alone is `importa`, and a tool is named for its folder.
+- **The name** that a crate's manifest states is `ordy-<word>`, where the word is the crate's last folder. The program alone is `ordy`, and a tool is named for its folder.
 - **The root `Cargo.toml`** names each crate once in `members`, by its folder, and keys each crate that another depends on by its word, under `[workspace.dependencies]`.
 - **In the map** a crate is spelled by its place: `<context>.<layer>.<crate>`, `<row>.<crate>`, or the row alone for a row that is one crate. So `engine.domain.facts`, `mechanisms.fold` and `formats`.
 
-Exemplar: [`crates/faces/cli/Cargo.toml`](../../../../crates/faces/cli/Cargo.toml) is `importa-cli`, in the row `faces`; the root [`Cargo.toml`](../../../../Cargo.toml) names it `crates/faces/cli` and keys it `cli`.
+Exemplar: [`crates/faces/cli/Cargo.toml`](../../../../crates/faces/cli/Cargo.toml) is `ordy-cli`, in the row `faces`; the root [`Cargo.toml`](../../../../Cargo.toml) names it `crates/faces/cli` and keys it `cli`.
 
 Held by MAP-002.
 
@@ -61,7 +61,7 @@ Held by MAP-006, in the stage `deny`, with its cases under [`tools/xtask/tests/v
 
 A leaf that asks nothing of a context lives whole in the face, as `describe` does in [`crates/faces/cli/src/describe/`](../../../../crates/faces/cli/src/describe/run.rs).
 
-Exemplar: `answer` in [`crates/faces/cli/src/answer/run.rs`](../../../../crates/faces/cli/src/answer/run.rs) takes the tree, the words and the setting, and returns an `Answered`: the output, the text to write, the stream and the exit status. `main` in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs) reads the words and the variable, calls `answer`, writes the text to the stream that the answer names, and exits with its status.
+Exemplar: `answer` in [`crates/faces/cli/src/answer/run.rs`](../../../../crates/faces/cli/src/answer/run.rs) takes the tree, the words and the setting, and returns an `Answered`: the output, the text to write, the stream and the exit status. `main` in [`crates/hosts/ordy/src/main.rs`](../../../../crates/hosts/ordy/src/main.rs) reads the words and the variable, calls `answer`, writes the text to the stream that the answer names, and exits with its status.
 
 Held by:
 

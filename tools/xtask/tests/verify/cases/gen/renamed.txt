@@ -209,7 +209,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "output.v1",
   "title": "Output",
-  "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
+  "description": "What every command of `ordy` prints: one JSON value, written as one line. Version 1.",
   "oneOf": [
     {
       "$ref": "#/$defs/Result"
@@ -231,7 +231,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
         },
         "command": {
           "type": "string",
-          "pattern": "^importa( [\\s\\S]+)?$"
+          "pattern": "^ordy( [\\s\\S]+)?$"
         },
         "args": {
           "type": "object"
@@ -265,7 +265,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
         },
         "command": {
           "type": "string",
-          "pattern": "^importa( [\\s\\S]+)?$"
+          "pattern": "^ordy( [\\s\\S]+)?$"
         },
         "args": {
           "type": "object"
@@ -332,7 +332,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
       "properties": {
         "command": {
           "type": "string",
-          "pattern": "^importa( [\\s\\S]+)?$"
+          "pattern": "^ordy( [\\s\\S]+)?$"
         },
         "description": {
           "type": "string",
@@ -662,7 +662,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     "reasons"
   ]
 }
-=== cargo run --quiet --message-format json -p importa-formats --example schemas -- --against /r/target/xtask/schemas/base/crates/formats/schemas crates/formats/schemas: exit 1
+=== cargo run --quiet --message-format json -p ordy-formats --example schemas -- --against /r/target/xtask/schemas/base/crates/formats/schemas crates/formats/schemas: exit 1
 {"reason":"build-finished","success":true}
 break crates/formats/schemas/line.v1.json: the property `args` of `#/$defs/Refusal` is removed
 === verify --fast --base HEAD: exit 1

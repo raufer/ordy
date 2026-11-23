@@ -31,7 +31,7 @@ pub const NOT_YET_COVERED: &str = "not yet covered";
 /// The state of a row that a test of this repository answers.
 pub const COVERED: &str = "covered";
 
-/// The state of a row whose upstream test holds nothing that importa does.
+/// The state of a row whose upstream test holds nothing that ordy does.
 pub const DOES_NOT_APPLY: &str = "does not apply";
 
 /// How a row is written, in each of its states.
@@ -49,7 +49,7 @@ pub enum State {
         /// The test's name in that file.
         test: String,
     },
-    /// It holds nothing that importa does.
+    /// It holds nothing that ordy does.
     DoesNotApply {
         /// Why, as a sentence.
         reason: String,

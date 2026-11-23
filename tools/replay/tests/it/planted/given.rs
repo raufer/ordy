@@ -46,7 +46,7 @@ waits_for = ["graph.md 2.6"]
 tree = { "a.py" = "import b\n" }
 
 [[commands]]
-line = 'importa why a.py --to c.py'
+line = 'ordy why a.py --to c.py'
 words = ["why", "a.py", "--to", "c.py"]
 exit = 0
 answer = "a sketch"

@@ -10,12 +10,9 @@ use crate::{Command, DESCRIBE};
 
 /// The command lines that the leaf states will be refused, each with its reason.
 const REFUSING: [(Reason, &str); 3] = [
-    (Reason::UnknownName, "importa describe nope"),
-    (Reason::UnknownOption, "importa describe --nope"),
-    (
-        Reason::InvalidSetting,
-        "IMPORTA_OUTPUT=loud importa describe",
-    ),
+    (Reason::UnknownName, "ordy describe nope"),
+    (Reason::UnknownOption, "ordy describe --nope"),
+    (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy describe"),
 ];
 
 /// Returns `schema` as the object it is, and an empty object for any other value.
@@ -45,12 +42,12 @@ pub(crate) fn command() -> Command {
     let leaf = Leaf {
         path: DESCRIBE.to_owned(),
         description: "Describe the command tree, or one leaf of it.".to_owned(),
-        template: "importa describe [<name>]".to_owned(),
+        template: "ordy describe [<name>]".to_owned(),
         parameters: object(parameters),
         result: object(description_schema()),
         examples: vec![
-            "importa describe".to_owned(),
-            "importa describe describe".to_owned(),
+            "ordy describe".to_owned(),
+            "ordy describe describe".to_owned(),
         ],
         effect: Effect::Read,
         errors: REFUSING.iter().map(|(reason, _)| *reason).collect(),

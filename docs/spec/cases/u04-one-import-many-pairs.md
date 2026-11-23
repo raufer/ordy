@@ -132,7 +132,7 @@ The answers are sketches:
 waits_for = ["output.md 6.1", "rules.md 9"]
 
 [tree]
-"importa.toml" = '''
+"ordy.toml" = '''
 [[forbid]]
 id = "web-loads-no-store"
 from = "web"
@@ -142,13 +142,13 @@ to = "store"
 "web/page1.py" = "from web import hub\nfrom store import cache\n"
 
 [[commands]]
-line = "importa check"
+line = "ordy check"
 words = ["check"]
 exit = 4
 answer = "Sketch: a refusal whose findings are grouped under two causes: `web/hub.py` importing `store.db`, the cause of 23 new breaches, and `web/page1.py` importing `store.cache`, the cause of 1; each finding's chain in the record."
 
 [[commands]]
-line = "importa why web/page3.py --to store/rows.py"
+line = "ordy why web/page3.py --to store/rows.py"
 words = ["why", "web/page3.py", "--to", "store/rows.py"]
 exit = 0
 answer = "Sketch: the chain `web/page3.py`, `web/hub.py`, `store/db.py`, `store/rows.py`, its second edge added by this change."

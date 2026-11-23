@@ -4,7 +4,7 @@
 //!
 //! The product's version is the program's ([`program`]): the hosts take it
 //! from the workspace, and the Python package states it three times, in
-//! `python/src/importa/version.py` and twice in `python/pyproject.toml`, as
+//! `python/src/ordy/version.py` and twice in `python/pyproject.toml`, as
 //! its own version and as the version of the program's distribution
 //! ([`program::DISTRIBUTION`]) that it requires. Every other crate
 //! of the workspace states `0.0.N` itself, with one N, and so does each
@@ -32,7 +32,7 @@ use crate::system::System;
 
 /// The module of the Python package that states its version, from the
 /// member's folder.
-pub const MODULE: &str = "src/importa/version.py";
+pub const MODULE: &str = "src/ordy/version.py";
 
 /// What opens the line of [`MODULE`] that states the version, up to the
 /// version's own text.

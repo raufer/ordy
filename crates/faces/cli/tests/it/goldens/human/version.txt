@@ -1,10 +1,10 @@
 format_version: 1
 ok: true
-command: importa
+command: ordy
 args: none
 result:
   version: 1.2.3
 next_actions:
   -
-    command: importa describe
+    command: ordy describe
     description: List every leaf of the tree, and the options that every command takes.

@@ -49,8 +49,8 @@ Never says: root, another file's path, edge, `when`, hop word, rule; nor record,
 ## Commands
 
 ```sh
-cargo nextest run -p importa-facts  # the facts, the codec, the law and its fuzz
-cargo test --doc -p importa-facts  # the examples in the documentation
+cargo nextest run -p ordy-facts  # the facts, the codec, the law and its fuzz
+cargo test --doc -p ordy-facts  # the examples in the documentation
 ```
 
 ## Pointers

@@ -96,7 +96,7 @@ fn the_stage_holds_the_program_s_version_and_a_patch_s_entry() {
 
     assert_eq!(
         found(&ahead),
-        ["[CHANGE-003] crates/hosts/importa/Cargo.toml:3"]
+        ["[CHANGE-003] crates/hosts/ordy/Cargo.toml:3"]
     );
     assert_eq!(found(&breaking), ["[CHANGE-003] releases/0.1.1.toml:1"]);
 }
@@ -127,7 +127,7 @@ fn a_change_that_alters_removes_or_renames_an_entry_of_the_base_is_a_finding() {
         .files
         .retain(|(path, _)| !path.starts_with("/r/releases") && !path.ends_with("CHANGELOG.md"));
     let mut renamed = changed(
-        "D\0releases/0.1.0.toml\0M\0CHANGELOG.md\0M\0crates/hosts/importa/Cargo.toml\0",
+        "D\0releases/0.1.0.toml\0M\0CHANGELOG.md\0M\0crates/hosts/ordy/Cargo.toml\0",
         "releases/0.1.5.toml\0",
         held,
     )
@@ -209,7 +209,7 @@ fn released(text: &str) -> Fake {
 /// - the fourth prints one `CHANGE-004` finding at the second entry added.
 #[test]
 fn only_the_entry_that_a_change_adds_answers_for_a_file_that_it_removes() {
-    let release = "D\0changes/a-fix.toml\0M\0CHANGELOG.md\0M\0crates/hosts/importa/Cargo.toml\0";
+    let release = "D\0changes/a-fix.toml\0M\0CHANGELOG.md\0M\0crates/hosts/ordy/Cargo.toml\0";
     let base = "changes/a-fix.toml\0";
     let git = |fake: Fake, tracked: &str, untracked: &str, held: &str| {
         fake.in_git(tracked, untracked)
@@ -306,7 +306,7 @@ fn each_change_of_the_entry_that_a_change_adds_is_held_as_a_waiting_file_is() {
             ),
         )
         .in_git(
-            "D\0changes/a-fix.toml\0M\0CHANGELOG.md\0M\0crates/hosts/importa/Cargo.toml\0",
+            "D\0changes/a-fix.toml\0M\0CHANGELOG.md\0M\0crates/hosts/ordy/Cargo.toml\0",
             "releases/0.1.1.toml\0",
         )
         .answering(

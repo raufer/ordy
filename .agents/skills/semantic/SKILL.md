@@ -14,7 +14,7 @@ Of a test's doc, each half has its own holder: the lints `TEST-005` and `TEST-01
 1. **Once, before a change is called ready,** as `cargo xtask semantic --base origin/main`: each file that the change edited is put to each rule that covers it. A second run asks only of a file that changed since.
 2. **Never at a stop, and never as a stage of `verify`:** each question is a request to a service, which costs time and money, and may not be answered. What needs no model is held by `verify`: its stage `semantic-files` judges the rule files and their cases on every change.
 3. **By a maintainer.** The command needs the endpoint and its key in its environment, `PERCH_BASE_URL` and `PERCH_API_KEY`, for that one command. A contributor needs no key: `cargo xtask verify` is all that a contribution owes.
-4. **As advice.** Every rule in force states `gate: false`, so what the model finds is printed and fails no run. Only a rule that gates fails a run, and only under `IMPORTA_SEMANTIC=enforce`.
+4. **As advice.** Every rule in force states `gate: false`, so what the model finds is printed and fails no run. Only a rule that gates fails a run, and only under `ORDY_SEMANTIC=enforce`.
 
 ## A finding, and how it is answered
 
@@ -36,7 +36,7 @@ Two things are judged by no rule, and are held by review: a test that a macro ma
 | Exit | A change's run | A measurement, `--calibrate` | What to do |
 |---|---|---|---|
 | `0` | nothing that the change brought fires, or what fires is advice | every case answers as it is labelled | read the findings and the notes, and answer each finding |
-| `1` | a finding of the command's own, or, under `IMPORTA_SEMANTIC=enforce`, of a rule that gates | a finding of the command's own, or a case or a planted offender that answers otherwise, whatever the mode and the rule's gate | fix what the line names |
+| `1` | a finding of the command's own, or, under `ORDY_SEMANTIC=enforce`, of a rule that gates | a finding of the command's own, or a case or a planted offender that answers otherwise, whatever the mode and the rule's gate | fix what the line names |
 | `2` | a tool failed, or the far side fell silent after a unit had fired | a tool failed | follow the failure's own fix, and run it again |
 | `3` | the far side did not answer, and nothing had fired: the run fails open | the far side did not answer: the measurement is not whole | run it again later; nothing was judged |
 

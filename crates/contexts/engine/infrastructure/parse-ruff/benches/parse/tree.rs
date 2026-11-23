@@ -22,7 +22,7 @@ use std::hash::{DefaultHasher, Hasher as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use importa_parse_ruff::{Kind, Syntax, read};
+use ordy_parse_ruff::{Kind, Syntax, read};
 
 use crate::measure::{all, best, each, now, rate, share, spread};
 use crate::{Faults, PYTHON, kind};

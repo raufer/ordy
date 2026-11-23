@@ -150,10 +150,10 @@ mod tests {
     fn a_text_is_cut_into_its_code_spans_and_what_lies_between_them() {
         assert_eq!(pieces("A plain text."), [Piece::Prose("A plain text.")]);
         assert_eq!(
-            pieces("Run `importa describe` now."),
+            pieces("Run `ordy describe` now."),
             [
                 Piece::Prose("Run "),
-                Piece::Code("`importa describe`"),
+                Piece::Code("`ordy describe`"),
                 Piece::Prose(" now.")
             ]
         );

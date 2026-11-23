@@ -14,10 +14,10 @@ fn leaf() -> Leaf {
     Leaf {
         path: "graph reach".to_owned(),
         description: "A stand-in leaf.".to_owned(),
-        template: "importa graph reach <name>".to_owned(),
+        template: "ordy graph reach <name>".to_owned(),
         parameters: Map::new(),
         result: Map::new(),
-        examples: vec!["importa graph reach a".to_owned()],
+        examples: vec!["ordy graph reach a".to_owned()],
         effect: Effect::Read,
         errors: vec![Reason::UnknownOption],
     }
@@ -312,10 +312,10 @@ fn a_leaf_is_described_under_leaf_with_the_fields_of_the_page() {
             "leaf": {
                 "path": "graph reach",
                 "description": "A stand-in leaf.",
-                "template": "importa graph reach <name>",
+                "template": "ordy graph reach <name>",
                 "parameters": {},
                 "result": {},
-                "examples": ["importa graph reach a"],
+                "examples": ["ordy graph reach a"],
                 "effect": "read",
                 "errors": [{
                     "reason": "unknown_option",

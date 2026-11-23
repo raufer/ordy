@@ -1,6 +1,6 @@
 format_version: 1
 ok: false
-command: importa describe
+command: ordy describe
 args:
   name: nope
 error:
@@ -12,8 +12,8 @@ error:
 fix: Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.
 next_actions:
   -
-    command: importa describe describe
+    command: ordy describe describe
     description: Describe `describe`, the leaf nearest to what was asked.
   -
-    command: importa describe
+    command: ordy describe
     description: List every leaf of the tree, and the options that every command takes.

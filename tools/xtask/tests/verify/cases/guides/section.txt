@@ -3,7 +3,7 @@
 # what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its hubs, and each crate's source cut to its first doc line.
 # The hub of `formats` holds `## Notes`, which is no section of a hub.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"ordy-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"ordy_cli","kind":["lib"]}]},{"name":"ordy-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_formats","kind":["lib"]}]},{"name":"ordy","manifest_path":"/r/crates/hosts/ordy/Cargo.toml","dependencies":[{"name":"ordy-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"ordy","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [GUIDE-003] crates/formats/AGENTS.md:7: `## Notes` is no section of a hub, which holds `## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers` alone. — fix: Move its lines to the section that owns them, or to the page that is their one home, and remove the heading.
 === Cargo.toml
@@ -19,7 +19,7 @@ resolver = "3"
 members = [
     "crates/faces/cli",
     "crates/formats",
-    "crates/hosts/importa",
+    "crates/hosts/ordy",
     "tools/xtask",
 ]
 
@@ -30,13 +30,13 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The crates of the workspace that another one depends on, each by the word of
-# its folder: the package is `importa-<word>`.
+# its folder: the package is `ordy-<word>`.
 [workspace.dependencies]
-cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.1.0" }
-formats = { package = "importa-formats", path = "crates/formats", version = "0.1.0" }
+cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.1.0" }
+formats = { package = "ordy-formats", path = "crates/formats", version = "0.1.0" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -106,7 +106,7 @@ unused_dependencies = "deny"
 === crates/faces/cli/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-cli"
+name = "ordy-cli"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -123,7 +123,7 @@ formats.workspace = true
 === crates/formats/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-formats"
+name = "ordy-formats"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -134,10 +134,10 @@ publish = false
 
 [lints]
 workspace = true
-=== crates/hosts/importa/Cargo.toml
+=== crates/hosts/ordy/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa"
+name = "ordy"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -205,10 +205,10 @@ The programs: each composes, and holds no logic.
 ## Map
 
 <!-- begin generated map -->
-- [`importa/`](importa/AGENTS.md): a stand-in for `importa`.
+- [`ordy/`](ordy/AGENTS.md): a stand-in for `ordy`.
 <!-- end generated map -->
-=== crates/hosts/importa/AGENTS.md
-A stand-in for `importa`.
+=== crates/hosts/ordy/AGENTS.md
+A stand-in for `ordy`.
 === tools/AGENTS.md
 A stand-in.
 
@@ -235,9 +235,9 @@ Owns: no word.
 === crates/formats/src/lib.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stand-in for `formats`.
-=== crates/hosts/importa/src/main.rs
+=== crates/hosts/ordy/src/main.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A stand-in for `importa`.
+//! A stand-in for `ordy`.
 === tools/xtask/src/lib.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

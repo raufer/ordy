@@ -151,9 +151,9 @@ fn a_skill_a_pattern_and_a_rule_card_wake_the_stage() {
 #[test]
 fn a_python_source_of_the_member_wakes_the_stage_and_no_other_python_file() {
     for path in [
-        "python/src/importa/version.py",
+        "python/src/ordy/version.py",
         "python/tests/test_version.py",
-        "python/src/importa/_native.pyi",
+        "python/src/ordy/_native.pyi",
     ] {
         assert!(wakes((path, false)), "{path}");
     }
@@ -186,7 +186,7 @@ fn another_file_leaves_the_stage_asleep() {
         ".claude/settings.json",
         ".agents/README.md",
         "python/pyproject.toml",
-        "python/src/importa/py.typed",
+        "python/src/ordy/py.typed",
         "tools/probe.py",
         "upstream/grimp/tests/test_a.py",
     ] {

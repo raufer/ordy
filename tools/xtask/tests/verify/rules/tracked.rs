@@ -82,7 +82,7 @@ fn answered<'c>(case: &'c str, command: &str) -> Option<Vec<&'c str>> {
 ///   tracked paths that it listed.
 #[test]
 fn each_lint_of_the_tracked_files_finds_its_planted_fault_in_the_recorded_run() {
-    let planted = "python/src/importa/__pycache__/planted.py";
+    let planted = "python/src/ordy/__pycache__/planted.py";
 
     let (run, printed, exited) = replayed(FAULTY);
 

@@ -46,7 +46,7 @@ pub(crate) fn shield(line: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(importa_formats::plain("a\u{1b}[2J\u{202e}b"), "a\\u001b[2J\\u202eb");
+/// assert_eq!(ordy_formats::plain("a\u{1b}[2J\u{202e}b"), "a\\u001b[2J\\u202eb");
 /// ```
 #[must_use]
 pub fn plain(text: &str) -> String {

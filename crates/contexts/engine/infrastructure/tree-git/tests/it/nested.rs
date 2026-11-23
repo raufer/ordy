@@ -5,10 +5,10 @@
 use std::ffi::OsStr;
 
 use ordy_tree_git::{Repository, User};
-use ports::{Tree, TreeError, TreePath};
+use ports::{Stands, Tree, TreeError, TreePath};
 use ports_suite::tree::{Folder, Prepared, assert_holds, assert_refuses};
 
-use crate::git::{add, checkout, git, listed_by_git, repository, states};
+use crate::git::{add, checkout, git, listed_by_git, nested, repository, states};
 use crate::room::{room, working};
 
 /// Returns the paths of the entries of `tree`, in their order.
@@ -143,6 +143,40 @@ fn a_folder_named_as_a_repository_s_own_in_another_case_is_none_of_a_tree_that_i
         no_such_file("sub/.GIT/c.py")
     );
     assert_eq!(paths(&tree), Ok(listed_by_git(home, top)));
+}
+
+/// A nested repository whose own folder is spelled in another case is a nested tree where the disk folds case.
+///
+/// Scenario: on a clean checkout of the suite's head, a repository of its own is made at `sub`, unrecorded, with `inside.py` recorded in it, and its own folder is then renamed to `.GIT`. A disk that folds case gives that folder under the name `.git` too, and git takes `sub` for a repository there; a disk that does not gives nothing under that name, and `sub` is a folder like another.
+///
+/// Expected behavior:
+/// - the tree's paths are the ones that git itself lists in the working tree, on either disk;
+/// - where the test's disk gives the folder under the name `.git`, the tree holds `sub` as a nested tree and refuses `sub/inside.py` as no such file; where it does not, the tree holds no nested tree at `sub` and gives the bytes of `sub/inside.py`.
+#[test]
+fn a_nested_repository_whose_own_folder_is_spelled_in_another_case_is_nested_where_the_disk_folds()
+{
+    let folder = checkout(room(), "nested-other-spelling", &Prepared::head());
+    let (home, top) = (folder.home(), folder.path());
+    std::fs::create_dir(top.join("sub")).expect("the folder is made");
+    nested(home, &top.join("sub"));
+    std::fs::rename(top.join("sub/.git"), top.join("sub/.GIT")).expect("the folder is renamed");
+    let folds = top.join("sub/.git").exists();
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    assert_eq!(paths(&tree), Ok(listed_by_git(home, top)));
+    let sub = TreePath::new("sub").expect("the path is a path");
+    let entries = tree.entries().expect("the tree lists its entries");
+    let is_nested = entries
+        .iter()
+        .any(|entry| entry.path == sub && entry.stands == Stands::Nested);
+    assert_eq!(is_nested, folds);
+    let inside = if folds {
+        no_such_file("sub/inside.py")
+    } else {
+        Ok(b"inside = 'the nested tree'\n".to_vec())
+    };
+    assert_eq!(refused(&tree, "sub/inside.py"), inside);
 }
 
 /// Nothing of a repository's own folder is a path of its working tree.

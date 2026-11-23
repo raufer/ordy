@@ -6,8 +6,9 @@ use std::path::PathBuf;
 
 use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
 
-use super::disk::{Disk, Fold};
+use super::disk::Disk;
 use super::failure::{said, unreadable};
+use super::fold::Fold;
 use super::working;
 
 /// Is the working tree of a repository, read from its index and the disk.

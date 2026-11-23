@@ -6,7 +6,7 @@
 use ports::{Changes, Stands, Tree, TreeError, TreePath};
 use ports_suite::tree::{Folder, Prepared, assert_holds};
 
-use crate::git::{add, checkout};
+use crate::git::{add, checkout, repository};
 use crate::room::{Locked, room, working};
 
 /// A tree is one reading of the disk's names, and the next tree looks again.
@@ -131,6 +131,76 @@ fn a_folder_of_the_tree_that_cannot_be_read_fails_the_request_and_hides_no_file(
             );
         }
     }
+}
+
+/// An untracked folder that cannot be listed fails the listing, and an ignored one is never looked into.
+///
+/// Scenario: on a clean checkout of the suite's head stand, unrecorded, a `.gitignore` that names `closed/`, and the files `closed/x.py` and `scratch/y.py`. The folder `closed` is set to the mode `000`, and a tree is listed; then the folder `scratch` is set to the mode `000` too, and another tree is listed.
+///
+/// Expected behavior:
+/// - neither folder is one that the test's user can list, once its mode is set;
+/// - with `closed` alone at that mode, the tree holds the head's entries, `.gitignore` and `scratch/y.py`: a folder that a rule ignores is not read;
+/// - with `scratch` at that mode, the listing is refused as unreadable, and the refusal names the folder `scratch` of the working tree: it is never read as an empty folder.
+#[test]
+fn an_untracked_folder_that_cannot_be_listed_fails_the_listing_and_an_ignored_one_is_never_looked_into()
+ {
+    let folder = checkout(room(), "reading-untracked-closed", &Prepared::head());
+    let top = folder.path();
+    let unrecorded = Prepared::new()
+        .file(".gitignore", "closed/\n")
+        .file("closed/x.py", "x = 1\n")
+        .file("scratch/y.py", "y = 1\n");
+    add(folder.home(), &unrecorded, top);
+    let (closed, scratch) = (top.join("closed"), top.join("scratch"));
+    let _closed = Locked::at(&closed, 0o000).expect("the folder's mode is set");
+
+    let ignored = working(&folder).expect("the repository has a working tree");
+    let held = Prepared::head()
+        .file(".gitignore", "closed/\n")
+        .file("scratch/y.py", "y = 1\n");
+    assert_holds(&ignored, &held);
+    let _scratch = Locked::at(&scratch, 0o000).expect("the folder's mode is set");
+    let unlisted = working(&folder).expect("the repository has a working tree");
+    let refused = unlisted.entries().map(|_| ());
+
+    assert!(std::fs::read_dir(&closed).is_err());
+    assert!(std::fs::read_dir(&scratch).is_err());
+    let named = "The folder `scratch` of the working tree";
+    assert!(
+        matches!(&refused, Err(TreeError::Unreadable { what, .. }) if what == named),
+        "{refused:?}"
+    );
+}
+
+/// A folder that becomes a repository between two listings of one tree stays a folder of that tree.
+///
+/// Scenario: on a clean checkout of the suite's head, `late/f.py` is made, unrecorded, and a tree is listed; then the folder `late` is made a repository of its own, and the same tree is listed once more and asked for the file. A second tree is made after that.
+///
+/// Expected behavior:
+/// - the first listing holds `late/f.py`;
+/// - the first tree's second listing is its first, and it gives the bytes of `late/f.py`: which folder is a nested repository is decided by the names that the tree first saw;
+/// - the second tree holds the head's entries and `late` as a nested tree, and refuses `late/f.py` as no such file.
+#[test]
+fn a_folder_that_becomes_a_repository_between_two_listings_of_one_tree_stays_a_folder_of_it() {
+    let folder = checkout(room(), "reading-became-repository", &Prepared::head());
+    let (home, top) = (folder.home(), folder.path());
+    add(home, &Prepared::new().file("late/f.py", "late = 1\n"), top);
+    let file = TreePath::new("late/f.py").expect("the path is a path");
+    let first = working(&folder).expect("the repository has a working tree");
+    let listed = first.entries().expect("the tree lists its entries");
+    repository(home, &top.join("late"));
+
+    let again = first.entries();
+    let second = working(&folder).expect("the repository has a working tree");
+
+    assert!(listed.iter().any(|entry| entry.path == file));
+    assert_eq!(again, Ok(listed));
+    assert_eq!(first.bytes(&file), Ok(b"late = 1\n".to_vec()));
+    assert_holds(&second, &Prepared::head().nested("late"));
+    assert_eq!(
+        second.bytes(&file),
+        Err(TreeError::NoSuchFile { path: file.clone() })
+    );
 }
 
 /// Two working trees of one repository tell no edit that was made between them.

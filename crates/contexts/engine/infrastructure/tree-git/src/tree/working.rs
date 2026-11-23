@@ -15,9 +15,12 @@
 //! once. A tracked file that was renamed only in a way that the
 //! repository holds to be no change, by case or by Unicode normalisation,
 //! is listed under the name on disk, where git names it as its index
-//! does; and the walk of the folders is asked for the disk's own names,
-//! never for their precomposed form. So every path that the listing holds
-//! is one that the same tree reads.
+//! does. The untracked paths are found by this crate's own walk of the
+//! names that the folders listed, as git walks a working tree, and the
+//! library is asked one thing of each: whether an exclude rule ignores
+//! it. So every path that the listing holds is one that the same tree
+//! reads, and a folder that cannot be listed is a refusal, and never an
+//! empty folder.
 //!
 //! What is not read: nothing is read through a link, so a path with a link
 //! among the folders above it is not listed, and a link is named with its
@@ -31,12 +34,12 @@
 //! from its object only by a line-end or another filter reads with the
 //! bytes on disk.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
 
-use gix::bstr::BStr;
-use gix::dir::walk::EmissionMode;
+use gix::bstr::ByteSlice as _;
+use gix::index::entry::Mode;
+use gix::worktree::stack::state::ignore::Source;
 use ports::{Entry, Stands, Token, TreeError, TreePath};
 
 use super::disk::{Disk, Found, What};
@@ -49,6 +52,9 @@ pub(super) fn entries(
     disk: &mut Disk,
 ) -> Result<Vec<Entry>, TreeError> {
     let mut held: BTreeMap<TreePath, Stands> = BTreeMap::new();
+    // The index's paths at which a folder stands now: what is beneath one
+    // is the walk's to find.
+    let mut replaced = BTreeSet::new();
     for tracked in index.entries() {
         // A folder that a sparse index holds in place of its files never
         // stands on disk, and its path, which ends in `/`, is no path.
@@ -56,14 +62,17 @@ pub(super) fn entries(
             continue;
         }
         let path = TreePath::new(tracked.path(index).to_vec())?;
-        if let Some(found) = disk.tracked(&path)? {
-            hold(&mut held, found)?;
+        match disk.tracked(&path)? {
+            Some(found) if found.what == What::Folder => {
+                replaced.insert(found.path);
+            }
+            Some(found) => hold(&mut held, found)?,
+            None => {}
         }
     }
-    for path in untracked(repository, index)? {
-        if let Some(found) = disk.stands(&path)? {
-            hold(&mut held, found)?;
-        }
+    let mut ignored = rules(repository, index)?;
+    for found in disk.untracked(&replaced, &mut ignored)? {
+        hold(&mut held, found)?;
     }
     Ok(held
         .into_iter()
@@ -128,33 +137,25 @@ fn target(place: &Path, path: &TreePath) -> Result<Vec<u8>, TreeError> {
     }
 }
 
-/// Returns the untracked paths of the working tree that neither the
-/// repository's exclude rules nor the user's exclude file ignore: the walk
-/// is asked for each untracked path by itself, and for nothing that is
-/// ignored. What stands at each is the disk's to say, not the walk's.
-fn untracked(
-    repository: &gix::Repository,
-    index: &gix::index::State,
-) -> Result<Vec<TreePath>, TreeError> {
-    let walked = |error: &gix::Error| unreadable("The working tree's folders", &said(error));
-    let options = repository
-        .dirwalk_options()
-        .map_err(|error| walked(&error))?
-        .emit_untracked(EmissionMode::Matching)
-        .emit_ignored(None);
-    let mut collected = gix::dir::walk::delegate::Collect::default();
-    repository
-        .dirwalk(
-            index,
-            None::<&BStr>,
-            &AtomicBool::new(false),
-            options,
-            &mut collected,
-        )
-        .map_err(|error| walked(&error))?;
-    collected
-        .unorded_entries
-        .into_iter()
-        .map(|(entry, _)| TreePath::new(entry.rela_path))
-        .collect()
+/// Returns what says whether an exclude rule of the working tree ignores
+/// a path, which is given as the repository holds its name, with whether
+/// it is a folder: the repository's own rules, its `.gitignore` files as
+/// they stand on disk among them, and the exclude file that the
+/// repository was opened with. A path beneath a folder that a rule
+/// ignores is ignored.
+fn rules<'tree>(
+    repository: &'tree gix::Repository,
+    index: &'tree gix::index::State,
+) -> Result<impl FnMut(&[u8], bool) -> Result<bool, TreeError> + 'tree, TreeError> {
+    let refused = |error: &gix::Error| unreadable("The working tree's exclude rules", &said(error));
+    let mut rules = repository
+        .excludes(index, None, Source::WorktreeThenIdMappingIfNotSkipped)
+        .map_err(|error| refused(&error))?;
+    Ok(move |path: &[u8], folder: bool| {
+        let mode = if folder { Mode::DIR } else { Mode::FILE };
+        rules
+            .at_entry(path.as_bstr(), Some(mode))
+            .map(|at| at.is_excluded())
+            .map_err(|error| refused(&error))
+    })
 }

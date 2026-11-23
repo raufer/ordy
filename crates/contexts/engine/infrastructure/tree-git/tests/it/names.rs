@@ -106,3 +106,25 @@ fn an_untracked_file_with_a_decomposed_name_is_listed_under_the_bytes_on_disk() 
 
     assert_holds(&tree, &recorded.file(unrecorded, "new = True\n"));
 }
+
+/// A rule that names a file by its composed name ignores the file under its decomposed name, where the repository precomposes names.
+///
+/// Scenario: a repository states that it precomposes names, as git sets one up on a disk that decomposes them, and records a `.gitignore` that names `café.log` under its composed name. Then the file is made, unrecorded, under its decomposed name, beside `plain.log`.
+///
+/// Expected behavior:
+/// - the tree holds `.gitignore` and `plain.log` and nothing else: the rule is asked with the name as the repository holds it, as git asks it there.
+#[test]
+fn a_rule_by_a_composed_name_ignores_the_file_under_its_decomposed_name() {
+    let rule = format!("{COMPOSED}\n");
+    let recorded = Prepared::new().file(".gitignore", &rule);
+    let folder = checkout(room(), "names-rule", &recorded);
+    states(folder.path(), "[core]\n\tprecomposeunicode = true\n");
+    let unrecorded = Prepared::new()
+        .file(DECOMPOSED, "noise\n")
+        .file("plain.log", "kept\n");
+    add(folder.home(), &unrecorded, folder.path());
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    assert_holds(&tree, &recorded.file("plain.log", "kept\n"));
+}

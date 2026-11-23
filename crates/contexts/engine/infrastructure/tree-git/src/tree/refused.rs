@@ -12,9 +12,12 @@ use super::failure::{said, unreadable};
 
 /// Returns why `folder`, which was given as `named`, was not opened, where
 /// the library failed with `error`: nothing stands there; what stands
-/// there is no folder; the folder cannot be read; it holds a repository
-/// that cannot be read, or one whose objects are named by a format that
-/// is not read; or it holds none, and is refused by what stands above it.
+/// there is no folder; the folder cannot be read; it is the top of a
+/// repository that cannot be read, or of one whose objects are named by a
+/// format that is not read; or it is the top of none, and is refused by
+/// what stands above it. A `.git` that git takes for no repository, an
+/// empty folder or a file that names none, makes its folder the top of
+/// none.
 pub(super) fn refused(folder: &Path, named: &str, error: &gix::Error) -> TreeError {
     let named = named.to_owned();
     let metadata = match std::fs::metadata(folder) {
@@ -31,30 +34,67 @@ pub(super) fn refused(folder: &Path, named: &str, error: &gix::Error) -> TreeErr
     if !metadata.is_dir() {
         return TreeError::NotAFolder { folder: named };
     }
-    match std::fs::symlink_metadata(folder.join(".git")) {
-        Ok(_) => {
-            let why = other_format(folder).map_or_else(
-                || said(error),
-                |format| {
-                    format!(
-                        "its objects are named by `{format}`, and a repository of `sha1` alone is read"
-                    )
-                },
-            );
-            unreadable(&format!("The repository `{named}`"), &why)
-        }
-        Err(missing) if missing.kind() == ErrorKind::NotFound => above(folder, named),
-        Err(other) => unreadable(&format!("The folder `{named}`"), &other),
+    if let Some(refusal) = closed(folder, &named) {
+        return refusal;
     }
+    if !holds_a_repository(folder) {
+        return above(folder, named);
+    }
+    let why = other_format(folder).map_or_else(
+        || said(error),
+        |format| {
+            format!("its objects are named by `{format}`, and a repository of `sha1` alone is read")
+        },
+    );
+    unreadable(&format!("The repository `{named}`"), &why)
 }
 
-/// Returns the refusal of `folder`, given as `named`, which holds no
-/// `.git`: it lies inside a repository, whose top is said; or it is, or
-/// lies inside, a repository that has no working tree; or neither it nor
-/// a folder above it is a repository. The search goes up folder by folder
-/// on the folder's own disk, reads no variable of the process, and opens
-/// nothing that it finds.
+/// Returns whether the `.git` of `place` is one that git takes for a
+/// repository's own folder, or for a file that names one.
+fn holds_a_repository(place: &Path) -> bool {
+    gix::discover::is_git(&place.join(".git")).is_ok()
+}
+
+/// Returns the refusal of `place`, said as `said_as`, where its `.git`
+/// cannot be told of or read: the folder cannot be looked into, or a
+/// `.git` stands in it that cannot be read, so that whether a repository
+/// is there is not known. Nothing, where no `.git` stands there, or one
+/// that can be read.
+fn closed(place: &Path, said_as: &str) -> Option<TreeError> {
+    let dot_git = place.join(".git");
+    let metadata = match std::fs::symlink_metadata(&dot_git) {
+        Ok(metadata) => metadata,
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            return None;
+        }
+        Err(error) => return Some(unreadable(&format!("The folder `{said_as}`"), &error)),
+    };
+    let read = if metadata.is_dir() {
+        std::fs::read_dir(&dot_git).map(|_| ())
+    } else {
+        std::fs::File::open(&dot_git).map(|_| ())
+    };
+    read.err()
+        .map(|error| unreadable(&format!("The repository `{said_as}`"), &error))
+}
+
+/// Returns the refusal of `folder`, given as `named`, which is the top of
+/// no repository: the nearest folder above it whose `.git` cannot be read
+/// is refused as unreadable, by its own name, where no repository stands
+/// nearer; else the folder lies inside a repository, whose top is said; or
+/// it is, or lies inside, a repository that has no working tree; or
+/// neither it nor a folder above it is a repository. The search goes up
+/// folder by folder on the folder's own disk, reads no variable of the
+/// process, and opens nothing that it finds.
 fn above(folder: &Path, named: String) -> TreeError {
+    for place in folder.ancestors().skip(1) {
+        if let Some(refusal) = closed(place, &place.display().to_string()) {
+            return refusal;
+        }
+        if holds_a_repository(place) || gix::discover::is_git(place).is_ok() {
+            break;
+        }
+    }
     let options = Options {
         trust: TrustPolicy::Assume(gix::sec::Trust::Full),
         ..Options::default()

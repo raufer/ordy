@@ -320,6 +320,43 @@ fn the_repository_s_own_exclude_file_is_read_from_the_user_s_home_or_from_the_to
     );
 }
 
+/// An exclude file that is stated as empty is none, at either level, and the default place is not read then.
+///
+/// Scenario: the members are two clean checkouts of the suite's head with `.venv/lib.py` and `notes.txt` made, unrecorded, each read as a user whose default place, `git/ignore` under `.config`, names `.venv/`. The first repository's own configuration states `core.excludesFile` as empty. The second user's `.gitconfig` states it as empty.
+///
+/// Expected behavior:
+/// - each tree's paths hold `.venv/lib.py` and `notes.txt`: no exclude file is read, the default one neither;
+/// - each tree's paths are the ones that git itself lists as the same user.
+#[test]
+fn an_exclude_file_that_is_stated_as_empty_is_none_at_either_level() {
+    let of_the_repository = with_unrecorded_work("user-empty-own");
+    let of_the_user = with_unrecorded_work("user-empty-user");
+    for folder in [&of_the_repository, &of_the_user] {
+        at_home(folder.home(), &[(".config/git/ignore", ".venv/\n")])
+            .expect("the home's files are written");
+    }
+    let _ = git(
+        of_the_repository.home(),
+        of_the_repository.path(),
+        &["config", "--local", "core.excludesFile", ""],
+    );
+    at_home(
+        of_the_user.home(),
+        &[(".gitconfig", "[core]\n\texcludesFile =\n")],
+    )
+    .expect("the home's files are written");
+
+    for folder in [&of_the_repository, &of_the_user] {
+        let (home, top) = (folder.home(), folder.path());
+
+        let listed = listed_as(top, &User::at(home)).expect("the working tree is listed");
+
+        let held = |path: &[u8]| listed.iter().any(|listed| listed == path);
+        assert_eq!((held(b".venv/lib.py"), held(b"notes.txt")), (true, true));
+        assert_eq!(listed, listed_by_git(home, top));
+    }
+}
+
 /// No variable of the process that reads a tree, and no configuration of the user that runs it, takes part.
 ///
 /// Scenario: on a clean checkout of the suite's head, `.venv/lib.py` and `notes.txt` are made, unrecorded, and a home is made whose `.gitconfig` states an exclude file that names `notes.txt`. The test then starts its own program once more, to run this test alone, as a process whose `HOME` is that home and which is handed the repository's folder: that second run reads the working tree as no user.

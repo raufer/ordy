@@ -8,20 +8,14 @@ use gix::bstr::BString;
 use gix::config::path::interpolate::Context;
 use ports::{TreeError, WorkingTrees};
 
-use super::disk::Fold;
 use super::failure::{said, unreadable};
+use super::fold::Fold;
 use super::handle::GitTree;
 use super::refused::refused;
 use super::user::User;
 
 /// The setting of git's that names an exclude file.
 pub(super) const EXCLUDES: &str = "core.excludesFile";
-
-/// What the library is told in place of the repository's own word on the
-/// names that it reads from a folder: to hand them over as the disk holds
-/// them, and never in their precomposed form, since a path of a tree is
-/// the disk's own bytes.
-const AS_ON_DISK: &str = "core.precomposeUnicode=false";
 
 /// Returns how every repository is opened: with its own configuration
 /// alone, and no variable of the process.
@@ -72,12 +66,16 @@ impl Repository {
     /// the repository's own folder; [`TreeError::NoWorkingTree`], when it
     /// lies inside a repository that has no working tree;
     /// [`TreeError::NoRepository`], when it can be read and neither it nor
-    /// a folder above it is a repository; [`TreeError::Unreadable`], when
-    /// the folder or the repository in it cannot be read, with the
-    /// system's or the library's own text, and when the repository names
-    /// its objects otherwise than by SHA-1, which alone is read: such a
-    /// repository is refused by the name of its format, and never read
-    /// wrongly.
+    /// a folder above it is a repository. A `.git` that git takes for no
+    /// repository, an empty folder or a file that names none, makes its
+    /// folder the top of none, which is refused by what stands above it.
+    /// [`TreeError::Unreadable`], when the folder or the repository in it
+    /// cannot be read, with the system's or the library's own text; when
+    /// a folder above it holds a `.git` that cannot be read, and no
+    /// repository stands nearer, by that folder's name; and when the
+    /// repository names its objects otherwise than by SHA-1, which alone
+    /// is read: such a repository is refused by the name of its format,
+    /// and never read wrongly.
     pub fn open(folder: impl AsRef<Path>, user: &User) -> Result<Self, TreeError> {
         let named = folder.as_ref().display().to_string();
         let Ok(folder) = std::path::absolute(folder.as_ref()) else {
@@ -93,19 +91,28 @@ impl Repository {
             }
             None => None,
         };
-        let stated = first.config_snapshot();
-        let fold = Fold {
-            case: stated.boolean("core.ignoreCase").unwrap_or(false),
-            composed: stated.boolean("core.precomposeUnicode").unwrap_or(false),
+        let (fold, excludes) = {
+            let stated = first.config_snapshot();
+            let fold = Fold {
+                case: stated.boolean("core.ignoreCase").unwrap_or(false),
+                composed: stated.boolean("core.precomposeUnicode").unwrap_or(false),
+            };
+            let own = stated.string(EXCLUDES);
+            (fold, exclude_file(own, user, top.as_deref(), &named)?)
         };
-        let mut settings = vec![BString::from(AS_ON_DISK)];
-        let excludes = exclude_file(stated.string(EXCLUDES), user, top.as_deref(), &named)?;
-        if let Some(file) = excludes.and_then(|file| gix::path::into_bstr(file).ok()) {
-            let mut setting = BString::from(format!("{EXCLUDES}="));
-            setting.extend_from_slice(&file);
-            settings.push(setting);
-        }
-        let inner = gix::open_opts(folder, alone().config_overrides(settings))
+        let Some(file) = excludes.and_then(|file| gix::path::into_bstr(file).ok()) else {
+            return Ok(Self {
+                inner: first,
+                named,
+                top,
+                fold,
+            });
+        };
+        // The exclude file is handed over as the repository's own word,
+        // which is where the library reads one.
+        let mut setting = BString::from(format!("{EXCLUDES}="));
+        setting.extend_from_slice(&file);
+        let inner = gix::open_opts(folder, alone().config_overrides([setting]))
             .map_err(|error| unreadable(&format!("The repository `{named}`"), &said(&error)))?;
         Ok(Self {
             inner,
@@ -135,21 +142,24 @@ impl Repository {
 /// Returns the exclude file that a working tree honours beside the
 /// repository's own files: the one that the repository's own configuration
 /// states as `stated`, a `~` at its start standing for the home of `user`;
-/// or, where it states none, the user's own. A file that is not absolute
-/// is read from `top`, where git, which runs at the top, reads it.
+/// or, where it states none, the user's own. A setting that states no
+/// file, an empty one, is the repository's word that there is none, and
+/// the user's is not read then. A file that is not absolute is read from
+/// `top`, where git, which runs at the top, reads it.
 fn exclude_file(
     stated: Option<BString>,
     user: &User,
     top: Option<&Path>,
     named: &str,
 ) -> Result<Option<PathBuf>, TreeError> {
-    let file = match stated {
+    let file = match stated.map(gix::config::Path::from) {
+        Some(stated) if stated.is_empty() => None,
         Some(stated) => {
             let context = Context {
                 home_dir: user.home(),
                 ..Context::default()
             };
-            let expanded = gix::config::Path::from(stated).interpolate(context);
+            let expanded = stated.interpolate(context);
             let what = format!("The exclude file that the repository `{named}` states");
             Some(expanded.map_err(|error| unreadable(&what, &said(&error)))?)
         }

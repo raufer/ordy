@@ -15,11 +15,11 @@ workspace = true
 
 # The git library, gitoxide, in pure Rust: no C library and no C compiler.
 # It enters here and nowhere else (MAP-006, `deny.toml`), with its defaults
-# off and four features: `sha1`, the one hash of the repositories that are
-# read; and `index`, `excludes` and `dirwalk`, which read a working tree's
-# index, its exclude rules and its folders.
+# off and three features: `sha1`, the one hash of the repositories that
+# are read; and `index` and `excludes`, which read a working tree's index
+# and its exclude rules. The folders are this crate's own to walk.
 [dependencies]
-gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes", "dirwalk"] }
+gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes"] }
 ports.workspace = true
 
 # The suite of the tree, which every adapter passes. The tests make each

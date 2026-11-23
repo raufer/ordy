@@ -136,10 +136,10 @@ fn a_repository_with_no_working_tree_gives_none_and_says_so() {
 
 /// A repository that cannot be read is refused as unreadable, and never as no repository.
 ///
-/// Scenario: the members are two repositories in which one file is recorded. The first's own folder, `.git`, is set to the mode `000`. The second's own configuration is overwritten with text that is no configuration.
+/// Scenario: the members are three folders. In the first two, one file is recorded in a repository: the first's own folder, `.git`, is set to the mode `000`, and the second's own configuration is overwritten with text that is no configuration. The third holds a file `.git`, as a linked working tree does, at the mode `000`.
 ///
 /// Expected behavior:
-/// - the first's own folder is one that the test's user cannot list;
+/// - the first's own folder is one that the test's user cannot list, and the third's file one that it cannot read;
 /// - each is refused as unreadable, and the refusal names the repository by the folder that was given.
 #[test]
 fn a_repository_that_cannot_be_read_is_refused_as_unreadable() {
@@ -150,15 +150,103 @@ fn a_repository_that_cannot_be_read_is_refused_as_unreadable() {
     let garbled = checkout(room(), "repository-garbled", &one_file);
     std::fs::write(garbled.path().join(".git/config"), "[core\nbare = = =\n")
         .expect("the configuration is overwritten");
+    let filed = Folder::fresh(room(), "repository-closed-file");
+    let file = filed.path().join(".git");
+    std::fs::write(&file, "gitdir: elsewhere\n").expect("the file is written");
+    let _closed = Locked::at(&file, 0o000).expect("the file's mode is set");
 
     assert!(std::fs::read_dir(&own).is_err());
-    for folder in [&closed, &garbled] {
+    assert!(std::fs::read(&file).is_err());
+    for folder in [&closed, &garbled, &filed] {
         let refused = refusal(folder.path(), &User::none());
 
         let named = format!("The repository `{}`", folder.path().display());
         assert!(
             matches!(&refused, Err(TreeError::Unreadable { what, .. }) if *what == named),
             "{refused:?}"
+        );
+    }
+}
+
+/// A folder beneath a repository that cannot be read is refused as unreadable, by the repository's name.
+///
+/// Scenario: the suite's head is recorded in a repository, whose own folder, `.git`, is then set to the mode `000`. The working tree at its folder `pkg/sub`, two folders beneath the top, is asked.
+///
+/// Expected behavior:
+/// - the repository's own folder is one that the test's user cannot list;
+/// - the folder is refused as unreadable, and the refusal names the repository by its top folder: it is never refused as inside no repository, nor as inside one that stands further above.
+#[test]
+fn a_folder_beneath_a_repository_that_cannot_be_read_is_refused_as_unreadable() {
+    let folder = checkout(room(), "repository-closed-above", &Prepared::head());
+    let own = folder.path().join(".git");
+    let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
+
+    let refused = refusal(&folder.path().join("pkg/sub"), &User::none());
+
+    assert!(std::fs::read_dir(&own).is_err());
+    let named = format!("The repository `{}`", folder.path().display());
+    assert!(
+        matches!(&refused, Err(TreeError::Unreadable { what, .. }) if *what == named),
+        "{refused:?}"
+    );
+}
+
+/// A `.git` that cannot be read above a repository does not refuse what lies inside the repository.
+///
+/// Scenario: a folder holds a `.git` at the mode `000`, and beneath it stands a repository in which the suite's head is recorded. The working tree at the repository's folder `pkg/sub` is asked.
+///
+/// Expected behavior:
+/// - the outer `.git` is one that the test's user cannot list;
+/// - the folder is refused as inside a repository, with the folder that was given and the top of the repository that it lies in: the search for a `.git` that cannot be read ends at the nearest repository.
+#[test]
+fn a_git_that_cannot_be_read_above_a_repository_does_not_refuse_what_lies_inside_it() {
+    let outer = Folder::fresh(room(), "repository-closed-outer");
+    let own = outer.path().join(".git");
+    std::fs::create_dir(&own).expect("the folder is made");
+    let inner = checkout(outer.path(), "inner", &Prepared::head());
+    let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
+    let given = inner.path().join("pkg/sub");
+
+    let refused = refusal(&given, &User::none());
+
+    assert!(std::fs::read_dir(&own).is_err());
+    assert_eq!(
+        refused,
+        Err(TreeError::InsideRepository {
+            folder: given.display().to_string(),
+            top: inner.path().display().to_string(),
+        })
+    );
+}
+
+/// A folder whose `.git` is no repository is refused by what stands above it.
+///
+/// Scenario: one file is recorded in a repository. The members are two folders inside it, each with a `.git` that git takes for no repository: `stray/sub`, whose `.git` is an empty folder, and `other`, whose `.git` is a file that names a folder which is not there.
+///
+/// Expected behavior:
+/// - each is refused as inside a repository, with the folder that was given and the top folder of the repository that it lies in: neither is taken for a repository that cannot be read.
+#[test]
+fn a_folder_whose_git_is_no_repository_is_refused_by_what_stands_above_it() {
+    let one_file = Prepared::new().file("a.py", "a = 1\n");
+    let folder = checkout(room(), "repository-stray", &one_file);
+    let top = folder.path();
+    std::fs::create_dir_all(top.join("stray/sub/.git")).expect("the empty folder is made");
+    std::fs::create_dir(top.join("other")).expect("the folder is made");
+    std::fs::write(top.join("other/.git"), "gitdir: /no/such/folder\n")
+        .expect("the file is written");
+
+    for inside in ["stray/sub", "other"] {
+        let given = top.join(inside);
+
+        let refused = refusal(&given, &User::none());
+
+        assert_eq!(
+            refused,
+            Err(TreeError::InsideRepository {
+                folder: given.display().to_string(),
+                top: top.display().to_string(),
+            }),
+            "{inside}"
         );
     }
 }

@@ -83,7 +83,9 @@ impl User {
     /// Returns the user's exclude file, whether or not it is there: the
     /// one that the user's configuration states, the later file's word
     /// over the earlier's as git reads them, or the default place where
-    /// none states one. What can be read of the configuration is
+    /// none states one; and nothing, where the configuration states an
+    /// empty one, which is the user's word that there is none, as git
+    /// reads it. What can be read of the configuration is
     /// honoured: a file that cannot be read states nothing, and an include
     /// that is missing, cannot be expanded or leads back to itself is
     /// passed over.
@@ -127,10 +129,16 @@ impl User {
             .into_iter()
             .filter(|file| file.is_file())
             .map(|file| Metadata::from(gix::config::Source::User).at(file));
-        gix::config::File::from_paths_metadata(read, options)
+        let stated = gix::config::File::from_paths_metadata(read, options)
             .ok()
             .flatten()
-            .and_then(|configuration| configuration.path(EXCLUDES))
+            .and_then(|configuration| configuration.path(EXCLUDES));
+        // A setting that states no file, an empty one, is the user's word
+        // that there is none: the default place is not read then.
+        if stated.as_ref().is_some_and(|stated| stated.is_empty()) {
+            return None;
+        }
+        stated
             .and_then(|stated| stated.interpolate(context).ok())
             .or_else(|| folder.map(|folder| folder.join("git").join("ignore")))
     }

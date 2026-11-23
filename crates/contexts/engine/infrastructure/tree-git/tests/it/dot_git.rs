@@ -196,7 +196,9 @@ fn told(given: &Path) -> Told {
     let asked = given.display().to_string();
     match Repositories::of(User::none()).working_tree(given) {
         Ok(_) => Told::Given,
-        Err(TreeError::InsideRepository { folder, top, .. }) if folder == asked => Told::Inside(top),
+        Err(TreeError::InsideRepository { folder, top, .. }) if folder == asked => {
+            Told::Inside(top)
+        }
         Err(TreeError::NoRepository { folder }) if folder == asked => Told::InsideNone,
         Err(TreeError::Unreadable { what, .. }) => Told::Unreadable(what),
         Err(other) => Told::Other(other.to_string()),

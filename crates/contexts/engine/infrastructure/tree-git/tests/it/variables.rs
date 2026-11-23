@@ -100,15 +100,29 @@ fn the_working_tree_lists_what_git_lists_under_each_setting_of_its_variables() {
     let empty = OsStr::new("");
     let settings: [(&Path, &[(&str, &OsStr)]); 8] = [
         (folder.path(), &[("HOME", home)]),
-        (folder.path(), &[("HOME", home), ("GIT_CONFIG_GLOBAL", empty)]),
-        (folder.path(), &[("HOME", home), ("GIT_CONFIG_GLOBAL", global)]),
         (
             folder.path(),
-            &[("HOME", home), ("XDG_CONFIG_HOME", empty), ("GIT_CONFIG_GLOBAL", empty)],
+            &[("HOME", home), ("GIT_CONFIG_GLOBAL", empty)],
         ),
         (
             folder.path(),
-            &[("HOME", home), ("XDG_CONFIG_HOME", xdg), ("GIT_CONFIG_GLOBAL", empty)],
+            &[("HOME", home), ("GIT_CONFIG_GLOBAL", global)],
+        ),
+        (
+            folder.path(),
+            &[
+                ("HOME", home),
+                ("XDG_CONFIG_HOME", empty),
+                ("GIT_CONFIG_GLOBAL", empty),
+            ],
+        ),
+        (
+            folder.path(),
+            &[
+                ("HOME", home),
+                ("XDG_CONFIG_HOME", xdg),
+                ("GIT_CONFIG_GLOBAL", empty),
+            ],
         ),
         (folder.path(), &[("HOME", empty)]),
         (folder.path(), &[("USERPROFILE", home)]),
@@ -119,7 +133,11 @@ fn the_working_tree_lists_what_git_lists_under_each_setting_of_its_variables() {
     for (top, variables) in settings {
         let listed = listed_as(top, &user_of(variables));
 
-        assert_eq!(listed, Ok(listed_by_git_as(variables, top)), "{variables:?}");
+        assert_eq!(
+            listed,
+            Ok(listed_by_git_as(variables, top)),
+            "{variables:?}"
+        );
         let listed = listed.unwrap_or_default();
         let held = |file: &&str| listed.iter().any(|path| path == file.as_bytes());
         let missing: Vec<&str> = MADE.into_iter().filter(|file| !held(file)).collect();

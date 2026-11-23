@@ -310,7 +310,11 @@ fn the_next_action_after_inside_repository_names_the_top_as_the_system_gives_it(
 ///
 /// The chain is made from the folder that the process stands in, which moves down it and then back, since a path from the top of the chain to its end passes the limit.
 fn past_the_limit(folder: &Path, shop: &Path) -> std::io::Result<PathBuf> {
-    let limit = if cfg!(target_os = "macos") { 1024 } else { 4096 };
+    let limit = if cfg!(target_os = "macos") {
+        1024
+    } else {
+        4096
+    };
     let stood = std::env::current_dir()?;
     let mut resolved = std::fs::canonicalize(folder)?.as_os_str().len();
     let letters = "a".repeat(250);

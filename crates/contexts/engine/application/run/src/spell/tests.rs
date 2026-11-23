@@ -127,7 +127,9 @@ fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() 
 /// - its details hold `folder` alone, with `nope`.
 #[test]
 fn a_folder_that_is_not_there_is_spelled_as_the_refusal_unknown_folder() {
-    let refusal = profile(&InMemory::new(), &Asked::at("nope"), AT).unwrap_err().refusal;
+    let refusal = profile(&InMemory::new(), &Asked::at("nope"), AT)
+        .unwrap_err()
+        .refusal;
 
     assert_eq!(refusal.known(), Some(Reason::UnknownFolder));
     assert_eq!(refusal.code(), Code::NotFound);
@@ -146,7 +148,9 @@ fn a_folder_that_is_not_there_is_spelled_as_the_refusal_unknown_folder() {
 #[test]
 fn the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters() {
     let folder_of = |length: usize| {
-        let refusal = profile(&InMemory::new(), &Asked::at("é".repeat(length)), AT).unwrap_err().refusal;
+        let refusal = profile(&InMemory::new(), &Asked::at("é".repeat(length)), AT)
+            .unwrap_err()
+            .refusal;
         refusal.details()["folder"].as_str().map(str::to_owned)
     };
 
@@ -203,7 +207,9 @@ impl Engine for Elsewhere {
 /// - the refusal's details hold nothing of the engine's own path.
 #[test]
 fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s() {
-    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT).unwrap_err().refusal;
+    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT)
+        .unwrap_err()
+        .refusal;
 
     assert_eq!(refusal.details()["folder"], "nope");
     assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
@@ -279,7 +285,9 @@ fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
     let refused: Vec<Spelled> = ["a", "b", "c", "d", "e"]
         .into_iter()
         .map(|folder| {
-            let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err().refusal;
+            let refusal = profile(&engine, &Asked::at(folder), AT)
+                .unwrap_err()
+                .refusal;
             let details = refusal
                 .details()
                 .iter()
@@ -354,7 +362,9 @@ fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_character
             },
         );
     let said = |folder: &str, key: &str| {
-        let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err().refusal;
+        let refusal = profile(&engine, &Asked::at(folder), AT)
+            .unwrap_err()
+            .refusal;
         refusal.details()[key].as_str().map(str::to_owned)
     };
 

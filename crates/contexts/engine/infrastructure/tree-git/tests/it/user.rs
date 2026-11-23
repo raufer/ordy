@@ -218,7 +218,10 @@ fn a_user_is_found_by_the_values_of_git_s_three_variables() {
     let users = [
         (
             "a configuration folder",
-            found([("HOME", first.clone()), ("XDG_CONFIG_HOME", first.join("xdg"))]),
+            found([
+                ("HOME", first.clone()),
+                ("XDG_CONFIG_HOME", first.join("xdg")),
+            ]),
         ),
         (
             "one configuration file",

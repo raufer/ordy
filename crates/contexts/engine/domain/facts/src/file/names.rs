@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A statement at a module's top level that sets or extends a list of
-//! names, as `__all__` and `__lazy_modules__` are set, as written.
+//! A statement at a module's top level that sets, extends, removes from or
+//! deletes a list of names, `__all__` or `__lazy_modules__`, as written.
 
 use serde::{Deserialize, Serialize};
 
 use super::place::Place;
 use super::within::Guard;
 
-/// Holds one statement that sets or extends a module's list of names, with
-/// the names that it writes as string literals.
+/// Holds one statement that sets, extends, removes from or deletes a
+/// module's list of names, with the names that it writes as string literals.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Names {
     /// Where the statement starts.
@@ -16,7 +16,8 @@ pub struct Names {
     /// The guards that the statement stands in, from the outside in. It
     /// stands in no body: a name set inside one is no name of the module.
     pub guards: Vec<Guard>,
-    /// Whether the statement sets the list or extends it.
+    /// Whether the statement sets the list, extends it, removes from it or
+    /// deletes it.
     pub change: Change,
     /// The names that the statement writes as string literals, in the order
     /// written.

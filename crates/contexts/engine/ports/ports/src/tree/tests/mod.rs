@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The tests of a tree's own types. A tree here is the in-memory form, and
+//! each expected value is written out from the rules that the types' docs
+//! state: `path.rs` holds how a path is taken, refused and written,
+//! `changes.rs` the plain comparison of two trees and what is made of its
+//! answer, `memory.rs` what the in-memory form refuses, `texts.rs` each
+//! refusal's text, and `given.rs` what the tests build their trees with.
+
+mod changes;
+mod given;
+mod memory;
+mod path;
+mod texts;

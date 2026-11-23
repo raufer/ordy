@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A leaf as a command, and the tree that holds every one.
 
+use std::fmt;
+use std::sync::Arc;
+
 use formats::{Leaf, NextAction, Outcome, Reason};
 use serde_json::{Map, Value};
 
@@ -38,23 +41,61 @@ pub type Resolve = fn(&[String]) -> Map<String, Value>;
 /// How a leaf runs on the tree, with its arguments.
 pub type Run = fn(&Tree, Map<String, Value>) -> Ran;
 
+/// What a leaf that asks is run with, beside its arguments.
+#[derive(Clone, Copy, Debug)]
+pub struct Asking<'a> {
+    /// The tree that the leaf stands in.
+    pub tree: &'a Tree,
+    /// The program's version, as its host gives it.
+    pub version: &'a str,
+    /// The words after the leaf's path, as they were given, whole.
+    pub words: &'a [String],
+}
+
+/// How a leaf that asks runs: with what it is handed, and with its arguments.
+type Asks = dyn Fn(Asking<'_>, Map<String, Value>) -> Ran + Send + Sync;
+
 /// A leaf of the tree as the program holds it: what it declares, how its words become arguments, how it runs, and a command line that provokes each refusal it lists.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Command {
     leaf: Leaf,
     resolve: Resolve,
-    run: Run,
+    run: Arc<Asks>,
     refusing: Vec<(Reason, &'static str)>,
+}
+
+impl fmt::Debug for Command {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Command")
+            .field("leaf", &self.leaf)
+            .field("refusing", &self.refusing)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Command {
     /// Returns the command of `leaf`, whose words `resolve` reads and which `run` runs.
     #[must_use]
-    pub const fn new(leaf: Leaf, resolve: Resolve, run: Run) -> Self {
+    pub fn new(leaf: Leaf, resolve: Resolve, run: Run) -> Self {
+        Self::asking(leaf, resolve, move |asking, args| run(asking.tree, args))
+    }
+
+    /// Returns the command of `leaf`, whose words `resolve` reads into its arguments, and which `run` runs with the program's version and those words as they were given, whole.
+    ///
+    /// It is the command of a leaf that asks an engine: `run` holds what it
+    /// asks, and reads from the words what an argument carries cut, as a
+    /// path longer than an output carries.
+    #[must_use]
+    pub fn asking(
+        leaf: Leaf,
+        resolve: Resolve,
+        run: impl Fn(Asking<'_>, Map<String, Value>) -> Ran + Send + Sync + 'static,
+    ) -> Self {
         Self {
             leaf,
             resolve,
-            run,
+            run: Arc::new(run),
             refusing: Vec::new(),
         }
     }
@@ -84,10 +125,10 @@ impl Command {
         (self.resolve)(words)
     }
 
-    /// Runs the leaf on `tree` with `args`, and returns what it gives.
+    /// Runs the leaf with what `asking` hands it and with `args`, the arguments that its own words gave, and returns what it gives.
     #[must_use]
-    pub fn run(&self, tree: &Tree, args: Map<String, Value>) -> Ran {
-        (self.run)(tree, args)
+    pub fn run(&self, asking: Asking<'_>, args: Map<String, Value>) -> Ran {
+        (self.run)(asking, args)
     }
 }
 

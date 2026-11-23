@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The two traits of a tree: [`Tree`], a tree of files at a revision, and
+//! [`Revisions`], which gives the tree at a revision that a caller names.
+
+use super::changes::Changes;
+use super::entry::{Entry, Token};
+use super::error::TreeError;
+use super::path::TreePath;
+use super::revision::Revision;
+
+/// Is a tree of files at a revision: what stands in it, each file's token
+/// and bytes, and what changed in it since another tree.
+///
+/// An adapter follows no link and enters no nested tree, so nothing that it
+/// answers comes from outside the tree: beneath a link, a nested tree or a
+/// file the tree holds nothing, whatever a disk would give there. A caller
+/// that asks for paths alone pays for no token: [`Tree::entries`] reads no
+/// file's bytes.
+///
+/// A path names an entry by its exact bytes. Another spelling of an entry's
+/// name, by case or by Unicode normalisation, names nothing, whatever the
+/// file system beneath an adapter folds. An adapter that reads a disk also
+/// guards what its own system reads otherwise than part by part by `/`: a
+/// path with a part that the system would take for a climb, a drive or
+/// another root names nothing, and is never handed to the system.
+pub trait Tree {
+    /// Returns which revision the tree is.
+    ///
+    /// A tree that [`Revisions`] gave is a fixed revision, under the
+    /// history's own id for it, whichever name was asked: two names of one
+    /// revision give one id.
+    fn revision(&self) -> Revision;
+
+    /// Returns every entry of the tree, in the order of their paths, byte
+    /// by byte, each path once.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::Unreadable`], when what holds the tree cannot be read,
+    /// and [`TreeError::Outside`], when it holds a name that would leave
+    /// the tree.
+    fn entries(&self) -> Result<Vec<Entry>, TreeError>;
+
+    /// Returns the token of the file at each of `paths`: one for each path
+    /// asked, in the order asked, a path asked twice answered twice.
+    ///
+    /// The paths are asked together, so that an adapter may read them as it
+    /// reads fastest, and may answer for a file that it knows to be as it
+    /// was without reading it. A token is its tree's own: it is compared
+    /// with a token of this tree, or of another tree that the same adapter
+    /// gave of the same place, and with no other; and it decides only
+    /// whether bytes changed, as [`Token`] says.
+    ///
+    /// # Errors
+    ///
+    /// For the first of `paths`, in the order asked, that is no file of
+    /// the tree: [`TreeError::NoSuchFile`], or [`TreeError::NotAFile`] for
+    /// a link or a nested tree. [`TreeError::Unreadable`], when a file
+    /// cannot be read.
+    fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError>;
+
+    /// Returns the bytes of the file at `path`.
+    ///
+    /// The listing says what the tree holds, and this answers for any path
+    /// inside the tree at which a file stands: a tree read from a disk
+    /// gives the bytes of a file that its listing leaves out as ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::NoSuchFile`], when the tree holds nothing there, or a
+    /// folder, or when a part above the path's last is no folder;
+    /// [`TreeError::NotAFile`], for a link or a nested tree;
+    /// [`TreeError::Unreadable`], when it cannot be read.
+    fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError>;
+
+    /// Returns what changed from `base` to this tree: what was added,
+    /// removed, changed and moved.
+    ///
+    /// The two trees are one adapter's, of one place: their tokens are
+    /// compared with each other, which the tokens of two adapters, or of
+    /// two places, never are.
+    ///
+    /// A move is the adapter's best knowledge, and each says how it is
+    /// known ([`Carried`](super::changes::Carried)): the same bytes at
+    /// another path, or other bytes that the adapter takes for the same
+    /// file's, which is a guess. [`Changes::with_no_guess`] gives the same
+    /// changes with no guess in them, and [`Changes::with_no_move`] with
+    /// no move at all. Unless an adapter knows better, the answer is the
+    /// plain comparison of the two trees, entry by entry and token by
+    /// token ([`Changes::between`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Tree::entries`] and [`Tree::tokens`], of either tree.
+    fn changed_since(&self, base: &Self) -> Result<Changes, TreeError>
+    where
+        Self: Sized,
+    {
+        Changes::between(base, self)
+    }
+}
+
+/// Gives the tree at a revision that a caller names.
+pub trait Revisions {
+    /// The tree that these revisions are given as.
+    type Tree: Tree;
+
+    /// Returns the tree at the revision that `name` names, in whatever form
+    /// the history behind this value names its revisions.
+    ///
+    /// A history that is cut, as a shallow clone's is, still gives each
+    /// revision that it holds.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::NoSuchRevision`], when no revision of that name is
+    /// there and the history is whole; [`TreeError::Shallow`], when none
+    /// is there and the history is cut, so that the revision may stand
+    /// before the cut or the name may be wrong;
+    /// [`TreeError::Unreadable`], when the history cannot be read.
+    fn tree(&self, name: &str) -> Result<Self::Tree, TreeError>;
+}

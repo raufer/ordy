@@ -24,15 +24,18 @@ pub enum Reason {
     UnknownName,
     /// A setting's value is not one that the setting takes.
     InvalidSetting,
+    /// The path that was asked about names no folder.
+    UnknownFolder,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
         Self::InvalidSetting,
+        Self::UnknownFolder,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -43,6 +46,7 @@ impl Reason {
             Self::UnknownOption => "unknown_option",
             Self::UnknownName => "unknown_name",
             Self::InvalidSetting => "invalid_setting",
+            Self::UnknownFolder => "unknown_folder",
         }
     }
 
@@ -57,7 +61,7 @@ impl Reason {
     pub const fn code(self) -> Code {
         match self {
             Self::UnknownCommand | Self::UnknownOption | Self::InvalidSetting => Code::Usage,
-            Self::UnknownName => Code::NotFound,
+            Self::UnknownName | Self::UnknownFolder => Code::NotFound,
         }
     }
 
@@ -69,6 +73,7 @@ impl Reason {
             Self::UnknownOption => "The command takes no option of this name.",
             Self::UnknownName => "No leaf of the tree has the path that was asked about.",
             Self::InvalidSetting => "A setting's value is not one that the setting takes.",
+            Self::UnknownFolder => "The path that was asked about names no folder.",
         }
     }
 
@@ -88,6 +93,9 @@ impl Reason {
             Self::InvalidSetting => {
                 "Set the setting to one of the values that `expected` gives, or unset it."
             }
+            Self::UnknownFolder => {
+                "Give the path of a folder that is there, or give none to ask about the current folder."
+            }
         }
     }
 
@@ -106,6 +114,7 @@ impl Reason {
                 ("value", "The value, as it was set."),
                 ("expected", "The values that the setting takes."),
             ],
+            Self::UnknownFolder => &[("folder", "The path that was asked about, as it was given.")],
         }
     }
 }

@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What every adapter of a tree must do.
+//!
+//! `prepared.rs` holds what a test says that its tree holds, and the two
+//! trees that every adapter is given; `listing.rs` the checks of what a
+//! tree lists and gives, `refusals.rs` of what it refuses, `changes.rs` of
+//! what it tells of two trees, and `revisions.rs` of the trees that a
+//! history gives; `asked.rs` holds what the checks ask a tree with.
+
+mod asked;
+mod changes;
+mod listing;
+mod prepared;
+mod refusals;
+mod revisions;
+
+#[cfg(test)]
+mod tests;
+
+pub use changes::{assert_follows_bytes, assert_tells};
+pub use listing::{assert_holds, assert_tokens_as_asked};
+pub use prepared::{Placed, Prepared};
+pub use refusals::assert_refuses;
+pub use revisions::{assert_gives, assert_is_cut, assert_knows_no, assert_names_one_revision};

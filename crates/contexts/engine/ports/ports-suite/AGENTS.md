@@ -1,0 +1,20 @@
+What every adapter of a port must do.
+A crate of the engine's `ports` that only tests depend on: for each trait of `ports`, what a test says that the tree it prepared holds, and the checks that every adapter of the trait passes, the in-memory form among them.
+
+## Rules
+
+- **A check is a function named `assert_…` that panics where an adapter fails it, and its doc lists what it checks,** so that a test that calls it lists those outcomes as its own, as [`form.md`](../../../../../.agents/skills/writing-tests/references/form.md) asks. Held by nothing yet.
+- **A check enters with a lie for each thing that it asserts:** a tree or a history in memory that lies in that one way must fail the check by the check's own words, and one that does not lie passes every check, so that an adapter that passes is known to be held. Held by the tests of [`src/tree/tests/`](src/tree/tests/mod.rs), for the checks that stand; nothing yet holds that a later check brings its lies.
+- **Every adapter is given the same two trees,** `Prepared::base` and `Prepared::head`, with the one answer to what changed between them; the docs of the two say what each holds for which check. Held by nothing yet.
+- **Only tests depend on this crate.** Held by MAP-012.
+
+## Commands
+
+```sh
+cargo nextest run -p ordy-ports-suite  # the suite's own proof: each lie, and the control
+```
+
+## Pointers
+
+- [`src/tree/mod.rs`](src/tree/mod.rs), the files of checks and what each holds
+- [`../ports/AGENTS.md`](../ports/AGENTS.md), the traits and their words

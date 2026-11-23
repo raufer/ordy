@@ -4,10 +4,25 @@ Its layers stand from `application` down to `domain`, and what each may depend o
 ## Map
 
 <!-- begin generated map -->
+- [`application/`](application/AGENTS.md): what applies the domain's decisions, talks to ports and spells the answers.
 - [`infrastructure/`](infrastructure/AGENTS.md): the driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
+- [`ports/`](ports/AGENTS.md): the traits that application calls and infrastructure implements, with an in-memory form of each.
 - [`domain/`](domain/AGENTS.md): the pure core: no file, no clock, no thread, no environment.
 <!-- end generated map -->
 
 ## Language
 
-Owns: no word.
+Owns:
+
+- **tree of files**: the files of a codebase at one revision, each named by its path from the top, `Tree`.
+- **revision**: which state of the files a tree of files is: a fixed one, which a history holds under an id, or the working tree, `Revision`.
+- **working tree**: the files as they stand in a folder, with work that no history holds.
+- **tree entry**: one path of a tree of files and what stands there, a file, a link or a nested tree, `Entry`.
+- **link**: a symbolic link, named with its target and never read through.
+- **nested tree**: another repository's tree of files at a path, as a submodule is: named, and never entered.
+- **token**: what stands for a file's bytes, so that a file whose token is known is not read again, `Token`.
+- **changed**: said of a path that two trees of files both hold, where what stands there differs, `Changes`.
+- **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
+- **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`.
+
+Never says: commit, blob or rename, which are git's and stay inside its adapter.

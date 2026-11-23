@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The in-memory form of a tree, and of the revisions that give one, held
+//! to the suite of the tree.
+
+use ordy_ports::{MemoryRevisions, MemoryTree, Revision, Revisions as _, Tree, TreeError};
+use ports_suite::tree::{
+    Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
+    assert_names_one_revision, assert_refuses, assert_tells, assert_tokens_as_asked,
+};
+
+/// Returns the in-memory form of `prepared`, at the fixed revision `id`.
+fn held(prepared: &Prepared, id: &str) -> Result<MemoryTree, TreeError> {
+    prepared.in_memory(Revision::Fixed(id.to_owned()))
+}
+
+/// Returns a history in memory that holds the suite's base as the revision `r1` under the names `main` and `v1`, and its head as `r2` under `next`.
+fn history() -> Result<MemoryRevisions, TreeError> {
+    let base = held(&Prepared::base(), "r1")?;
+    Ok(MemoryRevisions::new()
+        .with("main", base.clone())
+        .with("v1", base)
+        .with("next", held(&Prepared::head(), "r2")?))
+}
+
+/// The in-memory form holds what it was given, in the order of the paths.
+///
+/// Scenario: the suite's base, eighteen files, three links and two nested trees, stands in memory at the fixed revision `r1`.
+///
+/// Expected behavior:
+/// - the tree says that it is the fixed revision `r1`;
+/// - the entries stand in the order of their paths, byte by byte, each path once;
+/// - the entries are exactly the prepared paths, a file, a link with its target or a nested tree as each was placed;
+/// - the bytes of each file are the prepared bytes;
+/// - the tokens, asked together, are one for each file, and two files carry equal tokens exactly where their bytes are equal.
+#[test]
+fn the_in_memory_form_holds_what_it_was_given_in_the_order_of_the_paths() {
+    let prepared = Prepared::base();
+
+    let tree = held(&prepared, "r1").expect("a prepared tree stands in memory");
+
+    assert_eq!(tree.revision(), Revision::Fixed("r1".to_owned()));
+    assert_holds(&tree, &prepared);
+}
+
+/// The in-memory form gives its tokens as they are asked.
+///
+/// Scenario: the suite's base stands in memory, and its tokens are asked last path first, the first file once more, and then for a file and two paths that it does not hold.
+///
+/// Expected behavior:
+/// - the prepared tree holds two files or more;
+/// - the tree gives one token for each path asked, the path asked twice answered twice;
+/// - the tokens stand in the order asked;
+/// - the refusal is for the first path asked that is no file;
+/// - asked for the link `links/escape` and then for `no/such/file.py`, and for it and then for a file, the tree refuses the link as not a file.
+#[test]
+fn the_in_memory_form_gives_its_tokens_as_they_are_asked() {
+    let prepared = Prepared::base();
+
+    let tree = held(&prepared, "r1").expect("a prepared tree stands in memory");
+
+    assert_tokens_as_asked(&tree, &prepared);
+}
+
+/// The in-memory form refuses what is no file of it.
+///
+/// Scenario: the suite's base stands in memory, and what is no file of it is asked.
+///
+/// Expected behavior:
+/// - the bytes of each of these, its token asked alone and its token asked after a file, before one, among every file and after every file are refused as no such file: `no/such/file.py`, each folder, of what a disk would reach through the link `links/folder`, of `inside.py` beneath each file, link and nested tree, of each prepared path spelled in the other case or with its `é` decomposed, and of each prepared file's path as a system that reads names otherwise would take it;
+/// - asked in the same six ways, each link and each nested tree is refused as not a file.
+#[test]
+fn the_in_memory_form_refuses_what_is_no_file_of_it() {
+    let prepared = Prepared::base();
+
+    let tree = held(&prepared, "r1").expect("a prepared tree stands in memory");
+
+    assert_refuses(&tree, &prepared);
+}
+
+/// The in-memory form tells what changed by the plain comparison.
+///
+/// Scenario: the suite's base and head stand in memory, and the head is asked what changed since the base.
+///
+/// Expected behavior:
+/// - what changed is exactly the suite's plain answer: seven paths added, six removed, three changed, and `pkg/before.py` moved whole to `pkg/sub/after.py`;
+/// - with no move, it is what the plain comparison of the two trees gives with no move;
+/// - nothing changed from the head to itself.
+#[test]
+fn the_in_memory_form_tells_what_changed_by_the_plain_comparison() {
+    let base = held(&Prepared::base(), "r1").expect("a prepared tree stands in memory");
+    let head = held(&Prepared::head(), "r2").expect("a prepared tree stands in memory");
+    let expected = Prepared::plainly_changed().expect("the suite's paths are paths");
+
+    assert_tells(&base, &head, &expected);
+}
+
+/// The tokens of the in-memory form follow the bytes from one tree to another.
+///
+/// Scenario: the suite's base and head stand in memory, and the token of each file that both hold is compared.
+///
+/// Expected behavior:
+/// - of the paths that both hold as files, some carry the same bytes in both and some other bytes;
+/// - each such path carries the same token in both trees exactly where its bytes are the same.
+#[test]
+fn the_tokens_of_the_in_memory_form_follow_the_bytes() {
+    let base = held(&Prepared::base(), "r1").expect("a prepared tree stands in memory");
+    let head = held(&Prepared::head(), "r2").expect("a prepared tree stands in memory");
+
+    assert_follows_bytes(&base, &head);
+}
+
+/// A whole history in memory gives each tree under its revision's own id, and refuses a name that it does not hold.
+///
+/// Scenario: a whole history in memory holds the suite's base as the revision `r1` under `main` and `v1`, and its head as `r2` under `next`; it is asked for those names and for `nope`.
+///
+/// Expected behavior:
+/// - two names of one revision are asked;
+/// - the tree at each of the three names is a fixed revision;
+/// - `main` and `v1` give one id, list the same entries and give the same bytes;
+/// - `next` gives another id;
+/// - `main` gives the suite's base, and `next` its head, each tree holding what was prepared;
+/// - `nope` is refused as no such revision, with the name that was asked.
+#[test]
+fn a_whole_history_in_memory_gives_each_tree_under_its_revision_s_own_id() {
+    let whole = history().expect("the prepared trees stand in memory");
+
+    assert_names_one_revision(&whole, &["main", "v1"], "next");
+    assert_gives(&whole, "main", &Prepared::base());
+    assert_gives(&whole, "next", &Prepared::head());
+    assert_knows_no(&whole, "nope");
+}
+
+/// A cut history in memory gives what it holds, and refuses any other name as a shallow clone does.
+///
+/// Scenario: the same history, cut, is asked for `main`, which it holds, and for `main~5`, which it does not.
+///
+/// Expected behavior:
+/// - `main` is given;
+/// - `main~5` is refused as a cut history refuses, with the name that was asked;
+/// - two names of one revision are asked, each tree is a fixed revision, `main` and `v1` give one id and list the same entries, and `next` another id.
+#[test]
+fn a_cut_history_in_memory_gives_what_it_holds_and_refuses_any_other_name_as_a_shallow_clone_does()
+{
+    let cut = history().expect("the prepared trees stand in memory").cut();
+
+    assert_is_cut(&cut, "main", "main~5");
+    assert_names_one_revision(&cut, &["main", "v1"], "next");
+}
+
+/// A name moved to another revision gives that revision's id.
+///
+/// Scenario: in the same whole history, the name `main` is given the head, the revision `r2`, in place of the base; the ids of `main` and `next`, now two names of one revision, and of `v1`, which still names the base, are asked.
+///
+/// Expected behavior:
+/// - two names of one revision are asked, and each tree is a fixed revision;
+/// - `main` and `next` give one id, list the same entries and give the same bytes;
+/// - `v1` gives another id;
+/// - `main` says the id `r2`, and no longer `r1`, which it said before it was moved.
+#[test]
+fn a_name_moved_to_another_revision_gives_that_revision_s_id() {
+    let head = held(&Prepared::head(), "r2").expect("a prepared tree stands in memory");
+    let whole = history().expect("the prepared trees stand in memory");
+    let before = whole.tree("main").map(|tree| tree.revision());
+
+    let moved = whole.with("main", head);
+
+    assert_names_one_revision(&moved, &["main", "next"], "v1");
+    let after = moved.tree("main").map(|tree| tree.revision());
+    assert_eq!(
+        (before, after),
+        (
+            Ok(Revision::Fixed("r1".to_owned())),
+            Ok(Revision::Fixed("r2".to_owned()))
+        )
+    );
+}
+
+/// The in-memory form holds a name that is not UTF-8, by its bytes.
+///
+/// Scenario: a prepared tree of two files, `a.py` and one whose name is `pkg/caf`, the byte `0xE9` and `.py`, a name in Latin-1, stands in memory.
+///
+/// Expected behavior:
+/// - the entries stand in the order of their paths and are the two prepared files, the second named by the same bytes;
+/// - the bytes of each are the prepared bytes, and their tokens differ, as their bytes do.
+#[test]
+fn the_in_memory_form_holds_a_name_that_is_not_utf_8_by_its_bytes() {
+    let prepared = Prepared::new()
+        .file("a.py", "a = 1\n")
+        .file(b"pkg/caf\xe9.py", "accent = True\n");
+
+    let tree = held(&prepared, "r1").expect("a prepared tree stands in memory");
+
+    assert_holds(&tree, &prepared);
+}

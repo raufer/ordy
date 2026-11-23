@@ -714,6 +714,7 @@ version = "0.0.1"
 dependencies = [
  "jsonschema",
  "ordy-formats",
+ "ordy-run",
  "serde_json",
 ]
 
@@ -728,11 +729,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-fold"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+]
+
+[[package]]
 name = "ordy-formats"
 version = "0.0.1"
 dependencies = [
  "jsonschema",
  "serde_json",
+]
+
+[[package]]
+name = "ordy-graph"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+ "model",
+ "ordy-facts",
+ "zerocopy",
 ]
 
 [[package]]
@@ -746,11 +764,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-ports"
+version = "0.0.1"
+dependencies = [
+ "ordy-ports-suite",
+]
+
+[[package]]
+name = "ordy-ports-suite"
+version = "0.0.1"
+dependencies = [
+ "ordy-ports",
+]
+
+[[package]]
 name = "ordy-pymodule"
 version = "0.1.0"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
+]
+
+[[package]]
+name = "ordy-run"
+version = "0.0.1"
+dependencies = [
+ "ordy-formats",
 ]
 
 [[package]]

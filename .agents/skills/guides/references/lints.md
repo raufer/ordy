@@ -11,9 +11,10 @@ Each section is a lint's rule in one sentence. What is named under it, a hub and
 - A path in a code span is read beside the guide, then from the top. A link is read from the guide's own folder, as it renders.
 - An example of a place is written so that it claims nothing: with one of the marks that [`skills/AGENTS.md`](../../../../tools/xtask/src/stages/guides/skills/AGENTS.md) lists in it, or in a code block.
 - A file that git ignores answers no claim, so a guide that is true on one machine alone is a finding on every machine.
+- What a guide names after the words `held by`, on their line, or in the column of a table that they head, as one identifier in small letters with a `_`, is a test or another function that a Rust or Python file of the tree defines, outside `upstream/`, or a lint of `[workspace.lints]` in the root `Cargo.toml`. A name that ends with `_` is the opening of such names. Where nothing holds a rule, say so in words.
 - The project's own files at the top, `README.md`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `REVIEW.md` and `SECURITY.md`, are read for the same claims, and by no other lint on a guide.
 
-Not held: a Markdown file directly in `.agents/skills/`, which belongs to no skill; a file of a skill that is no Markdown; and anything under `.claude/` but the rule cards. A path or a code name written outside a code span and outside a link is read by no lint.
+Not held: a Markdown file directly in `.agents/skills/`, which belongs to no skill; a file of a skill that is no Markdown; and anything under `.claude/` but the rule cards. A path or a code name written outside a code span and outside a link is read by no lint; neither is what holds a rule, named away from those words, on another line than theirs and in no column that they head, nor whether the test that is named does hold the rule.
 
 Stated in [the stage's hub](../../../../tools/xtask/src/stages/guides/AGENTS.md) and, for a skill, a pattern and a rule card, in [`skills/AGENTS.md`](../../../../tools/xtask/src/stages/guides/skills/AGENTS.md).
 

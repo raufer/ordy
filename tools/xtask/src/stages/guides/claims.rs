@@ -22,7 +22,8 @@
 //! from. A lint id resolves when the tool's table of lints holds it
 //! ([`lints`]), and a word of no family of the fixed list there is no lint
 //! id. A hub is reached by a link that renders, and never by a definition
-//! that no link uses.
+//! that no link uses. What a guide names after the words `held by`, a test,
+//! another function or a lint of the workspace, is read by [`held`].
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -35,6 +36,8 @@ use crate::stages::guides::roster::{Guide, Kind};
 use crate::stages::guides::tree::{Tree, hub_folder, hub_path};
 use crate::stages::guides::{Scope, markdown};
 use crate::system::System;
+
+pub mod held;
 
 /// The lint's id.
 pub const LINT: &str = "GUIDE-001";
@@ -77,6 +80,9 @@ pub fn findings(
 ) -> Vec<Finding> {
     let mut found = Vec::new();
     let mut sources = BTreeMap::new();
+    // The functions and the lints of the tree, read once, when a guide
+    // first names what holds a rule.
+    let mut holders = None;
     let hubs = tree
         .hubs
         .iter()
@@ -84,6 +90,11 @@ pub fn findings(
         .map(|(folder, text)| Guide::hub(&hub_path(folder), text));
     for guide in hubs.chain(others.iter().cloned()) {
         found.extend(named(tree, context, system, &guide, &mut sources));
+        let asked = held::named(&guide.text, guide.options());
+        if !asked.is_empty() {
+            let names = holders.get_or_insert_with(|| held::Names::read(tree, context, system));
+            found.extend(held::unmet(&guide.path, &asked, names));
+        }
     }
     found.extend(
         unreached(tree)

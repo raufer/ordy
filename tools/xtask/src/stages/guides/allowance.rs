@@ -191,7 +191,7 @@ mod tests {
             .collect()
     }
 
-    /// A tree whose one crate is the program, with `text` as the hub of the row `hosts`, a hub of 60 lines and 600 tokens.
+    /// A tree whose one crate is the program, with `text` as the hub of the row `hosts`, a hub of 60 lines and 700 tokens.
     fn hosts(text: &str) -> Tree {
         let mut tree = Tree {
             crates: vec!["crates/hosts/ordy".to_owned()],
@@ -239,75 +239,77 @@ mod tests {
 
     /// A hub holds its class's tokens at most.
     ///
-    /// Scenario: the hub of the row `hosts`, a hub, holds 2,400 characters on one line, which are 600 tokens, then 2,401, which are 601.
+    /// Scenario: the hub of the row `hosts`, a hub, holds 2,800 characters on one line, which are 700 tokens, then 2,801, which are 701.
     ///
     /// Expected behavior:
-    /// - 600 tokens give nothing;
-    /// - 601 give one finding at line 1, which names the class and its 600 tokens.
+    /// - 700 tokens give nothing;
+    /// - 701 give one finding at line 1, which names the class and its 700 tokens.
     #[test]
     fn a_hub_holds_its_class_s_tokens_at_most() {
         assert_eq!(
-            printed(&hosts(&"a".repeat(2_400)), &[]),
+            printed(&hosts(&"a".repeat(2_800)), &[]),
             Vec::<String>::new()
         );
         assert_eq!(
-            printed(&hosts(&"a".repeat(2_401)), &[]),
+            printed(&hosts(&"a".repeat(2_801)), &[]),
             [
-                "[GUIDE-002] crates/hosts/AGENTS.md:1: The hub holds 601 tokens, four characters each, and a hub holds 600 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home."
+                "[GUIDE-002] crates/hosts/AGENTS.md:1: The hub holds 701 tokens, four characters each, and a hub holds 700 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home."
             ]
         );
     }
 
     /// A hub that the change grew ends two percent under its allowance, and one that it did not grow may fill it.
     ///
-    /// Scenario: the hub of the row `hosts` holds 588 tokens, then 589; each is judged as grown by the change and as kept.
+    /// Scenario: the hub of the row `hosts` holds 686 tokens, then 687; each is judged as grown by the change and as kept.
     ///
     /// Expected behavior:
-    /// - the ceiling of a grown hub is 2,352 of 2,400 tokens, 588 of 600 and 245 of 250, and that of a kept one its allowance;
-    /// - 588 tokens give nothing, grown or kept;
-    /// - 589 give one finding when the change grew the hub, which names the 2%, the allowance of 600 and the 588, and nothing when it did not.
+    /// - the ceiling of a grown hub is 2,548 of 2,600 tokens, 686 of 700 and 245 of 250, and that of a kept one its allowance;
+    /// - 686 tokens give nothing, grown or kept;
+    /// - 687 give one finding when the change grew the hub, which names the 2%, the allowance of 700 and the 686, and nothing when it did not.
     #[test]
     fn a_grown_hub_ends_two_percent_under_its_allowance() {
-        assert_eq!(ceiling(2_400, Growth::Grown), 2_352);
-        assert_eq!(ceiling(600, Growth::Grown), 588);
+        assert_eq!(ceiling(2_600, Growth::Grown), 2_548);
+        assert_eq!(ceiling(700, Growth::Grown), 686);
         assert_eq!(ceiling(250, Growth::Grown), 245);
         assert_eq!(ceiling(1_200, Growth::Kept), 1_200);
-        let at = hosts(&"a".repeat(588 * 4));
-        let over = hosts(&"a".repeat(588 * 4 + 1));
+        let at = hosts(&"a".repeat(686 * 4));
+        let over = hosts(&"a".repeat(686 * 4 + 1));
 
         assert_eq!(printed(&at, &["crates/hosts"]), Vec::<String>::new());
         assert_eq!(printed(&over, &[]), Vec::<String>::new());
         assert_eq!(
             printed(&over, &["crates/hosts"]),
             [
-                "[GUIDE-002] crates/hosts/AGENTS.md:1: The change grew the hub to 589 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home."
+                "[GUIDE-002] crates/hosts/AGENTS.md:1: The change grew the hub to 687 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 700: 686 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home."
             ]
         );
     }
 
     /// A chain whose allowances add up to 7,800 tokens exactly is inside what a chain holds, and the next hub down is over it.
     ///
-    /// Scenario: the root, `tools` and the tool, a crate with words of its own, whose allowances are 1,200, 600 and 2,400; six folders inside the tool, each in the one before, each hold a hub of 600. Then a seventh folder inside the sixth holds one.
+    /// Scenario: the root, `python`, a member with words of its own, two folders under it that only group, and a crate in the second, whose allowances are 1,200, 2,600, 250 twice and 700; four folders inside the crate, each in the one before, each hold a hub of 700. Then a fifth folder inside the fourth holds one.
     ///
     /// Expected behavior:
-    /// - the chain to the sixth folder adds up to 7,800 tokens, and gives nothing;
-    /// - the seventh hub makes 8,400: one finding at that hub, and none at any hub above it.
+    /// - the chain to the fourth folder adds up to 7,800 tokens, and gives nothing;
+    /// - the fifth hub makes 8,500: one finding at that hub, and none at any hub above it.
     #[test]
     fn a_chain_of_7_800_tokens_exactly_is_inside_and_the_next_hub_down_is_over() {
+        let crates = vec!["python/a/b/c".to_owned()];
         let mut tree = Tree {
-            crates: vec!["tools/xtask".to_owned()],
+            owed: owed(&crates, &BTreeSet::new()),
+            crates,
             ..Tree::default()
         };
         let folders = [
             "",
-            "tools",
-            "tools/xtask",
-            "tools/xtask/a",
-            "tools/xtask/a/b",
-            "tools/xtask/a/b/c",
-            "tools/xtask/a/b/c/d",
-            "tools/xtask/a/b/c/d/e",
-            "tools/xtask/a/b/c/d/e/f",
+            "python",
+            "python/a",
+            "python/a/b",
+            "python/a/b/c",
+            "python/a/b/c/d",
+            "python/a/b/c/d/e",
+            "python/a/b/c/d/e/f",
+            "python/a/b/c/d/e/f/g",
         ];
         for folder in folders {
             tree.hubs.insert(folder.to_owned(), String::new());
@@ -315,7 +317,7 @@ mod tests {
         assert_eq!(printed(&tree, &[]), Vec::<String>::new());
 
         tree.hubs
-            .insert("tools/xtask/a/b/c/d/e/f/g".to_owned(), String::new());
+            .insert("python/a/b/c/d/e/f/g/h".to_owned(), String::new());
         let heads: Vec<String> = printed(&tree, &[])
             .iter()
             .filter_map(|line| line.split(" tokens (").next().map(str::to_owned))
@@ -323,7 +325,7 @@ mod tests {
         assert_eq!(
             heads,
             [
-                "[GUIDE-002] tools/xtask/a/b/c/d/e/f/g/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 8,400"
+                "[GUIDE-002] python/a/b/c/d/e/f/g/h/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 8,500"
             ]
         );
     }
@@ -333,9 +335,9 @@ mod tests {
     /// Scenario: a crate with words of its own in the engine's domain, whose chain is the root, `crates`, `contexts`, the context, the layer and the crate, each of which owes a hub; then a hub in a folder inside that crate, and one in a folder inside a crate of the same layer with no words.
     ///
     /// Expected behavior:
-    /// - the crate's chain adds up to 7,300 tokens, and gives nothing;
-    /// - the folder inside it adds a hub's 600, which makes 7,900: one finding at that hub, which names each hub of the chain with its allowance;
-    /// - the folder inside the crate with no words makes 6,100, and gives nothing.
+    /// - the crate's chain adds up to 7,700 tokens, and gives nothing;
+    /// - the folder inside it adds a hub's 700, which makes 8,400: one finding at that hub, which names each hub of the chain with its allowance;
+    /// - the folder inside the crate with no words makes 6,500, and gives nothing.
     #[test]
     fn the_allowances_along_a_chain_add_up_to_7_800_tokens_at_most() {
         let facts = "crates/contexts/engine/domain/facts";
@@ -365,7 +367,7 @@ mod tests {
         assert_eq!(
             printed(&tree, &[]),
             [
-                "[GUIDE-002] crates/contexts/engine/domain/facts/src/read/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 7,900 tokens (`AGENTS.md` 1,200, `crates/AGENTS.md` 800, `crates/contexts/AGENTS.md` 250, `crates/contexts/engine/AGENTS.md` 2,400, `crates/contexts/engine/domain/AGENTS.md` 250, `crates/contexts/engine/domain/facts/AGENTS.md` 2,400, `crates/contexts/engine/domain/facts/src/read/AGENTS.md` 600), over the 7,800 that a chain holds. — fix: Move this hub's rules into the hub of the folder above, and remove this hub, so that the chain's allowances add up to 7,800 at most."
+                "[GUIDE-002] crates/contexts/engine/domain/facts/src/read/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 8,400 tokens (`AGENTS.md` 1,200, `crates/AGENTS.md` 800, `crates/contexts/AGENTS.md` 250, `crates/contexts/engine/AGENTS.md` 2,600, `crates/contexts/engine/domain/AGENTS.md` 250, `crates/contexts/engine/domain/facts/AGENTS.md` 2,600, `crates/contexts/engine/domain/facts/src/read/AGENTS.md` 700), over the 7,800 that a chain holds. — fix: Move this hub's rules into the hub of the folder above, and remove this hub, so that the chain's allowances add up to 7,800 at most."
             ]
         );
     }

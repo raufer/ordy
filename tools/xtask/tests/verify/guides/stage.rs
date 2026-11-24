@@ -26,7 +26,7 @@ fn note(err: &[String]) -> Option<&str> {
         .find(|line| line.starts_with("note: `guides` "))
 }
 
-/// The hub of `tools`, a hub of 600 tokens at most, in its form, with one
+/// The hub of `tools`, a hub of 700 tokens at most, in its form, with one
 /// rule that brings it to `tokens` tokens exactly.
 fn tools_hub(tokens: usize) -> String {
     let hub = "The tools.\n\n## Rules\n\n- \n\n## Map\n\n<!-- begin generated map -->\n- [`xtask/`](xtask/AGENTS.md): the tool.\n<!-- end generated map -->\n";
@@ -46,7 +46,7 @@ fn grown(tokens: usize, listed: &str, shown: &str) -> Fake {
 }
 
 /// What a hub of `tools` grown past its 2% gives.
-const GROWN: &str = "[GUIDE-002] tools/AGENTS.md:1: The change grew the hub to 593 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home.";
+const GROWN: &str = "[GUIDE-002] tools/AGENTS.md:1: The change grew the hub to 693 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 700: 686 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home.";
 
 /// Outside git, and in a repository with no commit, every hub is judged, and the note says so.
 ///
@@ -226,28 +226,28 @@ fn a_deleted_file_wakes_the_stage_for_the_hubs_above_it() {
 
 /// A hub is grown when it holds more characters than at the base, or when the base holds none.
 ///
-/// Scenario: in git, the one changed path is the hub of `tools`, which holds 593 tokens: inside the 600 of a hub, and past the 588 of a grown one. At the base the hub held 45 characters; then the same 593 tokens; then git lists no such file there. Last, the hub holds 588 tokens, and 45 characters at the base.
+/// Scenario: in git, the one changed path is the hub of `tools`, which holds 693 tokens: inside the 700 of a hub, and past the 686 of a grown one. At the base the hub held 45 characters; then the same 693 tokens; then git lists no such file there. Last, the hub holds 686 tokens, and 45 characters at the base.
 ///
 /// Expected behavior:
-/// - grown from a shorter text, and new, the hub is one finding that names the 593 tokens and the 588;
+/// - grown from a shorter text, and new, the hub is one finding that names the 693 tokens and the 686;
 /// - for the new hub git is asked for no text: it lists none, and a `git show` of a path that the base lacks would fail; the run exits `1`;
 /// - with as many characters at the base it is not grown, and gives nothing;
-/// - grown to 588 tokens exactly, it gives nothing.
+/// - grown to 686 tokens exactly, it gives nothing.
 #[test]
 fn a_hub_is_grown_when_it_holds_more_than_at_the_base_or_the_base_holds_none() {
     let listed = "tools/AGENTS.md\0";
     let short = "The tools.\n\n## Map\n\nA map written by hand.\n";
 
-    let longer = run("verify --fast", &grown(593, listed, short));
-    let same = run("verify --fast", &grown(593, listed, &tools_hub(593)));
+    let longer = run("verify --fast", &grown(693, listed, short));
+    let same = run("verify --fast", &grown(693, listed, &tools_hub(693)));
     let absent = Answer::Exits(
         128,
         String::new(),
         "fatal: path 'tools/AGENTS.md' does not exist in '0123456789ab'\n".to_owned(),
     );
-    let unlisted = grown(593, "", "").answering("git show", absent);
+    let unlisted = grown(693, "", "").answering("git show", absent);
     let new = run("verify --fast", &unlisted);
-    let at = run("verify --fast", &grown(588, listed, short));
+    let at = run("verify --fast", &grown(686, listed, short));
 
     assert_eq!(longer.out, [GROWN]);
     assert_eq!(same.out, Vec::<String>::new());
@@ -263,10 +263,10 @@ fn a_hub_is_grown_when_it_holds_more_than_at_the_base_or_the_base_holds_none() {
 ///
 /// Expected behavior:
 /// - the fault under `crates` is found, since every hub is judged;
-/// - the grown hub is found too, held to the 588 tokens of a hub that the change grew.
+/// - the grown hub is found too, held to the 686 tokens of a hub that the change grew.
 #[test]
 fn under_all_every_hub_is_judged_and_a_grown_hub_is_still_read_against_the_base() {
-    let fake = grown(593, "tools/AGENTS.md\0", "The tools.\n").with_file(CRATES, NO_LANGUAGE);
+    let fake = grown(693, "tools/AGENTS.md\0", "The tools.\n").with_file(CRATES, NO_LANGUAGE);
 
     let run = run("verify --all --fast", &fake);
 
@@ -291,7 +291,7 @@ fn a_base_that_git_cannot_read_is_git_s_failure() {
         String::new(),
         "fatal: Not a valid object name 0123456789ab\nusage: git ls-tree\n".to_owned(),
     );
-    let fake = grown(593, "", "").answering("git ls-tree", refused);
+    let fake = grown(693, "", "").answering("git ls-tree", refused);
 
     let run = run("verify --fast", &fake);
 
@@ -315,9 +315,9 @@ fn a_base_that_git_cannot_read_is_git_s_failure() {
 /// - the second names `git show`, with git's reason, and its fix names a shallow history, since git's words are of an object it does not hold.
 #[test]
 fn a_git_that_cannot_start_or_cannot_show_a_hub_is_git_s_failure() {
-    let missing = grown(593, "", "").answering("git ls-tree", Answer::Missing);
+    let missing = grown(693, "", "").answering("git ls-tree", Answer::Missing);
     let refused = Answer::Exits(128, String::new(), "fatal: bad object\n".to_owned());
-    let unshown = grown(593, "tools/AGENTS.md\0", "").answering("git show", refused);
+    let unshown = grown(693, "tools/AGENTS.md\0", "").answering("git show", refused);
 
     let missing = run("verify --fast", &missing);
     let unshown = run("verify --fast", &unshown);
@@ -342,17 +342,17 @@ fn a_git_that_cannot_start_or_cannot_show_a_hub_is_git_s_failure() {
 
 /// In a repository with no commit, a hub that git would track counts as grown, and no base is asked for.
 ///
-/// Scenario: a repository with no commit, where the hub of `tools` holds 593 tokens. Git lists that hub among the files it would track; then it lists the root hub alone.
+/// Scenario: a repository with no commit, where the hub of `tools` holds 693 tokens. Git lists that hub among the files it would track; then it lists the root hub alone.
 ///
 /// Expected behavior:
-/// - listed, the hub is held to the 588 tokens of a grown one: one finding;
-/// - not listed, it is not part of the change, and its 593 tokens are inside its allowance;
+/// - listed, the hub is held to the 686 tokens of a grown one: one finding;
+/// - not listed, it is not part of the change, and its 693 tokens are inside its allowance;
 /// - on neither machine is git asked for a tree or a file of a base.
 #[test]
 fn with_no_commit_a_hub_that_git_would_track_counts_as_grown() {
     let first = |listed: &str| {
         Fake::clean()
-            .with_file(TOOLS, &tools_hub(593))
+            .with_file(TOOLS, &tools_hub(693))
             .in_git("", "")
             .answering("quiet main", exits(1, ""))
             .answering("quiet HEAD", exits(1, ""))

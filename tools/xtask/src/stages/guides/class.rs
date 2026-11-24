@@ -64,9 +64,9 @@ impl Class {
         match self {
             Self::Root => 1_200,
             Self::Workspace => 800,
-            Self::Hub => 600,
+            Self::Hub => 700,
             Self::MapHub => 250,
-            Self::LanguageHub => 2_400,
+            Self::LanguageHub => 2_600,
         }
     }
 
@@ -234,7 +234,7 @@ mod tests {
     /// Scenario: the five classes are each asked for their lines, their tokens, whether they carry `## Language`, and their name in a finding.
     ///
     /// Expected behavior:
-    /// - the root holds 100 lines and 1,200 tokens, the workspace hub 80 and 800, a hub 60 and 600, a map hub 30 and 250, a language hub 200 and 2,400;
+    /// - the root holds 100 lines and 1,200 tokens, the workspace hub 80 and 800, a hub 60 and 700, a map hub 30 and 250, a language hub 200 and 2,600;
     /// - the workspace hub and a language hub carry `## Language`, and the other three do not;
     /// - each has the name that a finding gives it: the root hub, the workspace hub, a hub, a map hub, a language hub;
     /// - a chain holds 7,800 tokens.
@@ -243,9 +243,9 @@ mod tests {
         let table = [
             (Class::Root, 100, 1_200, false, "the root hub"),
             (Class::Workspace, 80, 800, true, "the workspace hub"),
-            (Class::Hub, 60, 600, false, "a hub"),
+            (Class::Hub, 60, 700, false, "a hub"),
             (Class::MapHub, 30, 250, false, "a map hub"),
-            (Class::LanguageHub, 200, 2_400, true, "a language hub"),
+            (Class::LanguageHub, 200, 2_600, true, "a language hub"),
         ];
         for (class, lines, tokens, speaks, name) in table {
             assert_eq!(class.lines(), lines, "{name}");

@@ -137,7 +137,7 @@ result:
             - truncated
             - files
         Unread:
-          description: What was not read: the files that the grammar does not admit, the files of which a part was left out at a cap, how many imports are missing, what the tree holds and the codebase leaves out, and the file of each project whose statement of the project's roots was not read.
+          description: What was not read: the files that the grammar does not admit, the files of which a part was left out at a cap, how many imports are missing, what the tree holds and the codebase leaves out, and the `pyproject.toml` of each project that states its layout in a form that is not read.
           type: object
           properties:
             not_admitted:
@@ -196,7 +196,7 @@ result:
             - truncated
             - files
         Statements:
-          description: The `pyproject.toml` of each project, whose statement of the project's roots was not read: how many are named, how many there are, and the first of them in the order of their paths.
+          description: The `pyproject.toml` of each project whose file states its layout in a form that is not read: how many are named, how many there are, and the first of them in the order of their paths.
           type: object
           properties:
             count:
@@ -273,6 +273,16 @@ result:
         code: generic
         exit_class: 1
         fix: Make the folder and what it holds readable, as `why` says, and ask again.
+      -
+        reason: unknown_root
+        code: not_found
+        exit_class: 3
+        fix: Mend what the file that `source` names states of its roots, so that each root it states holds a file of the codebase.
+      -
+        reason: unreadable_project
+        code: invalid_input
+        exit_class: 6
+        fix: Mend the file that `project` names, as `why` says, and ask again.
       -
         reason: unbuilt_graph
         code: generic

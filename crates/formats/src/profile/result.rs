@@ -116,7 +116,7 @@ pub struct Unread {
     pub missing_imports: u64,
     /// What the tree holds and the codebase leaves out.
     pub left_out: LeftOut,
-    /// The `pyproject.toml` of each project, whose statement of the project's roots was not read, so that each project's root was inferred.
+    /// The `pyproject.toml` of each project whose file states its layout in a form that is not read, so that its root was inferred.
     pub stated_roots: Listed,
 }
 

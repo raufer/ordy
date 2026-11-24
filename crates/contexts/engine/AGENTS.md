@@ -23,7 +23,9 @@ Owns:
 - **token**: what stands for a file's bytes, so that a file whose token is known is not read again, `Token`.
 - **changed**: said of a path that two trees of files both hold, where what stands there differs, `Changes`.
 - **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
-- **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`.
+- **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser` and `MemoryProjects`.
 - **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
+- **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree beside it, into a reading, `Projects`; `ProjectFiles` of `project-files` implements it.
+- **reading**: what a project's file states of its roots, as the reader of projects' files gives it, `Reading`: the folders that it states (`Roots`), nothing that is read (`Nothing`), a form that is not read (`NotRead`), or a file that cannot be read, with why (`Unread`).
 
 Never says: commit, blob or rename, which are git's and stay inside its adapter.

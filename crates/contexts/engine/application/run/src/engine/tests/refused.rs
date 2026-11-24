@@ -2,8 +2,8 @@
 //! Each refusal of a working tree, in the engine's own words: a folder that gives none, and a working tree that cannot be read.
 
 use ports::{
-    Entry, MemoryParser, MemoryTree, Revision, Stands, Token, Tree, TreeError, TreePath,
-    WorkingTrees,
+    Entry, MemoryParser, MemoryProjects, MemoryTree, Revision, Stands, Token, Tree, TreeError,
+    TreePath, WorkingTrees,
 };
 
 use super::{importing, shop};
@@ -36,6 +36,7 @@ fn the_engine_says_why_a_folder_has_no_working_tree_in_its_own_words() {
         Building::new(Outside {
             trees: Refusing(refused),
             parser: MemoryParser::new(importing(&[])),
+            projects: MemoryProjects::new(),
         })
         .profile(&Asked::at("here"))
     };
@@ -170,6 +171,7 @@ fn a_working_tree_whose_entries_or_bytes_cannot_be_read_is_a_folder_that_could_n
         Building::new(Outside {
             trees: Failing { entries },
             parser: MemoryParser::new(importing(&[])),
+            projects: MemoryProjects::new(),
         })
         .profile(&Asked::at("here"))
     };

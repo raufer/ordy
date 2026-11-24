@@ -223,7 +223,7 @@ fn text(text: &str) -> String {
     text.to_owned()
 }
 
-/// Returns an engine in memory that answers `a` to `e` with no profile, each for its own reason, each folder named by the engine's own path under `/w`.
+/// Returns an engine in memory that answers `a` to `g` with no profile, each for its own reason, each folder named by the engine's own path under `/w`.
 fn refusing() -> InMemory {
     let answers = [
         (
@@ -260,6 +260,22 @@ fn refusing() -> InMemory {
                 why: text("two kinds"),
             },
         ),
+        (
+            "f",
+            Unanswered::UnknownRoot {
+                folder: text("/w/f"),
+                root: text("lib"),
+                source: text("pyproject.toml"),
+            },
+        ),
+        (
+            "g",
+            Unanswered::UnreadableProject {
+                folder: text("/w/g"),
+                project: text("lib/pyproject.toml"),
+                why: text("no TOML"),
+            },
+        ),
     ];
     answers
         .into_iter()
@@ -270,19 +286,21 @@ fn refusing() -> InMemory {
 
 /// Each reason that an engine gives no answer for is spelled as its refusal, the folder as it was asked and the engine's own words under keys of their own.
 ///
-/// Scenario: an engine in memory answers five folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; and `e` gives no graph, `two kinds`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
+/// Scenario: an engine in memory answers seven folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; `e` gives no graph, `two kinds`; `f`'s `pyproject.toml` states the root `lib`, which holds no file; and `g`'s `lib/pyproject.toml` cannot be read, `no TOML`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
 ///
 /// Expected behavior:
 /// - `a` is refused `no_repository`, code `not_found`, with `folder` `a`;
 /// - `b` is refused `inside_repository`, code `invalid_input`, with `folder` `b` and `top` `/w/top`;
 /// - `c` is refused `bare_repository`, code `invalid_input`, with `folder` `c`;
 /// - `d` is refused `unreadable_folder`, code `generic`, with `folder` `d` and `why` `permission denied`;
-/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`.
+/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`;
+/// - `f` is refused `unknown_root`, code `not_found`, with `folder` `f`, `root` `lib` and `source` `pyproject.toml`;
+/// - `g` is refused `unreadable_project`, code `invalid_input`, with `folder` `g`, `project` `lib/pyproject.toml` and `why` `no TOML`.
 #[test]
 fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
     let engine = refusing();
 
-    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e"]
+    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e", "f", "g"]
         .into_iter()
         .map(|folder| {
             let refusal = profile(&engine, &Asked::at(folder), AT)
@@ -331,17 +349,36 @@ fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
                 Code::Generic,
                 pairs(&[("folder", "e"), ("why", "two kinds")])
             ),
+            (
+                text("unknown_root"),
+                Code::NotFound,
+                pairs(&[
+                    ("folder", "f"),
+                    ("root", "lib"),
+                    ("source", "pyproject.toml")
+                ])
+            ),
+            (
+                text("unreadable_project"),
+                Code::InvalidInput,
+                pairs(&[
+                    ("folder", "g"),
+                    ("project", "lib/pyproject.toml"),
+                    ("why", "no TOML")
+                ])
+            ),
         ]
     );
 }
 
 /// What an engine says beside the folder in a refusal is carried no longer than its first 128 characters, as a caller's text is.
 ///
-/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`, and that `d` could not be read for a reason of 200 times `w`; the profile of each is asked.
+/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`; that `d` could not be read for a reason of 200 times `w`; that `f`'s file of 200 times `s` states a root of 200 times `r`, which holds no file; and that `g`'s file of 200 times `p` cannot be read for a reason of 200 times `y`. The profile of each is asked.
 ///
 /// Expected behavior:
 /// - the refusal of `b` holds `top` as its first 128 characters and `…`;
-/// - the refusal of `d` holds `why` as its first 128 characters and `…`.
+/// - the refusal of `d` holds `why` as its first 128 characters and `…`;
+/// - the refusal of `f` holds `root` and `source`, and that of `g` `project` and `why`, each as its first 128 characters and `…`.
 #[test]
 fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_characters() {
     let top = format!("/{}", "t".repeat(200));
@@ -360,6 +397,22 @@ fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_character
                 folder: text("/w/d"),
                 why: "w".repeat(200),
             },
+        )
+        .with_unanswered(
+            "f",
+            Unanswered::UnknownRoot {
+                folder: text("/w/f"),
+                root: "r".repeat(200),
+                source: "s".repeat(200),
+            },
+        )
+        .with_unanswered(
+            "g",
+            Unanswered::UnreadableProject {
+                folder: text("/w/g"),
+                project: "p".repeat(200),
+                why: "y".repeat(200),
+            },
         );
     let said = |folder: &str, key: &str| {
         let refusal = profile(&engine, &Asked::at(folder), AT)
@@ -371,6 +424,15 @@ fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_character
     let cut = top.chars().take(128).collect::<String>();
     assert_eq!(said("b", "top"), Some(format!("{cut}…")));
     assert_eq!(said("d", "why"), Some(format!("{}…", "w".repeat(128))));
+    let cut = |letter: &str| Some(format!("{}…", letter.repeat(128)));
+    assert_eq!(
+        [said("f", "root"), said("f", "source")],
+        [cut("r"), cut("s")]
+    );
+    assert_eq!(
+        [said("g", "project"), said("g", "why")],
+        [cut("p"), cut("y")]
+    );
 }
 
 /// A refusal `inside_repository` hands its top as the folder that a next action may name where the engine gave the top resolved, and no other refusal hands one.

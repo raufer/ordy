@@ -24,7 +24,7 @@ const SHOP: [(&str, &str); 7] = [
 ];
 
 /// Returns a folder named `name` under cargo's folder for this crate's test files, and a home beside it, each made empty.
-fn fresh(name: &str) -> std::io::Result<(PathBuf, PathBuf)> {
+pub(crate) fn fresh(name: &str) -> std::io::Result<(PathBuf, PathBuf)> {
     let room = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let (folder, home) = (room.join(name), room.join(format!("{name}.home")));
     for made in [&folder, &home] {
@@ -37,7 +37,7 @@ fn fresh(name: &str) -> std::io::Result<(PathBuf, PathBuf)> {
 }
 
 /// Runs `program` with `words` in `folder`, with `variables` and no other variable but the caller's `PATH` and the one that keeps the machine's configuration of `git` unread.
-fn ran<W: AsRef<OsStr>>(
+pub(crate) fn ran<W: AsRef<OsStr>>(
     program: &str,
     words: &[W],
     folder: &Path,
@@ -55,7 +55,7 @@ fn ran<W: AsRef<OsStr>>(
 }
 
 /// Returns the profile that `printed` carries as its one line, or what it printed when it carries none.
-fn profiled(printed: &Output) -> Result<Profile, String> {
+pub(crate) fn profiled(printed: &Output) -> Result<Profile, String> {
     let line = String::from_utf8_lossy(&printed.stdout).into_owned();
     let output = formats::Output::read(&line).map_err(|_| line.clone())?;
     match output.outcome() {
@@ -76,7 +76,7 @@ fn profiled(printed: &Output) -> Result<Profile, String> {
 /// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`;
 /// - the file not admitted is `broken.py`, no file is capped, and one import is missing;
 /// - the link `venv` is left out, and nothing else;
-/// - the one statement of roots that was not read is `pyproject.toml`.
+/// - no statement of roots is left unread: the shop's `pyproject.toml` names no backend, and states nothing that setuptools would read.
 #[test]
 fn the_program_profiles_the_working_tree_of_a_repository() {
     let (shop, home) = fresh("profile-shop").unwrap();
@@ -130,11 +130,11 @@ fn the_program_profiles_the_working_tree_of_a_repository() {
     let left_out = &profile.unread.left_out;
     assert_eq!(left_out.links.files(), ["venv"]);
     assert_eq!((left_out.nested.total(), left_out.not_text.total()), (0, 0));
-    assert_eq!(profile.unread.stated_roots.files(), ["pyproject.toml"]);
+    assert_eq!(profile.unread.stated_roots.total(), 0);
 }
 
 /// Writes `text` to the file at `name` under `folder`, with the folders above it, and returns its path.
-fn placed(folder: &Path, name: &str, text: &str) -> std::io::Result<PathBuf> {
+pub(crate) fn placed(folder: &Path, name: &str, text: &str) -> std::io::Result<PathBuf> {
     let file = folder.join(name);
     if let Some(above) = file.parent() {
         std::fs::create_dir_all(above)?;

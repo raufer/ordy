@@ -3,24 +3,33 @@
 
 use graph::{Builder, Codebase, Project, Root, States, Twice, Unfound, Written, kind, link, roots};
 
+use ports::Reading;
+
 use super::read::AsRead;
 
-/// Returns the roots of `read`, in their order: `given`, each the path of a folder from the top, where any is given; else each project's own, inferred from its files, since no project's `pyproject.toml` is read for the roots that it states.
+/// Returns the roots of `read`, in their order: `given`, each the path of a folder from the top, where any is given; else each project's own, stated by its file or inferred from its files where it states nothing that is read.
 ///
 /// # Errors
 ///
-/// Why the codebase has no roots, as the graph says it: a root given under
-/// which no file of the codebase stands; or a project's folder found twice,
-/// which a tree, listing each path once, never gives.
+/// Why the codebase has no roots, as the graph says it: a root given or
+/// stated under which no file of the codebase stands; a project whose
+/// file cannot be read; or a project's folder found twice, which a tree,
+/// listing each path once, never gives.
 pub(crate) fn rooted(read: &AsRead, given: &[String]) -> Result<Vec<Root>, Unfound> {
     let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
     let given: Vec<&str> = given.iter().map(String::as_str).collect();
     let projects: Vec<Project<'_>> = read
         .projects
         .iter()
-        .map(|folder| Project {
-            folder,
-            states: States::Nothing,
+        .map(|project| Project {
+            folder: &project.folder,
+            states: match &project.reading {
+                Reading::Roots(folders) => {
+                    States::Roots(folders.iter().map(String::as_str).collect())
+                }
+                Reading::Nothing | Reading::NotRead => States::Nothing,
+                Reading::Unread(_) => States::Unread,
+            },
         })
         .collect();
     roots(&files, &given, &projects)

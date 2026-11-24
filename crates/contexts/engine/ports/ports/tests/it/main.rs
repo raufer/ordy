@@ -3,4 +3,5 @@
 //! passes that trait's suite, as every adapter does.
 
 mod parser;
+mod project;
 mod tree;

@@ -3,12 +3,12 @@
 //!
 //! This is the one place that writes to standard output or standard error
 //! (OUT-001). It composes the engine from its adapters, the working trees
-//! of git's repositories as the user that the process's variables name and
-//! Ruff's parser, and hands the command tree over that engine the words
-//! after the program's name and the value of the variable that asks for a
-//! form, each as the process gives it with no byte replaced, and its own
-//! version, the one that its manifest states. It writes the text
-//! that comes back to the stream that the answer names, and exits with the
+//! of git's repositories as the user that the process's variables name,
+//! Ruff's parser and the reader of projects' files, and hands the command
+//! tree over that engine the words after the program's name and the value
+//! of the variable that asks for a form, each as the process gives it with
+//! no byte replaced, and its own version, the one that its manifest states.
+//! It writes the text that comes back to the stream that the answer names, and exits with the
 //! answer's status. A write that the system refuses, as to a pipe whose
 //! reader has gone, is one note on standard error when that can be written,
 //! and exit `1`. A stream that was closed, or that cannot be written to, when
@@ -31,6 +31,7 @@ fn main() -> ExitCode {
     let engine = run::Building::new(run::Outside {
         trees: tree_git::Repositories::of(user),
         parser: parse_ruff::Ruff,
+        projects: project_files::ProjectFiles,
     });
     let answered = cli::answer(
         &cli::tree(Arc::new(engine)),

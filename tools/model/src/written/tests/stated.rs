@@ -151,23 +151,24 @@ fn st(keyed: Vec<Keyed<'_>>) -> Value {
 
 /// A project of setuptools, or of no backend, is rooted where a build of it in place finds its packages, `find` before `package-dir`.
 ///
-/// Scenario: projects at the tree's top, as setuptools 84.2.1 builds each in place: of `setuptools.build_meta`, no key, the package under `src` and in the folder; `package-dir` giving the empty name `lib`; `where` of `src`; `where` of `b`, `c` and `a`; a `find` with no `where`, the package under `src`; `packages` listing the package; `py-modules` listing a module; `package-dir` of `lib` beside `where` of `src`, the package under `src` and another under `lib`; `package-dir` of `lib` beside `packages`, and beside `py-modules`; of no backend, no key, and `package-dir` of `lib`; and of `setuptools.build_meta:__legacy__`, `package-dir` of `lib`.
+/// Scenario: projects at the tree's top, as setuptools 84.2.1 builds each in place: of `setuptools.build_meta`, no key, the package under `src` and in the folder; `package-dir` giving the empty name `lib`; `where` of `src`; `where` of `b`, `c` and `a`; `where` of `src` and `./src`; a `find` with no `where`, the package under `src`; `packages` listing the package; `py-modules` listing a module; `package-dir` of `lib` beside `where` of `src`, the package under `src` and another under `lib`; `package-dir` of `lib` beside `packages`, and beside `py-modules`; of no backend, no key, and `package-dir` of `lib`; and of `setuptools.build_meta:__legacy__`, `package-dir` of `lib`.
 ///
 /// Expected behavior:
 /// - the files with no key state nothing, and are rooted at `src` and at the top;
-/// - `package-dir` states `lib`; `where` states `src`, and `b`, `c` and `a` in the order written; a `find` with no `where` states the top;
+/// - `package-dir` states `lib`; `where` states `src`, `b`, `c` and `a` in the order written, and `src` once for `src` and `./src`; a `find` with no `where` states the top;
 /// - `packages` and `py-modules` state the top;
 /// - beside `package-dir`, `where` states `src`, and `packages` and `py-modules` state `lib`;
 /// - with no backend, nothing and `lib`; with the legacy backend, `lib`.
 #[test]
 fn a_project_of_setuptools_is_rooted_where_its_build_finds_its_packages() {
     let find = table(vec![("find", table(Vec::new()))]);
-    let cases: [(Value, &[&str]); 14] = [
+    let cases: [(Value, &[&str]); 15] = [
         (st(Vec::new()), SRC),
         (st(Vec::new()), FLAT),
         (st(vec![(PACKAGE_DIR, lib_dir())]), LIB),
         (st(vec![(WHERE, list(&["src"]))]), SRC),
         (st(vec![(WHERE, list(&["b", "c", "a"]))]), THREE),
+        (st(vec![(WHERE, list(&["src", "./src"]))]), SRC),
         (st(vec![(PACKAGES, find)]), SRC),
         (st(vec![(PACKAGES, list(&["demo_pkg"]))]), FLAT),
         (st(vec![(MODULES, list(&["demo_mod"]))]), &["demo_mod.py"]),
@@ -204,21 +205,22 @@ fn a_project_of_setuptools_is_rooted_where_its_build_finds_its_packages() {
 
     assert_eq!(got[0..2], [nothing("src"), nothing(TOP)]);
     assert_eq!(
-        got[2..6],
+        got[2..7],
         [
             states(&["lib"]),
             states(&["src"]),
             states(&["b", "c", "a"]),
+            states(&["src"]),
             states(&[TOP]),
         ]
     );
-    assert_eq!(got[6..8], [states(&[TOP]), states(&[TOP])]);
+    assert_eq!(got[7..9], [states(&[TOP]), states(&[TOP])]);
     assert_eq!(
-        got[8..11],
+        got[9..12],
         [states(&["src"]), states(&["lib"]), states(&["lib"])]
     );
     assert_eq!(
-        got[11..14],
+        got[12..15],
         [nothing("src"), states(&["lib"]), states(&["lib"])]
     );
 }

@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The build: which entries of a tree are the codebase's files and which are left out, what their facts say was not read, its projects, and the roots that the codebase is linked under.
 
+use std::cell::RefCell;
 use std::num::NonZeroU32;
 
 use facts::{
     Cap, ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed,
 };
-use ports::{MemoryParser, MemoryTree, Parser, Revision, TreePath};
+use ports::{
+    MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
+};
 
-use super::{linked, profiled, read, rooted};
+use super::{Stated, linked, profiled, read, rooted};
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
 fn at(bytes: &[u8]) -> TreePath {
@@ -57,7 +60,7 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
         .unwrap();
     let parser = MemoryParser::new(blank());
 
-    let read = read(&tree, &parser).unwrap();
+    let read = read(&tree, &parser, &MemoryProjects::new()).unwrap();
 
     let expected = vec![
         ("app.py".to_owned(), parser.facts(b"x = 1\n")),
@@ -109,7 +112,7 @@ fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_a_statemen
         .and_then(|tree| tree.with_file(at(b"old.py"), "# coding: latin-1\n"))
         .unwrap();
 
-    let read = read(&tree, &parser).unwrap();
+    let read = read(&tree, &parser, &MemoryProjects::new()).unwrap();
 
     assert_eq!(
         read.not_admitted(),
@@ -140,6 +143,11 @@ fn importing(module: &str) -> Facts {
 
 /// Returns the codebase read from a tree of `files`, each with its text, each of whose facts import the modules that a line `import <module>` of its text names.
 fn reading(files: &[(&[u8], &str)]) -> super::read::AsRead {
+    reading_with(files, &MemoryProjects::new())
+}
+
+/// Returns the codebase read from a tree of `files`, as [`reading`] reads it, each project's file read by `projects`.
+fn reading_with(files: &[(&[u8], &str)], projects: &impl Projects) -> super::read::AsRead {
     let mut tree = MemoryTree::new(Revision::Working);
     let mut parser = MemoryParser::new(blank());
     for (path, text) in files {
@@ -152,7 +160,7 @@ fn reading(files: &[(&[u8], &str)]) -> super::read::AsRead {
         }
         parser = parser.with(text.as_bytes(), facts);
     }
-    read(&tree, &parser).unwrap()
+    read(&tree, &parser, projects).unwrap()
 }
 
 /// Returns the cycles of `read` linked under the roots that `given` gives, or the reason it has none.
@@ -168,8 +176,8 @@ fn cycles(read: &super::read::AsRead, given: &[&str]) -> Result<Vec<Vec<String>>
         .collect())
 }
 
-/// Returns the statements of roots that the profile of `read`, linked under the roots inferred from its projects, says were not read.
-fn stated(read: &super::read::AsRead) -> Vec<String> {
+/// Returns the statements of roots that the profile of `read`, linked under the roots of its projects, says were not read.
+fn stated_roots(read: &super::read::AsRead) -> Vec<String> {
     let roots = rooted(read, &[]).unwrap();
     let snapshot = linked(read, &roots).unwrap().freeze().unwrap();
     profiled(&snapshot, read, Revision::Working)
@@ -206,32 +214,85 @@ fn the_codebase_is_linked_under_the_roots_given_or_inferred() {
     assert_eq!(cycles(&read, &["pk"]), Err(given("pk")));
 }
 
-/// A folder that holds a `pyproject.toml` is a project, its root is its `src` where a file of it stands there, and what its file states of its roots is not read.
+/// Reads each project's file as a test says, and keeps what it was asked: each project's folder and the paths beside it.
+struct Recording {
+    /// The reader that answers.
+    answering: MemoryProjects,
+    /// Each folder asked, with the paths given beside it.
+    asked: RefCell<Vec<(String, Vec<String>)>>,
+}
+
+impl Projects for Recording {
+    fn reading(&self, folder: &str, file: &[u8], paths: &[String]) -> Reading {
+        self.asked
+            .borrow_mut()
+            .push((folder.to_owned(), paths.to_vec()));
+        self.answering.reading(folder, file, paths)
+    }
+}
+
+/// A folder that holds a `pyproject.toml` is a project, whose file is read for its roots: the folders that it states are roots, and a file of a form that is not read leaves the root inferred and is named.
 ///
-/// Scenario: a tree holds `pyproject.toml` at its top, `lib/pyproject.toml`, `odd\xff/pyproject.toml` under a folder named by a byte that is no UTF-8, and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`; it is linked with no root given. Then the same tree with no `pyproject.toml` is linked so.
+/// Scenario: a tree holds `pyproject.toml` at its top, which the reader reads as a form that is not read; `lib/pyproject.toml`, which it reads as stating `lib/src`; `odd\xff/pyproject.toml`, under a folder named by a byte that is no UTF-8; and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`. It is read, and linked with no root given. Then the same tree with no `pyproject.toml` is.
 ///
 /// Expected behavior:
-/// - the projects' folders are `lib` and `.`, the top, in the order of their files' paths, and the folder whose path is no text is none;
-/// - with the project, its root is `lib/src`, and the one cycle holds `lib/src/kit/a.py` and `lib/src/kit/b.py`;
-/// - with the project, the profile's statements of roots not read are `lib/pyproject.toml` and `pyproject.toml`, in that order;
-/// - with no project, the top's root is the top, `kit` names an external package, and there is no cycle;
-/// - with no project, the profile holds no statement of roots not read.
+/// - the reader is asked of `lib` and of `.`, in the order of their files' paths, each with the paths of the tree's files that are text, and never of the folder whose path is no text;
+/// - the projects are `lib`, of `lib/pyproject.toml`, stating `lib/src`, and `.`, of `pyproject.toml`, of a form that is not read;
+/// - the one cycle holds `lib/src/kit/a.py` and `lib/src/kit/b.py`, under the root `lib/src`;
+/// - the profile's statements of roots not read are `pyproject.toml` alone;
+/// - with no project, `kit` names an external package, there is no cycle, and no statement of roots is not read.
 #[test]
-fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
+fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_roots() {
     let kit: [(&[u8], &str); 2] = [
         (b"lib/src/kit/a.py", "import kit.b\n"),
         (b"lib/src/kit/b.py", "import kit.a\n"),
     ];
-    let project = reading(&[
-        kit[0],
-        kit[1],
-        (b"lib/pyproject.toml", "[project]\n"),
-        (b"odd\xff/pyproject.toml", "[project]\n"),
-        (b"pyproject.toml", "[tool]\n"),
-    ]);
+    let recording = Recording {
+        answering: MemoryProjects::new()
+            .with(b"[lib]\n", Reading::Roots(vec!["lib/src".to_owned()]))
+            .with(b"[top]\n", Reading::NotRead),
+        asked: RefCell::new(Vec::new()),
+    };
+    let project = reading_with(
+        &[
+            kit[0],
+            kit[1],
+            (b"lib/pyproject.toml", "[lib]\n"),
+            (b"odd\xff/pyproject.toml", "[odd]\n"),
+            (b"pyproject.toml", "[top]\n"),
+        ],
+        &recording,
+    );
     let none = reading(&kit);
 
-    assert_eq!(project.projects, ["lib", "."]);
+    let paths: Vec<String> = [
+        "lib/pyproject.toml",
+        "lib/src/kit/a.py",
+        "lib/src/kit/b.py",
+        "pyproject.toml",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    assert_eq!(
+        recording.asked.into_inner(),
+        [("lib".to_owned(), paths.clone()), (".".to_owned(), paths)]
+    );
+    let stated = |folder: &str, file: &str, reading: Reading| Stated {
+        folder: folder.to_owned(),
+        file: file.to_owned(),
+        reading,
+    };
+    assert_eq!(
+        project.projects,
+        [
+            stated(
+                "lib",
+                "lib/pyproject.toml",
+                Reading::Roots(vec!["lib/src".to_owned()])
+            ),
+            stated(".", "pyproject.toml", Reading::NotRead),
+        ]
+    );
     assert_eq!(
         cycles(&project, &[]),
         Ok(vec![vec![
@@ -239,12 +300,9 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
             "lib/src/kit/b.py".to_owned()
         ]])
     );
-    assert_eq!(
-        stated(&project),
-        ["lib/pyproject.toml".to_owned(), "pyproject.toml".to_owned()]
-    );
+    assert_eq!(stated_roots(&project), ["pyproject.toml".to_owned()]);
     assert_eq!(cycles(&none, &[]), Ok(Vec::new()));
-    assert_eq!(stated(&none), Vec::<String>::new());
+    assert_eq!(stated_roots(&none), Vec::<String>::new());
 }
 
 /// The codebase is linked under the roots given in their order, which decides the file that a name gives.
@@ -267,4 +325,39 @@ fn the_codebase_is_linked_under_the_roots_given_in_their_order() {
         Ok(vec![vec!["a/m.py".to_owned(), "a/n.py".to_owned()]])
     );
     assert_eq!(cycles(&read, &["b", "a"]), Ok(Vec::new()));
+}
+
+/// The codebase is linked under the roots that a project's file states, in their order, which decides the file that a name gives.
+///
+/// Scenario: a tree holds `a/m.py`, which imports `n`, `a/n.py`, which imports `m`, `b/m.py`, which imports nothing, and the top's `pyproject.toml`. It is read with the file read as stating the roots `a` and `b`, in that order, and then `b` and `a`, and linked under the roots of its projects.
+///
+/// Expected behavior:
+/// - under `a` and `b`, `m` gives `a/m.py`, and the one cycle holds `a/m.py` and `a/n.py`;
+/// - under `b` and `a`, `m` gives `b/m.py`, and there is no cycle.
+#[test]
+fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order() {
+    let stating = |roots: &[&str]| {
+        let projects = MemoryProjects::new().with(
+            b"[project]\n",
+            Reading::Roots(roots.iter().map(|root| (*root).to_owned()).collect()),
+        );
+        reading_with(
+            &[
+                (b"a/m.py", "import n\n"),
+                (b"a/n.py", "import m\n"),
+                (b"b/m.py", "x = 1\n"),
+                (b"pyproject.toml", "[project]\n"),
+            ],
+            &projects,
+        )
+    };
+
+    let first = stating(&["a", "b"]);
+    let second = stating(&["b", "a"]);
+
+    assert_eq!(
+        cycles(&first, &[]),
+        Ok(vec![vec!["a/m.py".to_owned(), "a/n.py".to_owned()]])
+    );
+    assert_eq!(cycles(&second, &[]), Ok(Vec::new()));
 }

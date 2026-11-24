@@ -8,10 +8,11 @@
 //! in tests, and the other files what the trait says in. The crate holds the
 //! trait of a tree today ([`Tree`], with [`WorkingTrees`], which gives the
 //! working tree at a folder, and [`Revisions`], which gives the tree at a
-//! revision that a caller names); the cache, a project's own facts,
-//! recordings and the worker each arrive as a folder beside it. It holds
-//! the trait of a parser too ([`Parser`]), which reads one file's bytes
-//! into its facts.
+//! revision that a caller names); the cache, recordings and the worker
+//! each arrive as a folder beside it. It holds the trait of a parser too
+//! ([`Parser`]), which reads one file's bytes into its facts, and the
+//! trait of what reads a project's file ([`Projects`]) into what it states
+//! of its roots, a [`Reading`].
 //!
 //! # Examples
 //!
@@ -36,9 +37,11 @@
 //! ```
 
 mod parser;
+mod project;
 mod tree;
 
 pub use parser::{MemoryParser, Parser};
+pub use project::{MemoryProjects, Projects, Reading};
 
 pub use tree::{
     Carried, Changes, Entry, MemoryFolders, MemoryRevisions, MemoryTree, Moved, Revision,

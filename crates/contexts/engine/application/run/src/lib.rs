@@ -13,10 +13,11 @@
 //! of either is this crate's alone.
 //!
 //! The crate holds two engines. [`Building`] builds the graph asked from
-//! the [`Outside`] that its host composes, the working trees and the parser
-//! of the adapters that the host chooses: it reads the working tree at the
-//! folder asked, links its codebase under the roots given or inferred, and
-//! profiles the frozen graph. [`InMemory`] answers what it was given, and
+//! the [`Outside`] that its host composes, the working trees, the parser
+//! and the reader of projects' files of the adapters that the host chooses:
+//! it reads the working tree at the folder asked, links its codebase under
+//! the roots given, stated by its projects' files or inferred, and profiles
+//! the frozen graph. [`InMemory`] answers what it was given, and
 //! stands for the engine in a face's tests.
 //!
 //! # Examples

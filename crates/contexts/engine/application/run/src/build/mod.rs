@@ -15,4 +15,4 @@ mod tests;
 
 pub(crate) use link::{linked, rooted};
 pub(crate) use profiled::profiled;
-pub(crate) use read::{AsRead, read};
+pub(crate) use read::{AsRead, Stated, read};

@@ -9,4 +9,5 @@
 //! named `assert_…`. Only tests depend on this crate.
 
 pub mod parser;
+pub mod project;
 pub mod tree;

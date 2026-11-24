@@ -4,7 +4,7 @@ A crate of the engine's `ports` that only tests depend on: for each trait of `po
 ## Rules
 
 - **A check is a function named `assert_…` that panics where an adapter fails it, and its doc lists what it checks,** so that a test that calls it lists those outcomes as its own, as [`form.md`](../../../../../.agents/skills/writing-tests/references/form.md) asks. Held by nothing yet.
-- **A check enters with a lie for each thing that it asserts:** a tree, a history or a parser in memory that lies in that one way must fail the check by the check's own words, and one that does not lie passes every check, so that an adapter that passes is known to be held. Held by the tests of [`src/tree/tests/`](src/tree/tests/mod.rs) and [`src/parser/tests.rs`](src/parser/tests.rs), for the checks that stand; nothing yet holds that a later check brings its lies.
+- **A check enters with a lie for each thing that it asserts:** a tree, a history, a parser or a reader of projects' files in memory that lies in that one way must fail the check by the check's own words, and one that does not lie passes every check, so that an adapter that passes is known to be held. Held by the tests of [`src/tree/tests/`](src/tree/tests/mod.rs), [`src/parser/tests.rs`](src/parser/tests.rs) and [`src/project/tests.rs`](src/project/tests.rs), for the checks that stand; nothing yet holds that a later check brings its lies.
 - **Every adapter is given the same two trees,** `Prepared::base` and `Prepared::head`, with the one answer to what changed between them; the docs of the two say what each holds for which check. Held by nothing yet.
 - **What prepares a disk starts no program and knows no supplier:** `Folder`, `on_disk`, `write` and `add` make a folder's files and links, and a nested tree is made by the adapter's own test, which hands over what makes a folder another tree. Held by nothing yet.
 - **Only tests depend on this crate.** Held by MAP-012.
@@ -19,4 +19,5 @@ cargo nextest run -p ordy-ports-suite  # the suite's own proof: each lie, and th
 
 - [`src/tree/mod.rs`](src/tree/mod.rs), the files of a tree's checks and what each holds
 - [`src/parser/checks.rs`](src/parser/checks.rs), the one check of a parser
+- [`src/project/checks.rs`](src/project/checks.rs), the one check of a reader of projects' files
 - [`../ports/AGENTS.md`](../ports/AGENTS.md), the traits and their words

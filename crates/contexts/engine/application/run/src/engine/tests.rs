@@ -8,11 +8,11 @@ use facts::{
     Origin, ParseStatus, Place, Unparsed, Within,
 };
 use graph::{Twice, Unfound};
-use ports::{MemoryFolders, MemoryParser, MemoryTree, Revision, TreePath};
+use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
 
 use super::building::{answered, unrooted};
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
-use crate::build::AsRead;
+use crate::build::{AsRead, Stated};
 use crate::profile::{Cycle, Files, LeftOut, Profile, Unread};
 
 mod refused;
@@ -167,8 +167,8 @@ fn said() -> [Facts; 4] {
     [package, tax, later, refused]
 }
 
-/// Returns the outside of a shop: at `shop`, a working tree with a `pyproject.toml` at its top and a package `billing` whose `invoice.py` and `ledger.py` import each other; whose `invoice.py` also imports `billing.totals`, and whose `totals.py` imports `billing.invoice` in the body of its function `total`, which loads later; and whose `__init__.py` imports `billing.invoice`, which loads the package on the way, and binds the name `rates`, so that `tax.py`'s `from billing import rates` may take the name and never load `rates.py`, which imports `billing.tax`. Beside it, `app.py` imports `billing.missing` and `tests.test_app`; `tests/test_app.py` imports `app`; `broken.py` is refused by the grammar; and a link `venv`. Each file's bytes are its own, and the parser reads each as its facts say.
-fn shop() -> Outside<MemoryFolders, MemoryParser> {
+/// Returns the outside of a shop: at `shop`, a working tree with a `pyproject.toml` at its top and a package `billing` whose `invoice.py` and `ledger.py` import each other; whose `invoice.py` also imports `billing.totals`, and whose `totals.py` imports `billing.invoice` in the body of its function `total`, which loads later; and whose `__init__.py` imports `billing.invoice`, which loads the package on the way, and binds the name `rates`, so that `tax.py`'s `from billing import rates` may take the name and never load `rates.py`, which imports `billing.tax`. Beside it, `app.py` imports `billing.missing` and `tests.test_app`; `tests/test_app.py` imports `app`; `broken.py` is refused by the grammar; and a link `venv`. Each file's bytes are its own, and the parser reads each as its facts say; the reader of projects' files reads the shop's `pyproject.toml` as a form that this version does not read.
+fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
     let [package, tax, later, refused] = said();
     let files: [(&str, &str, Facts); 9] = [
         (
@@ -220,6 +220,7 @@ fn shop() -> Outside<MemoryFolders, MemoryParser> {
             .with_file("notes.txt")
             .with_unreadable("locked"),
         parser,
+        projects: MemoryProjects::new().with(b"[project]\n", Reading::NotRead),
     }
 }
 
@@ -280,34 +281,119 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
     assert_eq!(billing.files(), Files { source: 8, test: 1 });
 }
 
-/// Every reason that the graph gives for a codebase with no roots is a graph that the engine could not build, with the graph's own text.
+/// A codebase with no roots is the input's where a project's file says why, and else a graph that the engine could not build.
 ///
-/// Scenario: the four reasons why a codebase has no roots are each answered for the folder `shop`: the given root `lib`; the root `lib/src` that the project `lib` states; the project `lib`, whose statement cannot be read; and the project `lib`, given twice.
+/// Scenario: a codebase as read holds the project `lib`, whose file `lib/pyproject.toml` cannot be read, `no TOML`; the reasons why a codebase has no roots are each answered for the folder `shop`: the root `lib/src` that `lib` states; `lib`'s file, which cannot be read; the given root `lib`; the project `lib` given twice; and the root that a project `other`, which the codebase does not hold, states, and its file that cannot be read.
 ///
 /// Expected behavior:
-/// - each is unanswered as a graph that could not be built, with the folder `shop` and the reason's own text.
+/// - the stated root is unanswered as an unknown root, `lib/src`, which `lib/pyproject.toml` states, under the folder `shop`;
+/// - the file that cannot be read is unanswered as an unreadable project, `lib/pyproject.toml`, for `no TOML`, under the folder `shop`;
+/// - the other four are each unanswered as a graph that could not be built, with the folder `shop` and the reason's own text.
 #[test]
-fn every_reason_for_a_codebase_with_no_roots_is_a_graph_that_could_not_be_built() {
-    let lib = || "lib".to_owned();
-    let reasons = [
-        Unfound::Given { root: lib() },
-        Unfound::Stated {
-            project: lib(),
-            root: "lib/src".to_owned(),
+fn a_codebase_with_no_roots_is_the_input_s_where_a_project_s_file_says_why() {
+    let named = |name: &str| name.to_owned();
+    let read = AsRead {
+        files: Vec::new(),
+        left_out: LeftOut::default(),
+        projects: vec![Stated {
+            folder: named("lib"),
+            file: named("lib/pyproject.toml"),
+            reading: Reading::Unread(named("no TOML")),
+        }],
+    };
+    let faults = [
+        Unfound::Given { root: named("lib") },
+        Unfound::Twice {
+            project: named("lib"),
         },
-        Unfound::Unread { project: lib() },
-        Unfound::Twice { project: lib() },
+        Unfound::Stated {
+            project: named("other"),
+            root: named("other/src"),
+        },
+        Unfound::Unread {
+            project: named("other"),
+        },
     ];
 
-    for unfound in reasons {
+    let stated = unrooted(
+        "shop",
+        &read,
+        &Unfound::Stated {
+            project: named("lib"),
+            root: named("lib/src"),
+        },
+    );
+    let unread = unrooted(
+        "shop",
+        &read,
+        &Unfound::Unread {
+            project: named("lib"),
+        },
+    );
+
+    assert_eq!(
+        stated,
+        Unanswered::UnknownRoot {
+            folder: named("shop"),
+            root: named("lib/src"),
+            source: named("lib/pyproject.toml"),
+        }
+    );
+    assert_eq!(
+        unread,
+        Unanswered::UnreadableProject {
+            folder: named("shop"),
+            project: named("lib/pyproject.toml"),
+            why: named("no TOML"),
+        }
+    );
+    for unfound in faults {
         assert_eq!(
-            unrooted("shop", &unfound),
+            unrooted("shop", &read, &unfound),
             Unanswered::Unbuilt {
-                folder: "shop".to_owned(),
+                folder: named("shop"),
                 why: unfound.to_string()
             }
         );
     }
+}
+
+/// The engine refuses the input where a project's file states a root that holds no file, or cannot be read.
+///
+/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere`, and then as a file that cannot be read, `no TOML`.
+///
+/// Expected behavior:
+/// - the first is unanswered as an unknown root, `nowhere`, which `pyproject.toml` states, under the folder `shop`;
+/// - the second as an unreadable project, `pyproject.toml`, for `no TOML`, under the folder `shop`.
+#[test]
+fn the_engine_refuses_the_input_where_a_project_s_file_states_no_root_that_holds_a_file() {
+    let reading = |read: Reading| {
+        let outside = Outside {
+            projects: MemoryProjects::new().with(b"[project]\n", read),
+            ..shop()
+        };
+        Building::new(outside).profile(&Asked::at("shop"))
+    };
+
+    let nowhere = reading(Reading::Roots(vec!["nowhere".to_owned()]));
+    let broken = reading(Reading::Unread("no TOML".to_owned()));
+
+    assert_eq!(
+        nowhere,
+        Err(Unanswered::UnknownRoot {
+            folder: "shop".to_owned(),
+            root: "nowhere".to_owned(),
+            source: "pyproject.toml".to_owned(),
+        })
+    );
+    assert_eq!(
+        broken,
+        Err(Unanswered::UnreadableProject {
+            folder: "shop".to_owned(),
+            project: "pyproject.toml".to_owned(),
+            why: "no TOML".to_owned(),
+        })
+    );
 }
 
 /// A codebase as read that names a project twice, or a file twice with other facts, is a graph that the engine could not build.
@@ -324,7 +410,14 @@ fn a_codebase_as_read_that_names_a_project_or_a_file_twice_is_a_graph_that_could
     let projects = AsRead {
         files: vec![(app(), importing(&[]))],
         left_out: LeftOut::default(),
-        projects: vec![lib(), lib()],
+        projects: vec![
+            Stated {
+                folder: lib(),
+                file: "lib/pyproject.toml".to_owned(),
+                reading: Reading::Nothing,
+            };
+            2
+        ],
     };
     let files = AsRead {
         files: vec![(app(), importing(&[])), (app(), importing(&["os"]))],

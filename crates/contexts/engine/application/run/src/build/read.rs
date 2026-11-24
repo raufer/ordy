@@ -3,7 +3,7 @@
 
 use facts::{Facts, ParseStatus};
 use graph::TOP;
-use ports::{Entry, Parser, Stands, Tree, TreeError};
+use ports::{Entry, Parser, Projects, Reading, Stands, Tree, TreeError};
 
 use crate::profile::LeftOut;
 
@@ -20,8 +20,19 @@ pub(crate) struct AsRead {
     pub(crate) files: Vec<(String, Facts)>,
     /// What the tree holds and the codebase leaves out.
     pub(crate) left_out: LeftOut,
-    /// The folder of each project, a folder that holds a `pyproject.toml`, in the order of the paths of those files: `.` for the top.
-    pub(crate) projects: Vec<String>,
+    /// Each project, a folder that holds a `pyproject.toml`, with what its file states of its roots, in the order of the paths of those files.
+    pub(crate) projects: Vec<Stated>,
+}
+
+/// Holds a project of the codebase as read: its folder, the path of its file, and what the file states of its roots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Stated {
+    /// The project's folder, a path from the top: `.` for the top.
+    pub(crate) folder: String,
+    /// The path of its `pyproject.toml`, from the top.
+    pub(crate) file: String,
+    /// What the file states of its roots.
+    pub(crate) reading: Reading,
 }
 
 impl AsRead {
@@ -43,17 +54,12 @@ impl AsRead {
             .collect()
     }
 
-    /// Returns the path of each project's `pyproject.toml`, in the order of the paths: what each states of the project's roots is not read.
-    pub(crate) fn statements(&self) -> Vec<String> {
+    /// Returns the path of the `pyproject.toml` of each project whose file states its layout in a form that this version does not read, in the order of the paths.
+    pub(crate) fn not_read(&self) -> Vec<String> {
         self.projects
             .iter()
-            .map(|folder| {
-                if folder == TOP {
-                    PYPROJECT.to_owned()
-                } else {
-                    format!("{folder}/{PYPROJECT}")
-                }
-            })
+            .filter(|project| project.reading == Reading::NotRead)
+            .map(|project| project.file.clone())
             .collect()
     }
 }
@@ -67,24 +73,36 @@ fn project(path: &str) -> Option<String> {
     }
 }
 
-/// Returns the codebase that `tree` holds, each of its files read by `parser`.
+/// Returns the codebase that `tree` holds, each of its files read by `parser` and each project's file by `projects`.
 ///
 /// The codebase's files are the tree's files whose name ends in `.py` and
 /// whose path is text. A link, a nested tree, and a file whose name ends in
 /// `.py` and whose path is no text are left out, each by its path as the
 /// tree writes a path; every other file is no file of the codebase, and is
 /// neither read nor left out (`docs/spec/graph.md`, 1.12 to 1.14). A
-/// folder that holds a `pyproject.toml` is a project (1.15).
+/// folder that holds a `pyproject.toml` whose path is text is a project
+/// (1.15), and its file is read for what it states of its roots, with the
+/// paths of every file of the tree that are text beside it (1.23 to 1.31).
 ///
 /// # Errors
 ///
 /// The tree's own, when its entries, or the bytes of one of the
-/// codebase's files, cannot be read.
-pub(crate) fn read(tree: &impl Tree, parser: &impl Parser) -> Result<AsRead, TreeError> {
+/// codebase's files or of a project's file, cannot be read.
+pub(crate) fn read(
+    tree: &impl Tree,
+    parser: &impl Parser,
+    projects: &impl Projects,
+) -> Result<AsRead, TreeError> {
+    let entries = tree.entries()?;
+    let paths: Vec<String> = entries
+        .iter()
+        .filter(|entry| entry.stands == Stands::File)
+        .filter_map(|entry| entry.path.text().map(str::to_owned))
+        .collect();
     let mut files = Vec::new();
-    let mut projects = Vec::new();
+    let mut stated = Vec::new();
     let (mut links, mut nested, mut not_text) = (Vec::new(), Vec::new(), Vec::new());
-    for Entry { path, stands } in tree.entries()? {
+    for Entry { path, stands } in entries {
         match stands {
             Stands::Link(_) => links.push(path.to_string()),
             Stands::Nested => nested.push(path.to_string()),
@@ -92,12 +110,23 @@ pub(crate) fn read(tree: &impl Tree, parser: &impl Parser) -> Result<AsRead, Tre
                 Some(text) => files.push((text.to_owned(), parser.facts(&tree.bytes(&path)?))),
                 None => not_text.push(path.to_string()),
             },
-            Stands::File => projects.extend(path.text().and_then(project)),
+            Stands::File => {
+                if let Some((text, folder)) =
+                    path.text().and_then(|text| Some((text, project(text)?)))
+                {
+                    let reading = projects.reading(&folder, &tree.bytes(&path)?, &paths);
+                    stated.push(Stated {
+                        folder,
+                        file: text.to_owned(),
+                        reading,
+                    });
+                }
+            }
         }
     }
     Ok(AsRead {
         files,
         left_out: LeftOut::new(links, nested, not_text),
-        projects,
+        projects: stated,
     })
 }

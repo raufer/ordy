@@ -164,6 +164,28 @@
       }
     },
     {
+      "name": "unknown_root",
+      "code": "not_found",
+      "message": "A root that a project's file states holds no file of the codebase.",
+      "fix": "Mend what the file that `source` names states of its roots, so that each root it states holds a file of the codebase.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "root": "The root, by its path from the codebase's top.",
+        "source": "The path of the project's `pyproject.toml` that states it, from the codebase's top."
+      }
+    },
+    {
+      "name": "unreadable_project",
+      "code": "invalid_input",
+      "message": "A project's file cannot be read, so its roots are not known.",
+      "fix": "Mend the file that `project` names, as `why` says, and ask again.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "project": "The path of the project's `pyproject.toml`, from the codebase's top.",
+        "why": "Why it cannot be read, in the words of what read it."
+      }
+    },
+    {
       "name": "unbuilt_graph",
       "code": "generic",
       "message": "The graph of the files that were read could not be built.",

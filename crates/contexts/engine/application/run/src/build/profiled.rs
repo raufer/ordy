@@ -14,8 +14,8 @@ use crate::profile::{Cycle, Files, Profile, Unread, counted};
 /// alone, of two files or more (4.1 of `docs/spec/profile.md`); what was
 /// not read is the files that the grammar does not admit, those that are
 /// capped, the graph's missing imports, what the tree holds and the
-/// codebase leaves out, and each project's `pyproject.toml`, whose
-/// statement of its roots is not read.
+/// codebase leaves out, and the `pyproject.toml` of each project whose
+/// file states its layout in a form that this version does not read.
 pub(crate) fn profiled(snapshot: &Snapshot, read: &AsRead, revision: Revision) -> Profile {
     let graph: Graph<'_, Head> = Graph::of(snapshot);
     let kinds: Vec<Kind> = graph.files().filter_map(|file| graph.kind(file)).collect();
@@ -42,6 +42,6 @@ pub(crate) fn profiled(snapshot: &Snapshot, read: &AsRead, revision: Revision) -
         counted(graph.missing_count()),
     )
     .with_left_out(read.left_out.clone())
-    .with_stated_roots(read.statements());
+    .with_stated_roots(read.not_read());
     Profile::of(revision, files, cycles, unread)
 }

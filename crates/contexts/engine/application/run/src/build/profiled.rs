@@ -1,22 +1,79 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The profile of a frozen graph: its files of each kind, its cycles at import, and what the codebase as read did not read.
+//! The profile of a frozen graph: its files of each kind, the roots it was read under with the projects passed over, what its statements name outside it, its cycles at import of both certainties, and what the codebase as read did not read whole.
 
 use graph::{Certainty, Followed, Graph, Head, IMPORT_STATEMENT, Kind, Point, Snapshot};
-use ports::Revision;
+use ports::{Reading, Revision};
 
+use super::link::Linked;
 use super::read::AsRead;
-use crate::profile::{Cycle, Files, Profile, Unread, counted};
+use crate::profile::{
+    Cycle, Files, Imports, Passed, Profile, Root, Roots, Source, Unread, Why, counted,
+};
 
-/// Returns the profile of the graph that `snapshot` holds, read at `revision` from the codebase `read`.
+/// Returns the cycles of `graph` read at `certainty`: the components of the source files, followed up to `at-import` and of the edges by an import statement alone, of two files or more (6.1 of `docs/spec/profile.md`).
+fn cycles(graph: &Graph<'_, Head>, certainty: Certainty) -> Vec<Cycle> {
+    let followed = Followed::naming(Point::AtImport, &[IMPORT_STATEMENT]);
+    graph
+        .view(certainty, &followed)
+        .sources()
+        .components()
+        .iter()
+        .filter_map(|component| {
+            let paths = component.iter().filter_map(|file| graph.path(*file));
+            Cycle::of(paths.map(str::to_owned))
+        })
+        .collect()
+}
+
+/// Returns the roots that `linked` found, in the engine's words: each with how it was found, and each project passed over by the path of its file, with why, the reason of an invalid file in the words of what read it, as `read` keeps it.
+fn roots(read: &AsRead, linked: &Linked) -> Roots {
+    let used = linked
+        .found
+        .roots
+        .iter()
+        .map(|root| Root {
+            folder: root.folder.clone(),
+            source: match &root.source {
+                graph::Source::Given => Source::Given,
+                graph::Source::Stated(file) => Source::Stated(file.clone()),
+                graph::Source::Inferred => Source::Inferred,
+            },
+        })
+        .collect();
+    let passed = linked.found.passed.iter().filter_map(|passed| {
+        let stated = read
+            .projects
+            .iter()
+            .find(|project| project.folder == passed.project)?;
+        let why = match (&passed.why, &stated.reading) {
+            (graph::Why::Empty(root), _) => Why::Empty(root.clone()),
+            (graph::Why::Invalid, Reading::Invalid(detail)) => Why::Invalid(detail.clone()),
+            (graph::Why::Invalid, _) => Why::Invalid(String::new()),
+            (graph::Why::NotRead, _) => Why::Form,
+        };
+        Some(Passed {
+            file: stated.file.clone(),
+            why,
+        })
+    });
+    Roots::new(used, passed)
+}
+
+/// Returns the profile of the graph that `snapshot` holds, read at `revision` from the codebase `read`, with what `linked` found while it was linked.
 ///
-/// Its cycles are the components of the certain graph of the source files,
-/// followed up to `at-import` and of the edges by an import statement
-/// alone, of two files or more (4.1 of `docs/spec/profile.md`); what was
-/// not read is the files that the grammar does not admit, those that are
-/// capped, the graph's missing imports, what the tree holds and the
-/// codebase leaves out, and the `pyproject.toml` of each project whose
-/// file states its layout in a form that this version does not read.
-pub(crate) fn profiled(snapshot: &Snapshot, read: &AsRead, revision: Revision) -> Profile {
+/// Its cycles are those of the certain graph, and the cycles that only
+/// possible edges close are the components of the possible graph that are
+/// no cycle of the certain graph (6.10 of `docs/spec/profile.md`); what the
+/// statements name outside the codebase is counted by statement, and the
+/// missing imports by name too; and what was not read whole is the files
+/// that are not admitted, those that are capped, and what the tree holds
+/// and the codebase leaves out.
+pub(crate) fn profiled(
+    snapshot: &Snapshot,
+    read: &AsRead,
+    linked: &Linked,
+    revision: Revision,
+) -> Profile {
     let graph: Graph<'_, Head> = Graph::of(snapshot);
     let kinds: Vec<Kind> = graph.files().filter_map(|file| graph.kind(file)).collect();
     let of_kind = |kind: Kind| counted(kinds.iter().filter(|each| **each == kind).count());
@@ -24,24 +81,22 @@ pub(crate) fn profiled(snapshot: &Snapshot, read: &AsRead, revision: Revision) -
         source: of_kind(Kind::Source),
         test: of_kind(Kind::Test),
     };
-    let followed = Followed::naming(Point::AtImport, &[IMPORT_STATEMENT]);
-    let components = graph
-        .view(Certainty::Certain, &followed)
-        .sources()
-        .components();
-    let cycles = components
-        .iter()
-        .filter_map(|component| {
-            let paths = component.iter().filter_map(|file| graph.path(*file));
-            Cycle::of(paths.map(str::to_owned))
-        })
+    let certain = cycles(&graph, Certainty::Certain);
+    let possible: Vec<Cycle> = cycles(&graph, Certainty::Possible)
+        .into_iter()
+        .filter(|cycle| !certain.contains(cycle))
         .collect();
-    let unread = Unread::new(
-        read.not_admitted(),
-        read.capped(),
+    let statements = &linked.statements;
+    let imports = Imports::new(
+        statements.external,
+        statements.packages.clone(),
+        statements.missing,
         counted(graph.missing_count()),
-    )
-    .with_left_out(read.left_out.clone())
-    .with_stated_roots(read.not_read());
-    Profile::of(revision, files, cycles, unread)
+    );
+    let unread =
+        Unread::new(read.not_admitted(), read.capped()).with_left_out(read.left_out.clone());
+    Profile::of(revision, files, certain, unread)
+        .with_roots(roots(read, linked))
+        .with_imports(imports)
+        .with_possible(possible)
 }

@@ -3,14 +3,14 @@
 
 use super::{MemoryProjects, Projects, Reading};
 
-/// The in-memory form gives the reading that a test gave for a file's bytes, nothing for any other, and reads bytes that are not UTF-8 as a file that cannot be read.
+/// The in-memory form gives the reading that a test gave for a file's bytes, nothing for any other, and reads bytes that are not UTF-8 as an invalid file.
 ///
 /// Scenario: a form is given the reading `lib` for the bytes of one file and is asked of that file, of another file, and of bytes whose second byte is `0xff`, at the folder `p` with no path beside it; the first file is then given another reading, and asked again.
 ///
 /// Expected behavior:
 /// - the first file reads as stating `lib`, and then as the reading given after it;
 /// - the other file reads as stating nothing;
-/// - the bytes that are not UTF-8 read as a file that cannot be read, from their byte at offset 1.
+/// - the bytes that are not UTF-8 read as an invalid file, from their byte at offset 1.
 #[test]
 fn the_form_in_memory_gives_the_reading_given_for_a_file_s_bytes() {
     let lib = Reading::Roots(vec!["lib".to_owned()]);
@@ -27,6 +27,6 @@ fn the_form_in_memory_gives_the_reading_given_for_a_file_s_bytes() {
     assert_eq!(other, Reading::Nothing);
     assert_eq!(
         odd,
-        Reading::Unread("the file is not UTF-8 from its byte at offset 1".to_owned())
+        Reading::Invalid("the file is not UTF-8 from its byte at offset 1".to_owned())
     );
 }

@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use formats::{Listed, Outcome, Output, Profile, Revision, plain};
+use formats::{Bounded, Listed, Outcome, Output, Profile, Revision, RootSource, Why, plain};
 
 /// How many files of one list the rendering shows, at most.
 const SHOWN: usize = 10;
@@ -43,6 +43,79 @@ fn list(text: &mut String, margin: &str, listed: &Listed) {
     }
 }
 
+/// Writes the items of `bounded` to `text`, each as `item` writes it on a line of its own after `margin`, the first [`SHOWN`] at most, and then how many more the list counts.
+fn items<T>(text: &mut String, margin: &str, bounded: &Bounded<T>, item: impl Fn(&T) -> String) {
+    let mut shown = 0_u64;
+    for each in bounded.items().iter().take(SHOWN) {
+        text.push_str(margin);
+        text.push_str(&item(each));
+        text.push('\n');
+        shown += 1;
+    }
+    let more = bounded.total().saturating_sub(shown);
+    if more > 0 {
+        // A `String` takes every write, so this cannot fail.
+        let _ = writeln!(text, "{margin}… and {} more", grouped(more));
+    }
+}
+
+/// Writes the roots that `profile` was read under, each with how it was found, and the projects passed over, each with why.
+fn roots(text: &mut String, profile: &Profile) {
+    let roots = &profile.roots;
+    if roots.used.total() == 0 {
+        text.push_str("  roots: none\n");
+    } else {
+        text.push_str("  roots:\n");
+    }
+    items(text, "    ", &roots.used, |root| {
+        let source = match &root.source {
+            RootSource::Given => "given".to_owned(),
+            RootSource::Stated { file } => format!("stated by {}", plain(file)),
+            RootSource::Inferred => "inferred".to_owned(),
+        };
+        format!("{}, {source}", plain(&root.folder))
+    });
+    if roots.passed_over.total() > 0 {
+        text.push_str("  passed over:\n");
+        items(text, "    ", &roots.passed_over, |passed| {
+            let why = match &passed.why {
+                Why::Form => "a form that is not read".to_owned(),
+                Why::Invalid { detail } => format!("invalid: {}", plain(detail)),
+                Why::EmptyRoot { root } => format!("its root {} holds no file", plain(root)),
+            };
+            format!("{}, {why}", plain(&passed.file))
+        });
+    }
+}
+
+/// Writes what the statements of `profile` name outside the graph: the external packages, the most entered first, and the missing imports.
+fn imports(text: &mut String, profile: &Profile) {
+    let imports = &profile.imports;
+    // A `String` takes every write, so this cannot fail.
+    let _ = writeln!(
+        text,
+        "  imports: {} into {}, {} missing {}",
+        counted(imports.external.statements, "statement", "statements"),
+        counted(
+            imports.external.packages.total(),
+            "external package",
+            "external packages"
+        ),
+        counted(imports.missing.statements, "statement", "statements"),
+        counted(imports.missing.names, "name", "names"),
+    );
+    if imports.external.packages.total() > 0 {
+        text.push_str("  external packages:\n");
+        items(text, "    ", &imports.external.packages, |package| {
+            format!(
+                "{}, {}",
+                plain(&package.name),
+                counted(package.statements, "statement", "statements")
+            )
+        });
+    }
+}
+
 /// Returns what `profile` says of its cycles, as the first line says it: none, one with its size, or how many with the size of the largest.
 ///
 /// A profile that was read states the point `at-import` under `when`, since the reader refuses any other: its cycles follow the edges that load at import.
@@ -65,11 +138,12 @@ fn cycles(profile: &Profile) -> String {
 ///
 /// The first line says how many files the graph holds, how many cycles at
 /// import and the size of the largest. The lines under it give the files
-/// of each kind, the files of the largest cycle, what was not read, what
-/// was left out, the files whose statements of roots were not read, which
-/// state of the files was read and what wrote the profile, and the
-/// commands that may follow. Each path is written as the rendering
-/// writes a text: no control character raw.
+/// of each kind, the files of the largest cycle, the cycles that only
+/// possible edges close, the roots and the projects passed over, what the
+/// statements name outside the graph, what was not read whole, what was
+/// left out, which state of the files was read and what wrote the
+/// profile, and the commands that may follow. Each path is written as the
+/// rendering writes a text: no control character raw.
 pub(crate) fn rendering(output: &Output) -> Option<String> {
     let Outcome::Result { result, .. } = output.outcome() else {
         return None;
@@ -87,26 +161,37 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
         text.push_str("  the largest cycle:\n");
         list(&mut text, "    ", largest);
     }
+    let possible = &profile.cycles.possible;
+    // A `String` takes every write, so neither this nor the writes below can fail.
+    let _ = match &possible.largest {
+        None => writeln!(text, "  no cycle that only possible edges close"),
+        Some(largest) => writeln!(
+            text,
+            "  {} that only possible edges close, the largest of {}",
+            counted(possible.count, "cycle", "cycles"),
+            counted(largest.total(), "file", "files")
+        ),
+    };
+    roots(&mut text, &profile);
+    imports(&mut text, &profile);
     let unread = &profile.unread;
-    // A `String` takes every write, so neither this nor the label's below can fail.
     let _ = writeln!(
         text,
-        "  not read: {}, {}, {}",
+        "  not read whole: {}, {}",
         counted(
             unread.not_admitted.total(),
-            "file that the grammar does not admit",
-            "files that the grammar does not admit"
+            "file not admitted",
+            "files not admitted"
         ),
         counted(
             unread.capped.total(),
-            "file with a statement left out at a cap",
-            "files with a statement left out at a cap"
+            "file with a part skipped at a cap",
+            "files with a part skipped at a cap"
         ),
-        counted(unread.missing_imports, "missing import", "missing imports"),
     );
     for (label, listed) in [
         ("not admitted", &unread.not_admitted),
-        ("with a statement left out at a cap", &unread.capped),
+        ("with a part skipped at a cap", &unread.capped),
     ] {
         if listed.total() > 0 {
             let _ = writeln!(text, "  {label}:");
@@ -125,14 +210,6 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
             "files whose path is no text"
         ),
     );
-    let stated = &unread.stated_roots;
-    let in_files = counted(stated.total(), "file", "files");
-    if stated.total() > 0 {
-        let _ = writeln!(text, "  stated roots not read, in {in_files}:");
-        list(&mut text, "    ", stated);
-    } else {
-        let _ = writeln!(text, "  stated roots not read, in {in_files}");
-    }
     let read = match &profile.revision {
         Revision::Fixed { id } => format!("the revision {}", plain(id)),
         Revision::Working => "the files as they stand".to_owned(),

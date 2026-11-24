@@ -74,9 +74,9 @@ pub(crate) fn profiled(printed: &Output) -> Result<Profile, String> {
 /// - the two profiles are the same;
 /// - the profile is of the files as they stand, and holds 5 source files and 1 test file;
 /// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`;
-/// - the file not admitted is `broken.py`, no file is capped, and one import is missing;
+/// - the file not admitted is `broken.py`, no file is capped, and one statement is missing one name;
 /// - the link `venv` is left out, and nothing else;
-/// - no statement of roots is left unread: the shop's `pyproject.toml` names no backend, and states nothing that setuptools would read.
+/// - no project is passed over: the shop's `pyproject.toml` names no backend, and states nothing that setuptools would read.
 #[test]
 fn the_program_profiles_the_working_tree_of_a_repository() {
     let (shop, home) = fresh("profile-shop").unwrap();
@@ -126,11 +126,17 @@ fn the_program_profiles_the_working_tree_of_a_repository() {
     assert_eq!((profile.cycles.count, largest), (1, Some(&cycle[..])));
     assert_eq!(profile.unread.not_admitted.files(), ["broken.py"]);
     assert_eq!(profile.unread.capped.total(), 0);
-    assert_eq!(profile.unread.missing_imports, 1);
+    assert_eq!(
+        (
+            profile.imports.missing.statements,
+            profile.imports.missing.names
+        ),
+        (1, 1)
+    );
     let left_out = &profile.unread.left_out;
     assert_eq!(left_out.links.files(), ["venv"]);
     assert_eq!((left_out.nested.total(), left_out.not_text.total()), (0, 0));
-    assert_eq!(profile.unread.stated_roots.total(), 0);
+    assert_eq!(profile.roots.passed_over.total(), 0);
 }
 
 /// Writes `text` to the file at `name` under `folder`, with the folders above it, and returns its path.

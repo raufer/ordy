@@ -11,7 +11,8 @@ use ports::{
     MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
 };
 
-use super::{Stated, linked, profiled, read, rooted};
+use super::{Linked, Stated, linked, profiled, read, rooted};
+use crate::profile::Profile;
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
 fn at(bytes: &[u8]) -> TreePath {
@@ -37,13 +38,13 @@ fn blank() -> Facts {
 
 /// The codebase's files are the tree's files whose name ends in `.py` and whose path is text, and a link, a nested tree and such a file whose path is no text are left out, each by its written path.
 ///
-/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, `alias.py` and `back\slash`, whose name holds a backslash; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
+/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `.py` and `pkg/.py`, each named `.py` alone, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, `alias.py` and `back\slash`, whose name holds a backslash; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
 ///
 /// Expected behavior:
 /// - the codebase's files are `app.py` and `pkg/core.py`, in that order, each with the facts that the parser gives for its bytes;
 /// - the links left out are `alias.py`, `back\\slash` and `venv`, the backslash written as two;
 /// - the nested tree left out is `vendor/lib`;
-/// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt` and `bin/mypy` are neither read nor left out.
+/// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt`, `bin/mypy`, `.py` and `pkg/.py` are neither read nor left out.
 #[test]
 fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     let tree = MemoryTree::new(Revision::Working)
@@ -51,6 +52,8 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
         .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
         .and_then(|tree| tree.with_file(at(b"README.md"), "# app\n"))
         .and_then(|tree| tree.with_file(at(b"bin/mypy"), "import sys\n"))
+        .and_then(|tree| tree.with_file(at(b".py"), "a = 1\n"))
+        .and_then(|tree| tree.with_file(at(b"pkg/.py"), "b = 1\n"))
         .and_then(|tree| tree.with_file(at(b"odd\xff.py"), "y = 2\n"))
         .and_then(|tree| tree.with_file(at(b"odd\xfe.txt"), "z\n"))
         .and_then(|tree| tree.with_link(at(b"venv"), "/opt/env"))
@@ -72,15 +75,15 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     assert_eq!(read.left_out.not_text(), ["odd\\xff.py"]);
 }
 
-/// A file is not admitted when its bytes are not UTF-8, it declares another encoding or the grammar refuses it, and capped when a statement of it was left out at a cap.
+/// A file is not admitted when its bytes are not UTF-8, it declares another encoding or the grammar refuses it, and capped when a part of it was skipped at a cap.
 ///
-/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; `old.py`, which it reads as declaring the encoding `latin-1`; and `deep.py`, which it reads with a statement left out at a cap of depth, and `both.py`, as refused and with a statement left out at a cap.
+/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; `old.py`, which it reads as declaring the encoding `latin-1`; and `deep.py`, which it reads with a part skipped at a cap of depth, and `both.py`, as refused and with a part skipped at a cap.
 ///
 /// Expected behavior:
 /// - the files not admitted are `both.py`, `broken.py`, `latin.py` and `old.py`, in that order;
 /// - the files capped are `both.py` and `deep.py`, in that order.
 #[test]
-fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_a_statement_is_left_out() {
+fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_a_part_is_skipped() {
     let line = NonZeroU32::MIN;
     let refused = ParseStatus::Invalid(vec![Unparsed {
         line,
@@ -163,27 +166,39 @@ fn reading_with(files: &[(&[u8], &str)], projects: &impl Projects) -> super::rea
     read(&tree, &parser, projects).unwrap()
 }
 
+/// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or the reason it has none.
+fn profile_of(read: &super::read::AsRead, given: &[&str]) -> Result<Profile, graph::Unfound> {
+    let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
+    let found = rooted(read, &given)?;
+    let builder = linked(read, &found.roots).unwrap();
+    let statements = builder.statements();
+    let snapshot = builder.freeze().unwrap();
+    let linked = Linked { found, statements };
+    Ok(profiled(&snapshot, read, &linked, Revision::Working))
+}
+
 /// Returns the cycles of `read` linked under the roots that `given` gives, or the reason it has none.
 fn cycles(read: &super::read::AsRead, given: &[&str]) -> Result<Vec<Vec<String>>, graph::Unfound> {
-    let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
-    let roots = rooted(read, &given)?;
-    let snapshot = linked(read, &roots).unwrap().freeze().unwrap();
-    let profile = profiled(&snapshot, read, Revision::Working);
-    Ok(profile
+    Ok(profile_of(read, given)?
         .cycles()
         .iter()
         .map(|cycle| cycle.files().to_vec())
         .collect())
 }
 
-/// Returns the statements of roots that the profile of `read`, linked under the roots of its projects, says were not read.
-fn stated_roots(read: &super::read::AsRead) -> Vec<String> {
-    let roots = rooted(read, &[]).unwrap();
-    let snapshot = linked(read, &roots).unwrap().freeze().unwrap();
-    profiled(&snapshot, read, Revision::Working)
-        .unread()
-        .stated_roots()
-        .to_vec()
+/// Returns the files of the projects that the profile of `read`, linked under the roots of its projects, says were passed over.
+fn passed_over(read: &super::read::AsRead) -> Vec<String> {
+    profile_of(read, &[]).map_or_else(
+        |_| Vec::new(),
+        |profile| {
+            profile
+                .roots()
+                .passed()
+                .iter()
+                .map(|passed| passed.file.clone())
+                .collect()
+        },
+    )
 }
 
 /// The codebase is linked under the roots given, or under those inferred from its projects, and a given root under which no file stands is named.
@@ -239,8 +254,8 @@ impl Projects for Recording {
 /// - the reader is asked of `lib` and of `.`, in the order of their files' paths, each with the paths of the tree's files that are text, and never of the folder whose path is no text;
 /// - the projects are `lib`, of `lib/pyproject.toml`, stating `lib/src`, and `.`, of `pyproject.toml`, of a form that is not read;
 /// - the one cycle holds `lib/src/kit/a.py` and `lib/src/kit/b.py`, under the root `lib/src`;
-/// - the profile's statements of roots not read are `pyproject.toml` alone;
-/// - with no project, `kit` names an external package, there is no cycle, and no statement of roots is not read.
+/// - the one project passed over is `.`, by `pyproject.toml`, for its form;
+/// - with no project, `kit` names an external package, there is no cycle, and no project is passed over.
 #[test]
 fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_roots() {
     let kit: [(&[u8], &str); 2] = [
@@ -300,9 +315,9 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
             "lib/src/kit/b.py".to_owned()
         ]])
     );
-    assert_eq!(stated_roots(&project), ["pyproject.toml".to_owned()]);
+    assert_eq!(passed_over(&project), ["pyproject.toml".to_owned()]);
     assert_eq!(cycles(&none, &[]), Ok(Vec::new()));
-    assert_eq!(stated_roots(&none), Vec::<String>::new());
+    assert_eq!(passed_over(&none), Vec::<String>::new());
 }
 
 /// The codebase is linked under the roots given in their order, which decides the file that a name gives.
@@ -360,4 +375,34 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
         Ok(vec![vec!["a/m.py".to_owned(), "a/n.py".to_owned()]])
     );
     assert_eq!(cycles(&second, &[]), Ok(Vec::new()));
+}
+
+/// A project's file is read with the paths of the tree's files beside it, and of a link named `setup.py` or `setup.cfg`, which a build reads beside it as it reads a file.
+///
+/// Scenario: a tree holds `pyproject.toml` and `app.py` at its top, the link `setup.py` to `build/setup.py`, the link `lib/setup.cfg`, and the link `other.py`. It is read with a reader that records what it is asked.
+///
+/// Expected behavior:
+/// - the reader is asked of `.` with the paths `app.py`, `lib/setup.cfg`, `pyproject.toml` and `setup.py`, and not with the link `other.py`.
+#[test]
+fn a_link_named_as_setuptools_own_file_stands_beside_a_project_s_file() {
+    let tree = MemoryTree::new(Revision::Working)
+        .with_file(at(b"pyproject.toml"), "[project]\n")
+        .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
+        .and_then(|tree| tree.with_link(at(b"setup.py"), "build/setup.py"))
+        .and_then(|tree| tree.with_link(at(b"lib/setup.cfg"), "../setup.cfg"))
+        .and_then(|tree| tree.with_link(at(b"other.py"), "app.py"))
+        .unwrap();
+    let recording = Recording {
+        answering: MemoryProjects::new(),
+        asked: RefCell::new(Vec::new()),
+    };
+
+    read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
+
+    let mut asked = recording.asked.into_inner();
+    for (_, paths) in &mut asked {
+        paths.sort();
+    }
+    let paths = ["app.py", "lib/setup.cfg", "pyproject.toml", "setup.py"].map(str::to_owned);
+    assert_eq!(asked, [(".".to_owned(), paths.to_vec())]);
 }

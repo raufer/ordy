@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Why a file cannot be read, as the reader says it.
+//! Why a file is invalid, as the reader says it.
 
 use ports::{Projects, Reading};
 
 use crate::ProjectFiles;
 
-/// Returns why the file of `text`, of the project at `p`, cannot be read, or what it states otherwise.
+/// Returns why the file of `text`, of the project at `p`, is invalid, or what it states otherwise.
 fn why(text: &[u8]) -> Result<String, Reading> {
     match ProjectFiles.reading("p", text, &[]) {
-        Reading::Unread(why) => Ok(why),
+        Reading::Invalid(why) => Ok(why),
         reading @ (Reading::Roots(_) | Reading::Nothing | Reading::NotRead) => Err(reading),
     }
 }
 
-/// A file that cannot be read says why, in the reader's words: its bytes, its TOML, the key of another kind, or the folder that it names.
+/// An invalid file says why, in the reader's words: its bytes, its TOML, the key of another kind, or the folder that it names.
 ///
 /// Scenario: the files of a project at `p` are read: bytes whose fourth byte is `0xff`; a table that is not closed; a backend that is a number; a `module-root` of `uv_build` that is a date and one that is a list; a `packages` of poetry-core whose `from` is a boolean; a `module-root` of `../../x`, above the tree's top, and of `/x`.
 ///
@@ -68,7 +68,7 @@ fn a_file_that_cannot_be_read_says_why() {
     );
 }
 
-/// A file that cannot be read for a table on the way, or for what hatchling refuses, says why in the reader's words.
+/// An invalid file for a table on the way, or for what hatchling refuses, says why in the reader's words.
 ///
 /// Scenario: the files of a project at the tree's top are read, beside a module `x.py`: a `build-system` that is a text; a file of hatchling whose `tool.hatch` is a number; one whose wheel's `packages` names the empty text; and one whose wheel's `packages` names `..`, above the top.
 ///
@@ -80,7 +80,7 @@ fn a_file_that_cannot_be_read_says_why() {
 fn a_file_that_cannot_be_read_for_a_table_on_the_way_or_for_hatchling_says_why() {
     let paths = vec!["x.py".to_owned()];
     let why = |text: &str| match ProjectFiles.reading(".", text.as_bytes(), &paths) {
-        Reading::Unread(why) => Ok(why),
+        Reading::Invalid(why) => Ok(why),
         reading @ (Reading::Roots(_) | Reading::Nothing | Reading::NotRead) => Err(reading),
     };
     let hatch = |tail: &str| format!("[build-system]\nbuild-backend = \"hatchling.build\"\n{tail}");

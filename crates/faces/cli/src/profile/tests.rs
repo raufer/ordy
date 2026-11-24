@@ -24,7 +24,7 @@ fn of(source: u64) -> Profile {
     Profile::working(Files { source, test: 0 }, Vec::new(), Unread::default())
 }
 
-/// Returns the profile that the stand-in holds for the current folder: 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, and 2 missing imports.
+/// Returns the profile that the stand-in holds for the current folder: 6 source files and 1 test file, a cycle of three files and one of two, and one file not admitted.
 fn counted() -> Profile {
     let cycles = vec![
         Cycle::of(paths(&["w.py", "x.py"])).unwrap(),
@@ -35,7 +35,7 @@ fn counted() -> Profile {
         ]))
         .unwrap(),
     ];
-    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
+    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new());
     Profile::working(Files { source: 6, test: 1 }, cycles, unread)
 }
 
@@ -82,7 +82,7 @@ fn answered(words: &[&str], setting: Option<&str>) -> Answered {
 /// - its examples are `ordy profile` and `ordy profile src`;
 /// - its one parameter is `folder`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
-/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
+/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command(Arc::new(InMemory::new()));
@@ -122,8 +122,6 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             Reason::InsideRepository,
             Reason::BareRepository,
             Reason::UnreadableFolder,
-            Reason::UnknownRoot,
-            Reason::UnreadableProject,
             Reason::UnbuiltGraph,
             Reason::UnknownOption,
             Reason::InvalidSetting,
@@ -138,8 +136,6 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             (Reason::InsideRepository, "ordy profile shop/billing"),
             (Reason::BareRepository, "ordy profile shop.git"),
             (Reason::UnreadableFolder, "ordy profile locked"),
-            (Reason::UnknownRoot, "ordy profile rootless"),
-            (Reason::UnreadableProject, "ordy profile broken"),
             (Reason::UnbuiltGraph, "ordy profile odd"),
             (Reason::UnknownOption, "ordy profile --nope"),
             (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
@@ -150,7 +146,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
 
 /// With no word the leaf asks of the current folder, and its line carries the profile with no argument.
 ///
-/// Scenario: `profile` is answered, for a program at `1.2.3`, on the planted tree, whose stand-in holds for the current folder a profile of the files as they stand: 6 source files and 1 test file, two cycles, one file not admitted and 2 missing imports.
+/// Scenario: `profile` is answered, for a program at `1.2.3`, on the planted tree, whose stand-in holds for the current folder a profile of the files as they stand: 6 source files and 1 test file, two cycles, and one file not admitted.
 ///
 /// Expected behavior:
 /// - the line is exactly the one below: `args` is `{}`, `result` is the profile of the current folder, whose producer is `ordy 1.2.3`, the program's name and the version that was given, and whose revision is `working`, and the next actions describe `profile` and then list the tree;
@@ -161,7 +157,7 @@ fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_pro
 
     assert_eq!(
         here.output().line(),
-        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":0,"total":0,"truncated":false,"files":[]}}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
     );
     assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
 }
@@ -285,11 +281,13 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
     billing/invoice.py
     billing/ledger.py
     billing/totals.py
-  not read: 1 file that the grammar does not admit, 0 files with a statement left out at a cap, 2 missing imports
+  no cycle that only possible edges close
+  roots: none
+  imports: 0 statements into 0 external packages, 0 statements missing 0 names
+  not read whole: 1 file not admitted, 0 files with a part skipped at a cap
   not admitted:
     legacy/old.py
   left out: 0 links, 0 nested trees, 0 files whose path is no text
-  stated roots not read, in 0 files
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe

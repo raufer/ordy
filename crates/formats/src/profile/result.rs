@@ -4,6 +4,7 @@
 use serde_json::{Map, Value, json};
 
 use super::listed::Listed;
+use super::parts::{Imports, Roots};
 
 /// The version of the profile's format, which every profile carries as `format_version`.
 ///
@@ -42,34 +43,46 @@ impl Revision {
     }
 }
 
-/// What `profile` returns: what wrote it and which state of the files it read, how many files of each kind the graph holds, its cycles at import, and what was not read.
+/// What `profile` returns: what wrote it and which state of the files it read, how many files of each kind the graph holds, the roots it was read under, what its import statements name outside it, its cycles at import, and what was not read.
 ///
 /// # Examples
 ///
 /// ```
-/// use ordy_formats::{Cycles, Files, LeftOut, Listed, Profile, Revision, Unread};
+/// use ordy_formats::{
+///     Bounded, Cycles, External, Files, Imports, LeftOut, Listed, Missing, Package, Possible,
+///     Profile, Revision, RootSource, Roots, Unread, UsedRoot,
+/// };
 ///
 /// let profile = Profile {
 ///     producer: "ordy 0.1.0".to_owned(),
 ///     revision: Revision::Working,
 ///     files: Files { source: 2, test: 1 },
-///     cycles: Cycles { count: 0, largest: None },
+///     roots: Roots {
+///         used: Bounded::of(vec![UsedRoot { folder: ".".to_owned(), source: RootSource::Inferred }]),
+///         passed_over: Bounded::of(Vec::new()),
+///     },
+///     imports: Imports {
+///         external: External {
+///             statements: 3,
+///             packages: Bounded::of(vec![Package { name: "requests".to_owned(), statements: 3 }]),
+///         },
+///         missing: Missing { statements: 1, names: 2 },
+///     },
+///     cycles: Cycles { count: 0, largest: None, possible: Possible { count: 0, largest: None } },
 ///     unread: Unread {
 ///         not_admitted: Listed::of(&["legacy.py".to_owned()]),
 ///         capped: Listed::of(&[]),
-///         missing_imports: 4,
 ///         left_out: LeftOut {
 ///             links: Listed::of(&["venv".to_owned()]),
 ///             nested: Listed::of(&[]),
 ///             not_text: Listed::of(&[]),
 ///         },
-///         stated_roots: Listed::of(&["pyproject.toml".to_owned()]),
 ///     },
 /// };
 ///
 /// assert_eq!(
 ///     profile.value().to_string(),
-///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":4,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":1,"total":1,"truncated":false,"files":["pyproject.toml"]}}}"#
+///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"roots":{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":3,"packages":{"count":1,"total":1,"truncated":false,"names":[{"name":"requests","statements":3}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
 /// );
 /// assert_eq!(Profile::read(&profile.value()), Ok(profile));
 /// ```
@@ -81,9 +94,13 @@ pub struct Profile {
     pub revision: Revision,
     /// How many files of each kind the graph holds.
     pub files: Files,
+    /// The roots that the graph was read under, and the projects passed over.
+    pub roots: Roots,
+    /// What the codebase's import statements name that is no file of it.
+    pub imports: Imports,
     /// The graph's cycles at import.
     pub cycles: Cycles,
-    /// What was not read, so that no count is taken for more than it is.
+    /// What of the tree was not read whole, so that no count is taken for more than it is.
     pub unread: Unread,
 }
 
@@ -96,28 +113,35 @@ pub struct Files {
     pub test: u64,
 }
 
-/// A graph's cycles at import: how many there are, and the largest.
+/// A graph's cycles at import: how many there are, the largest, and those that only possible edges close.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cycles {
     /// How many cycles the graph holds.
     pub count: u64,
     /// The files of the largest cycle; none when the graph holds no cycle.
     pub largest: Option<Listed>,
+    /// The cycles that only possible edges close.
+    pub possible: Possible,
 }
 
-/// What a profile did not read.
+/// The cycles that only possible edges close: those of the possible graph that are no cycle of the certain graph (6.10 of `docs/spec/profile.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Possible {
+    /// How many there are.
+    pub count: u64,
+    /// The files of the largest of them; none when there is none.
+    pub largest: Option<Listed>,
+}
+
+/// What of the tree a profile did not read whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unread {
-    /// The files that the grammar does not admit.
+    /// The files that are not admitted.
     pub not_admitted: Listed,
-    /// The files of which a part was left out at a cap.
+    /// The files of which a part was skipped at a cap.
     pub capped: Listed,
-    /// How many missing imports the codebase as read keeps, one for each file, name and hop word (5.4 of `docs/spec/profile.md`).
-    pub missing_imports: u64,
     /// What the tree holds and the codebase leaves out.
     pub left_out: LeftOut,
-    /// The `pyproject.toml` of each project whose file states its layout in a form that is not read, so that its root was inferred.
-    pub stated_roots: Listed,
 }
 
 /// What a tree holds and its codebase leaves out, each entry by its written path: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.
@@ -152,15 +176,16 @@ impl Profile {
         if let Some(largest) = &self.cycles.largest {
             cycles.insert("largest".to_owned(), largest.value());
         }
+        let mut possible = Map::new();
+        possible.insert("count".to_owned(), json!(self.cycles.possible.count));
+        if let Some(largest) = &self.cycles.possible.largest {
+            possible.insert("largest".to_owned(), largest.value());
+        }
+        cycles.insert("possible".to_owned(), Value::Object(possible));
         let mut unread = Map::new();
         unread.insert("not_admitted".to_owned(), self.unread.not_admitted.value());
         unread.insert("capped".to_owned(), self.unread.capped.value());
-        unread.insert(
-            "missing_imports".to_owned(),
-            json!(self.unread.missing_imports),
-        );
         unread.insert("left_out".to_owned(), self.unread.left_out.value());
-        unread.insert("stated_roots".to_owned(), self.unread.stated_roots.value());
         let mut fields = Map::new();
         fields.insert("format_version".to_owned(), json!(PROFILE_VERSION));
         fields.insert("producer".to_owned(), json!(self.producer));
@@ -169,6 +194,8 @@ impl Profile {
             "files".to_owned(),
             json!({ "source": self.files.source, "test": self.files.test }),
         );
+        fields.insert("roots".to_owned(), self.roots.value());
+        fields.insert("imports".to_owned(), self.imports.value());
         fields.insert("cycles".to_owned(), Value::Object(cycles));
         fields.insert("unread".to_owned(), Value::Object(unread));
         Value::Object(fields)

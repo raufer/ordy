@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The roots that a graph was read under with the projects passed over, and what its import statements name outside it, each in its own order.
+
+use std::collections::BTreeMap;
+
+/// How a root was found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// It was given.
+    Given,
+    /// A project's file states it: the path of that file.
+    Stated(String),
+    /// It was inferred from a project's files.
+    Inferred,
+}
+
+/// A root that a graph was read under, with how it was found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Root {
+    /// The root: the path of a folder from the top, or `.` for the top.
+    pub folder: String,
+    /// How it was found.
+    pub source: Source,
+}
+
+/// Why a project was passed over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// Its file states its layout in a form that this version does not read.
+    Form,
+    /// Its file is invalid, for this reason, in the words of what read it.
+    Invalid(String),
+    /// A root that its file states holds no file of the codebase: the first such root.
+    Empty(String),
+}
+
+/// A project passed over, by the path of its `pyproject.toml`, with why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passed {
+    /// The path of the project's `pyproject.toml`.
+    pub file: String,
+    /// Why it was passed over.
+    pub why: Why,
+}
+
+/// Holds the roots that a graph was read under, in their order, and the projects passed over, in the order of their files' paths, each once.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Roots {
+    used: Vec<Root>,
+    passed: Vec<Passed>,
+}
+
+impl Roots {
+    /// Returns the roots `used`, in the order given, and the projects `passed` over, each once and in the order of their files' paths, whatever order they are given in.
+    #[must_use]
+    pub fn new(used: Vec<Root>, passed: impl IntoIterator<Item = Passed>) -> Self {
+        let passed: BTreeMap<String, Passed> = passed
+            .into_iter()
+            .map(|passed| (passed.file.clone(), passed))
+            .collect();
+        Self {
+            used,
+            passed: passed.into_values().collect(),
+        }
+    }
+
+    /// Returns the roots, in their order.
+    #[must_use]
+    pub fn used(&self) -> &[Root] {
+        &self.used
+    }
+
+    /// Returns the projects passed over, in the order of their files' paths.
+    #[must_use]
+    pub fn passed(&self) -> &[Passed] {
+        &self.passed
+    }
+}
+
+/// Holds what the import statements of a graph name outside it, counted by statement: the statements into external packages and each package with its own count, the most entered first, and the missing imports, by statement and by name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Imports {
+    external: u64,
+    packages: Vec<(String, u64)>,
+    missing_statements: u64,
+    missing_names: u64,
+}
+
+impl Imports {
+    /// Returns what the statements name outside the graph: `external` statements enter an external package, each of `packages` by its import root with how many statements enter it, kept the most entered first and of as many in the order of their names; `missing_statements` are missing imports, which miss `missing_names` names, one for each file, name and hop word.
+    #[must_use]
+    pub fn new(
+        external: u64,
+        packages: impl IntoIterator<Item = (String, u64)>,
+        missing_statements: u64,
+        missing_names: u64,
+    ) -> Self {
+        let mut packages: Vec<(String, u64)> = packages
+            .into_iter()
+            .collect::<BTreeMap<String, u64>>()
+            .into_iter()
+            .collect();
+        packages.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+        Self {
+            external,
+            packages,
+            missing_statements,
+            missing_names,
+        }
+    }
+
+    /// Returns how many statements enter an external package.
+    #[must_use]
+    pub const fn external(&self) -> u64 {
+        self.external
+    }
+
+    /// Returns the external packages, each by its import root with how many statements enter it, the most entered first.
+    #[must_use]
+    pub fn packages(&self) -> &[(String, u64)] {
+        &self.packages
+    }
+
+    /// Returns how many statements are missing imports.
+    #[must_use]
+    pub const fn missing_statements(&self) -> u64 {
+        self.missing_statements
+    }
+
+    /// Returns how many missing imports the codebase as read keeps, one for each file, name and hop word.
+    #[must_use]
+    pub const fn missing_names(&self) -> u64 {
+        self.missing_names
+    }
+}

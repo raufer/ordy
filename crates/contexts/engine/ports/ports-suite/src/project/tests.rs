@@ -57,7 +57,7 @@ impl Projects for Planted {
             Lie::CarriesWhatItRead => self.carrying(file, honest),
             Lie::CountsItsCalls => Reading::Roots(vec![self.asked.get().to_string()]),
             Lie::StatesForNoBytes if file.is_empty() => Reading::Roots(vec![".".to_owned()]),
-            Lie::ReadsNotUtf8 if matches!(honest, Reading::Unread(_)) => Reading::Nothing,
+            Lie::ReadsNotUtf8 if matches!(honest, Reading::Invalid(_)) => Reading::Nothing,
             Lie::None | Lie::StatesForNoBytes | Lie::ReadsNotUtf8 => honest,
         }
     }
@@ -94,7 +94,7 @@ const FILES: [&[u8]; 2] = [b"[tool]\n", b"[project]\n"];
 /// - two files or more of different bytes are given;
 /// - each file asked twice gives the same reading, and a reader that has read nothing gives the same;
 /// - the file of no bytes states nothing;
-/// - the file that is not UTF-8 cannot be read.
+/// - the file that is not UTF-8 is invalid.
 #[test]
 fn a_reader_that_does_not_lie_passes_the_check() {
     assert_reads_by_content(|| planted(Lie::None), &FILES);
@@ -141,9 +141,9 @@ fn a_reader_that_reads_no_bytes_as_stating_a_folder_fails_the_check() {
 /// Scenario: a reader that reads bytes that are not UTF-8 as a file that states nothing is asked for two files.
 ///
 /// Expected behavior:
-/// - the check panics, saying that a file that is not UTF-8 cannot be read.
+/// - the check panics, saying that a file that is not UTF-8 is invalid.
 #[test]
-#[should_panic(expected = "a file that is not UTF-8 cannot be read")]
+#[should_panic(expected = "a file that is not UTF-8 is invalid")]
 fn a_reader_that_reads_bytes_that_are_not_utf_8_fails_the_check() {
     assert_reads_by_content(|| planted(Lie::ReadsNotUtf8), &FILES);
 }

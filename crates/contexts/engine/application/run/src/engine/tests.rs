@@ -7,13 +7,13 @@ use facts::{
     Body, ContentId, Defined, Definition, Enclosure, Extractor, Facts, Header, Import, Imported,
     Origin, ParseStatus, Place, Unparsed, Within,
 };
-use graph::{Twice, Unfound};
+use graph::Twice;
 use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
 
-use super::building::{answered, unrooted};
+use super::building::answered;
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 use crate::build::{AsRead, Stated};
-use crate::profile::{Cycle, Files, LeftOut, Profile, Unread};
+use crate::profile::{Cycle, Files, LeftOut, Passed, Profile, Root, Source, Unread, Why};
 
 mod refused;
 
@@ -224,7 +224,7 @@ fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
     }
 }
 
-/// The engine builds the profile of the working tree at the folder asked: its files of each kind, its one cycle at import, what was not read and was left out, and the statement of roots that it did not read.
+/// The engine builds the profile of the working tree at the folder asked: its files of each kind, its roots with the project passed over, what its statements name outside it, its one cycle at import and the one that only possible edges close, and what was not read whole and was left out.
 ///
 /// Scenario: the engine over the outside of a shop is asked the profile of `shop`.
 ///
@@ -232,9 +232,10 @@ fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
 /// - the profile is of the files as they stand;
 /// - it holds 8 source files and 1 test file, `tests/test_app.py`;
 /// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`, and neither the package's `__init__.py`, joined by the package that loads on the way, nor `totals.py`, joined by an import that loads later, nor `app.py`, joined to a test file, nor `tax.py` and `rates.py`, joined only on the possible graph;
-/// - the file not admitted is `broken.py`, no file is capped, and the one missing import is `app.py`'s `billing.missing`;
+/// - the one cycle that only possible edges close holds `billing/rates.py` and `billing/tax.py`;
+/// - the file not admitted is `broken.py`, no file is capped, and the one missing import is `app.py`'s `billing.missing`, of one statement, and no statement enters an external package;
 /// - the one link left out is `venv`, and nothing else is left out;
-/// - the one statement of roots not read is the top's `pyproject.toml`.
+/// - the one root is the top, inferred, and the top's project is passed over by its `pyproject.toml`, for a form that is not read.
 #[test]
 fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
     let engine = Building::new(shop());
@@ -247,12 +248,35 @@ fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
     assert_eq!(cycles, [["billing/invoice.py", "billing/ledger.py"]]);
     assert_eq!(profile.unread().not_admitted(), ["broken.py"]);
     assert_eq!(profile.unread().capped(), Vec::<String>::new());
-    assert_eq!(profile.unread().missing_imports(), 1);
+    let possible: Vec<&[String]> = profile.possible().iter().map(Cycle::files).collect();
+    assert_eq!(possible, [["billing/rates.py", "billing/tax.py"]]);
+    let imports = profile.imports();
+    assert_eq!(
+        (
+            imports.missing_statements(),
+            imports.missing_names(),
+            imports.external()
+        ),
+        (1, 1, 0)
+    );
     assert_eq!(
         profile.unread().left_out(),
         &LeftOut::new(vec!["venv".to_owned()], Vec::new(), Vec::new())
     );
-    assert_eq!(profile.unread().stated_roots(), ["pyproject.toml"]);
+    assert_eq!(
+        profile.roots().used(),
+        [Root {
+            folder: ".".to_owned(),
+            source: Source::Inferred
+        }]
+    );
+    assert_eq!(
+        profile.roots().passed(),
+        [Passed {
+            file: "pyproject.toml".to_owned(),
+            why: Why::Form
+        }]
+    );
 }
 
 /// The engine answers a given root under which no file of the codebase stands as a graph it could not build, a fault of its own.
@@ -281,92 +305,16 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
     assert_eq!(billing.files(), Files { source: 8, test: 1 });
 }
 
-/// A codebase with no roots is the input's where a project's file says why, and else a graph that the engine could not build.
+/// The engine passes over a project whose file states a root that holds no file, or is invalid, roots it where it infers, and names it with why.
 ///
-/// Scenario: a codebase as read holds the project `lib`, whose file `lib/pyproject.toml` cannot be read, `no TOML`; the reasons why a codebase has no roots are each answered for the folder `shop`: the root `lib/src` that `lib` states; `lib`'s file, which cannot be read; the given root `lib`; the project `lib` given twice; and the root that a project `other`, which the codebase does not hold, states, and its file that cannot be read.
-///
-/// Expected behavior:
-/// - the stated root is unanswered as an unknown root, `lib/src`, which `lib/pyproject.toml` states, under the folder `shop`;
-/// - the file that cannot be read is unanswered as an unreadable project, `lib/pyproject.toml`, for `no TOML`, under the folder `shop`;
-/// - the other four are each unanswered as a graph that could not be built, with the folder `shop` and the reason's own text.
-#[test]
-fn a_codebase_with_no_roots_is_the_input_s_where_a_project_s_file_says_why() {
-    let named = |name: &str| name.to_owned();
-    let read = AsRead {
-        files: Vec::new(),
-        left_out: LeftOut::default(),
-        projects: vec![Stated {
-            folder: named("lib"),
-            file: named("lib/pyproject.toml"),
-            reading: Reading::Unread(named("no TOML")),
-        }],
-    };
-    let faults = [
-        Unfound::Given { root: named("lib") },
-        Unfound::Twice {
-            project: named("lib"),
-        },
-        Unfound::Stated {
-            project: named("other"),
-            root: named("other/src"),
-        },
-        Unfound::Unread {
-            project: named("other"),
-        },
-    ];
-
-    let stated = unrooted(
-        "shop",
-        &read,
-        &Unfound::Stated {
-            project: named("lib"),
-            root: named("lib/src"),
-        },
-    );
-    let unread = unrooted(
-        "shop",
-        &read,
-        &Unfound::Unread {
-            project: named("lib"),
-        },
-    );
-
-    assert_eq!(
-        stated,
-        Unanswered::UnknownRoot {
-            folder: named("shop"),
-            root: named("lib/src"),
-            source: named("lib/pyproject.toml"),
-        }
-    );
-    assert_eq!(
-        unread,
-        Unanswered::UnreadableProject {
-            folder: named("shop"),
-            project: named("lib/pyproject.toml"),
-            why: named("no TOML"),
-        }
-    );
-    for unfound in faults {
-        assert_eq!(
-            unrooted("shop", &read, &unfound),
-            Unanswered::Unbuilt {
-                folder: named("shop"),
-                why: unfound.to_string()
-            }
-        );
-    }
-}
-
-/// The engine refuses the input where a project's file states a root that holds no file, or cannot be read.
-///
-/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere`, and then as a file that cannot be read, `no TOML`.
+/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere`, and then as an invalid file, `no TOML`.
 ///
 /// Expected behavior:
-/// - the first is unanswered as an unknown root, `nowhere`, which `pyproject.toml` states, under the folder `shop`;
-/// - the second as an unreadable project, `pyproject.toml`, for `no TOML`, under the folder `shop`.
+/// - each gives a profile rooted at the top, inferred, with the one cycle of the shop;
+/// - the first passes the top's project over by `pyproject.toml`, for the root `nowhere`, which holds no file;
+/// - the second passes it over for its invalid file, `no TOML`.
 #[test]
-fn the_engine_refuses_the_input_where_a_project_s_file_states_no_root_that_holds_a_file() {
+fn the_engine_passes_over_a_project_whose_file_cannot_be_used_and_names_it() {
     let reading = |read: Reading| {
         let outside = Outside {
             projects: MemoryProjects::new().with(b"[project]\n", read),
@@ -374,25 +322,32 @@ fn the_engine_refuses_the_input_where_a_project_s_file_states_no_root_that_holds
         };
         Building::new(outside).profile(&Asked::at("shop"))
     };
+    let passed = |why: Why| {
+        vec![Passed {
+            file: "pyproject.toml".to_owned(),
+            why,
+        }]
+    };
 
-    let nowhere = reading(Reading::Roots(vec!["nowhere".to_owned()]));
-    let broken = reading(Reading::Unread("no TOML".to_owned()));
+    let nowhere = reading(Reading::Roots(vec!["nowhere".to_owned()])).unwrap();
+    let broken = reading(Reading::Invalid("no TOML".to_owned())).unwrap();
 
+    let top = [Root {
+        folder: ".".to_owned(),
+        source: Source::Inferred,
+    }];
+    for profile in [&nowhere, &broken] {
+        assert_eq!(profile.roots().used(), top);
+        let cycles: Vec<&[String]> = profile.cycles().iter().map(Cycle::files).collect();
+        assert_eq!(cycles, [["billing/invoice.py", "billing/ledger.py"]]);
+    }
     assert_eq!(
-        nowhere,
-        Err(Unanswered::UnknownRoot {
-            folder: "shop".to_owned(),
-            root: "nowhere".to_owned(),
-            source: "pyproject.toml".to_owned(),
-        })
+        nowhere.roots().passed(),
+        passed(Why::Empty("nowhere".to_owned()))
     );
     assert_eq!(
-        broken,
-        Err(Unanswered::UnreadableProject {
-            folder: "shop".to_owned(),
-            project: "pyproject.toml".to_owned(),
-            why: "no TOML".to_owned(),
-        })
+        broken.roots().passed(),
+        passed(Why::Invalid("no TOML".to_owned()))
     );
 }
 
@@ -433,7 +388,7 @@ fn a_codebase_as_read_that_names_a_project_or_a_file_twice_is_a_graph_that_could
 
     assert_eq!(
         answered("shop", &projects, &[], Revision::Working),
-        unbuilt(Unfound::Twice { project: lib() }.to_string())
+        unbuilt(graph::Unfound::Twice { project: lib() }.to_string())
     );
     assert_eq!(
         answered("shop", &files, &[], Revision::Working),

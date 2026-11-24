@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The profile of a graph, with how many files of each kind it holds and what was not read.
+//! The profile of a graph, with how many files of each kind it holds, the roots it was read under, what its statements name outside it, its cycles, and what was not read whole.
 
 use std::collections::BTreeSet;
 
 use ports::Revision;
 
 use super::cycle::Cycle;
+use super::found::{Imports, Roots};
 
 /// Holds how many files of each kind a graph holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -16,14 +17,12 @@ pub struct Files {
     pub test: u64,
 }
 
-/// Holds what was not read of a graph's files: each list by path, each path once.
+/// Holds what of a tree was not read whole: each list by path, each path once.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Unread {
     not_admitted: Vec<String>,
     capped: Vec<String>,
-    missing_imports: u64,
     left_out: LeftOut,
-    stated_roots: Vec<String>,
 }
 
 /// Holds what a tree holds and its codebase leaves out, each entry by its written path: each list in the order of the written paths, each path once.
@@ -83,19 +82,16 @@ fn ordered(paths: impl IntoIterator<Item = String>) -> Vec<String> {
 }
 
 impl Unread {
-    /// Returns what was not read: the files that the grammar does not admit, the files with a statement left out at a cap, the rest of each read, each path once and in the order of the paths, and how many imports are missing; nothing is left out, and no project's statement of its roots is unread.
+    /// Returns what was not read whole: the files that are not admitted, and the files of which a part was skipped at a cap, the rest of each read, each path once and in the order of the paths; nothing is left out.
     #[must_use]
     pub fn new(
         not_admitted: impl IntoIterator<Item = String>,
         capped: impl IntoIterator<Item = String>,
-        missing_imports: u64,
     ) -> Self {
         Self {
             not_admitted: ordered(not_admitted),
             capped: ordered(capped),
-            missing_imports,
             left_out: LeftOut::default(),
-            stated_roots: Vec::new(),
         }
     }
 
@@ -105,31 +101,16 @@ impl Unread {
         Self { left_out, ..self }
     }
 
-    /// Returns what was not read, with `stated_roots` as the paths of the `pyproject.toml` of the projects whose files state their layout in a form that is not read, each once and in the order of the paths.
-    #[must_use]
-    pub fn with_stated_roots(self, stated_roots: impl IntoIterator<Item = String>) -> Self {
-        Self {
-            stated_roots: ordered(stated_roots),
-            ..self
-        }
-    }
-
-    /// Returns the paths of the files that the grammar does not admit, in their order.
+    /// Returns the paths of the files that are not admitted, in their order.
     #[must_use]
     pub fn not_admitted(&self) -> &[String] {
         &self.not_admitted
     }
 
-    /// Returns the paths of the files with a statement left out at a cap, the rest of each read, in their order.
+    /// Returns the paths of the files of which a part was skipped at a cap, the rest of each read, in their order.
     #[must_use]
     pub fn capped(&self) -> &[String] {
         &self.capped
-    }
-
-    /// Returns how many missing imports the codebase as read keeps, one for each file, name and hop word (5.4 of `docs/spec/profile.md`).
-    #[must_use]
-    pub const fn missing_imports(&self) -> u64 {
-        self.missing_imports
     }
 
     /// Returns what the tree holds and the codebase leaves out.
@@ -137,21 +118,30 @@ impl Unread {
     pub const fn left_out(&self) -> &LeftOut {
         &self.left_out
     }
-
-    /// Returns the paths of the `pyproject.toml` of the projects whose files state their layout in a form that is not read, in their order.
-    #[must_use]
-    pub fn stated_roots(&self) -> &[String] {
-        &self.stated_roots
-    }
 }
 
-/// Holds the profile of a graph: which state of the files it was read from, how many files of each kind it holds, its cycles, the largest first, and what was not read.
+/// Holds the profile of a graph: which state of the files it was read from, how many files of each kind it holds, the roots it was read under, what its statements name outside it, its cycles, the largest first, those that only possible edges close, and what was not read whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Profile {
     revision: Revision,
     files: Files,
+    roots: Roots,
+    imports: Imports,
     cycles: Vec<Cycle>,
+    possible: Vec<Cycle>,
     unread: Unread,
+}
+
+/// Returns `cycles` each once, the largest first, and cycles of one size in the order of their files' paths.
+fn largest_first(mut cycles: Vec<Cycle>) -> Vec<Cycle> {
+    cycles.sort_by(|left, right| {
+        right
+            .size()
+            .cmp(&left.size())
+            .then_with(|| left.files().cmp(right.files()))
+    });
+    cycles.dedup();
+    cycles
 }
 
 impl Profile {
@@ -172,24 +162,36 @@ impl Profile {
     /// The cycles are kept each once, the largest first, and cycles of one
     /// size in the order of their files' paths, whatever order they are
     /// given in.
-    pub(crate) fn of(
-        revision: Revision,
-        files: Files,
-        mut cycles: Vec<Cycle>,
-        unread: Unread,
-    ) -> Self {
-        cycles.sort_by(|left, right| {
-            right
-                .size()
-                .cmp(&left.size())
-                .then_with(|| left.files().cmp(right.files()))
-        });
-        cycles.dedup();
+    pub(crate) fn of(revision: Revision, files: Files, cycles: Vec<Cycle>, unread: Unread) -> Self {
         Self {
             revision,
             files,
-            cycles,
+            roots: Roots::default(),
+            imports: Imports::default(),
+            cycles: largest_first(cycles),
+            possible: Vec::new(),
             unread,
+        }
+    }
+
+    /// Returns the profile with `roots` as the roots that the graph was read under, and the projects passed over.
+    #[must_use]
+    pub fn with_roots(self, roots: Roots) -> Self {
+        Self { roots, ..self }
+    }
+
+    /// Returns the profile with `imports` as what its statements name outside the graph.
+    #[must_use]
+    pub fn with_imports(self, imports: Imports) -> Self {
+        Self { imports, ..self }
+    }
+
+    /// Returns the profile with `possible` as the cycles that only possible edges close, kept as its cycles are.
+    #[must_use]
+    pub fn with_possible(self, possible: Vec<Cycle>) -> Self {
+        Self {
+            possible: largest_first(possible),
+            ..self
         }
     }
 
@@ -210,7 +212,25 @@ impl Profile {
         &self.cycles
     }
 
-    /// Returns what was not read.
+    /// Returns the roots that the graph was read under, and the projects passed over.
+    #[must_use]
+    pub const fn roots(&self) -> &Roots {
+        &self.roots
+    }
+
+    /// Returns what the graph's statements name outside it.
+    #[must_use]
+    pub const fn imports(&self) -> &Imports {
+        &self.imports
+    }
+
+    /// Returns the cycles that only possible edges close: the largest first, and cycles of one size in the order of their files' paths.
+    #[must_use]
+    pub fn possible(&self) -> &[Cycle] {
+        &self.possible
+    }
+
+    /// Returns what was not read whole.
     #[must_use]
     pub const fn unread(&self) -> &Unread {
         &self.unread

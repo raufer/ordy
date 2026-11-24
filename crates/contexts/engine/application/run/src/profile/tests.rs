@@ -3,7 +3,7 @@
 
 use ports::Revision;
 
-use super::{Cycle, Files, LeftOut, Profile, Unread};
+use super::{Cycle, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why};
 
 /// Returns the paths of `names` as owned texts, in the order given.
 fn paths(names: &[&str]) -> Vec<String> {
@@ -79,11 +79,10 @@ fn a_profile_holds_its_cycles_the_largest_first_and_then_by_their_files_paths() 
 
 /// What was not read holds each list by path, each path once, and the profile holds its counts and its revision as given.
 ///
-/// Scenario: a profile of the revision `r1`, of 5 source files and 2 test files, is made with two files that the grammar does not admit, given out of order and one twice, two files past a cap, given out of order and one twice, as a file that stopped at two caps is given, and 7 missing imports.
+/// Scenario: a profile of the revision `r1`, of 5 source files and 2 test files, is made with two files that are not admitted, given out of order and one twice, and two files past a cap, given out of order and one twice, as a file that met two caps is given.
 ///
 /// Expected behavior:
 /// - the files not admitted are `a.py` and `b.py`, in that order, and the files past a cap `deep.py` and `nest.py`, in that order, each once;
-/// - the missing imports are 7;
 /// - the files are 5 source and 2 test;
 /// - the revision is the fixed one, `r1`.
 #[test]
@@ -91,14 +90,12 @@ fn what_was_not_read_holds_each_list_by_path_and_each_path_once() {
     let unread = Unread::new(
         paths(&["b.py", "a.py", "b.py"]),
         paths(&["nest.py", "deep.py", "nest.py"]),
-        7,
     );
 
     let profile = Profile::fixed("r1", Files { source: 5, test: 2 }, Vec::new(), unread);
 
     assert_eq!(profile.unread().not_admitted(), ["a.py", "b.py"]);
     assert_eq!(profile.unread().capped(), ["deep.py", "nest.py"]);
-    assert_eq!(profile.unread().missing_imports(), 7);
     assert_eq!(profile.files(), Files { source: 5, test: 2 });
     assert_eq!(profile.revision(), &Revision::Fixed("r1".to_owned()));
 }
@@ -114,7 +111,7 @@ fn what_was_not_read_holds_each_list_by_path_and_each_path_once() {
 /// - the files whose path is no text are `a\xfe.py` and `z\xff.py`, in that order.
 #[test]
 fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
-    let none = Unread::new(Vec::new(), Vec::new(), 0);
+    let none = Unread::new(Vec::new(), Vec::new());
     let left_out = LeftOut::new(
         paths(&["venv", "build", "venv"]),
         paths(&["vendor/lib"]),
@@ -129,26 +126,64 @@ fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
     assert_eq!(unread.left_out().not_text(), ["a\\xfe.py", "z\\xff.py"]);
 }
 
-/// The statements of roots that were not read are held each once and in the order of their paths, and are none unless they are given.
+/// The projects passed over are held each once and in the order of their files' paths, the roots in the order given, and the external packages the most entered first.
 ///
-/// Scenario: what was not read is made with no statement of roots; then with the `pyproject.toml` files `pyproject.toml`, `lib/pyproject.toml` and `lib/pyproject.toml` again, in that order.
+/// Scenario: roots are made with `src`, stated by `pyproject.toml`, and the top, inferred, and with the projects passed over by `pyproject.toml`, for a form that is not read, `lib/pyproject.toml`, for an invalid file, and `lib/pyproject.toml` again, in that order. Imports are made with 7 statements into the packages `yaml` by 2, `attr` by 2 and `requests` by 5, and 3 statements missing 4 names.
 ///
 /// Expected behavior:
-/// - what was not read with nothing given holds no statement of roots;
-/// - the statements are `lib/pyproject.toml` and `pyproject.toml`, in that order, each once.
+/// - the roots are `src` and then the top, as given;
+/// - the projects passed over are `lib/pyproject.toml` and then `pyproject.toml`, each once;
+/// - the packages are `requests`, then `attr` and `yaml`, in the order of their names, each with its count;
+/// - the counts of statements and of names are as given.
 #[test]
-fn the_statements_of_roots_not_read_are_held_each_once_in_the_order_of_their_paths() {
-    let none = Unread::new(Vec::new(), Vec::new(), 0);
+fn the_roots_and_the_imports_hold_their_own_order() {
+    let root = |folder: &str, source: Source| Root {
+        folder: folder.to_owned(),
+        source,
+    };
+    let passed = |file: &str, why: Why| Passed {
+        file: file.to_owned(),
+        why,
+    };
+    let used = vec![
+        root("src", Source::Stated("pyproject.toml".to_owned())),
+        root(".", Source::Inferred),
+    ];
 
-    let unread = none.clone().with_stated_roots(paths(&[
-        "pyproject.toml",
-        "lib/pyproject.toml",
-        "lib/pyproject.toml",
-    ]));
+    let roots = Roots::new(
+        used.clone(),
+        [
+            passed("pyproject.toml", Why::Form),
+            passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
+            passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
+        ],
+    );
+    let named = |name: &str, count: u64| (name.to_owned(), count);
+    let imports = Imports::new(
+        7,
+        [named("yaml", 2), named("attr", 2), named("requests", 5)],
+        3,
+        4,
+    );
 
-    assert_eq!(none.stated_roots(), Vec::<String>::new());
+    assert_eq!(roots.used(), used);
     assert_eq!(
-        unread.stated_roots(),
-        ["lib/pyproject.toml", "pyproject.toml"]
+        roots.passed(),
+        [
+            passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
+            passed("pyproject.toml", Why::Form),
+        ]
+    );
+    assert_eq!(
+        imports.packages(),
+        [named("requests", 5), named("attr", 2), named("yaml", 2)]
+    );
+    assert_eq!(
+        (
+            imports.external(),
+            imports.missing_statements(),
+            imports.missing_names()
+        ),
+        (7, 3, 4)
     );
 }

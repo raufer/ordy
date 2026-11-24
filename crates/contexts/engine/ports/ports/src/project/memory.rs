@@ -12,7 +12,7 @@ use super::reading::Reading;
 ///
 /// A file that the test gave nothing for states nothing. Whether a file is
 /// UTF-8 is read from its bytes, whatever was given: bytes that are not
-/// cannot be read, as no adapter could read them. Which TOML and which
+/// are an invalid file, as no adapter could read them. Which TOML and which
 /// keys a file holds is the test's to give.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MemoryProjects {
@@ -40,7 +40,7 @@ impl MemoryProjects {
 impl Projects for MemoryProjects {
     fn reading(&self, _: &str, file: &[u8], _: &[String]) -> Reading {
         if let Err(refused) = std::str::from_utf8(file) {
-            return Reading::Unread(format!(
+            return Reading::Invalid(format!(
                 "the file is not UTF-8 from its byte at offset {}",
                 refused.valid_up_to()
             ));

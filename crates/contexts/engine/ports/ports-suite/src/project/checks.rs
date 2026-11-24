@@ -22,7 +22,7 @@ const OWN: [&[u8]; 2] = [b"", NOT_UTF_8];
 /// - a reader that has read nothing gives each file the reading that the
 ///   reader that read every file before it gave;
 /// - the file of no bytes states nothing;
-/// - the file that is not UTF-8 cannot be read.
+/// - the file that is not UTF-8 is invalid.
 ///
 /// # Panics
 ///
@@ -58,7 +58,7 @@ pub fn assert_reads_by_content<P: Projects>(fresh: impl Fn() -> P, files: &[&[u8
         "a file of no bytes states nothing"
     );
     assert!(
-        matches!(fresh().reading("p", NOT_UTF_8, &[]), Reading::Unread(_)),
-        "a file that is not UTF-8 cannot be read"
+        matches!(fresh().reading("p", NOT_UTF_8, &[]), Reading::Invalid(_)),
+        "a file that is not UTF-8 is invalid"
     );
 }

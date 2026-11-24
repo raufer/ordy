@@ -5,7 +5,9 @@ use formats::{Code, Reason};
 
 use super::profile;
 use crate::engine::{Asked, Engine, InMemory, Unanswered};
-use crate::profile::{Cycle, Files, LeftOut, Profile, Unread};
+use crate::profile::{
+    Cycle, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why,
+};
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -22,12 +24,12 @@ fn cycle(files: Vec<String>) -> Cycle {
     Cycle::of(files).unwrap()
 }
 
-/// A profile is spelled with what wrote it, the revision that it read, its counts, how many cycles it holds, the files of the largest, what was not read, what was left out and the statements of roots that were not read.
+/// A profile is spelled with what wrote it, the revision that it read, its counts, its roots and the projects passed over, what its statements name outside it, how many cycles it holds with the files of the largest, the same of those that only possible edges close, what was not read whole and what was left out.
 ///
-/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file, a cycle of two files and a cycle of three, one file that the grammar does not admit, 2 missing imports, left out the link `venv`, the nested tree `vendor/lib` and the file whose path is no text written `odd\xff.py`, and the statements of roots in `pyproject.toml` and `lib/pyproject.toml` not read; the profile of the current folder is asked for a program at `1.2.3`.
+/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file; the roots `src`, stated by `pyproject.toml`, and `tools`, inferred, with `tools/pyproject.toml` passed over for its invalid file, `no TOML`, and `lib/pyproject.toml` for its root `lib/gone`, which holds no file; 5 statements into `yaml` by 2 and `requests` by 3, and one statement missing 2 names; a cycle of two files and a cycle of three, and one cycle of three that only possible edges close; one file that is not admitted; and left out the link `venv`, the nested tree `vendor/lib` and the file whose path is no text written `odd\xff.py`. The profile of the current folder is asked for a program at `1.2.3`.
 ///
 /// Expected behavior:
-/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, the file not admitted, no file at a cap, 2 imports, the three lists of what was left out, each of one path, written as given, and the two `pyproject.toml` in the order of their paths.
+/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the two roots in their order, the two projects passed over in the order of their files' paths, each with why, the 5 statements and the two packages, `requests` first, the missing imports by statement and by name, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, one cycle that only possible edges close, of 3 files, the file not admitted, no file at a cap, and the three lists of what was left out, each of one path, written as given.
 #[test]
 fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_read() {
     let cycles = vec![
@@ -43,20 +45,51 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
         vec!["vendor/lib".to_owned()],
         vec!["odd\\xff.py".to_owned()],
     );
-    let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new(), 2)
-        .with_left_out(left_out)
-        .with_stated_roots(vec![
-            "pyproject.toml".to_owned(),
-            "lib/pyproject.toml".to_owned(),
-        ]);
-    let held = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
+    let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new()).with_left_out(left_out);
+    let roots = Roots::new(
+        vec![
+            Root {
+                folder: "src".to_owned(),
+                source: Source::Stated("pyproject.toml".to_owned()),
+            },
+            Root {
+                folder: "tools".to_owned(),
+                source: Source::Inferred,
+            },
+        ],
+        [
+            Passed {
+                file: "tools/pyproject.toml".to_owned(),
+                why: Why::Invalid("no TOML".to_owned()),
+            },
+            Passed {
+                file: "lib/pyproject.toml".to_owned(),
+                why: Why::Empty("lib/gone".to_owned()),
+            },
+        ],
+    );
+    let imports = Imports::new(
+        5,
+        [("yaml".to_owned(), 2), ("requests".to_owned(), 3)],
+        1,
+        2,
+    );
+    let possible = vec![cycle(vec![
+        "y.py".to_owned(),
+        "w.py".to_owned(),
+        "z.py".to_owned(),
+    ])];
+    let held = Profile::working(Files { source: 6, test: 1 }, cycles, unread)
+        .with_roots(roots)
+        .with_imports(imports)
+        .with_possible(possible);
     let engine = InMemory::new().with_profile(".", held);
 
     let spelled = profile(&engine, &Asked::here(), AT).unwrap();
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":1,"total":1,"truncated":false,"files":["vendor/lib"]},"not_text":{"count":1,"total":1,"truncated":false,"files":["odd\\xff.py"]}},"stated_roots":{"count":2,"total":2,"truncated":false,"files":["lib/pyproject.toml","pyproject.toml"]}}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"src","source":"stated","file":"pyproject.toml"},{"folder":"tools","source":"inferred"}]},"passed_over":{"count":2,"total":2,"truncated":false,"projects":[{"file":"lib/pyproject.toml","why":"empty_root","root":"lib/gone"},{"file":"tools/pyproject.toml","why":"invalid","detail":"no TOML"}]}},"imports":{"external":{"statements":5,"packages":{"count":2,"total":2,"truncated":false,"names":[{"name":"requests","statements":3},{"name":"yaml","statements":2}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":1,"largest":{"count":3,"total":3,"truncated":false,"files":["w.py","y.py","z.py"]}}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":1,"total":1,"truncated":false,"files":["vendor/lib"]},"not_text":{"count":1,"total":1,"truncated":false,"files":["odd\\xff.py"]}}}}"#
     );
 }
 
@@ -65,7 +98,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
 /// Scenario: an engine in memory holds, for `src`, a profile of 2 source files with no cycle and nothing unread; the profile of `src` is asked.
 ///
 /// Expected behavior:
-/// - the published profile is exactly the value below: 0 cycles, no `largest`, each count of what was not read present as 0, each list of what was left out present and empty, and the list of statements of roots not read present and empty.
+/// - the published profile is exactly the value below: no root and no project passed over, each count of the imports present as 0, 0 cycles of either kind, no `largest`, each list of what was not read whole present and empty, and each list of what was left out present and empty.
 #[test]
 fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
     let held = Profile::working(Files { source: 2, test: 0 }, Vec::new(), Unread::default());
@@ -75,7 +108,7 @@ fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":0,"total":0,"truncated":false,"files":[]}}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
     );
 }
 
@@ -89,7 +122,7 @@ fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
 /// - the files past a cap are 150 in all, 100 are named, the last `k099.py`, and the list is truncated.
 #[test]
 fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() {
-    let unread = Unread::new(numbered("n", 100), numbered("k", 150), 0);
+    let unread = Unread::new(numbered("n", 100), numbered("k", 150));
     let held = Profile::working(
         Files {
             source: 400,
@@ -260,22 +293,6 @@ fn refusing() -> InMemory {
                 why: text("two kinds"),
             },
         ),
-        (
-            "f",
-            Unanswered::UnknownRoot {
-                folder: text("/w/f"),
-                root: text("lib"),
-                source: text("pyproject.toml"),
-            },
-        ),
-        (
-            "g",
-            Unanswered::UnreadableProject {
-                folder: text("/w/g"),
-                project: text("lib/pyproject.toml"),
-                why: text("no TOML"),
-            },
-        ),
     ];
     answers
         .into_iter()
@@ -286,21 +303,19 @@ fn refusing() -> InMemory {
 
 /// Each reason that an engine gives no answer for is spelled as its refusal, the folder as it was asked and the engine's own words under keys of their own.
 ///
-/// Scenario: an engine in memory answers seven folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; `e` gives no graph, `two kinds`; `f`'s `pyproject.toml` states the root `lib`, which holds no file; and `g`'s `lib/pyproject.toml` cannot be read, `no TOML`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
+/// Scenario: an engine in memory answers five folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; and `e` gives no graph, `two kinds`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
 ///
 /// Expected behavior:
 /// - `a` is refused `no_repository`, code `not_found`, with `folder` `a`;
 /// - `b` is refused `inside_repository`, code `invalid_input`, with `folder` `b` and `top` `/w/top`;
 /// - `c` is refused `bare_repository`, code `invalid_input`, with `folder` `c`;
 /// - `d` is refused `unreadable_folder`, code `generic`, with `folder` `d` and `why` `permission denied`;
-/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`;
-/// - `f` is refused `unknown_root`, code `not_found`, with `folder` `f`, `root` `lib` and `source` `pyproject.toml`;
-/// - `g` is refused `unreadable_project`, code `invalid_input`, with `folder` `g`, `project` `lib/pyproject.toml` and `why` `no TOML`.
+/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`.
 #[test]
 fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
     let engine = refusing();
 
-    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e", "f", "g"]
+    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e"]
         .into_iter()
         .map(|folder| {
             let refusal = profile(&engine, &Asked::at(folder), AT)
@@ -349,36 +364,18 @@ fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
                 Code::Generic,
                 pairs(&[("folder", "e"), ("why", "two kinds")])
             ),
-            (
-                text("unknown_root"),
-                Code::NotFound,
-                pairs(&[
-                    ("folder", "f"),
-                    ("root", "lib"),
-                    ("source", "pyproject.toml")
-                ])
-            ),
-            (
-                text("unreadable_project"),
-                Code::InvalidInput,
-                pairs(&[
-                    ("folder", "g"),
-                    ("project", "lib/pyproject.toml"),
-                    ("why", "no TOML")
-                ])
-            ),
         ]
     );
 }
 
-/// What an engine says beside the folder in a refusal is carried no longer than its first 128 characters, as a caller's text is.
+/// What an engine says beside the folder in a refusal, and why a project's file is invalid, are carried no longer than their first 128 characters, as a caller's text is.
 ///
-/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`; that `d` could not be read for a reason of 200 times `w`; that `f`'s file of 200 times `s` states a root of 200 times `r`, which holds no file; and that `g`'s file of 200 times `p` cannot be read for a reason of 200 times `y`. The profile of each is asked.
+/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`; and that `d` could not be read for a reason of 200 times `w`; and it holds for `p` a profile whose project `lib` is passed over for an invalid file, for a reason of 200 times `y`. The profile of each is asked.
 ///
 /// Expected behavior:
 /// - the refusal of `b` holds `top` as its first 128 characters and `…`;
 /// - the refusal of `d` holds `why` as its first 128 characters and `…`;
-/// - the refusal of `f` holds `root` and `source`, and that of `g` `project` and `why`, each as its first 128 characters and `…`.
+/// - the profile of `p` holds the project's `detail` as its first 128 characters and `…`.
 #[test]
 fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_characters() {
     let top = format!("/{}", "t".repeat(200));
@@ -398,21 +395,17 @@ fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_character
                 why: "w".repeat(200),
             },
         )
-        .with_unanswered(
-            "f",
-            Unanswered::UnknownRoot {
-                folder: text("/w/f"),
-                root: "r".repeat(200),
-                source: "s".repeat(200),
-            },
-        )
-        .with_unanswered(
-            "g",
-            Unanswered::UnreadableProject {
-                folder: text("/w/g"),
-                project: "p".repeat(200),
-                why: "y".repeat(200),
-            },
+        .with_profile(
+            "p",
+            Profile::working(Files::default(), Vec::new(), Unread::default()).with_roots(
+                Roots::new(
+                    Vec::new(),
+                    [Passed {
+                        file: "lib/pyproject.toml".to_owned(),
+                        why: Why::Invalid("y".repeat(200)),
+                    }],
+                ),
+            ),
         );
     let said = |folder: &str, key: &str| {
         let refusal = profile(&engine, &Asked::at(folder), AT)
@@ -424,14 +417,10 @@ fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_character
     let cut = top.chars().take(128).collect::<String>();
     assert_eq!(said("b", "top"), Some(format!("{cut}…")));
     assert_eq!(said("d", "why"), Some(format!("{}…", "w".repeat(128))));
-    let cut = |letter: &str| Some(format!("{}…", letter.repeat(128)));
+    let spelled = profile(&engine, &Asked::at("p"), AT).unwrap().value();
     assert_eq!(
-        [said("f", "root"), said("f", "source")],
-        [cut("r"), cut("s")]
-    );
-    assert_eq!(
-        [said("g", "project"), said("g", "why")],
-        [cut("p"), cut("y")]
+        spelled["roots"]["passed_over"]["projects"][0]["detail"],
+        format!("{}…", "y".repeat(128))
     );
 }
 

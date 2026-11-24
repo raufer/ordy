@@ -13,6 +13,8 @@ mod read;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use link::{linked, rooted};
+pub(crate) use link::{Linked, linked, rooted};
 pub(crate) use profiled::profiled;
-pub(crate) use read::{AsRead, Stated, read};
+#[cfg(test)]
+pub(crate) use read::Stated;
+pub(crate) use read::{AsRead, read};

@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The roots that a profile was read under, with the projects passed over, and what its import statements name outside the codebase: each part as a reader holds it, its JSON value, and how it is read.
+
+use serde_json::{Map, Value, json};
+
+use super::listed::Bounded;
+use super::read::{ProfileError, count, object, refuse};
+
+/// How a root was found (4.2 of `docs/spec/profile.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RootSource {
+    /// It was given.
+    Given,
+    /// A project's file states it.
+    Stated {
+        /// The path of the file that states it.
+        file: String,
+    },
+    /// It was inferred from a project's files.
+    Inferred,
+}
+
+/// A root that the graph was read under, with how it was found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UsedRoot {
+    /// The root, the path of a folder from the top, or `.` for the top.
+    pub folder: String,
+    /// How it was found.
+    pub source: RootSource,
+}
+
+/// Why a project was passed over (4.3 of `docs/spec/profile.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// Its file states its layout in a form that this version does not read.
+    Form,
+    /// Its file is invalid, for this reason, in the words of what read it.
+    Invalid {
+        /// The reason, cut as an output cuts a text.
+        detail: String,
+    },
+    /// A root that its file states holds no file of the codebase.
+    EmptyRoot {
+        /// The first such root, in the order stated.
+        root: String,
+    },
+}
+
+impl Why {
+    /// The word of a file of a form that is not read.
+    pub const FORM: &'static str = "form";
+    /// The word of an invalid file.
+    pub const INVALID: &'static str = "invalid";
+    /// The word of a stated root that holds no file.
+    pub const EMPTY_ROOT: &'static str = "empty_root";
+}
+
+/// A project passed over, by its file, with why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassedOver {
+    /// The path of the project's `pyproject.toml`.
+    pub file: String,
+    /// Why it was passed over.
+    pub why: Why,
+}
+
+/// The roots that the graph was read under, and the projects passed over (section 4 of `docs/spec/profile.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Roots {
+    /// The roots, in the order in which Python searches them.
+    pub used: Bounded<UsedRoot>,
+    /// The projects passed over, in the order of their files' paths.
+    pub passed_over: Bounded<PassedOver>,
+}
+
+/// An external package, by its import root, with how many statements enter it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Package {
+    /// The import root.
+    pub name: String,
+    /// How many statements enter it: one or more.
+    pub statements: u64,
+}
+
+/// What the codebase's statements name outside it (5.2 of `docs/spec/profile.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct External {
+    /// How many statements enter an external package.
+    pub statements: u64,
+    /// The external packages, the most entered first, and of as many statements in the order of their names.
+    pub packages: Bounded<Package>,
+}
+
+/// The codebase's missing imports, counted two ways (5.3 of `docs/spec/profile.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Missing {
+    /// How many statements are missing imports.
+    pub statements: u64,
+    /// How many missing imports the codebase as read keeps, one for each file, name and hop word.
+    pub names: u64,
+}
+
+/// What the codebase's import statements name that is no file of it (section 5 of `docs/spec/profile.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Imports {
+    /// The external packages that they enter.
+    pub external: External,
+    /// The missing imports.
+    pub missing: Missing,
+}
+
+impl Roots {
+    /// Returns the part as a JSON value: `used` and `passed_over`.
+    pub(crate) fn value(&self) -> Value {
+        let used = self.used.value("roots", |root| {
+            let mut fields = Map::new();
+            fields.insert("folder".to_owned(), json!(root.folder));
+            let (source, file) = match &root.source {
+                RootSource::Given => ("given", None),
+                RootSource::Stated { file } => ("stated", Some(file)),
+                RootSource::Inferred => ("inferred", None),
+            };
+            fields.insert("source".to_owned(), json!(source));
+            if let Some(file) = file {
+                fields.insert("file".to_owned(), json!(file));
+            }
+            Value::Object(fields)
+        });
+        let passed_over = self.passed_over.value("projects", |passed| {
+            let mut fields = Map::new();
+            fields.insert("file".to_owned(), json!(passed.file));
+            match &passed.why {
+                Why::Form => {
+                    fields.insert("why".to_owned(), json!(Why::FORM));
+                }
+                Why::Invalid { detail } => {
+                    fields.insert("why".to_owned(), json!(Why::INVALID));
+                    fields.insert("detail".to_owned(), json!(detail));
+                }
+                Why::EmptyRoot { root } => {
+                    fields.insert("why".to_owned(), json!(Why::EMPTY_ROOT));
+                    fields.insert("root".to_owned(), json!(root));
+                }
+            }
+            Value::Object(fields)
+        });
+        let mut fields = Map::new();
+        fields.insert("used".to_owned(), used);
+        fields.insert("passed_over".to_owned(), passed_over);
+        Value::Object(fields)
+    }
+}
+
+impl Imports {
+    /// Returns the part as a JSON value: `external` and `missing`.
+    pub(crate) fn value(&self) -> Value {
+        let packages = self.external.packages.value(
+            "names",
+            |package| json!({ "name": package.name, "statements": package.statements }),
+        );
+        json!({
+            "external": { "statements": self.external.statements, "packages": packages },
+            "missing": { "statements": self.missing.statements, "names": self.missing.names }
+        })
+    }
+}
+
+/// What a bounded list must hold, said once for every reader of one.
+const BOUNDED: &str = "`count`, how many items it names, the lesser of `total` and 100; `total`, how many there are; `truncated`, whether `total` is more than `count`; and the items";
+
+/// Returns the items under `key` of `part`, a bounded list, each read by `item`, held together.
+fn bounded<T>(
+    part: &Map<String, Value>,
+    key: &str,
+    field: &'static str,
+    item: impl Fn(&Map<String, Value>) -> Option<T>,
+) -> Result<Bounded<T>, ProfileError> {
+    let refused = || refuse(field, BOUNDED);
+    let whole = |key: &str| part.get(key).and_then(Value::as_u64).ok_or_else(refused);
+    let items = part
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(refused)?
+        .iter()
+        .map(|each| each.as_object().and_then(&item))
+        .collect::<Option<Vec<T>>>()
+        .ok_or_else(refused)?;
+    let truncated = part
+        .get("truncated")
+        .and_then(Value::as_bool)
+        .ok_or_else(refused)?;
+    Bounded::read(whole("count")?, whole("total")?, items)
+        .filter(|list| list.truncated() == truncated)
+        .ok_or_else(refused)
+}
+
+/// Returns the text at `key` of `fields`, where it is a text that is not empty.
+fn text(fields: &Map<String, Value>, key: &str) -> Option<String> {
+    fields
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+}
+
+/// Returns the roots that `fields` state: those used, each a folder once with its source, and the projects passed over, each with why, in the order of their files' paths, each once.
+pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> {
+    let used = bounded(
+        object(fields, "used", "roots.used")?,
+        "roots",
+        "roots.used",
+        |root| {
+            let folder = text(root, "folder")?;
+            let file = text(root, "file");
+            let source = match (root.get("source").and_then(Value::as_str)?, file) {
+                ("given", None) => RootSource::Given,
+                ("stated", Some(file)) => RootSource::Stated { file },
+                ("inferred", None) => RootSource::Inferred,
+                _ => return None,
+            };
+            Some(UsedRoot { folder, source })
+        },
+    )?;
+    let once = used.items().iter().enumerate().all(|(place, root)| {
+        used.items()
+            .iter()
+            .skip(place + 1)
+            .all(|other| other.folder != root.folder)
+    });
+    if !once {
+        return Err(refuse("roots.used", "roots each named once"));
+    }
+    let passed_over = bounded(
+        object(fields, "passed_over", "roots.passed_over")?,
+        "projects",
+        "roots.passed_over",
+        |passed| {
+            let file = text(passed, "file")?;
+            let why = match passed.get("why").and_then(Value::as_str)? {
+                Why::FORM => Why::Form,
+                Why::INVALID => Why::Invalid {
+                    detail: text(passed, "detail")?,
+                },
+                Why::EMPTY_ROOT => Why::EmptyRoot {
+                    root: text(passed, "root")?,
+                },
+                _ => return None,
+            };
+            Some(PassedOver { file, why })
+        },
+    )?;
+    let ordered = passed_over
+        .items()
+        .windows(2)
+        .all(|pair| matches!(pair, [before, after] if before.file < after.file));
+    if !ordered {
+        return Err(refuse(
+            "roots.passed_over",
+            "projects in the order of their files' paths, each once",
+        ));
+    }
+    Ok(Roots { used, passed_over })
+}
+
+/// Returns what `fields` state of the statements' imports outside the codebase: the statements into external packages and each package with its own count, from the most entered, and the missing imports counted two ways.
+pub(super) fn imports(fields: &Map<String, Value>) -> Result<Imports, ProfileError> {
+    let external = object(fields, "external", "imports.external")?;
+    let statements = count(external, "statements", "imports.external.statements")?;
+    let packages = bounded(
+        object(external, "packages", "imports.external.packages")?,
+        "names",
+        "imports.external.packages",
+        |package| {
+            let name = text(package, "name")?;
+            let entered = package.get("statements").and_then(Value::as_u64)?;
+            (1..=statements).contains(&entered).then_some(Package {
+                name,
+                statements: entered,
+            })
+        },
+    )?;
+    let ordered = packages.items().windows(2).all(|pair| match pair {
+        [before, after] => (after.statements, &before.name) < (before.statements, &after.name),
+        _ => true,
+    });
+    if !ordered {
+        return Err(refuse(
+            "imports.external.packages",
+            "packages the most entered first, and of as many statements in the order of their names, each once, none entered by more statements than `statements`",
+        ));
+    }
+    let missing = object(fields, "missing", "imports.missing")?;
+    let missing = Missing {
+        statements: count(missing, "statements", "imports.missing.statements")?,
+        names: count(missing, "names", "imports.missing.names")?,
+    };
+    Ok(Imports {
+        external: External {
+            statements,
+            packages,
+        },
+        missing,
+    })
+}

@@ -4,12 +4,19 @@
     billing/invoice.py
     billing/ledger.py
     billing/totals.py
-  not read: 1 file that the grammar does not admit, 0 files with a statement left out at a cap, 2 missing imports
+  no cycle that only possible edges close
+  roots:
+    ., inferred
+  passed over:
+    pyproject.toml, a form that is not read
+  imports: 3 statements into 2 external packages, 2 statements missing 2 names
+  external packages:
+    requests, 2 statements
+    yaml, 1 statement
+  not read whole: 1 file not admitted, 0 files with a part skipped at a cap
   not admitted:
     legacy/old.py
   left out: 1 link, 0 nested trees, 0 files whose path is no text
-  stated roots not read, in 1 file:
-    pyproject.toml
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe

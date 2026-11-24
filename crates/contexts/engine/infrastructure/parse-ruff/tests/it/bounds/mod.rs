@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The bounds of a reading: `limits.rs` holds the bound on nesting at its
-//! edge, in each way of nesting; `flat.rs` the forms that the parser reads
+//! edge, in each way of nesting; `caps.rs` what a cap leaves out, and the
+//! reading that goes on after it; `flat.rs` the forms that the parser reads
 //! in a loop and what each weighs; `shapes.rs` the texts that are not well
 //! formed, which no count of tokens follows; and `cost.rs` the time that a
 //! reading takes, which grows with the file and never with its square.
 
+mod caps;
 mod cost;
 mod flat;
 mod limits;

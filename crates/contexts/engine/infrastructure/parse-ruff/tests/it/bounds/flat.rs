@@ -72,7 +72,7 @@ fn the_dots_of_an_import_that_starts_its_line_weigh_nothing() {
 ///
 /// Expected behavior:
 /// - each file has one cap, of bound 4,096, at line 2, where its statement starts;
-/// - of each file, `before` alone is read.
+/// - of each file, `before` and `after` are read: the statement left out is the one with the dots.
 #[test]
 fn a_dot_of_an_import_that_does_not_start_its_line_weighs_one() {
     let name = dotted();
@@ -91,7 +91,7 @@ fn a_dot_of_an_import_that_does_not_start_its_line_weighs_one() {
 
         assert_eq!(
             found(&facts),
-            (capped(2), modules(&["before"])),
+            (capped(2), modules(&["before", "after"])),
             "{:?}",
             statement.get(..20)
         );
@@ -104,7 +104,7 @@ fn a_dot_of_an_import_that_does_not_start_its_line_weighs_one() {
 ///
 /// Expected behavior:
 /// - with the most parts, the file hits no cap, and `before` and `after` are both read;
-/// - with one part more, the file has one cap, of bound 4,096, at line 2, and `before` alone is read.
+/// - with one part more, the file has one cap, of bound 4,096, at line 2, and `before` and `after` are read.
 #[test]
 fn a_flat_form_that_the_tokens_cannot_tell_from_nesting_weighs_one() {
     let members: [Member; 3] = [
@@ -136,6 +136,10 @@ fn a_flat_form_that_the_tokens_cannot_tell_from_nesting_weighs_one() {
             (vec![], modules(&["before", "after"])),
             "{most}"
         );
-        assert_eq!(found(&past), (capped(2), modules(&["before"])), "{most}");
+        assert_eq!(
+            found(&past),
+            (capped(2), modules(&["before", "after"])),
+            "{most}"
+        );
     }
 }

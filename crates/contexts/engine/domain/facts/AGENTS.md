@@ -26,7 +26,7 @@ Owns:
 - **extractor**: what reads a file's bytes into facts, named by the version that it states, `Extractor`, which every change to what it reads raises.
 - **content id**: the SHA-256 of a file's bytes, `ContentId`, which keys its facts.
 - **parse status**: how the file's text was read: valid, not UTF-8 from an offset, declared in an encoding that is not read, or refused at places, `ParseStatus`.
-- **cap**: a bound that the extractor stopped at, `Cap`: what stands past it is not in the facts.
+- **cap**: a bound that a statement passed, `Cap`: that statement is not in the facts, and what stands around it is.
 - **definition**: a name that a `class` statement, a `def` statement or an assignment binds at the module's top level or in a class's body, as written, `Definition`: every such assignment, to a name list's name too.
 - **import**: one name that an import statement imports, `Import`, with what it names, `Imported`, in the form of its statement.
 - **origin**: the module that a `from` statement names: from the top, or by its level of dots, `Origin`.

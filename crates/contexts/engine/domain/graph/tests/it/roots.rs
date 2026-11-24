@@ -3,7 +3,7 @@
 
 use fastrand::Rng;
 use model::written;
-use ordy_graph::{Project, Root, Source, States, Unfound, roots};
+use ordy_graph::{Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
 
 /// The folders that a drawn file stands in, a drawn project is, and a
 /// drawn root names: the top, and folders to three deep, `src` among
@@ -36,7 +36,7 @@ struct Drawn {
     /// The roots given.
     given: Vec<&'static str>,
     /// The projects: each folder, and the roots that it states, where it
-    /// states any; none where it states what cannot be read.
+    /// states any; none where it is invalid.
     projects: Vec<(&'static str, Option<Vec<&'static str>>)>,
 }
 
@@ -107,8 +107,8 @@ fn drawn(rng: &mut Rng) -> Drawn {
     }
 }
 
-/// Returns the model's roots as this crate holds them: the roots where the model passes no project over; and where it passes one over, the refusal that this crate still gives for the first such project, a stated root that holds no file or a file that cannot be read, until the change that makes the program read the pages' passing over (1.19 of `docs/spec/graph.md`) brings this crate to the model.
-fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Vec<Root>, Unfound> {
+/// Returns the model's roots, and the projects that it passes over, as this crate holds them.
+fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Found, Unfound> {
     let root = |root: written::Root| Root {
         folder: root.folder,
         source: match root.source {
@@ -117,30 +117,30 @@ fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Vec<Root>,
             written::Source::Inferred => Source::Inferred,
         },
     };
-    let found = match found {
-        Ok(found) => found,
-        Err(written::Unfound::Given(root)) => return Err(Unfound::Given { root }),
+    let passed = |passed: written::Passed| Passed {
+        project: passed.project,
+        why: match passed.why {
+            written::Why::NotRead => Why::NotRead,
+            written::Why::Invalid => Why::Invalid,
+            written::Why::Empty(root) => Why::Empty(root),
+        },
     };
-    match found.passed.into_iter().next() {
-        None => Ok(found.roots.into_iter().map(root).collect()),
-        Some(written::Passed {
-            project,
-            why: written::Why::Empty(root),
-        }) => Err(Unfound::Stated { project, root }),
-        Some(written::Passed {
-            project,
-            why: written::Why::Invalid | written::Why::NotRead,
-        }) => Err(Unfound::Unread { project }),
+    match found {
+        Ok(found) => Ok(Found {
+            roots: found.roots.into_iter().map(root).collect(),
+            passed: found.passed.into_iter().map(passed).collect(),
+        }),
+        Err(written::Unfound::Given(root)) => Err(Unfound::Given { root }),
     }
 }
 
-/// The roots of a codebase, or why it has none, are the reference model's, and where the model passes a project over, this crate refuses for that project until it reads the pages' passing over.
+/// The roots of a codebase, the projects passed over, or why it has none, are the reference model's.
 ///
-/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 or 2 roots, or states what cannot be read. Each is given to the model and to `roots`.
+/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 or 2 roots, or is invalid. Each is given to the model and to `roots`.
 ///
 /// Expected behavior:
-/// - the roots are the model's, in the same order, each with the same source, where the model passes no project over; a refusal of a given root is the model's, with the same root; and where the model passes a project over, this crate refuses for the first such project, a stated root that holds no file with the same root, and an invalid file;
-/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, and 100 refusals of each of the three kinds.
+/// - the roots are the model's, in the same order, each with the same source, the projects passed over are the model's, each with the same why, and a refusal is the model's, with the same root;
+/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 100 projects passed over for a stated root that holds no file, and 100 for an invalid file.
 #[test]
 fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
     let mut census = [0_usize; 6];
@@ -153,7 +153,7 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
             .map(|(folder, states)| Project {
                 folder,
                 states: match states {
-                    None => States::Unread,
+                    None => States::Invalid,
                     Some(roots) if roots.is_empty() => States::Nothing,
                     Some(roots) => States::Roots(roots.clone()),
                 },
@@ -165,7 +165,7 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
             .map(|(folder, states)| written::Project {
                 folder: (*folder).to_owned(),
                 states: match states {
-                    None => written::States::Unread,
+                    None => written::States::Invalid,
                     Some(roots) if roots.is_empty() => written::States::Nothing,
                     Some(roots) => written::States::Roots(
                         roots.iter().map(|root| (*root).to_owned()).collect(),
@@ -179,20 +179,23 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
 
         let expected = as_here(written::roots(&drawn.files, &given, &modelled));
         assert_eq!(found, expected, "seed {seed}");
-        let sources = |source: fn(&Source) -> bool| {
-            let found = found.iter().flatten();
-            found.filter(|root| source(&root.source)).count()
-        };
+        let rooted: Vec<&Root> = found.iter().flat_map(|found| &found.roots).collect();
+        let passing: Vec<&Passed> = found.iter().flat_map(|found| &found.passed).collect();
+        let sources =
+            |source: fn(&Source) -> bool| rooted.iter().filter(|root| source(&root.source)).count();
         census[0] += usize::from(sources(|source| *source == Source::Given) > 0);
         census[1] += usize::from(sources(|source| matches!(source, Source::Stated(_))) > 0);
-        census[2] += found
+        census[2] += rooted
             .iter()
-            .flatten()
             .filter(|root| root.source == Source::Inferred && root.folder.ends_with("src"))
             .count();
         census[3] += usize::from(matches!(found, Err(Unfound::Given { .. })));
-        census[4] += usize::from(matches!(found, Err(Unfound::Stated { .. })));
-        census[5] += usize::from(matches!(found, Err(Unfound::Unread { .. })));
+        census[4] += usize::from(
+            passing
+                .iter()
+                .any(|passed| matches!(passed.why, Why::Empty(_))),
+        );
+        census[5] += usize::from(passing.iter().any(|passed| passed.why == Why::Invalid));
     }
     for (count, floor) in census.iter().zip([500, 300, 1_000, 100, 100, 100]) {
         assert!(*count >= floor, "{census:?}");

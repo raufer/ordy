@@ -33,10 +33,8 @@ pub enum Reading {
     /// A form that this version does not read: the project is passed over
     /// (1.19, 1.31).
     NotRead,
-    /// The file is invalid: the project is passed over (1.19, 1.30). The
-    /// name is the reader's of `ports`, which the change that reads the
-    /// pages' word renames with it.
-    Unread,
+    /// The file is invalid: the project is passed over (1.19, 1.30).
+    Invalid,
 }
 
 impl Reading {
@@ -49,7 +47,7 @@ impl Reading {
             Self::Roots(folders) => States::Roots(folders.clone()),
             Self::Nothing => States::Nothing,
             Self::NotRead => States::NotRead,
-            Self::Unread => States::Unread,
+            Self::Invalid => States::Invalid,
         }
     }
 }
@@ -60,15 +58,15 @@ const SETUPTOOLS: &str = "setuptools.build_meta";
 /// A table of a project's file.
 type Table = BTreeMap<String, Value>;
 
-/// Marks a file that cannot be read (1.30).
-struct Unread;
+/// Marks a file that is invalid (1.30).
+struct Invalid;
 
 /// Returns the value at `keys` of `table`, one key a level down: none where a key is absent.
 ///
 /// # Errors
 ///
 /// Where a value on the way to the last key is no table (1.30).
-fn at<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<&'v Value>, Unread> {
+fn at<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<&'v Value>, Invalid> {
     let Some((last, above)) = keys.split_last() else {
         return Ok(None);
     };
@@ -77,7 +75,7 @@ fn at<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<&'v Value>, Unread> 
         match table.get(*key) {
             Some(Value::Table(inner)) => table = inner,
             None => return Ok(None),
-            Some(Value::Text(_) | Value::List(_) | Value::Other) => return Err(Unread),
+            Some(Value::Text(_) | Value::List(_) | Value::Other) => return Err(Invalid),
         }
     }
     Ok(table.get(*last))
@@ -114,15 +112,15 @@ fn placed(folder: &str, path: &str) -> Option<String> {
 /// # Errors
 ///
 /// Where it is anything else (1.30).
-fn texts(value: &Value) -> Result<Vec<&str>, Unread> {
+fn texts(value: &Value) -> Result<Vec<&str>, Invalid> {
     let Value::List(items) = value else {
-        return Err(Unread);
+        return Err(Invalid);
     };
     items
         .iter()
         .map(|item| match item {
             Value::Text(text) => Ok(text.as_str()),
-            Value::List(_) | Value::Table(_) | Value::Other => Err(Unread),
+            Value::List(_) | Value::Table(_) | Value::Other => Err(Invalid),
         })
         .collect()
 }
@@ -132,7 +130,7 @@ fn texts(value: &Value) -> Result<Vec<&str>, Unread> {
 /// # Errors
 ///
 /// Where a value on the way is no table, or the value is no list of texts (1.30).
-fn listed<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Unread> {
+fn listed<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Invalid> {
     at(table, keys)?.map(texts).transpose()
 }
 
@@ -141,10 +139,10 @@ fn listed<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, U
 /// # Errors
 ///
 /// Where one names a folder from the system's root or above the tree's top (1.30).
-fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Unread> {
+fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Invalid> {
     paths
         .iter()
-        .map(|path| placed(folder, path).ok_or(Unread))
+        .map(|path| placed(folder, path).ok_or(Invalid))
         .collect()
 }
 
@@ -175,11 +173,11 @@ fn by_path(mut folders: Vec<String>) -> Vec<String> {
 }
 
 /// Returns what the one folder at `keys` states, read from the project's `folder` (1.28).
-fn one(folder: &str, file: &Table, keys: &[&str]) -> Result<Reading, Unread> {
+fn one(folder: &str, file: &Table, keys: &[&str]) -> Result<Reading, Invalid> {
     match at(file, keys)? {
         None => Ok(Reading::Nothing),
-        Some(Value::Text(path)) => Ok(stating(vec![placed(folder, path).ok_or(Unread)?])),
-        Some(Value::List(_) | Value::Table(_) | Value::Other) => Err(Unread),
+        Some(Value::Text(path)) => Ok(stating(vec![placed(folder, path).ok_or(Invalid)?])),
+        Some(Value::List(_) | Value::Table(_) | Value::Other) => Err(Invalid),
     }
 }
 
@@ -200,7 +198,7 @@ enum Packages {
 /// # Errors
 ///
 /// Where it, its `find` or its `where` is of another kind than is read, or a folder of `where` is written from the system's root or is above the tree's top (1.30).
-fn packages(folder: &str, file: &Table) -> Result<Packages, Unread> {
+fn packages(folder: &str, file: &Table) -> Result<Packages, Invalid> {
     match at(file, &["tool", "setuptools", "packages"])? {
         None => Ok(Packages::None),
         Some(Value::Table(packages)) => match packages.get("find") {
@@ -213,7 +211,7 @@ fn packages(folder: &str, file: &Table) -> Result<Packages, Unread> {
                         .transpose()?,
                 ))
             }
-            Some(Value::Text(_) | Value::List(_) | Value::Other) => Err(Unread),
+            Some(Value::Text(_) | Value::List(_) | Value::Other) => Err(Invalid),
         },
         Some(names) => Ok(Packages::Listed {
             empty: texts(names)?.is_empty(),
@@ -229,24 +227,24 @@ fn packages(folder: &str, file: &Table) -> Result<Packages, Unread> {
 fn package_dirs<'v>(
     folder: &str,
     file: &'v Table,
-) -> Result<Option<Vec<(&'v str, String)>>, Unread> {
+) -> Result<Option<Vec<(&'v str, String)>>, Invalid> {
     let Some(dirs) = at(file, &["tool", "setuptools", "package-dir"])? else {
         return Ok(None);
     };
     let Value::Table(dirs) = dirs else {
-        return Err(Unread);
+        return Err(Invalid);
     };
     dirs.iter()
         .map(|(name, dir)| match dir {
-            Value::Text(dir) => Ok((name.as_str(), placed(folder, dir).ok_or(Unread)?)),
-            Value::List(_) | Value::Table(_) | Value::Other => Err(Unread),
+            Value::Text(dir) => Ok((name.as_str(), placed(folder, dir).ok_or(Invalid)?)),
+            Value::List(_) | Value::Table(_) | Value::Other => Err(Invalid),
         })
         .collect::<Result<_, _>>()
         .map(Some)
 }
 
 /// Returns what a project of setuptools states (1.25, 1.30, 1.31): every key is judged before any is stated.
-fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Unread> {
+fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Invalid> {
     let dirs = package_dirs(folder, file)?.unwrap_or_default();
     let packages = packages(folder, file)?;
     let modules = listed(file, &["tool", "setuptools", "py-modules"])?;
@@ -303,13 +301,13 @@ const WHEEL_DIRS: &[&str] = &[
 /// # Errors
 ///
 /// As [`listed`], and where a text is empty, which hatchling refuses (1.30).
-fn hatch_texts<'v>(file: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Unread> {
+fn hatch_texts<'v>(file: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Invalid> {
     let listed = listed(file, keys)?;
     if listed
         .as_ref()
         .is_some_and(|items| items.iter().any(|item| item.is_empty()))
     {
-        return Err(Unread);
+        return Err(Invalid);
     }
     Ok(listed)
 }
@@ -342,7 +340,7 @@ fn above_packages(
     folder: &str,
     packages: &[&str],
     paths: &[String],
-) -> Result<Vec<String>, Unread> {
+) -> Result<Vec<String>, Invalid> {
     let holds_python = |package: &str| {
         paths.iter().any(|path| {
             let python = Path::new(path)
@@ -359,11 +357,11 @@ fn above_packages(
             Ok((
                 normal.matches('/').count(),
                 normal.clone(),
-                placed(folder, package).ok_or(Unread)?,
-                placed(folder, above).ok_or(Unread)?,
+                placed(folder, package).ok_or(Invalid)?,
+                placed(folder, above).ok_or(Invalid)?,
             ))
         })
-        .collect::<Result<Vec<_>, Unread>>()?;
+        .collect::<Result<Vec<_>, Invalid>>()?;
     written.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
     Ok(written
         .into_iter()
@@ -373,7 +371,7 @@ fn above_packages(
 }
 
 /// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where it gives them; and else every key that it reads judged before any is stated.
-fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Unread> {
+fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Invalid> {
     let dirs = hatch_texts(file, &["tool", "hatch", "build", "dev-mode-dirs"])?
         .map(|dirs| all_placed(folder, &dirs))
         .transpose()?;
@@ -409,14 +407,14 @@ fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Un
 }
 
 /// Returns what a project of flit-core states (1.27, 1.31): the folder, `src` or the project's own, under which the module that it names stands, as a folder or as a file ending in `.py`.
-fn flit(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Unread> {
+fn flit(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Invalid> {
     let name = match at(file, &["tool", "flit", "module", "name"])? {
         None => return Ok(Reading::Nothing),
         Some(Value::Text(name)) => name,
-        Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Unread),
+        Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Invalid),
     };
     if name.split('.').any(str::is_empty) {
-        return Err(Unread);
+        return Err(Invalid);
     }
     let module = name.replace('.', "/");
     let holds = |root: &str| {
@@ -437,12 +435,12 @@ fn flit(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Unread>
 }
 
 /// Returns what a project of poetry-core states (1.28): the folder that each table of its `packages` names under `from`, the project's own where it names none, in the order of their paths; nothing where `packages` is empty.
-fn poetry(folder: &str, file: &Table) -> Result<Reading, Unread> {
+fn poetry(folder: &str, file: &Table) -> Result<Reading, Invalid> {
     let Some(packages) = at(file, &["tool", "poetry", "packages"])? else {
         return Ok(Reading::Nothing);
     };
     let Value::List(items) = packages else {
-        return Err(Unread);
+        return Err(Invalid);
     };
     if items.is_empty() {
         return Ok(Reading::Nothing);
@@ -450,12 +448,12 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Unread> {
     let mut folders = Vec::new();
     for item in items {
         let Value::Table(item) = item else {
-            return Err(Unread);
+            return Err(Invalid);
         };
         folders.push(match item.get("from") {
             None => folder.to_owned(),
-            Some(Value::Text(path)) => placed(folder, path).ok_or(Unread)?,
-            Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Unread),
+            Some(Value::Text(path)) => placed(folder, path).ok_or(Invalid)?,
+            Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Invalid),
         });
     }
     Ok(stating(by_path(folders)))
@@ -466,18 +464,18 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Unread> {
 /// The backend is the file's `build-system.build-backend`, setuptools'
 /// where it names none; the keys of that backend's own table are read and
 /// no others. Every key that a backend reads is judged before any is
-/// stated: one that cannot be read makes the file unread, whatever else it
+/// stated: one that is invalid makes the file invalid, whatever else it
 /// states, and one of a form that is not read makes it not read.
 #[must_use]
 pub fn stated(folder: &str, file: Option<&Value>, paths: &[String]) -> Reading {
     let Some(Value::Table(file)) = file else {
-        return Reading::Unread;
+        return Reading::Invalid;
     };
-    let reading = || -> Result<Reading, Unread> {
+    let reading = || -> Result<Reading, Invalid> {
         let backend = match at(file, &["build-system", "build-backend"])? {
             None => SETUPTOOLS,
             Some(Value::Text(backend)) => backend.as_str(),
-            Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Unread),
+            Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Invalid),
         };
         match backend {
             "setuptools.build_meta" | "setuptools.build_meta:__legacy__" => {
@@ -495,5 +493,5 @@ pub fn stated(folder: &str, file: Option<&Value>, paths: &[String]) -> Reading {
             _ => Ok(Reading::NotRead),
         }
     };
-    reading().unwrap_or(Reading::Unread)
+    reading().unwrap_or(Reading::Invalid)
 }

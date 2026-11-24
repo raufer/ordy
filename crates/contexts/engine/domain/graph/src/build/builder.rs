@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The content of a graph as it is given: files, edges, units, module names, what dotted names give, edges into external packages and missing imports, in any order.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::intern::Interner;
 use crate::edge::{Certainty, Loads};
 use crate::kind::Kind;
@@ -30,6 +32,25 @@ pub(super) struct Drawn {
     pub(super) certainty: Certainty,
     /// When its target loads.
     pub(super) loads: Loads,
+}
+
+/// A statement as a builder counts it: its path's number, and its line
+/// and column.
+type Statement = (u32, (u32, u32));
+
+/// What the statements given to a builder name outside the codebase,
+/// counted by statement: each statement is known by its file and where it
+/// starts, however many names it imports (2.18, 2.26 and 2.27 of
+/// `docs/spec/graph.md`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Statements {
+    /// How many statements enter an external package.
+    pub external: u64,
+    /// For each external package, by its import root, how many statements
+    /// enter it.
+    pub packages: BTreeMap<String, u64>,
+    /// How many statements are missing imports.
+    pub missing: u64,
 }
 
 /// Takes the content of a graph in any order, and freezes it.
@@ -85,6 +106,13 @@ pub struct Builder {
     pub(super) entering: Vec<(u32, Box<str>, Loads)>,
     /// The missing imports: each path, the name and the hop word.
     pub(super) missing: Vec<(u32, Box<str>, Loads)>,
+    /// Each statement that enters an external package: its path, where it
+    /// starts, and the package's import root. It is counted, and not
+    /// frozen.
+    pub(super) entered: Vec<(u32, (u32, u32), Box<str>)>,
+    /// Each statement that is a missing import: its path and where it
+    /// starts. It is counted, and not frozen.
+    pub(super) missed: Vec<Statement>,
     /// Whether more texts were given than a number of 4 bytes counts.
     pub(super) full: bool,
 }
@@ -156,6 +184,51 @@ impl Builder {
     pub fn missing(&mut self, path: &str, name: &str, loads: Loads) {
         if let Some(path) = self.path(path) {
             self.missing.push((path, name.into(), loads));
+        }
+    }
+
+    /// Gives a statement of the file at `path`, which starts at `at`, its
+    /// line and its column, and which enters the external package whose
+    /// import root is `package`. A statement given twice for one package
+    /// is counted once (2.26 of `docs/spec/graph.md`).
+    pub fn statement_entering(&mut self, path: &str, package: &str, at: (u32, u32)) {
+        if let Some(path) = self.path(path) {
+            self.entered.push((path, at, package.into()));
+        }
+    }
+
+    /// Gives a statement of the file at `path`, which starts at `at`, its
+    /// line and its column, and which is a missing import, however many
+    /// of its names are missing (2.27 of `docs/spec/graph.md`).
+    pub fn statement_missing(&mut self, path: &str, at: (u32, u32)) {
+        if let Some(path) = self.path(path) {
+            self.missed.push((path, at));
+        }
+    }
+
+    /// Returns what the statements given name outside the codebase,
+    /// counted by statement, a statement known by its file and where it
+    /// starts.
+    #[must_use]
+    pub fn statements(&self) -> Statements {
+        let external: BTreeSet<Statement> = self
+            .entered
+            .iter()
+            .map(|(path, at, _)| (*path, *at))
+            .collect();
+        let mut packages: BTreeMap<&str, BTreeSet<Statement>> = BTreeMap::new();
+        for (path, at, package) in &self.entered {
+            packages.entry(package).or_default().insert((*path, *at));
+        }
+        let missed: BTreeSet<&Statement> = self.missed.iter().collect();
+        let count = |set: usize| u64::try_from(set).unwrap_or(u64::MAX);
+        Statements {
+            external: count(external.len()),
+            packages: packages
+                .into_iter()
+                .map(|(package, statements)| (package.to_owned(), count(statements.len())))
+                .collect(),
+            missing: count(missed.len()),
         }
     }
 

@@ -10,7 +10,7 @@ use super::{
 /// Returns what an invalid file of the top's project gives, its package in its folder: the reading, the top as the root, inferred, and the project passed over for its invalid file.
 fn unread() -> Held {
     (
-        Reading::Unread,
+        Reading::Invalid,
         Ok(vec![TOP.to_owned()]),
         Some(Why::Invalid),
     )
@@ -138,6 +138,6 @@ fn a_file_of_another_backend_that_cannot_be_read_leaves_the_roots_unknown() {
         "pyproject.toml".to_owned(),
     ];
 
-    assert_eq!(stated(TOP, None, &paths), Reading::Unread);
+    assert_eq!(stated(TOP, None, &paths), Reading::Invalid);
     assert_eq!(each_held(&cases), vec![unread(); 20]);
 }

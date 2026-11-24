@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states of its roots (1.23 to 1.31): the layouts that a build of a project in place puts on Python's path, as measured on the backends' versions that section 5 names, each held as the reading and as the roots found from it. This file holds setuptools and hatchling's packages; `stated/hatchling.rs` hatchling's `dev-mode-dirs` and a project of hatchling away from the top; `stated/others.rs` the four other backends, and a folder read from a project's folder; `stated/forms.rs` each form that is not read; `stated/unread.rs` each file that cannot be read.
+//! What a project's file states of its roots (1.23 to 1.31): the layouts that a build of a project in place puts on Python's path, as measured on the backends' versions that section 5 names, each held as the reading and as the roots found from it. This file holds setuptools and hatchling's packages; `stated/hatchling.rs` hatchling's `dev-mode-dirs` and a project of hatchling away from the top; `stated/others.rs` the four other backends, and a folder read from a project's folder; `stated/forms.rs` each form that is not read; `stated/unread.rs` each invalid file.
 
 use std::collections::BTreeMap;
 use std::path::Path;

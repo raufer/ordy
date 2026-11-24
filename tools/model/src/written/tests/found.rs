@@ -100,9 +100,9 @@ fn alone(roots: Vec<Root>) -> Found {
     }
 }
 
-/// Roots that are given are the codebase's roots, in the order given and each once, and nothing is stated or inferred beside them, were it one root alone, a project whose roots cannot be read among what is passed over.
+/// Roots that are given are the codebase's roots, in the order given and each once, and nothing is stated or inferred beside them, were it one root alone, an invalid project among what is not passed over.
 ///
-/// Scenario: the codebase holds `lib/a.py` and `src/shop/__init__.py`, under a project at the top that states the root `src`, and a project at `lib` whose roots cannot be read. Its roots are asked with `lib`, the top and `lib` again given; and again with `lib` alone given.
+/// Scenario: the codebase holds `lib/a.py` and `src/shop/__init__.py`, under a project at the top that states the root `src`, and a project at `lib` whose file is invalid. Its roots are asked with `lib`, the top and `lib` again given; and again with `lib` alone given.
 ///
 /// Expected behavior:
 /// - with three given, the roots are `lib` and then the top, each given: the second `lib` is no second root, `src` is no root, and the invalid project is not passed over, its file being read for nothing;
@@ -112,7 +112,7 @@ fn roots_that_are_given_are_the_roots_in_the_order_given_and_nothing_beside_them
     let files = owned(&["lib/a.py", "src/shop/__init__.py"]);
     let projects = [
         project(TOP, States::Roots(owned(&["src"]))),
-        project("lib", States::Unread),
+        project("lib", States::Invalid),
     ];
 
     let three = roots(&files, &owned(&["lib", TOP, "lib"]), &projects);
@@ -274,14 +274,14 @@ fn a_project_whose_file_cannot_be_used_is_passed_over_and_its_root_inferred() {
         &[],
         &at_the_top(States::Roots(owned(&["src", "nowhere"]))),
     );
-    let invalid = roots(&files, &[], &at_the_top(States::Unread));
+    let invalid = roots(&files, &[], &at_the_top(States::Invalid));
     let not_read = roots(&files, &[], &at_the_top(States::NotRead));
     let beside = roots(
         &files,
         &[],
         &[
             project(TOP, States::Roots(owned(&["src"]))),
-            project("lib", States::Unread),
+            project("lib", States::Invalid),
         ],
     );
 

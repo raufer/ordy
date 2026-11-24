@@ -37,7 +37,7 @@ pub enum States {
     /// Its layout, in a form that this version does not read (1.31).
     NotRead,
     /// Nothing that can be used: the file is invalid (1.30).
-    Unread,
+    Invalid,
 }
 
 /// Why a project is passed over: its roots are inferred, and none that its
@@ -144,7 +144,7 @@ fn passed_over(project: &Project, holds: &impl Fn(&str) -> bool) -> Option<Why> 
     match &project.states {
         States::Nothing => None,
         States::NotRead => Some(Why::NotRead),
-        States::Unread => Some(Why::Invalid),
+        States::Invalid => Some(Why::Invalid),
         States::Roots(stated) => stated
             .iter()
             .find(|root| !holds(root))
@@ -218,7 +218,7 @@ pub fn roots(files: &[File], given: &[String], projects: &[Project]) -> Result<F
                     );
                 }
             }
-            (States::Nothing | States::NotRead | States::Unread, None) => {
+            (States::Nothing | States::NotRead | States::Invalid, None) => {
                 add(&inferred(project, &own), Source::Inferred);
             }
         }

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What each form of statement names: a file, the files on the way, an external package or a missing import (2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`).
+//! What each form of statement names: a file, the files on the way, an external package or a missing import, and what statements name outside the codebase counted by statement (2.18, 2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`).
 
-use facts::{Body, Guard, Within};
+use std::num::NonZeroU32;
 
-use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
-use super::{from, linked, loaded, module, says, standing, star};
+use facts::{Body, Guard, Import, Place, Within};
+
+use super::super::{IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP};
+use super::{Placed, from, linked, loaded, module, says, standing, star};
 use crate::{BuildError, Certainty, Codebase, Graph, Head, Kind, Loads, Written, link};
 
 /// What a file keeps of the outside, of one sort: each by its name and
@@ -166,4 +168,59 @@ fn a_name_that_is_empty_is_refused_at_the_freeze_with_its_file() {
         name: String::new(),
     };
     assert_eq!(refused, Some(none));
+}
+
+/// Returns `import` as written at `line` of its file, at its first column.
+fn at_line(mut import: Placed<Import>, line: u32) -> Placed<Import> {
+    import.item.place = Place {
+        line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
+        column: NonZeroU32::MIN,
+    };
+    import
+}
+
+/// What statements name outside the codebase is counted by statement, a statement known by its file and where it starts, however many names it imports.
+///
+/// Scenario: under the top, the package `a` holds no module `x`. `q.py` holds four statements, at lines 1 to 4: `import zz, yy`, two imports at one place, of no file; `import zz.sub`; `from a.x import nothing, other`, two imports at one place; and `import a.x.nothing`. `r.py` holds `import zz` at line 1.
+///
+/// Expected behavior:
+/// - three statements enter an external package, the first two of `q.py` and the one of `r.py`: `zz` is entered by all three, and `yy` by the first;
+/// - two statements are missing imports, the third and the fourth of `q.py`, the third missing two names.
+#[test]
+fn what_statements_name_outside_the_codebase_is_counted_by_statement() {
+    let q = says(
+        vec![
+            at_line(module("zz"), 1),
+            at_line(module("yy"), 1),
+            at_line(module("zz.sub"), 2),
+            at_line(from("a.x", "nothing"), 3),
+            at_line(from("a.x", "other"), 3),
+            at_line(module("a.x.nothing"), 4),
+        ],
+        Vec::new(),
+    );
+    let r = says(vec![at_line(module("zz"), 1)], Vec::new());
+    let blank = says(Vec::new(), Vec::new());
+    let written = [("a/__init__.py", &blank), ("q.py", &q), ("r.py", &r)];
+    let codebase = Codebase {
+        files: written
+            .iter()
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .collect(),
+        roots: vec![TOP],
+        lazy: LazyMode::Normal,
+    };
+
+    let counted = link(&codebase).unwrap().statements();
+
+    assert_eq!(counted.external, 3);
+    assert_eq!(
+        counted.packages.into_iter().collect::<Vec<_>>(),
+        [("yy".to_owned(), 1), ("zz".to_owned(), 3)]
+    );
+    assert_eq!(counted.missing, 2);
 }

@@ -361,3 +361,30 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     );
     assert_eq!(cycles(&second, &[]), Ok(Vec::new()));
 }
+
+/// The paths beside a project's file are the tree's files whose path is text, and no other entry: a link is no file, though it be named `setup.py` or `setup.cfg`, so that it never makes a project of setuptools one that is not read (`docs/spec/graph.md`, 1.12 and 1.31).
+///
+/// Scenario: a tree holds `pyproject.toml` and `app.py`; the links `setup.py` and `setup.cfg`; the nested tree `vendor`; and `odd\xff.py`, named by a byte that is no UTF-8. It is read with a reader that keeps what it is asked.
+///
+/// Expected behavior:
+/// - the reader is asked once, of `.`, with the paths `app.py` and `pyproject.toml` alone.
+#[test]
+fn the_paths_beside_a_project_s_file_are_the_tree_s_files_and_never_a_link() {
+    let tree = MemoryTree::new(Revision::Working)
+        .with_file(at(b"pyproject.toml"), "[top]\n")
+        .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
+        .and_then(|tree| tree.with_link(at(b"setup.py"), "elsewhere/setup.py"))
+        .and_then(|tree| tree.with_link(at(b"setup.cfg"), "elsewhere/setup.cfg"))
+        .and_then(|tree| tree.with_nested(at(b"vendor")))
+        .and_then(|tree| tree.with_file(at(b"odd\xff.py"), "y = 2\n"))
+        .unwrap();
+    let recording = Recording {
+        answering: MemoryProjects::new(),
+        asked: RefCell::new(Vec::new()),
+    };
+
+    read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
+
+    let beside = vec!["app.py".to_owned(), "pyproject.toml".to_owned()];
+    assert_eq!(recording.asked.into_inner(), [(".".to_owned(), beside)]);
+}

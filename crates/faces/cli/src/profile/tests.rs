@@ -79,7 +79,7 @@ fn answered(words: &[&str], setting: Option<&str>) -> Answered {
 /// Expected behavior:
 /// - its path is `profile`, its template `ordy profile [<folder>]`, and its effect `read`;
 /// - its description is the order below;
-/// - its examples are `ordy profile` and `ordy profile src`;
+/// - its examples are `ordy profile` and `ordy profile .`, each run where the folder that the program runs in is a repository's top;
 /// - its one parameter is `folder`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
 /// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
@@ -96,7 +96,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
         leaf.description,
         "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."
     );
-    assert_eq!(leaf.examples, ["ordy profile", "ordy profile src"]);
+    assert_eq!(leaf.examples, ["ordy profile", "ordy profile ."]);
     assert_eq!(
         Value::Object(leaf.parameters.clone()),
         json!({
@@ -371,5 +371,91 @@ fn after_a_folder_inside_a_repository_the_next_actions_ask_the_profile_of_its_to
             commands(refused),
             ["ordy describe profile", "ordy describe"]
         );
+    }
+}
+
+/// After `inside_repository`, the profile of the top is offered exactly where the top is written whole, of letters and digits of ASCII, `/`, `.`, `_` and `-` alone, with no part that opens with `-`: each clause of the statement, member by member.
+///
+/// Scenario: a stand-in says, of one folder for each top, that it lies inside the repository whose top that is, each top resolved. The tops that a command line can carry as written: `/work/Shop09`, of ASCII letters and digits; `/work/a.b`, `/work/a_b` and `/work/a-b`, each with one of the three marks; and `/work/a-`, whose part holds `-` past its start. The others: the empty text; `/work/é` and `/work/٣`, a letter and a digit that are not ASCII; `/work/a b`, a space; a shell's marks, `/work/a;b`, `/work/$(b)`, `/work/a|b`, `/work/a&b`, `/work/a'b`, `/work/a"b`, `/work/a` and a backtick, `/work/a*b`, `/work/~b`, `/work/a\b`, `/work/a>b` and `/work/a` with a line feed; `/work/-b`, `-b`, `/work/--b` and `/work/-`, each with a part that opens with `-`; and a top longer than a line carries whole, cut with `…`. `profile` is answered for each folder.
+///
+/// Expected behavior:
+/// - each is refused `inside_repository`;
+/// - the next actions of each top that a command line can carry are `ordy profile` and the top, then the description of `profile` and the list of every leaf;
+/// - the next actions of each other top are the description of `profile` and the list of every leaf alone.
+#[test]
+fn the_profile_of_the_top_is_offered_exactly_where_a_command_line_carries_the_top_as_written() {
+    let carried = [
+        "/work/Shop09",
+        "/work/a.b",
+        "/work/a_b",
+        "/work/a-b",
+        "/work/a-",
+    ];
+    let long = format!("/{}", "a".repeat(200));
+    let others = [
+        "",
+        "/work/é",
+        "/work/٣",
+        "/work/a b",
+        "/work/a;b",
+        "/work/$(b)",
+        "/work/a|b",
+        "/work/a&b",
+        "/work/a'b",
+        "/work/a\"b",
+        "/work/a`b",
+        "/work/a*b",
+        "/work/~b",
+        "/work/a\\b",
+        "/work/a>b",
+        "/work/a\nb",
+        "/work/-b",
+        "-b",
+        "/work/--b",
+        "/work/-",
+        long.as_str(),
+    ];
+    let engine = carried.iter().chain(others.iter()).enumerate().fold(
+        InMemory::new(),
+        |engine, (at, top)| {
+            let inside = Unanswered::InsideRepository {
+                folder: "/work".to_owned(),
+                top: (*top).to_owned(),
+                resolved: true,
+            };
+            engine.with_unanswered(format!("f{at}"), inside)
+        },
+    );
+    let program = tree(Arc::new(engine));
+    let next = |at: usize| -> (bool, Vec<String>) {
+        let words = vec!["profile".to_owned(), format!("f{at}")];
+        let answered = answer(&program, &words, None, AT);
+        let refused = answered.text().contains(r#""reason":"inside_repository""#);
+        let commands = answered
+            .output()
+            .next_actions()
+            .iter()
+            .map(|next| next.command.clone())
+            .collect();
+        (refused, commands)
+    };
+
+    let answers: Vec<(bool, Vec<String>)> = (0..carried.len() + others.len()).map(next).collect();
+
+    assert!(answers.iter().all(|(refused, _)| *refused));
+    let alone = [
+        "ordy describe profile".to_owned(),
+        "ordy describe".to_owned(),
+    ];
+    for (top, (_, commands)) in carried.iter().zip(&answers) {
+        let first = format!("ordy profile {top}");
+        assert_eq!(
+            commands[..],
+            [first, alone[0].clone(), alone[1].clone()],
+            "{top}"
+        );
+    }
+    for (top, (_, commands)) in others.iter().zip(&answers[carried.len()..]) {
+        assert_eq!(commands[..], alone, "{top:?}");
     }
 }

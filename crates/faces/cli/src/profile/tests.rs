@@ -374,9 +374,50 @@ fn after_a_folder_inside_a_repository_the_next_actions_ask_the_profile_of_its_to
     }
 }
 
+/// Returns the tops that a command line can carry as written: of ASCII letters and digits; with each of `.`, `_` and `-`; with `-` past the start of a part; and `/` and 127 letters, 128 characters, which a line carries whole.
+fn carried_tops() -> Vec<String> {
+    let mut tops: Vec<String> = [
+        "/work/Shop09",
+        "/work/a.b",
+        "/work/a_b",
+        "/work/a-b",
+        "/work/a-",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    tops.push(format!("/{}", "a".repeat(127)));
+    tops
+}
+
+/// Returns the tops that a command line cannot carry as written: the empty text; a letter and a digit that are not ASCII; `$(b)` and `~b`; each with a part that opens with `-`, the last before its last part; a space and each mark of a shell or of a path, each between `a` and `b`; and `/` and 128 letters, and `/` and 200, which a line carries cut.
+fn other_tops() -> Vec<String> {
+    let mut tops: Vec<String> = [
+        "",
+        "/work/é",
+        "/work/٣",
+        "/work/$(b)",
+        "/work/~b",
+        "/work/-b",
+        "-b",
+        "/work/--b",
+        "/work/-",
+        "/work/-x/shop",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let marks = [
+        " ", ";", "|", "&", "'", "\"", "`", "*", "\\", ">", "\n", "\t", "\r", "\0", "<", "#", "!",
+        "?", "[", "{", "=", ":", "+", "@", "%", "^", ",",
+    ];
+    tops.extend(marks.iter().map(|mark| format!("/work/a{mark}b")));
+    tops.push(format!("/{}", "a".repeat(128)));
+    tops.push(format!("/{}", "a".repeat(200)));
+    tops
+}
+
 /// After `inside_repository`, the profile of the top is offered exactly where the top is written whole, of letters and digits of ASCII, `/`, `.`, `_` and `-` alone, with no part that opens with `-`: each clause of the statement, member by member.
 ///
-/// Scenario: a stand-in says, of one folder for each top, that it lies inside the repository whose top that is, each top resolved. The tops that a command line can carry as written: `/work/Shop09`, of ASCII letters and digits; `/work/a.b`, `/work/a_b` and `/work/a-b`, each with one of the three marks; and `/work/a-`, whose part holds `-` past its start. The others: the empty text; `/work/é` and `/work/٣`, a letter and a digit that are not ASCII; `/work/a b`, a space; a shell's marks, `/work/a;b`, `/work/$(b)`, `/work/a|b`, `/work/a&b`, `/work/a'b`, `/work/a"b`, `/work/a` and a backtick, `/work/a*b`, `/work/~b`, `/work/a\b`, `/work/a>b` and `/work/a` with a line feed; `/work/-b`, `-b`, `/work/--b` and `/work/-`, each with a part that opens with `-`; and a top longer than a line carries whole, cut with `…`. `profile` is answered for each folder.
+/// Scenario: a stand-in says, of one folder for each top, that it lies inside the repository whose top that is, each top resolved. The tops that a command line can carry as written: `/work/Shop09`, of ASCII letters and digits; `/work/a.b`, `/work/a_b` and `/work/a-b`, each with one of the three marks; `/work/a-`, whose part holds `-` past its start; and `/` and 127 letters, 128 characters, which a line carries whole. The others: the empty text; `/work/é` and `/work/٣`, a letter and a digit that are not ASCII; `/work/a b`, a space; marks of a shell or of a path, each between `a` and `b`: `;`, `|`, `&`, `'`, `"`, a backtick, `*`, `\`, `>`, a line feed, a tab, a carriage return, a NUL, `<`, `#`, `!`, `?`, `[`, `{`, `=`, `:`, `+`, `@`, `%`, `^` and a comma, with `/work/$(b)` and `/work/~b`; `/work/-b`, `-b`, `/work/--b`, `/work/-` and `/work/-x/shop`, each with a part that opens with `-`, the last before its last part; and `/` and 128 letters, and `/` and 200, which a line carries cut, with `…`. `profile` is answered for each folder.
 ///
 /// Expected behavior:
 /// - each is refused `inside_repository`;
@@ -384,43 +425,13 @@ fn after_a_folder_inside_a_repository_the_next_actions_ask_the_profile_of_its_to
 /// - the next actions of each other top are the description of `profile` and the list of every leaf alone.
 #[test]
 fn the_profile_of_the_top_is_offered_exactly_where_a_command_line_carries_the_top_as_written() {
-    let carried = [
-        "/work/Shop09",
-        "/work/a.b",
-        "/work/a_b",
-        "/work/a-b",
-        "/work/a-",
-    ];
-    let long = format!("/{}", "a".repeat(200));
-    let others = [
-        "",
-        "/work/é",
-        "/work/٣",
-        "/work/a b",
-        "/work/a;b",
-        "/work/$(b)",
-        "/work/a|b",
-        "/work/a&b",
-        "/work/a'b",
-        "/work/a\"b",
-        "/work/a`b",
-        "/work/a*b",
-        "/work/~b",
-        "/work/a\\b",
-        "/work/a>b",
-        "/work/a\nb",
-        "/work/-b",
-        "-b",
-        "/work/--b",
-        "/work/-",
-        long.as_str(),
-    ];
+    let (carried, others) = (carried_tops(), other_tops());
     let engine = carried.iter().chain(others.iter()).enumerate().fold(
         InMemory::new(),
         |engine, (at, top)| {
             let inside = Unanswered::InsideRepository {
                 folder: "/work".to_owned(),
-                top: (*top).to_owned(),
+                top: top.clone(),
                 resolved: true,
             };
             engine.with_unanswered(format!("f{at}"), inside)

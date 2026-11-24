@@ -115,4 +115,58 @@ impl Refusal {
     pub fn invalid_setting(setting: &str, value: &str, expected: &str) -> Self {
         Self::of(Reason::InvalidSetting, &[setting, value, expected])
     }
+
+    /// Returns the refusal of a command line whose word at `place`, counted from 1 after the program's name, is not text.
+    #[must_use]
+    pub fn invalid_word(place: &str) -> Self {
+        Self::of(Reason::InvalidWord, &[place])
+    }
+
+    /// Returns the refusal of a command that is asked about a path that names no folder.
+    #[must_use]
+    pub fn unknown_folder(folder: &str) -> Self {
+        Self::of(Reason::UnknownFolder, &[folder])
+    }
+
+    /// Returns the refusal of a command that is asked about a folder in no repository.
+    #[must_use]
+    pub fn no_repository(folder: &str) -> Self {
+        Self::of(Reason::NoRepository, &[folder])
+    }
+
+    /// Returns the refusal of a command that is asked about a folder inside the repository whose top is `top`, and not that top.
+    #[must_use]
+    pub fn inside_repository(folder: &str, top: &str) -> Self {
+        Self::of(Reason::InsideRepository, &[folder, top])
+    }
+
+    /// Returns the refusal of a command that is asked about a repository with no working tree, or a folder inside one.
+    #[must_use]
+    pub fn bare_repository(folder: &str) -> Self {
+        Self::of(Reason::BareRepository, &[folder])
+    }
+
+    /// Returns the refusal of a command that is asked about a folder that could not be read, for the reason `why`.
+    #[must_use]
+    pub fn unreadable_folder(folder: &str, why: &str) -> Self {
+        Self::of(Reason::UnreadableFolder, &[folder, why])
+    }
+
+    /// Returns the refusal of a command that is asked about `folder`, where a root, `root`, that a project's file, at `source`, states holds no file of the codebase.
+    #[must_use]
+    pub fn unknown_root(folder: &str, root: &str, source: &str) -> Self {
+        Self::of(Reason::UnknownRoot, &[folder, root, source])
+    }
+
+    /// Returns the refusal of a command that is asked about `folder`, where the project's file at `project` cannot be read, for the reason `why`.
+    #[must_use]
+    pub fn unreadable_project(folder: &str, project: &str, why: &str) -> Self {
+        Self::of(Reason::UnreadableProject, &[folder, project, why])
+    }
+
+    /// Returns the refusal of a graph that could not be built from the files of `folder`, for the reason `why`.
+    #[must_use]
+    pub fn unbuilt_graph(folder: &str, why: &str) -> Self {
+        Self::of(Reason::UnbuiltGraph, &[folder, why])
+    }
 }

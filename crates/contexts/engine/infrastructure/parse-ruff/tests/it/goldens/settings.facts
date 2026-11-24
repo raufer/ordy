@@ -1,0 +1,449 @@
+Facts {
+    header: Header {
+        extractor: Extractor(
+            3,
+        ),
+        content: ContentId(9ec68aa4c5b209c1164625a17461f6132caa8946610fba519aed30b013392be2),
+        parse: Valid,
+        caps: [],
+    },
+    enclosures: [
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Class {
+                    name: "Level",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Function {
+                    name: "read",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                Match,
+            ),
+            inside: Some(
+                5,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                While,
+            ),
+            inside: None,
+        },
+    ],
+    definitions: [
+        Definition {
+            defined: Assignment,
+            name: "__lazy_modules__",
+            place: Place {
+                line: 8,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "StrEnum",
+            place: Place {
+                line: 19,
+                column: 5,
+            },
+            within: Some(
+                2,
+            ),
+        },
+        Definition {
+            defined: Assignment,
+            name: "ROOT",
+            place: Place {
+                line: 24,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "FILES",
+            place: Place {
+                line: 25,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Class,
+            name: "Level",
+            place: Place {
+                line: 29,
+                column: 7,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "LOW",
+            place: Place {
+                line: 30,
+                column: 5,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Definition {
+            defined: Assignment,
+            name: "HIGH",
+            place: Place {
+                line: 31,
+                column: 5,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Definition {
+            defined: Assignment,
+            name: "log",
+            place: Place {
+                line: 35,
+                column: 5,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Definition {
+            defined: Function,
+            name: "read",
+            place: Place {
+                line: 38,
+                column: 5,
+            },
+            within: None,
+        },
+    ],
+    imports: [
+        Import {
+            imported: Module {
+                module: "sys",
+                alias: None,
+            },
+            place: Place {
+                line: 4,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 14,
+                    column: 4,
+                },
+            ),
+        },
+        Import {
+            imported: Module {
+                module: "typing",
+                alias: Some(
+                    "t",
+                ),
+            },
+            place: Place {
+                line: 5,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 21,
+                    column: 4,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "pathlib",
+                },
+                name: "Path",
+                alias: None,
+            },
+            place: Place {
+                line: 6,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 24,
+                    column: 8,
+                },
+            ),
+        },
+        Import {
+            imported: Module {
+                module: "yaml",
+                alias: None,
+            },
+            place: Place {
+                line: 10,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 38,
+                    column: 39,
+                },
+            ),
+        },
+        Import {
+            imported: Module {
+                module: "app.heavy",
+                alias: None,
+            },
+            place: Place {
+                line: 11,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "app.heavy",
+                },
+                name: "Model",
+                alias: Some(
+                    "Heavy",
+                ),
+            },
+            place: Place {
+                line: 12,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "enum",
+                },
+                name: "StrEnum",
+                alias: None,
+            },
+            place: Place {
+                line: 15,
+                column: 5,
+            },
+            within: Some(
+                0,
+            ),
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 29,
+                    column: 13,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "compat",
+                    ),
+                },
+                name: "StrEnum",
+                alias: None,
+            },
+            place: Place {
+                line: 17,
+                column: 5,
+            },
+            within: Some(
+                1,
+            ),
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 29,
+                    column: 13,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "models",
+                    ),
+                },
+                name: "User",
+                alias: None,
+            },
+            place: Place {
+                line: 22,
+                column: 5,
+            },
+            within: Some(
+                3,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "models",
+                    ),
+                },
+                name: "Group",
+                alias: Some(
+                    "Team",
+                ),
+            },
+            place: Place {
+                line: 22,
+                column: 5,
+            },
+            within: Some(
+                3,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "logging",
+                alias: None,
+            },
+            place: Place {
+                line: 33,
+                column: 5,
+            },
+            within: Some(
+                4,
+            ),
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 35,
+                    column: 11,
+                },
+            ),
+        },
+        Import {
+            imported: Module {
+                module: "configparser",
+                alias: None,
+            },
+            place: Place {
+                line: 43,
+                column: 13,
+            },
+            within: Some(
+                6,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "defaults",
+                    ),
+                },
+                name: "FILES",
+                alias: None,
+            },
+            place: Place {
+                line: 50,
+                column: 5,
+            },
+            within: Some(
+                7,
+            ),
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 49,
+                    column: 11,
+                },
+            ),
+        },
+    ],
+    lazy_modules: [
+        Names {
+            place: Place {
+                line: 8,
+                column: 1,
+            },
+            guards: [],
+            change: Sets,
+            names: [
+                "yaml",
+                "app.heavy",
+            ],
+            extent: Whole,
+        },
+        Names {
+            place: Place {
+                line: 48,
+                column: 1,
+            },
+            guards: [],
+            change: Removes,
+            names: [
+                "app.heavy",
+            ],
+            extent: Whole,
+        },
+    ],
+    all: [],
+}

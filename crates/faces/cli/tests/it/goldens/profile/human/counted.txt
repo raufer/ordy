@@ -1,0 +1,15 @@
+7 files, 2 cycles at import, the largest of 3 files
+  6 source files, 1 test file
+  the largest cycle:
+    billing/invoice.py
+    billing/ledger.py
+    billing/totals.py
+  not read: 1 file that the grammar does not admit, 0 files with a statement left out at a cap, 2 missing imports
+  not admitted:
+    legacy/old.py
+  left out: 1 link, 0 nested trees, 0 files whose path is no text
+  stated roots not read, in 1 file:
+    pyproject.toml
+  read from the files as they stand, by ordy 1.2.3
+try   ordy describe profile
+      ordy describe

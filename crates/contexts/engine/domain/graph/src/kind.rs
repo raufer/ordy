@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The kind of a file, and the byte that a snapshot keeps it in.
+//! The kind of a file, the byte that a snapshot keeps it in, and the kind read from a path (1.21 and 1.22 of `docs/spec/graph.md`).
 
 /// The kind of a file: a source file, or a test file.
 ///
-/// The kind is given with the file: this crate reads no kind from a path.
+/// A builder takes the kind that it is given with the file; [`kind`]
+/// reads one from a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
     /// A source file: every file that is no test file.
@@ -31,3 +32,43 @@ impl Kind {
         }
     }
 }
+
+/// The name of the file that pytest reads for the tests of its folder.
+const CONFTEST: &str = "conftest.py";
+
+/// The name of a folder whose files are kept with the tests.
+const TESTS: &str = "tests";
+
+/// Returns the kind of the file at `path`, a path from the codebase's
+/// top: a test file where its name is `conftest.py`, where its name
+/// begins with `test_` or ends with `_test.py`, or where a folder on its
+/// path is named `tests`; and a source file otherwise.
+///
+/// The path is read as it is written, each name whole and character by
+/// character, and nothing else is read: so a folder named `test`, a file
+/// named `tests.py`, and a name that differs from these by its case, make
+/// no file a test file.
+///
+/// # Examples
+///
+/// ```
+/// use ordy_graph::{Kind, kind};
+///
+/// assert_eq!(kind("billing/tests/helpers.py"), Kind::Test);
+/// assert_eq!(kind("billing/test_ledger.py"), Kind::Test);
+/// assert_eq!(kind("billing/ledger.py"), Kind::Source);
+/// assert_eq!(kind("billing/testing/tests.py"), Kind::Source);
+/// ```
+#[must_use]
+pub fn kind(path: &str) -> Kind {
+    let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
+    let named = name == CONFTEST || name.starts_with("test_") || name.ends_with("_test.py");
+    if named || folders.split('/').any(|folder| folder == TESTS) {
+        Kind::Test
+    } else {
+        Kind::Source
+    }
+}
+
+#[cfg(test)]
+mod tests;

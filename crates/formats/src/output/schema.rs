@@ -11,7 +11,8 @@
 use serde_json::{Value, json};
 
 use crate::{
-    Code, Effect, ExitClass, FORMAT_VERSION, PROGRAM, RECORD_VERSION, Reason, record_schema,
+    Code, Effect, ExitClass, FORMAT_VERSION, PROFILE_VERSION, PROGRAM, RECORD_VERSION, Reason,
+    profile_schema, record_schema,
 };
 
 /// The committed JSON Schema of an output, version 1, as its file holds it.
@@ -56,6 +57,7 @@ pub fn generated() -> Vec<Generated> {
         ("schemas/registry", FORMAT_VERSION, registry_schema(), true),
         ("registry", FORMAT_VERSION, registry(), false),
         ("schemas/record", RECORD_VERSION, record_schema(), true),
+        ("schemas/profile", PROFILE_VERSION, profile_schema(), true),
     ]
     .into_iter()
     .map(|(stem, version, value, judged)| Generated {

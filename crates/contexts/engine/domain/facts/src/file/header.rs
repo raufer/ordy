@@ -47,12 +47,15 @@ impl Extractor {
 /// Names what reading a file's syntax found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ParseStatus {
-    /// The grammar admits every statement of the file: the facts are the
-    /// whole file's.
+    /// The grammar admits every statement of the text that was read: the
+    /// whole file's where the header holds no cap, and the text outside the
+    /// statement of each cap where it holds some. `Facts::whole` answers
+    /// both at once.
     Valid,
     /// The bytes are UTF-8 up to the byte at `offset` and not from there,
-    /// so no statement was read: the facts hold no definition, import,
-    /// name list or cap, and the writer and the reader refuse facts that do.
+    /// so no statement was read: the facts hold no enclosure, definition,
+    /// import, name list or cap, and the writer and the reader refuse facts
+    /// that do.
     NotUtf8 {
         /// The offset of the first byte that is not UTF-8, counted from 0.
         offset: u64,
@@ -61,6 +64,13 @@ pub enum ParseStatus {
     /// of their lines: the facts hold what the parser read around them, and
     /// may miss what stands near each.
     Invalid(Vec<Unparsed>),
+    /// The file declares, in a comment on its first or its second line, an
+    /// encoding other than UTF-8, so its text was not read: the facts hold
+    /// nothing else, as those of a file that is not UTF-8.
+    Encoded {
+        /// The encoding that the file declares, as written.
+        encoding: String,
+    },
 }
 
 /// Holds one place where the grammar refuses a file.
@@ -74,18 +84,28 @@ pub struct Unparsed {
     pub message: String,
 }
 
-/// Names a bound that the extractor stopped at: what stands past it is not
-/// in the facts.
+/// Names a bound that a statement of the file passed: that statement is not
+/// in the facts, and what stands around it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cap {
-    /// The extractor read no statement that stands in more than `bound`
-    /// bodies and guards, so that no nesting outruns its stack; Python
-    /// itself refuses far less nesting than any bound an extractor sets.
+    /// The extractor read no statement that nests deeper than `bound`, so
+    /// that no nesting outruns its stack, and left out the one that starts
+    /// at `line`, reading what follows as after a statement that may bind
+    /// any name: no spelling of `TYPE_CHECKING` holds past it, and each of
+    /// the two lists of names is set there to names that the text does not
+    /// give, [`Extent::Partial`](crate::Extent::Partial). How depth is
+    /// counted, and how much text a statement past
+    /// the bound takes out of the facts with it, are the extractor's own,
+    /// which its version names: a file that Python runs may hit the bound,
+    /// a chain of more operators than it among them, and so may a file
+    /// whose brackets or strings are not well formed, whose nesting no
+    /// count can bound.
     Depth {
-        /// The most bodies and guards that a statement read stands in.
+        /// The deepest that a statement read nests, as the extractor counts
+        /// depth.
         bound: u32,
-        /// The line of the first statement that the bound left out,
-        /// counted from 1.
+        /// The line of the statement that the bound left out, counted
+        /// from 1.
         line: NonZeroU32,
     },
 }

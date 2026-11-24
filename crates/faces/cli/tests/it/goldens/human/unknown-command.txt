@@ -10,6 +10,9 @@ error:
 fix: Call a command of the tree: the next actions describe the nearest leaf and list every leaf.
 next_actions:
   -
+    command: ordy describe profile
+    description: Describe `profile`, the leaf nearest to what was asked.
+  -
     command: ordy describe describe
     description: Describe `describe`, the leaf nearest to what was asked.
   -

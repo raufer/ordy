@@ -13,6 +13,12 @@ publish = false
 [lints]
 workspace = true
 
+# What a parser gives: the facts of one file, which the domain states; and
+# the one way in which bytes are written as text, a path's among them.
+[dependencies]
+facts.workspace = true
+written.workspace = true
+
 # The in-memory form of each trait passes that trait's suite, in the crate's
 # integration binary: a suite is a test's dependency alone (MAP-012).
 [dev-dependencies]

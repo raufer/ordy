@@ -2,7 +2,7 @@
 //! The program's version through the public surface: its line against the committed schema, and its next action.
 
 use formats::{OUTPUT_SCHEMA, Outcome};
-use ordy_cli::{answer, tree};
+use ordy_cli::answer;
 use serde_json::Value;
 
 /// The line of the program's version meets the committed schema of an output, and its next action runs as it is written.
@@ -15,7 +15,7 @@ use serde_json::Value;
 /// - the line nests 3 levels.
 #[test]
 fn the_line_of_the_version_meets_the_schema_and_its_next_action_runs() {
-    let tree = tree();
+    let tree = crate::profile::program();
     let answered = answer(&tree, &["--version".to_owned()], None, "1.2.3");
 
     let schema: Value = serde_json::from_str(OUTPUT_SCHEMA).unwrap();

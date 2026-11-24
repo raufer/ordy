@@ -114,16 +114,16 @@ fn the_six_codes_are_spelt_as_the_page_spells_them_and_each_sets_its_own_exit_cl
     assert_eq!(Code::named("unauthenticated"), None);
 }
 
-/// The four reasons have the page's codes and declared keys.
+/// Every reason has the page's code and declared keys.
 ///
 /// Scenario: every reason of the registry is asked for its name, its code and the keys of its details.
 ///
 /// Expected behavior:
-/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name` and `invalid_setting`, in that order;
-/// - `unknown_name` has the code `not_found`, and the three others `usage`;
+/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project` and `unbuilt_graph`, in that order;
+/// - `unknown_command`, `unknown_option`, `invalid_setting` and `invalid_word` have the code `usage`; `unknown_name`, `unknown_folder`, `no_repository` and `unknown_root` the code `not_found`; `inside_repository`, `bare_repository` and `unreadable_project` the code `invalid_input`; and `unreadable_folder` and `unbuilt_graph` the code `generic`;
 /// - each declares the keys that the page's table gives it.
 #[test]
-fn the_four_reasons_have_the_page_s_codes_and_declared_keys() {
+fn every_reason_has_the_page_s_code_and_declared_keys() {
     let table: Vec<(&str, Code, Vec<&str>)> = Reason::ALL
         .iter()
         .map(|reason| {
@@ -143,6 +143,27 @@ fn the_four_reasons_have_the_page_s_codes_and_declared_keys() {
                 Code::Usage,
                 vec!["setting", "value", "expected"]
             ),
+            ("invalid_word", Code::Usage, vec!["place"]),
+            ("unknown_folder", Code::NotFound, vec!["folder"]),
+            ("no_repository", Code::NotFound, vec!["folder"]),
+            (
+                "inside_repository",
+                Code::InvalidInput,
+                vec!["folder", "top"]
+            ),
+            ("bare_repository", Code::InvalidInput, vec!["folder"]),
+            ("unreadable_folder", Code::Generic, vec!["folder", "why"]),
+            (
+                "unknown_root",
+                Code::NotFound,
+                vec!["folder", "root", "source"]
+            ),
+            (
+                "unreadable_project",
+                Code::InvalidInput,
+                vec!["folder", "project", "why"]
+            ),
+            ("unbuilt_graph", Code::Generic, vec!["folder", "why"]),
         ]
     );
     for reason in Reason::ALL {
@@ -166,6 +187,15 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::UnknownOption => Refusal::unknown_option("a"),
             Reason::UnknownName => Refusal::unknown_name("a"),
             Reason::InvalidSetting => Refusal::invalid_setting("a", "b", "c"),
+            Reason::InvalidWord => Refusal::invalid_word("a"),
+            Reason::UnknownFolder => Refusal::unknown_folder("a"),
+            Reason::NoRepository => Refusal::no_repository("a"),
+            Reason::InsideRepository => Refusal::inside_repository("a", "b"),
+            Reason::BareRepository => Refusal::bare_repository("a"),
+            Reason::UnreadableFolder => Refusal::unreadable_folder("a", "b"),
+            Reason::UnknownRoot => Refusal::unknown_root("a", "b", "c"),
+            Reason::UnreadableProject => Refusal::unreadable_project("a", "b", "c"),
+            Reason::UnbuiltGraph => Refusal::unbuilt_graph("a", "b"),
         };
 
         let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();

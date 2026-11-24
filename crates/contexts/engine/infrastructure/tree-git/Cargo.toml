@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "ordy-tree-git"
+description = "A repository's trees: the tree of files at a revision, read from git's objects with no checkout, the working tree, and what changed between two of them."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The git library, gitoxide, in pure Rust: no C library and no C compiler.
+# It enters here and nowhere else (MAP-006, `deny.toml`), with its defaults
+# off and three features: `sha1`, the one hash of the repositories that
+# are read; and `index` and `excludes`, which read a working tree's index
+# and match its exclude rules. The folders are this crate's own to walk,
+# and each folder's rules its own to read.
+[dependencies]
+gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes"] }
+ports.workspace = true
+written.workspace = true
+
+# The suite of the tree, which every adapter passes. The tests make each
+# repository with the `git` program and ask it, the oracle, what it lists;
+# the adapter starts no program.
+[dev-dependencies]
+ports-suite.workspace = true

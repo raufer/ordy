@@ -64,6 +64,8 @@ A stable surface is promised from the first release on, and a pre-release is a r
 | `registry.v1` | the registry as data: the exit classes, the codes with the exit class that each sets, and the reasons | `crates/formats/registry.v1.json`, `crates/formats/schemas/registry.v1.json` | stable |
 | `record.v0` | the record that a run leaves for a program to read: its rules, each with its verdict, and its findings | `crates/formats/schemas/record.v0.json` | preview |
 | `import ordy` | the names that the Python package gives a caller | `python/src/ordy/__init__.py` | preview |
+| `profile.v0` | what `ordy profile` returns: how many files of each kind a codebase's graph holds, its cycles at import, and what was not read | `crates/formats/schemas/profile.v0.json` | preview |
+| `ordy profile` | the command that profiles the graph of a folder's files: how many files of each kind it holds, its cycles at import, and what was not read | `crates/faces/cli/tests/it/goldens/profile/json/*.json` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `ordy` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `ordy describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
 
@@ -213,7 +215,7 @@ Parts of this page describe what the tools do not do yet:
 - ordy holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
 - no committed file states the class that a command exits with: the registry's data states the seven classes, and the tests and review hold which one a command gives;
 - the Python package states its version and nothing else, and has no plugin: what this page says of its hooks binds from the release that brings them;
-- the program takes no `--preview`: no behaviour is in preview, and the one surface that is, `import ordy`, is so as a whole;
+- the program takes no `--preview`: no behaviour is in preview, and each of the four surfaces that are, `import ordy`, `record.v0`, `profile.v0` and `ordy profile`, is so as a whole;
 - nothing is deprecated, and no command writes a warning of removal;
 - ordy reads no configuration, and so no `required-version`;
 - each format has one version, and no option offers another;

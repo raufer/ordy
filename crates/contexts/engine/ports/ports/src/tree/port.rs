@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The two traits of a tree: [`Tree`], a tree of files at a revision, and
-//! [`Revisions`], which gives the tree at a revision that a caller names.
+//! The traits of a tree: [`Tree`], a tree of files at a revision;
+//! [`WorkingTrees`], which gives the working tree that stands at a folder;
+//! and [`Revisions`], which gives the tree at a revision that a caller
+//! names.
+
+use std::path::Path;
 
 use super::changes::Changes;
 use super::entry::{Entry, Token};
@@ -26,13 +30,19 @@ use super::revision::Revision;
 pub trait Tree {
     /// Returns which revision the tree is.
     ///
-    /// A tree that [`Revisions`] gave is a fixed revision, under the id
-    /// that the history gives it, which is never the name that was asked:
-    /// two names of one revision give one id.
+    /// A tree that [`Revisions`] gave is a fixed revision, under the
+    /// history's own id for it, whichever name was asked: two names of one
+    /// revision give one id.
     fn revision(&self) -> Revision;
 
     /// Returns every entry of the tree, in the order of their paths, byte
     /// by byte, each path once.
+    ///
+    /// A tree read from a disk lists what its place's own ignore rules
+    /// leave, and its adapter says which rules those are: what they name,
+    /// a virtual environment or a build's output beneath the folder, is no
+    /// entry. Which of the entries are the codebase's files is no
+    /// adapter's to say: an adapter only lists.
     ///
     /// # Errors
     ///
@@ -80,6 +90,12 @@ pub trait Tree {
     /// compared with each other, which the tokens of two adapters, or of
     /// two places, never are.
     ///
+    /// A working tree reads the disk when it is asked, so two working
+    /// trees of one place give the same bytes for a path whenever they
+    /// were made, and an edit between the two is told by neither: what
+    /// changed in a folder since an earlier run is told by the tokens that
+    /// the run recorded, and not by this comparison.
+    ///
     /// A move is the adapter's best knowledge, and each says how it is
     /// known ([`Carried`](super::changes::Carried)): the same bytes at
     /// another path, or other bytes that the adapter takes for the same
@@ -98,6 +114,30 @@ pub trait Tree {
     {
         Changes::between(base, self)
     }
+}
+
+/// Gives the working tree that stands at a folder.
+pub trait WorkingTrees {
+    /// The tree that a working tree is given as.
+    type Tree: Tree;
+
+    /// Returns the working tree that stands at `folder`: the files as they
+    /// stand there, with work that no history holds. The tree says that it
+    /// is the working tree, and its paths are from the folder down.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::NoSuchFolder`], when nothing stands at `folder`;
+    /// [`TreeError::NotAFolder`], when what stands there is no folder;
+    /// [`TreeError::Unreadable`], when the folder is there and cannot be
+    /// read. An adapter that reads a repository's working tree also
+    /// refuses a folder that it can read and that is no repository's top,
+    /// each in the way that says what to give:
+    /// [`TreeError::InsideRepository`], with the top, for a folder inside
+    /// a repository; [`TreeError::NoWorkingTree`], for a repository that
+    /// has none; and [`TreeError::NoRepository`], where no repository is
+    /// there or above.
+    fn working_tree(&self, folder: &Path) -> Result<Self::Tree, TreeError>;
 }
 
 /// Gives the tree at a revision that a caller names.

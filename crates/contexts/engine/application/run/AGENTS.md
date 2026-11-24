@@ -1,0 +1,52 @@
+A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
+A crate of the engine's `application`. It depends on `facts`, `formats`, `graph` and `ports` alone of the workspace, and in its tests on `parse-ruff` and `ports-suite`, and holds one question, `profile`, with the engine that builds the graph asked from the outside and the engine in memory that answers it in tests.
+
+## Rules
+
+- **A face asks through one function for each question, `profile`, and is handed the published value or the refusal,** so that no face spells a word of the engine's own. Held by `src/spell/tests.rs`, for what is handed; by MAP-003, for what a face may depend on.
+- **The engine's own words meet the published language in `src/spell/` alone,** so that one place changes when either does: an `Engine` answers a `Profile` or says why it is `Unanswered`, and the spelling makes the `formats` value or the refusal by its reason's constructor. Held by nothing yet.
+- **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
+- **A refusal names the folder as it was asked, cut by `echo` of `formats`, and never a path that an engine answers with; what the engine says beside it, a repository's top, why a folder could not be read, a root, stands under a key of its own, cut the same way,** so that the line of a refusal stays bounded whichever face asked, and `folder` holds no path that the caller did not give. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters` and `the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s`, in `src/spell/tests.rs`.
+- **A face meets `run`'s own types alone, and never one of `ports` or of the domain:** a profile holds the context's `Revision`, and is made by `Profile::working` or `Profile::fixed`, which name it not. Held by MAP-003, for what a face may depend on; nothing yet for a signature.
+- **`Building` reads the outside through `Outside` alone, the working trees, the parser and the reader of projects' files that its host gives, and links the codebase under the roots asked, or under those that its projects' files state or that the graph infers from its projects where none is given; a root that a project's file states and that holds no file is `UnknownRoot`, and a project's file that cannot be read `UnreadableProject`, each the input's; a codebase with no roots for another reason, or one that links into no graph, is `Unbuilt`, a fault of its own,** so that the engine's tests run it over the in-memory forms of `ports`, the host chooses the adapters, and no input of this version is refused for what only the engine can get wrong. Held by `src/engine/tests.rs` and `src/engine/tests/refused.rs`.
+- **The build reads of a tree the files whose name ends in `.py` and whose path is text, each with its facts, and leaves out each link, each nested tree and each such file whose path is no text, by the path as the tree writes it,** so that what was not read is named in an answer and never counted as nothing. Held by `src/build/tests.rs`.
+- **The parser that the host composes, `parse_ruff::Ruff`, is held to the suite of a parser from these tests,** since `parse-ruff`'s own tests may not take `ports-suite` while it holds a bench (MAP-012). Held by `tests/it/parser.rs`.
+- **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
+- **The folders depend in one direction: `profile`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
+
+## Language
+
+Owns:
+
+- **run**: one question answered: the graph asked, what an engine answers of it, and its spelling.
+- **asked**: the graph that a question is asked of, `Asked`: the one of the files under a folder, the current folder where none is named.
+- **engine**: what answers a question in the engine's own words, `Engine`.
+- **unanswered**: why a question has no answer, `Unanswered`.
+- **refused**: a question that is not answered, as a face is handed it, `Refused`: the refusal, and the folder that a next action may name.
+- **found**: the folder that a next action may name, `found` of `Refused`: a repository's top that the engine gave as the system gives it, every link resolved, and so no word of the caller's.
+- **building**: the engine that builds the graph asked from the outside, `Building`.
+- **outside**: what the engine reads through, the working trees, the parser and the reader of projects' files, `Outside`.
+- **engine in memory**: the engine that answers what a test gave it, `InMemory`: a second implementation of `Engine`, and no in-memory form, which is a trait of `ports` held in memory.
+- **spelling**: an answer in the engine's own words written in the published language.
+- **build**: the reading of a tree of files into what its codebase says, `read`, the codebase as read, `AsRead`.
+
+Reads from below: refusal, reason and the published profile, from `formats`; tree, working tree, entry, parser, reader of projects' files and reading, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, view and component, from `graph`.
+
+Reads from the specification: profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree and left out, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+
+Reads from the context: revision and working tree, from [`../../AGENTS.md`](../../AGENTS.md).
+
+Never says: a supplier's name; a word of a face, such as command line, option or rendering.
+
+## Commands
+
+```sh
+cargo nextest run -p ordy-run  # the profile's order, the build, the engines, the spelling, and the parser held to its suite
+cargo test --doc -p ordy-run  # the example in the documentation
+```
+
+## Pointers
+
+- [`docs/spec/profile.md`](../../../../../docs/spec/profile.md), what `profile` answers
+- [`../../../../formats/AGENTS.md`](../../../../formats/AGENTS.md), the published language
+- [`../../../../faces/cli/AGENTS.md`](../../../../faces/cli/AGENTS.md), the face that asks

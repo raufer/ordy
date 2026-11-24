@@ -8,11 +8,12 @@ use crate::describe::{args, run};
 use crate::line::ECHO;
 use crate::{Command, DESCRIBE};
 
-/// The command lines that the leaf states will be refused, each with its reason.
-const REFUSING: [(Reason, &str); 3] = [
+/// The command lines that the leaf states will be refused, each with its reason; the last holds the word `$'a\\xff'`, as a shell spells the bytes `a` and `0xff`, which are no text.
+const REFUSING: [(Reason, &str); 4] = [
     (Reason::UnknownName, "ordy describe nope"),
     (Reason::UnknownOption, "ordy describe --nope"),
     (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy describe"),
+    (Reason::InvalidWord, "ordy describe $'a\\xff'"),
 ];
 
 /// Returns `schema` as the object it is, and an empty object for any other value.

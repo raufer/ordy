@@ -28,13 +28,29 @@ allow = [
     # And the crates of Ruff's parser, which `parse-ruff` wraps, with what
     # they bring, each as one of the two or as both but those named below:
     # is-macro as `Apache-2.0` alone, and ryu as `Apache-2.0 OR BSL-1.0`.
+    # And the git library, which `tree-git` wraps: gix and the forty-seven crates
+    # of its own that the lock file holds, each as `MIT OR Apache-2.0`, and
+    # what they bring, each as one of the two or as both but those named
+    # below: arc-swap, bitflags, crc32fast, crossbeam-channel,
+    # crossbeam-utils, defmt, defmt-macros, defmt-parser, errno, filetime,
+    # fnv, getrandom, hashbrown, lock_api, log, memmap2, parking_lot,
+    # parking_lot_core, portable-atomic-util, sha1dc, tempfile and
+    # windows-sys; unicode-bom as `Apache-2.0` alone; dunce as `CC0-1.0 OR
+    # MIT-0 OR Apache-2.0`; linux-raw-sys and rustix as `Apache-2.0 WITH
+    # LLVM-exception OR Apache-2.0 OR MIT`; and r-efi as `MIT OR Apache-2.0
+    # OR LGPL-2.1-or-later`.
     "Apache-2.0",
-    # Those, and memchr, pulldown-cmark, quick-xml, winnow and zmij.
+    # Those, and memchr, pulldown-cmark, quick-xml, winnow and zmij. And
+    # bytes, clru, faster-hex, nonempty, prodash, redox_syscall and winreg,
+    # which the git library brings.
     "MIT",
-    # memchr and aho-corasick, as `Unlicense OR MIT`.
+    # memchr and aho-corasick, as `Unlicense OR MIT`. And jiff with its four
+    # crates, same-file, walkdir and winapi-util, which the git library
+    # brings, under the same choice.
     "Unlicense",
     # foldhash, which serde_json brings where `preserve_order` is on, as it is
-    # for `formats`.
+    # for `formats`. And zlib-rs, which the git library inflates a
+    # repository's objects with.
     "Zlib",
     # encoding_rs, as `(Apache-2.0 OR MIT) AND BSD-3-Clause`: serde-saphyr
     # decodes its input with it, and serde-saphyr is a crate of the tool,
@@ -76,11 +92,61 @@ deny = [
     # of its own, which the parser itself depends on.
     { crate = "ruff_python_parser", wrappers = ["ordy-parse-ruff"], reason = "MAP-006: the Python parser" },
     { crate = "ruff_python_ast", wrappers = ["ordy-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
-    # The git library, which `tree-git` wraps: whichever of the two it is.
+    # The git library, which `tree-git` wraps. Each other crate of the
+    # library that the lock file holds enters through the crates of the
+    # library that bring it, so that none is named by a crate of ours.
     { crate = "gix", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
-    { crate = "git2", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
-    # The memory-mapping crate, which `cache-disk` wraps.
-    { crate = "memmap2", wrappers = ["ordy-cache-disk"], reason = "MAP-006: a file mapped into memory" },
+    { crate = "gix-actor", wrappers = ["gix", "gix-object", "gix-ref"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-attributes", wrappers = ["gix-filter", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-bitmap", wrappers = ["gix-index"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-chunk", wrappers = ["gix-commitgraph", "gix-pack"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-command", wrappers = ["gix-filter", "gix-transport"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-commitgraph", wrappers = ["gix", "gix-revision", "gix-revwalk", "gix-traverse"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-config", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-config-value", wrappers = ["gix-config"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-date", wrappers = ["gix", "gix-actor", "gix-object", "gix-protocol", "gix-revision", "gix-revwalk", "gix-traverse"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-diff", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-discover", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-encoding", wrappers = ["gix-filter"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-error", wrappers = ["gix", "gix-actor", "gix-attributes", "gix-bitmap", "gix-chunk", "gix-command", "gix-commitgraph", "gix-config", "gix-config-value", "gix-date", "gix-diff", "gix-discover", "gix-encoding", "gix-filter", "gix-fs", "gix-hash", "gix-index", "gix-lock", "gix-note", "gix-object", "gix-odb", "gix-pack", "gix-packetline", "gix-path", "gix-protocol", "gix-quote", "gix-ref", "gix-refspec", "gix-revision", "gix-revwalk", "gix-shallow", "gix-transport", "gix-traverse", "gix-url", "gix-utils", "gix-validate", "gix-worktree", "gix-worktree-stream", "gix-zlib"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-filter", wrappers = ["gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-fs", wrappers = ["gix", "gix-discover", "gix-glob", "gix-index", "gix-lock", "gix-odb", "gix-protocol", "gix-ref", "gix-tempfile", "gix-worktree", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-glob", wrappers = ["gix", "gix-attributes", "gix-config", "gix-ignore", "gix-worktree"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-hash", wrappers = ["gix", "gix-commitgraph", "gix-diff", "gix-filter", "gix-hashtable", "gix-index", "gix-note", "gix-object", "gix-odb", "gix-pack", "gix-protocol", "gix-ref", "gix-refspec", "gix-revision", "gix-revwalk", "gix-shallow", "gix-traverse", "gix-worktree", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-hashtable", wrappers = ["gix", "gix-object", "gix-odb", "gix-pack", "gix-revwalk", "gix-traverse"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-ignore", wrappers = ["gix", "gix-worktree"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-index", wrappers = ["gix", "gix-worktree"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-lock", wrappers = ["gix", "gix-index", "gix-ref", "gix-shallow"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-macros", wrappers = ["gix", "gix-actor", "gix-date", "gix-fs", "gix-hash", "gix-lock", "gix-protocol"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-note", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-object", wrappers = ["gix", "gix-diff", "gix-filter", "gix-index", "gix-note", "gix-odb", "gix-pack", "gix-ref", "gix-revision", "gix-revwalk", "gix-traverse", "gix-worktree", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-odb", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-pack", wrappers = ["gix", "gix-odb"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-packetline", wrappers = ["gix-filter", "gix-transport"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-parallel", wrappers = ["gix", "gix-attributes", "gix-config", "gix-fs", "gix-index", "gix-odb", "gix-pack", "gix-ref", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-path", wrappers = ["gix", "gix-attributes", "gix-command", "gix-config", "gix-config-value", "gix-discover", "gix-filter", "gix-fs", "gix-glob", "gix-ignore", "gix-odb", "gix-pack", "gix-ref", "gix-sec", "gix-transport", "gix-url", "gix-worktree", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-protocol", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-quote", wrappers = ["gix", "gix-attributes", "gix-command", "gix-filter", "gix-odb", "gix-transport"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-ref", wrappers = ["gix", "gix-config", "gix-discover", "gix-protocol"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-refspec", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-revision", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-revwalk", wrappers = ["gix", "gix-revision", "gix-traverse"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-sec", wrappers = ["gix", "gix-config", "gix-discover", "gix-transport"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-shallow", wrappers = ["gix", "gix-protocol"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-tempfile", wrappers = ["gix", "gix-lock"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-trace", wrappers = ["gix", "gix-attributes", "gix-command", "gix-config", "gix-filter", "gix-glob", "gix-ignore", "gix-index", "gix-odb", "gix-pack", "gix-packetline", "gix-parallel", "gix-path", "gix-transport", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-transport", wrappers = ["gix-protocol"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-traverse", wrappers = ["gix", "gix-index", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-url", wrappers = ["gix", "gix-transport"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-utils", wrappers = ["gix", "gix-config", "gix-config-value", "gix-filter", "gix-fs", "gix-glob", "gix-hash", "gix-index", "gix-lock", "gix-object", "gix-odb", "gix-pack", "gix-protocol", "gix-quote", "gix-ref", "gix-transport", "gix-url", "gix-worktree-stream"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-validate", wrappers = ["gix", "gix-index", "gix-object", "gix-path", "gix-ref", "gix-refspec"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-worktree", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-worktree-stream", wrappers = ["gix"], reason = "MAP-006: a part of the git library" },
+    { crate = "gix-zlib", wrappers = ["gix", "gix-encoding", "gix-odb", "gix-pack"], reason = "MAP-006: a part of the git library" },
+    # The memory-mapping crate, which `cache-disk` wraps. The git library
+    # maps a repository's own files itself, its packs and its index among
+    # them, through five of its crates.
+    { crate = "memmap2", wrappers = ["ordy-cache-disk", "gix-commitgraph", "gix-index", "gix-odb", "gix-pack", "gix-ref"], reason = "MAP-006: a file mapped into memory" },
     # PyO3 enters through two: the face that wraps handles, and the host that
     # is the extension. Each other crate of PyO3 that the lock file holds
     # enters through the same two, and through the crates of PyO3 that bring

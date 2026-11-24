@@ -4,8 +4,8 @@
 use super::sample::{Parts, parts};
 use crate::Section::{
     FileModules, FileUnits, InManners, InOffsets, InSources, Kinds, LabelOffsets, LabelText,
-    ModuleFiles, ModuleNameOffsets, ModuleNameText, OutManners, OutOffsets, OutTargets,
-    PathOffsets, PathText, UnitFileOffsets, UnitFiles, UnitNameOffsets, UnitNameText,
+    ModuleNameOffsets, ModuleNameText, OutManners, OutOffsets, OutTargets, PathOffsets, PathText,
+    UnitFileOffsets, UnitFiles, UnitNameOffsets, UnitNameText,
 };
 use crate::{Fault, Graph, Head, OpenError, Section};
 use Change::{Byte, Clear, Cut, Pop, Set};
@@ -27,7 +27,7 @@ pub(super) enum Change {
 
 /// A planted fault: what it is, the changes that plant it in the small
 /// graph's sections, and the section that the reader names.
-type Planted = (&'static str, &'static [Change], Section);
+pub(super) type Planted = (&'static str, &'static [Change], Section);
 
 /// Returns what opening the small graph's sections says after `changes`
 /// were made to them and they were put together and sealed.
@@ -47,7 +47,7 @@ pub(super) fn opened(changes: &[Change]) -> Result<(), OpenError> {
 
 /// Asserts that the small graph opens as it is, and that each planted
 /// fault is refused as `fault`, at its section.
-fn assert_each_is_refused(fault: Fault, planted: &[Planted]) {
+pub(super) fn assert_each_is_refused(fault: Fault, planted: &[Planted]) {
     assert_eq!(opened(&[]), Ok(()));
     for (what, changes, section) in planted {
         let section = *section;
@@ -58,14 +58,14 @@ fn assert_each_is_refused(fault: Fault, planted: &[Planted]) {
 
 /// A section that holds another count than those beside it is refused as miscounted.
 ///
-/// Scenario: the members are 15 changes of the small graph's sections, each one number or one byte removed, or a section of offsets left empty, each sealed again: one for each section whose count is held to the files', the edges', the units' or the module names'.
+/// Scenario: the members are 12 changes of the small graph's sections, each one number or one byte removed, or a section of offsets left empty, each sealed again: one for each section of the files, the edges and the units whose count is held to the files', the edges' or the units'.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
 /// - each change is refused as `Miscounted`, at the section that it shortened, or, for a kind or a target removed, at the first section that is held to that count.
 #[test]
 fn a_section_that_holds_another_count_than_those_beside_it_is_refused_as_miscounted() {
-    let planted: [Planted; 15] = [
+    let planted: [Planted; 12] = [
         ("one path's offset fewer", &[Pop(PathOffsets)], PathOffsets),
         ("one file's edges fewer", &[Pop(OutOffsets)], OutOffsets),
         ("one edge's manner fewer", &[Pop(OutManners)], OutManners),
@@ -78,26 +78,11 @@ fn a_section_that_holds_another_count_than_those_beside_it_is_refused_as_miscoun
             UnitFileOffsets,
         ),
         ("one file's unit fewer", &[Pop(FileUnits)], FileUnits),
-        (
-            "one module name's file fewer",
-            &[Pop(ModuleFiles)],
-            ModuleFiles,
-        ),
-        (
-            "one file's module name fewer",
-            &[Pop(FileModules)],
-            FileModules,
-        ),
         ("no label's offset", &[Clear(LabelOffsets)], LabelOffsets),
         (
             "no unit name's offset",
             &[Clear(UnitNameOffsets)],
             UnitNameOffsets,
-        ),
-        (
-            "no module name's offset",
-            &[Clear(ModuleNameOffsets)],
-            ModuleNameOffsets,
         ),
         ("one kind fewer", &[Cut(Kinds, 2)], PathOffsets),
         ("one target fewer", &[Pop(OutTargets)], OutManners),
@@ -108,14 +93,14 @@ fn a_section_that_holds_another_count_than_those_beside_it_is_refused_as_miscoun
 
 /// Offsets that do not start at 0, that fall, or that end elsewhere than their items are refused.
 ///
-/// Scenario: the members are 9 changes of one number of a section of offsets of the small graph, each sealed again: the paths' offsets made to start at 1, to fall, and to end one byte early; and the last number of each of the other six sections of offsets made one less than where its items end.
+/// Scenario: the members are 8 changes of one number of a section of offsets of the small graph, each sealed again: the paths' offsets made to start at 1, to fall, and to end one byte early; and the last number of each of five other sections of offsets made one less than where its items end.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
 /// - each change is refused as `Offsets`, at the section that it changed.
 #[test]
 fn offsets_that_do_not_start_at_0_that_fall_or_that_end_elsewhere_are_refused() {
-    let planted: [Planted; 9] = [
+    let planted: [Planted; 8] = [
         (
             "the paths' start at 1",
             &[Set(PathOffsets, 0, 1)],
@@ -148,11 +133,6 @@ fn offsets_that_do_not_start_at_0_that_fall_or_that_end_elsewhere_are_refused() 
             &[Set(UnitFileOffsets, 2, 1)],
             UnitFileOffsets,
         ),
-        (
-            "the module names' end early",
-            &[Set(ModuleNameOffsets, 2, 5)],
-            ModuleNameOffsets,
-        ),
     ];
 
     assert_each_is_refused(Fault::Offsets, &planted);
@@ -160,7 +140,7 @@ fn offsets_that_do_not_start_at_0_that_fall_or_that_end_elsewhere_are_refused() 
 
 /// A text that is not UTF-8 is refused.
 ///
-/// Scenario: the members are 4 changes of the small graph, each sealed again: the first byte of the paths, of the labels, of the units' names and of the module names made `ff`, a byte that no UTF-8 text holds.
+/// Scenario: the members are 4 changes of the small graph, each sealed again: the first byte of the paths, of the labels, of the units' names and of the dotted names made `ff`, a byte that no UTF-8 text holds.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
@@ -176,7 +156,7 @@ fn a_text_that_is_not_utf_8_is_refused() {
             UnitNameText,
         ),
         (
-            "a module name",
+            "a dotted name",
             &[Byte(ModuleNameText, 0, 0xFF)],
             ModuleNameText,
         ),
@@ -187,14 +167,14 @@ fn a_text_that_is_not_utf_8_is_refused() {
 
 /// A text out of its order, or there twice, is refused.
 ///
-/// Scenario: the members are 5 changes of one letter of the small graph, each sealed again: the first letter of the first path, label, unit's name and module name made one that puts it after the second; and the second path, `b.py`, made `a.py`, the first one again.
+/// Scenario: the members are 4 changes of one letter of the small graph, each sealed again: the first letter of the first path, label and unit's name made one that puts it after the second; and the second path, `b.py`, made `a.py`, the first one again.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
 /// - each change is refused as `Unsorted`, at the section of the texts that it changed.
 #[test]
 fn a_text_out_of_its_order_or_there_twice_is_refused() {
-    let planted: [Planted; 5] = [
+    let planted: [Planted; 4] = [
         (
             "the paths `c.py`, `b.py`",
             &[Byte(PathText, 0, b'c')],
@@ -214,11 +194,6 @@ fn a_text_out_of_its_order_or_there_twice_is_refused() {
             "the units `pib`, `old`",
             &[Byte(UnitNameText, 0, b'p')],
             UnitNameText,
-        ),
-        (
-            "the names `q`, `pkg.b`",
-            &[Byte(ModuleNameText, 0, b'q')],
-            ModuleNameText,
         ),
     ];
 
@@ -263,14 +238,14 @@ fn a_byte_that_stands_for_no_kind_no_certainty_or_no_hop_word_is_refused() {
 
 /// A number that names no file or no label is refused as out of range.
 ///
-/// Scenario: the members are 6 changes of one number of the small graph, of 3 files and 2 labels, each sealed again: a target, a source, a unit's file and a module name's file made 3, the first number past the files; and the manner of the first edge, in each direction, given the mechanism 2, the first past the labels.
+/// Scenario: the members are 5 changes of one number of the small graph, of 3 files and 2 labels, each sealed again: a target, a source and a unit's file made 3, the first number past the files; and the manner of the first edge, in each direction, given the mechanism 2, the first past the labels.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
 /// - each change is refused as `OutOfRange`, at the section that it changed.
 #[test]
 fn a_number_that_names_no_file_or_no_label_is_refused_as_out_of_range() {
-    let planted: [Planted; 6] = [
+    let planted: [Planted; 5] = [
         ("a target of 3", &[Set(OutTargets, 0, 3)], OutTargets),
         (
             "a mechanism of 2",
@@ -284,11 +259,6 @@ fn a_number_that_names_no_file_or_no_label_is_refused_as_out_of_range() {
             InManners,
         ),
         ("a unit's file of 3", &[Set(UnitFiles, 0, 3)], UnitFiles),
-        (
-            "a module name's file of 3",
-            &[Set(ModuleFiles, 0, 3)],
-            ModuleFiles,
-        ),
     ];
 
     assert_each_is_refused(Fault::OutOfRange, &planted);
@@ -395,7 +365,7 @@ fn a_label_that_is_the_mechanism_of_no_edge_is_refused_as_unused() {
 
 /// A file and its unit, or a file and its module name, that do not agree are refused as unpaired.
 ///
-/// Scenario: the members are 4 changes of one number of the small graph, each sealed again: `a.py`, which the unit `lib` lists, made to name the unit `old`; `t.py`, which no unit lists, made to name `old`; `a.py`, which the module name `a` names, made to name `pkg.b`; and `t.py`, which no module name names, made to name `a`.
+/// Scenario: the members are 4 changes of one number of the small graph, each sealed again: `a.py`, which the unit `lib` lists, made to name the unit `old`; `t.py`, which no unit lists, made to name `old`; `a.py`, which the module name `a` gives, made to name `pkg`, which gives a package with no file; and `t.py`, which has no module name, made to name `a`, which gives another file.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
@@ -414,7 +384,7 @@ fn a_file_and_its_unit_or_its_module_name_that_do_not_agree_are_refused_as_unpai
             FileUnits,
         ),
         (
-            "a file named `a` that names `pkg.b`",
+            "a file given by `a` that names `pkg`",
             &[Set(FileModules, 0, 1)],
             FileModules,
         ),
@@ -430,17 +400,17 @@ fn a_file_and_its_unit_or_its_module_name_that_do_not_agree_are_refused_as_unpai
 
 /// A module name that is empty or has an empty part is refused.
 ///
-/// Scenario: the members are 2 changes of the small graph's module names, `a` and `pkg.b`, each sealed again: the last letter of `pkg.b` made a dot, so that the name is `pkg..`; and the first name's end set to where it starts, so that the names are the empty name and `apkg.b`.
+/// Scenario: the members are 2 changes of the small graph's dotted names, `a`, `pkg` and `pkg.b`, each sealed again: the last letter of `pkg.b` made a dot, so that the name is `pkg..`; and the first name's end set to where it starts, so that the names are the empty name, `apkg` and `pkg.b`.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `EmptyPart`, at the module names.
+/// - each change is refused as `EmptyPart`, at the dotted names.
 #[test]
 fn a_module_name_that_is_empty_or_has_an_empty_part_is_refused() {
     let planted: [Planted; 2] = [
         (
             "the name `pkg..`",
-            &[Byte(ModuleNameText, 5, b'.')],
+            &[Byte(ModuleNameText, 8, b'.')],
             ModuleNameText,
         ),
         (

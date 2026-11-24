@@ -1,5 +1,5 @@
 The reference model: the plainest reading of the specification, which every fast path is tested against.
-A tool, outside the rows: it depends on nothing, and a crate or a tool depends on it in its tests alone.
+A tool, outside the rows: it depends on nothing of the workspace, and a crate or a tool depends on it in its tests alone.
 
 ## Rules
 

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "changed"
+breaks = false
+surfaces = ["registry.v1"]
+text = "The `top` of `inside_repository` is written as the tree writes a path: each byte that is no UTF-8 as `\\x` and its two hexadecimal digits, and each backslash as two."

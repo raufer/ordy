@@ -134,10 +134,10 @@ says = "Recordings of what tests read, read from files in their published form."
 may_also_depend_on = ["formats"]
 
 [crate."engine.infrastructure.tree-git"]
-says = "A tree of files at a revision, read from a git commit's objects with no checkout, and what changed between two revisions."
+says = "A repository's trees: the tree of files at a revision, read from git's objects with no checkout, the working tree, and what changed between two of them."
 
 [crate."engine.infrastructure.tree-worktree"]
-says = "The working tree: a tree of files read from the file system, and what changed in it."
+says = "A folder that is no repository, as a tree of files: every file under it that no ignore file names, read from the file system."
 
 [crate."engine.infrastructure.worker-process"]
 says = "The worker: a process of the configured Python interpreter, started to run the rules that an adopter wrote in Python."

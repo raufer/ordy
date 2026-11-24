@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use written::Written;
+
 use super::error::TreeError;
 
 /// Names a place inside a tree: the names of the folders from the tree's top
@@ -73,30 +75,5 @@ impl fmt::Display for TreePath {
 impl fmt::Debug for TreePath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "`{self}`")
-    }
-}
-
-/// Writes bytes that are a path, or were given as one, for a person, the
-/// one way in which every refusal writes a path: text as text; a byte that
-/// is not UTF-8 as `\x` and its two hexadecimal digits; a NUL as `\0`; and
-/// a backslash of the text as two, so that two different paths never read
-/// alike.
-pub(super) struct Written<'bytes>(pub(super) &'bytes [u8]);
-
-impl fmt::Display for Written<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for chunk in self.0.utf8_chunks() {
-            for letter in chunk.valid().chars() {
-                match letter {
-                    '\\' => formatter.write_str("\\\\")?,
-                    '\0' => formatter.write_str("\\0")?,
-                    letter => fmt::Write::write_char(formatter, letter)?,
-                }
-            }
-            for byte in chunk.invalid() {
-                write!(formatter, "\\x{byte:02x}")?;
-            }
-        }
-        Ok(())
     }
 }

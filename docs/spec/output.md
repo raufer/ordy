@@ -12,13 +12,13 @@ What every command of `ordy` prints, and what a program that reads it may rely o
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."}]}
+{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."},{"path":"profile","description":"Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."},{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."}]}
 ```
 
 A refusal:
 
 ```json
-{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe describe","description":"Describe `describe`, the leaf nearest to what was asked."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
+{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe profile","description":"Describe `profile`, the leaf nearest to what was asked."},{"command":"ordy describe describe","description":"Describe `describe`, the leaf nearest to what was asked."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
 ```
 
 ## 2. The fields
@@ -47,7 +47,7 @@ Each of `next_actions` is a **next action**, an object with two fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `command` | text | A command that runs as it is written. It begins with `ordy `, holds no placeholder, and is made from the tree, never from the caller's own words. |
+| `command` | text | A command that runs as it is written. It begins with `ordy `, holds no placeholder, and is made from the tree and from what the program found, never from the caller's own words (8.5). |
 | `description` | text | What the command does, in a sentence (6.7). |
 
 A text is never empty. A line whose `ok` is `true` carries `result` and neither `error` nor `fix`; a line whose `ok` is `false` carries `error` and `fix` and no `result`.
@@ -75,7 +75,7 @@ The exit status of the process gives the **exit class** of the outcome, so that 
 
 1. The number `5` is not used.
 2. A refusal exits with the class of its `code`. In this version's tree a result exits `0`.
-3. In this version the commands of the tree give `0`, `2` and `3`. The classes `4`, `6` and `7` are stated so that their numbers never change; no command gives them yet.
+3. In this version the commands of the tree give `0`, `1`, `2`, `3` and `6`. The classes `4` and `7` are stated so that their numbers never change; no command gives them yet.
 
 ## 5. The registry of codes and reasons
 
@@ -99,23 +99,35 @@ The reasons:
 | `unknown_command` | `usage` | the first words of the **command line**, the words after the program's name, spell no path of the tree | `command` |
 | `unknown_option` | `usage` | a word of the command line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
-| `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
+| `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human`; the value is carried with each byte that is no UTF-8 written as `\x` and its two hexadecimal digits, and each backslash as two, so that no two values read alike | `setting`, `value`, `expected` |
+| `invalid_word` | `usage` | a word of the command line is not text: its bytes are not UTF-8 (5.6) | `place` |
+| `unknown_folder` | `not_found` | `profile` is asked about a path that names no folder (1.5 of [`profile.md`](profile.md)) | `folder` |
+| `no_repository` | `not_found` | `profile` is asked about a folder that is in no repository (1.7 of [`profile.md`](profile.md)) | `folder` |
+| `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
+| `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one | `folder` |
+| `unreadable_folder` | `generic` | the folder that `profile` is asked about, or what it holds, cannot be read | `folder`, `why` |
+| `unknown_root` | `not_found` | a project's file states a root under which no file of the codebase stands (1.19 of [`graph.md`](graph.md)) | `folder`, `root`, `source` |
+| `unreadable_project` | `invalid_input` | a project's file cannot be read (1.30 of [`graph.md`](graph.md)) | `folder`, `project`, `why` |
+| `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, or their roots cannot be found for a reason that no project's file gives (1.19 of [`graph.md`](graph.md)), a fault of the program and none of the files | `folder`, `why` |
 
 How a command line's words are read, which decides the reason:
 
 1. A word that begins with `-` and is longer than that one character is an **option**. Every command takes `--human`, `--help` and `--version`, anywhere on the command line. Every other word is positional, and an empty word is ignored.
 2. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own. With no positional word the leaf is `describe`.
-3. A command line is refused for the first of these that holds: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
+3. A command line is refused for the first of these that holds: `invalid_word`, then `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
 4. `details.command` of `unknown_command` holds the first positional words, as many as the longest path of the tree has: one, in this tree.
-5. A command line that gives `--version`, and that none of the first three of 5.3 refuses, runs no leaf and returns the program's version: the line's `command` is `ordy`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
+5. A command line that gives `--version`, and that none of `invalid_word`, `unknown_command`, `unknown_option` and `invalid_setting` refuses (the first four of 5.3), runs no leaf and returns the program's version: the line's `command` is `ordy`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
+6. The words and the value of `ORDY_OUTPUT` are read as the process gives them, and no byte of them is replaced. A command line with a word that is not text, its bytes not UTF-8, is refused `invalid_word` before any leaf reads a word, so that no word names another folder or name than its bytes do: `details.place` is the first such word's place, counted from 1 after the program's name; the line's `command` is `ordy` and the path of the leaf that the words before it name, or `ordy` alone where they name none; and it carries no `args`. Every leaf lists the reason, since a command line to any leaf can meet it.
 
 The next actions of each refusal:
 
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option` | the description of the leaf that the command line named; then the list of every leaf |
+| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
+| `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the system resolved the top (8.5) and it is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
+| `invalid_word` | the list of every leaf |
 
 The nearest leaf is the one whose path is the fewest single-character insertions, removals and replacements from what was asked; leaves equally near keep the order of the tree.
 
@@ -143,7 +155,7 @@ A **leaf**, under `leaf`:
 | `effect` | text | The leaf's **effect**: what it does to what it works on, `read`, `write` or `destructive`. |
 | `errors` | list | The refusals that a command line to this leaf can meet, each with its `reason`, its `code`, its `exit_class` and its `fix`. |
 
-1. The tree of this version holds one leaf, `describe`, whose effect is `read`.
+1. The tree of this version holds two leaves, `describe` and `profile`, in that order, each of whose effect is `read`.
 2. `<path> --help` returns what `ordy describe <path>` returns, and `ordy --help` what `ordy describe` returns: the line says `"command":"ordy describe"` in each case, and the leaf that the command line named does not run.
 3. The bare program, `ordy`, returns what `ordy describe` returns.
 4. The result of `describe` is valid against `crates/formats/schemas/description.v1.json`, which is also the `result` that its own description declares. The whole line is valid against `crates/formats/schemas/output.v1.json`.
@@ -155,7 +167,7 @@ A **leaf**, under `leaf`:
 
 1. A person asks for a **rendering** in place of the line with the option `--human`, or with the variable `ORDY_OUTPUT` set to `human`. `ORDY_OUTPUT=json`, an empty value and no value all ask for the line. The option wins over the variable.
 2. Any other value of the variable is refused as `invalid_setting`, with the option or without it, so that a misspelt setting is never read as the default.
-3. The rendering is made from the output alone: it shows the same fields and no fact that the line lacks. A result is rendered on standard output, and a refusal on standard error. The exit class is the line's.
+3. The rendering is made from the output alone: it shows no fact that the line lacks. A result is rendered on standard output, and a refusal on standard error. The exit class is the line's.
 4. The rendering sends a terminal no control character: each one is written as its escape, as in the line (section 8).
 5. **The rendering is not covered.** Its layout and its wording may change in any release. A program reads the line.
 
@@ -165,7 +177,7 @@ A **leaf**, under `leaf`:
 2. Inside a string, `"`, `\` and the characters U+0000 to U+001F are escaped as JSON asks. So are the characters that could end a line for some reader or steer a terminal, each written as `\u` and four lower-case hexadecimal digits: U+007F to U+009F, U+2028, U+2029, and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069. Every other character is written as it is.
 3. A text that the caller gave is carried no longer than its first 128 characters, and a text that was cut is followed by `…`. This holds in `command`, in `args` and in `details`. A name longer than 128 characters is the path of no leaf.
 4. A refusal's line holds at most 4,096 bytes.
-5. No next action carries a word of the caller's.
+5. No next action carries a word of the caller's. A folder that a next action names is one that the program found, as the system gives it: the top of a repository is its folder with every link resolved, and never the folder as the caller spelled it. Where the system cannot resolve the top, as where its resolved path passes the system's limit, no next action names it, as none names a top with a space; `details.top` still gives it, as it was found.
 6. A line's **depth**, the levels of objects and lists that it nests with its own object counted, is 64 at most, and a reader may refuse a deeper one.
 
 ## 9. What is not promised
@@ -183,7 +195,7 @@ A **leaf**, under `leaf`:
 
 | Statement | Held by |
 |---|---|
-| 1.1, 1.4, 4.3, and that the status of the process is the line's class | `crates/hosts/ordy/tests/it/process.rs` |
+| 1.1, 1.4, 4.3, and that the status of the process is the line's class | `crates/hosts/ordy/tests/it/process.rs`; for the classes `1` and `6`, which `profile` alone gives, `crates/faces/cli/tests/it/profile.rs` |
 | that the line is the same to a terminal as to a pipe (1.1) | the code alone: no crate asks what a stream is attached to |
 | 1.2 | `crates/hosts/ordy/tests/it/process.rs`, and the goldens of the refusals under `crates/faces/cli/tests/it/goldens/` |
 | 1.3, section 2, 4.2 | `crates/formats/src/output/tests/line.rs`, which writes each kind of line and checks it against `output.v1.json`; `crates/formats/src/output/tests/read.rs`, for a field read by its name |
@@ -196,9 +208,9 @@ A **leaf**, under `leaf`:
 | the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/ordy/tests/it/process.rs` |
 | that the registry's file and its schema are what the code states, and that the registry meets its schema (section 5) | `crates/formats/src/output/tests/schema.rs` |
 | the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/ordy/tests/it/process.rs`, for the version that the program's manifest states |
-| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
+| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4, 5.6) | `crates/faces/cli/src/line/tests.rs`; for `invalid_word` and a value of `ORDY_OUTPUT` that is not text, `crates/faces/cli/src/answer/tests.rs`, and `crates/hosts/ordy/tests/it/profile.rs` for the program's own process; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs`; for `unknown_folder` and the reasons after it, `crates/faces/cli/src/profile/tests.rs` and `crates/contexts/engine/application/run/src/spell/tests.rs`; for which refusal of a tree each is, `crates/contexts/engine/application/run/src/engine/tests/refused.rs` |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the command line before the setting and the setting before the leaf |
-| the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
+| the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs`, the last for the profile of a repository's top |
 | the nearest leaf (section 5) | `crates/faces/cli/src/tree/tests.rs` |
 | section 6's tables | `crates/formats/src/output/tests/schema.rs` and `crates/faces/cli/src/describe/tests.rs` |
 | 6.1, 6.4, 6.6 | `crates/faces/cli/tests/it/census.rs`, each of whose checks finds a leaf made wrong in `crates/faces/cli/tests/it/planted.rs`; `crates/faces/cli/src/describe/tests.rs` |
@@ -206,10 +218,10 @@ A **leaf**, under `leaf`:
 | 6.3, 6.5 | `crates/faces/cli/tests/it/goldens.rs` and `crates/faces/cli/src/describe/tests.rs` |
 | 6.7 | `crates/faces/cli/src/describe/tests.rs`, which writes out the description of the leaf and of each option; `crates/faces/cli/src/tree/tests.rs`, for each next action; for a description that a later command brings, no test: it is the rule for whoever writes one |
 | 7.1, 7.2 | `crates/faces/cli/src/answer/tests.rs` |
-| 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/ordy/tests/it/process.rs`, for the stream and the exit |
+| 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields, and for a profile, whose lines are made from its result alone; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/ordy/tests/it/process.rs`, for the stream and the exit |
 | 7.4 | `crates/faces/cli/src/human/tests.rs` |
-| 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs` |
+| 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs`; for `unknown_folder`, `crates/faces/cli/tests/it/profile.rs` |
 | 8.2 | `crates/formats/src/output/tests/line.rs` |
-| 8.3 | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
-| 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs` |
+| 8.3 | `crates/formats/src/output/tests/bound.rs`, for the cut; `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs`; for a refusal that the application makes, `crates/contexts/engine/application/run/src/spell/tests.rs` |
+| 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs`; for the top of a repository reached through a link, and one whose resolved path passes the system's limit, `crates/hosts/ordy/tests/it/profile.rs`; for a top that the system could not resolve, `crates/contexts/engine/application/run/src/spell/tests.rs` and `crates/faces/cli/src/profile/tests.rs` |
 | 8.6 | `crates/formats/src/output/tests/read.rs`, for a reader; `crates/faces/cli/tests/it/census.rs`, for every line that the program prints |

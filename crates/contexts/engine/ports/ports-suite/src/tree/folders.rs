@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The checks of the working trees that stand at folders: what is given
+//! at a folder, and what is refused where no folder can be read.
+
+use std::path::Path;
+
+use ports::{Revision, Tree, TreeError, WorkingTrees};
+use written::Written;
+
+use super::listing::assert_holds;
+use super::prepared::Prepared;
+
+/// Asserts that `trees` gives, at `folder`, the working tree that
+/// `prepared` says. It checks that:
+///
+/// - the working tree at `folder` is given;
+/// - the tree says that it is the working tree;
+/// - the tree holds exactly what `prepared` says, in each thing that
+///   [`assert_holds`] checks: the order of its entries, the entries
+///   themselves, the bytes of its files, and their tokens.
+///
+/// # Panics
+///
+/// Where the folder is refused, or the tree fails one of these.
+#[expect(
+    clippy::panic,
+    reason = "a check of the suite fails as an assertion does, by a panic: only tests call it"
+)]
+pub fn assert_stands_at<W: WorkingTrees>(trees: &W, folder: &Path, prepared: &Prepared) {
+    let tree = match trees.working_tree(folder) {
+        Ok(tree) => tree,
+        Err(error) => panic!("the working tree at {} is given: {error}", folder.display()),
+    };
+    assert_eq!(
+        tree.revision(),
+        Revision::Working,
+        "the tree says that it is the working tree"
+    );
+    assert_holds(&tree, prepared);
+}
+
+/// Asserts that `trees` refuses, each in its own way, what is no folder
+/// that it can read. It checks that:
+///
+/// - the working tree at `absent`, where nothing stands, is refused as no
+///   such folder, with the folder asked;
+/// - at `file`, where a file stands, it is refused as not a folder, with
+///   the folder asked;
+/// - at the place `beneath` under `file`, where nothing can stand, it is
+///   refused as no such folder, with the folder asked;
+/// - at `unreadable`, a folder that is there and that the adapter cannot
+///   read, it is refused as unreadable, and in no other way.
+///
+/// # Panics
+///
+/// Where a tree is given, or a refusal is another.
+pub fn assert_refuses_folders<W: WorkingTrees>(
+    trees: &W,
+    absent: &Path,
+    file: &Path,
+    unreadable: &Path,
+) {
+    let refusal = |folder: &Path| trees.working_tree(folder).map(|tree| tree.revision());
+    let named = |folder: &Path| Written(folder.as_os_str().as_encoded_bytes()).to_string();
+    assert_eq!(
+        refusal(absent),
+        Err(TreeError::NoSuchFolder {
+            folder: named(absent)
+        }),
+        "where nothing stands"
+    );
+    assert_eq!(
+        refusal(file),
+        Err(TreeError::NotAFolder {
+            folder: named(file)
+        }),
+        "where a file stands"
+    );
+    let beneath = file.join("beneath");
+    assert_eq!(
+        refusal(&beneath),
+        Err(TreeError::NoSuchFolder {
+            folder: named(&beneath)
+        }),
+        "beneath a file"
+    );
+    let refused = refusal(unreadable);
+    assert!(
+        matches!(refused, Err(TreeError::Unreadable { .. })),
+        "where a folder cannot be read: {refused:?}"
+    );
+}

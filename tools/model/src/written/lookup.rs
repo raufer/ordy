@@ -3,7 +3,8 @@
 
 use crate::graph::{File, Files};
 
-use super::codebase::{Codebase, TOP};
+use super::codebase::Codebase;
+use super::roots::joined;
 
 /// What a dotted name gives (2.19, 2.20).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,15 +37,6 @@ enum Part {
     Package(Vec<String>, Option<File>),
     /// A module, which is no package.
     Module(File),
-}
-
-/// Returns the path of `part` in the folder `place`.
-fn joined(place: &str, part: &str) -> String {
-    if place == TOP {
-        part.to_owned()
-    } else {
-        format!("{place}/{part}")
-    }
 }
 
 /// Returns what `part` is in `places`, in their order (2.19, 2.20): in the

@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Goes through a module's statements, at any depth, in the order written,
+//! with the bodies and the guards that each stands in.
+
+use std::collections::BTreeMap;
+
+use facts::{Body, Clause, Defined, Definition, Enclosure, Guard, Import, Names, Place, Within};
+use ruff_python_ast::{
+    ExceptHandler, Stmt, StmtAugAssign, StmtClassDef, StmtFor, StmtFunctionDef, StmtIf, StmtMatch,
+    StmtTry, StmtWhile, StmtWith,
+};
+
+use super::own::Own;
+use super::shape::{Shape, shape};
+use super::spelled::{Scope, Spelled};
+use super::uses::Step;
+use crate::text::Lines;
+
+/// Holds what a module's statements say: what `facts::Facts` holds after
+/// its header.
+#[derive(Default)]
+pub(crate) struct Read {
+    /// Each body and guard that a definition or an import stands in, once.
+    pub(crate) enclosures: Vec<Enclosure>,
+    /// Each definition, in the order written.
+    pub(crate) definitions: Vec<Definition>,
+    /// Each import, in the order written.
+    pub(crate) imports: Vec<Import>,
+    /// Each statement that changes `__lazy_modules__`, in the order written.
+    pub(crate) lazy_modules: Vec<Names>,
+    /// Each statement that changes `__all__`, in the order written.
+    pub(crate) all: Vec<Names>,
+}
+
+/// The reading of one module: where it stands, and what it has found.
+pub(super) struct Walk<'a> {
+    /// The lines of the module's text.
+    pub(super) lines: &'a Lines<'a>,
+    /// The bodies and the guards around the statement being read, from the
+    /// outside in, each with its index among the enclosures once something
+    /// stood in it.
+    pub(super) within: Vec<(Within, Option<u32>)>,
+    /// How many of them are bodies.
+    pub(super) bodies: usize,
+    /// How many of them are bodies of functions or methods.
+    pub(super) functions: usize,
+    /// How many of them do not run while the module loads, as the text
+    /// reads: the bodies of functions and methods, and the body of an `if`
+    /// on `TYPE_CHECKING`.
+    pub(super) idle: usize,
+    /// How many `for` and `while` loops that run while the module loads
+    /// stand around the statement being read.
+    pub(super) loops: usize,
+    /// Where the statement being read starts.
+    pub(super) statement: usize,
+    /// The imports that wait for the first use of the name that they bind,
+    /// by that name: their places in the list of imports.
+    pub(super) waiting: BTreeMap<&'a str, Vec<usize>>,
+    /// The first use of each name in the outermost loop being read: a loop
+    /// runs its body again, so a use there counts for an import that the
+    /// body writes after it.
+    pub(super) early: BTreeMap<&'a str, Place>,
+    /// The names that the comprehensions being read bind for themselves.
+    pub(super) own: Own<'a>,
+    /// The spellings of `TYPE_CHECKING` that the imports read so far give,
+    /// scope by scope.
+    pub(super) spelled: Spelled,
+    /// The steps that wait, of the expression being read.
+    pub(super) steps: Vec<Step<'a>>,
+    /// What the statements read so far say.
+    pub(super) found: Read,
+}
+
+/// Returns what `statements`, a module's, say, with each place read from
+/// `lines`. A statement at the top that the reading left out stood at each
+/// of `left_out`, in the order of the text: what follows it is read as
+/// after a statement that may bind any name.
+pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &[usize]) -> Read {
+    let mut walk = Walk {
+        lines,
+        within: Vec::new(),
+        bodies: 0,
+        functions: 0,
+        idle: 0,
+        loops: 0,
+        statement: 0,
+        waiting: BTreeMap::new(),
+        early: BTreeMap::new(),
+        own: Own::default(),
+        spelled: Spelled::default(),
+        steps: Vec::new(),
+        found: Read::default(),
+    };
+    let mut pending = left_out.iter().copied().peekable();
+    for statement in statements {
+        let begins = start(statement);
+        while let Some(offset) = pending.next_if(|offset| *offset < begins) {
+            walk.left_out(offset);
+        }
+        walk.statement(statement);
+    }
+    for offset in pending {
+        walk.left_out(offset);
+    }
+    walk.found
+}
+
+/// Returns where `statement` starts. Every kind of statement is named, so
+/// that a kind that another version of the parser adds stops the build
+/// here.
+fn start(statement: &Stmt) -> usize {
+    let range = match statement {
+        Stmt::FunctionDef(statement) => statement.range,
+        Stmt::ClassDef(statement) => statement.range,
+        Stmt::Return(statement) => statement.range,
+        Stmt::Delete(statement) => statement.range,
+        Stmt::TypeAlias(statement) => statement.range,
+        Stmt::Assign(statement) => statement.range,
+        Stmt::AugAssign(statement) => statement.range,
+        Stmt::AnnAssign(statement) => statement.range,
+        Stmt::For(statement) => statement.range,
+        Stmt::While(statement) => statement.range,
+        Stmt::If(statement) => statement.range,
+        Stmt::With(statement) => statement.range,
+        Stmt::Match(statement) => statement.range,
+        Stmt::Raise(statement) => statement.range,
+        Stmt::Try(statement) => statement.range,
+        Stmt::Assert(statement) => statement.range,
+        Stmt::Import(statement) => statement.range,
+        Stmt::ImportFrom(statement) => statement.range,
+        Stmt::Global(statement) => statement.range,
+        Stmt::Nonlocal(statement) => statement.range,
+        Stmt::Expr(statement) => statement.range,
+        Stmt::Pass(statement) => statement.range,
+        Stmt::Break(statement) => statement.range,
+        Stmt::Continue(statement) => statement.range,
+        Stmt::IpyEscapeCommand(statement) => statement.range,
+    };
+    range.start().to_usize()
+}
+
+impl<'a> Walk<'a> {
+    /// Reads each of `statements`, in the order written.
+    fn body(&mut self, statements: &'a [Stmt]) {
+        for statement in statements {
+            self.statement(statement);
+        }
+    }
+
+    /// Reads `statements` as standing in `guard`. The body of an `if` on
+    /// `TYPE_CHECKING` does not run while the module loads.
+    fn guarded(&mut self, guard: Guard, statements: &'a [Stmt]) {
+        let idle = usize::from(guard == Guard::TypeChecking);
+        self.within.push((Within::Guard(guard), None));
+        self.idle += idle;
+        self.body(statements);
+        self.idle -= idle;
+        self.within.pop();
+    }
+
+    /// Reads one statement, and those that it holds.
+    fn statement(&mut self, statement: &'a Stmt) {
+        self.statement = start(statement);
+        match statement {
+            Stmt::FunctionDef(function) => self.function(function),
+            Stmt::ClassDef(class) => self.class(class),
+            Stmt::If(branches) => self.branches(branches),
+            Stmt::Try(attempt) => self.attempt(attempt),
+            Stmt::With(with) => self.with(with),
+            Stmt::For(each) => self.each_of(each),
+            Stmt::While(during) => self.during(during),
+            Stmt::Match(matched) => self.cases(matched),
+            Stmt::Import(import) => self.import(import),
+            Stmt::ImportFrom(import) => self.import_from(import),
+            Stmt::Assign(assign) => {
+                for target in &assign.targets {
+                    self.binds(target);
+                    self.loaded(target);
+                }
+                self.loaded(&assign.value);
+                self.assigned(assign);
+            }
+            Stmt::AugAssign(assign) => self.augmented(assign),
+            Stmt::AnnAssign(assign) => {
+                if assign.value.is_some() {
+                    self.binds(&assign.target);
+                }
+                self.loaded(&assign.target);
+                self.loaded_if(assign.value.as_deref());
+                self.annotated(assign);
+            }
+            Stmt::Delete(delete) => {
+                for target in &delete.targets {
+                    self.loaded(target);
+                }
+                self.deleted(delete);
+            }
+            Stmt::Expr(expression) => {
+                self.loaded(&expression.value);
+                self.called(expression);
+            }
+            Stmt::Return(returned) => self.loaded_if(returned.value.as_deref()),
+            Stmt::Raise(raised) => {
+                self.loaded_if(raised.exc.as_deref());
+                self.loaded_if(raised.cause.as_deref());
+            }
+            Stmt::Assert(asserted) => {
+                self.loaded(&asserted.test);
+                self.loaded_if(asserted.msg.as_deref());
+            }
+            // The value of a `type` alias is read when it is asked for, and
+            // not while the module loads; its name is bound where it stands.
+            Stmt::TypeAlias(alias) => self.rebound(&alias.name),
+            Stmt::Global(global) => {
+                for name in &global.names {
+                    self.spelled.global(name.id.as_str());
+                }
+            }
+            // A name declared `nonlocal` is bound in an enclosing function,
+            // which a lookup reaches from here as it is.
+            Stmt::Nonlocal(_)
+            | Stmt::Pass(_)
+            | Stmt::Break(_)
+            | Stmt::Continue(_)
+            | Stmt::IpyEscapeCommand(_) => {}
+        }
+    }
+
+    /// Reads a `def`: its name, what runs where it stands (its decorators
+    /// and its defaults, and neither its annotations nor its type
+    /// parameters), then its body, which runs when it is called.
+    fn function(&mut self, function: &'a StmtFunctionDef) {
+        self.rebinds(function.name.id.as_str());
+        self.defines(Defined::Function, &function.name);
+        for decorator in &function.decorator_list {
+            self.loaded(&decorator.expression);
+        }
+        self.defaults(&function.parameters);
+        self.within
+            .push((Within::Body(self.body_of(&function.name)), None));
+        self.spelled.enter(Scope::Function);
+        // A parameter binds its name in the function's own scope.
+        for parameter in &function.parameters {
+            self.spelled.ends(parameter.name().as_str());
+        }
+        self.bodies += 1;
+        self.functions += 1;
+        self.idle += 1;
+        self.body(&function.body);
+        self.idle -= 1;
+        self.functions -= 1;
+        self.bodies -= 1;
+        self.spelled.leave();
+        self.within.pop();
+    }
+
+    /// Reads a `class`: its name, its decorators and its bases, and then
+    /// its body, which runs where the statement stands.
+    fn class(&mut self, class: &'a StmtClassDef) {
+        self.rebinds(class.name.id.as_str());
+        self.defines(Defined::Class, &class.name);
+        for decorator in &class.decorator_list {
+            self.loaded(&decorator.expression);
+        }
+        if let Some(arguments) = &class.arguments {
+            self.arguments(arguments);
+        }
+        let name = class.name.id.to_string();
+        self.within.push((Within::Body(Body::Class { name }), None));
+        self.spelled.enter(Scope::Class);
+        self.bodies += 1;
+        self.body(&class.body);
+        self.bodies -= 1;
+        self.spelled.leave();
+        self.within.pop();
+    }
+
+    /// Reads an `if` statement: each branch in its own guard, and each
+    /// `elif` from its own start, which is the place of what its test binds.
+    fn branches(&mut self, branches: &'a StmtIf) {
+        self.loaded(&branches.test);
+        self.guarded(self.tested(&branches.test), &branches.body);
+        for clause in &branches.elif_else_clauses {
+            self.statement = clause.range.start().to_usize();
+            let guard = match &clause.test {
+                Some(test) => {
+                    self.loaded(test);
+                    self.tested(test)
+                }
+                None => Guard::If,
+            };
+            self.guarded(guard, &clause.body);
+        }
+    }
+
+    /// Reads a `try` statement: each clause in its own guard, with whether
+    /// the statement has a `finally`.
+    fn attempt(&mut self, attempt: &'a StmtTry) {
+        let finally = !attempt.finalbody.is_empty();
+        self.guarded(Guard::Try(Clause::Try { finally }), &attempt.body);
+        for handler in &attempt.handlers {
+            let ExceptHandler::ExceptHandler(handler) = handler;
+            self.statement = handler.range.start().to_usize();
+            self.loaded_if(handler.type_.as_deref());
+            if let Some(name) = &handler.name {
+                self.rebinds(name.id.as_str());
+            }
+            self.guarded(Guard::Try(Clause::Except { finally }), &handler.body);
+        }
+        self.guarded(Guard::Try(Clause::Else { finally }), &attempt.orelse);
+        self.guarded(Guard::Try(Clause::Finally), &attempt.finalbody);
+    }
+
+    /// Reads a `with` statement.
+    fn with(&mut self, with: &'a StmtWith) {
+        for item in &with.items {
+            self.loaded(&item.context_expr);
+            if let Some(target) = &item.optional_vars {
+                self.rebound(target);
+                self.loaded(target);
+            }
+        }
+        self.guarded(Guard::With, &with.body);
+    }
+
+    /// Opens a loop that runs while the module loads: a use in it counts
+    /// for an import that its body writes later.
+    fn open_loop(&mut self) -> bool {
+        let runs = self.idle == 0;
+        if runs {
+            if self.loops == 0 {
+                self.early.clear();
+            }
+            self.loops += 1;
+        }
+        runs
+    }
+
+    /// Reads a `for` statement: its body and its `else` in one guard. Its
+    /// iterable runs once, before the loop; its body runs again.
+    fn each_of(&mut self, each: &'a StmtFor) {
+        self.rebound(&each.target);
+        self.loaded(&each.target);
+        self.loaded(&each.iter);
+        let runs = self.open_loop();
+        self.guarded(Guard::For, &each.body);
+        self.loops -= usize::from(runs);
+        self.guarded(Guard::For, &each.orelse);
+    }
+
+    /// Reads a `while` statement: its body and its `else` in one guard. Its
+    /// test runs again with its body.
+    fn during(&mut self, during: &'a StmtWhile) {
+        let runs = self.open_loop();
+        self.loaded(&during.test);
+        self.guarded(Guard::While, &during.body);
+        self.loops -= usize::from(runs);
+        self.guarded(Guard::While, &during.orelse);
+    }
+
+    /// Reads a `match` statement: each `case` block in its own guard, and
+    /// from its own start, which is the place of what its pattern binds.
+    fn cases(&mut self, matched: &'a StmtMatch) {
+        self.loaded(&matched.subject);
+        for case in &matched.cases {
+            self.statement = case.range.start().to_usize();
+            self.patterned(&case.pattern);
+            self.loaded_if(case.guard.as_deref());
+            self.guarded(Guard::Match, &case.body);
+        }
+    }
+
+    /// Reads an augmented assignment, which reads its target before it
+    /// binds it: a name that it augments is used there.
+    fn augmented(&mut self, assign: &'a StmtAugAssign) {
+        self.binds(&assign.target);
+        if self.idle == 0 {
+            if let Shape::Name(name) = shape(&assign.target) {
+                self.used(name.id.as_str(), name.range.start().to_usize());
+            } else {
+                self.loaded(&assign.target);
+            }
+            self.loaded(&assign.value);
+        }
+        self.augments(assign);
+    }
+}

@@ -1,15 +1,15 @@
 The program `ordy`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic.
-A crate of the row `hosts`. It depends on `cli` alone of the workspace, and in its tests on `formats`.
+A crate of the row `hosts`. It depends on `cli`, `run`, `parse-ruff`, `project-files` and `tree-git` of the workspace, and in its tests on `formats`.
 
 ## Rules
 
-- **`src/main.rs` calls `cli::answer` with the tree of `cli::tree`, the words after the program's name, the value of `ORDY_OUTPUT` and its own version, and nothing else,** so that the program is the command tree and holds no rule of its own: it writes the text that comes back to the stream that the answer names, and exits with the answer's status.
-- **Its tests hold the process, which the census of `cli` does not:** the one line with its exit status, the rendering on each stream, the variable, the version that its manifest states, a write that the system refuses, and a stream that was closed when the program started. Held by `tests/it/process.rs`.
+- **`src/main.rs` composes the engine, `run::Building` over the working trees of `tree-git`, as the user whom the process's variables name, the parser of `parse-ruff` and the reader of projects' files of `project-files`, and calls `cli::answer` with the tree of `cli::tree` over that engine, the words after the program's name and the value of `ORDY_OUTPUT`, each as the process gives it, and its own version, and nothing else,** so that the program is the command tree and holds no rule of its own: it writes the text that comes back to the stream that the answer names, and exits with the answer's status.
+- **Its tests hold the process, which the census of `cli` does not:** the one line with its exit status, the rendering on each stream, the variable, the version that its manifest states, a write that the system refuses, a stream that was closed when the program started, the profile of a repository's working tree that `git` made, read by the engine that it composes as the user whom its variables name, a word that is not text, refused, and each project's file read for its roots. Held by `tests/it/process.rs`, `tests/it/profile.rs` and `tests/it/projects.rs`.
 
 ## Commands
 
 ```sh
-cargo nextest run -p ordy  # the process: its streams and its exit status
+cargo nextest run -p ordy  # the process: its streams, its exit status, and a profile of a working tree
 ```
 
 ## Pointers

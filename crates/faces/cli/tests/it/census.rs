@@ -8,18 +8,22 @@
 //! `ordy_cli::tree()`, the one list, so a leaf that is added is held from
 //! the change that adds it.
 
+use std::ffi::{OsStr, OsString};
+
 use formats::{DEPTH, OUTPUT_SCHEMA, Outcome, Reason};
-use ordy_cli::{Answered, OUTPUT, Tree, answer, tree};
+use ordy_cli::{Answered, OUTPUT, Tree, answer};
 use serde_json::{Map, Value};
 
-/// Returns the words and the setting of `line`, a command as a leaf writes one: variables first, each `NAME=value`, then the program's name, then the words, one space apart. `None` when the line is not of that form or sets a variable that the program does not read.
-fn stated(line: &str) -> Option<(Vec<String>, Option<String>)> {
+use crate::spelt::word;
+
+/// Returns the words and the setting of `line`, a command as a leaf writes one: variables first, each `NAME=value`, then the program's name, then the words, one space apart, each as [`word`] reads it. `None` when the line is not of that form or sets a variable that the program does not read.
+fn stated(line: &str) -> Option<(Vec<OsString>, Option<String>)> {
     let mut setting = None;
     let mut tokens = line.split(' ');
     loop {
         let token = tokens.next()?;
         if token == "ordy" {
-            return Some((tokens.map(str::to_owned).collect(), setting));
+            return Some((tokens.map(word).collect::<Option<_>>()?, setting));
         }
         let (name, value) = token.split_once('=')?;
         if name != OUTPUT {
@@ -35,7 +39,7 @@ const AT: &str = "1.2.3";
 /// Returns the answer of `tree` to `line`, for a program at [`AT`], or `None` when the line is not one that [`stated`] reads.
 fn run(tree: &Tree, line: &str) -> Option<Answered> {
     let (words, setting) = stated(line)?;
-    Some(answer(tree, &words, setting.as_deref(), AT))
+    Some(answer(tree, &words, setting.as_deref().map(OsStr::new), AT))
 }
 
 /// Returns whether `instance` meets `schema`, a JSON Schema.
@@ -250,6 +254,7 @@ pub(crate) fn met(tree: &Tree) -> Vec<String> {
         let lines = [
             format!("ordy {path} --nope"),
             format!("{OUTPUT}=loud ordy {path}"),
+            format!("ordy {path} $'a\\xff'"),
         ];
         for line in lines {
             let met = run(tree, &line).and_then(|answered| match answered.output().outcome() {
@@ -290,10 +295,10 @@ pub(crate) fn depths(tree: &Tree) -> Vec<String> {
 ///
 /// Expected behavior:
 /// - nothing is found: each path is lower-case words one space apart, each description a sentence, each template and example begins with the program's name and the path, each leaf has an example and two JSON Schemas, and no two leaves share a path;
-/// - the tree's paths are `describe` alone.
+/// - the tree's paths are `describe` and then `profile`.
 #[test]
 fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
-    let tree = tree();
+    let tree = crate::profile::program();
 
     assert_eq!(declarations(&tree), Vec::<String>::new());
     let paths: Vec<&str> = tree
@@ -301,7 +306,7 @@ fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
         .iter()
         .map(|command| command.leaf().path.as_str())
         .collect();
-    assert_eq!(paths, ["describe"]);
+    assert_eq!(paths, ["describe", "profile"]);
 }
 
 /// Every leaf's real result meets the schema that its description gives, and its real arguments the schema of its parameters.
@@ -313,7 +318,7 @@ fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
 /// - the result is valid against the leaf's `result`, the arguments against its `parameters`, and the whole line against the committed schema of an output.
 #[test]
 fn every_leaf_s_real_result_meets_the_schema_that_its_description_gives() {
-    assert_eq!(results(&tree()), Vec::<String>::new());
+    assert_eq!(results(&crate::profile::program()), Vec::<String>::new());
 }
 
 /// Every reason that a leaf lists is provoked by a line that the leaf states, and a leaf lists every reason that it states.
@@ -326,7 +331,7 @@ fn every_leaf_s_real_result_meets_the_schema_that_its_description_gives() {
 /// - the arguments, when the refusal has some, meet the leaf's `parameters`, and the line the committed schema of an output.
 #[test]
 fn every_reason_that_a_leaf_lists_is_provoked_by_a_line_that_the_leaf_states() {
-    assert_eq!(refusals(&tree()), Vec::<String>::new());
+    assert_eq!(refusals(&crate::profile::program()), Vec::<String>::new());
 }
 
 /// Every next action runs as it is written.
@@ -338,18 +343,21 @@ fn every_reason_that_a_leaf_lists_is_provoked_by_a_line_that_the_leaf_states() {
 /// - every answer carries at least one, but for that of a line which sets the variable.
 #[test]
 fn every_next_action_runs_as_it_is_written() {
-    assert_eq!(next_actions(&tree()), Vec::<String>::new());
+    assert_eq!(
+        next_actions(&crate::profile::program()),
+        Vec::<String>::new()
+    );
 }
 
 /// Every reason that a line to a leaf can meet is listed by the leaf.
 ///
-/// Scenario: for each leaf of the program's tree, its path is called with an option that no command takes, and then under a setting that is not understood.
+/// Scenario: for each leaf of the program's tree, its path is called with an option that no command takes, then under a setting that is not understood, then with a word whose bytes, `a` and `0xff`, are no text.
 ///
 /// Expected behavior:
-/// - nothing is found: every leaf lists in `errors` the reason that each of the two lines meets, `unknown_option` and `invalid_setting`.
+/// - nothing is found: every leaf lists in `errors` the reason that each of the three lines meets, `unknown_option`, `invalid_setting` and `invalid_word`.
 #[test]
 fn every_reason_that_a_line_to_a_leaf_can_meet_is_listed_by_the_leaf() {
-    assert_eq!(met(&tree()), Vec::<String>::new());
+    assert_eq!(met(&crate::profile::program()), Vec::<String>::new());
 }
 
 /// No line that the program prints nests deeper than the format goes.
@@ -361,7 +369,7 @@ fn every_reason_that_a_line_to_a_leaf_can_meet_is_listed_by_the_leaf() {
 /// - the deepest, the description of `describe`, nests 12.
 #[test]
 fn no_line_that_the_program_prints_nests_deeper_than_the_format_goes() {
-    let tree = tree();
+    let tree = crate::profile::program();
 
     assert_eq!(depths(&tree), Vec::<String>::new());
     assert_eq!(DEPTH, 64);
@@ -378,7 +386,7 @@ fn no_line_that_the_program_prints_nests_deeper_than_the_format_goes() {
 /// - the result is the leaf's own description, under `leaf`, with the leaf's path.
 #[test]
 fn a_path_with_help_returns_what_describe_returns_for_every_leaf() {
-    let tree = tree();
+    let tree = crate::profile::program();
 
     for command in tree.commands() {
         let path = command.leaf().path.as_str();
@@ -400,7 +408,7 @@ fn a_path_with_help_returns_what_describe_returns_for_every_leaf() {
 /// - no next action holds the marker.
 #[test]
 fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
-    let tree = tree();
+    let tree = crate::profile::program();
     let long = "zq".repeat(100_000);
     let describe = || "describe".to_owned();
     let hostile: Vec<(Vec<String>, Option<&str>)> = vec![
@@ -421,7 +429,7 @@ fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
     ];
 
     for (words, setting) in hostile {
-        let answered = answer(&tree, &words, setting, AT);
+        let answered = answer(&tree, &words, setting.map(OsStr::new), AT);
         let text = answered.text();
 
         assert!(matches!(
@@ -447,7 +455,7 @@ fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
 /// - the text holds one line feed, its last byte, and none of the four characters raw before it.
 #[test]
 fn a_word_that_holds_a_line_ending_is_carried_in_a_line_that_meets_the_schema() {
-    let tree = tree();
+    let tree = crate::profile::program();
     let describe = || "describe".to_owned();
 
     for ending in ['\n', '\r', '\u{2028}', '\u{2029}'] {
@@ -459,7 +467,7 @@ fn a_word_that_holds_a_line_ending_is_carried_in_a_line_that_meets_the_schema() 
             (vec![describe()], Some(word.as_str())),
         ];
         for (words, setting) in lines {
-            let answered = answer(&tree, &words, setting, AT);
+            let answered = answer(&tree, &words, setting.map(OsStr::new), AT);
             let text = answered.text();
 
             assert!(matches!(

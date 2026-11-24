@@ -1,0 +1,471 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal.
+
+use formats::{Code, Reason};
+
+use super::profile;
+use crate::engine::{Asked, Engine, InMemory, Unanswered};
+use crate::profile::{Cycle, Files, LeftOut, Profile, Unread};
+
+/// The version of the program in these tests: a stand-in, since the host gives the real one.
+const AT: &str = "1.2.3";
+
+/// Returns the paths `<stem>000.py` to the one numbered `count` less one, in order.
+fn numbered(stem: &str, count: usize) -> Vec<String> {
+    (0..count)
+        .map(|number| format!("{stem}{number:03}.py"))
+        .collect()
+}
+
+/// Returns the cycle of `files`, which a test gives two or more of.
+fn cycle(files: Vec<String>) -> Cycle {
+    Cycle::of(files).unwrap()
+}
+
+/// A profile is spelled with what wrote it, the revision that it read, its counts, how many cycles it holds, the files of the largest, what was not read, what was left out and the statements of roots that were not read.
+///
+/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file, a cycle of two files and a cycle of three, one file that the grammar does not admit, 2 missing imports, left out the link `venv`, the nested tree `vendor/lib` and the file whose path is no text written `odd\xff.py`, and the statements of roots in `pyproject.toml` and `lib/pyproject.toml` not read; the profile of the current folder is asked for a program at `1.2.3`.
+///
+/// Expected behavior:
+/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, the file not admitted, no file at a cap, 2 imports, the three lists of what was left out, each of one path, written as given, and the two `pyproject.toml` in the order of their paths.
+#[test]
+fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_read() {
+    let cycles = vec![
+        cycle(vec!["x.py".to_owned(), "w.py".to_owned()]),
+        cycle(vec![
+            "billing/totals.py".to_owned(),
+            "billing/invoice.py".to_owned(),
+            "billing/ledger.py".to_owned(),
+        ]),
+    ];
+    let left_out = LeftOut::new(
+        vec!["venv".to_owned()],
+        vec!["vendor/lib".to_owned()],
+        vec!["odd\\xff.py".to_owned()],
+    );
+    let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new(), 2)
+        .with_left_out(left_out)
+        .with_stated_roots(vec![
+            "pyproject.toml".to_owned(),
+            "lib/pyproject.toml".to_owned(),
+        ]);
+    let held = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
+    let engine = InMemory::new().with_profile(".", held);
+
+    let spelled = profile(&engine, &Asked::here(), AT).unwrap();
+
+    assert_eq!(
+        spelled.value().to_string(),
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":1,"total":1,"truncated":false,"files":["vendor/lib"]},"not_text":{"count":1,"total":1,"truncated":false,"files":["odd\\xff.py"]}},"stated_roots":{"count":2,"total":2,"truncated":false,"files":["lib/pyproject.toml","pyproject.toml"]}}}"#
+    );
+}
+
+/// A profile with no cycle is spelled with a count of 0 and no largest.
+///
+/// Scenario: an engine in memory holds, for `src`, a profile of 2 source files with no cycle and nothing unread; the profile of `src` is asked.
+///
+/// Expected behavior:
+/// - the published profile is exactly the value below: 0 cycles, no `largest`, each count of what was not read present as 0, each list of what was left out present and empty, and the list of statements of roots not read present and empty.
+#[test]
+fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
+    let held = Profile::working(Files { source: 2, test: 0 }, Vec::new(), Unread::default());
+    let engine = InMemory::new().with_profile("src", held);
+
+    let spelled = profile(&engine, &Asked::at("src"), AT).unwrap();
+
+    assert_eq!(
+        spelled.value().to_string(),
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":0,"total":0,"truncated":false,"files":[]}}}"#
+    );
+}
+
+/// A list names its first 100 files and says that it is truncated only when it counts more.
+///
+/// Scenario: an engine in memory holds a profile of 400 source files whose one cycle has 101 files, with 100 files that the grammar does not admit and 150 files past a cap; its profile is asked.
+///
+/// Expected behavior:
+/// - the largest cycle states the total 101, names 100 files, the first `c000.py` and the last `c099.py`, and is truncated;
+/// - the files not admitted are 100 in all, all 100 are named, and the list is not truncated;
+/// - the files past a cap are 150 in all, 100 are named, the last `k099.py`, and the list is truncated.
+#[test]
+fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() {
+    let unread = Unread::new(numbered("n", 100), numbered("k", 150), 0);
+    let held = Profile::working(
+        Files {
+            source: 400,
+            test: 0,
+        },
+        vec![cycle(numbered("c", 101))],
+        unread,
+    );
+    let engine = InMemory::new().with_profile(".", held);
+
+    let spelled = profile(&engine, &Asked::here(), AT).unwrap();
+
+    let largest = spelled.cycles.largest.unwrap();
+    assert_eq!((largest.total(), largest.count()), (101, 100));
+    assert_eq!(
+        (largest.files().first(), largest.files().last()),
+        (Some(&"c000.py".to_owned()), Some(&"c099.py".to_owned()))
+    );
+    assert!(largest.truncated());
+    let not_admitted = spelled.unread.not_admitted;
+    assert_eq!((not_admitted.total(), not_admitted.count()), (100, 100));
+    assert!(!not_admitted.truncated());
+    let capped = spelled.unread.capped;
+    assert_eq!((capped.total(), capped.count()), (150, 100));
+    assert_eq!(capped.files().last(), Some(&"k099.py".to_owned()));
+    assert!(capped.truncated());
+}
+
+/// A folder that is not there is spelled as the refusal `unknown_folder`, with the folder as it was given.
+///
+/// Scenario: an engine in memory that holds no folder is asked the profile of `nope`.
+///
+/// Expected behavior:
+/// - the refusal's reason is `unknown_folder`, and its code `not_found`;
+/// - its details hold `folder` alone, with `nope`.
+#[test]
+fn a_folder_that_is_not_there_is_spelled_as_the_refusal_unknown_folder() {
+    let refusal = profile(&InMemory::new(), &Asked::at("nope"), AT)
+        .unwrap_err()
+        .refusal;
+
+    assert_eq!(refusal.known(), Some(Reason::UnknownFolder));
+    assert_eq!(refusal.code(), Code::NotFound);
+    let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();
+    assert_eq!(keys, ["folder"]);
+    assert_eq!(refusal.details()["folder"], "nope");
+}
+
+/// The folder of a refusal is carried no longer than its first 128 characters.
+///
+/// Scenario: an engine in memory that holds no folder is asked the profile of a folder whose path has 128 characters, and of one whose path has 129.
+///
+/// Expected behavior:
+/// - the refusal of the first holds the path whole;
+/// - the refusal of the second holds its first 128 characters and `…`.
+#[test]
+fn the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters() {
+    let folder_of = |length: usize| {
+        let refusal = profile(&InMemory::new(), &Asked::at("é".repeat(length)), AT)
+            .unwrap_err()
+            .refusal;
+        refusal.details()["folder"].as_str().map(str::to_owned)
+    };
+
+    assert_eq!(folder_of(128), Some("é".repeat(128)));
+    assert_eq!(folder_of(129), Some(format!("{}…", "é".repeat(128))));
+}
+
+/// A profile of a revision that a history holds is spelled with that revision's id, and its producer is the program's name and the version that was given.
+///
+/// Scenario: an engine in memory holds, for the current folder, a profile of the fixed revision `3f3e5f9`; the profile of the current folder is asked for a program at `0.9.0`, and then at `1.2.3`.
+///
+/// Expected behavior:
+/// - the revision is spelled `fixed`, with the id `3f3e5f9`, both times;
+/// - the producer is `ordy 0.9.0` the first time, and `ordy 1.2.3` the second.
+#[test]
+fn a_profile_of_a_fixed_revision_is_spelled_with_its_id_and_the_producer_with_the_version_given() {
+    let held = Profile::fixed("3f3e5f9", Files::default(), Vec::new(), Unread::default());
+    let engine = InMemory::new().with_profile(".", held);
+
+    let earlier = profile(&engine, &Asked::here(), "0.9.0").unwrap();
+    let later = profile(&engine, &Asked::here(), AT).unwrap();
+
+    let fixed = formats::Revision::Fixed {
+        id: "3f3e5f9".to_owned(),
+    };
+    assert_eq!((&earlier.revision, &later.revision), (&fixed, &fixed));
+    assert_eq!(
+        earlier.value()["revision"].to_string(),
+        r#"{"fixed":{"id":"3f3e5f9"}}"#
+    );
+    assert_eq!(
+        (earlier.producer.as_str(), later.producer.as_str()),
+        ("ordy 0.9.0", "ordy 1.2.3")
+    );
+}
+
+/// Answers every question as unanswered, for a folder that the caller never gave: the path that an engine knows a folder by.
+struct Elsewhere;
+
+impl Engine for Elsewhere {
+    fn profile(&self, _: &Asked) -> Result<Profile, Unanswered> {
+        Err(Unanswered::NoSuchFolder {
+            folder: "/srv/checkouts/known-by-another-path".to_owned(),
+        })
+    }
+}
+
+/// The folder of a refusal is the one that was asked of, and never one that the engine answers with.
+///
+/// Scenario: an engine that answers `nope` as unanswered for another path, the one that it knows the folder by, is asked the profile of `nope`.
+///
+/// Expected behavior:
+/// - the refusal's `folder` is `nope`, as it was asked;
+/// - the refusal's details hold nothing of the engine's own path.
+#[test]
+fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s() {
+    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT)
+        .unwrap_err()
+        .refusal;
+
+    assert_eq!(refusal.details()["folder"], "nope");
+    assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
+}
+
+/// A refusal as a test reads it: its reason, its code, and each key of its details with its text.
+type Spelled = (String, Code, Vec<(String, String)>);
+
+/// Returns `text`, owned.
+fn text(text: &str) -> String {
+    text.to_owned()
+}
+
+/// Returns an engine in memory that answers `a` to `g` with no profile, each for its own reason, each folder named by the engine's own path under `/w`.
+fn refusing() -> InMemory {
+    let answers = [
+        (
+            "a",
+            Unanswered::NoRepository {
+                folder: text("/w/a"),
+            },
+        ),
+        (
+            "b",
+            Unanswered::InsideRepository {
+                folder: text("/w/top/b"),
+                top: text("/w/top"),
+                resolved: true,
+            },
+        ),
+        (
+            "c",
+            Unanswered::BareRepository {
+                folder: text("/w/c"),
+            },
+        ),
+        (
+            "d",
+            Unanswered::Unreadable {
+                folder: text("/w/d"),
+                why: text("permission denied"),
+            },
+        ),
+        (
+            "e",
+            Unanswered::Unbuilt {
+                folder: text("/w/e"),
+                why: text("two kinds"),
+            },
+        ),
+        (
+            "f",
+            Unanswered::UnknownRoot {
+                folder: text("/w/f"),
+                root: text("lib"),
+                source: text("pyproject.toml"),
+            },
+        ),
+        (
+            "g",
+            Unanswered::UnreadableProject {
+                folder: text("/w/g"),
+                project: text("lib/pyproject.toml"),
+                why: text("no TOML"),
+            },
+        ),
+    ];
+    answers
+        .into_iter()
+        .fold(InMemory::new(), |engine, (folder, unanswered)| {
+            engine.with_unanswered(folder, unanswered)
+        })
+}
+
+/// Each reason that an engine gives no answer for is spelled as its refusal, the folder as it was asked and the engine's own words under keys of their own.
+///
+/// Scenario: an engine in memory answers seven folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; `e` gives no graph, `two kinds`; `f`'s `pyproject.toml` states the root `lib`, which holds no file; and `g`'s `lib/pyproject.toml` cannot be read, `no TOML`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
+///
+/// Expected behavior:
+/// - `a` is refused `no_repository`, code `not_found`, with `folder` `a`;
+/// - `b` is refused `inside_repository`, code `invalid_input`, with `folder` `b` and `top` `/w/top`;
+/// - `c` is refused `bare_repository`, code `invalid_input`, with `folder` `c`;
+/// - `d` is refused `unreadable_folder`, code `generic`, with `folder` `d` and `why` `permission denied`;
+/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`;
+/// - `f` is refused `unknown_root`, code `not_found`, with `folder` `f`, `root` `lib` and `source` `pyproject.toml`;
+/// - `g` is refused `unreadable_project`, code `invalid_input`, with `folder` `g`, `project` `lib/pyproject.toml` and `why` `no TOML`.
+#[test]
+fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
+    let engine = refusing();
+
+    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e", "f", "g"]
+        .into_iter()
+        .map(|folder| {
+            let refusal = profile(&engine, &Asked::at(folder), AT)
+                .unwrap_err()
+                .refusal;
+            let details = refusal
+                .details()
+                .iter()
+                .map(|(key, value)| (key.clone(), value.as_str().unwrap_or_default().to_owned()))
+                .collect();
+            (refusal.reason().to_owned(), refusal.code(), details)
+        })
+        .collect();
+
+    let pairs = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(key, value)| (text(key), text(value)))
+            .collect()
+    };
+    assert_eq!(
+        refused,
+        [
+            (
+                text("no_repository"),
+                Code::NotFound,
+                pairs(&[("folder", "a")])
+            ),
+            (
+                text("inside_repository"),
+                Code::InvalidInput,
+                pairs(&[("folder", "b"), ("top", "/w/top")])
+            ),
+            (
+                text("bare_repository"),
+                Code::InvalidInput,
+                pairs(&[("folder", "c")])
+            ),
+            (
+                text("unreadable_folder"),
+                Code::Generic,
+                pairs(&[("folder", "d"), ("why", "permission denied")])
+            ),
+            (
+                text("unbuilt_graph"),
+                Code::Generic,
+                pairs(&[("folder", "e"), ("why", "two kinds")])
+            ),
+            (
+                text("unknown_root"),
+                Code::NotFound,
+                pairs(&[
+                    ("folder", "f"),
+                    ("root", "lib"),
+                    ("source", "pyproject.toml")
+                ])
+            ),
+            (
+                text("unreadable_project"),
+                Code::InvalidInput,
+                pairs(&[
+                    ("folder", "g"),
+                    ("project", "lib/pyproject.toml"),
+                    ("why", "no TOML")
+                ])
+            ),
+        ]
+    );
+}
+
+/// What an engine says beside the folder in a refusal is carried no longer than its first 128 characters, as a caller's text is.
+///
+/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`; that `d` could not be read for a reason of 200 times `w`; that `f`'s file of 200 times `s` states a root of 200 times `r`, which holds no file; and that `g`'s file of 200 times `p` cannot be read for a reason of 200 times `y`. The profile of each is asked.
+///
+/// Expected behavior:
+/// - the refusal of `b` holds `top` as its first 128 characters and `…`;
+/// - the refusal of `d` holds `why` as its first 128 characters and `…`;
+/// - the refusal of `f` holds `root` and `source`, and that of `g` `project` and `why`, each as its first 128 characters and `…`.
+#[test]
+fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_characters() {
+    let top = format!("/{}", "t".repeat(200));
+    let engine = InMemory::new()
+        .with_unanswered(
+            "b",
+            Unanswered::InsideRepository {
+                folder: text("/w/b"),
+                top: top.clone(),
+                resolved: true,
+            },
+        )
+        .with_unanswered(
+            "d",
+            Unanswered::Unreadable {
+                folder: text("/w/d"),
+                why: "w".repeat(200),
+            },
+        )
+        .with_unanswered(
+            "f",
+            Unanswered::UnknownRoot {
+                folder: text("/w/f"),
+                root: "r".repeat(200),
+                source: "s".repeat(200),
+            },
+        )
+        .with_unanswered(
+            "g",
+            Unanswered::UnreadableProject {
+                folder: text("/w/g"),
+                project: "p".repeat(200),
+                why: "y".repeat(200),
+            },
+        );
+    let said = |folder: &str, key: &str| {
+        let refusal = profile(&engine, &Asked::at(folder), AT)
+            .unwrap_err()
+            .refusal;
+        refusal.details()[key].as_str().map(str::to_owned)
+    };
+
+    let cut = top.chars().take(128).collect::<String>();
+    assert_eq!(said("b", "top"), Some(format!("{cut}…")));
+    assert_eq!(said("d", "why"), Some(format!("{}…", "w".repeat(128))));
+    let cut = |letter: &str| Some(format!("{}…", letter.repeat(128)));
+    assert_eq!(
+        [said("f", "root"), said("f", "source")],
+        [cut("r"), cut("s")]
+    );
+    assert_eq!(
+        [said("g", "project"), said("g", "why")],
+        [cut("p"), cut("y")]
+    );
+}
+
+/// A refusal `inside_repository` hands its top as the folder that a next action may name where the engine gave the top resolved, and no other refusal hands one.
+///
+/// Scenario: an engine in memory says that `b` lies inside the repository whose top is `/w/top`, which it gave resolved; that `u` lies inside the one whose top is `/w/link`, which the system could not resolve; and that `a` is in no repository. The profile of each is asked.
+///
+/// Expected behavior:
+/// - the refusal of `b` hands `/w/top` as found;
+/// - the refusal of `u` hands nothing, and is `inside_repository` all the same, with `top` `/w/link`;
+/// - the refusal of `a` hands nothing.
+#[test]
+fn an_inside_repository_hands_its_top_as_found_only_where_the_engine_resolved_it() {
+    let inside = |top: &str, resolved: bool| Unanswered::InsideRepository {
+        folder: text("/w/x"),
+        top: text(top),
+        resolved,
+    };
+    let engine = InMemory::new()
+        .with_unanswered("b", inside("/w/top", true))
+        .with_unanswered("u", inside("/w/link", false))
+        .with_unanswered(
+            "a",
+            Unanswered::NoRepository {
+                folder: text("/w/a"),
+            },
+        );
+    let refused = |folder: &str| *profile(&engine, &Asked::at(folder), AT).unwrap_err();
+
+    let (b, u, a) = (refused("b"), refused("u"), refused("a"));
+
+    assert_eq!(b.found.as_deref(), Some("/w/top"));
+    assert_eq!(u.found, None);
+    assert_eq!(u.refusal.known(), Some(Reason::InsideRepository));
+    assert_eq!(u.refusal.details()["top"], "/w/link");
+    assert_eq!(a.found, None);
+}

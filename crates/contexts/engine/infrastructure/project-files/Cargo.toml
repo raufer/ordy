@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "ordy-project-files"
+description = "A project's own facts, read from its packaging files: its roots and its external packages."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The trait that this crate implements, the domain's name of the tree's
+# top, and the reader of TOML, at the line that the repository's own tool
+# reads TOML with.
+[dependencies]
+graph.workspace = true
+ports.workspace = true
+toml = { version = "1.2.1", default-features = false, features = ["std", "parse"] }
+
+# What every reader of a project's file must do, and the reference model,
+# which the reading is held equal to.
+[dev-dependencies]
+model = { path = "../../../../../tools/model", version = "0.0.1" }
+ports-suite.workspace = true

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The bound on nesting: a statement at the bound is read, and one past it
-//! ends the reading with a cap at its line. Each source is built to a depth
+//! is left out with a cap at its line, the reading going on after it. Each source is built to a depth
 //! that its test states, counted as `src/syntax/depth.rs` counts it, in
 //! units: two for each indentation that a line of the statement is written
 //! with; four for a bracket that is open, and one for each closed since the
@@ -16,9 +16,9 @@ use ordy_parse_ruff::{DEPTH, extract};
 
 use crate::given::{guard, import, imports, module, read};
 
-/// One text that a test writes with so many levels, and the most levels
-/// that the bound admits.
-type Member = (fn(usize) -> String, usize);
+/// One text that a test writes with so many levels, the most levels that
+/// the bound admits, and the modules read of it with one level more.
+type Member = (fn(usize) -> String, usize, &'static [&'static str]);
 
 /// Returns the cap of a file whose statement on `line` nests past the bound.
 pub(super) fn capped(line: u32) -> Vec<Cap> {
@@ -38,7 +38,7 @@ pub(super) fn between(statement: &str) -> String {
 /// than the one around it, the innermost holding `import deep`: a statement
 /// written with `levels` indentations, so `levels` times two deep at its
 /// innermost line.
-fn blocks(levels: usize) -> String {
+pub(super) fn blocks(levels: usize) -> String {
     let mut text = String::new();
     for level in 0..levels {
         text.push_str(&" ".repeat(level));
@@ -80,15 +80,15 @@ fn the_bound_on_nesting_is_4096_units() {
     assert_eq!(bound, 4_096);
 }
 
-/// A statement under as many blocks as the bound admits is read, and one block more ends the reading with a cap at the statement's line.
+/// A statement under as many blocks as the bound admits is read, and one block more is left out with a cap at the statement's line.
 ///
 /// Scenario: two files of three statements: `import before`, then nested `if x:` blocks around `import deep`, starting on line 2, then `import after`. The first has 2,048 blocks, each written with an indentation of its own, 4,096 deep at the innermost line; the second has 2,049 blocks, 4,098 deep.
 ///
 /// Expected behavior:
 /// - the first file hits no cap, and its three imports are read, the middle one in 2,048 guards, at line 2,050 and column 2,049;
 /// - the second file has one cap, of bound 4,096, at line 2, where the statement that is too deep starts;
-/// - of the second file, `import before` alone is read: the deep statement and what follows it are not in the facts;
-/// - both files are valid, as far as each was read.
+/// - of the second file, `import before` and `import after` are read: the deep statement alone is not in the facts;
+/// - both files are valid: the statement left out is blank to the parser.
 #[test]
 fn a_statement_at_the_bound_is_read_and_one_block_more_is_a_cap_at_its_line() {
     let at_bound = read(&between(&blocks(2_048)));
@@ -107,7 +107,7 @@ fn a_statement_at_the_bound_is_read_and_one_block_more_is_a_cap_at_its_line() {
             vec![guard(Guard::If); 2_048]
         ))
     );
-    assert_eq!(found(&past), (capped(2), modules(&["before"])));
+    assert_eq!(found(&past), (capped(2), modules(&["before", "after"])));
     assert_eq!(
         (at_bound.header.parse, past.header.parse),
         (ParseStatus::Valid, ParseStatus::Valid)
@@ -197,7 +197,7 @@ const WAYS: [Way; 20] = [
 ///
 /// Expected behavior:
 /// - with the most levels that the bound admits, each file hits no cap, and `before` and `after` are both read;
-/// - with one level more, each file has one cap, of bound 4,096, at line 2, and `before` alone is read.
+/// - with one level more, each file has one cap, of bound 4,096, at line 2, and `before` and `after` are read.
 #[test]
 fn each_way_of_nesting_an_expression_is_read_at_the_bound_and_a_cap_one_past_it() {
     for (way, levels, statement) in WAYS {
@@ -209,7 +209,11 @@ fn each_way_of_nesting_an_expression_is_read_at_the_bound_and_a_cap_one_past_it(
             (vec![], modules(&["before", "after"])),
             "{way}"
         );
-        assert_eq!(found(&past), (capped(2), modules(&["before"])), "{way}");
+        assert_eq!(
+            found(&past),
+            (capped(2), modules(&["before", "after"])),
+            "{way}"
+        );
     }
 }
 
@@ -219,7 +223,7 @@ fn each_way_of_nesting_an_expression_is_read_at_the_bound_and_a_cap_one_past_it(
 ///
 /// Expected behavior:
 /// - the first file hits no cap, and `before` and `after` are both read;
-/// - the second file has one cap, of bound 4,096, at line 2, and `before` alone is read.
+/// - the second file has one cap, of bound 4,096, at line 2, and `before` and `after` are read.
 #[test]
 fn a_yield_before_a_yield_is_read_at_the_bound_and_a_cap_one_past_it() {
     let yields = |levels: usize| format!("def f():\n    x = {}a\n", "yield ".repeat(levels));
@@ -228,7 +232,7 @@ fn a_yield_before_a_yield_is_read_at_the_bound_and_a_cap_one_past_it() {
     let past = read(&between(&yields(1_365)));
 
     assert_eq!(found(&at_bound), (vec![], modules(&["before", "after"])));
-    assert_eq!(found(&past), (capped(2), modules(&["before"])));
+    assert_eq!(found(&past), (capped(2), modules(&["before", "after"])));
 }
 
 /// What the parser reads in a loop weighs nothing: a long flat statement is read whole.
@@ -300,7 +304,7 @@ fn what_stands_beside_what_came_before_it_is_not_nested_in_it() {
 ///
 /// Expected behavior:
 /// - each file has one cap, of bound 4,096, at line 2, where the statement starts;
-/// - of each file, `before` alone is read.
+/// - of each file, `before` and `after` are read.
 #[test]
 fn a_comma_taken_into_what_is_being_read_starts_no_count_again() {
     let lambdas = format!("x = {}0\n", "lambda a, b: ".repeat(1_400));
@@ -309,7 +313,7 @@ fn a_comma_taken_into_what_is_being_read_starts_no_count_again() {
     let read_files = [lambdas, yields].map(|statement| read(&between(&statement)));
 
     for facts in &read_files {
-        assert_eq!(found(facts), (capped(2), modules(&["before"])));
+        assert_eq!(found(facts), (capped(2), modules(&["before", "after"])));
     }
 }
 
@@ -319,7 +323,7 @@ fn a_comma_taken_into_what_is_being_read_starts_no_count_again() {
 ///
 /// Expected behavior:
 /// - the first file hits no cap, and `before` and `after` are both read;
-/// - the second file has one cap, of bound 4,096, at line 2, and `before` alone is read.
+/// - the second file has one cap, of bound 4,096, at line 2, and `before` and `after` are read.
 #[test]
 fn each_indentation_of_a_line_inside_a_bracket_counts_as_a_block_does() {
     let stairs = |lines: usize| {
@@ -336,19 +340,19 @@ fn each_indentation_of_a_line_inside_a_bracket_counts_as_a_block_does() {
     let past = read(&between(&stairs(2_047)));
 
     assert_eq!(found(&at_bound), (vec![], modules(&["before", "after"])));
-    assert_eq!(found(&past), (capped(2), modules(&["before"])));
+    assert_eq!(found(&past), (capped(2), modules(&["before", "after"])));
 }
 
-/// The reading ends at the start of the whole statement at the top that is too deep: its decorators and its clauses are its own.
+/// The statement left out is the whole statement at the top that is too deep: its decorators and its clauses are its own.
 ///
 /// Scenario: the members are five files that each open with `import before` and hold, from line 2, a statement at the top with a part 1,025 parentheses deep in a block, 4,102 deep, and then `import after`: a `def` under a decorator, deep in its body; a `try` that imports `inside` and is deep in its `except`; a `try` that is deep in its `finally`; an `if` that is deep in its `elif`; and an `if` that is deep in its `else`.
 ///
 /// Expected behavior:
 /// - each file has one cap, of bound 4,096, at line 2: the line of the decorator, of the `try` and of the `if`, and not that of the `def` or of the clause;
-/// - of each file, `before` alone is read: the import inside the `try` is left out with its statement;
-/// - each file is valid as far as it was read, since what was read ends where a statement ends.
+/// - of each file, `before` and `after` are read: the import inside the `try` is left out with its statement;
+/// - each file is valid: the statement left out, its decorators and clauses with it, is blank to the parser.
 #[test]
-fn the_reading_ends_at_the_start_of_the_whole_statement_that_is_too_deep() {
+fn a_statement_left_out_is_the_whole_statement_at_the_top_that_is_too_deep() {
     let deep = format!("    {}0{}\n", "(".repeat(1_025), ")".repeat(1_025));
     let statements = [
         format!("@decorator\ndef f():\n{deep}"),
@@ -361,7 +365,7 @@ fn the_reading_ends_at_the_start_of_the_whole_statement_that_is_too_deep() {
     let read_files = statements.map(|statement| read(&between(&statement)));
 
     for facts in &read_files {
-        assert_eq!(found(facts), (capped(2), modules(&["before"])));
+        assert_eq!(found(facts), (capped(2), modules(&["before", "after"])));
         assert_eq!(facts.header.parse, ParseStatus::Valid);
     }
 }
@@ -392,13 +396,14 @@ fn a_text_that_is_not_well_formed_is_weighed_from_the_statement_that_holds_the_p
 ///
 /// Expected behavior:
 /// - with the most levels, the file hits no cap, and `after` is read;
-/// - with one more, the file has one cap, of bound 4,096, at line 1, and nothing is read.
+/// - with one more, the file has one cap, of bound 4,096, at line 1: of the two that are well formed, the first line is left out and `after` is read; of the three that are not, the rest of the file is left out with it, and nothing is read.
 #[test]
 fn the_indentation_of_a_file_s_own_first_line_counts_two() {
     let members: [Member; 5] = [
         (
             |levels| format!(" x = {}0{}\n", "(".repeat(levels), ")".repeat(levels)),
             1_023,
+            &["after"],
         ),
         (
             |levels| {
@@ -409,61 +414,31 @@ fn the_indentation_of_a_file_s_own_first_line_counts_two() {
                 )
             },
             1_023,
+            &["after"],
         ),
         (
             |levels| format!(" )\nx = {}a\n", "not ".repeat(levels)),
             4_094,
+            &[],
         ),
         (
             |levels| format!("\u{feff} )\nx = {}a\n", "not ".repeat(levels)),
             4_094,
+            &[],
         ),
         (
             |levels| format!("\\\n )\nx = {}a\n", "not ".repeat(levels)),
             4_094,
+            &[],
         ),
     ];
 
-    for (first, most) in members {
+    for (first, most, past_read) in members {
         let at_bound = read(&format!("{}import after\n", first(most)));
         let past = read(&format!("{}import after\n", first(most + 1)));
 
         assert_eq!(found(&at_bound), (vec![], modules(&["after"])), "{most}");
-        assert_eq!(found(&past), (capped(1), modules(&[])), "{most}");
-    }
-}
-
-/// Nesting far past the bound is answered at once, with a cap, and never read by the parser.
-///
-/// Scenario: the members are six files whose first statement nests far past the bound: 100,000 parentheses; 100,000 `not`; 100,000 `+`; 100,000 calls of a call; 3,000 blocks, each indented one space more than the last; and a square bracket that is never closed, with 3,000 such blocks written inside it, which the parser reads as blocks once it gives the bracket up.
-///
-/// Expected behavior:
-/// - each file has one cap, of bound 4,096, at line 1;
-/// - none holds an import or a definition, and none is read past its first line, so none has a place that the grammar refuses.
-#[test]
-fn nesting_far_past_the_bound_is_answered_with_a_cap() {
-    let far = 100_000;
-    let files = [
-        format!("{}0{}\n", "(".repeat(far), ")".repeat(far)),
-        format!("{}a\n", "not ".repeat(far)),
-        format!("{}a\n", "a + ".repeat(far)),
-        format!("a{}\n", "()".repeat(far)),
-        blocks(3_000),
-        format!("x = [\n{}", blocks(3_000)),
-    ];
-
-    let read_files = files.map(|file| read(&file));
-
-    for facts in &read_files {
-        assert_eq!(facts.header.caps, capped(1));
-        assert_eq!(
-            (
-                &facts.header.parse,
-                facts.imports.len(),
-                facts.definitions.len()
-            ),
-            (&ParseStatus::Valid, 0, 0)
-        );
+        assert_eq!(found(&past), (capped(1), modules(past_read)), "{most}");
     }
 }
 

@@ -108,7 +108,7 @@ pub fn profile_schema() -> Value {
                 2
             ),
             "Unread": {
-                "description": "What was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, how many imports are missing, what the tree holds and the codebase leaves out, and the `pyproject.toml` of each project that states its layout in a form that is not read.",
+                "description": "What was not read: the files that the grammar does not admit, the files of which a part was left out at a cap, how many imports are missing, what the tree holds and the codebase leaves out, and the `pyproject.toml` of each project that states its layout in a form that is not read.",
                 "type": "object",
                 "properties": {
                     "not_admitted": { "$ref": "#/$defs/Listed" },

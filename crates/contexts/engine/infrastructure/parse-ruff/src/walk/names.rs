@@ -15,7 +15,9 @@
 //! another method that changes a list or a set, the name among the targets
 //! of an unpacking, of a `for` or of a `with`, an item or a slice of the
 //! list assigned or deleted, and the name bound by an import, a `def`, a
-//! `class`, `:=`, an `except`, a `case` or a `type` statement. What is not
+//! `class`, `:=`, an `except`, a `case` or a `type` statement, and a
+//! statement at the top that the reading left out, past the bound on
+//! nesting, which sets both lists so where it stands. What is not
 //! seen: a change through another name of the list, a call that is a part
 //! of a larger expression, and a star import that brings the name.
 
@@ -166,6 +168,17 @@ impl Walk<'_> {
             names,
             extent,
         });
+    }
+
+    /// Takes a statement at the top that the reading left out at `offset`,
+    /// past the bound on nesting, which may bind any name: each of the two
+    /// lists is set there to names that the text does not give, and every
+    /// spelling of `TYPE_CHECKING` ends.
+    pub(super) fn left_out(&mut self, offset: usize) {
+        self.spelled.left_out();
+        for list in ["__all__", "__lazy_modules__"] {
+            self.lists(list, offset, Change::Sets, unread());
+        }
     }
 
     /// Keeps the statement being read as one that binds `name` otherwise

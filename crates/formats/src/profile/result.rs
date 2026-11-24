@@ -110,7 +110,7 @@ pub struct Cycles {
 pub struct Unread {
     /// The files that the grammar does not admit.
     pub not_admitted: Listed,
-    /// The files whose reading stopped at a cap.
+    /// The files of which a part was left out at a cap.
     pub capped: Listed,
     /// How many missing imports the codebase as read keeps, one for each file, name and hop word (5.4 of `docs/spec/profile.md`).
     pub missing_imports: u64,

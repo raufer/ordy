@@ -109,8 +109,8 @@ A list of files, in `largest`, in `not_admitted`, in `capped`, in each part of `
 ## 5. What was not read
 
 1. A file is **not admitted** when its bytes are not UTF-8, when it declares in a comment on its first or second line an encoding other than UTF-8, so that its text is not read, or when the grammar of Python refuses it at one place or more. What such a file says is read only as far as the reading went, so the graph may lack edges from it.
-2. A **cap** is a bound at which the reading of a file stops, such as a bound on how deep its statements nest: what stands past it is not read. A file is **capped** when its reading stopped at a cap.
-3. `unread.not_admitted` and `unread.capped` are each a list of files (2.7): `total` is how many such files the graph holds, and `files` their paths in the order of 4.7, the first 100 at most. A file may be in both, and is in each once, at however many places the grammar refuses it and at however many caps its reading stopped.
+2. A **cap** is a bound that a part of a file passed, such as a bound on how deep a statement nests: that part is left out of the reading, and the reading goes on after it. A file is **capped** when its reading left out a part at a cap.
+3. `unread.not_admitted` and `unread.capped` are each a list of files (2.7): `total` is how many such files the graph holds, and `files` their paths in the order of 4.7, the first 100 at most. A file may be in both, and is in each once, at however many places the grammar refuses it and at however many caps its reading met.
 4. `unread.missing_imports` is how many missing imports the codebase as read keeps (2.27 of [`graph.md`](graph.md)): one for each file, name that was looked up and hop word, however many statements of the file write it. A missing import is a statement whose name's first part gives something and whose name gives nothing at a later part, or one with a level that names nothing. A statement whose name's first part gives nothing names an external package (2.26): it is counted among the external packages, and so not here, a misspelt import root among them. Where a project's root is its folder `src`, a file under its folder `tests` stands under no root (1.18 of [`graph.md`](graph.md)), so each of its imports with a level is missing.
 5. The five are always present, and what a profile did not read is never dropped from it, so that no count is taken for more than it is. A `0` in `not_admitted` or `capped` says that no file of the graph is so, in a part of `left_out` that the tree holds no such entry, and in `stated_roots` that every project's file was read for its roots, or holds none; a `0` in `missing_imports` says that no statement whose name's first part gives something is missing, and nothing of a misspelt import root.
 6. A file that is not admitted or that is capped is a file of the graph (3.3), so neither list counts more files than `files.source` and `files.test` together.
@@ -135,7 +135,7 @@ A list of files, in `largest`, in `not_admitted`, in `capped`, in each part of `
 - The route by which the files of a cycle reach each other.
 - How many statements name an external package, and which statements the missing imports are.
 - The roots that a project's `pyproject.toml` states in a form that this version does not read (5.9).
-- Where the grammar refuses a file that is not admitted, which cap a capped file was read up to, and where each cap lies.
+- Where the grammar refuses a file that is not admitted, which part of a capped file was left out, and where each cap lies.
 - For files that were read as they stand, the revision that they stand on, and whether they differ from it.
 - What the version of `producer` holds, beyond that it is not empty and has no space.
 - The rendering (section 6).

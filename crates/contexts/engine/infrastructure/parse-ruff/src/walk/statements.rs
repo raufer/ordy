@@ -72,8 +72,10 @@ pub(super) struct Walk<'a> {
 }
 
 /// Returns what `statements`, a module's, say, with each place read from
-/// `lines`.
-pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>) -> Read {
+/// `lines`. A statement at the top that the reading left out stood at each
+/// of `left_out`, in the order of the text: what follows it is read as
+/// after a statement that may bind any name.
+pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &[usize]) -> Read {
     let mut walk = Walk {
         lines,
         within: Vec::new(),
@@ -89,7 +91,17 @@ pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>) -> Read {
         steps: Vec::new(),
         found: Read::default(),
     };
-    walk.body(statements);
+    let mut pending = left_out.iter().copied().peekable();
+    for statement in statements {
+        let begins = start(statement);
+        while let Some(offset) = pending.next_if(|offset| *offset < begins) {
+            walk.left_out(offset);
+        }
+        walk.statement(statement);
+    }
+    for offset in pending {
+        walk.left_out(offset);
+    }
     walk.found
 }
 

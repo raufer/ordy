@@ -8,6 +8,11 @@ use ordy_parse_ruff::extract;
 
 use crate::given::at;
 
+/// Returns a statement of one line that nests 1,025 parentheses deep, past the bound.
+fn deep() -> String {
+    format!("x = {}0{}\n", "(".repeat(1_025), ")".repeat(1_025))
+}
+
 /// A place on a long line is found without counting the line again for each place.
 ///
 /// Scenario: a file of one line holds an assignment of a string of 4,000,000 characters, `x = "aaa…";`, and after it 100,000 assignments, `a=1;`, with no line end but its last: each definition's place asks the column of its name, the characters before it on the line, of which there are four million and more.
@@ -111,5 +116,53 @@ fn a_run_of_continued_lines_is_one_indentation_read_once() {
             .map(|import| (import.binds(), import.place))
             .collect::<Vec<_>>(),
         [(Some("after"), at(2_000_002, 1))]
+    );
+}
+
+/// Many statements left out are each followed to their end without the rest of the file being looked through again.
+///
+/// Scenario: a file holds 3,000 groups of three lines, every line ended by a line feed and none by a carriage return: a statement that nests 1,025 parentheses, an assignment of a string of 24,000 characters to `s`, and `import m0`, `import m1` and so on. A reading that looked through the rest of the file for a line end of either kind at each statement left out would pass its 78 megabytes 3,000 times.
+///
+/// Expected behavior:
+/// - the file has 3,000 caps, the first at line 1 and the last at line 8,998;
+/// - 3,000 imports are read, `m0` at line 3 and `m2999` at line 9,000.
+#[test]
+fn many_statements_left_out_are_followed_without_looking_through_the_file_again() {
+    let string = format!("s = \"{}\"\n", "a".repeat(24_000));
+    let mut text = String::new();
+    for number in 0..3_000 {
+        text.push_str(&deep());
+        text.push_str(&string);
+        text.push_str("import m");
+        text.push_str(&number.to_string());
+        text.push('\n');
+    }
+
+    let facts = extract(text.as_bytes());
+
+    let lines: Vec<u32> = facts
+        .header
+        .caps
+        .iter()
+        .map(|cap| match cap {
+            facts::Cap::Depth { line, .. } => line.get(),
+        })
+        .collect();
+    assert_eq!(
+        (lines.len(), lines.first(), lines.last()),
+        (3_000, Some(&1), Some(&8_998))
+    );
+    let places: Vec<_> = facts
+        .imports
+        .iter()
+        .map(|import| (import.binds(), import.place))
+        .collect();
+    assert_eq!(
+        (places.len(), places.first(), places.last()),
+        (
+            3_000,
+            Some(&(Some("m0"), at(3, 1))),
+            Some(&(Some("m2999"), at(9_000, 1)))
+        )
     );
 }

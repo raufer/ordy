@@ -285,7 +285,7 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
     billing/invoice.py
     billing/ledger.py
     billing/totals.py
-  not read: 1 file that the grammar does not admit, 0 files read up to a cap, 2 missing imports
+  not read: 1 file that the grammar does not admit, 0 files with a statement left out at a cap, 2 missing imports
   not admitted:
     legacy/old.py
   left out: 0 links, 0 nested trees, 0 files whose path is no text

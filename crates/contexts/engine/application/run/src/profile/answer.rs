@@ -83,7 +83,7 @@ fn ordered(paths: impl IntoIterator<Item = String>) -> Vec<String> {
 }
 
 impl Unread {
-    /// Returns what was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, each path once and in the order of the paths, and how many imports are missing; nothing is left out, and no project's statement of its roots is unread.
+    /// Returns what was not read: the files that the grammar does not admit, the files with a statement left out at a cap, the rest of each read, each path once and in the order of the paths, and how many imports are missing; nothing is left out, and no project's statement of its roots is unread.
     #[must_use]
     pub fn new(
         not_admitted: impl IntoIterator<Item = String>,
@@ -120,7 +120,7 @@ impl Unread {
         &self.not_admitted
     }
 
-    /// Returns the paths of the files whose reading stopped at a cap, in their order.
+    /// Returns the paths of the files with a statement left out at a cap, the rest of each read, in their order.
     #[must_use]
     pub fn capped(&self) -> &[String] {
         &self.capped

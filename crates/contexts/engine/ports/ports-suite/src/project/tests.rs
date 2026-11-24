@@ -3,7 +3,7 @@
 //! that does not lie passes. The reader that lies is the in-memory form
 //! behind one lie at a time.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use ports::{MemoryProjects, Projects, Reading};
 
@@ -20,6 +20,8 @@ enum Lie {
     StatesForNoBytes,
     /// It reads a file that is not UTF-8 as one that states nothing.
     ReadsNotUtf8,
+    /// Once it has read a file that states folders, it reads each file that it has not read before as stating them too, and each file again as it first read it.
+    CarriesWhatItRead,
 }
 
 /// A reader in memory that lies in one way.
@@ -30,6 +32,10 @@ struct Planted {
     lie: Lie,
     /// How many times it was asked.
     asked: Cell<u32>,
+    /// Each file that it read, with the reading that it first gave.
+    seen: RefCell<Vec<(Vec<u8>, Reading)>>,
+    /// The folders of the last file that it read as stating some.
+    carried: RefCell<Option<Reading>>,
 }
 
 /// Returns a reader that reads the first of the tests' files as stating `lib`, has read nothing, and lies as `lie` says.
@@ -38,6 +44,8 @@ fn planted(lie: Lie) -> Planted {
         honest: MemoryProjects::new().with(FILES[0], Reading::Roots(vec!["lib".to_owned()])),
         lie,
         asked: Cell::new(0),
+        seen: RefCell::new(Vec::new()),
+        carried: RefCell::new(None),
     }
 }
 
@@ -46,11 +54,32 @@ impl Projects for Planted {
         self.asked.set(self.asked.get() + 1);
         let honest = self.honest.reading(folder, file, paths);
         match self.lie {
+            Lie::CarriesWhatItRead => self.carrying(file, honest),
             Lie::CountsItsCalls => Reading::Roots(vec![self.asked.get().to_string()]),
             Lie::StatesForNoBytes if file.is_empty() => Reading::Roots(vec![".".to_owned()]),
             Lie::ReadsNotUtf8 if matches!(honest, Reading::Unread(_)) => Reading::Nothing,
             Lie::None | Lie::StatesForNoBytes | Lie::ReadsNotUtf8 => honest,
         }
+    }
+}
+
+impl Planted {
+    /// Returns what the reader that carries what it read gives for `file`, whose honest reading is `honest`.
+    fn carrying(&self, file: &[u8], honest: Reading) -> Reading {
+        if let Some((_, first)) = self.seen.borrow().iter().find(|(bytes, _)| bytes == file) {
+            return first.clone();
+        }
+        let reading = match (&honest, self.carried.borrow().clone()) {
+            (Reading::Nothing, Some(carried)) => carried,
+            _ => honest,
+        };
+        if matches!(reading, Reading::Roots(_)) {
+            self.carried.replace(Some(reading.clone()));
+        }
+        self.seen
+            .borrow_mut()
+            .push((file.to_vec(), reading.clone()));
+        reading
     }
 }
 
@@ -81,6 +110,18 @@ fn a_reader_that_does_not_lie_passes_the_check() {
 #[should_panic(expected = "a file asked twice gives the same reading")]
 fn a_reader_whose_reading_changes_at_each_call_fails_the_check() {
     assert_reads_by_content(|| planted(Lie::CountsItsCalls), &FILES);
+}
+
+/// A reader that carries what it read of one file into the next fails the check.
+///
+/// Scenario: a reader that, once it has read the file that states `lib`, reads each file that it has not read before as stating `lib` too, and each file again as it first read it, is asked for two files.
+///
+/// Expected behavior:
+/// - the check panics, saying that a reader that has read nothing gives the same reading.
+#[test]
+#[should_panic(expected = "a reader that has read nothing gives the same reading")]
+fn a_reader_that_carries_what_it_read_into_the_next_file_fails_the_check() {
+    assert_reads_by_content(|| planted(Lie::CarriesWhatItRead), &FILES);
 }
 
 /// A reader that reads a file of no bytes as stating a folder fails the check.

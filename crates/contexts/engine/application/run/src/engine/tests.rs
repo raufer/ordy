@@ -286,7 +286,7 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
 /// Scenario: a codebase as read holds the project `lib`, whose file `lib/pyproject.toml` cannot be read, `no TOML`; the reasons why a codebase has no roots are each answered for the folder `shop`: the root `lib/src` that `lib` states; `lib`'s file, which cannot be read; the given root `lib`; the project `lib` given twice; and the root that a project `other`, which the codebase does not hold, states, and its file that cannot be read.
 ///
 /// Expected behavior:
-/// - the stated root is unanswered as an unknown root, `lib/src`, which `lib/pyproject.toml` states;
+/// - the stated root is unanswered as an unknown root, `lib/src`, which `lib/pyproject.toml` states, under the folder `shop`;
 /// - the file that cannot be read is unanswered as an unreadable project, `lib/pyproject.toml`, for `no TOML`, under the folder `shop`;
 /// - the other four are each unanswered as a graph that could not be built, with the folder `shop` and the reason's own text.
 #[test]
@@ -334,6 +334,7 @@ fn a_codebase_with_no_roots_is_the_input_s_where_a_project_s_file_says_why() {
     assert_eq!(
         stated,
         Unanswered::UnknownRoot {
+            folder: named("shop"),
             root: named("lib/src"),
             source: named("lib/pyproject.toml"),
         }
@@ -362,7 +363,7 @@ fn a_codebase_with_no_roots_is_the_input_s_where_a_project_s_file_says_why() {
 /// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere`, and then as a file that cannot be read, `no TOML`.
 ///
 /// Expected behavior:
-/// - the first is unanswered as an unknown root, `nowhere`, which `pyproject.toml` states;
+/// - the first is unanswered as an unknown root, `nowhere`, which `pyproject.toml` states, under the folder `shop`;
 /// - the second as an unreadable project, `pyproject.toml`, for `no TOML`, under the folder `shop`.
 #[test]
 fn the_engine_refuses_the_input_where_a_project_s_file_states_no_root_that_holds_a_file() {
@@ -380,6 +381,7 @@ fn the_engine_refuses_the_input_where_a_project_s_file_states_no_root_that_holds
     assert_eq!(
         nowhere,
         Err(Unanswered::UnknownRoot {
+            folder: "shop".to_owned(),
             root: "nowhere".to_owned(),
             source: "pyproject.toml".to_owned(),
         })

@@ -82,6 +82,7 @@ pub(super) fn unrooted(folder: &str, read: &AsRead, unfound: &Unfound) -> Unansw
     match unfound {
         Unfound::Stated { project, root } => match file_of(project) {
             Some(stated) => Unanswered::UnknownRoot {
+                folder: folder.to_owned(),
                 root: root.clone(),
                 source: stated.file.clone(),
             },

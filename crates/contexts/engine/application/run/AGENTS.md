@@ -30,7 +30,7 @@ Owns:
 - **spelling**: an answer in the engine's own words written in the published language.
 - **build**: the reading of a tree of files into what its codebase says, `read`, the codebase as read, `AsRead`.
 
-Reads from below: refusal, reason and the published profile, from `formats`; tree, working tree, entry and parser, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, view and component, from `graph`.
+Reads from below: refusal, reason and the published profile, from `formats`; tree, working tree, entry, parser, reader of projects' files and reading, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, view and component, from `graph`.
 
 Reads from the specification: profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree and left out, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 

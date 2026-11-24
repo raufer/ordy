@@ -152,10 +152,10 @@ impl Refusal {
         Self::of(Reason::UnreadableFolder, &[folder, why])
     }
 
-    /// Returns the refusal of a root that a project's file, at `source`, states, and that holds no file of the codebase.
+    /// Returns the refusal of a command that is asked about `folder`, where a root, `root`, that a project's file, at `source`, states holds no file of the codebase.
     #[must_use]
-    pub fn unknown_root(root: &str, source: &str) -> Self {
-        Self::of(Reason::UnknownRoot, &[root, source])
+    pub fn unknown_root(folder: &str, root: &str, source: &str) -> Self {
+        Self::of(Reason::UnknownRoot, &[folder, root, source])
     }
 
     /// Returns the refusal of a command that is asked about `folder`, where the project's file at `project` cannot be read, for the reason `why`.

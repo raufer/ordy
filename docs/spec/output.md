@@ -106,7 +106,7 @@ The reasons:
 | `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
 | `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one | `folder` |
 | `unreadable_folder` | `generic` | the folder that `profile` is asked about, or what it holds, cannot be read | `folder`, `why` |
-| `unknown_root` | `not_found` | a project's file states a root under which no file of the codebase stands (1.19 of [`graph.md`](graph.md)) | `root`, `source` |
+| `unknown_root` | `not_found` | a project's file states a root under which no file of the codebase stands (1.19 of [`graph.md`](graph.md)) | `folder`, `root`, `source` |
 | `unreadable_project` | `invalid_input` | a project's file cannot be read (1.30 of [`graph.md`](graph.md)) | `folder`, `project`, `why` |
 | `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, or their roots cannot be found for a reason that no project's file gives (1.19 of [`graph.md`](graph.md)), a fault of the program and none of the files | `folder`, `why` |
 

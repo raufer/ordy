@@ -220,6 +220,7 @@ impl Reason {
                 ),
             ],
             Self::UnknownRoot => &[
+                ("folder", "The path that was asked about, as it was given."),
                 ("root", "The root, by its path from the codebase's top."),
                 (
                     "source",

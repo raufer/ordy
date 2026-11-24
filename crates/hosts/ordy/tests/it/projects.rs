@@ -69,7 +69,7 @@ fn refused(printed: &Output) -> Result<Refused, String> {
 /// Expected behavior:
 /// - the three repositories are made;
 /// - the first exits `0`: its one cycle holds `src/a.py` and `src/b.py`, under the root that its file states, and the one statement of roots not read is `tools/pyproject.toml`;
-/// - the second is refused `unknown_root`, with the root `lib` and its source `pyproject.toml`, and exits `3`;
+/// - the second is refused `unknown_root`, with the folder as it was asked, the root `lib` and its source `pyproject.toml`, and exits `3`;
 /// - the third is refused `unreadable_project`, with the project `pyproject.toml`, and exits `6`.
 #[test]
 fn the_program_reads_each_project_s_file_for_its_roots() {
@@ -124,7 +124,11 @@ fn the_program_reads_each_project_s_file_for_its_roots() {
         unknown,
         Ok((
             "unknown_root".to_owned(),
-            pairs(&[("root", "lib"), ("source", "pyproject.toml")]),
+            pairs(&[
+                ("folder", rootless.to_str().unwrap()),
+                ("root", "lib"),
+                ("source", "pyproject.toml")
+            ]),
             Some(3)
         ))
     );

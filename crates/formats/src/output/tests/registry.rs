@@ -153,7 +153,11 @@ fn every_reason_has_the_page_s_code_and_declared_keys() {
             ),
             ("bare_repository", Code::InvalidInput, vec!["folder"]),
             ("unreadable_folder", Code::Generic, vec!["folder", "why"]),
-            ("unknown_root", Code::NotFound, vec!["root", "source"]),
+            (
+                "unknown_root",
+                Code::NotFound,
+                vec!["folder", "root", "source"]
+            ),
             (
                 "unreadable_project",
                 Code::InvalidInput,
@@ -189,7 +193,7 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::InsideRepository => Refusal::inside_repository("a", "b"),
             Reason::BareRepository => Refusal::bare_repository("a"),
             Reason::UnreadableFolder => Refusal::unreadable_folder("a", "b"),
-            Reason::UnknownRoot => Refusal::unknown_root("a", "b"),
+            Reason::UnknownRoot => Refusal::unknown_root("a", "b", "c"),
             Reason::UnreadableProject => Refusal::unreadable_project("a", "b", "c"),
             Reason::UnbuiltGraph => Refusal::unbuilt_graph("a", "b"),
         };

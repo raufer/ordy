@@ -90,6 +90,8 @@ pub enum Unanswered {
     },
     /// A root that a project's file states holds no file of the codebase.
     UnknownRoot {
+        /// The folder that was asked of, as it was given.
+        folder: String,
         /// The root, by its path from the folder's top.
         root: String,
         /// The path of the `pyproject.toml` that states it, from the folder's top.
@@ -136,7 +138,7 @@ impl fmt::Display for Unanswered {
                 formatter,
                 "`{folder}`, or what it holds, could not be read: {why}. Mend what refused, and ask again."
             ),
-            Self::UnknownRoot { root, source } => write!(
+            Self::UnknownRoot { root, source, .. } => write!(
                 formatter,
                 "The root `{root}`, which `{source}` states, holds no file of the codebase. Mend what the file states."
             ),

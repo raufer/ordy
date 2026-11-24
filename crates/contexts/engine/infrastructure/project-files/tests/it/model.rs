@@ -8,7 +8,7 @@ use model::written::{Reading, Value, stated};
 use ordy_project_files::ProjectFiles;
 use ports::Projects;
 
-/// The backends that the files name: none, each of the six, one that is not read, and a value that is no text.
+/// The backends that the files name: none, each of the six, one that is not read, one of the six with a space after it, and a value that is no text.
 fn backends() -> Vec<Option<Value>> {
     let named = [
         "setuptools.build_meta",
@@ -19,6 +19,7 @@ fn backends() -> Vec<Option<Value>> {
         "poetry.core.masonry.api",
         "pdm.backend",
         "maturin",
+        "hatchling.build ",
     ];
     let mut backends: Vec<Option<Value>> = vec![None, Some(Value::Other)];
     backends.extend(named.iter().map(|name| Some(text(name))));
@@ -26,7 +27,7 @@ fn backends() -> Vec<Option<Value>> {
 }
 
 /// The keys that a backend reads or that make a form that is not read, and two tables on the way to them.
-const KEYS: [&[&str]; 18] = [
+const KEYS: [&[&str]; 19] = [
     &["tool", "setuptools", "package-dir"],
     &["tool", "setuptools", "packages"],
     &["tool", "setuptools", "py-modules"],
@@ -52,6 +53,7 @@ const KEYS: [&[&str]; 18] = [
     &["tool", "hatch", "build", "targets", "wheel", "only-include"],
     &["tool"],
     &["build-system"],
+    &["tool", "setuptools", "packages", "find", "where"],
 ];
 
 /// Returns `text` as a value.
@@ -92,6 +94,7 @@ fn values() -> Vec<Value> {
         texts(&["."]),
         texts(&[""]),
         texts(&["lib/pkg/..", "data"]),
+        texts(&["src", "./src"]),
         list(vec![Value::Other]),
         table(vec![("", text("lib"))]),
         table(vec![("pkg", text("code"))]),
@@ -245,10 +248,10 @@ fn differing(files: &[(String, BTreeMap<String, Value>, Vec<String>)]) -> Vec<St
 
 /// The reader gives the model's reading of every file that one key of each backend makes.
 ///
-/// Scenario: for projects at the top and at `p`, every file that names one of the ten backends, or none, and gives one of the eighteen keys one of the twenty-three values, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
+/// Scenario: for projects at the top and at `p`, every file that names one of the ten backends, or none, and gives one of the nineteen keys one of the twenty-four values, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
 ///
 /// Expected behavior:
-/// - 57,960 files are read;
+/// - 70,224 files are read;
 /// - the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key() {
@@ -266,16 +269,16 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key() {
         }
     }
 
-    assert_eq!(files.len(), 57_960);
+    assert_eq!(files.len(), 70_224);
     assert_eq!(differing(&files), Vec::<String>::new());
 }
 
 /// The reader gives the model's reading of every file that two keys make, and of a file that is no TOML.
 ///
-/// Scenario: for a project at `p`, every file that names one of the ten backends, or none, and gives two of the eighteen keys each one of three values, a folder `lib`, a list of two folders and a value of another kind, is written as TOML and read by the reader and by the model, with no path beside it; then the bytes `[project` are read by the reader, and no file by the model.
+/// Scenario: for a project at `p`, every file that names one of the ten backends, or none, and gives two of the nineteen keys each one of three values, a folder `lib`, a list of two folders and a value of another kind, is written as TOML and read by the reader and by the model, with no path beside it; then the bytes `[project` are read by the reader, and no file by the model.
 ///
 /// Expected behavior:
-/// - 13,770 files are read, and the reader's reading of each is the model's;
+/// - 16,929 files are read, and the reader's reading of each is the model's;
 /// - the bytes that are no TOML cannot be read, by the reader as by the model, the reader saying that the file is no TOML.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
@@ -296,7 +299,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
 
     let broken = ProjectFiles.reading("p", b"[project", &[]);
 
-    assert_eq!(files.len(), 13_770);
+    assert_eq!(files.len(), 16_929);
     assert_eq!(differing(&files), Vec::<String>::new());
     assert_eq!(stated("p", None, &[]), Reading::Unread);
     assert!(
@@ -378,7 +381,7 @@ fn statements() -> Vec<Statement> {
 /// Scenario: for a project at the top, every file that names one of the ten backends, or none, and gives two of the twenty-seven statements of setuptools' and hatchling's keys, the second put after the first, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
 ///
 /// Expected behavior:
-/// - 24,570 files are read, and the reader's reading of each is the model's.
+/// - 27,027 files are read, and the reader's reading of each is the model's.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_two_statements() {
     let statements = statements();
@@ -394,6 +397,6 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_statements() {
         }
     }
 
-    assert_eq!(files.len(), 24_570);
+    assert_eq!(files.len(), 27_027);
     assert_eq!(differing(&files), Vec::<String>::new());
 }

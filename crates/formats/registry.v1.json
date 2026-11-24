@@ -169,6 +169,7 @@
       "message": "A root that a project's file states holds no file of the codebase.",
       "fix": "Mend what the file that `source` names states of its roots, so that each root it states holds a file of the codebase.",
       "details": {
+        "folder": "The path that was asked about, as it was given.",
         "root": "The root, by its path from the codebase's top.",
         "source": "The path of the project's `pyproject.toml` that states it, from the codebase's top."
       }

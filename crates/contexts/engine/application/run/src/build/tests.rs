@@ -326,3 +326,38 @@ fn the_codebase_is_linked_under_the_roots_given_in_their_order() {
     );
     assert_eq!(cycles(&read, &["b", "a"]), Ok(Vec::new()));
 }
+
+/// The codebase is linked under the roots that a project's file states, in their order, which decides the file that a name gives.
+///
+/// Scenario: a tree holds `a/m.py`, which imports `n`, `a/n.py`, which imports `m`, `b/m.py`, which imports nothing, and the top's `pyproject.toml`. It is read with the file read as stating the roots `a` and `b`, in that order, and then `b` and `a`, and linked under the roots of its projects.
+///
+/// Expected behavior:
+/// - under `a` and `b`, `m` gives `a/m.py`, and the one cycle holds `a/m.py` and `a/n.py`;
+/// - under `b` and `a`, `m` gives `b/m.py`, and there is no cycle.
+#[test]
+fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order() {
+    let stating = |roots: &[&str]| {
+        let projects = MemoryProjects::new().with(
+            b"[project]\n",
+            Reading::Roots(roots.iter().map(|root| (*root).to_owned()).collect()),
+        );
+        reading_with(
+            &[
+                (b"a/m.py", "import n\n"),
+                (b"a/n.py", "import m\n"),
+                (b"b/m.py", "x = 1\n"),
+                (b"pyproject.toml", "[project]\n"),
+            ],
+            &projects,
+        )
+    };
+
+    let first = stating(&["a", "b"]);
+    let second = stating(&["b", "a"]);
+
+    assert_eq!(
+        cycles(&first, &[]),
+        Ok(vec![vec!["a/m.py".to_owned(), "a/n.py".to_owned()]])
+    );
+    assert_eq!(cycles(&second, &[]), Ok(Vec::new()));
+}

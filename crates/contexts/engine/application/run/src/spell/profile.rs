@@ -83,9 +83,10 @@ pub fn profile(
         Err(Unanswered::Unreadable { why, .. }) => {
             (Refusal::unreadable_folder(&folder, &echo(&why)), None)
         }
-        Err(Unanswered::UnknownRoot { root, source }) => {
-            (Refusal::unknown_root(&echo(&root), &echo(&source)), None)
-        }
+        Err(Unanswered::UnknownRoot { root, source, .. }) => (
+            Refusal::unknown_root(&folder, &echo(&root), &echo(&source)),
+            None,
+        ),
         Err(Unanswered::UnreadableProject { project, why, .. }) => (
             Refusal::unreadable_project(&folder, &echo(&project), &echo(&why)),
             None,

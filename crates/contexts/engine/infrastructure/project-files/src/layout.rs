@@ -8,12 +8,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use graph::TOP;
 use ports::Reading;
 
 use crate::value::Value;
-
-/// The folder that names the tree's top.
-const TOP: &str = ".";
 
 /// The backend of a file that names none, as pip and uv build it (1.23).
 const SETUPTOOLS: &str = "setuptools.build_meta";
@@ -88,7 +86,7 @@ fn placed(folder: &str, path: &str) -> Result<String, Why> {
     })
 }
 
-/// Returns the path of `name` in `folder`.
+/// Returns the path of `name` in `folder`, as `graph` joins a root's path to a module's, in a function of its own that it does not publish: this crate keeps its own, so that the domain publishes no helper of paths for one adapter.
 fn joined(folder: &str, name: &str) -> String {
     if folder == TOP {
         name.to_owned()

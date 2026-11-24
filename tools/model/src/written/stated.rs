@@ -30,22 +30,25 @@ pub enum Reading {
     Roots(Vec<String>),
     /// Nothing that 1.25 to 1.28 read: the root is inferred (1.18).
     Nothing,
-    /// A form that this version does not read: the root is inferred, and
-    /// an answer says that the file was not read for its roots (1.31).
+    /// A form that this version does not read: the project is passed over
+    /// (1.19, 1.31).
     NotRead,
-    /// The file cannot be read (1.30).
+    /// The file is invalid: the project is passed over (1.19, 1.30). The
+    /// name is the reader's of `ports`, which the change that reads the
+    /// pages' word renames with it.
     Unread,
 }
 
 impl Reading {
     /// Returns what the project states, as the roots are found from it:
-    /// the folders read, nothing where nothing is read or the form is not
-    /// read, and unread where the file cannot be read.
+    /// the folders read, nothing where nothing is read, a form not read,
+    /// and an invalid file.
     #[must_use]
     pub fn states(&self) -> States {
         match self {
             Self::Roots(folders) => States::Roots(folders.clone()),
-            Self::Nothing | Self::NotRead => States::Nothing,
+            Self::Nothing => States::Nothing,
+            Self::NotRead => States::NotRead,
             Self::Unread => States::Unread,
         }
     }

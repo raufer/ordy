@@ -1,24 +1,28 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states where it cannot be read (1.30): its roots are not known, whatever else it states.
+//! What a project's file states where it is invalid (1.30): the project is passed over, and its root inferred (1.19), whatever else the file states.
 
-use super::super::super::{Reading, TOP, Unfound, Value, stated};
+use super::super::super::{Reading, TOP, Value, Why, stated};
 use super::{
     DEV_DIRS, FLAT, Held, MODULE, MODULE_ROOT, MODULES, PACKAGE_DIR, PACKAGES, PDM_DIR,
     POETRY_PACKAGES, WHEEL, WHERE, each_held, file, hatch, lib_dir, list, st, table, text,
 };
 
-/// Returns what a file that cannot be read gives: the reading, and no roots, for the top's project, whose roots cannot be read.
+/// Returns what an invalid file of the top's project gives, its package in its folder: the reading, the top as the root, inferred, and the project passed over for its invalid file.
 fn unread() -> Held {
-    (Reading::Unread, Err(Unfound::Unread(TOP.to_owned())))
+    (
+        Reading::Unread,
+        Ok(vec![TOP.to_owned()]),
+        Some(Why::Invalid),
+    )
 }
 
-/// A file of setuptools that cannot be read leaves the project's roots unknown, and the codebase unread, whatever else it states.
+/// An invalid file of setuptools passes its project over, and its root is inferred, whatever else the file states.
 ///
 /// Scenario: projects of `setuptools.build_meta` at the tree's top, each with its package in its folder, whose `tool` is a text; whose `tool.setuptools` is a list; whose `package-dir` is a list; gives the empty name a number, beside a `where` of `src`; gives the empty name `../x`, above the top; gives `demo_pkg` the folder `/x`, from the system's root; whose `package-dir` gives the empty name `lib` beside a `packages` that is a text; whose `where` is a text; whose `find` is a text; whose `where` is `../x`, beside a `setup.py`; whose `py-modules` lists a number; and whose `packages` is a number.
 ///
 /// Expected behavior:
 /// - each of the twelve is read as unread;
-/// - the codebase of each has no roots, for the top's project, whose roots cannot be read.
+/// - the top's project is passed over for its invalid file, and rooted at the top, inferred.
 #[test]
 fn a_file_of_setuptools_that_cannot_be_read_leaves_the_roots_unknown() {
     let dir = |name: &str, folder: Value| st(vec![(PACKAGE_DIR, table(vec![(name, folder)]))]);
@@ -52,13 +56,13 @@ fn a_file_of_setuptools_that_cannot_be_read_leaves_the_roots_unknown() {
     assert_eq!(each_held(&cases), vec![unread(); 12]);
 }
 
-/// A file of no TOML, or of another backend, that cannot be read leaves the project's roots unknown, and the codebase unread, whatever else it states.
+/// A file of no TOML, or an invalid file of another backend, passes its project over, and its root is inferred, whatever else the file states.
 ///
 /// Scenario: projects at the tree's top, each with its package in its folder: one whose file is no TOML; whose `build-system` is a text; whose backend is a number; of hatchling, whose `tool.hatch` is a number; whose wheel's `packages` is a text; names `/demo_pkg`, from the system's root; names the empty text; names `..`, above the top; whose `dev-mode-dirs` name the empty text, alone and beside the wheel's `packages` naming `demo_pkg`; name `/x`, from the system's root, beside the wheel's own `dev-mode-dirs`; whose wheel's `sources` stand beside a `packages` that is a text; of `uv_build`, whose `module-root` is a list, `../x`, above the top, and `/x`, from the system's root; of poetry-core, which lists a `packages` item that is no table, and an item whose `from` is a list; of flit-core, which names the module `a..b`, and names it by a list; and of pdm-backend, whose `package-dir` is a list, and `../x`, above the top.
 ///
 /// Expected behavior:
 /// - the file that is no TOML is read as unread;
-/// - each of the twenty others is read as unread, and the codebase of each has no roots, for the top's project, whose roots cannot be read.
+/// - each of the twenty others is read as unread, and the top's project is passed over for its invalid file and rooted at the top, inferred.
 #[test]
 fn a_file_of_another_backend_that_cannot_be_read_leaves_the_roots_unknown() {
     let of = |backend: &str, keys: &'static [&'static str], value: Value| {

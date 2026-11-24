@@ -107,8 +107,8 @@ fn drawn(rng: &mut Rng) -> Drawn {
     }
 }
 
-/// Returns the model's roots as this crate holds them.
-fn as_here(found: Result<Vec<written::Root>, written::Unfound>) -> Result<Vec<Root>, Unfound> {
+/// Returns the model's roots as this crate holds them: the roots where the model passes no project over; and where it passes one over, the refusal that this crate still gives for the first such project, a stated root that holds no file or a file that cannot be read, until the change that makes the program read the pages' passing over (1.19 of `docs/spec/graph.md`) brings this crate to the model.
+fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Vec<Root>, Unfound> {
     let root = |root: written::Root| Root {
         folder: root.folder,
         source: match root.source {
@@ -117,20 +117,29 @@ fn as_here(found: Result<Vec<written::Root>, written::Unfound>) -> Result<Vec<Ro
             written::Source::Inferred => Source::Inferred,
         },
     };
-    match found {
-        Ok(found) => Ok(found.into_iter().map(root).collect()),
-        Err(written::Unfound::Given(root)) => Err(Unfound::Given { root }),
-        Err(written::Unfound::Stated { project, root }) => Err(Unfound::Stated { project, root }),
-        Err(written::Unfound::Unread(project)) => Err(Unfound::Unread { project }),
+    let found = match found {
+        Ok(found) => found,
+        Err(written::Unfound::Given(root)) => return Err(Unfound::Given { root }),
+    };
+    match found.passed.into_iter().next() {
+        None => Ok(found.roots.into_iter().map(root).collect()),
+        Some(written::Passed {
+            project,
+            why: written::Why::Empty(root),
+        }) => Err(Unfound::Stated { project, root }),
+        Some(written::Passed {
+            project,
+            why: written::Why::Invalid | written::Why::NotRead,
+        }) => Err(Unfound::Unread { project }),
     }
 }
 
-/// The roots of a codebase, or why it has none, are the reference model's.
+/// The roots of a codebase, or why it has none, are the reference model's, and where the model passes a project over, this crate refuses for that project until it reads the pages' passing over.
 ///
 /// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 or 2 roots, or states what cannot be read. Each is given to the model and to `roots`.
 ///
 /// Expected behavior:
-/// - the roots are the model's, in the same order, each with the same source, and a refusal is the model's, with the same root and project;
+/// - the roots are the model's, in the same order, each with the same source, where the model passes no project over; a refusal of a given root is the model's, with the same root; and where the model passes a project over, this crate refuses for the first such project, a stated root that holds no file with the same root, and an invalid file;
 /// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, and 100 refusals of each of the three kinds.
 #[test]
 fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {

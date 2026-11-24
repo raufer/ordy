@@ -58,15 +58,17 @@ pub struct Held {
     pub left_out: Vec<(Vec<u8>, Left)>,
 }
 
-/// Returns `entries` read: the files whose name ends in `.py` and whose
-/// path is text, as the codebase's files (1.13); and each link, each nested
-/// tree and each file that ends in `.py` whose path is no text, as left out
-/// (1.14). A file of another ending is neither.
+/// Returns `entries` read: the files whose name ends in `.py` and holds at
+/// least one character before it, and whose path is text, as the
+/// codebase's files (1.13); and each link, each nested tree and each such
+/// file whose path is no text, as left out (1.14). A file of another
+/// ending, or named `.py` alone, is neither.
 #[must_use]
 pub fn held(entries: &[Entry]) -> Held {
     let (mut files, mut left_out) = (BTreeSet::new(), BTreeSet::new());
     for Entry { path, stands } in entries {
-        let python = path.strip_suffix(b".py").is_some();
+        let name = path.rsplit(|byte| *byte == b'/').next().unwrap_or(path);
+        let python = name.len() > b".py".len() && name.ends_with(b".py");
         match (stands, std::str::from_utf8(path)) {
             (Stands::Link, _) => {
                 left_out.insert((path.clone(), Left::Link));

@@ -2,6 +2,7 @@
 //! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports (2.21 to 2.27 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 
 use crate::graph::{Certainty, Edge, File, IMPORT_STATEMENT, Loads};
 
@@ -25,6 +26,20 @@ pub struct External {
     pub loads: Loads,
 }
 
+/// A statement of a file that names an external package: one for each
+/// statement and each package that its names enter, kept so that the
+/// statements that enter a package can be counted (2.26).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Entering {
+    /// The file whose statement names the package.
+    pub file: File,
+    /// The package's import root.
+    pub package: String,
+    /// The statement's number in its file, where the caller gives one
+    /// (2.18).
+    pub statement: Option<NonZeroU32>,
+}
+
 /// A missing import of a file: a statement whose name the codebase holds
 /// in part and no further, or a relative name that names nothing (2.27).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -38,6 +53,9 @@ pub struct Missing {
     pub name: String,
     /// The hop word of where the statement stands.
     pub loads: Loads,
+    /// The statement's number in its file, where the caller gives one, so
+    /// that missing imports can be counted by statement (2.18, 2.27).
+    pub statement: Option<NonZeroU32>,
 }
 
 /// A codebase as read: what a codebase as written is read into (2.21 to
@@ -49,6 +67,9 @@ pub struct AsRead {
     pub edges: Vec<Edge>,
     /// The edges into external packages.
     pub external: BTreeSet<External>,
+    /// The statements that name an external package, each with the
+    /// package.
+    pub entering: BTreeSet<Entering>,
     /// Each file's missing imports.
     pub missing: BTreeSet<Missing>,
 }
@@ -184,11 +205,21 @@ impl AsRead {
 pub fn read(codebase: &Codebase) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Certainty> = BTreeMap::new();
     let (mut external, mut missing) = (BTreeSet::new(), BTreeSet::new());
-    for (file, Import { imported, loads }) in &codebase.imports {
+    let mut entering = BTreeSet::new();
+    for (
+        file,
+        Import {
+            imported,
+            loads,
+            statement,
+        },
+    ) in &codebase.imports
+    {
         let kept = |name: String| Missing {
             file: file.clone(),
             name,
             loads: *loads,
+            statement: *statement,
         };
         let (name, looked) = match target(imported, file, codebase) {
             Ok(found) => found,
@@ -206,9 +237,15 @@ pub fn read(codebase: &Codebase) -> AsRead {
                 on_the_way.next_back()
             }
             Given::Nothing => {
+                let package = name.split('.').next().unwrap_or_default().to_owned();
+                entering.insert(Entering {
+                    file: file.clone(),
+                    package: package.clone(),
+                    statement: *statement,
+                });
                 external.insert(External {
                     file: file.clone(),
-                    package: name.split('.').next().unwrap_or_default().to_owned(),
+                    package,
                     loads: *loads,
                 });
                 None
@@ -239,6 +276,7 @@ pub fn read(codebase: &Codebase) -> AsRead {
     AsRead {
         edges,
         external,
+        entering,
         missing,
     }
 }

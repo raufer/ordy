@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 
 use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
 use crate::written::{
-    AsRead, Codebase, External, Import, Imported, Missing, Origin, PARENT_PACKAGE, read,
+    AsRead, Codebase, Entering, External, Import, Imported, Missing, Origin, PARENT_PACKAGE, read,
 };
 
 use super::owned;
@@ -75,6 +75,7 @@ fn missing(file: &str, name: &str) -> Missing {
         file: file.to_owned(),
         name: name.to_owned(),
         loads: Loads::AtImport,
+        statement: None,
     }
 }
 
@@ -109,6 +110,7 @@ fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way
             },
         },
         loads: Loads::AtImport,
+        statement: None,
     };
 
     let of = |import: &[Import]| {
@@ -388,7 +390,8 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
         [Missing {
             file: "q.py".to_owned(),
             name: "a.b.nothing".to_owned(),
-            loads: Loads::Later
+            loads: Loads::Later,
+            statement: None,
         }]
     );
     assert_eq!(
@@ -398,5 +401,64 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
             edge("q.py", "a/__init__.py", Loads::Later, PARENT_PACKAGE),
             edge("q.py", "a/__init__.py", Loads::AtImport, PARENT_PACKAGE),
         ])
+    );
+}
+
+/// Each statement that names an external package is kept with the package and its number, and a missing import with its statement's number, so that both can be counted by statement.
+///
+/// Scenario: on the plain codebase, `q.py` holds four statements, numbered as they stand: the first imports the modules `zz` and `yy`, of no file; the second imports `zz.sub`; the third imports `nothing` and `other` from `a.x`, which the package `a` does not hold; and the fourth imports `a.x.nothing`. A fifth import of `zz`, numbered by no statement, stands beside them.
+///
+/// Expected behavior:
+/// - the statements that enter an external package are the first, into `yy` and into `zz`, the second, into `zz`, and the unnumbered import, into `zz`: four, of three statements and one import unnumbered;
+/// - the missing imports kept are `a.x.nothing`, of the third statement and of the fourth, and `a.x.other`, of the third: the third statement is missing two names;
+/// - the edges into external packages are one to `yy` and one to `zz`, each once whatever the statements.
+#[test]
+fn a_statement_into_an_external_package_and_a_missing_import_keep_the_statement_that_writes_them() {
+    let at = |number: u32| NonZeroU32::new(number).unwrap_or(NonZeroU32::MIN);
+    let imports = [
+        module("zz").in_statement(at(1)),
+        module("yy").in_statement(at(1)),
+        module("zz.sub").in_statement(at(2)),
+        name("a.x", "nothing").in_statement(at(3)),
+        name("a.x", "other").in_statement(at(3)),
+        module("a.x.nothing").in_statement(at(4)),
+        module("zz"),
+    ]
+    .map(|import| ("q.py", import));
+
+    let read = reading(&[&PLAIN[..], &["q.py"]].concat(), &imports);
+
+    let entering = |package: &str, statement: Option<u32>| Entering {
+        file: "q.py".to_owned(),
+        package: package.to_owned(),
+        statement: statement.map(at),
+    };
+    let kept = |name: &str, statement: u32| Missing {
+        statement: Some(at(statement)),
+        ..missing("q.py", name)
+    };
+    assert_eq!(
+        read.entering.into_iter().collect::<Vec<_>>(),
+        [
+            entering("yy", Some(1)),
+            entering("zz", None),
+            entering("zz", Some(1)),
+            entering("zz", Some(2)),
+        ]
+    );
+    assert_eq!(
+        read.missing.into_iter().collect::<Vec<_>>(),
+        [
+            kept("a.x.nothing", 3),
+            kept("a.x.nothing", 4),
+            kept("a.x.other", 3)
+        ]
+    );
+    assert_eq!(
+        read.external
+            .iter()
+            .map(|edge| edge.package.as_str())
+            .collect::<Vec<_>>(),
+        ["yy", "zz"]
     );
 }

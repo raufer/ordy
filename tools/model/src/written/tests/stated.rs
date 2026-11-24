@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::super::{Project, Reading, TOP, Unfound, Value, roots, stated};
+use super::super::{Project, Reading, TOP, Unfound, Value, Why, roots, stated};
 
 mod forms;
 mod hatchling;
@@ -68,8 +68,8 @@ fn file(backend: Option<&str>, keyed: Vec<Keyed<'_>>) -> Value {
     Value::Table(fields)
 }
 
-/// What a case gives: the reading of the project's file, and the roots found from it, or why there are none.
-type Held = (Reading, Result<Vec<String>, Unfound>);
+/// What a case gives: the reading of the project's file; the roots found from it, or why there are none; and why the project is passed over, where it is.
+type Held = (Reading, Result<Vec<String>, Unfound>, Option<Why>);
 
 /// Returns what a tree whose top is the one project gives, with `file` as its `pyproject.toml` and `files` beside it.
 fn held(file: &Value, files: &[&str]) -> Held {
@@ -89,9 +89,14 @@ fn held(file: &Value, files: &[&str]) -> Held {
         folder: TOP.to_owned(),
         states: reading.states(),
     };
-    let found = roots(&codebase, &[], &[project])
-        .map(|found| found.into_iter().map(|root| root.folder).collect());
-    (reading, found)
+    let found = roots(&codebase, &[], &[project]);
+    let why = found
+        .as_ref()
+        .ok()
+        .and_then(|found| found.passed.first())
+        .map(|passed| passed.why.clone());
+    let folders = found.map(|found| found.roots.into_iter().map(|root| root.folder).collect());
+    (reading, folders, why)
 }
 
 /// Returns what each of `cases`, a file with the files beside it, gives.
@@ -109,12 +114,12 @@ fn found(folders: &[&str]) -> Vec<String> {
 
 /// Returns what a file that states `folders` gives: the reading, and those folders as the roots.
 fn states(folders: &[&str]) -> Held {
-    (Reading::Roots(found(folders)), Ok(found(folders)))
+    (Reading::Roots(found(folders)), Ok(found(folders)), None)
 }
 
 /// Returns what a file that states nothing gives: the reading, and `inferred` as the root.
 fn nothing(inferred: &str) -> Held {
-    (Reading::Nothing, Ok(found(&[inferred])))
+    (Reading::Nothing, Ok(found(&[inferred])), None)
 }
 
 /// The package `demo_pkg` under `src`.

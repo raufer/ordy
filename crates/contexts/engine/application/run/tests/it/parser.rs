@@ -27,7 +27,10 @@ fn files() -> Vec<Vec<u8>> {
 /// - the header of each file's facts states the content id of its bytes;
 /// - each file's facts hold together, and are written as bytes;
 /// - each file asked twice gives the same facts, and a parser that has read nothing gives the same;
-/// - the file whose byte at offset 10 is not UTF-8 is read as not UTF-8 from offset 10;
+/// - the one file that is read as encoded writes its encoding in a comment of its first line, and none of the suite's own is read so;
+/// - each file that is not UTF-8, the suite's own from offset 17 and the one given from its first byte, is read as not UTF-8 from the offset, in bytes, of its first byte that is not;
+/// - no file that is UTF-8 is read as not UTF-8, the one that opens with a byte order mark among them;
+/// - the suite's own `def (` is read as invalid, at one place or more;
 /// - every file's facts state one extractor;
 /// - that extractor is `parse-ruff`'s, and the facts that the trait gives for each file are those that `extract` gives.
 #[test]

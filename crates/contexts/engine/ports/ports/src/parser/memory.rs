@@ -13,13 +13,17 @@ use super::port::Parser;
 /// The parser is made from the facts of a file that says nothing, which
 /// state its extractor, and gives them for any bytes that the test gave
 /// nothing for. Whatever it gives, it gives under the content id of the
-/// bytes asked and under its own extractor, as a parser does. Whether a
-/// file is UTF-8 is read from its bytes, whatever was given: bytes that
-/// are not say nothing, and are read as not UTF-8 from their first such
-/// byte; and facts given as not UTF-8 for bytes that are, are read as
-/// valid. So the form gives no facts that no parser could give for the
-/// bytes' encoding. Whether the grammar admits a file is the test's to
-/// give.
+/// bytes asked and under its own extractor, as a parser does.
+///
+/// Whether a file is UTF-8 is read from its bytes, whatever was given:
+/// bytes that are not are read as not UTF-8 from their first such byte,
+/// and facts given as not UTF-8 for bytes that are, are read as valid.
+/// Facts given as encoded are read as encoded whatever the bytes are, as
+/// a parser reads a file's declaration before it tries its bytes. A file
+/// that is not UTF-8, or that is encoded, says nothing: whatever else the
+/// facts given for it hold is left out, so that what the form gives holds
+/// together. Whether the grammar admits a file, and whether a file
+/// declares an encoding, are the test's to give.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryParser {
     /// The facts of a file that says nothing, which state the extractor.
@@ -41,8 +45,9 @@ impl MemoryParser {
 
     /// Returns the parser with `facts` as what the file of `bytes` says.
     /// Their header is given the content id of `bytes` and the parser's
-    /// extractor, whatever it stated, and whether the file is UTF-8 is
-    /// read from the bytes.
+    /// extractor, whatever it stated; whether the file is UTF-8 is read
+    /// from the bytes; and facts of a file whose text is not read say
+    /// nothing.
     #[must_use]
     pub fn with(mut self, bytes: &[u8], facts: Facts) -> Self {
         self.given.insert(ContentId::of(bytes), facts);
@@ -56,21 +61,28 @@ impl Parser for MemoryParser {
         let mut facts = self.given.get(&content).unwrap_or(&self.blank).clone();
         facts.header.content = content;
         facts.header.extractor = self.blank.header.extractor;
+        let encoded = matches!(facts.header.parse, ParseStatus::Encoded { .. });
         match std::str::from_utf8(bytes) {
-            Err(error) => {
+            Err(error) if !encoded => {
                 let offset = u64::try_from(error.valid_up_to()).unwrap_or(u64::MAX);
                 facts.header.parse = ParseStatus::NotUtf8 { offset };
-                facts.header.caps.clear();
-                facts.definitions.clear();
-                facts.imports.clear();
-                facts.lazy_modules.clear();
-                facts.all.clear();
             }
-            Ok(_) => {
-                if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) {
-                    facts.header.parse = ParseStatus::Valid;
-                }
+            Ok(_) if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) => {
+                facts.header.parse = ParseStatus::Valid;
             }
+            Err(_) | Ok(_) => {}
+        }
+        let read = match facts.header.parse {
+            ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => false,
+            ParseStatus::Valid | ParseStatus::Invalid(_) => true,
+        };
+        if !read {
+            facts.header.caps.clear();
+            facts.enclosures.clear();
+            facts.definitions.clear();
+            facts.imports.clear();
+            facts.lazy_modules.clear();
+            facts.all.clear();
         }
         facts
     }

@@ -10,6 +10,15 @@ use facts::Facts;
 /// and whenever they are read. It refuses nothing: a file that declares an
 /// encoding other than UTF-8, bytes that are not UTF-8, and bytes that the
 /// grammar does not admit, give facts whose header says so.
+///
+/// A file is read as encoded, its text not read, where it declares an
+/// encoding other than UTF-8, and under the name that it declares:
+/// [`declared_encoding`](super::declared_encoding) reads the declaration
+/// by the form that Python publishes, and an answer that a file is encoded
+/// agrees with it. The declaration is read before the bytes are tried, so
+/// a file that declares such an encoding is encoded whether its bytes are
+/// UTF-8 or not. Any other file whose bytes are not UTF-8 is read as not
+/// UTF-8 from the offset, in bytes, of its first byte that is not.
 pub trait Parser {
     /// Returns what the file of `bytes` says, as written.
     ///

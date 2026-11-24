@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The check's own proof: a parser that lies in one way fails it, by the
 //! check's own words, and one that does not lie passes. The parser that
-//! lies is in `planted.rs`.
+//! lies is in `planted.rs`. This file holds the lies of what a file's
+//! facts state beside how far the file was read, and the parser that does
+//! not lie; `tests/bytes.rs`, `tests/declaration.rs` and
+//! `tests/grammar.rs` hold the lies of how far a file was read, by what
+//! is misread.
 
 use super::assert_reads_by_content;
-use super::planted::{DECLARES, Lie, planted};
+use super::planted::{
+    CALLERS_LETTER, CALLERS_NOT_UTF_8, CALLERS_REFUSED, DECLARES, DECLARES_UTF_8, Lie, planted,
+};
+
+mod bytes;
+mod declaration;
+mod grammar;
 
 /// The three files that each test here gives: an import, an assignment,
 /// and another assignment.
@@ -118,187 +128,33 @@ fn one_file_twice_is_not_held_to_one_extractor() {
     assert_reads_by_content(|| planted(Lie::None), &[b"x = 1\n", b"x = 1\n"]);
 }
 
-/// A parser that reads every file as not UTF-8 fails the check.
-///
-/// Scenario: a parser that reads every file as not UTF-8 from offset 17, which is right for the check's own file that is not UTF-8, is asked for three files beside the check's own.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file that is UTF-8 is not read as not UTF-8.
-#[test]
-#[should_panic(expected = "a file that is UTF-8 is not read as not UTF-8")]
-fn a_parser_that_reads_every_file_as_not_utf_8_fails_the_check() {
-    assert_reads_by_content(|| planted(Lie::NotUtf8ForEveryFile), &FILES);
-}
-
-/// A parser that reads ASCII alone fails the check.
-///
-/// Scenario: a parser that reads a file as not UTF-8 from its first byte above 127 is asked for three files beside the check's own, whose file that is not UTF-8 holds a letter of two bytes, at offset 15, before the byte that is not, at offset 17.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file that is not UTF-8 is read as not UTF-8 from its offset.
-#[test]
-#[should_panic(expected = "a file that is not UTF-8 is read as not UTF-8 from its offset")]
-fn a_parser_that_reads_ascii_alone_fails_the_check() {
-    assert_reads_by_content(|| planted(Lie::ReadsAsciiAlone), &FILES);
-}
-
-/// A parser that counts a byte's offset in characters fails the check.
-///
-/// Scenario: a parser that says where a file stops being UTF-8 as a count of characters is asked for three files beside the check's own, whose file that is not UTF-8 holds a letter of two bytes before the byte that is not: 16 characters stand before that byte, and 17 bytes.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file that is not UTF-8 is read as not UTF-8 from its offset.
-#[test]
-#[should_panic(expected = "a file that is not UTF-8 is read as not UTF-8 from its offset")]
-fn a_parser_that_counts_a_byte_s_offset_in_characters_fails_the_check() {
-    assert_reads_by_content(|| planted(Lie::OffsetInCharacters), &FILES);
-}
-
-/// A parser that counts a byte's offset from the start of its line fails the check.
-///
-/// Scenario: a parser that says where a file stops being UTF-8 as an offset from the start of the byte's line is asked for three files beside the check's own, whose file that is not UTF-8 holds the byte on its second line, 7 bytes from that line's start and 17 from the file's.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file that is not UTF-8 is read as not UTF-8 from its offset.
-#[test]
-#[should_panic(expected = "a file that is not UTF-8 is read as not UTF-8 from its offset")]
-fn a_parser_that_counts_a_byte_s_offset_from_the_start_of_its_line_fails_the_check() {
-    assert_reads_by_content(|| planted(Lie::OffsetInItsLine), &FILES);
-}
-
-/// A parser that reads every file as encoded fails the check.
-///
-/// Scenario: a parser that reads every file as encoded in `latin-1` is asked for three files beside the check's own, none of which holds a comment.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file is read as encoded only where a comment of its first two lines writes the encoding.
-#[test]
-#[should_panic(
-    expected = "a file is read as encoded only where a comment of its first two lines writes the encoding"
-)]
-fn a_parser_that_reads_every_file_as_encoded_fails_the_check() {
-    assert_reads_by_content(|| planted(Lie::EncodedForEveryFile), &FILES);
-}
-
-/// A parser that reads a file as encoded by a comment on its third line fails the check.
-///
-/// Scenario: a parser that reads as encoded in `latin-1` every file that writes `latin-1` anywhere is asked for two files and a third whose third line is the comment `# coding: latin-1`.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file is read as encoded only where a comment of its first two lines writes the encoding.
-#[test]
-#[should_panic(
-    expected = "a file is read as encoded only where a comment of its first two lines writes the encoding"
-)]
-fn a_parser_that_reads_a_file_as_encoded_by_a_comment_on_its_third_line_fails_the_check() {
-    let on_its_third_line: &[u8] = b"import os\n\n# coding: latin-1\n";
-
-    assert_reads_by_content(
-        || planted(Lie::EncodedWhereverTheNameIsWritten),
-        &[FILES[0], FILES[1], on_its_third_line],
-    );
-}
-
-/// A parser that reads a file as encoded by a name written before a comment fails the check.
-///
-/// Scenario: a parser that reads as encoded in `latin-1` every file that writes `latin-1` anywhere is asked for two files and a third whose first line writes `latin-1` in a string, and after it a comment that does not.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file is read as encoded only where a comment of its first two lines writes the encoding.
-#[test]
-#[should_panic(
-    expected = "a file is read as encoded only where a comment of its first two lines writes the encoding"
-)]
-fn a_parser_that_reads_a_file_as_encoded_by_a_name_written_before_a_comment_fails_the_check() {
-    let before_a_comment: &[u8] = b"x = 'latin-1'  # a note\n";
-
-    assert_reads_by_content(
-        || planted(Lie::EncodedWhereverTheNameIsWritten),
-        &[FILES[0], FILES[1], before_a_comment],
-    );
-}
-
-/// A parser that reads a file as encoded by a name written in no comment fails the check.
-///
-/// Scenario: a parser that reads as encoded in `latin-1` every file that writes `latin-1` anywhere is asked for two files and a third whose one line writes `latin-1` in a string, and holds no comment.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file is read as encoded only where a comment of its first two lines writes the encoding.
-#[test]
-#[should_panic(
-    expected = "a file is read as encoded only where a comment of its first two lines writes the encoding"
-)]
-fn a_parser_that_reads_a_file_as_encoded_by_a_name_written_in_no_comment_fails_the_check() {
-    let in_no_comment: &[u8] = b"x = 'latin-1'\n";
-
-    assert_reads_by_content(
-        || planted(Lie::EncodedWhereverTheNameIsWritten),
-        &[FILES[0], FILES[1], in_no_comment],
-    );
-}
-
-/// A parser that reads a file as encoded in an encoding of no name fails the check.
-///
-/// Scenario: a parser that reads a file that declares an encoding as encoded in an encoding of no name is asked for two files and a third whose first line is the comment `# coding: latin-1`.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file is read as encoded only where a comment of its first two lines writes the encoding.
-#[test]
-#[should_panic(
-    expected = "a file is read as encoded only where a comment of its first two lines writes the encoding"
-)]
-fn a_parser_that_reads_a_file_as_encoded_in_an_encoding_of_no_name_fails_the_check() {
-    assert_reads_by_content(
-        || planted(Lie::EncodedInNoEncoding),
-        &[FILES[0], FILES[1], DECLARES],
-    );
-}
-
-/// A parser that says that a file that the grammar refuses is valid fails the check.
-///
-/// Scenario: a parser that gives a valid status for a file that the grammar refuses is asked for three files beside the check's own, of which `def (` is such a file.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file that the grammar refuses is read as invalid, at one place or more.
-#[test]
-#[should_panic(
-    expected = "a file that the grammar refuses is read as invalid, at one place or more"
-)]
-fn a_parser_that_says_that_a_file_that_the_grammar_refuses_is_valid_fails_the_check() {
-    assert_reads_by_content(|| planted(Lie::ValidForWhatTheGrammarRefuses), &FILES);
-}
-
-/// A parser that names no place where the grammar refuses a file fails the check.
-///
-/// Scenario: a parser that says that the grammar refuses a file, and names no place where it does, is asked for three files beside the check's own, of which `def (` is such a file.
-///
-/// Expected behavior:
-/// - the check panics, saying that a file that the grammar refuses is read as invalid, at one place or more.
-#[test]
-#[should_panic(
-    expected = "a file that the grammar refuses is read as invalid, at one place or more"
-)]
-fn a_parser_that_names_no_place_where_the_grammar_refuses_a_file_fails_the_check() {
-    assert_reads_by_content(|| planted(Lie::InvalidAtNoPlace), &FILES);
-}
-
 /// A parser that does not lie passes the check.
 ///
-/// Scenario: a parser with no lie is asked for four files of different bytes beside the check's own: an import, two assignments, and a file whose first line is the comment `# coding: latin-1` and whose second holds a byte that is not UTF-8, which the parser reads as encoded in `latin-1`.
+/// Scenario: a parser with no lie is asked for eight files of different bytes beside the check's own six: an import and two assignments; a file whose first line is the comment `# coding: latin-1` and whose second holds a byte that is not UTF-8, which it reads as encoded in `latin-1`; a file that declares `utf8` under a program line, and one that holds a letter of two bytes, each of which it reads as valid; a file that is not UTF-8 from offset 5; and a file that it says the grammar refuses on its second line.
 ///
 /// Expected behavior:
 /// - two files or more of different bytes are given;
 /// - the header of each file's facts states the content id of its bytes;
 /// - each file's facts hold together;
 /// - each file asked twice gives the same facts, and a parser that has read nothing gives the same;
-/// - the one file that is read as encoded writes its encoding in a comment of its first line, and none of the check's own is read so;
-/// - the check's own file that is not UTF-8 is read as not UTF-8 from offset 17, in bytes, and the file that is read as encoded is held to no offset;
+/// - each of the three files that are read as encoded, two of the check's own and one of the caller's, declares `latin-1`, and no other file is read so;
+/// - each of the two files that are not UTF-8 and declare nothing is read as not UTF-8 from its offset in bytes, the check's own from 17 and the caller's from 5, and the files that are read as encoded are held to no offset;
 /// - no file that is UTF-8 is read as not UTF-8;
-/// - `def (` is read as invalid, at one place;
+/// - each of the two files that are read as invalid is refused at one place;
+/// - `def (` is read as invalid, the check's own file that declares UTF-8 as valid, and each of its two that declare `latin-1` as encoded in it;
 /// - every file's facts state one extractor.
 #[test]
 fn a_parser_that_does_not_lie_passes_the_check() {
-    let files = [FILES[0], FILES[1], FILES[2], DECLARES];
+    let files = [
+        FILES[0],
+        FILES[1],
+        FILES[2],
+        DECLARES,
+        DECLARES_UTF_8,
+        CALLERS_LETTER,
+        CALLERS_NOT_UTF_8,
+        CALLERS_REFUSED,
+    ];
 
     assert_reads_by_content(|| planted(Lie::None), &files);
 }

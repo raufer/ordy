@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the in-memory form of a parser. The facts given here say
 //! nothing but their parse status, or one of each thing that a file says.
+//! `tests/declared.rs` holds the tests of the encoding that a file
+//! declares.
 
 use std::num::NonZeroU32;
 
@@ -10,6 +12,8 @@ use facts::{
 };
 
 use super::{MemoryParser, Parser};
+
+mod declared;
 
 /// Returns facts that say nothing but `parse`, under the extractor of
 /// version `extractor` and the content id of no bytes.
@@ -168,30 +172,80 @@ fn the_parser_in_memory_gives_facts_that_say_nothing_for_a_file_whose_text_is_no
     let latin_1 = || ParseStatus::Encoded {
         encoding: "latin-1".to_owned(),
     };
-    let members: [(&[u8], ParseStatus, ParseStatus); 3] = [
+    let members: [(&str, &[u8], ParseStatus, ParseStatus); 3] = [
         (
+            "not UTF-8",
             b"ab\xff",
             ParseStatus::Valid,
             ParseStatus::NotUtf8 { offset: 2 },
         ),
-        (b"# coding: latin-1\nx = '\xe9'\n", latin_1(), latin_1()),
-        (b"# coding: latin-1\nimport os\n", latin_1(), latin_1()),
+        (
+            "encoded, and not UTF-8",
+            b"# coding: latin-1\nx = '\xe9'\n",
+            latin_1(),
+            latin_1(),
+        ),
+        (
+            "encoded, and UTF-8",
+            b"# coding: latin-1\nimport os\n",
+            latin_1(),
+            latin_1(),
+        ),
     ];
 
-    for (bytes, given, expected) in members {
+    for (name, bytes, given, expected) in members {
         let parser =
             MemoryParser::new(saying(7, ParseStatus::Valid)).with(bytes, saying_something(given));
 
         let facts = parser.facts(bytes);
 
-        assert_eq!(facts.header.parse, expected);
-        assert_eq!(facts.header.caps, Vec::new());
-        assert_eq!(facts.enclosures, Vec::new());
-        assert_eq!(facts.definitions, Vec::new());
-        assert_eq!(facts.imports, Vec::new());
-        assert_eq!(facts.lazy_modules, Vec::new());
-        assert_eq!(facts.all, Vec::new());
-        assert!(facts.encode().is_ok());
+        assert_eq!(facts.header.parse, expected, "{name}");
+        assert_eq!(facts.header.caps, Vec::new(), "{name}");
+        assert_eq!(facts.enclosures, Vec::new(), "{name}");
+        assert_eq!(facts.definitions, Vec::new(), "{name}");
+        assert_eq!(facts.imports, Vec::new(), "{name}");
+        assert_eq!(facts.lazy_modules, Vec::new(), "{name}");
+        assert_eq!(facts.all, Vec::new(), "{name}");
+        assert!(facts.encode().is_ok(), "{name}");
+    }
+}
+
+/// The parser in memory reads a file by its bytes where it is given as encoded in an encoding that the bytes do not declare.
+///
+/// Scenario: the members are five files, for each of which a parser is given facts that say that the file is encoded. `x = 1`, which holds no comment, is given as encoded in `latin-1`. The one byte `0xFF` is given as encoded in an encoding of no name. A file whose first line is the comment `# coding: latin-1` is given as encoded in `cp1252`, a name that it does not write, and as encoded in `latin`, a part of the name that it writes. A file whose first line is the comment `# -*- coding: utf-8 -*-` is given as encoded in `utf-8`. Each file is asked.
+///
+/// Expected behavior:
+/// - the file of the one byte is read as not UTF-8 from offset 0;
+/// - each of the four others, whose bytes are UTF-8, is read as valid.
+#[test]
+fn the_parser_in_memory_reads_a_file_by_its_bytes_where_the_bytes_do_not_declare_the_encoding_given()
+ {
+    let declares: &[u8] = b"# coding: latin-1\nimport os\n";
+    let members: [(&str, &[u8], &str, ParseStatus); 5] = [
+        ("no comment", b"x = 1\n", "latin-1", ParseStatus::Valid),
+        ("no name", b"\xff", "", ParseStatus::NotUtf8 { offset: 0 }),
+        ("another name", declares, "cp1252", ParseStatus::Valid),
+        ("a part of the name", declares, "latin", ParseStatus::Valid),
+        (
+            "UTF-8 declared",
+            b"# -*- coding: utf-8 -*-\nimport os\n",
+            "utf-8",
+            ParseStatus::Valid,
+        ),
+    ];
+
+    for (name, bytes, encoding, expected) in members {
+        let given = saying(
+            7,
+            ParseStatus::Encoded {
+                encoding: encoding.to_owned(),
+            },
+        );
+        let parser = MemoryParser::new(saying(7, ParseStatus::Valid)).with(bytes, given);
+
+        let facts = parser.facts(bytes);
+
+        assert_eq!(facts.header.parse, expected, "{name}");
     }
 }
 

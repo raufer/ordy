@@ -27,10 +27,11 @@ fn files() -> Vec<Vec<u8>> {
 /// - the header of each file's facts states the content id of its bytes;
 /// - each file's facts hold together, and are written as bytes;
 /// - each file asked twice gives the same facts, and a parser that has read nothing gives the same;
-/// - the one file that is read as encoded writes its encoding in a comment of its first line, and none of the suite's own is read so;
-/// - each file that is not UTF-8, the suite's own from offset 17 and the one given from its first byte, is read as not UTF-8 from the offset, in bytes, of its first byte that is not;
+/// - each file that is read as encoded, the one given and two of the suite's own, declares `latin-1` by the form that Python publishes, and no other file is read so;
+/// - each file that is not UTF-8 and declares nothing, the suite's own from offset 17 and the one given from its first byte, is read as not UTF-8 from the offset, in bytes, of its first byte that is not;
 /// - no file that is UTF-8 is read as not UTF-8, the one that opens with a byte order mark among them;
-/// - the suite's own `def (` is read as invalid, at one place or more;
+/// - each file that is read as invalid is refused at one place or more;
+/// - the suite's own `def (` is read as invalid, its file that declares UTF-8 and holds a letter of two bytes as valid, and each of its two that declare `latin-1`, on a first line and on a second, as encoded in it, the one whose bytes are not UTF-8 too;
 /// - every file's facts state one extractor;
 /// - that extractor is `parse-ruff`'s, and the facts that the trait gives for each file are those that `extract` gives.
 #[test]

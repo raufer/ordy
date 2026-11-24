@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use facts::{ContentId, Facts, ParseStatus};
 
+use super::declared::declared_encoding;
 use super::port::Parser;
 
 /// Holds, in memory, what each file says: the facts that a test gave for
@@ -18,12 +19,17 @@ use super::port::Parser;
 /// Whether a file is UTF-8 is read from its bytes, whatever was given:
 /// bytes that are not are read as not UTF-8 from their first such byte,
 /// and facts given as not UTF-8 for bytes that are, are read as valid.
-/// Facts given as encoded are read as encoded whatever the bytes are, as
-/// a parser reads a file's declaration before it tries its bytes. A file
-/// that is not UTF-8, or that is encoded, says nothing: whatever else the
-/// facts given for it hold is left out, so that what the form gives holds
-/// together. Whether the grammar admits a file, and whether a file
-/// declares an encoding, are the test's to give.
+/// Facts given as encoded are read as encoded only where the bytes declare
+/// that encoding ([`declared_encoding`]), and then whatever the bytes are,
+/// as a parser reads a file's declaration before it tries its bytes; where
+/// the bytes declare no such encoding, the file is read by its bytes, as
+/// not UTF-8 or as valid. So the form gives no answer on a file's encoding
+/// that the suite of a parser refuses. A file that is read as not UTF-8 or
+/// as encoded says nothing: whatever else the facts given for it hold is
+/// left out, so that its facts hold together. Whatever a file whose text
+/// is read is given to say is given as it is. Whether the grammar admits
+/// a file, and whether a file that declares an encoding is read as
+/// encoded, are the test's to give.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryParser {
     /// The facts of a file that says nothing, which state the extractor.
@@ -61,16 +67,22 @@ impl Parser for MemoryParser {
         let mut facts = self.given.get(&content).unwrap_or(&self.blank).clone();
         facts.header.content = content;
         facts.header.extractor = self.blank.header.extractor;
-        let encoded = matches!(facts.header.parse, ParseStatus::Encoded { .. });
-        match std::str::from_utf8(bytes) {
-            Err(error) if !encoded => {
+        let (encoded, given_as_unread) = match &facts.header.parse {
+            ParseStatus::Encoded { encoding } => {
+                (declared_encoding(bytes) == Some(encoding.as_str()), true)
+            }
+            ParseStatus::NotUtf8 { .. } => (false, true),
+            ParseStatus::Valid | ParseStatus::Invalid(_) => (false, false),
+        };
+        // A file that is not read as encoded is read by its bytes: what
+        // was given of its encoding stands only where the bytes agree.
+        if !encoded {
+            if let Err(error) = std::str::from_utf8(bytes) {
                 let offset = u64::try_from(error.valid_up_to()).unwrap_or(u64::MAX);
                 facts.header.parse = ParseStatus::NotUtf8 { offset };
-            }
-            Ok(_) if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) => {
+            } else if given_as_unread {
                 facts.header.parse = ParseStatus::Valid;
             }
-            Err(_) | Ok(_) => {}
         }
         let read = match facts.header.parse {
             ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => false,

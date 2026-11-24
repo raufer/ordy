@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The laws of what a rule judges: what a file names, it reaches; a rule never judges a file outside its universe, a test file where it says nothing of tests and a file that its set leaves out where it names its universe; and a wider universe is stricter or looser as the rule's form says.
+//! The laws of what a rule judges: what a file names, it reaches; a rule never judges a file outside its universe, a test file where it says nothing of tests and a file that its set leaves out where it names its universe; a wider universe is stricter or looser as the rule's form says; and what of a declaration matches nothing is read from the head and from no edge.
 
+mod declared;
 mod names;
 mod universe;
 mod wider;
 
+pub use declared::what_matches_nothing_is_read_from_the_head_and_no_edge;
 pub use names::what_a_file_names_it_reaches;
 pub use universe::{
     a_rule_judges_no_file_outside_the_universe_that_it_names,

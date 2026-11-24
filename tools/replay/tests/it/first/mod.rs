@@ -5,8 +5,9 @@
 //! of no other key. `graphs.rs` reads the graphs, `written.rs` a graph given
 //! as its codebase is written, `rules.rs` the selectors
 //! and the rules, `expected.rs` what each rule and each selector is expected
-//! to give, and `judge.rs` asks the implementation and holds each answer to
-//! what the case expects, exactly.
+//! to give, what of a rule's declaration matches nothing among it, and
+//! `judge.rs` asks the implementation and holds each answer to what the
+//! case expects, exactly.
 
 mod expected;
 pub(crate) mod fields;

@@ -118,6 +118,21 @@ pub fn shuffled(random: &mut Random, graph: &Graph) -> Graph {
     Graph::unchecked(files, edges, units).tested(tests)
 }
 
+/// Returns `graph` with each of its files left out once in four: the files
+/// kept, the edges between them, and each unit with its files among them,
+/// as a base lacks the files that a change adds, and a head those that it
+/// removes.
+#[must_use]
+pub fn lacking(random: &mut Random, graph: &Graph) -> Graph {
+    let kept = graph
+        .files()
+        .iter()
+        .filter(|_| !random.one_in(4))
+        .cloned()
+        .collect();
+    graph.within(&kept)
+}
+
 /// Returns `graph` with each edge that goes from or to a file of `outside`
 /// dropped once in two, and an edge of [`edge`] added from each file of
 /// `outside` to each other file, and from each other file to each file of

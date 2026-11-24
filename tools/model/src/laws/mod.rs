@@ -24,9 +24,11 @@
 //! reaches (2.14 of the graph page, 3.15 of the selector page, 1.15 of the
 //! rules page); `universe.rs`, that a rule that says nothing of tests never
 //! judges a test file (1.12 and 6.5 of the rules page), and that a rule
-//! judges no file outside the universe that it names (1.21 and 6.5); and
+//! judges no file outside the universe that it names (1.21 and 6.5);
 //! `wider.rs`, that a wider universe is stricter or looser as the rule's
-//! form says (4.11 and 4.12 of the rules page).
+//! form says (4.11 and 4.12 of the rules page); and `declared.rs`, that
+//! what of a declaration matches nothing is read from the head and from no
+//! edge (1.25 and 7.5 of the rules page).
 
 mod algebra;
 mod comparison;
@@ -56,6 +58,7 @@ pub use judged::{
     a_rule_judges_no_file_outside_the_universe_that_it_names,
     a_rule_that_says_nothing_never_judges_a_test,
     a_wider_universe_is_stricter_or_looser_as_the_form_says, what_a_file_names_it_reaches,
+    what_matches_nothing_is_read_from_the_head_and_no_edge,
 };
 pub use listing::lists_every_breach_as_the_model_does;
 pub use order::{no_answer_depends_on_order, shuffled_rule};
@@ -63,8 +66,9 @@ pub use points::a_later_point_never_follows_fewer_edges;
 pub use random::Random;
 pub use signs::a_rule_holds_where_its_sign_says;
 pub use strategy::{
-    Hand, MECHANISMS, Mix, at_a_negative_place, between, changed, edge, followed, graph, larger,
-    later, learnt, named, nested, rewired, rule, selector, shuffled, smaller, subject, universe,
+    Hand, MECHANISMS, Mix, at_a_negative_place, between, changed, edge, followed, graph, lacking,
+    larger, later, learnt, named, nested, rewired, rule, selector, shuffled, smaller, subject,
+    universe,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

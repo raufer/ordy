@@ -3,7 +3,9 @@
 
 use crate::graph::{Files, Graph, Kind};
 use crate::laws::{Implementation, Model};
-use crate::rules::{Breach, Form, Holds, Judgment, OnUnits, Plain, Rule, Side, State, Universe};
+use crate::rules::{
+    Breach, Declared, Form, Holds, Judgment, OnUnits, Plain, Rule, Side, State, Universe,
+};
 use crate::selector::{Selector, Unbound};
 
 /// The one row that each implementation is wrong for.
@@ -70,5 +72,13 @@ impl Implementation for WrongWider {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }

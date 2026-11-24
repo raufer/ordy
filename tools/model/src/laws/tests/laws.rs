@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each law, run on the model, where it holds, and on the implementation that is wrong for it, where it is seen to fail.
+//! Each law, run on the model, where it holds, and on the implementation that is wrong for it, where it is seen to fail; `laws/declared.rs` holds the law of what matches nothing.
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
@@ -10,6 +10,7 @@ use crate::laws::{
     lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
     no_answer_depends_on_order, selectors_are_an_algebra, the_unit_graph_proves_kept_alone,
     verdicts_are_three_valued, what_a_file_names_it_reaches,
+    what_matches_nothing_is_read_from_the_head_and_no_edge,
 };
 
 use super::points::{Check, WrongFor};
@@ -19,6 +20,8 @@ use super::wrong::wider::{Row, WrongWider};
 use super::wrong::{
     EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, SignBlind, WholeBreach,
 };
+
+mod declared;
 
 /// A law: a property of an implementation, on one case.
 type Law = fn(&dyn Implementation, &mut Random) -> Result<crate::laws::Case, String>;
@@ -427,14 +430,14 @@ fn a_wider_universe_is_stricter_or_looser_as_the_form_says_on_the_model_and_each
 
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.
 ///
-/// Scenario: the members are the thirteen laws of `crate::laws`, each run on the model over the seeds 0 to 299.
+/// Scenario: the members are the fourteen laws of `crate::laws`, each run on the model over the seeds 0 to 299.
 ///
 /// Expected behavior:
 /// - each holds with exit `0`, at least one in ten of its met cases able to fail;
 /// - for each, fewer cases could fail than met its premise, so that a law that called every case telling would be seen.
 #[test]
 fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
-    let members: [Law; 13] = [
+    let members: [Law; 14] = [
         verdicts_are_three_valued,
         a_rule_holds_where_its_sign_says,
         selectors_are_an_algebra,
@@ -448,6 +451,7 @@ fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
         a_rule_that_says_nothing_never_judges_a_test,
         a_rule_judges_no_file_outside_the_universe_that_it_names,
         a_wider_universe_is_stricter_or_looser_as_the_form_says,
+        what_matches_nothing_is_read_from_the_head_and_no_edge,
     ];
 
     let outcomes: Vec<Outcome> = members

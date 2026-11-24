@@ -3,10 +3,12 @@
 
 use std::cell::Cell;
 
-use crate::graph::Certainty;
+use crate::graph::{Certainty, Files, Graph};
 
 use super::breach::{Breach, Identity, Proof};
-use super::verdict::Verdict;
+use super::read::read;
+use super::rule::{Form, Rule};
+use super::verdict::{Verdict, strict};
 
 /// A fault that the model can be made to carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +39,13 @@ pub(crate) enum Fault {
     /// A rule that names its universe is judged as one that says nothing of
     /// tests, on the source files alone.
     IgnoresANamedUniverse,
+    /// A pattern is held to the rule's universe, so that the path of a
+    /// file of the graph that the universe leaves out matches nothing.
+    HoldsAPatternToTheUniverse,
+    /// A rule that has a subject and no breach on the strict reading
+    /// matches nothing, as though what matches nothing were read from the
+    /// graph's edges.
+    MatchesNothingByItsOperators,
 }
 
 thread_local! {
@@ -87,4 +96,24 @@ pub(crate) fn listed(verdict: Verdict, breaches: &mut Vec<Breach>) {
             }
         }
     }
+}
+
+/// Returns the graph that a pattern is held to: `head`, or, where the
+/// fault carried asks, the graph of the files `judged` of the rule's
+/// universe alone.
+pub(crate) fn held_to(head: &Graph, judged: &Files) -> Graph {
+    if carries(Fault::HoldsAPatternToTheUniverse) {
+        head.within(judged)
+    } else {
+        head.clone()
+    }
+}
+
+/// Returns whether `rule` is taken to match nothing on `head` as the fault
+/// carried asks: where it has a subject, and the strict reading finds no
+/// breach of it.
+pub(crate) fn emptied(rule: &Rule, head: &Graph) -> bool {
+    carries(Fault::MatchesNothingByItsOperators)
+        && !matches!(rule.form, Form::Bound { subject: None, .. })
+        && read(rule, head, strict()).is_ok_and(|found| found.is_empty())
 }

@@ -8,12 +8,12 @@ This case's central claim waits on a page: `--add`, which makes a head from the 
 
 A plan is checked by assuming an import into being: the head is the tree with that import added, and with its target added too where the file does not exist yet. Two plans of one agent, on one tree, each compared with the tree as its base under `domain-loads-no-web`:
 
-- the first adds `shop/domain/discounts.py`, which does not exist yet, imported by `shop/domain/checkout.py`. The new file is in the domain's unit. The rule is kept, with no breach;
-- the second has `shop/domain/prices.py` import `shop/web/session.py`. The domain then reaches the web, by one new breach whose chain is that one edge, the shortest of the domain's files to it.
+- the first adds `shop/domain/discounts.py`, which does not exist yet, imported by `shop/domain/checkout.py`. The new file is in the domain's unit. The rule is kept, with no breach. The plan also writes a rule for its new file, `discounts-load-no-web`: the rules are the head's (7.1 of [`rules.md`](../rules.md)), and on the tree, its base, that rule's path matches nothing and so does the rule, which raises nothing, since what matches nothing is read on the head alone (7.5). It is kept, with no breach and no finding;
+- the second has `shop/domain/prices.py` import `shop/web/session.py`. The domain then reaches the web, by one new breach whose chain is that one edge, the shortest of the domain's files to it. This head does not hold the first plan's file, and the first layer judges that plan's rule on it too: the rule has no member and no breach, and its declaration has two findings, its path and the rule itself, each of which matches nothing (1.23, 1.24 and 1.26).
 
 Sketches:
 
-- **Sketch, [`graph.md`](../graph.md) 5:** `--add`, which makes such a head from the tree, the target's file included, and which graph a command asks; here each head is written out.
+- **Sketch, [`graph.md`](../graph.md) 5:** `--add`, which makes such a head from the tree, the target's file included, and which graph a command asks; here each head is written out, and so is the rule that the first plan writes, which the second layer's rule file does not hold.
 - **Sketch, [`selector.md`](../selector.md) 5:** that a file under `shop/domain/` is in the unit `domain`, a path that names a directory; here each unit's files are written out.
 
 ```toml layer-1
@@ -53,6 +53,13 @@ subject = { unit = "domain" }
 grain = "units"
 to = { unit = "web" }
 
+[[rules]]
+id = "discounts-load-no-web"
+form = "forbid"
+subject = ["shop/domain/discounts.py"]
+grain = "files"
+to = { unit = "web" }
+
 [[judged]]
 rule = "domain-loads-no-web"
 on = "first-plan"
@@ -68,6 +75,23 @@ verdict = "broken"
 breaches = [
   { member = "domain", reached = "shop/web/session.py", chain = ["shop/domain/prices.py", "shop/web/session.py"], certainty = "certain", state = "new" },
 ]
+
+# The plan's own rule on the plan's head: its file is there, and what the tree lacks raises nothing.
+[[judged]]
+rule = "discounts-load-no-web"
+on = "first-plan"
+against = "tree"
+verdict = "kept"
+breaches = []
+
+# The same rule on a head that does not hold the file: no member, no breach, and its path and the rule match nothing.
+[[judged]]
+rule = "discounts-load-no-web"
+on = "second-plan"
+against = "tree"
+verdict = "kept"
+breaches = []
+matches_nothing = { paths = ["shop/domain/discounts.py"], rule = true }
 ```
 
 ## Layer 2: the plan, the edit, the stop

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Implementations of the pages wrong in the edges that they follow or the files that they judge: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, one judges the tests of every rule, one names at every point, and one ignores a universe that a rule names.
+//! Implementations of the pages wrong in the edges that they follow, the files that they judge or what they find to match nothing: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, one judges the tests of every rule, one names at every point, one ignores a universe that a rule names, one finds nothing to match nothing, and one raises what matches nothing on a base.
 
 use model::graph::{IMPORT_STATEMENT, dependents, reach};
 use model::{
-    Breach, Certainty, Edge, Files, Followed, Forbids, Form, Graph, Holds, Implementation,
-    Judgment, Loads, Model, OnUnits, Point, Rule, Selector, State, Unbound, Universe,
+    Breach, Certainty, Declared, Edge, Files, Followed, Forbids, Form, Graph, Holds,
+    Implementation, Judgment, Loads, Model, OnUnits, Point, Rule, Selector, State, Unbound,
+    Universe,
 };
 
 /// Wrong for 2.8 of the graph page: the model, given each graph with every
@@ -34,6 +35,14 @@ pub(crate) struct NamesAtEveryPoint;
 /// its universe as saying nothing of tests, so that it judges the source
 /// files alone.
 pub(crate) struct NamedUniverseIgnored;
+
+/// Wrong for 1.26 of the rules page: the model, but nothing of a declaration
+/// matches nothing, so that no finding of the declarations is told.
+pub(crate) struct NothingMatchesNothing;
+
+/// Wrong for 7.5 of the rules page: the model, but what matches nothing on
+/// the base is raised with what matches nothing on the head.
+pub(crate) struct RaisedOfTheBase;
 
 /// Returns `graph` with `edges` in place of its own, its test files kept.
 fn with(graph: &Graph, edges: Vec<Edge>) -> Graph {
@@ -163,6 +172,14 @@ impl Implementation for NamedUniverseIgnored {
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(&unnamed(rule), base, head)
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
 }
 
 impl Implementation for NamesAtEveryPoint {
@@ -185,6 +202,14 @@ impl Implementation for NamesAtEveryPoint {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(&at_every_point(rule), base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }
 
@@ -209,6 +234,63 @@ impl Implementation for TestsByDefault {
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(&with_tests(rule), base, head)
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
+}
+
+/// Writes the implementation of each wrong type, as the model in every
+/// answer but what of a declaration matches nothing, which its function
+/// gives from the model's findings on the head and on the base.
+macro_rules! the_model_but_for_what_matches_nothing {
+    ($($wrong:ident => $told:expr;)+) => {$(
+        impl Implementation for $wrong {
+            fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+                Model.select(graph, selector)
+            }
+            fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+                Model.judge(graph, rule)
+            }
+            fn holds(&self, rule: &Rule) -> Holds {
+                Model.holds(rule)
+            }
+            fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+                Model.on_units(graph, rule)
+            }
+            fn compare(
+                &self,
+                rule: &Rule,
+                base: &Graph,
+                head: &Graph,
+            ) -> Result<Vec<(Breach, State)>, Unbound> {
+                Model.compare(rule, base, head)
+            }
+            fn declared(
+                &self,
+                rule: &Rule,
+                base: Option<&Graph>,
+                head: &Graph,
+            ) -> Result<Declared, Unbound> {
+                let on_head = Model.declared(rule, None, head)?;
+                let on_base = base
+                    .map(|base| Model.declared(rule, None, base))
+                    .transpose()?
+                    .unwrap_or_default();
+                let told: fn(Declared, Declared) -> Declared = $told;
+                Ok(told(on_head, on_base))
+            }
+        }
+    )+};
+}
+
+the_model_but_for_what_matches_nothing! {
+    NothingMatchesNothing => |_, _| Declared::new();
+    RaisedOfTheBase => |on_head, on_base| on_head.union(&on_base).cloned().collect();
 }
 
 /// Writes the implementation of each wrong type, as the model asked of the
@@ -235,6 +317,14 @@ macro_rules! the_model_on {
                 head: &Graph,
             ) -> Result<Vec<(Breach, State)>, Unbound> {
                 Model.compare(rule, &$made(base), &$made(head))
+            }
+            fn declared(
+                &self,
+                rule: &Rule,
+                base: Option<&Graph>,
+                head: &Graph,
+            ) -> Result<Declared, Unbound> {
+                Model.declared(rule, base, head)
             }
         }
     )+};

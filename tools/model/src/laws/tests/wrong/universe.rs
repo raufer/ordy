@@ -3,7 +3,7 @@
 
 use crate::graph::{Edge, Files, Graph, unit_graph};
 use crate::laws::{Implementation, Model};
-use crate::rules::{self, Breach, Holds, Judgment, OnUnits, Rule, State, Universe, read};
+use crate::rules::{self, Breach, Declared, Holds, Judgment, OnUnits, Rule, State, Universe, read};
 use crate::selector::{Selector, Unbound};
 
 /// The one check that each implementation is wrong for.
@@ -82,5 +82,13 @@ impl Implementation for WrongUniverse {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }

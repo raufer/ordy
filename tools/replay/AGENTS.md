@@ -10,6 +10,7 @@ A tool, outside the rows: it depends on `formats`, and in its tests on `model`; 
 - **The explanations' reader fails closed: a field that it does not know is refused,** since an explanation widens what passes; the records' reader ignores one. Held by `src/explained/tests.rs`.
 - **Every answer is in an ordered map or set,** so that the report is the same whatever order the files gave. Held by `iter_over_hash_type`, which refuses a hash container iterated.
 - **`contract` is import-linter's word, read as a rule in `src/import_linter/`,** so that the comparer speaks the specification's words; elsewhere it stands only in made-up oracle lines. No lint holds it.
+- **The cases' runner reads a case of `docs/spec/cases/` into its two layers (`src/cases/`), judges the first on the reference model, and hands each command line of the second to the stand-in `words` under bash and zsh,** so that a case holds as the pages read and as a shell hands it over. Held by `tests/it/canonical.rs`, and by `tests/it/planted/`, which plants a fault of each sort.
 
 ## Commands
 

@@ -332,12 +332,13 @@ mod tests {
 
     /// The allowances along a chain add up to 7,800 tokens at most.
     ///
-    /// Scenario: a crate with words of its own in the engine's domain, whose chain is the root, `crates`, `contexts`, the context, the layer and the crate, each of which owes a hub; then a hub in a folder inside that crate, and one in a folder inside a crate of the same layer with no words.
+    /// Scenario: a crate with words of its own in the engine's domain, whose chain is the root, `crates`, `contexts`, the context, the layer and the crate, each of which owes a hub; then, in a crate of the same layer with no words, a hub in a folder, one in a folder inside it, and one in a folder inside that; then a hub in a folder inside the crate with words.
     ///
     /// Expected behavior:
     /// - the crate's chain adds up to 7,700 tokens, and gives nothing;
-    /// - the folder inside it adds a hub's 700, which makes 8,400: one finding at that hub, which names each hub of the chain with its allowance;
-    /// - the folder inside the crate with no words makes 6,500, and gives nothing.
+    /// - in the crate with no words the first folder makes 6,500 and the second 7,200, and neither gives anything;
+    /// - the third makes 7,900: one finding at that hub, which names each hub of the chain with its allowance;
+    /// - the folder inside the crate with words adds a hub's 700 to its 7,700, which makes 8,400: a second finding, at that hub, which names each hub of its chain.
     #[test]
     fn the_allowances_along_a_chain_add_up_to_7_800_tokens_at_most() {
         let facts = "crates/contexts/engine/domain/facts";
@@ -362,12 +363,67 @@ mod tests {
 
         tree.hubs.insert(format!("{plain}/src/read"), String::new());
         assert_eq!(printed(&tree, &[]), Vec::<String>::new());
+        tree.hubs
+            .insert(format!("{plain}/src/read/deep"), String::new());
+        assert_eq!(printed(&tree, &[]), Vec::<String>::new());
+
+        tree.hubs
+            .insert(format!("{plain}/src/read/deep/down"), String::new());
+        let third = "[GUIDE-002] crates/contexts/engine/domain/plain/src/read/deep/down/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 7,900 tokens (`AGENTS.md` 1,200, `crates/AGENTS.md` 800, `crates/contexts/AGENTS.md` 250, `crates/contexts/engine/AGENTS.md` 2,600, `crates/contexts/engine/domain/AGENTS.md` 250, `crates/contexts/engine/domain/plain/AGENTS.md` 700, `crates/contexts/engine/domain/plain/src/read/AGENTS.md` 700, `crates/contexts/engine/domain/plain/src/read/deep/AGENTS.md` 700, `crates/contexts/engine/domain/plain/src/read/deep/down/AGENTS.md` 700), over the 7,800 that a chain holds. — fix: Move this hub's rules into the hub of the folder above, and remove this hub, so that the chain's allowances add up to 7,800 at most.";
+        assert_eq!(printed(&tree, &[]), [third]);
 
         tree.hubs.insert(format!("{facts}/src/read"), String::new());
         assert_eq!(
             printed(&tree, &[]),
             [
-                "[GUIDE-002] crates/contexts/engine/domain/facts/src/read/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 8,400 tokens (`AGENTS.md` 1,200, `crates/AGENTS.md` 800, `crates/contexts/AGENTS.md` 250, `crates/contexts/engine/AGENTS.md` 2,600, `crates/contexts/engine/domain/AGENTS.md` 250, `crates/contexts/engine/domain/facts/AGENTS.md` 2,600, `crates/contexts/engine/domain/facts/src/read/AGENTS.md` 700), over the 7,800 that a chain holds. — fix: Move this hub's rules into the hub of the folder above, and remove this hub, so that the chain's allowances add up to 7,800 at most."
+                "[GUIDE-002] crates/contexts/engine/domain/facts/src/read/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 8,400 tokens (`AGENTS.md` 1,200, `crates/AGENTS.md` 800, `crates/contexts/AGENTS.md` 250, `crates/contexts/engine/AGENTS.md` 2,600, `crates/contexts/engine/domain/AGENTS.md` 250, `crates/contexts/engine/domain/facts/AGENTS.md` 2,600, `crates/contexts/engine/domain/facts/src/read/AGENTS.md` 700), over the 7,800 that a chain holds. — fix: Move this hub's rules into the hub of the folder above, and remove this hub, so that the chain's allowances add up to 7,800 at most.",
+                third
+            ]
+        );
+    }
+
+    /// A chain whose allowances add up to 7,850 tokens, fifty past what a chain holds, is over.
+    ///
+    /// Scenario: the root, `python`, a member with words of its own, five folders under it that only group, each in the one before, and a crate in the fifth, whose allowances are 1,200, 2,600, 250 five times and 700; two folders inside the crate, each in the one before, each hold a hub of 700. Then a third folder inside the second holds one. Each class's allowance is a multiple of 50, so no chain's sum stands nearer above 7,800.
+    ///
+    /// Expected behavior:
+    /// - the chain to the second folder adds up to 7,150 tokens, and gives nothing;
+    /// - the third hub makes 7,850: one finding at that hub, which names the 7,850.
+    #[test]
+    fn a_chain_of_7_850_tokens_fifty_past_what_a_chain_holds_is_over() {
+        let crates = vec!["python/a/b/c/d/e/f".to_owned()];
+        let mut tree = Tree {
+            owed: owed(&crates, &BTreeSet::new()),
+            crates,
+            ..Tree::default()
+        };
+        let folders = [
+            "",
+            "python",
+            "python/a",
+            "python/a/b",
+            "python/a/b/c",
+            "python/a/b/c/d",
+            "python/a/b/c/d/e",
+            "python/a/b/c/d/e/f",
+            "python/a/b/c/d/e/f/g",
+            "python/a/b/c/d/e/f/g/h",
+        ];
+        for folder in folders {
+            tree.hubs.insert(folder.to_owned(), String::new());
+        }
+        assert_eq!(printed(&tree, &[]), Vec::<String>::new());
+
+        tree.hubs
+            .insert("python/a/b/c/d/e/f/g/h/i".to_owned(), String::new());
+        let heads: Vec<String> = printed(&tree, &[])
+            .iter()
+            .filter_map(|line| line.split(" tokens (").next().map(str::to_owned))
+            .collect();
+        assert_eq!(
+            heads,
+            [
+                "[GUIDE-002] python/a/b/c/d/e/f/g/h/i/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 7,850"
             ]
         );
     }

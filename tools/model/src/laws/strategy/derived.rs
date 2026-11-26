@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The graphs that a law compares with a given one: with fewer edges or more, between its certain and its possible graph, with more learnt, changed into a head, given in another order, and with the edges of its test files changed.
+//! The graphs that a law compares with a given one: with fewer edges or more, between its certain and its possible graph, with more learnt, changed into a head, given in another order, and with the edges of some of its files changed.
 
-use crate::graph::{Certainty, Edge, Graph};
+use crate::graph::{Certainty, Edge, Files, Graph};
 
 use super::super::random::Random;
 use super::{Mix, edge};
@@ -118,13 +118,29 @@ pub fn shuffled(random: &mut Random, graph: &Graph) -> Graph {
     Graph::unchecked(files, edges, units).tested(tests)
 }
 
-/// Returns `graph` with each edge that goes from or to a test file dropped
-/// once in two, and an edge of [`edge`] added from each test file to each
-/// other file, and from each other file to each test file, once in three:
-/// the same graph but for the edges of its test files.
+/// Returns `graph` with each of its files left out once in four: the files
+/// kept, the edges between them, and each unit with its files among them,
+/// as a base lacks the files that a change adds, and a head those that it
+/// removes.
 #[must_use]
-pub fn rewired(random: &mut Random, graph: &Graph) -> Graph {
-    let test = |file: &str| graph.tests().iter().any(|other| other == file);
+pub fn lacking(random: &mut Random, graph: &Graph) -> Graph {
+    let kept = graph
+        .files()
+        .iter()
+        .filter(|_| !random.one_in(4))
+        .cloned()
+        .collect();
+    graph.within(&kept)
+}
+
+/// Returns `graph` with each edge that goes from or to a file of `outside`
+/// dropped once in two, and an edge of [`edge`] added from each file of
+/// `outside` to each other file, and from each other file to each file of
+/// `outside`, once in three: the same graph but for the edges of those
+/// files.
+#[must_use]
+pub fn rewired(random: &mut Random, graph: &Graph, outside: &Files) -> Graph {
+    let test = |file: &str| outside.contains(file);
     let mut edges: Vec<Edge> = graph
         .edges()
         .iter()

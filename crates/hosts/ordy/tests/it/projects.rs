@@ -9,7 +9,11 @@ use formats::{Listed, Outcome};
 use crate::profile::{fresh, placed, profiled, ran};
 
 /// Makes a repository at `folder` that holds each of `files`, none recorded, as the user whose home is `home`; returns whether `git` made it.
-fn repository(folder: &Path, home: &Path, files: &[(&str, &str)]) -> std::io::Result<bool> {
+pub(crate) fn repository(
+    folder: &Path,
+    home: &Path,
+    files: &[(&str, &str)],
+) -> std::io::Result<bool> {
     for (name, text) in files {
         placed(folder, name, text)?;
     }
@@ -36,7 +40,7 @@ const STATED: [(&str, &str); 5] = [
 ];
 
 /// The second repository's files: a project of `uv_build` whose root `lib` holds no file.
-const ROOTLESS: [(&str, &str); 2] = [
+pub(crate) const ROOTLESS: [(&str, &str); 2] = [
     (
         "pyproject.toml",
         "[build-system]\nbuild-backend = \"uv_build\"\n[tool.uv.build-backend]\nmodule-root = \"lib\"\n",

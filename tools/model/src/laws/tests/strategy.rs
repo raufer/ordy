@@ -217,6 +217,8 @@ struct Judged {
     rules: u64,
     /// The rules that judge the tests too.
     with_tests: u64,
+    /// The rules that name their universe.
+    naming: u64,
     /// The forbids drawn.
     forbids: u64,
     /// The forbids with `direct = true`.
@@ -243,6 +245,7 @@ fn judged(seeds: Range<u64>) -> Judged {
         );
         count.rules += 1;
         count.with_tests += u64::from(drawn.universe == Universe::WithTests);
+        count.naming += u64::from(matches!(drawn.universe, Universe::Named(_)));
         if let Form::Forbid { forbids, .. } = drawn.form {
             count.forbids += 1;
             count.direct += u64::from(forbids == Forbids::Naming);
@@ -251,14 +254,15 @@ fn judged(seeds: Range<u64>) -> Judged {
     count
 }
 
-/// The strategies draw test files, edges that files name, rules that judge the tests too and forbids with `direct = true` in their stated shares at every seed range that the tests use.
+/// The strategies draw test files, edges that files name, rules that judge the tests too, rules that name their universe and forbids with `direct = true` in their stated shares at every seed range that the tests use.
 ///
-/// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph with certain and possible edges and a rule are drawn from `strategy::graph` and `strategy::rule`, and their files, test files, edges, edges by an import statement, rules that judge the tests too, forbids and forbids with `direct = true` are counted.
+/// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph with certain and possible edges and a rule are drawn from `strategy::graph` and `strategy::rule`, and their files, test files, edges, edges by an import statement, rules that judge the tests too, rules that name their universe, forbids and forbids with `direct = true` are counted.
 ///
 /// Expected behavior:
 /// - at each range, between 20 and 30 in a hundred files are test files, the once in four of `strategy::graph`;
 /// - at each range, between 45 and 55 in a hundred edges are by an import statement, the once in two of `strategy::edge`;
-/// - at each range, between one in four and two in five rules judge the tests too, the once in three of `strategy::rule`;
+/// - at each range, between one in four and two in five rules judge the tests too, the three in nine of `strategy::universe`;
+/// - at each range, between 15 and 30 in a hundred rules name their universe, its two in nine;
 /// - at each range, between one in five and one in two forbids say `direct = true`, the once in three of `strategy::rule` over the hundred or so forbids of the smallest range.
 #[test]
 fn the_strategies_draw_test_files_named_edges_universes_and_direct_forbids_in_their_shares() {
@@ -275,6 +279,10 @@ fn the_strategies_draw_test_files_named_edges_universes_and_direct_forbids_in_th
         );
         assert!(
             (drawn.rules / 4..=drawn.rules * 2 / 5).contains(&drawn.with_tests),
+            "{seeds:?}: {drawn:?}"
+        );
+        assert!(
+            (drawn.rules * 15 / 100..=drawn.rules * 30 / 100).contains(&drawn.naming),
             "{seeds:?}: {drawn:?}"
         );
         assert!(
@@ -408,7 +416,7 @@ fn the_selectors_draw_imports_importers_and_kinds_in_their_shares() {
 
 /// The rewired graph changes the edges of test files alone, dropping and adding them in their stated shares.
 ///
-/// Scenario: over the seeds 0 to 1999, a graph of `strategy::graph` and the graph that `strategy::rewired` makes of it are drawn; their edges that touch no test file are compared, and the edges that touch one are counted: those of the graph, those of them kept, the pairs of distinct files of which one is a test file, and the edges added.
+/// Scenario: over the seeds 0 to 1999, a graph of `strategy::graph` and the graph that `strategy::rewired` makes of it, given its test files, are drawn; their edges that touch no test file are compared, and the edges that touch one are counted: those of the graph, those of them kept, the pairs of distinct files of which one is a test file, and the edges added.
 ///
 /// Expected behavior:
 /// - the edges that touch no test file are the same on the two graphs, in the order given;
@@ -420,7 +428,8 @@ fn the_rewired_graph_changes_the_edges_of_test_files_alone_in_their_shares() {
     for seed in 0..2000 {
         let mut random = Random::new(seed);
         let given = graph(&mut random, Mix::Mixed);
-        let rewired = crate::laws::rewired(&mut random, &given);
+        let tests = given.tests().iter().cloned().collect();
+        let rewired = crate::laws::rewired(&mut random, &given, &tests);
         let test = |file: &str| given.tests().iter().any(|other| other == file);
         let touches = |edge: &&crate::graph::Edge| test(&edge.from) || test(&edge.to);
         let away = |graph: &Graph| {

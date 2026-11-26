@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A rule: its id, its form, its subject and its grain, a bound's two sides as two rules, the edges that a rule follows, and the files that it judges (section 1 of `docs/spec/rules.md`).
+//! A rule: its id, its form, its subject and its grain, a bound's two sides as two rules, the edges that a rule follows, and its universe (section 1 of `docs/spec/rules.md`).
 
-use crate::graph::{Followed, Graph};
+use crate::graph::Followed;
 use crate::selector::Selector;
+
+use super::universe::Universe;
 
 /// A rule: an id, a form, the edges that it follows, and the files that it
 /// judges (1.1, 1.2, 1.9, 1.10).
@@ -16,35 +18,8 @@ pub struct Rule {
     /// The edges that the rule follows: up to its point, which its key
     /// `when` names, and of the mechanisms it names (1.9).
     pub followed: Followed,
-    /// The files that the rule judges (1.10, 1.11).
+    /// The files that the rule judges (1.10, 1.11, 1.18).
     pub universe: Universe,
-}
-
-/// A rule's universe: the files that it judges, by their kind (1.10, 1.11).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Universe {
-    /// The source files alone: what a rule judges where it says nothing of
-    /// tests.
-    Sources,
-    /// The files of both kinds: what a rule judges where it says that it
-    /// judges the tests too.
-    WithTests,
-}
-
-impl Universe {
-    /// Returns the graph that a rule of this universe is judged on: the
-    /// graph of its source files alone, or the graph itself (1.10).
-    #[must_use]
-    pub fn of(self, graph: &Graph) -> Graph {
-        #[cfg(test)]
-        if super::fault::carries(super::fault::Fault::JudgesTestsByDefault) {
-            return graph.clone();
-        }
-        match self {
-            Self::Sources => graph.sources(),
-            Self::WithTests => graph.clone(),
-        }
-    }
 }
 
 /// What a forbid says that no member does (1.5, 1.13).

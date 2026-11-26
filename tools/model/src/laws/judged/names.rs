@@ -2,7 +2,7 @@
 //! What a file names, it reaches (2.14 of `docs/spec/graph.md`, 3.15 of `docs/spec/selector.md`, 1.15 of `docs/spec/rules.md`).
 
 use crate::graph::{Followed, IMPORT_STATEMENT, Point};
-use crate::rules::{Forbids, Form, Rule, Universe};
+use crate::rules::{Forbids, Form, Rule};
 use crate::selector::Selector;
 
 use crate::laws::harness::Case;
@@ -19,7 +19,7 @@ use crate::laws::strategy::{self, Hand, Mix};
 /// point of [`strategy::followed`] only files of its reach up to that point,
 /// and in its importers only files of its dependents (3.15). A forbid with
 /// `direct = true`, of a subject of [`strategy::subject`] and a second set
-/// of [`strategy::selector`], of either universe, following the edges up to
+/// of [`strategy::selector`], of a universe of [`strategy::universe`], following the edges up to
 /// the point and of the mechanisms of [`strategy::followed`], with the
 /// import statement among them where it names any, finds on each reading
 /// only breaches that the same forbid on loads finds, each certain one
@@ -96,7 +96,7 @@ pub fn what_a_file_names_it_reaches(
 /// [`strategy::subject`], a second set of [`strategy::selector`] that may
 /// name the member in hand, the edges followed up to the point and of the
 /// mechanisms of [`strategy::followed`], with the import statement among
-/// them where it names any, and its universe either, as likely.
+/// them where it names any, and its universe that of [`strategy::universe`].
 fn direct(random: &mut Random, graph: &crate::graph::Graph) -> Rule {
     let subject = strategy::subject(random, graph);
     let to = strategy::selector(random, graph, 2, Hand::Member);
@@ -107,11 +107,7 @@ fn direct(random: &mut Random, graph: &crate::graph::Graph) -> Rule {
         }
         named
     });
-    let universe = if random.one_in(2) {
-        Universe::WithTests
-    } else {
-        Universe::Sources
-    };
+    let universe = strategy::universe(random, graph);
     Rule {
         id: "rule".to_owned(),
         form: Form::Forbid {

@@ -156,58 +156,100 @@ a_test_for_each_fault! {
     /// - the brute-force reading does not pass: the fault is seen;
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point => NamesIgnoreThePoint;
+
+    /// The brute-force reading is red where the model ignores a universe that a rule names, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` that judges a rule that names its universe on the source files alone, as one that says nothing of tests, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_ignores_a_named_universe => IgnoresANamedUniverse;
+
+    /// The brute-force reading is red where the model holds a pattern to the rule's universe, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` by which a path or a unit matches nothing where it names no file of the rule's universe, though it names one of the graph, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_holds_a_pattern_to_the_universe => HoldsAPatternToTheUniverse;
+
+    /// The brute-force reading is red where the model reads what matches nothing from the graph's edges, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` by which a rule that has a subject matches nothing wherever the strict reading finds no breach of it, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_reads_what_matches_nothing_from_the_edges => MatchesNothingByItsOperators;
 }
+
+/// The twelve pairs of a test's name and the fault that it carries, written
+/// out.
+const WRITTEN: [(&str, Fault); 12] = [
+    (
+        "the_brute_force_reading_is_red_where_the_model_names_an_acyclic_pair_in_the_wrong_order",
+        Fault::SwapsAcyclicMembers,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_drops_a_broken_rule_s_possible_breaches",
+        Fault::DropsPossibleBreaches,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_proves_a_certain_breach_on_the_strict_reading",
+        Fault::ProvesOnTheStrictReading,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_owes_a_risen_count",
+        Fault::OwesARisenCount,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_follows_later_loads_at_import",
+        Fault::FollowsLaterAtImport,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_reads_a_point_as_a_set",
+        Fault::PointIsASet,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_judges_tests_by_default",
+        Fault::JudgesTestsByDefault,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_names_a_parent_package",
+        Fault::NamesAParentPackage,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point",
+        Fault::NamesIgnoreThePoint,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_ignores_a_named_universe",
+        Fault::IgnoresANamedUniverse,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_holds_a_pattern_to_the_universe",
+        Fault::HoldsAPatternToTheUniverse,
+    ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_reads_what_matches_nothing_from_the_edges",
+        Fault::MatchesNothingByItsOperators,
+    ),
+];
 
 /// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
 ///
-/// Scenario: the members are the pairs of `FAULTS`, the list that the nine tests above are written from, each a test's name and the fault that it carries; they are compared with the nine pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
+/// Scenario: the members are the pairs of `FAULTS`, the list that the twelve tests above are written from, each a test's name and the fault that it carries; they are compared with the twelve pairs of `WRITTEN`, written out, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
 ///
 /// Expected behavior:
-/// - the list holds exactly the nine pairs written out here, each test with the fault that its name says;
+/// - the list holds exactly the twelve pairs of `WRITTEN`, each test with the fault that its name says;
 /// - the match gives each fault of the list its own test, so that no two tests carry one fault;
 /// - through the helper, each fault gives the brute-force reading the outcome that it gives with no helper;
-/// - the nine outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
+/// - the twelve outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
 /// - through the helper, the planted reading holds on 1000 cases, the seeds 0 to 999 that the brute-force reading runs on.
 #[test]
 fn each_fault_s_test_carries_the_fault_that_it_names() {
-    let written = [
-        (
-            "the_brute_force_reading_is_red_where_the_model_names_an_acyclic_pair_in_the_wrong_order",
-            Fault::SwapsAcyclicMembers,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_drops_a_broken_rule_s_possible_breaches",
-            Fault::DropsPossibleBreaches,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_proves_a_certain_breach_on_the_strict_reading",
-            Fault::ProvesOnTheStrictReading,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_owes_a_risen_count",
-            Fault::OwesARisenCount,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_follows_later_loads_at_import",
-            Fault::FollowsLaterAtImport,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_reads_a_point_as_a_set",
-            Fault::PointIsASet,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_judges_tests_by_default",
-            Fault::JudgesTestsByDefault,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_names_a_parent_package",
-            Fault::NamesAParentPackage,
-        ),
-        (
-            "the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point",
-            Fault::NamesIgnoreThePoint,
-        ),
-    ];
     let alone = |fault| {
         carrying(fault, || {
             check(0..1000, |random| {
@@ -222,7 +264,7 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
         .map(|(_, fault)| read_under(*fault, BOTH))
         .collect();
 
-    assert_eq!(FAULTS, written);
+    assert_eq!(FAULTS, WRITTEN);
     assert!(FAULTS.iter().all(|(name, fault)| named(*fault) == *name));
     let brute: Vec<Outcome> = helped.iter().map(|[brute, _]| brute.clone()).collect();
     assert_eq!(brute, outcomes);
@@ -238,7 +280,7 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             | Outcome::Crashed { .. } => None,
         })
         .collect();
-    assert_eq!(broken.len(), 9, "{outcomes:?}");
+    assert_eq!(broken.len(), 12, "{outcomes:?}");
     assert!(
         helped
             .iter()

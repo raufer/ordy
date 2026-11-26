@@ -9,7 +9,8 @@ use crate::case::checked;
 use crate::pages::{Pages, numbers};
 use crate::second::{SHELLS, handed};
 use crate::wrong::{
-    LaterAtImport, NamesAtEveryPoint, ParentPackageNamed, StrongestHop, TestsByDefault,
+    LaterAtImport, NamedUniverseIgnored, NamesAtEveryPoint, NothingMatchesNothing,
+    OnlyWhatTheBaseLacksToo, ParentPackageNamed, RaisedOfTheBase, StrongestHop, TestsByDefault,
 };
 
 /// The canonical cases, each by its file's name under `docs/spec/cases/`.
@@ -97,7 +98,7 @@ fn the_folder_of_the_cases_holds_the_twelve_canonical_cases() {
 /// Expected behavior:
 /// - the pages read are the six of `docs/spec/`, and `graph.md` gives its section 2 and its statement 2.6;
 /// - no case gives a failure;
-/// - the cases compare 27 judgments and 12 sets in all.
+/// - the cases compare 33 judgments and 12 sets in all.
 #[test]
 fn every_canonical_case_holds_on_the_reference_model() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
@@ -129,7 +130,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
     );
     assert!(pages["graph.md"].contains("2") && pages["graph.md"].contains("2.6"));
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!((judged, selected), (27, 12));
+    assert_eq!((judged, selected), (33, 12));
 }
 
 /// Every command line of a canonical case hands its words under bash and under zsh.
@@ -224,4 +225,40 @@ fn the_cases_catch_a_forbid_with_direct_that_names_at_every_point() {
     let failing = failing(&NamesAtEveryPoint, &pages).unwrap();
 
     assert_eq!(failing, ["u03-moved-contracts.md"]);
+}
+
+/// The canonical cases catch an implementation that ignores a universe that a rule names.
+///
+/// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `NamedUniverseIgnored`, the model asked each rule that names its universe as saying nothing of tests.
+///
+/// Expected behavior:
+/// - the case that fails is exactly U3, whose forbid on loads in the contract's universe is then not broken by the test inside a root.
+#[test]
+fn the_cases_catch_a_universe_that_a_rule_names_ignored() {
+    let pages = pages().unwrap();
+
+    let failing = failing(&NamedUniverseIgnored, &pages).unwrap();
+
+    assert_eq!(failing, ["u03-moved-contracts.md"]);
+}
+
+/// The canonical cases catch an implementation that finds nothing to match nothing, one that raises what matches nothing on a base, and one that raises only what its base lacks too.
+///
+/// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `NothingMatchesNothing`, the model but for no finding of the declarations, on `RaisedOfTheBase`, the model but for raising what matches nothing on the base with the head's, and on `OnlyWhatTheBaseLacksToo`, the model but for raising, against a base, only what matches nothing on the base too.
+///
+/// Expected behavior:
+/// - on `NothingMatchesNothing` the case that fails is exactly U6, whose rule for the first plan's file matches nothing on the second plan's head;
+/// - on `RaisedOfTheBase` the case that fails is exactly U6, whose first plan's rule names a file that its base, the tree, does not hold yet;
+/// - on `OnlyWhatTheBaseLacksToo` the case that fails is exactly U6, whose second plan's head, compared with the first plan's, lacks a file that its base holds.
+#[test]
+fn the_cases_catch_what_matches_nothing_left_untold_and_raised_of_a_base() {
+    let pages = pages().unwrap();
+
+    let untold = failing(&NothingMatchesNothing, &pages).unwrap();
+    let of_the_base = failing(&RaisedOfTheBase, &pages).unwrap();
+    let lacked_by_both = failing(&OnlyWhatTheBaseLacksToo, &pages).unwrap();
+
+    assert_eq!(untold, ["u06-an-agent-s-plan.md"]);
+    assert_eq!(of_the_base, ["u06-an-agent-s-plan.md"]);
+    assert_eq!(lacked_by_both, ["u06-an-agent-s-plan.md"]);
 }

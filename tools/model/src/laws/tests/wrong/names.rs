@@ -3,7 +3,9 @@
 
 use crate::graph::{Edge, Files, Followed, Graph, IMPORT_STATEMENT, Point};
 use crate::laws::{Implementation, Model};
-use crate::rules::{Breach, Forbids, Form, Holds, Judgment, OnUnits, Rule, State, Subject};
+use crate::rules::{
+    Breach, Declared, Forbids, Form, Holds, Judgment, OnUnits, Rule, State, Subject,
+};
 use crate::selector::{Own, Selector, Unbound};
 
 /// The one check that each implementation is wrong for.
@@ -171,5 +173,13 @@ impl Implementation for WrongHop {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }

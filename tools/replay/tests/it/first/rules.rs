@@ -16,11 +16,15 @@
 //! up to which it follows the edges (`at-import`, `loaded` or `mentioned`),
 //! with `mentioned` where none is given, `mechanisms`, the labels it
 //! names, with every mechanism where none is given, and `tests`, whether it
-//! judges the tests too, the source files alone where it is not given. A
-//! list of mechanisms holds a label at least: a table names none by leaving
-//! the key out.
+//! judges the tests too, the source files alone where it is not given, or
+//! `universe`, a selector that names the files that it judges, which holds
+//! paths, `unit`, `kind`, `union`, `intersection` and `difference` alone,
+//! and is never given with `tests`. A list of mechanisms holds a label at
+//! least: a table names none by leaving the key out.
 
-use model::{Followed, Forbids, Form, Grain, Kind, Own, Point, Rule, Selector, Subject, Universe};
+use model::{
+    Followed, Forbids, Form, Grain, Kind, Own, Plain, Point, Rule, Selector, Subject, Universe,
+};
 use toml::de::DeValue;
 
 use super::fields::{At, Fields, Value, list, number, table, text, texts, truth, word};
@@ -197,12 +201,12 @@ pub(crate) fn rule(
         up_to: own.when.unwrap_or(Point::Mentioned),
         mechanisms: own.mechanisms,
     };
-    let universe = universe(at, &mut fields)?;
+    let universe = universe(at, &mut fields, known)?;
     let rules = rules
         .into_iter()
         .map(|rule| Rule {
             followed: following.clone(),
-            universe,
+            universe: universe.clone(),
             ..rule
         })
         .collect();
@@ -230,19 +234,33 @@ fn forbids(at: At<'_>, fields: &mut Fields<'_, '_>, form: &str) -> Result<Forbid
     })
 }
 
-/// Returns the universe that the table's `tests` gives: the files of both
-/// kinds where it is `true`, and the source files alone otherwise.
-fn universe(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Universe, String> {
-    Ok(
-        match fields
-            .optional("tests")
-            .map(|given| truth(at, given))
-            .transpose()?
-        {
-            Some(true) => Universe::WithTests,
-            Some(false) | None => Universe::Sources,
-        },
-    )
+/// Returns the universe that the table's `tests` or `universe` gives: the
+/// files that the set of `universe` names; or the files of both kinds where
+/// `tests` is `true`, and the source files alone otherwise; or a fault
+/// where the table gives both keys, or where the set of `universe` follows
+/// an edge or names a member.
+fn universe(at: At<'_>, fields: &mut Fields<'_, '_>, known: &Known) -> Result<Universe, String> {
+    let tests = fields.optional("tests");
+    match (fields.optional("universe"), tests) {
+        (Some(_), Some(tests)) => Err(at.fault(
+            tests.span().start,
+            "A rule names its `universe` or says `tests`, and never both: the set of its `universe` says which test files it judges.",
+        )),
+        (Some(set), None) => Plain::of(&selector(at, set, known)?)
+            .map(Universe::Named)
+            .ok_or_else(|| {
+                at.fault(
+                    set.span().start,
+                    "A `universe` follows no edge and names no member: its set holds paths, `unit`, `kind`, `union`, `intersection` and `difference` alone.",
+                )
+            }),
+        (None, tests) => Ok(
+            match tests.map(|given| truth(at, given)).transpose()? {
+                Some(true) => Universe::WithTests,
+                Some(false) | None => Universe::Sources,
+            },
+        ),
+    }
 }
 
 /// The constructor of a reach or of dependents, given what it has of its

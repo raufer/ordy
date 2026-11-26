@@ -2,7 +2,9 @@
 //! No answer depends on order, and a chain is the one route that the page names, with the strategy that gives a rule in another order (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
 
 use crate::graph::{Edges, File, Graph};
-use crate::rules::{Breach, Forbids, Form, Identity, Member, Proof, Rule, Subject};
+use crate::rules::{
+    Breach, Forbids, Form, Identity, Member, Plain, Proof, Rule, Subject, Universe,
+};
 use crate::selector::Selector;
 
 use super::harness::Case;
@@ -13,7 +15,8 @@ use super::strategy::{self, Mix};
 
 /// Holds, on one case, 8.1 of the rules page, and 3.5 to 3.7 of the graph page: a rule of [`strategy::rule`] on a graph of
 /// [`strategy::graph`] with certain and possible edges gives the same
-/// judgment, sign and showing on the unit graph as the same rule and graph
+/// judgment, sign and showing on the unit graph, and has the same of its
+/// declaration matching nothing, as the same rule and graph
 /// given in another order by [`shuffled_rule`] and
 /// [`strategy::shuffled`] (rules 8.1); and the chain of each breach of a
 /// forbid whose member is a file is the shortest route from the member to
@@ -60,6 +63,17 @@ pub fn no_answer_depends_on_order(
         .on_units(&graph_otherwise, &rule_otherwise)
         .map_err(|_| refused(&rule))?;
     law(shown == shown_otherwise, "rules 8.1, the unit graph", &case)?;
+    let matched = implementation
+        .declared(&rule, None, &graph)
+        .map_err(|_| refused(&rule))?;
+    let matched_otherwise = implementation
+        .declared(&rule_otherwise, None, &graph_otherwise)
+        .map_err(|_| refused(&rule))?;
+    law(
+        matched == matched_otherwise,
+        "rules 8.1, what matches nothing",
+        &(&case, &matched, &matched_otherwise),
+    )?;
     for breach in &judgment.breaches {
         if let Some((chain, first)) = chains(&graph, &rule, breach) {
             law(
@@ -148,8 +162,9 @@ fn extend(edges: &Edges, to: &File, route: &mut Vec<File>, best: &mut Option<Vec
     }
 }
 
-/// Returns `rule` with each list of paths of its selectors put in a random
-/// order: the same rule, given otherwise.
+/// Returns `rule` with each list of paths of its selectors, and of the
+/// selector that names its universe, put in a random order: the same rule,
+/// given otherwise.
 #[must_use]
 pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
     let mut shuffle = |selector: &Selector| shuffled_selector(random, selector);
@@ -191,7 +206,27 @@ pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
         id: rule.id.clone(),
         form,
         followed: rule.followed.clone(),
-        universe: rule.universe,
+        universe: match &rule.universe {
+            Universe::Sources => Universe::Sources,
+            Universe::WithTests => Universe::WithTests,
+            Universe::Named(set) => Universe::Named(shuffled_plain(random, set)),
+        },
+    }
+}
+
+/// Returns `plain` with each of its lists of paths in a random order.
+fn shuffled_plain(random: &mut Random, plain: &Plain) -> Plain {
+    let mut part = |inner: &Plain| Box::new(shuffled_plain(random, inner));
+    match plain {
+        Plain::Paths(paths) => {
+            let mut paths = paths.clone();
+            random.shuffle(&mut paths);
+            Plain::Paths(paths)
+        }
+        Plain::Unit(_) | Plain::Kind(_) => plain.clone(),
+        Plain::Union(first, second) => Plain::Union(part(first), part(second)),
+        Plain::Intersection(first, second) => Plain::Intersection(part(first), part(second)),
+        Plain::Difference(first, second) => Plain::Difference(part(first), part(second)),
     }
 }
 

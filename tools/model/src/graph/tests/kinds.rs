@@ -86,6 +86,46 @@ fn the_graph_of_its_source_files_holds_no_test_file_and_no_edge_of_one() {
     assert_eq!(sources.units(), [Unit::new("u", &["a"])]);
 }
 
+/// The graph of some of a graph's files holds those files alone, each of its kind, the edges between them, and each unit with its files among them.
+///
+/// Scenario: the files `a`, `b`, `c` and the test file `t`, the edges `a` to `t`, `t` to `b`, `a` to `c` and `c` to `b`, and the unit `u` holding `a`, `c` and `t`, are read as the files `a`, `b`, `t` and `z`, which the graph lacks, alone.
+///
+/// Expected behavior:
+/// - its files are `a`, `b` and `t`, in the order given, and `t` is its one test file;
+/// - its edges are `a` to `t` and `t` to `b`: neither edge of `c` is kept;
+/// - its unit `u` holds `a` and `t`.
+#[test]
+fn the_graph_of_some_of_its_files_holds_them_alone_each_of_its_kind() {
+    let graph = Graph::new(
+        ["a", "b", "c", "t"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("a", "t", Certain),
+            Edge::new("t", "b", Certain),
+            Edge::new("a", "c", Certain),
+            Edge::new("c", "b", Certain),
+        ],
+        vec![Unit::new("u", &["a", "c", "t"])],
+    )
+    .and_then(|graph| graph.with_tests(vec!["t".to_owned()]))
+    .unwrap();
+    let some = ["a", "b", "t", "z"]
+        .map(str::to_owned)
+        .into_iter()
+        .collect();
+
+    let within = graph.within(&some);
+
+    assert_eq!(
+        (within.files(), within.tests()),
+        (
+            &["a".to_owned(), "b".to_owned(), "t".to_owned()][..],
+            &["t".to_owned()][..]
+        )
+    );
+    assert_eq!(within.view(Possible), pairs(&[("a", "t"), ("t", "b")]));
+    assert_eq!(within.units(), [Unit::new("u", &["a", "t"])]);
+}
+
 /// A file names by its edges by an import statement whose hop word the point includes, of their certainty, and never by a parent package or another mechanism.
 ///
 /// Scenario: `a` loads `b` at import, certainly, `c` later, possibly, and names `d` for types only, each by an import statement; it loads `e` by a parent package and `f` by a folded string. What the graph's files name is read up to `mentioned` on the possible and on the certain graph, and on the possible graph up to `loaded` and up to `at-import`.

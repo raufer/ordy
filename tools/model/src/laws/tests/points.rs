@@ -4,7 +4,7 @@
 use crate::graph::{Files, Graph, Point};
 use crate::laws::{Implementation, Model};
 use crate::rules::fault::{Fault, carrying};
-use crate::rules::{Breach, Holds, Judgment, OnUnits, Rule, State};
+use crate::rules::{Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
 use crate::selector::{Own, Selector, Unbound};
 
 /// The one check of the law that each implementation is wrong for.
@@ -117,5 +117,13 @@ impl Implementation for WrongFor {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         self.on(rule, || Model.compare(rule, base, head))
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }

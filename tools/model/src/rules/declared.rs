@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What of a rule's declaration matches nothing on a head: a pattern that names no file, and a rule that can have no member (1.23 to 1.26 of `docs/spec/rules.md`).
+//! What of a rule's declaration matches nothing on a head: a pattern that names no file, and a rule that can have no member (1.23 to 1.29 of `docs/spec/rules.md`).
 
 use std::collections::BTreeSet;
 
@@ -106,7 +106,7 @@ fn named(set: &Plain) -> Vec<Atom<'_>> {
 ///
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand: of a rule that is an error, no finding is stated
-/// (1.26).
+/// (1.29).
 pub fn declared(rule: &Rule, head: &Graph) -> Result<Declared, Unbound> {
     let (subject, other) = match &rule.form {
         Form::Forbid { subject, to, .. } => (Some(subject), Some(to)),

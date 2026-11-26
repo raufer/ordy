@@ -9,7 +9,7 @@ This case's central claim waits on a page: `--add`, which makes a head from the 
 A plan is checked by assuming an import into being: the head is the tree with that import added, and with its target added too where the file does not exist yet. Two plans of one agent, on one tree, each compared with the tree as its base under `domain-loads-no-web`:
 
 - the first adds `shop/domain/discounts.py`, which does not exist yet, imported by `shop/domain/checkout.py`. The new file is in the domain's unit. The rule is kept, with no breach. The plan also writes a rule for its new file, `discounts-load-no-web`: the rules are the head's (7.1 of [`rules.md`](../rules.md)), and on the tree, its base, that rule's path matches nothing and so does the rule, which raises nothing, since what matches nothing is read on the head alone (7.5). It is kept, with no breach and no finding;
-- the second has `shop/domain/prices.py` import `shop/web/session.py`. The domain then reaches the web, by one new breach whose chain is that one edge, the shortest of the domain's files to it. This head does not hold the first plan's file, and the first layer judges that plan's rule on it too: the rule has no member and no breach, and its declaration has two findings, its path and the rule itself, each of which matches nothing (1.23, 1.24 and 1.26).
+- the second has `shop/domain/prices.py` import `shop/web/session.py`. The domain then reaches the web, by one new breach whose chain is that one edge, the shortest of the domain's files to it. This head does not hold the first plan's file, and the first layer judges that plan's rule on it too: the rule has no member and no breach, is kept (1.28), and its declaration has two findings, its path and the rule itself, each of which matches nothing (1.23, 1.24 and 1.26). Compared with the first plan's head, which holds the file, the findings are the same: what a base holds silences none (7.5).
 
 Sketches:
 
@@ -92,6 +92,15 @@ against = "tree"
 verdict = "kept"
 breaches = []
 matches_nothing = { paths = ["shop/domain/discounts.py"], rule = true }
+
+# The same rule and head, compared with the first plan's head, which holds the file: the findings are the head's alone.
+[[judged]]
+rule = "discounts-load-no-web"
+on = "second-plan"
+against = "first-plan"
+verdict = "kept"
+breaches = []
+matches_nothing = { paths = ["shop/domain/discounts.py"], rule = true }
 ```
 
 ## Layer 2: the plan, the edit, the stop
@@ -100,9 +109,10 @@ The hook's line is one call that reads the harness's event on standard input. Th
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
 - **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)). Its line is a result: `ok` is true, since the command ran, and its findings are in the result, each with its state. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
+- **Sketch, [`rules.md`](../rules.md) 9:** what a run that judges rules does with a finding of the declarations. A check whose head does not hold the first plan's file, with that plan's rule in its rule file, fails for the rule's two findings, whatever the verdicts of the rules, and every rule is judged all the same. The rules page states what the findings are (1.23 to 1.29 of [`rules.md`](../rules.md)), and is silent on the run, which waits for the command that judges rules. The rule file below does not hold that rule, and no command below shows such a run.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "output.md 9", "graph.md 5", "selector.md 5"]
+waits_for = ["output.md 6.1", "output.md 9", "rules.md 9", "graph.md 5", "selector.md 5"]
 
 [tree]
 "ordy.toml" = '''

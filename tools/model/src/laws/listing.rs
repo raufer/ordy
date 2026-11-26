@@ -19,8 +19,9 @@ use super::strategy::{self, Mix};
 /// (3.2), and the model's verdict (5.2); its comparison of the head with
 /// the base is the model's, breach by breach and state by state (section
 /// 7); and what it finds of the rule's declaration to match nothing, on
-/// the base and then on the head, each judged alone, is what the model
-/// finds (1.23, 1.24). A case meets the law's premise where the model lists a breach, and
+/// the base and then on the head, each judged alone, and then on the head
+/// with files left out by [`strategy::lacking`], where a unit may hold no
+/// file, is what the model finds (1.23, 1.24). A case meets the law's premise where the model lists a breach, and
 /// could fail where a graph holds a possible edge, so that the two readings
 /// may differ.
 ///
@@ -62,6 +63,13 @@ pub fn lists_every_breach_as_the_model_does(
         compared == by_model,
         "rules section 7, the comparison",
         &(&rule, &base, &head, &compared, &by_model),
+    )?;
+    let lacking = strategy::lacking(random, &head);
+    let matched = implementation.declared(&rule, None, &lacking).ok();
+    law(
+        matched == Model.declared(&rule, None, &lacking).ok(),
+        "rules 1.23 and 1.24, on a graph that lacks files",
+        &(&rule, &lacking, &matched),
     )?;
     Ok(if listed {
         met(has_a_possible_edge(&base) || has_a_possible_edge(&head))

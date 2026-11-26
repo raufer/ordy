@@ -404,7 +404,8 @@ fn compared((strict, lenient): &(Found, Found), head: Judgment) -> Vec<(Breach, 
 /// certain and possible edges, a head changed from it, the judgment of each
 /// and the comparison equal to what the definitions give, each graph read
 /// once on each reading, and what of the rule's declaration matches nothing
-/// on each graph equal to what the definitions give. A case meets the
+/// on each graph, and on the head with files left out, where a unit may
+/// hold no file, equal to what the definitions give. A case meets the
 /// premise where the definitions list a breach, and could fail where the
 /// graph holds a possible edge.
 pub(super) fn lists_the_breaches_that_the_pages_define(
@@ -445,6 +446,16 @@ pub(super) fn lists_the_breaches_that_the_pages_define(
     if answered_states != defined_states {
         return Err(format!(
             "rules section 7: {rule:?}, {base:?} to {head:?}: {answered_states:?} where the pages define {defined_states:?}"
+        ));
+    }
+    let lacking = crate::laws::lacking(random, &head);
+    let (told, matched) = (
+        implementation.declared(&rule, None, &lacking),
+        unmatched(&rule, &lacking),
+    );
+    if told.as_ref() != Ok(&matched) {
+        return Err(format!(
+            "rules 1.23 and 1.24, on a graph that lacks files: {rule:?} on {lacking:?}: {told:?} where the pages define {matched:?}"
         ));
     }
     let possible = base

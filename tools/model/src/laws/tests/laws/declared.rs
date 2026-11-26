@@ -5,7 +5,7 @@ use crate::graph::Graph;
 use crate::laws::tests::wrong::declared::{Raised, WrongDeclared};
 use crate::laws::{
     Implementation, Mix, Model, Outcome, Random, check, graph, lacking,
-    lists_every_breach_as_the_model_does, rule,
+    lists_every_breach_as_the_model_does, no_answer_depends_on_order, rule,
     what_matches_nothing_is_read_from_the_head_and_no_edge,
 };
 use crate::rules::Unmatched;
@@ -47,20 +47,36 @@ fn what_matches_nothing_is_read_from_the_head_and_no_edge_on_the_model_and_each_
     assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
 }
 
-/// The law that an implementation lists as the model does holds what it finds to match nothing against the model's, and fails on an implementation that finds otherwise.
+/// The law that an implementation lists as the model does holds what it finds to match nothing against the model's, on its graphs and on a graph that lacks files, and the law of order holds it whatever order a rule is given in; each fails on the implementation wrong for it alone.
 ///
-/// Scenario: `lists_every_breach_as_the_model_does` runs over the seeds 0 to 1999 on the implementation of `wrong/declared.rs` that reads a kind as naming no file, whose judgments and comparisons are the model's.
+/// Scenario: `lists_every_breach_as_the_model_does` runs over the seeds 0 to 1999 on two implementations of `wrong/declared.rs`, whose judgments and comparisons are the model's: one that reads a kind as naming no file, and one that tells no unit which the graph has and which holds no file there. `no_answer_depends_on_order` runs over the same seeds on a third, which reads what matches nothing from the first path alone of each list of paths of a rule's subject.
 ///
 /// Expected behavior:
-/// - it is broken at rules 1.23 and 1.24, and exits `1`.
+/// - the first is broken at rules 1.23 and 1.24, and exits `1`;
+/// - the second is broken at rules 1.23 and 1.24, on a graph that lacks files, and exits `1`: no graph of the law's other strategies holds a unit of no file;
+/// - the third is broken at rules 8.1, what matches nothing, and exits `1`.
 #[test]
-fn listing_as_the_model_does_fails_on_what_matches_nothing_found_otherwise() {
-    let wrong = check(SEEDS, |random| {
-        lists_every_breach_as_the_model_does(&WrongDeclared(Raised::KindsUnread), random)
+fn listing_and_order_fail_on_what_matches_nothing_found_otherwise() {
+    let listed = [Raised::KindsUnread, Raised::EmptyUnitsUntold].map(|raised| {
+        check(SEEDS, |random| {
+            lists_every_breach_as_the_model_does(&WrongDeclared(raised), random)
+        })
+    });
+    let ordered = check(SEEDS, |random| {
+        no_answer_depends_on_order(&WrongDeclared(Raised::FirstPathAlone), random)
     });
 
-    assert_eq!(broken_statement(&wrong), Some("rules 1.23 and 1.24"));
-    assert_eq!(wrong.exit(), 1);
+    let wrong = [&listed[0], &listed[1], &ordered];
+    assert_eq!(
+        wrong.map(broken_statement),
+        [
+            Some("rules 1.23 and 1.24"),
+            Some("rules 1.23 and 1.24, on a graph that lacks files"),
+            Some("rules 8.1, what matches nothing"),
+        ],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.map(Outcome::exit), [1, 1, 1]);
 }
 
 /// The strategy of a tree that lacks files leaves out a file once in four, and the rules drawn then match nothing, or hold a pattern that does, often enough for the law to meet its cases.

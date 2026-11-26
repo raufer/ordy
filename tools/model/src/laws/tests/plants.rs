@@ -25,8 +25,11 @@ pub(super) fn listed_by_the_model_itself(
     {
         return Err("the comparison differs".to_owned());
     }
-    if implementation.declared(&rule, None, &head).ok() != rules::declared(&rule, &head).ok() {
-        return Err("what matches nothing differs".to_owned());
+    let lacking = laws::lacking(random, &head);
+    for graph in [&head, &lacking] {
+        if implementation.declared(&rule, None, graph).ok() != rules::declared(&rule, graph).ok() {
+            return Err("what matches nothing differs".to_owned());
+        }
     }
     Ok(if defined.breaches.is_empty() {
         Case::VACUOUS

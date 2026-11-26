@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Implementations each wrong for one check of the law of what matches nothing, so that each check of `what_matches_nothing_is_read_from_the_head_and_no_edge` is seen to fail at its own statement.
+//! Implementations each wrong for one check of what matches nothing, so that each check of `what_matches_nothing_is_read_from_the_head_and_no_edge`, and the checks of it in the laws of listing and of order, are each seen to fail at their own statement.
 
 use crate::graph::{Files, Graph};
 use crate::laws::{Implementation, Model};
@@ -22,6 +22,12 @@ pub(crate) enum Raised {
     /// subject's set names a file of its universe, a kind being read as
     /// naming none: rules 1.25, no member.
     KindsUnread,
+    /// A unit that the graph has, and that holds no file there, is told as
+    /// no finding: rules 1.23, on a graph that lacks files.
+    EmptyUnitsUntold,
+    /// What matches nothing is read from the first path alone of each list
+    /// of paths of the rule's subject: rules 8.1, what matches nothing.
+    FirstPathAlone,
 }
 
 /// The model, but wrong for its check alone.
@@ -54,20 +60,18 @@ fn emptied(rule: &Rule, head: &Graph) -> bool {
     })
 }
 
-/// Returns `set` with each kind that it holds, at any depth, replaced by a
-/// list of no path.
-fn with_no_kind(set: &Selector) -> Selector {
+/// Returns `set` with each path, unit and kind that it holds, at any depth,
+/// replaced by what `atom` gives for it.
+fn rewritten(set: &Selector, atom: fn(&Selector) -> Selector) -> Selector {
     let both = |first: &Selector, second: &Selector| {
         (
-            Box::new(with_no_kind(first)),
-            Box::new(with_no_kind(second)),
+            Box::new(rewritten(first, atom)),
+            Box::new(rewritten(second, atom)),
         )
     };
     match set {
-        Selector::Kind(_) => Selector::Paths(Vec::new()),
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Member | Selector::Siblings => {
-            set.clone()
-        }
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => atom(set),
+        Selector::Member | Selector::Siblings => set.clone(),
         Selector::Union(first, second) => {
             let (first, second) = both(first, second);
             Selector::Union(first, second)
@@ -80,20 +84,59 @@ fn with_no_kind(set: &Selector) -> Selector {
             let (first, second) = both(first, second);
             Selector::Difference(first, second)
         }
-        Selector::Reach(part, own) => Selector::Reach(Box::new(with_no_kind(part)), own.clone()),
+        Selector::Reach(part, own) => Selector::Reach(Box::new(rewritten(part, atom)), own.clone()),
         Selector::Dependents(part, own) => {
-            Selector::Dependents(Box::new(with_no_kind(part)), own.clone())
+            Selector::Dependents(Box::new(rewritten(part, atom)), own.clone())
         }
-        Selector::Imports(part, own) => Selector::Imports(Box::new(with_no_kind(part)), *own),
-        Selector::Importers(part, own) => Selector::Importers(Box::new(with_no_kind(part)), *own),
+        Selector::Imports(part, own) => Selector::Imports(Box::new(rewritten(part, atom)), *own),
+        Selector::Importers(part, own) => {
+            Selector::Importers(Box::new(rewritten(part, atom)), *own)
+        }
     }
 }
 
-/// Returns `rule` with each kind of its subject's set replaced by a list of
-/// no path.
-fn with_kinds_unread(rule: &Rule) -> Rule {
+/// Returns `set` where it is no kind, and a list of no path where it is one.
+fn no_kind(set: &Selector) -> Selector {
+    match set {
+        Selector::Kind(_) => Selector::Paths(Vec::new()),
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Union(..)
+        | Selector::Intersection(..)
+        | Selector::Difference(..)
+        | Selector::Reach(..)
+        | Selector::Dependents(..)
+        | Selector::Imports(..)
+        | Selector::Importers(..)
+        | Selector::Member
+        | Selector::Siblings => set.clone(),
+    }
+}
+
+/// Returns `set` where it is no list of paths, and its first path alone
+/// where it is one.
+fn first_path(set: &Selector) -> Selector {
+    match set {
+        Selector::Paths(paths) => Selector::Paths(paths.iter().take(1).cloned().collect()),
+        Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::Union(..)
+        | Selector::Intersection(..)
+        | Selector::Difference(..)
+        | Selector::Reach(..)
+        | Selector::Dependents(..)
+        | Selector::Imports(..)
+        | Selector::Importers(..)
+        | Selector::Member
+        | Selector::Siblings => set.clone(),
+    }
+}
+
+/// Returns `rule` with each path, unit and kind of its subject's set
+/// replaced by what `atom` gives for it.
+fn with_subject(rule: &Rule, atom: fn(&Selector) -> Selector) -> Rule {
     let unread = |subject: &Subject| Subject {
-        set: with_no_kind(&subject.set),
+        set: rewritten(&subject.set, atom),
         grain: subject.grain,
     };
     let form = match &rule.form {
@@ -164,10 +207,17 @@ impl Implementation for WrongDeclared {
             (Raised::OfTheBase, Some(base)) => found.extend(Model.declared(rule, None, base)?),
             (Raised::OfTheBase, None) => {}
             (Raised::KindsUnread, _) => {
-                let unread = Model.declared(&with_kinds_unread(rule), None, head)?;
+                let unread = Model.declared(&with_subject(rule, no_kind), None, head)?;
                 if unread.contains(&Unmatched::Rule) {
                     found.insert(Unmatched::Rule);
                 }
+            }
+            (Raised::EmptyUnitsUntold, _) => found.retain(|unmatched| match unmatched {
+                Unmatched::Unit(name) => !head.units().iter().any(|unit| unit.name == *name),
+                Unmatched::Path(_) | Unmatched::Rule => true,
+            }),
+            (Raised::FirstPathAlone, _) => {
+                found = Model.declared(&with_subject(rule, first_path), None, head)?;
             }
         }
         Ok(found)

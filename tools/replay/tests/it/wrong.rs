@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Implementations of the pages wrong in the edges that they follow, the files that they judge or what they find to match nothing: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, one judges the tests of every rule, one names at every point, one ignores a universe that a rule names, one finds nothing to match nothing, and one raises what matches nothing on a base.
+//! Implementations of the pages wrong in the edges that they follow, the files that they judge or what they find to match nothing: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, one judges the tests of every rule, one names at every point, one ignores a universe that a rule names, one finds nothing to match nothing, one raises what matches nothing on a base, and one raises only what its base lacks too.
 
 use model::graph::{IMPORT_STATEMENT, dependents, reach};
 use model::{
@@ -43,6 +43,11 @@ pub(crate) struct NothingMatchesNothing;
 /// Wrong for 7.5 of the rules page: the model, but what matches nothing on
 /// the base is raised with what matches nothing on the head.
 pub(crate) struct RaisedOfTheBase;
+
+/// Wrong for 7.5 of the rules page: the model, but against a base it raises
+/// only what matches nothing on the base too, so that what the base holds
+/// silences a finding of the head.
+pub(crate) struct OnlyWhatTheBaseLacksToo;
 
 /// Returns `graph` with `edges` in place of its own, its test files kept.
 fn with(graph: &Graph, edges: Vec<Edge>) -> Graph {
@@ -246,7 +251,8 @@ impl Implementation for TestsByDefault {
 
 /// Writes the implementation of each wrong type, as the model in every
 /// answer but what of a declaration matches nothing, which its function
-/// gives from the model's findings on the head and on the base.
+/// gives from the model's findings on the head and, where one is compared,
+/// on the base.
 macro_rules! the_model_but_for_what_matches_nothing {
     ($($wrong:ident => $told:expr;)+) => {$(
         impl Implementation for $wrong {
@@ -279,9 +285,8 @@ macro_rules! the_model_but_for_what_matches_nothing {
                 let on_head = Model.declared(rule, None, head)?;
                 let on_base = base
                     .map(|base| Model.declared(rule, None, base))
-                    .transpose()?
-                    .unwrap_or_default();
-                let told: fn(Declared, Declared) -> Declared = $told;
+                    .transpose()?;
+                let told: fn(Declared, Option<Declared>) -> Declared = $told;
                 Ok(told(on_head, on_base))
             }
         }
@@ -290,7 +295,13 @@ macro_rules! the_model_but_for_what_matches_nothing {
 
 the_model_but_for_what_matches_nothing! {
     NothingMatchesNothing => |_, _| Declared::new();
-    RaisedOfTheBase => |on_head, on_base| on_head.union(&on_base).cloned().collect();
+    RaisedOfTheBase => |on_head, on_base| {
+        on_head.union(&on_base.unwrap_or_default()).cloned().collect()
+    };
+    OnlyWhatTheBaseLacksToo => |on_head, on_base| match on_base {
+        Some(on_base) => on_head.intersection(&on_base).cloned().collect(),
+        None => on_head,
+    };
 }
 
 /// Writes the implementation of each wrong type, as the model asked of the

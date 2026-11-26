@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What of a rule's declaration matches nothing, each test against 1.23 to 1.26 and 7.5 of `docs/spec/rules.md`: a pattern, a rule, a rule that is an error, and a head against a base.
+//! What of a rule's declaration matches nothing, each test against 1.23 to 1.29 and 7.5 of `docs/spec/rules.md`: a pattern, a rule, a rule judged whatever matches nothing, a rule that is an error, and a head against a base.
 
-use crate::graph::{EVERY, Graph, Kind};
+use crate::graph::{Certainty, EVERY, Graph, Kind};
 use crate::laws::{Implementation, Model};
 use crate::rules::{
-    Declared, Forbids, Form, Grain, Plain, Rule, Side, Subject, Universe, Unmatched, declared,
+    Declared, Forbids, Form, Grain, Identity, Member, Plain, Rule, Side, Subject, Universe,
+    Unmatched, Verdict, declared, judge,
 };
 use crate::selector::{Selector, Unbound};
 
@@ -217,4 +218,54 @@ fn what_matches_nothing_is_the_head_s_alone_and_a_rule_that_is_an_error_has_no_f
     assert_eq!(reversed, Ok(all));
     assert_eq!(refused, [Err(Unbound), Err(Unbound)]);
     assert_eq!(bound, Ok(Declared::new()));
+}
+
+/// Every rule is judged whatever of its declaration matches nothing: a rule of which a pattern alone matches nothing by what its other patterns name, and a rule that matches nothing as kept, with no breach.
+///
+/// Scenario: on a graph of `a.py`, `b.py` and the test file `t.py`, where `a.py` loads `b.py` by a certain edge, two forbids that say nothing of tests are asked what matches nothing, and are judged: one of the subject `a.py` and `gone.py` to `b.py`, and one of the subject `kind:test` to `b.py`.
+///
+/// Expected behavior:
+/// - of the first, the path `gone.py` matches nothing, and the rule is broken, by the one breach of `a.py` reaching `b.py`;
+/// - of the second, the rule matches nothing, and it is kept, with no breach.
+#[test]
+fn a_rule_is_judged_whatever_of_its_declaration_matches_nothing() {
+    let loaded = graph(
+        &["a.py", "b.py", "t.py"],
+        &[("a.py", "b.py", Certainty::Certain)],
+        &[],
+    )
+    .with_tests(files(&["t.py"]))
+    .unwrap();
+    let b = || Selector::paths(&["b.py"]);
+    let partly = rule(
+        forbid(Selector::paths(&["a.py", "gone.py"]), b()),
+        Universe::Sources,
+    );
+    let wholly = rule(forbid(Selector::kind(Kind::Test), b()), Universe::Sources);
+
+    let found = [&partly, &wholly].map(|rule| declared(rule, &loaded));
+    let [broken, kept] = [&partly, &wholly].map(|rule| judge(rule, &loaded).unwrap());
+
+    assert_eq!(
+        found,
+        [
+            Ok(gone(&["gone.py"])),
+            Ok(Declared::from([Unmatched::Rule]))
+        ]
+    );
+    let reaching = Identity::Forbid {
+        rule: "rule".to_owned(),
+        member: Member::File("a.py".to_owned()),
+        reached: "b.py".to_owned(),
+    };
+    let identities: Vec<&Identity> = broken
+        .breaches
+        .iter()
+        .map(|breach| &breach.identity)
+        .collect();
+    assert_eq!(
+        (broken.verdict, identities),
+        (Verdict::Broken, vec![&reaching])
+    );
+    assert_eq!((kept.verdict, kept.breaches.len()), (Verdict::Kept, 0));
 }

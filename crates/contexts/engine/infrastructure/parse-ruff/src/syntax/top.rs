@@ -95,6 +95,10 @@ pub(super) struct Next {
     from: Option<usize>,
     /// Where it stands, or nothing where none stands from there on.
     at: Option<usize>,
+    /// How many bytes it has looked through, so that a test holds that
+    /// places asked in their order pass the text once.
+    #[cfg(test)]
+    searched: usize,
 }
 
 impl Next {
@@ -111,8 +115,18 @@ impl Next {
                 .get(at..)
                 .and_then(|rest| rest.find(end))
                 .map(|found| at + found);
+            #[cfg(test)]
+            {
+                self.searched += self.at.map_or(text.len(), |found| found + 1) - at.min(text.len());
+            }
         }
         self.at
+    }
+
+    /// Returns how many bytes it has looked through.
+    #[cfg(test)]
+    pub(super) const fn searched(&self) -> usize {
+        self.searched
     }
 }
 

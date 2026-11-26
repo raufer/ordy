@@ -355,6 +355,12 @@ fn heavy(text: &str, bound: usize) -> bool {
 /// statement past the bound is followed for where it ends alone, its count
 /// done; from a string left open in it, it runs to the end of the text.
 pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
+    too_deep_with(text, &mut [Next::default(); 2])
+}
+
+/// Returns what [`too_deep`] returns, looking for line ends through
+/// `line_ends`, which a test reads after.
+pub(super) fn too_deep_with(text: &str, line_ends: &mut [Next; 2]) -> Vec<Range<usize>> {
     let bound = usize::try_from(DEPTH).unwrap_or(usize::MAX);
     let mut lexer = lex(text, Mode::Module);
     let lead = first_line(text);
@@ -369,10 +375,8 @@ pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
     // first token stands past that place where the line is indented; and
     // the lexer opens a block for that indentation, as for any other.
     let mut top = Some(lead);
-    // The statements left out so far, whether the one being read is, and
-    // the line ends that the scan for a later statement has found.
+    // The statements left out so far, and whether the one being read is.
     let (mut caps, mut over) = (Vec::new(), false);
-    let mut line_ends = [Next::default(); 2];
     loop {
         let kind = lexer.next_token();
         let range = lexer.current_range();
@@ -424,7 +428,7 @@ pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
             return caps;
         }
         over = nesting.depth() > bound;
-        if over && runs_to_the_end(text, &mut line_ends, offset) {
+        if over && runs_to_the_end(text, line_ends, offset) {
             caps.push(statements.start..text.len());
             return caps;
         }

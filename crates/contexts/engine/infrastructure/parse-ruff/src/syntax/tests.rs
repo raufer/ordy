@@ -2,7 +2,9 @@
 //! The tests of a file's parse status, through the extractor. An expected
 //! line comes from the grammar of Python as its reference states it (PEP
 //! 810 for `lazy import`, and the three sequences that end a physical
-//! line), and an expected message from the parser's own text for it.
+//! line), and an expected message from the parser's own text for it. And
+//! the test of how much text the count's scan for a later statement looks
+//! through, which no clock holds.
 
 use std::num::NonZeroU32;
 
@@ -186,4 +188,40 @@ fn the_parser_reads_a_text_of_4294967295_bytes_and_none_that_is_longer() {
             message: "Lexer only supports files with a size up to 4GB".to_owned(),
         }])
     );
+}
+
+/// The scan for a later statement at the top looks through each byte of a text once for each kind of line end, however many statements the text leaves out.
+///
+/// Scenario: the members are three texts of 300 pairs of lines, each a statement that nests 1,025 parentheses and then an import, the lines ended by line feeds alone, by bare carriage returns alone, and by a carriage return and a line feed. Each is counted, and the bytes that the two finders of line ends looked through are added up.
+///
+/// Expected behavior:
+/// - each text has 300 statements left out;
+/// - the finders looked through at most twice the text's bytes, once for each kind of line end, where a scan that looked from each statement left out to the end of the text again would look through about 150 times the text.
+#[test]
+fn the_scan_for_a_later_statement_looks_through_each_byte_once_for_each_kind_of_line_end() {
+    let deep = format!("x = {}0{}", "(".repeat(1_025), ")".repeat(1_025));
+    let texts = ["\n", "\r", "\r\n"].map(|end| {
+        let mut text = String::new();
+        for _ in 0..300 {
+            for line in [deep.as_str(), "import a"] {
+                text.push_str(line);
+                text.push_str(end);
+            }
+        }
+        text
+    });
+
+    for text in &texts {
+        let mut line_ends = [super::top::Next::default(); 2];
+        let left_out = super::depth::too_deep_with(text, &mut line_ends);
+
+        assert_eq!(left_out.len(), 300, "{:?}", text.get(text.len() - 2..));
+        let searched: usize = line_ends.iter().map(super::top::Next::searched).sum();
+        assert!(
+            searched <= 2 * text.len(),
+            "{searched} bytes for {} {:?}",
+            text.len(),
+            text.get(text.len() - 2..)
+        );
+    }
 }

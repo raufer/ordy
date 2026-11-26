@@ -3,7 +3,9 @@
 
 use ports::Revision;
 
-use super::{Cycle, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why};
+use super::{
+    Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why,
+};
 
 /// Returns the paths of `names` as owned texts, in the order given.
 fn paths(names: &[&str]) -> Vec<String> {
@@ -126,13 +128,14 @@ fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
     assert_eq!(unread.left_out().not_text(), ["a\\xfe.py", "z\\xff.py"]);
 }
 
-/// The projects passed over are held each once and in the order of their files' paths, the roots in the order given, and the external packages the most entered first.
+/// The projects passed over are held each once and in the order of their files' paths, the roots dropped in the order of their files' paths and of one file as given, the roots in the order given, and the external packages the most entered first.
 ///
-/// Scenario: roots are made with `src`, stated by `pyproject.toml`, and the top, inferred, and with the projects passed over by `pyproject.toml`, for a form that is not read, `lib/pyproject.toml`, for an invalid file, and `lib/pyproject.toml` again, in that order. Imports are made with 7 statements into the packages `yaml` by 2, `attr` by 2 and `requests` by 5, and 3 statements missing 4 names.
+/// Scenario: roots are made with `src`, stated by `pyproject.toml`, and the top, inferred; with the projects passed over by `pyproject.toml`, for a form that is not read, `lib/pyproject.toml`, for an invalid file, and `lib/pyproject.toml` again, in that order; and with the roots dropped `x`, of `pyproject.toml`, `a/y`, of `a/pyproject.toml`, and `b`, of `pyproject.toml`, in that order. Imports are made with 7 statements into the packages `yaml` by 2, `attr` by 2 and `requests` by 5, and 3 statements writing 4 missing imports.
 ///
 /// Expected behavior:
 /// - the roots are `src` and then the top, as given;
 /// - the projects passed over are `lib/pyproject.toml` and then `pyproject.toml`, each once;
+/// - the roots dropped are `a/y`, and then `x` and `b`, of `pyproject.toml`, in the order given;
 /// - the packages are `requests`, then `attr` and `yaml`, in the order of their names, each with its count;
 /// - the counts of statements and of names are as given.
 #[test]
@@ -144,6 +147,10 @@ fn the_roots_and_the_imports_hold_their_own_order() {
     let passed = |file: &str, why: Why| Passed {
         file: file.to_owned(),
         why,
+    };
+    let dropped = |folder: &str, file: &str| Dropped {
+        folder: folder.to_owned(),
+        file: file.to_owned(),
     };
     let used = vec![
         root("src", Source::Stated("pyproject.toml".to_owned())),
@@ -157,7 +164,12 @@ fn the_roots_and_the_imports_hold_their_own_order() {
             passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
             passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
         ],
-    );
+    )
+    .with_dropped([
+        dropped("x", "pyproject.toml"),
+        dropped("a/y", "a/pyproject.toml"),
+        dropped("b", "pyproject.toml"),
+    ]);
     let named = |name: &str, count: u64| (name.to_owned(), count);
     let imports = Imports::new(
         7,
@@ -172,6 +184,14 @@ fn the_roots_and_the_imports_hold_their_own_order() {
         [
             passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
             passed("pyproject.toml", Why::Form),
+        ]
+    );
+    assert_eq!(
+        roots.dropped(),
+        [
+            dropped("a/y", "a/pyproject.toml"),
+            dropped("x", "pyproject.toml"),
+            dropped("b", "pyproject.toml"),
         ]
     );
     assert_eq!(

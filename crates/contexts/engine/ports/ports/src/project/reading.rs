@@ -22,6 +22,6 @@ pub enum Reading {
 pub enum Empty {
     /// It is dropped, and the project keeps its other stated roots: the build gives it no module and builds the others, as setuptools' `where` and hatchling's keys are built (1.25, 1.26).
     Dropped,
-    /// The project is passed over: the build refuses it, or it is the one root that the key states (1.25, 1.27, 1.28).
+    /// The project is passed over, as every key but setuptools' `where` and hatchling's has it: its build refuses such a folder, or the key states one root alone (1.25, 1.27, 1.28).
     PassesOver,
 }

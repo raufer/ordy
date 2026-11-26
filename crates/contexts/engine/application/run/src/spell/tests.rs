@@ -370,7 +370,7 @@ fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
 
 /// What an engine says beside the folder in a refusal, and why a project's file is invalid, are carried no longer than their first 128 characters, as a caller's text is.
 ///
-/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`; and that `d` could not be read, its why 200 times `w`; and it holds for `p` a profile whose project `lib` is passed over for an invalid file, for a reason of 200 times `y`. The profile of each is asked.
+/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`; and that `d` could not be read, its why 200 times `w`; and it holds for `p` a profile whose project `lib` is passed over for an invalid file, its why 200 times `y`. The profile of each is asked.
 ///
 /// Expected behavior:
 /// - the refusal of `b` holds `top` as its first 128 characters and `…`;

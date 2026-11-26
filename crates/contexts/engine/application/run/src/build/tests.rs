@@ -167,7 +167,7 @@ fn reading_with(files: &[(&[u8], &str)], projects: &impl Projects) -> super::rea
     read(&tree, &parser, projects).unwrap()
 }
 
-/// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or the reason it has none.
+/// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or why it has none.
 fn profile_of(read: &super::read::AsRead, given: &[&str]) -> Result<Profile, graph::Unfound> {
     let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
     let found = rooted(read, &given)?;
@@ -178,7 +178,7 @@ fn profile_of(read: &super::read::AsRead, given: &[&str]) -> Result<Profile, gra
     Ok(profiled(&snapshot, read, &linked, Revision::Working))
 }
 
-/// Returns the cycles of `read` linked under the roots that `given` gives, or the reason it has none.
+/// Returns the cycles of `read` linked under the roots that `given` gives, or why it has none.
 fn cycles(read: &super::read::AsRead, given: &[&str]) -> Result<Vec<Vec<String>>, graph::Unfound> {
     Ok(profile_of(read, given)?
         .cycles()

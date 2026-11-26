@@ -358,7 +358,7 @@ fn a_stated_root_that_holds_no_file_is_dropped_where_its_build_skips_it() {
     );
 }
 
-/// Where no root that a project states holds a file, none can be taken: the project is passed over for the first of them, whatever its build does with them, and none is skipped.
+/// Where no root that a project states holds a file, none can be taken: the project is passed over for the first of them, whatever its build does with them, and none is dropped.
 ///
 /// Scenario: the codebase holds `src/shop/__init__.py`, under a project at the top whose file states `plugins` and then `nowhere`, neither of which holds a file, once by a key whose build skips such a folder and once by one whose build refuses it.
 ///
@@ -388,7 +388,7 @@ fn two_stated_roots_that_hold_no_file_pass_their_project_over_for_the_first() {
     assert_eq!(found, [first.clone(), first]);
 }
 
-/// Two projects passed over are each kept with why, in the order of their paths, the top first, and each is rooted where its own root is inferred.
+/// The projects passed over in one codebase are each kept with why, in the order of their paths, the top first, and each is rooted where its own root is inferred.
 ///
 /// Scenario: the codebase holds `app.py`, `b/src/b/__init__.py` and `a/a.py`. The top's file states `nowhere`, which holds no file; the project `b` is invalid; and the project `a` is of a form not read. The projects are given `b` first.
 ///
@@ -396,7 +396,7 @@ fn two_stated_roots_that_hold_no_file_pass_their_project_over_for_the_first() {
 /// - the roots are the top, `a` and `b/src`, each inferred;
 /// - the projects passed over are the top, for `nowhere`, `a`, for a form not read, and `b`, for its invalid file, in that order.
 #[test]
-fn two_projects_passed_over_are_each_kept_with_why_in_the_order_of_their_paths() {
+fn the_projects_passed_over_in_one_codebase_are_each_kept_with_why_in_the_order_of_their_paths() {
     let files = owned(&["app.py", "b/src/b/__init__.py", "a/a.py"]);
     let projects = [
         project("b", States::Invalid),

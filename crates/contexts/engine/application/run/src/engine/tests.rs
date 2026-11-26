@@ -313,10 +313,10 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
 ///
 /// Expected behavior:
 /// - each gives the one cycle of the shop;
-/// - the first two are rooted at the top, inferred, and skip nothing; the first passes the top's project over by `pyproject.toml`, for the root `nowhere`, which holds no file, and the second for its invalid file, `no TOML`;
+/// - the first two are rooted at the top, inferred, and drop nothing; the first passes the top's project over by `pyproject.toml`, for the root `nowhere`, which holds no file, and the second for its invalid file, `no TOML`;
 /// - the third is rooted at the top, stated by `pyproject.toml`, passes nothing over, and drops `nowhere`, stated by `pyproject.toml`.
 #[test]
-fn the_engine_passes_over_a_project_or_skips_a_stated_root_and_names_each() {
+fn the_engine_passes_over_a_project_or_drops_a_stated_root_and_names_each() {
     let reading = |read: Reading| {
         let outside = Outside {
             projects: MemoryProjects::new().with(b"[project]\n", read),

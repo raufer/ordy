@@ -49,8 +49,9 @@ pub enum Empty {
     /// build gives it no module and builds the others, as setuptools'
     /// `where` and hatchling's keys are built.
     Dropped,
-    /// The project is passed over: the build refuses it, or it is the one
-    /// root that the key states.
+    /// The project is passed over, as every key but setuptools' `where`
+    /// and hatchling's has it: its build refuses such a folder, or the key
+    /// states one root alone.
     PassesOver,
 }
 

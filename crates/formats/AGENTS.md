@@ -50,7 +50,7 @@ Owns:
 
 Reads from below: nothing.
 
-Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, project and stated root, each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
+Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, project, stated root, passed over and dropped, each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
 
 Never says: a word of the engine's own that no page states, such as door, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
 

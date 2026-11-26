@@ -361,3 +361,28 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     );
     assert_eq!(cycles(&second, &[]), Ok(Vec::new()));
 }
+
+/// The paths beside a project's file are the tree's files whose path is text: a nested tree, and a file whose path is no text, are none of them.
+///
+/// Scenario: a tree holds `pyproject.toml` and `app.py`; the nested tree `vendor`; and `odd\xff.py`, named by a byte that is no UTF-8. It is read with a reader that keeps what it is asked.
+///
+/// Expected behavior:
+/// - the reader is asked once, of `.`, with the paths `app.py` and `pyproject.toml` alone.
+#[test]
+fn the_paths_beside_a_project_s_file_are_the_tree_s_files_whose_path_is_text() {
+    let tree = MemoryTree::new(Revision::Working)
+        .with_file(at(b"pyproject.toml"), "[top]\n")
+        .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
+        .and_then(|tree| tree.with_nested(at(b"vendor")))
+        .and_then(|tree| tree.with_file(at(b"odd\xff.py"), "y = 2\n"))
+        .unwrap();
+    let recording = Recording {
+        answering: MemoryProjects::new(),
+        asked: RefCell::new(Vec::new()),
+    };
+
+    read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
+
+    let beside = vec!["app.py".to_owned(), "pyproject.toml".to_owned()];
+    assert_eq!(recording.asked.into_inner(), [(".".to_owned(), beside)]);
+}

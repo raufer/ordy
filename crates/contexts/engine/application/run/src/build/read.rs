@@ -36,7 +36,7 @@ pub(crate) struct Stated {
 }
 
 impl AsRead {
-    /// Returns the paths of the files that the grammar does not admit: their bytes are not UTF-8, or the grammar refuses them at one place or more.
+    /// Returns the paths of the files that the grammar does not admit: their bytes are not UTF-8, they declare an encoding other than UTF-8, or the grammar refuses them at one place or more.
     pub(crate) fn not_admitted(&self) -> Vec<String> {
         self.files
             .iter()

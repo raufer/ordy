@@ -151,7 +151,7 @@ const DROPPING: [(&str, &str); 5] = [
     ("plugins/README.txt", "No plugin yet.\n"),
 ];
 
-/// The program drops a stated root that holds no file where setuptools' build drops it, keeps the project's other stated root, and names the root dropped.
+/// The program drops a stated root that holds no file where setuptools' build skips it and another stated root is taken, keeps that other root, and names the root dropped.
 ///
 /// Scenario: a repository that `git init` made holds a project of setuptools whose `where` names `lib` and `plugins`; `lib/shop/cart.py` imports `shop.pricing`, which imports `shop.cart`, and `plugins` holds `README.txt` alone. The program is asked `profile` of it by its path.
 ///

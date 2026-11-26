@@ -45,9 +45,10 @@ pub enum States {
 /// folder (1.19, 1.25 to 1.28).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Empty {
-    /// It is dropped, and the project keeps its other stated roots: the
-    /// build gives it no module and builds the others, as setuptools'
-    /// `where` and hatchling's keys are built.
+    /// It is dropped where another stated root is taken, and the project
+    /// keeps its others: the build gives it no module and builds the
+    /// others, as setuptools' `where` and hatchling's keys are built; where
+    /// none is taken, the project is passed over.
     Dropped,
     /// The project is passed over, as every key but setuptools' `where`
     /// and hatchling's has it: its build refuses such a folder, or the key

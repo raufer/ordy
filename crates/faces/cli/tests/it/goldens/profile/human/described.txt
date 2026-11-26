@@ -245,7 +245,7 @@ result:
             - files
     examples:
       - ordy profile
-      - ordy profile src
+      - ordy profile .
     effect: read
     errors:
       -

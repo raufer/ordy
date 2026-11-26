@@ -116,8 +116,12 @@ fn unbuilt(folder: &str, why: &impl ToString) -> Unanswered {
 ///
 /// # Errors
 ///
-/// [`Unanswered::Unbuilt`], when the codebase has no roots, or when what it
-/// links makes no graph.
+/// [`Unanswered::UnknownRoot`], when a root that a project's file states
+/// holds no file of the codebase; [`Unanswered::UnreadableProject`], when a
+/// project's file cannot be read; [`Unanswered::Unbuilt`], when the
+/// codebase has no roots for a fault of the engine's own, a root given that
+/// holds no file or a project's folder found twice, or when what it links
+/// makes no graph.
 pub(super) fn answered(
     folder: &str,
     read: &AsRead,

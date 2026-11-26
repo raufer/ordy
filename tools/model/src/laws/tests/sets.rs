@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The selector page read a second time, by brute force over small graphs and from its definitions alone: a set is a test of each file of a rule's universe, by its operator's definition and the sets of its parts.
+//! The selector page read a second time, by brute force over small graphs and from its definitions alone: a set is a test of each file of a rule's universe, by its operator's definition and the sets of its parts; and the paths, units and kinds that a set holds, as the rules page reads what matches nothing.
 //!
 //! Nothing here calls `rules`, `selector` or the routes of `graph`: the
 //! edges followed, the edges that files name and a route are those of
 //! `hops.rs`, read by brute force from the graph page.
 
 use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Kind};
+use crate::rules::{Plain, Unmatched};
 use crate::selector::Selector;
 
 use super::hops::{edges, named, routed};
@@ -52,6 +53,76 @@ pub(super) fn kind_of(graph: &Graph, file: &File) -> Kind {
         Kind::Test
     } else {
         Kind::Source
+    }
+}
+
+/// Returns whether `file` is in the set that `plain`, the selector that
+/// names a universe, names on `graph`: by each operator's definition, of
+/// the graph's files of either kind (1.18 and 1.19 of the rules page).
+pub(super) fn names(plain: &Plain, graph: &Graph, file: &File) -> bool {
+    match plain {
+        Plain::Paths(paths) => paths.contains(file),
+        Plain::Unit(name) => graph
+            .units()
+            .iter()
+            .any(|unit| unit.name == *name && unit.files.contains(file)),
+        Plain::Kind(kind) => kind_of(graph, file) == *kind,
+        Plain::Union(one, other) => names(one, graph, file) || names(other, graph, file),
+        Plain::Intersection(one, other) => names(one, graph, file) && names(other, graph, file),
+        Plain::Difference(one, other) => names(one, graph, file) && !names(other, graph, file),
+    }
+}
+
+/// Returns each path and each unit that `set` holds, at any depth, as what
+/// may match nothing: a kind is no pattern (1.23 of the rules page).
+pub(super) fn patterns(set: &Selector) -> Vec<Unmatched> {
+    match set {
+        Selector::Paths(paths) => paths.iter().cloned().map(Unmatched::Path).collect(),
+        Selector::Unit(name) => vec![Unmatched::Unit(name.clone())],
+        Selector::Kind(_) | Selector::Member | Selector::Siblings => Vec::new(),
+        Selector::Union(one, other)
+        | Selector::Intersection(one, other)
+        | Selector::Difference(one, other) => [patterns(one), patterns(other)].concat(),
+        Selector::Reach(part, _)
+        | Selector::Dependents(part, _)
+        | Selector::Imports(part, _)
+        | Selector::Importers(part, _) => patterns(part),
+    }
+}
+
+/// Returns each path and each unit that `set`, which names a universe,
+/// holds, at any depth (1.23 of the rules page).
+pub(super) fn naming(set: &Plain) -> Vec<Unmatched> {
+    match set {
+        Plain::Paths(paths) => paths.iter().cloned().map(Unmatched::Path).collect(),
+        Plain::Unit(name) => vec![Unmatched::Unit(name.clone())],
+        Plain::Kind(_) => Vec::new(),
+        Plain::Union(one, other)
+        | Plain::Intersection(one, other)
+        | Plain::Difference(one, other) => [naming(one), naming(other)].concat(),
+    }
+}
+
+/// Returns whether a path, a unit or a kind that `set` holds, at any depth,
+/// names `file` on `graph` (1.24 of the rules page).
+pub(super) fn an_atom_names(set: &Selector, graph: &Graph, file: &File) -> bool {
+    match set {
+        Selector::Paths(paths) => paths.contains(file),
+        Selector::Unit(name) => graph
+            .units()
+            .iter()
+            .any(|unit| unit.name == *name && unit.files.contains(file)),
+        Selector::Kind(kind) => kind_of(graph, file) == *kind,
+        Selector::Member | Selector::Siblings => false,
+        Selector::Union(one, other)
+        | Selector::Intersection(one, other)
+        | Selector::Difference(one, other) => {
+            an_atom_names(one, graph, file) || an_atom_names(other, graph, file)
+        }
+        Selector::Reach(part, _)
+        | Selector::Dependents(part, _)
+        | Selector::Imports(part, _)
+        | Selector::Importers(part, _) => an_atom_names(part, graph, file),
     }
 }
 

@@ -3,8 +3,8 @@
 
 use crate::pages::{Pages, numbers};
 use model::{
-    Breach, Files, Graph, Holds, Implementation, Judgment, Model, OnUnits, Rule, Selector, State,
-    Unbound,
+    Breach, Declared, Files, Graph, Holds, Implementation, Judgment, Model, OnUnits, Rule,
+    Selector, State, Unbound,
 };
 
 /// A case that holds on the model: `a.py` reaches `c.py` through `b.py`, so
@@ -111,6 +111,14 @@ impl Implementation for Crashing {
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
 }
 
 impl Implementation for Fewer {
@@ -144,6 +152,14 @@ impl Implementation for Fewer {
         compared.pop();
         Ok(compared)
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
 }
 
 impl Implementation for Unlisting {
@@ -173,6 +189,14 @@ impl Implementation for Unlisting {
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
 }
 
 impl Implementation for Unsigned {
@@ -199,5 +223,13 @@ impl Implementation for Unsigned {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }

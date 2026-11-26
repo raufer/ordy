@@ -8,16 +8,18 @@
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Certainty, Files, Graph, Kind};
+use crate::graph::{Certainty, File, Files, Graph, Kind};
 use crate::laws::{Case, Implementation, Mix, Random, graph, rule};
 use crate::rules::{
-    Breach, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, State, Subject,
-    Universe, Verdict,
+    Breach, Declared, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, State,
+    Subject, Universe, Unmatched, Verdict,
 };
 use crate::selector::Selector;
 
 use super::hops::{chain, edges, named};
-use super::sets::{Hand, Reading, flip, flipped, kind_of, set};
+use super::sets::{
+    Hand, Reading, an_atom_names, flip, flipped, kind_of, names, naming, patterns, set,
+};
 
 /// What a reading finds of a rule: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;
@@ -237,17 +239,69 @@ fn bounded(
     Some(())
 }
 
+/// Returns the files of the universe of `rule` on `graph`: its source
+/// files alone where it says nothing of tests, every file where it judges
+/// the tests too, and the files that its set names where it names its
+/// universe (1.11 and 1.18).
+fn universe(rule: &Rule, graph: &Graph) -> Files {
+    let judged = |file: &&File| match &rule.universe {
+        Universe::Sources => kind_of(graph, file) == Kind::Source,
+        Universe::WithTests => true,
+        Universe::Named(set) => names(set, graph, file),
+    };
+    graph.files().iter().filter(judged).cloned().collect()
+}
+
+/// Returns what of the declaration of `rule` matches nothing on `graph`,
+/// from the page's two definitions: each path of its sets at which the
+/// graph has no file, and each unit of them that holds no file there,
+/// whatever the rule's universe (1.23); and the rule, where it has a
+/// subject and no file of its universe is named by a path, a unit or a kind
+/// of its subject's set (1.24).
+fn unmatched(rule: &Rule, graph: &Graph) -> Declared {
+    let (subject, other) = match &rule.form {
+        Form::Forbid { subject, to, .. } => (Some(subject), Some(to)),
+        Form::Acyclic { subject } => (Some(subject), None),
+        Form::Bound { subject, count, .. } => (subject.as_ref(), Some(count)),
+    };
+    let mut held: Vec<Unmatched> = match &rule.universe {
+        Universe::Named(set) => naming(set),
+        Universe::Sources | Universe::WithTests => Vec::new(),
+    };
+    held.extend(
+        subject
+            .into_iter()
+            .flat_map(|subject| patterns(&subject.set)),
+    );
+    held.extend(other.into_iter().flat_map(patterns));
+    let nothing = |pattern: &Unmatched| match pattern {
+        Unmatched::Path(path) => !graph.files().contains(path),
+        Unmatched::Unit(name) => !graph
+            .units()
+            .iter()
+            .any(|unit| unit.name == *name && !unit.files.is_empty()),
+        Unmatched::Rule => false,
+    };
+    let mut found: Declared = held.into_iter().filter(nothing).collect();
+    let named = |subject: &Subject| {
+        universe(rule, graph)
+            .iter()
+            .any(|file| an_atom_names(&subject.set, graph, file))
+    };
+    if subject.is_some_and(|subject| !named(subject)) {
+        found.insert(Unmatched::Rule);
+    }
+    found
+}
+
 /// Returns what `reading` of `graph` finds of `rule`, from the page's table
 /// of breaches and proofs, on the files of the rule's universe, its source
-/// files alone where it says nothing of tests, and the edges that the rule
-/// follows; `None` where a member is named with none in hand.
+/// files alone where it says nothing of tests, every file where it judges
+/// the tests too, and the files that its set names where it names its
+/// universe, and the edges that the rule follows; `None` where a member is
+/// named with none in hand.
 fn read(rule: &Rule, graph: &Graph, (positive, negative): (Certainty, Certainty)) -> Option<Found> {
-    let universe: Files = graph
-        .files()
-        .iter()
-        .filter(|file| rule.universe == Universe::WithTests || kind_of(graph, file) == Kind::Source)
-        .cloned()
-        .collect();
+    let universe = universe(rule, graph);
     let reading = (positive, negative, &rule.followed, &universe);
     let mut found = Found::new();
     let found_all = match &rule.form {
@@ -349,8 +403,11 @@ fn compared((strict, lenient): &(Found, Found), head: Judgment) -> Vec<(Breach, 
 /// size that `strategy::graph` draws, with
 /// certain and possible edges, a head changed from it, the judgment of each
 /// and the comparison equal to what the definitions give, each graph read
-/// once on each reading. A case meets the premise where the definitions
-/// list a breach, and could fail where the graph holds a possible edge.
+/// once on each reading, and what of the rule's declaration matches nothing
+/// on each graph, and on the head with files left out, where a unit may
+/// hold no file, equal to what the definitions give. A case meets the
+/// premise where the definitions list a breach, and could fail where the
+/// graph holds a possible edge.
 pub(super) fn lists_the_breaches_that_the_pages_define(
     implementation: &dyn Implementation,
     random: &mut Random,
@@ -372,6 +429,15 @@ pub(super) fn lists_the_breaches_that_the_pages_define(
             ));
         }
         listed |= !defined.breaches.is_empty();
+        let (told, matched) = (
+            implementation.declared(&rule, None, graph),
+            unmatched(&rule, graph),
+        );
+        if told.as_ref() != Ok(&matched) {
+            return Err(format!(
+                "rules 1.23 and 1.24: {rule:?} on {graph:?}: {told:?} where the pages define {matched:?}"
+            ));
+        }
     }
     let defined_states = compared(&on_base, judged(&on_head));
     let answered_states = implementation
@@ -380,6 +446,16 @@ pub(super) fn lists_the_breaches_that_the_pages_define(
     if answered_states != defined_states {
         return Err(format!(
             "rules section 7: {rule:?}, {base:?} to {head:?}: {answered_states:?} where the pages define {defined_states:?}"
+        ));
+    }
+    let lacking = crate::laws::lacking(random, &head);
+    let (told, matched) = (
+        implementation.declared(&rule, None, &lacking),
+        unmatched(&rule, &lacking),
+    );
+    if told.as_ref() != Ok(&matched) {
+        return Err(format!(
+            "rules 1.23 and 1.24, on a graph that lacks files: {rule:?} on {lacking:?}: {told:?} where the pages define {matched:?}"
         ));
     }
     let possible = base

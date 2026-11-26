@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The strategies: random graphs, selectors and rules of a few files, the edges that each follows, and the rules that a law compares with a given one.
+//! The strategies: random graphs, selectors and rules of a few files, the edges that each follows, the universe of each rule, and the rules that a law compares with a given one.
 
 use std::collections::BTreeSet;
 
 use crate::graph::{
     Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Mechanism, Point, Unit,
 };
-use crate::rules::{Forbids, Form, Grain, Rule, Side, Subject, Universe};
+use crate::rules::{Forbids, Form, Grain, Rule, Side, Subject};
 use crate::selector::{Own, Selector};
 
 use super::random::Random;
 
 mod derived;
+mod universes;
 
-pub use derived::{between, changed, larger, learnt, rewired, shuffled, smaller};
+pub use derived::{between, changed, lacking, larger, learnt, rewired, shuffled, smaller};
+pub use universes::{named, nested, universe};
 
 /// Whether a selector may name a member in hand: `self` and `siblings(self)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -268,8 +270,8 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
 /// forbid, an acyclic rule or one side of a bound, each as likely. A bound
 /// has a subject twice in three times, either side, and a limit of zero to
 /// three files. The rule follows the edges that [`followed`] draws; a forbid
-/// then says `direct = true` once in three; and the rule judges the tests
-/// too once in three.
+/// then says `direct = true` once in three; and the rule's universe is that
+/// of [`universe`].
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     let mut form = if random.one_in(3) {
@@ -312,16 +314,11 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     {
         *forbids = Forbids::Naming;
     }
-    let universe = if random.one_in(3) {
-        Universe::WithTests
-    } else {
-        Universe::Sources
-    };
     Rule {
         id: "rule".to_owned(),
         form,
         followed,
-        universe,
+        universe: universe(random, graph),
     }
 }
 

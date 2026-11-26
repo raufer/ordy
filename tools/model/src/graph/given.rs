@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A graph as it is given: its files and the kind of each, edges and units in the order given, what makes no graph, the graph followed up to a point, what its files name, and its source files alone (1.1, 1.5, 2.3, 2.4, 2.11, 2.12, 2.15, 4.1 and 4.2 of `docs/spec/graph.md`, 1.10 of `docs/spec/rules.md`).
+//! A graph as it is given: its files and the kind of each, edges and units in the order given, what makes no graph, the graph followed up to a point, what its files name, and its source files or some of its files alone (1.1, 1.5, 2.3, 2.4, 2.11, 2.12, 2.15, 4.1 and 4.2 of `docs/spec/graph.md`, 1.10 of `docs/spec/rules.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -226,18 +226,23 @@ impl Graph {
     /// one (1.10 of `docs/spec/rules.md`).
     #[must_use]
     pub fn sources(&self) -> Self {
-        let source = |file: &File| self.kind(file) == Kind::Source;
+        self.within(&self.files_of(Kind::Source))
+    }
+
+    /// Returns the graph of its files that are in `files` alone: those
+    /// files, each of its kind, the edges between them, and each unit with
+    /// its files among them, a unit graph still one (1.10 of
+    /// `docs/spec/rules.md`).
+    #[must_use]
+    pub fn within(&self, files: &Files) -> Self {
+        let held = |file: &File| files.contains(file);
+        let kept = |list: &[File]| list.iter().filter(|file| held(file)).cloned().collect();
         Self {
-            files: self
-                .files
-                .iter()
-                .filter(|file| source(file))
-                .cloned()
-                .collect(),
+            files: kept(&self.files),
             edges: self
                 .edges
                 .iter()
-                .filter(|edge| source(&edge.from) && source(&edge.to))
+                .filter(|edge| held(&edge.from) && held(&edge.to))
                 .cloned()
                 .collect(),
             units: self
@@ -245,15 +250,10 @@ impl Graph {
                 .iter()
                 .map(|unit| Unit {
                     name: unit.name.clone(),
-                    files: unit
-                        .files
-                        .iter()
-                        .filter(|file| source(file))
-                        .cloned()
-                        .collect(),
+                    files: kept(&unit.files),
                 })
                 .collect(),
-            tests: Vec::new(),
+            tests: kept(&self.tests),
             joined: self.joined,
         }
     }

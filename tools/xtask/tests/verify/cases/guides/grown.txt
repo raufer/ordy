@@ -10,9 +10,9 @@
 /r
 === $ quiet origin/main: exit 1
 === $ quiet main: exit 0
-5d32ef71fb60d55edb255d76da4142e15e0c7dda
+8b943282136630db9472e2739159024eb06b33e0
 === $ git merge-base: exit 0
-5d32ef71fb60d55edb255d76da4142e15e0c7dda
+8b943282136630db9472e2739159024eb06b33e0
 === $ git diff --name-status: exit 0
 M\0crates/hosts/AGENTS.md\0
 === $ git ls-files: exit 0
@@ -20,14 +20,6 @@ M\0crates/hosts/AGENTS.md\0
 crates/hosts/AGENTS.md\0
 === $ git show: exit 0
 The programs: each composes, and holds no logic.
-
-## Rules
-
-- a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule 
-- a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule 
-- a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule 
-- a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule 
-- a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule a rule 
 
 ## Map
 

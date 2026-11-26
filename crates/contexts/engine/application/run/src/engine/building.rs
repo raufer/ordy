@@ -80,9 +80,10 @@ fn unbuilt(folder: &str, why: &impl ToString) -> Unanswered {
 ///
 /// # Errors
 ///
-/// [`Unanswered::Unbuilt`], when the codebase has no roots, which only a
-/// root given or a project given twice makes, neither of which a command
-/// line gives, or when what it links makes no graph.
+/// [`Unanswered::Unbuilt`], when the codebase has no roots for a fault of
+/// the engine's own, a root given that holds no file or a project's folder
+/// found twice, neither of which a command line gives, or when what it
+/// links makes no graph.
 pub(super) fn answered(
     folder: &str,
     read: &AsRead,

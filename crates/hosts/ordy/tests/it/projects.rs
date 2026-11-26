@@ -8,7 +8,11 @@ use formats::{Listed, RootSource, Why};
 use crate::profile::{fresh, placed, profiled, ran};
 
 /// Makes a repository at `folder` that holds each of `files`, none recorded, as the user whose home is `home`; returns whether `git` made it.
-fn repository(folder: &Path, home: &Path, files: &[(&str, &str)]) -> std::io::Result<bool> {
+pub(crate) fn repository(
+    folder: &Path,
+    home: &Path,
+    files: &[(&str, &str)],
+) -> std::io::Result<bool> {
     for (name, text) in files {
         placed(folder, name, text)?;
     }

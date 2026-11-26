@@ -69,7 +69,7 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
         template: "ordy profile [<folder>]".to_owned(),
         parameters: serde_json::from_value(parameters).unwrap_or_default(),
         result: serde_json::from_value(profile_schema()).unwrap_or_default(),
-        examples: vec!["ordy profile".to_owned(), "ordy profile src".to_owned()],
+        examples: vec!["ordy profile".to_owned(), "ordy profile .".to_owned()],
         effect: Effect::Read,
         errors: REFUSING.iter().map(|(reason, _)| *reason).collect(),
     };

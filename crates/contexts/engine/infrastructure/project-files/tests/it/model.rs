@@ -9,7 +9,7 @@ use ordy_project_files::ProjectFiles;
 use ports::Projects;
 
 /// The backends that the files name: none, each of the six, one that is not read, one of the six with a space after it, and a value that is no text.
-fn backends() -> Vec<Option<Value>> {
+pub(crate) fn backends() -> Vec<Option<Value>> {
     let named = [
         "setuptools.build_meta",
         "setuptools.build_meta:__legacy__",
@@ -27,7 +27,7 @@ fn backends() -> Vec<Option<Value>> {
 }
 
 /// The keys that a backend reads or that make a form that is not read, and two tables on the way to them.
-const KEYS: [&[&str]; 19] = [
+pub(crate) const KEYS: [&[&str]; 19] = [
     &["tool", "setuptools", "package-dir"],
     &["tool", "setuptools", "packages"],
     &["tool", "setuptools", "py-modules"],
@@ -57,7 +57,7 @@ const KEYS: [&[&str]; 19] = [
 ];
 
 /// Returns `text` as a value.
-fn text(text: &str) -> Value {
+pub(crate) fn text(text: &str) -> Value {
     Value::Text(text.to_owned())
 }
 
@@ -77,7 +77,7 @@ fn table(pairs: Vec<(&str, Value)>) -> Value {
 }
 
 /// The values that a key is given: texts of each form of folder, lists of texts, of folders with parts `.`, `..` and none, of nothing and of other kinds, tables of folders and of `find`, and a value of another kind.
-fn values() -> Vec<Value> {
+pub(crate) fn values() -> Vec<Value> {
     let texts = |items: &[&str]| list(items.iter().map(|item| text(item)).collect());
     vec![
         text("lib"),
@@ -114,7 +114,7 @@ fn values() -> Vec<Value> {
 }
 
 /// The paths that the tree holds beside a project's file: none; a `setup.py`; a `setup.cfg`; modules named `lib` and `pkg.sub` under `src` and in the project's folder; a package `pkg` and a module `pkg` under `lib`, beside a folder `data` that holds no module; and packages under `src` and `lib`, beside a module under `-x`.
-fn beside(folder: &str) -> Vec<Vec<String>> {
+pub(crate) fn beside(folder: &str) -> Vec<Vec<String>> {
     let at = |path: &str| {
         if folder == "." {
             path.to_owned()
@@ -206,7 +206,10 @@ fn put(fields: &mut BTreeMap<String, Value>, keys: &[&str], value: Value) {
 }
 
 /// Returns the file that names `backend`, or none, with each of `keyed` given its value.
-fn file(backend: Option<&Value>, keyed: &[(&[&str], &Value)]) -> BTreeMap<String, Value> {
+pub(crate) fn file(
+    backend: Option<&Value>,
+    keyed: &[(&[&str], &Value)],
+) -> BTreeMap<String, Value> {
     let mut fields = BTreeMap::new();
     put(&mut fields, &["project", "name"], text("demo-pkg"));
     if let Some(backend) = backend {
@@ -233,7 +236,7 @@ fn modelled(reading: ports::Reading) -> Reading {
 }
 
 /// Returns each file, with its folder and paths, on which the adapter's reading differs from the model's, written as TOML.
-fn differing(files: &[(String, BTreeMap<String, Value>, Vec<String>)]) -> Vec<String> {
+pub(crate) fn differing(files: &[(String, BTreeMap<String, Value>, Vec<String>)]) -> Vec<String> {
     files
         .iter()
         .filter_map(|(folder, fields, paths)| {
@@ -244,33 +247,6 @@ fn differing(files: &[(String, BTreeMap<String, Value>, Vec<String>)]) -> Vec<St
                 .then(|| format!("{folder} {paths:?}\n{toml}{ours:?} against {theirs:?}"))
         })
         .collect()
-}
-
-/// The reader gives the model's reading of every file that one key of each backend makes.
-///
-/// Scenario: for projects at the top and at `p`, every file that names one of the ten backends, or none, and gives one of the nineteen keys one of the twenty-four values, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
-///
-/// Expected behavior:
-/// - 70,224 files are read;
-/// - the reader's reading of each, its reason for an invalid file set aside, is the model's.
-#[test]
-fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key() {
-    let mut files = Vec::new();
-    for folder in [".", "p"] {
-        for backend in backends() {
-            for keys in KEYS {
-                for value in values() {
-                    for paths in beside(folder) {
-                        let fields = file(backend.as_ref(), &[(keys, &value)]);
-                        files.push((folder.to_owned(), fields, paths));
-                    }
-                }
-            }
-        }
-    }
-
-    assert_eq!(files.len(), 70_224);
-    assert_eq!(differing(&files), Vec::<String>::new());
 }
 
 /// The reader gives the model's reading of every file that two keys make, and of a file that is no TOML.

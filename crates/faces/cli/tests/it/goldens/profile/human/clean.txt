@@ -1,10 +1,10 @@
-3 files, no cycle at import
-  2 source files, 1 test file
+0 files, no cycle at import
+  0 source files, 0 test files
   no cycle that only possible edges close
   roots: none
   imports: 0 statements into 0 external packages, 0 statements missing 0 names
   not read whole: 0 files not admitted, 0 files with a part skipped at a cap
   left out: 0 links, 0 nested trees, 0 files whose path is no text
-  read from the revision 3f3e5f9, by ordy 1.2.3
+  read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe

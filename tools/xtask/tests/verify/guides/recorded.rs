@@ -96,11 +96,11 @@ fn guide_002_a_hub_over_its_lines_is_a_finding() {
 
 /// GUIDE-002: a hub over the tokens of its class is a finding.
 ///
-/// Scenario: the same stand-in, with the program's hub, a hub of 600 tokens at most, given 2,432 characters on nine lines: 608 tokens.
+/// Scenario: the same stand-in, with the program's hub, a hub of 700 tokens at most, given 2,814 characters on nine lines: 704 tokens.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
-/// - one finding at line 1, which names the 608 tokens and the 600 of a hub; outside git no hub counts as grown.
+/// - one finding at line 1, which names the 704 tokens and the 700 of a hub; outside git no hub counts as grown.
 #[test]
 fn guide_002_a_hub_over_its_tokens_is_a_finding() {
     let (run, printed) = replayed(include_str!("../cases/guides/over-tokens.txt"));
@@ -113,7 +113,7 @@ fn guide_002_a_hub_over_its_tokens_is_a_finding() {
     );
     assert_eq!(
         said(&run.out, "[GUIDE-002] crates/hosts/ordy/AGENTS.md:1"),
-        "The hub holds 608 tokens, four characters each, and a hub holds 600 at most."
+        "The hub holds 704 tokens, four characters each, and a hub holds 700 at most."
     );
 }
 
@@ -123,8 +123,8 @@ fn guide_002_a_hub_over_its_tokens_is_a_finding() {
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
-/// - one finding at the hub of `notes`, which adds the seven allowances up to 7,900;
-/// - the hub of `facts`, whose chain adds up to 7,300, gives none.
+/// - one finding at the hub of `notes`, which adds the seven allowances up to 8,400;
+/// - the hub of `facts`, whose chain adds up to 7,700, gives none.
 #[test]
 fn guide_002_a_chain_whose_allowances_pass_7_800_tokens_is_a_finding() {
     let (run, printed) = replayed(include_str!("../cases/guides/chain.txt"));
@@ -135,13 +135,13 @@ fn guide_002_a_chain_whose_allowances_pass_7_800_tokens_is_a_finding() {
     assert_eq!(heads(&run.out), [hub]);
     assert_eq!(
         said(&run.out, hub),
-        "The allowances of the hubs read on the way to this hub add up to 7,900 tokens (`AGENTS.md` 1,200, `crates/AGENTS.md` 800, `crates/contexts/AGENTS.md` 250, `crates/contexts/engine/AGENTS.md` 2,400, `crates/contexts/engine/domain/AGENTS.md` 250, `crates/contexts/engine/domain/facts/AGENTS.md` 2,400, `crates/contexts/engine/domain/facts/notes/AGENTS.md` 600), over the 7,800 that a chain holds."
+        "The allowances of the hubs read on the way to this hub add up to 8,400 tokens (`AGENTS.md` 1,200, `crates/AGENTS.md` 800, `crates/contexts/AGENTS.md` 250, `crates/contexts/engine/AGENTS.md` 2,600, `crates/contexts/engine/domain/AGENTS.md` 250, `crates/contexts/engine/domain/facts/AGENTS.md` 2,600, `crates/contexts/engine/domain/facts/notes/AGENTS.md` 700), over the 7,800 that a chain holds."
     );
 }
 
 /// GUIDE-002: the hubs of a chain that hold more than 32 KiB of real bytes are a finding at its last hub.
 ///
-/// Scenario: the same stand-in, where the hub of the row `faces` and the hub of `cli` each gained one rule written in a character of three bytes, 9,000 and 2,200 of it. Each hub is inside its lines and its tokens: 2,303 of 2,400 and 559 of 600.
+/// Scenario: the same stand-in, where the hub of the row `faces` and the hub of `cli` each gained one rule written in a character of three bytes, 9,000 and 2,200 of it. Each hub is inside its lines and its tokens: 2,303 of 2,600 and 559 of 700.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
@@ -165,11 +165,11 @@ fn guide_002_a_chain_whose_hubs_pass_32_kib_of_real_bytes_is_a_finding() {
 
 /// GUIDE-002: a hub that the change grew ends at least 2% under its allowance.
 ///
-/// Scenario: the stand-in in a git repository whose one commit is the base; after it, the hub of the row `hosts`, a hub of 600 tokens, grew from 42 tokens to 591, with nothing committed. The case holds what git printed, the hub's text at the base among it.
+/// Scenario: the stand-in in a git repository whose one commit is the base; after it, the hub of the row `hosts`, a hub of 700 tokens, grew from 42 tokens to 696, with nothing committed. The case holds what git printed, the hub's text at the base among it.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
-/// - one finding at line 1: 591 tokens are inside the 600 of a hub, and past the 588 that a hub grown by the change keeps to.
+/// - one finding at line 1: 696 tokens are inside the 700 of a hub, and past the 686 that a hub grown by the change keeps to.
 #[test]
 fn guide_002_a_hub_that_the_change_grew_ends_two_percent_under_its_allowance() {
     let (run, printed) = replayed(include_str!("../cases/guides/grown.txt"));
@@ -179,7 +179,7 @@ fn guide_002_a_hub_that_the_change_grew_ends_two_percent_under_its_allowance() {
     assert_eq!(heads(&run.out), ["[GUIDE-002] crates/hosts/AGENTS.md:1"]);
     assert_eq!(
         said(&run.out, "[GUIDE-002] crates/hosts/AGENTS.md:1"),
-        "The change grew the hub to 591 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most."
+        "The change grew the hub to 696 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 700: 686 at most."
     );
 }
 

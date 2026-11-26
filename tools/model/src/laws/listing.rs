@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! An implementation lists every breach as the model does: each breach of the strict reading, its certainty and its proof (3.2, 5.2, 5.3 and 5.6 of `docs/spec/rules.md`), and a head's breaches against a base's (section 7).
+//! An implementation lists every breach as the model does: each breach of the strict reading, its certainty and its proof (3.2, 5.2, 5.3 and 5.6 of `docs/spec/rules.md`), a head's breaches against a base's (section 7), and what of the rule's declaration matches nothing (1.23, 1.24).
 
 use crate::rules::{Breach, Judgment};
 
@@ -18,7 +18,10 @@ use super::strategy::{self, Mix};
 /// the lenient reading, for every form and grain, a bound's count included
 /// (3.2), and the model's verdict (5.2); its comparison of the head with
 /// the base is the model's, breach by breach and state by state (section
-/// 7). A case meets the law's premise where the model lists a breach, and
+/// 7); and what it finds of the rule's declaration to match nothing, on
+/// the base and then on the head, each judged alone, and then on the head
+/// with files left out by [`strategy::lacking`], where a unit may hold no
+/// file, is what the model finds (1.23, 1.24). A case meets the law's premise where the model lists a breach, and
 /// could fail where a graph holds a possible edge, so that the two readings
 /// may differ.
 ///
@@ -42,6 +45,12 @@ pub fn lists_every_breach_as_the_model_does(
         let difference = differs(&judged, &model);
         law(difference.is_none(), difference.unwrap_or_default(), &case)?;
         law(judged.verdict == model.verdict, "rules 5.2", &case)?;
+        let matched = implementation.declared(&rule, None, graph).ok();
+        law(
+            matched == Model.declared(&rule, None, graph).ok(),
+            "rules 1.23 and 1.24",
+            &(&rule, graph, &matched),
+        )?;
         listed |= !model.breaches.is_empty();
     }
     let compared = implementation
@@ -54,6 +63,13 @@ pub fn lists_every_breach_as_the_model_does(
         compared == by_model,
         "rules section 7, the comparison",
         &(&rule, &base, &head, &compared, &by_model),
+    )?;
+    let lacking = strategy::lacking(random, &head);
+    let matched = implementation.declared(&rule, None, &lacking).ok();
+    law(
+        matched == Model.declared(&rule, None, &lacking).ok(),
+        "rules 1.23 and 1.24, on a graph that lacks files",
+        &(&rule, &lacking, &matched),
     )?;
     Ok(if listed {
         met(has_a_possible_edge(&base) || has_a_possible_edge(&head))

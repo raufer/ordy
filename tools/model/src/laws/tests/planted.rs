@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph::{Certainty, Edge, Files, Graph, chain, unit_graph};
 use crate::laws::{Implementation, Model};
 use crate::rules::{
-    self, Breach, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, Sign,
-    State, Subject, Verdict,
+    self, Breach, Declared, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule,
+    Side, Sign, State, Subject, Verdict,
 };
 use crate::selector::{Binding, Reading, Selector, Unbound, evaluate};
 
@@ -427,6 +427,14 @@ impl Implementation for Planted {
                 (breach, state)
             })
             .collect())
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }
 

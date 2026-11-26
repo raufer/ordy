@@ -312,7 +312,7 @@ fn the_next_action_after_inside_repository_names_the_top_as_the_system_gives_it(
 /// `remove_dir_all` opens each folder relative to the one above it and
 /// removes its entries there, as `rm -rf` does, and never asks the system
 /// for the whole path.
-struct Made(Vec<PathBuf>);
+pub(crate) struct Made(pub(crate) Vec<PathBuf>);
 
 impl Drop for Made {
     fn drop(&mut self) {

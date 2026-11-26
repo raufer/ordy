@@ -3,7 +3,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use model::{Breach, Holds, Implementation, Judgment, OnUnits, Rule, State};
+use model::{Breach, Declared, Holds, Implementation, Judgment, OnUnits, Rule, State};
 use replay::cases::Block;
 use toml::de::DeTable;
 
@@ -142,15 +142,23 @@ fn read(at: At<'_>) -> Result<Layer, String> {
 }
 
 /// What an implementation answers of one rule: its judgment on the graph,
-/// its comparison with the base where one is named, its sign, and what the
-/// unit graph shows of it.
-type Answered = (Judgment, Option<Vec<(Breach, State)>>, Holds, OnUnits);
+/// its comparison with the base where one is named, its sign, what the unit
+/// graph shows of it, and what of its declaration matches nothing on the
+/// graph, against the base where one is named.
+type Answered = (
+    Judgment,
+    Option<Vec<(Breach, State)>>,
+    Holds,
+    OnUnits,
+    Declared,
+);
 
 /// Returns each difference between the judgment `expected` and what
 /// `implementation` gives: its verdict, its breaches, each with its state
-/// where a base is named, its judgment's list against its comparison's, and
-/// the rule's sign and what the unit graph shows of it where the case states
-/// them.
+/// where a base is named, its judgment's list against its comparison's, the
+/// rule's sign and what the unit graph shows of it where the case states
+/// them, and what of its declaration matches nothing, whether the case
+/// states it or not.
 fn judge(
     at: At<'_>,
     layer: &Layer,
@@ -179,9 +187,10 @@ fn judge(
             compared,
             implementation.holds(rule),
             implementation.on_units(on, rule)?,
+            implementation.declared(rule, base.flatten(), on)?,
         ))
     }));
-    let (judgment, compared, holds, shown) = match asked {
+    let (judgment, compared, holds, shown, unmatched) = match asked {
         Ok(Ok(answer)) => answer,
         Ok(Err(model::Unbound)) => {
             return vec![at.fault(expected.start, "The implementation judged no graph: the rule holds `self` or `siblings(self)` where no member is in hand.")];
@@ -194,6 +203,13 @@ fn judge(
         }
     };
     let mut differences = Vec::new();
+    let (stated, start) = &expected.matches_nothing;
+    if unmatched != *stated {
+        differences.push(at.fault(
+            *start,
+            &format!("Of the rule's declaration {unmatched:?} matches nothing on the graph, where the case states {stated:?}."),
+        ));
+    }
     if judgment.verdict != expected.verdict.0 {
         differences.push(at.fault(
             expected.verdict.1,

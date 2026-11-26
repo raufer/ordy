@@ -6,12 +6,14 @@ use std::collections::BTreeMap;
 use crate::graph::{Certainty, File, Files, Graph, unit_graph};
 use crate::laws::{Implementation, Model};
 use crate::rules::{
-    self, Breach, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, State, read,
+    self, Breach, Declared, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, State, read,
 };
 use crate::selector::{Reading, Selector, Unbound};
 
+pub(super) mod declared;
 pub(super) mod names;
 pub(super) mod universe;
+pub(super) mod wider;
 
 /// Wrong for `selectors_are_an_algebra`: its dependents follow each edge forwards, as reach does.
 pub(super) struct ForwardDependents;
@@ -83,6 +85,14 @@ impl Implementation for ForwardDependents {
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
 }
 
 impl Implementation for SignBlind {
@@ -124,6 +134,14 @@ impl Implementation for SignBlind {
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
 }
 
 impl Implementation for EveryRuleOnSmaller {
@@ -146,6 +164,14 @@ impl Implementation for EveryRuleOnSmaller {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }
 
@@ -175,6 +201,14 @@ impl Implementation for EveryRuleOnUnits {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }
 
@@ -212,6 +246,14 @@ impl Implementation for GivenOrder {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }
 
@@ -285,6 +327,14 @@ impl Implementation for WholeBreach {
             })
             .collect())
     }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
+    }
 }
 
 impl Implementation for Crashing {
@@ -307,5 +357,13 @@ impl Implementation for Crashing {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Model.compare(rule, base, head)
+    }
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        Model.declared(rule, base, head)
     }
 }

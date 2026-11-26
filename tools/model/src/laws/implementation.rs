@@ -2,7 +2,7 @@
 //! What an implementation of the pages answers, which each law is asked of, and the model's own answers.
 
 use crate::graph::{Files, Graph};
-use crate::rules::{self, Breach, Holds, Judgment, OnUnits, Rule, State};
+use crate::rules::{self, Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
 use crate::selector::{self, Selector, Unbound};
 
 /// What an implementation of the three pages answers. Each law of
@@ -49,6 +49,20 @@ pub trait Implementation {
         base: &Graph,
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound>;
+
+    /// Returns what of the declaration of `rule`, the head's rule, matches
+    /// nothing where `head` is judged, against `base` where one is
+    /// compared: the findings of the declarations, read on the head alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] as [`Implementation::judge`] does.
+    fn declared(
+        &self,
+        rule: &Rule,
+        base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound>;
 }
 
 /// The reference model: each answer as the pages state it, in the plainest
@@ -80,5 +94,14 @@ impl Implementation for Model {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         rules::compare(rule, base, head)
+    }
+
+    fn declared(
+        &self,
+        rule: &Rule,
+        _base: Option<&Graph>,
+        head: &Graph,
+    ) -> Result<Declared, Unbound> {
+        rules::declared(rule, head)
     }
 }

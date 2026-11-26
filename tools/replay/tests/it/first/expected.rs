@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a first layer expects: each rule's verdict and breaches on a graph, with their states against a base where one is named, and the set that a selector names.
+//! What a first layer expects: each rule's verdict and breaches on a graph, with their states against a base where one is named, what of its declaration matches nothing there, and the set that a selector names.
 //!
 //! A `[[judged]]` table names the `rule` (and its `side`, for a bound), the
 //! graph it is judged `on`, the graph it is compared `against` if any, its
@@ -13,14 +13,18 @@
 //! `selector` and the `files` it names, on the strict reading. A judgment
 //! may also state the rule's sign, `holds` (`smaller`, `larger`, `both` or
 //! `unknown`), and what the unit graph of the graph judged shows of it,
-//! `on_units` (`kept`, `not shown` or `files alone`).
+//! `on_units` (`kept`, `not shown` or `files alone`). And it states what
+//! of the rule's declaration matches nothing on the graph judged,
+//! `matches_nothing`: a table of `paths` and `units`, each a list, and of
+//! `rule = true` where the rule itself does; the implementation must find
+//! exactly those, and none where the key is not given.
 
 use model::{
-    Breach, Certainty, Files, Form, Grain, Holds, Identity, Member, OnUnits, Proof, Rule, Selector,
-    Side, State, Verdict,
+    Breach, Certainty, Declared, Files, Form, Grain, Holds, Identity, Member, OnUnits, Proof, Rule,
+    Selector, Side, State, Unmatched, Verdict,
 };
 
-use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
+use super::fields::{At, Fields, Value, list, number, table, text, texts, truth, word};
 use super::graphs::Known;
 use super::rules::selector;
 
@@ -46,6 +50,50 @@ pub(crate) struct Judged {
     /// rule (section 6 of the rules page), if the case states it, and the
     /// byte of the block where it is given.
     pub(crate) on_units: Option<(OnUnits, usize)>,
+    /// What of the rule's declaration is expected to match nothing on the
+    /// graph judged (1.23 and 1.24 of the rules page), nothing where the
+    /// case states none, and the byte of the block where it is given, or
+    /// the judgment's.
+    pub(crate) matches_nothing: (Declared, usize),
+}
+
+/// Returns what the table at `matches_nothing` states to match nothing, with
+/// its byte: each of its `paths`, each of its `units`, and the rule where it
+/// says `rule = true`; `None` where the key is not given, and a fault where
+/// the table states nothing or says `rule = false`.
+fn matches_nothing(
+    at: At<'_>,
+    fields: &mut Fields<'_, '_>,
+) -> Result<Option<(Declared, usize)>, String> {
+    let Some(given) = fields.optional("matches_nothing") else {
+        return Ok(None);
+    };
+    let start = given.span().start;
+    let mut stated = Fields::new(at, table(at, given)?, start);
+    let mut found = Declared::new();
+    if let Some(paths) = stated.optional("paths") {
+        found.extend(texts(at, paths)?.into_iter().map(Unmatched::Path));
+    }
+    if let Some(units) = stated.optional("units") {
+        found.extend(texts(at, units)?.into_iter().map(Unmatched::Unit));
+    }
+    if let Some(rule) = stated.optional("rule") {
+        if !truth(at, rule)? {
+            return Err(at.fault(
+                rule.span().start,
+                "`rule` is `true`, where the rule itself matches nothing, or is not given.",
+            ));
+        }
+        found.insert(Unmatched::Rule);
+    }
+    stated.done()?;
+    if found.is_empty() {
+        return Err(at.fault(
+            start,
+            "A `matches_nothing` states a path, a unit or the rule, and this one states none.",
+        ));
+    }
+    Ok(Some((found, start)))
 }
 
 /// One set that a case expects a selector to name.
@@ -126,6 +174,7 @@ pub(crate) fn judged(
             Ok::<_, String>((shown, given.span().start))
         })
         .transpose()?;
+    let unmatched = matches_nothing(at, &mut fields)?;
     fields.done()?;
     Ok(Judged {
         rule,
@@ -136,6 +185,7 @@ pub(crate) fn judged(
         start: named.span().start,
         holds,
         on_units,
+        matches_nothing: unmatched.unwrap_or((Declared::new(), named.span().start)),
     })
 }
 

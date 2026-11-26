@@ -10,7 +10,8 @@
 //! working tree at a folder, and [`Revisions`], which gives the tree at a
 //! revision that a caller names); the cache, recordings and the worker
 //! each arrive as a folder beside it. It holds the trait of a parser too
-//! ([`Parser`]), which reads one file's bytes into its facts, and the
+//! ([`Parser`]), which reads one file's bytes into its facts, with the
+//! encoding that a file declares ([`declared_encoding`]), and the
 //! trait of what reads a project's file ([`Projects`]) into what it states
 //! of its roots, a [`Reading`].
 //!
@@ -40,7 +41,7 @@ mod parser;
 mod project;
 mod tree;
 
-pub use parser::{MemoryParser, Parser};
+pub use parser::{MemoryParser, Parser, declared_encoding};
 pub use project::{Empty, MemoryProjects, Projects, Reading};
 
 pub use tree::{

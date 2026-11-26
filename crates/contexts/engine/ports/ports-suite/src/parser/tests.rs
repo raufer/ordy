@@ -1,137 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The check's own proof: a parser that lies in one way fails it, and one
-//! that does not lie passes. The parser that lies is the in-memory form
-//! behind one lie at a time.
-
-use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
-use std::num::NonZeroU32;
-
-use facts::{Cap, ContentId, Extractor, Facts, Header, ParseStatus};
-use ports::{MemoryParser, Parser};
+//! The check's own proof: a parser that lies in one way fails it, by the
+//! check's own words, and one that does not lie passes. The parser that
+//! lies is in `planted.rs`. This file holds the lies of what a file's
+//! facts state beside how far the file was read, and the parser that does
+//! not lie; `tests/bytes.rs`, `tests/declaration.rs` and
+//! `tests/grammar.rs` hold the lies of how far a file was read, by what
+//! is misread.
 
 use super::assert_reads_by_content;
+use super::planted::{
+    CALLERS_LETTER, CALLERS_NOT_UTF_8, CALLERS_REFUSED, DECLARES, DECLARES_UTF_8, Lie, planted,
+};
 
-/// Names the one way in which a planted parser lies.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Lie {
-    /// It lies in no way.
-    None,
-    /// Its facts state the content id of no bytes, whatever was asked.
-    ContentOfOtherBytes,
-    /// Its facts state the content id of no bytes for the last of the
-    /// three files that the tests give, and for no other.
-    ContentOfOtherBytesForTheLastFile,
-    /// Its facts state an extractor whose version rises at each call.
-    CountsItsCalls,
-    /// Its facts state an extractor whose version is the bytes' length.
-    ExtractorOfTheBytes,
-    /// Its facts state another extractor for a file of no bytes.
-    AnotherExtractorForNoBytes,
-    /// It says that a file that is not UTF-8 is valid.
-    ValidForNotUtf8,
-    /// Its facts of a file that is not UTF-8 hold a cap.
-    NotUtf8ThatSaysSomething,
-    /// Once it has read a file that is not UTF-8, it reads every file
-    /// that it has not read before as not UTF-8, and keeps what it gave.
-    RemembersNotUtf8,
-}
-
-/// A parser in memory that lies in one way.
-struct Planted {
-    /// The honest parser.
-    honest: MemoryParser,
-    /// The way in which this one lies.
-    lie: Lie,
-    /// How many times it was asked.
-    asked: Cell<u32>,
-    /// Whether it has read a file that is not UTF-8.
-    met_not_utf_8: Cell<bool>,
-    /// What it gave for each file, by the content id of its bytes.
-    gave: RefCell<BTreeMap<ContentId, Facts>>,
-}
-
-/// Returns a parser of the extractor of version 7 that says nothing of any
-/// file, has read nothing, and lies as `lie` says.
-fn planted(lie: Lie) -> Planted {
-    let blank = Facts {
-        header: Header {
-            extractor: Extractor::new(7),
-            content: ContentId::of(b""),
-            parse: ParseStatus::Valid,
-            caps: Vec::new(),
-        },
-        enclosures: Vec::new(),
-        definitions: Vec::new(),
-        imports: Vec::new(),
-        lazy_modules: Vec::new(),
-        all: Vec::new(),
-    };
-    Planted {
-        honest: MemoryParser::new(blank),
-        lie,
-        asked: Cell::new(0),
-        met_not_utf_8: Cell::new(false),
-        gave: RefCell::new(BTreeMap::new()),
-    }
-}
-
-impl Planted {
-    /// Returns what this parser gives for `bytes` once it has read a file
-    /// that is not UTF-8: for a file that it reads for the first time,
-    /// facts that say not UTF-8; and for one that it has read, what it
-    /// gave.
-    fn remembered(&self, bytes: &[u8], mut facts: Facts) -> Facts {
-        let before = self.met_not_utf_8.get();
-        if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) {
-            self.met_not_utf_8.set(true);
-        } else if before {
-            facts.header.parse = ParseStatus::NotUtf8 { offset: 0 };
-        }
-        let mut gave = self.gave.borrow_mut();
-        gave.entry(ContentId::of(bytes)).or_insert(facts).clone()
-    }
-}
-
-impl Parser for Planted {
-    fn facts(&self, bytes: &[u8]) -> Facts {
-        self.asked.set(self.asked.get() + 1);
-        let mut facts = self.honest.facts(bytes);
-        let not_utf_8 = matches!(facts.header.parse, ParseStatus::NotUtf8 { .. });
-        match self.lie {
-            Lie::None => {}
-            Lie::ContentOfOtherBytes => facts.header.content = ContentId::of(b"other"),
-            Lie::ContentOfOtherBytesForTheLastFile => {
-                if bytes == FILES[2] {
-                    facts.header.content = ContentId::of(b"other");
-                }
-            }
-            Lie::CountsItsCalls => facts.header.extractor = Extractor::new(self.asked.get()),
-            Lie::ExtractorOfTheBytes => {
-                let length = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-                facts.header.extractor = Extractor::new(length);
-            }
-            Lie::AnotherExtractorForNoBytes => {
-                if bytes.is_empty() {
-                    facts.header.extractor = Extractor::new(8);
-                }
-            }
-            Lie::ValidForNotUtf8 => {
-                if not_utf_8 {
-                    facts.header.parse = ParseStatus::Valid;
-                }
-            }
-            Lie::NotUtf8ThatSaysSomething => {
-                if not_utf_8 {
-                    let (bound, line) = (1, NonZeroU32::MIN);
-                    facts.header.caps.push(Cap::Depth { bound, line });
-                }
-            }
-            Lie::RemembersNotUtf8 => return self.remembered(bytes, facts),
-        }
-        facts
-    }
-}
+mod bytes;
+mod declaration;
+mod grammar;
 
 /// The three files that each test here gives: an import, an assignment,
 /// and another assignment.
@@ -247,16 +130,31 @@ fn one_file_twice_is_not_held_to_one_extractor() {
 
 /// A parser that does not lie passes the check.
 ///
-/// Scenario: a parser with no lie is asked for three files of different bytes.
+/// Scenario: a parser with no lie is asked for eight files of different bytes beside the check's own six: an import and two assignments; a file whose first line is the comment `# coding: latin-1` and whose second holds a byte that is not UTF-8, which it reads as encoded in `latin-1`; a file that declares `utf8` under a program line, and one that holds a letter of two bytes, each of which it reads as valid; a file that is not UTF-8 from offset 5; and a file that it says the grammar refuses on its second line.
 ///
 /// Expected behavior:
 /// - two files or more of different bytes are given;
 /// - the header of each file's facts states the content id of its bytes;
 /// - each file's facts hold together;
 /// - each file asked twice gives the same facts, and a parser that has read nothing gives the same;
-/// - the file that is not UTF-8 is read as not UTF-8 from offset 10;
+/// - each of the three files that are read as encoded, two of the check's own and one of the caller's, declares `latin-1`, and no other file is read so;
+/// - each of the two files that are not UTF-8 and declare nothing is read as not UTF-8 from its offset in bytes, the check's own from 17 and the caller's from 5, and the files that are read as encoded are held to no offset;
+/// - no file that is UTF-8 is read as not UTF-8;
+/// - each of the two files that are read as invalid is refused at one place;
+/// - `def (` is read as invalid, the check's own file that declares UTF-8 as valid, and each of its two that declare `latin-1` as encoded in it;
 /// - every file's facts state one extractor.
 #[test]
 fn a_parser_that_does_not_lie_passes_the_check() {
-    assert_reads_by_content(|| planted(Lie::None), &FILES);
+    let files = [
+        FILES[0],
+        FILES[1],
+        FILES[2],
+        DECLARES,
+        DECLARES_UTF_8,
+        CALLERS_LETTER,
+        CALLERS_NOT_UTF_8,
+        CALLERS_REFUSED,
+    ];
+
+    assert_reads_by_content(|| planted(Lie::None), &files);
 }

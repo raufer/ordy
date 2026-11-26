@@ -6,7 +6,8 @@ use std::num::NonZeroU32;
 
 use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
 use crate::written::{
-    AsRead, Codebase, Entering, External, Import, Imported, Missing, Origin, PARENT_PACKAGE, read,
+    AsRead, Codebase, Entering, External, Import, Imported, Missing, Origin, PARENT_PACKAGE,
+    Writing, read,
 };
 
 use super::owned;
@@ -75,7 +76,6 @@ fn missing(file: &str, name: &str) -> Missing {
         file: file.to_owned(),
         name: name.to_owned(),
         loads: Loads::AtImport,
-        statement: None,
     }
 }
 
@@ -391,7 +391,6 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
             file: "q.py".to_owned(),
             name: "a.b.nothing".to_owned(),
             loads: Loads::Later,
-            statement: None,
         }]
     );
     assert_eq!(
@@ -404,13 +403,14 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
     );
 }
 
-/// Each statement that names an external package is kept with the package and its number, and a missing import with its statement's number, so that both can be counted by statement.
+/// Each statement that names an external package is kept with the package and its number, and each missing import is kept once for its file, name and hop word, with each statement that writes it beside it, so that both can be counted by statement.
 ///
-/// Scenario: on the plain codebase, `q.py` holds four statements, numbered as they stand: the first imports the modules `zz` and `yy`, of no file; the second imports `zz.sub`; the third imports `nothing` and `other` from `a.x`, which the package `a` does not hold; and the fourth imports `a.x.nothing`. A fifth import of `zz`, numbered by no statement, stands beside them.
+/// Scenario: on the plain codebase, `q.py`, which has no package, holds five statements, numbered as they stand: the first imports the modules `zz` and `yy`, of no file; the second imports `zz.sub`; the third imports `nothing` and `other` from `a.x`, which the package `a` does not hold; the fourth imports `a.x.nothing`; and the fifth is `from .gone import x`, a relative name that names nothing. A sixth import of `zz`, numbered by no statement, stands beside them.
 ///
 /// Expected behavior:
 /// - what enters an external package is the first statement, into `yy` and into `zz`, the second, into `zz`, and the unnumbered import, into `zz`: four entries, of two statements and one import that no statement numbers;
-/// - the missing imports kept are `a.x.nothing`, of the third statement and of the fourth, and `a.x.other`, of the third: the third statement is missing two names;
+/// - the missing imports kept are `.gone.x`, `a.x.nothing` and `a.x.other`, each once;
+/// - the statements kept beside them are the fifth, writing `.gone.x`, the third and the fourth, writing `a.x.nothing`, and the third, writing `a.x.other`: the third statement writes two missing imports, and `a.x.nothing` is written by two statements;
 /// - the edges into external packages are one to `yy` and one to `zz`, each once whatever the statements.
 #[test]
 fn a_statement_into_an_external_package_and_a_missing_import_keep_the_statement_that_writes_them() {
@@ -422,6 +422,7 @@ fn a_statement_into_an_external_package_and_a_missing_import_keep_the_statement_
         name("a.x", "nothing").in_statement(at(3)),
         name("a.x", "other").in_statement(at(3)),
         module("a.x.nothing").in_statement(at(4)),
+        relative(1, "gone", "x").in_statement(at(5)),
         module("zz"),
     ]
     .map(|import| ("q.py", import));
@@ -433,9 +434,10 @@ fn a_statement_into_an_external_package_and_a_missing_import_keep_the_statement_
         package: package.to_owned(),
         statement: statement.map(at),
     };
-    let kept = |name: &str, statement: u32| Missing {
+    let writing = |name: &str, statement: u32| Writing {
+        file: "q.py".to_owned(),
+        name: name.to_owned(),
         statement: Some(at(statement)),
-        ..missing("q.py", name)
     };
     assert_eq!(
         read.entering.into_iter().collect::<Vec<_>>(),
@@ -449,9 +451,18 @@ fn a_statement_into_an_external_package_and_a_missing_import_keep_the_statement_
     assert_eq!(
         read.missing.into_iter().collect::<Vec<_>>(),
         [
-            kept("a.x.nothing", 3),
-            kept("a.x.nothing", 4),
-            kept("a.x.other", 3)
+            missing("q.py", ".gone.x"),
+            missing("q.py", "a.x.nothing"),
+            missing("q.py", "a.x.other")
+        ]
+    );
+    assert_eq!(
+        read.writing.into_iter().collect::<Vec<_>>(),
+        [
+            writing(".gone.x", 5),
+            writing("a.x.nothing", 3),
+            writing("a.x.nothing", 4),
+            writing("a.x.other", 3)
         ]
     );
     assert_eq!(

@@ -8,12 +8,14 @@ use facts::{
     Origin, ParseStatus, Place, Unparsed, Within,
 };
 use graph::Twice;
-use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
+use ports::{
+    Empty, MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath,
+};
 
 use super::building::answered;
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 use crate::build::{AsRead, Stated};
-use crate::profile::{Cycle, Files, LeftOut, Passed, Profile, Root, Source, Unread, Why};
+use crate::profile::{Cycle, Dropped, Files, LeftOut, Passed, Profile, Root, Source, Unread, Why};
 
 mod refused;
 
@@ -305,16 +307,16 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
     assert_eq!(billing.files(), Files { source: 8, test: 1 });
 }
 
-/// The engine passes over a project whose file states a root that holds no file, or is invalid, roots it where it infers, and names it with why.
+/// The engine passes over a project whose file states a root that holds no file, or is invalid, roots it where it infers, and names it with why; and drops a stated root that holds no file where the build skips it and another is taken, and names it.
 ///
-/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere`, and then as an invalid file, `no TOML`.
+/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere` by a key whose build refuses a folder that holds no file; then as an invalid file, `no TOML`; and then as stating the top and `nowhere`, by a key whose build skips such a folder.
 ///
 /// Expected behavior:
-/// - each gives a profile rooted at the top, inferred, with the one cycle of the shop;
-/// - the first passes the top's project over by `pyproject.toml`, for the root `nowhere`, which holds no file;
-/// - the second passes it over for its invalid file, `no TOML`.
+/// - each gives the one cycle of the shop;
+/// - the first two are rooted at the top, inferred, and skip nothing; the first passes the top's project over by `pyproject.toml`, for the root `nowhere`, which holds no file, and the second for its invalid file, `no TOML`;
+/// - the third is rooted at the top, stated by `pyproject.toml`, passes nothing over, and drops `nowhere`, stated by `pyproject.toml`.
 #[test]
-fn the_engine_passes_over_a_project_whose_file_cannot_be_used_and_names_it() {
+fn the_engine_passes_over_a_project_or_skips_a_stated_root_and_names_each() {
     let reading = |read: Reading| {
         let outside = Outside {
             projects: MemoryProjects::new().with(b"[project]\n", read),
@@ -329,18 +331,43 @@ fn the_engine_passes_over_a_project_whose_file_cannot_be_used_and_names_it() {
         }]
     };
 
-    let nowhere = reading(Reading::Roots(vec!["nowhere".to_owned()])).unwrap();
+    let nowhere = reading(Reading::Roots(
+        vec!["nowhere".to_owned()],
+        Empty::PassesOver,
+    ))
+    .unwrap();
     let broken = reading(Reading::Invalid("no TOML".to_owned())).unwrap();
+    let both = vec![".".to_owned(), "nowhere".to_owned()];
+    let dropping = reading(Reading::Roots(both, Empty::Dropped)).unwrap();
 
     let top = [Root {
         folder: ".".to_owned(),
         source: Source::Inferred,
     }];
-    for profile in [&nowhere, &broken] {
-        assert_eq!(profile.roots().used(), top);
+    for profile in [&nowhere, &broken, &dropping] {
         let cycles: Vec<&[String]> = profile.cycles().iter().map(Cycle::files).collect();
         assert_eq!(cycles, [["billing/invoice.py", "billing/ledger.py"]]);
     }
+    for profile in [&nowhere, &broken] {
+        assert_eq!(profile.roots().used(), top);
+        assert_eq!(profile.roots().dropped(), []);
+    }
+    let stated = Source::Stated("pyproject.toml".to_owned());
+    assert_eq!(
+        dropping.roots().used(),
+        [Root {
+            folder: ".".to_owned(),
+            source: stated
+        }]
+    );
+    assert_eq!(
+        dropping.roots().dropped(),
+        [Dropped {
+            folder: "nowhere".to_owned(),
+            file: "pyproject.toml".to_owned()
+        }]
+    );
+    assert_eq!(dropping.roots().passed(), []);
     assert_eq!(
         nowhere.roots().passed(),
         passed(Why::Empty("nowhere".to_owned()))

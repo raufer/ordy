@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The in-memory form of what reads a project's file.
 
-use super::{MemoryProjects, Projects, Reading};
+use super::{Empty, MemoryProjects, Projects, Reading};
 
 /// The in-memory form gives the reading that a test gave for a file's bytes, nothing for any other, and reads bytes that are not UTF-8 as an invalid file.
 ///
@@ -13,7 +13,7 @@ use super::{MemoryProjects, Projects, Reading};
 /// - the bytes that are not UTF-8 read as an invalid file, from their byte at offset 1.
 #[test]
 fn the_form_in_memory_gives_the_reading_given_for_a_file_s_bytes() {
-    let lib = Reading::Roots(vec!["lib".to_owned()]);
+    let lib = Reading::Roots(vec!["lib".to_owned()], Empty::Dropped);
     let form = MemoryProjects::new().with(b"[tool]\n", lib.clone());
 
     let given = form.reading("p", b"[tool]\n", &[]);

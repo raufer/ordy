@@ -59,7 +59,7 @@ fn items<T>(text: &mut String, margin: &str, bounded: &Bounded<T>, item: impl Fn
     }
 }
 
-/// Writes the roots that `profile` was read under, each with how it was found, and the projects passed over, each with why.
+/// Writes the roots that `profile` was read under, each with how it was found; the stated roots dropped, each with the file that states it and why; and the projects passed over, each with why.
 fn roots(text: &mut String, profile: &Profile) {
     let roots = &profile.roots;
     if roots.used.total() == 0 {
@@ -75,6 +75,19 @@ fn roots(text: &mut String, profile: &Profile) {
         };
         format!("{}, {source}", plain(&root.folder))
     });
+    if roots.dropped.total() > 0 {
+        text.push_str(
+            "  dropped:
+",
+        );
+        items(text, "    ", &roots.dropped, |dropped| {
+            format!(
+                "{}, stated by {}, holds no file",
+                plain(&dropped.folder),
+                plain(&dropped.file)
+            )
+        });
+    }
     if roots.passed_over.total() > 0 {
         text.push_str("  passed over:\n");
         items(text, "    ", &roots.passed_over, |passed| {
@@ -94,7 +107,7 @@ fn imports(text: &mut String, profile: &Profile) {
     // A `String` takes every write, so this cannot fail.
     let _ = writeln!(
         text,
-        "  imports: {} into {}, {} missing {}",
+        "  imports: {} into {}, {} writing {}",
         counted(imports.external.statements, "statement", "statements"),
         counted(
             imports.external.packages.total(),
@@ -102,7 +115,7 @@ fn imports(text: &mut String, profile: &Profile) {
             "external packages"
         ),
         counted(imports.missing.statements, "statement", "statements"),
-        counted(imports.missing.names, "name", "names"),
+        counted(imports.missing.names, "missing import", "missing imports"),
     );
     if imports.external.packages.total() > 0 {
         text.push_str("  external packages:\n");

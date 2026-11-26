@@ -2,8 +2,8 @@
 //! The question `profile`: an engine's answer, spelled as the published profile or as its refusal.
 
 use formats::{
-    Bounded, Cycles, External, Imports, Listed, Missing, PROGRAM, Package, PassedOver, Possible,
-    Refusal, RootSource, Roots, UsedRoot, echo,
+    Bounded, Cycles, DroppedRoot, External, Imports, Listed, Missing, PROGRAM, Package, PassedOver,
+    Possible, Refusal, RootSource, Roots, UsedRoot, echo,
 };
 
 use ports::Revision;
@@ -13,7 +13,7 @@ use crate::profile::{Profile, Source, Why, counted};
 
 use super::refused::Refused;
 
-/// Returns the roots of `profile` in the published language: each root used with how it was found, and each project passed over with why, its reason cut as an output cuts a text.
+/// Returns the roots of `profile` in the published language: each root used with how it was found, each stated root dropped with the file that states it, and each project passed over with why, the words of an invalid file cut as an output cuts a text.
 fn roots(profile: &Profile) -> Roots {
     let used = profile
         .roots()
@@ -43,8 +43,18 @@ fn roots(profile: &Profile) -> Roots {
             },
         })
         .collect();
+    let dropped = profile
+        .roots()
+        .dropped()
+        .iter()
+        .map(|dropped| DroppedRoot {
+            folder: dropped.folder.clone(),
+            file: dropped.file.clone(),
+        })
+        .collect();
     Roots {
         used: Bounded::of(used),
+        dropped: Bounded::of(dropped),
         passed_over: Bounded::of(passed),
     }
 }

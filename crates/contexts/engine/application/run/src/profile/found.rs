@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots that a graph was read under with the projects passed over, and what its import statements name outside it, each in its own order.
+//! The roots that a graph was read under with the stated roots dropped and the projects passed over, and what its import statements name outside it, each in its own order.
 
 use std::collections::BTreeMap;
 
@@ -28,7 +28,7 @@ pub struct Root {
 pub enum Why {
     /// Its file states its layout in a form that this version does not read.
     Form,
-    /// Its file is invalid, for this reason, in the words of what read it.
+    /// Its file is invalid, and this says why, in the words of what read it.
     Invalid(String),
     /// A root that its file states holds no file of the codebase: the first such root.
     Empty(String),
@@ -43,10 +43,20 @@ pub struct Passed {
     pub why: Why,
 }
 
-/// Holds the roots that a graph was read under, in their order, and the projects passed over, in the order of their files' paths, each once.
+/// A root that a project's file states, dropped: no file of the codebase stands under it, and the project keeps its other stated roots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dropped {
+    /// The root: the path of a folder from the top.
+    pub folder: String,
+    /// The path of the `pyproject.toml` that states it.
+    pub file: String,
+}
+
+/// Holds the roots that a graph was read under, in their order; the stated roots dropped, in the order of their files' paths and then in the order stated; and the projects passed over, in the order of their files' paths, each once.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roots {
     used: Vec<Root>,
+    dropped: Vec<Dropped>,
     passed: Vec<Passed>,
 }
 
@@ -60,8 +70,23 @@ impl Roots {
             .collect();
         Self {
             used,
+            dropped: Vec::new(),
             passed: passed.into_values().collect(),
         }
+    }
+
+    /// Returns these roots with the stated roots `dropped`, in the order of their files' paths, and of one file in the order given.
+    #[must_use]
+    pub fn with_dropped(self, dropped: impl IntoIterator<Item = Dropped>) -> Self {
+        let mut dropped: Vec<Dropped> = dropped.into_iter().collect();
+        dropped.sort_by(|before, after| before.file.cmp(&after.file));
+        Self { dropped, ..self }
+    }
+
+    /// Returns the stated roots dropped, in their order.
+    #[must_use]
+    pub fn dropped(&self) -> &[Dropped] {
+        &self.dropped
     }
 
     /// Returns the roots, in their order.
@@ -87,7 +112,7 @@ pub struct Imports {
 }
 
 impl Imports {
-    /// Returns what the statements name outside the graph: `external` statements enter an external package, each of `packages` by its import root with how many statements enter it, kept the most entered first and of as many in the order of their names; `missing_statements` are missing imports, which miss `missing_names` names, one for each file, name and hop word.
+    /// Returns what the statements name outside the graph: `external` statements enter an external package, each of `packages` by its import root with how many statements enter it, kept the most entered first and of as many in the order of their names; `missing_statements` write missing imports, `missing_names` of them, one for each file, name and hop word.
     #[must_use]
     pub fn new(
         external: u64,

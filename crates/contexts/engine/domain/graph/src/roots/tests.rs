@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots of a codebase by hand: given, inferred and stated, the order of the projects, a folder found twice, each project passed over, and each refusal with its text.
+//! The roots of a codebase by hand: given, inferred and stated, the order of the projects, a folder found twice, each project passed over, each stated root dropped, and each refusal with its text.
 
-use super::{Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
+use super::{Dropped, Empty, Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
 
 /// Returns the root `folder`, of the source `source`.
 fn root(folder: &str, source: Source) -> Root {
@@ -23,6 +23,7 @@ const fn project(folder: &str) -> Project<'_> {
 fn alone(roots: Vec<Root>) -> Found {
     Found {
         roots,
+        dropped: Vec::new(),
         passed: Vec::new(),
     }
 }
@@ -160,7 +161,7 @@ fn a_project_states_its_roots_and_a_folder_found_twice_is_one_root_at_its_first_
     let files = ["shared/x.py", "a/y.py", "b/src/z.py"];
     let states = |folder, roots: &[&'static str]| Project {
         folder,
-        states: States::Roots(roots.to_vec()),
+        states: States::Roots(roots.to_vec(), Empty::PassesOver),
     };
     let projects = [states("b", &["shared", "b/src"]), states("a", &["shared"])];
 
@@ -177,20 +178,22 @@ fn a_project_states_its_roots_and_a_folder_found_twice_is_one_root_at_its_first_
     assert_eq!(of_the_top, Ok(alone(vec![root("shared", by_the_top)])));
 }
 
-/// A project whose file states a root that holds no file, whose file is invalid, or whose file is of a form not read, is passed over: its root is inferred, none that it states is taken, and it is kept with why.
+/// A project whose file is invalid, whose file is of a form not read, or that states a root under which no file stands that its build does not skip, is passed over: its root is inferred, none that it states is taken, and it is kept with why. A stated root under which no file stands is dropped where the build skips it and another is taken.
 ///
-/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The members are 3 lists of projects: `a` states the roots `a` and `gone`; `b` is invalid; and `b` is of a form not read while `a` states `gone`.
+/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The members are 5 lists of projects: `a` states the roots `a` and `gone` by a key whose build refuses such a folder; `b` is invalid; `b` is of a form not read while `a` states `gone`; `a` states `a` and `gone` by a key whose build skips such a folder; and `a` states `gone` and `none`, neither of which holds a file, by such a key.
 ///
 /// Expected behavior:
 /// - the first passes `a` over for the root `gone`: the roots are the top, inferred, and `a/src`, inferred, and `a`, which it also states, is not taken as stated;
 /// - the second passes `b` over for its invalid file, and roots it at `b`, inferred;
-/// - the third passes both over, `a` first in the order of the paths, and roots each as it infers.
+/// - the third passes both over, `a` first in the order of the paths, and roots each as it infers;
+/// - the fourth roots `a` where it states, after the top, inferred, drops `gone`, kept with `a`, and passes nothing over;
+/// - the fifth passes `a` over for `gone`, the first that it states, and drops nothing.
 #[test]
-fn a_project_whose_file_cannot_be_used_is_passed_over_and_its_root_inferred() {
+fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_a_root_dropped_is_kept() {
     let files = ["a/src/y.py", "a/x.py", "b/y.py"];
-    let a = |roots: &[&'static str]| Project {
+    let a = |roots: &[&'static str], empty: Empty| Project {
         folder: "a",
-        states: States::Roots(roots.to_vec()),
+        states: States::Roots(roots.to_vec(), empty),
     };
     let b = |states: States<'static>| Project {
         folder: "b",
@@ -203,30 +206,61 @@ fn a_project_whose_file_cannot_be_used_is_passed_over_and_its_root_inferred() {
     };
     let gone = || Why::Empty("gone".to_owned());
 
-    let first = roots(&files, &[], &[a(&["a", "gone"])]);
+    let first = roots(&files, &[], &[a(&["a", "gone"], Empty::PassesOver)]);
     let second = roots(&files, &[], &[b(States::Invalid)]);
-    let third = roots(&files, &[], &[b(States::NotRead), a(&["gone"])]);
+    let third = roots(
+        &files,
+        &[],
+        &[b(States::NotRead), a(&["gone"], Empty::PassesOver)],
+    );
+    let fourth = roots(&files, &[], &[a(&["a", "gone"], Empty::Dropped)]);
+    let fifth = roots(&files, &[], &[a(&["gone", "none"], Empty::Dropped)]);
 
+    let passing = |roots: Vec<Root>, passed: Vec<Passed>| {
+        Ok(Found {
+            roots,
+            dropped: Vec::new(),
+            passed,
+        })
+    };
     assert_eq!(
         first,
-        Ok(Found {
-            roots: vec![inferred("."), inferred("a/src")],
-            passed: vec![passed("a", gone())],
-        })
+        passing(
+            vec![inferred("."), inferred("a/src")],
+            vec![passed("a", gone())]
+        )
     );
     assert_eq!(
         second,
-        Ok(Found {
-            roots: vec![inferred("."), inferred("b")],
-            passed: vec![passed("b", Why::Invalid)],
-        })
+        passing(
+            vec![inferred("."), inferred("b")],
+            vec![passed("b", Why::Invalid)]
+        )
     );
     assert_eq!(
         third,
+        passing(
+            vec![inferred("."), inferred("a/src"), inferred("b")],
+            vec![passed("a", gone()), passed("b", Why::NotRead)]
+        )
+    );
+    assert_eq!(
+        fourth,
         Ok(Found {
-            roots: vec![inferred("."), inferred("a/src"), inferred("b")],
-            passed: vec![passed("a", gone()), passed("b", Why::NotRead)],
+            roots: vec![inferred("."), root("a", stated("a"))],
+            dropped: vec![Dropped {
+                project: "a".to_owned(),
+                root: "gone".to_owned(),
+            }],
+            passed: Vec::new(),
         })
+    );
+    assert_eq!(
+        fifth,
+        passing(
+            vec![inferred("."), inferred("a/src")],
+            vec![passed("a", gone())]
+        )
     );
 }
 
@@ -243,7 +277,7 @@ fn a_project_s_folder_given_twice_is_refused_with_the_first_in_order() {
     let files = ["lib/x/a.py", "svc/b.py"];
     let states = Project {
         folder: "lib",
-        states: States::Roots(vec!["lib/x"]),
+        states: States::Roots(vec!["lib/x"], Empty::PassesOver),
     };
     let invalid = Project {
         folder: "lib",

@@ -151,3 +151,45 @@ fn a_reader_holds_the_possible_cycles_to_their_count_and_the_source_files() {
     }
     assert_eq!(refused_at(unfit), Some("cycles.possible"));
 }
+
+/// A reader refuses roots dropped that do not hold together, and reads two of one file in the order stated.
+///
+/// Scenario: the example's profile, which drops `plugins` of `pyproject.toml`, is read with its roots dropped changed one way at a time: a root with no file; a root whose folder is empty; two roots whose files' paths are out of their order, `z/pyproject.toml` before `a/pyproject.toml`; a list that says it names 2 and names 1; and two roots of `pyproject.toml`, `z` and then `a`, in the order stated.
+///
+/// Expected behavior:
+/// - each of the first four is refused at `roots.dropped`;
+/// - the last is read, its two roots in the order written.
+#[test]
+fn a_reader_refuses_roots_dropped_that_do_not_hold_together() {
+    let dropped = |roots: Value| {
+        move |profile: &mut Value| {
+            let count = roots.as_array().map_or(0, Vec::len);
+            profile["roots"]["dropped"] =
+                json!({ "count": count, "total": count, "truncated": false, "roots": roots });
+        }
+    };
+    let pair = |first: &str, second: &str| json!([{ "folder": "x", "file": first }, { "folder": "y", "file": second }]);
+
+    let refused = [
+        refused_at(dropped(json!([{ "folder": "plugins" }]))),
+        refused_at(dropped(json!([{ "folder": "", "file": "pyproject.toml" }]))),
+        refused_at(dropped(pair("z/pyproject.toml", "a/pyproject.toml"))),
+        refused_at(|profile| profile["roots"]["dropped"]["count"] = json!(2)),
+    ];
+    let kept = planted(dropped(json!([
+        { "folder": "z", "file": "pyproject.toml" },
+        { "folder": "a", "file": "pyproject.toml" }
+    ])));
+    let read = Profile::read(&kept).map(|profile| {
+        profile
+            .roots
+            .dropped
+            .items()
+            .iter()
+            .map(|root| root.folder.clone())
+            .collect::<Vec<_>>()
+    });
+
+    assert_eq!(refused, [Some("roots.dropped"); 4]);
+    assert_eq!(read, Ok(vec!["z".to_owned(), "a".to_owned()]));
+}

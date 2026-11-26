@@ -5,7 +5,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use ports::{MemoryProjects, Projects, Reading};
+use ports::{Empty, MemoryProjects, Projects, Reading};
 
 use super::assert_reads_by_content;
 
@@ -41,7 +41,10 @@ struct Planted {
 /// Returns a reader that reads the first of the tests' files as stating `lib`, has read nothing, and lies as `lie` says.
 fn planted(lie: Lie) -> Planted {
     Planted {
-        honest: MemoryProjects::new().with(FILES[0], Reading::Roots(vec!["lib".to_owned()])),
+        honest: MemoryProjects::new().with(
+            FILES[0],
+            Reading::Roots(vec!["lib".to_owned()], Empty::Dropped),
+        ),
         lie,
         asked: Cell::new(0),
         seen: RefCell::new(Vec::new()),
@@ -55,8 +58,12 @@ impl Projects for Planted {
         let honest = self.honest.reading(folder, file, paths);
         match self.lie {
             Lie::CarriesWhatItRead => self.carrying(file, honest),
-            Lie::CountsItsCalls => Reading::Roots(vec![self.asked.get().to_string()]),
-            Lie::StatesForNoBytes if file.is_empty() => Reading::Roots(vec![".".to_owned()]),
+            Lie::CountsItsCalls => {
+                Reading::Roots(vec![self.asked.get().to_string()], Empty::Dropped)
+            }
+            Lie::StatesForNoBytes if file.is_empty() => {
+                Reading::Roots(vec![".".to_owned()], Empty::Dropped)
+            }
             Lie::ReadsNotUtf8 if matches!(honest, Reading::Invalid(_)) => Reading::Nothing,
             Lie::None | Lie::StatesForNoBytes | Lie::ReadsNotUtf8 => honest,
         }
@@ -73,7 +80,7 @@ impl Planted {
             (Reading::Nothing, Some(carried)) => carried,
             _ => honest,
         };
-        if matches!(reading, Reading::Roots(_)) {
+        if matches!(reading, Reading::Roots(..)) {
             self.carried.replace(Some(reading.clone()));
         }
         self.seen

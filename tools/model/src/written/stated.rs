@@ -8,26 +8,15 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::codebase::TOP;
-use super::roots::{States, joined, under};
-
-/// A value of a project's file, as its tables give it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Value {
-    /// A text.
-    Text(String),
-    /// A list.
-    List(Vec<Value>),
-    /// A table, by its keys.
-    Table(BTreeMap<String, Value>),
-    /// A value of another kind: a number, a boolean, a date.
-    Other,
-}
+use super::roots::{Empty, States, joined, under};
+use super::value::Value;
 
 /// What a project's file states of its roots, as this version reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reading {
-    /// These folders, each a path from the tree's top, in their order (1.29).
-    Roots(Vec<String>),
+    /// These folders, each a path from the tree's top, in their order
+    /// (1.29), and what becomes of one under which no file stands (1.19).
+    Roots(Vec<String>, Empty),
     /// Nothing that 1.25 to 1.28 read: the root is inferred (1.18).
     Nothing,
     /// A form that this version does not read: the project is passed over
@@ -44,7 +33,7 @@ impl Reading {
     #[must_use]
     pub fn states(&self) -> States {
         match self {
-            Self::Roots(folders) => States::Roots(folders.clone()),
+            Self::Roots(folders, empty) => States::Roots(folders.clone(), *empty),
             Self::Nothing => States::Nothing,
             Self::NotRead => States::NotRead,
             Self::Invalid => States::Invalid,
@@ -146,15 +135,15 @@ fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Invalid> {
         .collect()
 }
 
-/// Returns the reading of `folders`: each once at its first place.
-fn stating(folders: Vec<String>) -> Reading {
+/// Returns the reading of `folders`: each once at its first place, with what becomes of one under which no file stands.
+fn stating(folders: Vec<String>, empty: Empty) -> Reading {
     let mut kept: Vec<String> = Vec::new();
     for folder in folders {
         if !kept.contains(&folder) {
             kept.push(folder);
         }
     }
-    Reading::Roots(kept)
+    Reading::Roots(kept, empty)
 }
 
 /// Returns `folders` in the order of their paths as the system would write them from one folder above the tree: the top first, and a folder before what it holds (1.26, 1.28).
@@ -176,7 +165,10 @@ fn by_path(mut folders: Vec<String>) -> Vec<String> {
 fn one(folder: &str, file: &Table, keys: &[&str]) -> Result<Reading, Invalid> {
     match at(file, keys)? {
         None => Ok(Reading::Nothing),
-        Some(Value::Text(path)) => Ok(stating(vec![placed(folder, path).ok_or(Invalid)?])),
+        Some(Value::Text(path)) => Ok(stating(
+            vec![placed(folder, path).ok_or(Invalid)?],
+            Empty::PassesOver,
+        )),
         Some(Value::List(_) | Value::Table(_) | Value::Other) => Err(Invalid),
     }
 }
@@ -270,9 +262,9 @@ fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, I
     let in_folder =
         matches!(packages, Packages::Found(None) | Packages::Listed { .. }) || modules.is_some();
     Ok(match (packages, root) {
-        (Packages::Found(Some(wheres)), _) => stating(wheres),
-        (_, Some(root)) => stating(vec![root]),
-        _ if in_folder => stating(vec![folder.to_owned()]),
+        (Packages::Found(Some(wheres)), _) => stating(wheres, Empty::Dropped),
+        (_, Some(root)) => stating(vec![root], Empty::PassesOver),
+        _ if in_folder => stating(vec![folder.to_owned()], Empty::PassesOver),
         _ => Reading::Nothing,
     })
 }
@@ -379,7 +371,7 @@ fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, In
         return Ok(Reading::NotRead);
     }
     if let Some(dirs) = dirs.filter(|dirs| !dirs.is_empty()) {
-        return Ok(stating(by_path(dirs)));
+        return Ok(stating(by_path(dirs), Empty::Dropped));
     }
     let wheel = hatch_texts(
         file,
@@ -400,8 +392,10 @@ fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, In
     }
     Ok(match (packages, folders) {
         (None, _) => Reading::Nothing,
-        (Some(packages), _) if packages.is_empty() => stating(vec![folder.to_owned()]),
-        (Some(_), Some(folders)) if !folders.is_empty() => stating(folders),
+        (Some(packages), _) if packages.is_empty() => {
+            stating(vec![folder.to_owned()], Empty::Dropped)
+        }
+        (Some(_), Some(folders)) if !folders.is_empty() => stating(folders, Empty::Dropped),
         (Some(_), _) => Reading::NotRead,
     })
 }
@@ -428,8 +422,8 @@ fn flit(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Invalid
     };
     let src = joined(folder, "src");
     Ok(match (holds(&src), holds(folder)) {
-        (true, false) => stating(vec![src]),
-        (false, true) => stating(vec![folder.to_owned()]),
+        (true, false) => stating(vec![src], Empty::PassesOver),
+        (false, true) => stating(vec![folder.to_owned()], Empty::PassesOver),
         (true, true) | (false, false) => Reading::NotRead,
     })
 }
@@ -456,7 +450,7 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Invalid> {
             Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Invalid),
         });
     }
-    Ok(stating(by_path(folders)))
+    Ok(stating(by_path(folders), Empty::PassesOver))
 }
 
 /// Returns what the project at `folder` states of its roots, read from `file`, the table of its `pyproject.toml`, or none where the file is no TOML; `paths` are the paths of every file that the tree holds, from its top (1.23 to 1.31).

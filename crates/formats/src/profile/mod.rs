@@ -17,7 +17,7 @@ mod tests;
 
 pub use listed::{Bounded, LISTED, Listed};
 pub use parts::{
-    External, Imports, Missing, Package, PassedOver, RootSource, Roots, UsedRoot, Why,
+    DroppedRoot, External, Imports, Missing, Package, PassedOver, RootSource, Roots, UsedRoot, Why,
 };
 pub use read::ProfileError;
 pub use result::{

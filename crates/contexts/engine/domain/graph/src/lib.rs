@@ -109,6 +109,8 @@ pub use graph::{Edges, External, Given, Graph, Missing, Resolved};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice, Written, link};
-pub use roots::{Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
+pub use roots::{
+    Dropped, Empty, Found, Passed, Project, Root, Source, States, Unfound, Why, roots,
+};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use view::{Components, Followed, Point, View};

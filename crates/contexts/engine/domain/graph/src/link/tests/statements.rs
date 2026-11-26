@@ -181,11 +181,11 @@ fn at_line(mut import: Placed<Import>, line: u32) -> Placed<Import> {
 
 /// What statements name outside the codebase is counted by statement, a statement known by its file and where it starts, however many names it imports.
 ///
-/// Scenario: under the top, the package `a` holds no module `x`. `q.py` holds four statements, at lines 1 to 4: `import zz, yy`, two imports at one place, of no file; `import zz.sub`; `from a.x import nothing, other`, two imports at one place; and `import a.x.nothing`. `r.py` holds `import zz` at line 1.
+/// Scenario: under the top, the package `a` holds no module `x`. `q.py`, which has no package, holds five statements, at lines 1 to 5: `import zz, yy`, two imports at one place, of no file; `import zz.sub`; `from a.x import nothing, other`, two imports at one place; `import a.x.nothing`; and `from .gone import x`, a relative name that names nothing. `r.py` holds `import zz` at line 1.
 ///
 /// Expected behavior:
 /// - three statements enter an external package, the first two of `q.py` and the one of `r.py`: `zz` is entered by all three, and `yy` by the first;
-/// - two statements are missing imports, the third and the fourth of `q.py`, the third missing two names.
+/// - three statements write missing imports, the third, the fourth and the fifth of `q.py`, the third writing two.
 #[test]
 fn what_statements_name_outside_the_codebase_is_counted_by_statement() {
     let q = says(
@@ -196,6 +196,7 @@ fn what_statements_name_outside_the_codebase_is_counted_by_statement() {
             at_line(from("a.x", "nothing"), 3),
             at_line(from("a.x", "other"), 3),
             at_line(module("a.x.nothing"), 4),
+            at_line(from(".gone", "x"), 5),
         ],
         Vec::new(),
     );
@@ -222,5 +223,5 @@ fn what_statements_name_outside_the_codebase_is_counted_by_statement() {
         counted.packages.into_iter().collect::<Vec<_>>(),
         [("yy".to_owned(), 1), ("zz".to_owned(), 3)]
     );
-    assert_eq!(counted.missing, 2);
+    assert_eq!(counted.missing, 3);
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Why a file is invalid, as the reader says it.
 
-use ports::{Projects, Reading};
+use ports::{Empty, Projects, Reading};
 
 use crate::ProjectFiles;
 
@@ -9,7 +9,7 @@ use crate::ProjectFiles;
 fn why(text: &[u8]) -> Result<String, Reading> {
     match ProjectFiles.reading("p", text, &[]) {
         Reading::Invalid(why) => Ok(why),
-        reading @ (Reading::Roots(_) | Reading::Nothing | Reading::NotRead) => Err(reading),
+        reading @ (Reading::Roots(..) | Reading::Nothing | Reading::NotRead) => Err(reading),
     }
 }
 
@@ -23,7 +23,7 @@ fn why(text: &[u8]) -> Result<String, Reading> {
 /// - the backend, the two `module-root`s and the `from` each hold a value of another kind than is read, named by its keys;
 /// - `../../x` is above the tree's top, and `/x` is named from the system's root.
 #[test]
-fn a_file_that_cannot_be_read_says_why() {
+fn an_invalid_file_says_why() {
     let uv = |root: &str| {
         format!(
             "[build-system]\nbuild-backend = \"uv_build\"\n[tool.uv.build-backend]\nmodule-root = {root}\n"
@@ -77,11 +77,11 @@ fn a_file_that_cannot_be_read_says_why() {
 /// - the wheel's `packages` holds an empty text, which hatchling refuses;
 /// - the folder `..` is above the tree's top.
 #[test]
-fn a_file_that_cannot_be_read_for_a_table_on_the_way_or_for_hatchling_says_why() {
+fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
     let paths = vec!["x.py".to_owned()];
     let why = |text: &str| match ProjectFiles.reading(".", text.as_bytes(), &paths) {
         Reading::Invalid(why) => Ok(why),
-        reading @ (Reading::Roots(_) | Reading::Nothing | Reading::NotRead) => Err(reading),
+        reading @ (Reading::Roots(..) | Reading::Nothing | Reading::NotRead) => Err(reading),
     };
     let hatch = |tail: &str| format!("[build-system]\nbuild-backend = \"hatchling.build\"\n{tail}");
 
@@ -109,4 +109,23 @@ fn a_file_that_cannot_be_read_for_a_table_on_the_way_or_for_hatchling_says_why()
         top,
         Ok("the folder `..` is above the tree's top".to_owned())
     );
+}
+
+/// A package of hatchling is read by the files under it whose name ends in `.py` and holds at least one character before it: one that holds a file named `.py` alone states no folder.
+///
+/// Scenario: a project at the tree's top of hatchling whose wheel's `packages` names `pkg` is read twice: beside `pkg/.py` and `pyproject.toml` alone, and beside `pkg/a.py` and `pyproject.toml`.
+///
+/// Expected behavior:
+/// - beside `pkg/.py` alone, the file is of a form that is not read: none of the packages that it names holds a file of the codebase;
+/// - beside `pkg/a.py`, it states the top, by a key whose build skips a folder under which no file stands.
+#[test]
+fn a_package_of_hatchling_that_holds_a_file_named_py_alone_states_no_folder() {
+    let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\"]\n";
+    let beside = |module: &str| vec![module.to_owned(), "pyproject.toml".to_owned()];
+
+    let alone = ProjectFiles.reading(".", file, &beside("pkg/.py"));
+    let named = ProjectFiles.reading(".", file, &beside("pkg/a.py"));
+
+    assert_eq!(alone, Reading::NotRead);
+    assert_eq!(named, Reading::Roots(vec![".".to_owned()], Empty::Dropped));
 }

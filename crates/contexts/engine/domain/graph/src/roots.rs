@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots of a codebase, each with its source: given, stated by a project, or inferred from a project's files, and the projects passed over with why (1.15 to 1.20 of `docs/spec/graph.md`).
+//! The roots of a codebase, each with its source: given, stated by a project, or inferred from a project's files, the stated roots dropped, and the projects passed over with why (1.15 to 1.20 of `docs/spec/graph.md`).
 //!
 //! Nothing here reads a file: the codebase's files are given by their
 //! paths, each project by its folder, and what a project's
@@ -42,12 +42,36 @@ pub enum States<'given> {
     #[default]
     Nothing,
     /// These roots, each the path of a folder from the tree's top, in the
-    /// order stated.
-    Roots(Vec<&'given str>),
+    /// order stated, and what becomes of one under which no file stands.
+    Roots(Vec<&'given str>, Empty),
     /// Its layout, in a form that this version does not read (1.31).
     NotRead,
-    /// Nothing that can be used: the file is invalid (1.30).
+    /// The file is invalid (1.30).
     Invalid,
+}
+
+/// What becomes of a root that a project's file states and under which no
+/// file of the codebase stands, as the project's build does with that
+/// folder (1.19).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Empty {
+    /// It is dropped, and the project keeps its other stated roots: the
+    /// build gives it no module and builds the others.
+    Dropped,
+    /// The project is passed over: the build refuses it, or it is the one
+    /// root that the key states.
+    PassesOver,
+}
+
+/// A root that a project's file states, dropped: no file of the codebase
+/// stands under it, and the project keeps its other stated roots.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Dropped {
+    /// The project's folder: a path from the top, or [`TOP`] for the top
+    /// itself.
+    pub project: String,
+    /// The root dropped: the path of a folder from the top.
+    pub root: String,
 }
 
 /// Why a project is passed over: its root is inferred, and none that its
@@ -75,12 +99,15 @@ pub struct Passed {
 }
 
 /// What finding a codebase's roots gives: the roots, in their order, each
-/// with its source, and the projects passed over, in the order of their
-/// paths, the top first.
+/// with its source; the stated roots dropped, in the order of their
+/// projects' paths, the top first, and then in the order stated; and the
+/// projects passed over, in the order of their paths, the top first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
     /// The roots.
     pub roots: Vec<Root>,
+    /// The stated roots dropped.
+    pub dropped: Vec<Dropped>,
     /// The projects passed over.
     pub passed: Vec<Passed>,
 }
@@ -207,6 +234,36 @@ impl<'given> Folders<'given> {
     }
 }
 
+/// What a project gives as the roots are found.
+enum Gives<'given> {
+    /// Its inferred root.
+    Inferred,
+    /// The roots that it states and that are taken, and those dropped.
+    Stated(Vec<&'given str>, Vec<&'given str>),
+    /// Nothing that it states: it is passed over, for this why.
+    Passed(Why),
+}
+
+/// Returns what `project` gives: the roots that it states, those under which no file of `folders` stands dropped where its build skips them and another is taken; and otherwise why it is passed over: its file of a form not read, its file invalid, or the first root that it states under which no file stands.
+fn gives<'given>(project: &Project<'given>, folders: &Folders<'_>) -> Gives<'given> {
+    match &project.states {
+        States::Nothing => Gives::Inferred,
+        States::NotRead => Gives::Passed(Why::NotRead),
+        States::Invalid => Gives::Passed(Why::Invalid),
+        States::Roots(stated, empty) => {
+            let (taken, unheld): (Vec<&str>, Vec<&str>) =
+                stated.iter().copied().partition(|root| folders.holds(root));
+            match (unheld.first(), empty) {
+                (None, _) => Gives::Stated(taken, unheld),
+                (Some(_), Empty::Dropped) if !taken.is_empty() => Gives::Stated(taken, unheld),
+                (Some(first), Empty::Dropped | Empty::PassesOver) => {
+                    Gives::Passed(Why::Empty((*first).to_owned()))
+                }
+            }
+        }
+    }
+}
+
 /// Returns the roots of the codebase of `files`, in their order, each
 /// with its source. Where any root is `given`, those are the roots, and
 /// nothing is stated or inferred beside them. Otherwise each project
@@ -214,10 +271,12 @@ impl<'given> Folders<'given> {
 /// their paths: the roots that it states, or the one inferred from its
 /// own files, its folder `src` where a file of the project stands under
 /// it and its own folder otherwise. A folder that is found twice is one
-/// root, at its first place. A project whose file is of a form not read
-/// or invalid, or states a root under which no file stands, is passed
-/// over: its root is inferred, none that it states is taken, and it is
-/// kept with why.
+/// root, at its first place. A stated root under which no file stands is
+/// dropped where the project's build skips it and another stated root is
+/// taken, and is kept with its project. A project whose file is of a form
+/// not read or invalid, or states a root under which no file stands that
+/// is not so dropped, is passed over: its root is inferred, none that it
+/// states is taken, and it is kept with why.
 ///
 /// `files` are the codebase's files, each by its path from the top.
 ///
@@ -239,7 +298,7 @@ impl<'given> Folders<'given> {
 ///
 /// let inferred = |folder: &str| Root { folder: folder.to_owned(), source: Source::Inferred };
 /// assert_eq!(found.roots, [inferred("."), inferred("lib/src")]);
-/// assert!(found.passed.is_empty());
+/// assert!(found.passed.is_empty() && found.dropped.is_empty());
 /// # Ok::<(), ordy_graph::Unfound>(())
 /// ```
 pub fn roots(files: &[&str], given: &[&str], projects: &[Project<'_>]) -> Result<Found, Unfound> {
@@ -259,10 +318,11 @@ pub fn roots(files: &[&str], given: &[&str], projects: &[Project<'_>]) -> Result
     for root in given {
         add(root, Source::Given);
     }
-    let mut passed: Vec<Passed> = Vec::new();
+    let (mut dropped, mut passed): (Vec<Dropped>, Vec<Passed>) = (Vec::new(), Vec::new());
     if !given.is_empty() {
         return Ok(Found {
             roots: found,
+            dropped,
             passed,
         });
     }
@@ -285,36 +345,30 @@ pub fn roots(files: &[&str], given: &[&str], projects: &[Project<'_>]) -> Result
         });
     }
     for project in ordered {
-        let why = match &project.states {
-            States::Nothing => None,
-            States::NotRead => Some(Why::NotRead),
-            States::Invalid => Some(Why::Invalid),
-            States::Roots(stated) => stated
-                .iter()
-                .find(|root| !folders.holds(root))
-                .map(|root| Why::Empty((*root).to_owned())),
-        };
-        match (&project.states, why) {
-            (_, Some(why)) => {
+        match gives(project, &folders) {
+            Gives::Passed(why) => {
                 passed.push(Passed {
                     project: project.folder.to_owned(),
                     why,
                 });
                 add(&folders.inferred(project.folder), Source::Inferred);
             }
-            (States::Roots(stated), None) => {
+            Gives::Stated(taken, unheld) => {
                 let file = joined(project.folder, PYPROJECT);
-                for root in stated {
+                for root in taken {
                     add(root, Source::Stated(file.clone()));
                 }
+                dropped.extend(unheld.into_iter().map(|root| Dropped {
+                    project: project.folder.to_owned(),
+                    root: root.to_owned(),
+                }));
             }
-            (States::Nothing | States::NotRead | States::Invalid, None) => {
-                add(&folders.inferred(project.folder), Source::Inferred);
-            }
+            Gives::Inferred => add(&folders.inferred(project.folder), Source::Inferred),
         }
     }
     Ok(Found {
         roots: found,
+        dropped,
         passed,
     })
 }

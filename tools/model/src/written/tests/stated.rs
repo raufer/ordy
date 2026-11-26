@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::super::{Project, Reading, TOP, Unfound, Value, Why, roots, stated};
+use super::super::{Empty, Project, Reading, TOP, Unfound, Value, Why, roots, stated};
 
 mod forms;
 mod hatchling;
@@ -112,9 +112,22 @@ fn found(folders: &[&str]) -> Vec<String> {
     folders.iter().map(|folder| (*folder).to_owned()).collect()
 }
 
-/// Returns what a file that states `folders` gives: the reading, and those folders as the roots.
+/// Returns what a file that states `folders` by a key whose build refuses a folder under which no file stands gives: the reading, and those folders as the roots.
 fn states(folders: &[&str]) -> Held {
-    (Reading::Roots(found(folders)), Ok(found(folders)), None)
+    (
+        Reading::Roots(found(folders), Empty::PassesOver),
+        Ok(found(folders)),
+        None,
+    )
+}
+
+/// Returns what a file that states `folders` by a key whose build skips a folder under which no file stands gives: the reading, and those folders as the roots.
+fn dropping(folders: &[&str]) -> Held {
+    (
+        Reading::Roots(found(folders), Empty::Dropped),
+        Ok(found(folders)),
+        None,
+    )
 }
 
 /// Returns what a file that states nothing gives: the reading, and `inferred` as the root.
@@ -213,16 +226,16 @@ fn a_project_of_setuptools_is_rooted_where_its_build_finds_its_packages() {
         got[2..7],
         [
             states(&["lib"]),
-            states(&["src"]),
-            states(&["b", "c", "a"]),
-            states(&["src"]),
+            dropping(&["src"]),
+            dropping(&["b", "c", "a"]),
+            dropping(&["src"]),
             states(&[TOP]),
         ]
     );
     assert_eq!(got[7..9], [states(&[TOP]), states(&[TOP])]);
     assert_eq!(
         got[9..12],
-        [states(&["src"]), states(&["lib"]), states(&["lib"])]
+        [dropping(&["src"]), states(&["lib"]), states(&["lib"])]
     );
     assert_eq!(
         got[12..15],
@@ -327,32 +340,24 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
 
     let got = each_held(&cases);
 
+    let stated: [&[&str]; 16] = [
+        &["lib"],
+        &[TOP],
+        &["a", "b", "c"],
+        &["src-extra", "src"],
+        &["lib"],
+        &["lib"],
+        &["src"],
+        &[TOP],
+        &["lib"],
+        &["a/b"],
+        &[TOP],
+        &["src"],
+        &["src", "src-extra/ns"],
+        &["z", "a/b"],
+        &[TOP],
+        &[TOP],
+    ];
     assert_eq!(got[0..2], [nothing("src"), nothing(TOP)]);
-    assert_eq!(
-        got[2..5],
-        [states(&["lib"]), states(&[TOP]), states(&["a", "b", "c"])]
-    );
-    assert_eq!(
-        got[5..8],
-        [
-            states(&["src-extra", "src"]),
-            states(&["lib"]),
-            states(&["lib"]),
-        ]
-    );
-    assert_eq!(
-        got[8..12],
-        [
-            states(&["src"]),
-            states(&[TOP]),
-            states(&["lib"]),
-            states(&["a/b"]),
-        ]
-    );
-    assert_eq!(got[12..14], [states(&[TOP]), states(&["src"])]);
-    assert_eq!(
-        got[14..16],
-        [states(&["src", "src-extra/ns"]), states(&["z", "a/b"])]
-    );
-    assert_eq!(got[16..18], [states(&[TOP]), states(&[TOP])]);
+    assert_eq!(got[2..], stated.map(dropping));
 }

@@ -6,10 +6,13 @@
     billing/totals.py
   no cycle that only possible edges close
   roots:
-    ., inferred
+    src, stated by pyproject.toml
+    tools, inferred
+  dropped:
+    plugins, stated by pyproject.toml, holds no file
   passed over:
-    pyproject.toml, a form that is not read
-  imports: 3 statements into 2 external packages, 2 statements missing 2 names
+    tools/pyproject.toml, a form that is not read
+  imports: 3 statements into 2 external packages, 2 statements writing 2 missing imports
   external packages:
     requests, 2 statements
     yaml, 1 statement

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The profiles that the rendering's tests make: one of a few files, what was not read whole, a package, two roots with a project passed over, and a profile with one of each part.
+//! The profiles that the rendering's tests make: one of a few files, what was not read whole, a package, two roots with a root dropped and a project passed over, and a profile with one of each part.
 
 /// Returns a profile that `ordy 1.2.3` wrote of the files as they stand: `source` source files and `test` test files, read under the top, inferred, with no project passed over and no statement naming anything outside the graph, with `cycles` cycles whose largest holds `largest` and none that only possible edges close, and what is `unread`.
 pub(super) fn profile(
@@ -17,6 +17,7 @@ pub(super) fn profile(
                 folder: ".".to_owned(),
                 source: formats::RootSource::Inferred,
             }]),
+            dropped: formats::Bounded::of(Vec::new()),
             passed_over: formats::Bounded::of(Vec::new()),
         },
         imports: formats::Imports {
@@ -62,7 +63,7 @@ pub(super) fn package(name: &str, statements: u64) -> formats::Package {
     }
 }
 
-/// Returns the roots `src`, stated by `pyproject.toml`, and `lib`, inferred, with `lib/pyproject.toml` passed over for its invalid file, `no TOML`.
+/// Returns the roots `src`, stated by `pyproject.toml`, and `lib`, inferred, with `plugins`, stated by `pyproject.toml`, dropped, and `lib/pyproject.toml` passed over for its invalid file, `no TOML`.
 pub(super) fn two_roots() -> formats::Roots {
     formats::Roots {
         used: formats::Bounded::of(vec![
@@ -77,6 +78,10 @@ pub(super) fn two_roots() -> formats::Roots {
                 source: formats::RootSource::Inferred,
             },
         ]),
+        dropped: formats::Bounded::of(vec![formats::DroppedRoot {
+            folder: "plugins".to_owned(),
+            file: "pyproject.toml".to_owned(),
+        }]),
         passed_over: formats::Bounded::of(vec![formats::PassedOver {
             file: "lib/pyproject.toml".to_owned(),
             why: formats::Why::Invalid {
@@ -86,7 +91,7 @@ pub(super) fn two_roots() -> formats::Roots {
     }
 }
 
-/// Returns `profile` with its top's project passed over for a form that is not read, one statement into the one package `requests`, and one statement missing one name.
+/// Returns `profile` with its top's project passed over for a form that is not read, one statement into the one package `requests`, and one statement writing one missing import.
 pub(super) fn singular(mut profile: formats::Profile) -> formats::Profile {
     profile.roots.passed_over = formats::Bounded::of(vec![formats::PassedOver {
         file: "pyproject.toml".to_owned(),

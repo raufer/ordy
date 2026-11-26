@@ -44,7 +44,7 @@ pub enum Left {
     Link,
     /// It is a nested tree.
     Nested,
-    /// It is a file that ends in `.py` whose path is no text.
+    /// It is a file that 1.13 would take, whose path is no text.
     NotText,
 }
 
@@ -52,7 +52,8 @@ pub enum Left {
 /// each in the order of its paths (1.13, 1.14).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
-    /// The codebase's files: the tree's files whose name ends in `.py`.
+    /// The codebase's files: the tree's files whose name ends in `.py` and
+    /// holds at least one character before it, and whose path is text.
     pub files: Vec<File>,
     /// Each entry left out, by its path.
     pub left_out: Vec<(Vec<u8>, Left)>,

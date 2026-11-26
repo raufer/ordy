@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots that a profile was read under, with the projects passed over, and what its import statements name outside the codebase: each part as a reader holds it, its JSON value, and how it is read.
+//! The roots that a profile was read under, with the stated roots dropped and the projects passed over, and what its import statements name outside the codebase: each part as a reader holds it, its JSON value, and how it is read.
 
 use serde_json::{Map, Value, json};
 
 use super::listed::Bounded;
 use super::read::{ProfileError, count, object, refuse};
 
-/// How a root was found (4.2 of `docs/spec/profile.md`).
+/// How a root was found (9.1 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RootSource {
     /// It was given.
@@ -29,17 +29,17 @@ pub struct UsedRoot {
     pub source: RootSource,
 }
 
-/// Why a project was passed over (4.3 of `docs/spec/profile.md`).
+/// Why a project was passed over (9.2 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
     /// Its file states its layout in a form that this version does not read.
     Form,
-    /// Its file is invalid, for this reason, in the words of what read it.
+    /// Its file is invalid, as these words of what read it say.
     Invalid {
-        /// The reason, cut as an output cuts a text.
+        /// The words that say why, cut as an output cuts a text.
         detail: String,
     },
-    /// A root that its file states holds no file of the codebase.
+    /// No root that its file states can be taken, for a root under which no file of the codebase stands.
     EmptyRoot {
         /// The first such root, in the order stated.
         root: String,
@@ -64,11 +64,22 @@ pub struct PassedOver {
     pub why: Why,
 }
 
-/// The roots that the graph was read under, and the projects passed over (section 4 of `docs/spec/profile.md`).
+/// A root that a project's file states, dropped: no file of the codebase stands under it, and the project keeps its other stated roots (9.3 of `docs/spec/profile.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DroppedRoot {
+    /// The root, the path of a folder from the top.
+    pub folder: String,
+    /// The path of the `pyproject.toml` that states it.
+    pub file: String,
+}
+
+/// The roots that the graph was read under, the stated roots dropped, and the projects passed over (section 9 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Roots {
     /// The roots, in the order in which Python searches them.
     pub used: Bounded<UsedRoot>,
+    /// The stated roots dropped, in the order of their files' paths and then in the order stated.
+    pub dropped: Bounded<DroppedRoot>,
     /// The projects passed over, in the order of their files' paths.
     pub passed_over: Bounded<PassedOver>,
 }
@@ -82,7 +93,7 @@ pub struct Package {
     pub statements: u64,
 }
 
-/// What the codebase's statements name outside it (5.2 of `docs/spec/profile.md`).
+/// What the codebase's statements name outside it (10.2 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct External {
     /// How many statements enter an external package.
@@ -91,16 +102,16 @@ pub struct External {
     pub packages: Bounded<Package>,
 }
 
-/// The codebase's missing imports, counted two ways (5.3 of `docs/spec/profile.md`).
+/// The codebase's missing imports, counted two ways (10.3 of `docs/spec/profile.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Missing {
-    /// How many statements are missing imports.
+    /// How many statements write a missing import.
     pub statements: u64,
     /// How many missing imports the codebase as read keeps, one for each file, name and hop word.
     pub names: u64,
 }
 
-/// What the codebase's import statements name that is no file of it (section 5 of `docs/spec/profile.md`).
+/// What the codebase's import statements name that is no file of it (section 10 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imports {
     /// The external packages that they enter.
@@ -110,7 +121,7 @@ pub struct Imports {
 }
 
 impl Roots {
-    /// Returns the part as a JSON value: `used` and `passed_over`.
+    /// Returns the part as a JSON value: `used`, `dropped` and `passed_over`.
     pub(crate) fn value(&self) -> Value {
         let used = self.used.value("roots", |root| {
             let mut fields = Map::new();
@@ -144,8 +155,13 @@ impl Roots {
             }
             Value::Object(fields)
         });
+        let dropped = self.dropped.value(
+            "roots",
+            |dropped| json!({ "folder": dropped.folder, "file": dropped.file }),
+        );
         let mut fields = Map::new();
         fields.insert("used".to_owned(), used);
+        fields.insert("dropped".to_owned(), dropped);
         fields.insert("passed_over".to_owned(), passed_over);
         Value::Object(fields)
     }
@@ -203,7 +219,7 @@ fn text(fields: &Map<String, Value>, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Returns the roots that `fields` state: those used, each a folder once with its source, and the projects passed over, each with why, in the order of their files' paths, each once.
+/// Returns the roots that `fields` state: those used, each a folder once with its source; the stated roots dropped, each with its file; and the projects passed over, each with why, in the order of their files' paths, each once.
 pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> {
     let used = bounded(
         object(fields, "used", "roots.used")?,
@@ -229,6 +245,27 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
     });
     if !once {
         return Err(refuse("roots.used", "roots each named once"));
+    }
+    let dropped = bounded(
+        object(fields, "dropped", "roots.dropped")?,
+        "roots",
+        "roots.dropped",
+        |dropped| {
+            Some(DroppedRoot {
+                folder: text(dropped, "folder")?,
+                file: text(dropped, "file")?,
+            })
+        },
+    )?;
+    let in_order = dropped
+        .items()
+        .windows(2)
+        .all(|pair| matches!(pair, [before, after] if before.file <= after.file));
+    if !in_order {
+        return Err(refuse(
+            "roots.dropped",
+            "roots dropped in the order of their files' paths",
+        ));
     }
     let passed_over = bounded(
         object(fields, "passed_over", "roots.passed_over")?,
@@ -259,7 +296,11 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
             "projects in the order of their files' paths, each once",
         ));
     }
-    Ok(Roots { used, passed_over })
+    Ok(Roots {
+        used,
+        dropped,
+        passed_over,
+    })
 }
 
 /// Returns what `fields` state of the statements' imports outside the codebase: the statements into external packages and each package with its own count, from the most entered, and the missing imports counted two ways.

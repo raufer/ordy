@@ -8,7 +8,7 @@ use super::{
 };
 
 /// Returns what an invalid file of the top's project gives, its package in its folder: the reading, the top as the root, inferred, and the project passed over for its invalid file.
-fn unread() -> Held {
+fn invalid() -> Held {
     (
         Reading::Invalid,
         Ok(vec![TOP.to_owned()]),
@@ -21,10 +21,10 @@ fn unread() -> Held {
 /// Scenario: projects of `setuptools.build_meta` at the tree's top, each with its package in its folder, whose `tool` is a text; whose `tool.setuptools` is a list; whose `package-dir` is a list; gives the empty name a number, beside a `where` of `src`; gives the empty name `../x`, above the top; gives `demo_pkg` the folder `/x`, from the system's root; whose `package-dir` gives the empty name `lib` beside a `packages` that is a text; whose `where` is a text; whose `find` is a text; whose `where` is `../x`, beside a `setup.py`; whose `py-modules` lists a number; and whose `packages` is a number.
 ///
 /// Expected behavior:
-/// - each of the twelve is read as unread;
+/// - each of the twelve is read as invalid;
 /// - the top's project is passed over for its invalid file, and rooted at the top, inferred.
 #[test]
-fn a_file_of_setuptools_that_cannot_be_read_leaves_the_roots_unknown() {
+fn an_invalid_file_of_setuptools_passes_its_project_over_and_its_root_is_inferred() {
     let dir = |name: &str, folder: Value| st(vec![(PACKAGE_DIR, table(vec![(name, folder)]))]);
     let cases: [(Value, &[&str]); 12] = [
         (st(vec![(&["tool"], text("x"))]), FLAT),
@@ -53,7 +53,7 @@ fn a_file_of_setuptools_that_cannot_be_read_leaves_the_roots_unknown() {
         (st(vec![(PACKAGES, Value::Other)]), FLAT),
     ];
 
-    assert_eq!(each_held(&cases), vec![unread(); 12]);
+    assert_eq!(each_held(&cases), vec![invalid(); 12]);
 }
 
 /// A file of no TOML, or an invalid file of another backend, passes its project over, and its root is inferred, whatever else the file states.
@@ -61,10 +61,10 @@ fn a_file_of_setuptools_that_cannot_be_read_leaves_the_roots_unknown() {
 /// Scenario: projects at the tree's top, each with its package in its folder: one whose file is no TOML; whose `build-system` is a text; whose backend is a number; of hatchling, whose `tool.hatch` is a number; whose wheel's `packages` is a text; names `/demo_pkg`, from the system's root; names the empty text; names `..`, above the top; whose `dev-mode-dirs` name the empty text, alone and beside the wheel's `packages` naming `demo_pkg`; name `/x`, from the system's root, beside the wheel's own `dev-mode-dirs`; whose wheel's `sources` stand beside a `packages` that is a text; of `uv_build`, whose `module-root` is a list, `../x`, above the top, and `/x`, from the system's root; of poetry-core, which lists a `packages` item that is no table, and an item whose `from` is a list; of flit-core, which names the module `a..b`, and names it by a list; and of pdm-backend, whose `package-dir` is a list, and `../x`, above the top.
 ///
 /// Expected behavior:
-/// - the file that is no TOML is read as unread;
-/// - each of the twenty others is read as unread, and the top's project is passed over for its invalid file and rooted at the top, inferred.
+/// - the file that is no TOML is read as invalid;
+/// - each of the twenty others is read as invalid, and the top's project is passed over for its invalid file and rooted at the top, inferred.
 #[test]
-fn a_file_of_another_backend_that_cannot_be_read_leaves_the_roots_unknown() {
+fn an_invalid_file_of_another_backend_passes_its_project_over_and_its_root_is_inferred() {
     let of = |backend: &str, keys: &'static [&'static str], value: Value| {
         file(Some(backend), vec![(keys, value)])
     };
@@ -139,5 +139,5 @@ fn a_file_of_another_backend_that_cannot_be_read_leaves_the_roots_unknown() {
     ];
 
     assert_eq!(stated(TOP, None, &paths), Reading::Invalid);
-    assert_eq!(each_held(&cases), vec![unread(); 20]);
+    assert_eq!(each_held(&cases), vec![invalid(); 20]);
 }

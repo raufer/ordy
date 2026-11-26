@@ -43,7 +43,7 @@ impl Revision {
     }
 }
 
-/// What `profile` returns: what wrote it and which state of the files it read, how many files of each kind the graph holds, the roots it was read under, what its import statements name outside it, its cycles at import, and what was not read.
+/// What `profile` returns: what wrote it and which state of the files it read, how many files of each kind the graph holds, the roots it was read under with the stated roots dropped and the projects passed over, what its import statements name outside it, its cycles at import, and what was not read whole.
 ///
 /// # Examples
 ///
@@ -59,6 +59,7 @@ impl Revision {
 ///     files: Files { source: 2, test: 1 },
 ///     roots: Roots {
 ///         used: Bounded::of(vec![UsedRoot { folder: ".".to_owned(), source: RootSource::Inferred }]),
+///         dropped: Bounded::of(Vec::new()),
 ///         passed_over: Bounded::of(Vec::new()),
 ///     },
 ///     imports: Imports {
@@ -82,7 +83,7 @@ impl Revision {
 ///
 /// assert_eq!(
 ///     profile.value().to_string(),
-///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"roots":{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":3,"packages":{"count":1,"total":1,"truncated":false,"names":[{"name":"requests","statements":3}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
+///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"roots":{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":3,"packages":{"count":1,"total":1,"truncated":false,"names":[{"name":"requests","statements":3}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
 /// );
 /// assert_eq!(Profile::read(&profile.value()), Ok(profile));
 /// ```
@@ -124,7 +125,7 @@ pub struct Cycles {
     pub possible: Possible,
 }
 
-/// The cycles that only possible edges close: those of the possible graph that are no cycle of the certain graph (6.10 of `docs/spec/profile.md`).
+/// The cycles that only possible edges close: those of the possible graph that are no cycle of the certain graph (4.10 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Possible {
     /// How many there are.

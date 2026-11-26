@@ -53,7 +53,7 @@ fn the_files_name_eleven_backends() {
 ///
 /// Expected behavior:
 /// - the first backend is none;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_that_names_no_backend() {
     assert_eq!(read_by_both(0), Some((None, 6_384, Vec::new())));
@@ -65,7 +65,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_that_names_no_b
 ///
 /// Expected behavior:
 /// - the second backend is a value that is no text;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_whose_backend_is_no_text() {
     assert_eq!(
@@ -80,7 +80,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_whose_backend_i
 ///
 /// Expected behavior:
 /// - the third backend is `setuptools.build_meta`;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_setuptools() {
     assert_eq!(
@@ -95,7 +95,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_setuptools()
 ///
 /// Expected behavior:
 /// - the fourth backend is `setuptools.build_meta:__legacy__`;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_setuptools_legacy() {
     assert_eq!(
@@ -114,7 +114,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_setuptools_l
 ///
 /// Expected behavior:
 /// - the fifth backend is `hatchling.build`;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_hatchling() {
     assert_eq!(
@@ -129,7 +129,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_hatchling() 
 ///
 /// Expected behavior:
 /// - the sixth backend is `flit_core.buildapi`;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_flit_core() {
     assert_eq!(
@@ -144,7 +144,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_flit_core() 
 ///
 /// Expected behavior:
 /// - the seventh backend is `uv_build`;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_uv_build() {
     assert_eq!(
@@ -159,7 +159,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_uv_build() {
 ///
 /// Expected behavior:
 /// - the eighth backend is `poetry.core.masonry.api`;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_poetry_core() {
     assert_eq!(
@@ -174,7 +174,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_poetry_core(
 ///
 /// Expected behavior:
 /// - the ninth backend is `pdm.backend`;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_pdm_backend() {
     assert_eq!(
@@ -189,7 +189,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_pdm_backend(
 ///
 /// Expected behavior:
 /// - the tenth backend is `maturin`, which none of the readings of a backend reads;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_a_backend_that_is_not_read() {
     assert_eq!(
@@ -204,7 +204,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_a_backend_th
 ///
 /// Expected behavior:
 /// - the eleventh backend is `hatchling.build ` with a space after it;
-/// - 6,384 files are read, and the reader's reading of each, its reason for a file that cannot be read set aside, is the model's.
+/// - 6,384 files are read, and the reader's reading of each is the model's, the words that say why a file is invalid set aside.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_one_key_of_hatchling_with_a_space_after_it()
  {

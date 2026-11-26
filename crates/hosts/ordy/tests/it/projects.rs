@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program over the files of a repository's projects: each project's `pyproject.toml` read for the roots that it states, and a project passed over named with why.
+//! The program over the files of a repository's projects: each project's `pyproject.toml` read for the roots that it states, a stated root dropped named with the file that states it, and a project passed over named with why.
 
 use std::path::Path;
 
-use formats::{Listed, RootSource, Why};
+use formats::{DroppedRoot, Listed, RootSource, Why};
 
 use crate::profile::{fresh, placed, profiled, ran};
 
@@ -137,4 +137,68 @@ fn the_program_reads_each_project_s_file_for_its_roots() {
         matches!(&invalid[..], [(file, Why::Invalid { detail })] if file == "pyproject.toml" && detail.starts_with("the file is no TOML: ")),
         "{invalid:?}"
     );
+}
+
+/// The files of a repository whose project of setuptools finds its packages under `lib` and `plugins`, which holds no file of the codebase.
+const DROPPING: [(&str, &str); 5] = [
+    (
+        "pyproject.toml",
+        "[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[tool.setuptools.packages.find]\nwhere = [\"lib\", \"plugins\"]\n",
+    ),
+    ("lib/shop/__init__.py", ""),
+    ("lib/shop/cart.py", "import shop.pricing\n"),
+    ("lib/shop/pricing.py", "import shop.cart\n"),
+    ("plugins/README.txt", "No plugin yet.\n"),
+];
+
+/// The program drops a stated root that holds no file where setuptools' build drops it, keeps the project's other stated root, and names the root dropped.
+///
+/// Scenario: a repository that `git init` made holds a project of setuptools whose `where` names `lib` and `plugins`; `lib/shop/cart.py` imports `shop.pricing`, which imports `shop.cart`, and `plugins` holds `README.txt` alone. The program is asked `profile` of it by its path.
+///
+/// Expected behavior:
+/// - the repository is made, and the profile exits `0`;
+/// - the one root is `lib`, stated by `pyproject.toml`, under which the one cycle holds `lib/shop/cart.py` and `lib/shop/pricing.py`;
+/// - `plugins` is dropped, stated by `pyproject.toml`, and no project is passed over.
+#[test]
+fn the_program_drops_a_stated_root_that_holds_no_file_and_keeps_the_others() {
+    let (room, home) = fresh("dropping").unwrap();
+    let made = repository(&room, &home, &DROPPING).unwrap();
+    let words = ["profile", room.to_str().unwrap()];
+
+    let printed = ran(
+        env!("CARGO_BIN_EXE_ordy"),
+        &words,
+        &home,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+
+    assert!(made);
+    assert_eq!(printed.status.code(), Some(0));
+    let profile = profiled(&printed).unwrap();
+    let used: Vec<(String, RootSource)> = profile
+        .roots
+        .used
+        .items()
+        .iter()
+        .map(|root| (root.folder.clone(), root.source.clone()))
+        .collect();
+    let stated = RootSource::Stated {
+        file: "pyproject.toml".to_owned(),
+    };
+    assert_eq!(used, [("lib".to_owned(), stated)]);
+    let cycle = [
+        "lib/shop/cart.py".to_owned(),
+        "lib/shop/pricing.py".to_owned(),
+    ];
+    let largest = profile.cycles.largest.as_ref().map(Listed::files);
+    assert_eq!((profile.cycles.count, largest), (1, Some(&cycle[..])));
+    assert_eq!(
+        profile.roots.dropped.items(),
+        [DroppedRoot {
+            folder: "plugins".to_owned(),
+            file: "pyproject.toml".to_owned(),
+        }]
+    );
+    assert_eq!(profile.roots.passed_over.total(), 0);
 }

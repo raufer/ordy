@@ -188,13 +188,13 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 
 /// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, the cycles that only possible edges close, the roots and the projects passed over, what the statements name outside the graph, what was not read whole, what was left out, and the commands that may follow.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files and none that only possible edges close, read under `src`, stated by `pyproject.toml`, and `lib`, inferred, with `lib/pyproject.toml` passed over for its invalid file, `no TOML`; 300 statements into `requests` by 200 and `yaml` by 100, and 2,057 statements missing 2,500 names; 12 files not admitted, one file with a part skipped at a cap, and 3 links left out, is rendered with its two next actions.
+/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files and none that only possible edges close, read under `src`, stated by `pyproject.toml`, and `lib`, inferred, with `plugins`, stated by `pyproject.toml`, dropped, and `lib/pyproject.toml` passed over for its invalid file, `no TOML`; 300 statements into `requests` by 200 and `yaml` by 100, and 2,057 statements writing 2,500 missing imports; 12 files not admitted, one file with a part skipped at a cap, and 3 links left out, is rendered with its two next actions.
 ///
 /// Expected behavior:
 /// - the rendering is exactly the text below;
 /// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
 /// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
-/// - the roots stand in their order, each with how it was found, and the project passed over with why;
+/// - the roots stand in their order, each with how it was found, then the root dropped, with the file that states it and why, and the project passed over with why;
 /// - the imports' line counts the statements, the packages and the names, and the packages stand the most entered first;
 /// - the line of what was left out counts 3 links, no nested tree and no file whose path is no text, and names none;
 /// - the line before the next actions says that the files were read as they stand, and that `ordy 1.2.3` wrote the profile;
@@ -237,9 +237,11 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
   roots:
     src, stated by pyproject.toml
     lib, inferred
+  dropped:
+    plugins, stated by pyproject.toml, holds no file
   passed over:
     lib/pyproject.toml, invalid: no TOML
-  imports: 300 statements into 2 external packages, 2,057 statements missing 2,500 names
+  imports: 300 statements into 2 external packages, 2,057 statements writing 2,500 missing imports
   external packages:
     requests, 200 statements
     yaml, 100 statements
@@ -268,10 +270,10 @@ try   ordy describe profile
 
 /// A profile with no cycle, with one cycle and with one file of each kind says each in the singular, and names no list that is empty.
 ///
-/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, the top's project passed over for a form that is not read, one statement into the one package `requests` and one statement missing one name, and one link, one nested tree and one file whose path is no text left out; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing else.
+/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, the top's project passed over for a form that is not read, one statement into the one package `requests` and one statement writing one missing import, and one link, one nested tree and one file whose path is no text left out; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing else.
 ///
 /// Expected behavior:
-/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, the project passed over, `1 statement into 1 external package, 1 statement missing 1 name` with the package, `1 link, 1 nested tree, 1 file whose path is no text`, and no other list;
+/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, the project passed over, `1 statement into 1 external package, 1 statement writing 1 missing import` with the package, `1 link, 1 nested tree, 1 file whose path is no text`, and no other list;
 /// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, no project passed over and no package named, read from the revision `3f3e5f9`.
 #[test]
 fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
@@ -311,7 +313,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     ., inferred
   passed over:
     pyproject.toml, a form that is not read
-  imports: 1 statement into 1 external package, 1 statement missing 1 name
+  imports: 1 statement into 1 external package, 1 statement writing 1 missing import
   external packages:
     requests, 1 statement
   not read whole: 0 files not admitted, 0 files with a part skipped at a cap
@@ -329,7 +331,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   no cycle that only possible edges close
   roots:
     ., inferred
-  imports: 0 statements into 0 external packages, 0 statements missing 0 names
+  imports: 0 statements into 0 external packages, 0 statements writing 0 missing imports
   not read whole: 0 files not admitted, 0 files with a part skipped at a cap
   left out: 0 links, 0 nested trees, 0 files whose path is no text
   read from the revision 3f3e5f9, by ordy 1.2.3

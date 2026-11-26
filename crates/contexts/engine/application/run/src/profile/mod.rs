@@ -18,4 +18,4 @@ mod tests;
 pub(crate) use answer::counted;
 pub use answer::{Files, LeftOut, Profile, Unread};
 pub use cycle::Cycle;
-pub use found::{Imports, Passed, Root, Roots, Source, Why};
+pub use found::{Dropped, Imports, Passed, Root, Roots, Source, Why};

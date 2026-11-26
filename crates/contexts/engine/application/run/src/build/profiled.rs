@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The profile of a frozen graph: its files of each kind, the roots it was read under with the projects passed over, what its statements name outside it, its cycles at import of both certainties, and what the codebase as read did not read whole.
+//! The profile of a frozen graph: its files of each kind, the roots it was read under with the stated roots dropped and the projects passed over, what its statements name outside it, its cycles at import of both certainties, and what the codebase as read did not read whole.
 
 use graph::{Certainty, Followed, Graph, Head, IMPORT_STATEMENT, Kind, Point, Snapshot};
 use ports::{Reading, Revision};
@@ -7,10 +7,10 @@ use ports::{Reading, Revision};
 use super::link::Linked;
 use super::read::AsRead;
 use crate::profile::{
-    Cycle, Files, Imports, Passed, Profile, Root, Roots, Source, Unread, Why, counted,
+    Cycle, Dropped, Files, Imports, Passed, Profile, Root, Roots, Source, Unread, Why, counted,
 };
 
-/// Returns the cycles of `graph` read at `certainty`: the components of the source files, followed up to `at-import` and of the edges by an import statement alone, of two files or more (6.1 of `docs/spec/profile.md`).
+/// Returns the cycles of `graph` read at `certainty`: the components of the source files, followed up to `at-import` and of the edges by an import statement alone, of two files or more (4.1 of `docs/spec/profile.md`).
 fn cycles(graph: &Graph<'_, Head>, certainty: Certainty) -> Vec<Cycle> {
     let followed = Followed::naming(Point::AtImport, &[IMPORT_STATEMENT]);
     graph
@@ -25,7 +25,7 @@ fn cycles(graph: &Graph<'_, Head>, certainty: Certainty) -> Vec<Cycle> {
         .collect()
 }
 
-/// Returns the roots that `linked` found, in the engine's words: each with how it was found, and each project passed over by the path of its file, with why, the reason of an invalid file in the words of what read it, as `read` keeps it.
+/// Returns the roots that `linked` found, in the engine's words: each with how it was found, each stated root dropped with the path of the file that states it, and each project passed over by the path of its file, with why, the words that say why a file is invalid as `read` keeps them.
 fn roots(read: &AsRead, linked: &Linked) -> Roots {
     let used = linked
         .found
@@ -56,14 +56,26 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
             why,
         })
     });
-    Roots::new(used, passed)
+    let file = |project: &str| {
+        read.projects
+            .iter()
+            .find(|stated| stated.folder == project)
+            .map(|stated| stated.file.clone())
+    };
+    let dropped = linked.found.dropped.iter().filter_map(|dropped| {
+        Some(Dropped {
+            folder: dropped.root.clone(),
+            file: file(&dropped.project)?,
+        })
+    });
+    Roots::new(used, passed).with_dropped(dropped)
 }
 
 /// Returns the profile of the graph that `snapshot` holds, read at `revision` from the codebase `read`, with what `linked` found while it was linked.
 ///
 /// Its cycles are those of the certain graph, and the cycles that only
 /// possible edges close are the components of the possible graph that are
-/// no cycle of the certain graph (6.10 of `docs/spec/profile.md`); what the
+/// no cycle of the certain graph (4.10 of `docs/spec/profile.md`); what the
 /// statements name outside the codebase is counted by statement, and the
 /// missing imports by name too; and what was not read whole is the files
 /// that are not admitted, those that are capped, and what the tree holds

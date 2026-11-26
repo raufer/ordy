@@ -12,8 +12,8 @@ use std::sync::Arc;
 use formats::{OUTPUT_SCHEMA, Outcome};
 use ordy_cli::{Form, Stream, Tree, answer, tree};
 use run::{
-    Cycle, Files, Imports, InMemory, LeftOut, Passed, Profile, Root, Roots, Source, Unanswered,
-    Unread, Why,
+    Cycle, Dropped, Files, Imports, InMemory, LeftOut, Passed, Profile, Root, Roots, Source,
+    Unanswered, Unread, Why,
 };
 use serde_json::Value;
 
@@ -30,7 +30,7 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the profile of the current folder: 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports, the link `venv` left out and the statement of roots of `pyproject.toml` not read.
+/// Returns the profile of the current folder: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 3 statements into `requests` and `yaml`, and 2 statements writing 2 missing imports; a cycle of three files and one of two; one file that the grammar does not admit; and the link `venv` left out.
 fn here() -> Profile {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["w.py", "x.py"])),
@@ -46,15 +46,25 @@ fn here() -> Profile {
     let left_out = LeftOut::new(paths(&["venv"]), Vec::new(), Vec::new());
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new()).with_left_out(left_out);
     let roots = Roots::new(
-        vec![Root {
-            folder: ".".to_owned(),
-            source: Source::Inferred,
-        }],
+        vec![
+            Root {
+                folder: "src".to_owned(),
+                source: Source::Stated("pyproject.toml".to_owned()),
+            },
+            Root {
+                folder: "tools".to_owned(),
+                source: Source::Inferred,
+            },
+        ],
         [Passed {
-            file: "pyproject.toml".to_owned(),
+            file: "tools/pyproject.toml".to_owned(),
             why: Why::Form,
         }],
-    );
+    )
+    .with_dropped([Dropped {
+        folder: "plugins".to_owned(),
+        file: "pyproject.toml".to_owned(),
+    }]);
     let imports = Imports::new(
         3,
         [("requests".to_owned(), 2), ("yaml".to_owned(), 1)],

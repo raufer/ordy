@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use graph::TOP;
-use ports::Reading;
+use ports::{Empty, Reading};
 
 use crate::value::Value;
 
@@ -139,15 +139,15 @@ fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Why> {
     paths.iter().map(|path| placed(folder, path)).collect()
 }
 
-/// Returns the reading of `folders`: each once at its first place.
-fn stating(folders: Vec<String>) -> Reading {
+/// Returns the reading of `folders`: each once at its first place, with what becomes of one under which no file stands.
+fn stating(folders: Vec<String>, empty: Empty) -> Reading {
     let mut kept: Vec<String> = Vec::new();
     for folder in folders {
         if !kept.contains(&folder) {
             kept.push(folder);
         }
     }
-    Reading::Roots(kept)
+    Reading::Roots(kept, empty)
 }
 
 /// Returns `folders` in the order of their paths as the system would write them from one folder above the tree: the top first, and a folder before what it holds (1.26, 1.28).
@@ -169,7 +169,7 @@ fn by_path(mut folders: Vec<String>) -> Vec<String> {
 fn one(folder: &str, file: &Table, keys: &[&str]) -> Result<Reading, Why> {
     match at(file, keys)? {
         None => Ok(Reading::Nothing),
-        Some(Value::Text(path)) => Ok(stating(vec![placed(folder, path)?])),
+        Some(Value::Text(path)) => Ok(stating(vec![placed(folder, path)?], Empty::PassesOver)),
         Some(Value::List(_) | Value::Table(_) | Value::Other) => Err(misread(keys)),
     }
 }
@@ -266,9 +266,9 @@ fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, W
     let in_folder =
         matches!(packages, Packages::Found(None) | Packages::Listed { .. }) || modules.is_some();
     Ok(match (packages, root) {
-        (Packages::Found(Some(wheres)), _) => stating(wheres),
-        (_, Some(root)) => stating(vec![root]),
-        _ if in_folder => stating(vec![folder.to_owned()]),
+        (Packages::Found(Some(wheres)), _) => stating(wheres, Empty::Dropped),
+        (_, Some(root)) => stating(vec![root], Empty::PassesOver),
+        _ if in_folder => stating(vec![folder.to_owned()], Empty::PassesOver),
         _ => Reading::Nothing,
     })
 }
@@ -371,7 +371,7 @@ fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Wh
         return Ok(Reading::NotRead);
     }
     if let Some(dirs) = dirs.filter(|dirs| !dirs.is_empty()) {
-        return Ok(stating(by_path(dirs)));
+        return Ok(stating(by_path(dirs), Empty::Dropped));
     }
     let wheel = hatch_texts(
         file,
@@ -392,8 +392,10 @@ fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Wh
     }
     Ok(match (packages, folders) {
         (None, _) => Reading::Nothing,
-        (Some(packages), _) if packages.is_empty() => stating(vec![folder.to_owned()]),
-        (Some(_), Some(folders)) if !folders.is_empty() => stating(folders),
+        (Some(packages), _) if packages.is_empty() => {
+            stating(vec![folder.to_owned()], Empty::Dropped)
+        }
+        (Some(_), Some(folders)) if !folders.is_empty() => stating(folders, Empty::Dropped),
         (Some(_), _) => Reading::NotRead,
     })
 }
@@ -421,8 +423,8 @@ fn flit(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Why> {
     };
     let src = joined(folder, "src");
     Ok(match (holds(&src), holds(folder)) {
-        (true, false) => stating(vec![src]),
-        (false, true) => stating(vec![folder.to_owned()]),
+        (true, false) => stating(vec![src], Empty::PassesOver),
+        (false, true) => stating(vec![folder.to_owned()], Empty::PassesOver),
         (true, true) | (false, false) => Reading::NotRead,
     })
 }
@@ -452,7 +454,7 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Why> {
             }
         });
     }
-    Ok(stating(by_path(folders)))
+    Ok(stating(by_path(folders), Empty::PassesOver))
 }
 
 /// Returns what the backend that `file` names states (1.23 to 1.31).

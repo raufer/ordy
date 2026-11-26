@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project of flit-core, `uv_build`, poetry-core or pdm-backend states of its roots (1.27, 1.28), and a folder read from a project's folder (1.24).
 
-use super::super::super::{Reading, TOP, Value, stated};
+use super::super::super::{Empty, Reading, TOP, Value, stated};
 use super::{
     FLAT, Keyed, LIB, MODULE, MODULE_ROOT, PDM_DIR, POETRY_PACKAGES, SRC, THREE, each_held, file,
     nothing, states, table, text,
@@ -150,7 +150,7 @@ fn a_folder_that_a_key_names_is_read_from_the_project_s_folder() {
         .map(module_root)
         .collect();
 
-    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()]);
+    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()], Empty::PassesOver);
     assert_eq!(
         readings,
         [

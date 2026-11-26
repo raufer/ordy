@@ -8,7 +8,7 @@ use facts::{
     Cap, ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed,
 };
 use ports::{
-    MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
+    Empty, MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
 };
 
 use super::{Linked, Stated, linked, profiled, read, rooted};
@@ -36,15 +36,15 @@ fn blank() -> Facts {
     }
 }
 
-/// The codebase's files are the tree's files whose name ends in `.py` and whose path is text, and a link, a nested tree and such a file whose path is no text are left out, each by its written path.
+/// The codebase's files are the tree's files whose name ends in `.py` and holds at least one character before it, and whose path is text, and a link, a nested tree and such a file whose path is no text are left out, each by its written path; a file named `.py` alone is neither, whatever its path.
 ///
-/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `.py` and `pkg/.py`, each named `.py` alone, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, `alias.py` and `back\slash`, whose name holds a backslash; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
+/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `.py`, `pkg/.py` and `odd\xfd/.py`, each named `.py` alone, the last in a folder named by a byte that is no UTF-8, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, `alias.py` and `back\slash`, whose name holds a backslash; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
 ///
 /// Expected behavior:
 /// - the codebase's files are `app.py` and `pkg/core.py`, in that order, each with the facts that the parser gives for its bytes;
 /// - the links left out are `alias.py`, `back\\slash` and `venv`, the backslash written as two;
 /// - the nested tree left out is `vendor/lib`;
-/// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt`, `bin/mypy`, `.py` and `pkg/.py` are neither read nor left out.
+/// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt`, `bin/mypy`, `.py`, `pkg/.py` and `odd\xfd/.py` are neither read nor left out.
 #[test]
 fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     let tree = MemoryTree::new(Revision::Working)
@@ -54,6 +54,7 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
         .and_then(|tree| tree.with_file(at(b"bin/mypy"), "import sys\n"))
         .and_then(|tree| tree.with_file(at(b".py"), "a = 1\n"))
         .and_then(|tree| tree.with_file(at(b"pkg/.py"), "b = 1\n"))
+        .and_then(|tree| tree.with_file(at(b"odd\xfd/.py"), "c = 1\n"))
         .and_then(|tree| tree.with_file(at(b"odd\xff.py"), "y = 2\n"))
         .and_then(|tree| tree.with_file(at(b"odd\xfe.txt"), "z\n"))
         .and_then(|tree| tree.with_link(at(b"venv"), "/opt/env"))
@@ -264,7 +265,10 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
     ];
     let recording = Recording {
         answering: MemoryProjects::new()
-            .with(b"[lib]\n", Reading::Roots(vec!["lib/src".to_owned()]))
+            .with(
+                b"[lib]\n",
+                Reading::Roots(vec!["lib/src".to_owned()], Empty::PassesOver),
+            )
             .with(b"[top]\n", Reading::NotRead),
         asked: RefCell::new(Vec::new()),
     };
@@ -303,7 +307,7 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
             stated(
                 "lib",
                 "lib/pyproject.toml",
-                Reading::Roots(vec!["lib/src".to_owned()])
+                Reading::Roots(vec!["lib/src".to_owned()], Empty::PassesOver)
             ),
             stated(".", "pyproject.toml", Reading::NotRead),
         ]
@@ -354,7 +358,10 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     let stating = |roots: &[&str]| {
         let projects = MemoryProjects::new().with(
             b"[project]\n",
-            Reading::Roots(roots.iter().map(|root| (*root).to_owned()).collect()),
+            Reading::Roots(
+                roots.iter().map(|root| (*root).to_owned()).collect(),
+                Empty::Dropped,
+            ),
         );
         reading_with(
             &[

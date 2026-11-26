@@ -105,7 +105,7 @@
       ]
     },
     "Roots": {
-      "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found, and each project passed over, with why.",
+      "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, no file standing under it; and each project passed over, with why.",
       "type": "object",
       "properties": {
         "used": {
@@ -148,6 +148,51 @@
                 "required": [
                   "folder",
                   "source"
+                ]
+              },
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "count",
+            "total",
+            "truncated",
+            "roots"
+          ]
+        },
+        "dropped": {
+          "description": "The stated roots dropped: how many are named, how many there are, and the first of them in the order of their files' paths and then in the order stated.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "folder": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "folder",
+                  "file"
                 ]
               },
               "maxItems": 100
@@ -219,6 +264,7 @@
       },
       "required": [
         "used",
+        "dropped",
         "passed_over"
       ]
     },

@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use crate::changed::{self, Base, Change};
 use crate::finding::{Exit, relative};
 use crate::hook::event::{self, Event, Reply};
-use crate::hook::{Ask, Host, Kind, claude, edit, rules, shell, stop};
-use crate::system::{Invocation, System};
+use crate::hook::{Ask, Host, Kind, claude, edit, git, rules, shell, stop};
+use crate::system::System;
 
 /// Answers the hook: reads the harness's input, decides, and prints the
 /// harness's reply. An input that cannot be read is refused by a guard, and
@@ -53,7 +53,7 @@ fn decide(event: Event, system: &dyn System) -> Reply {
         Event::Shell { command } => {
             let refusal = match shell::judge(&command, None) {
                 Some(shell::Refusal::PushUnnamed) => {
-                    let branch = git(system, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
+                    let branch = git::branch(system, Path::new("."));
                     shell::judge(&command, branch.as_deref())
                 }
                 other => other,
@@ -96,14 +96,7 @@ fn restated(system: &dyn System) -> Option<String> {
 
 /// The root of the checkout that the current directory is in.
 fn root(system: &dyn System) -> Option<PathBuf> {
-    git(system, &["rev-parse", "--show-toplevel"]).map(PathBuf::from)
-}
-
-/// What a git command printed, when it ran, succeeded and printed anything.
-fn git(system: &dyn System, args: &[&str]) -> Option<String> {
-    let output = system
-        .run(&Invocation::new("git", args, Path::new(".")))
-        .ok()?;
-    let printed = output.stdout.trim();
-    (output.succeeded() && !printed.is_empty()).then(|| printed.to_owned())
+    let printed = git::printed(system, Path::new("."), &["rev-parse", "--show-toplevel"])?;
+    let folder = printed.trim();
+    (!folder.is_empty()).then(|| PathBuf::from(folder))
 }

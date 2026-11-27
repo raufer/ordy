@@ -44,7 +44,7 @@ pub const TOP_FILES: [&str; 5] = [
 ];
 
 /// What a file's name ends with when it is Markdown.
-const MARKDOWN: &str = ".md";
+pub const MARKDOWN: &str = ".md";
 
 /// Names what a guide is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,8 +114,15 @@ impl Guide {
 /// Returns the name of the skill whose folder holds `path`.
 #[must_use]
 pub fn skill_of(path: &str) -> Option<&str> {
-    let inside = path.strip_prefix(SKILLS)?.strip_prefix('/')?;
-    inside.split_once('/').map(|(skill, _)| skill)
+    folder_of(path, SKILLS)
+}
+
+/// Returns the name of the folder directly in `root` that holds `path`.
+#[must_use]
+pub fn folder_of<'path>(path: &'path str, root: &str) -> Option<&'path str> {
+    inside(path, root)?
+        .split_once('/')
+        .map(|(folder, _)| folder)
 }
 
 /// Returns the kind of the guide at `path`, from the top, when a file there
@@ -125,10 +132,7 @@ pub fn kind(path: &str) -> Option<Kind> {
     if !path.ends_with(MARKDOWN) {
         return None;
     }
-    let under = |folder: &str| {
-        path.strip_prefix(folder)
-            .is_some_and(|rest| rest.starts_with('/'))
-    };
+    let under = |folder: &str| inside(path, folder).is_some();
     if let Some(skill) = skill_of(path) {
         let index = format!("{SKILLS}/{skill}/{INDEX}");
         Some(if path == index {
@@ -151,10 +155,27 @@ pub fn kind(path: &str) -> Option<Kind> {
 #[must_use]
 pub fn watched(path: &str) -> bool {
     TOP_FILES.contains(&path)
-        || [SKILLS, PATTERNS, CARDS].iter().any(|folder| {
-            path.strip_prefix(folder)
-                .is_some_and(|rest| rest.starts_with('/'))
-        })
+        || [SKILLS, PATTERNS, CARDS]
+            .iter()
+            .any(|folder| inside(path, folder).is_some())
+}
+
+/// Returns what follows `folder` and its `/` in `path`, when `path` lies
+/// under that folder; `None` for the folder itself and for any other path.
+#[must_use]
+pub fn inside<'path>(path: &'path str, folder: &str) -> Option<&'path str> {
+    path.strip_prefix(folder)?.strip_prefix('/')
+}
+
+/// Returns whether `path` is a folder of the tree: one that holds entries.
+/// A folder may be named as a file is, with an ending.
+#[must_use]
+pub fn holds(tree: &Tree, path: &str) -> bool {
+    let folder = format!("{path}/");
+    tree.entries
+        .range(folder.clone()..)
+        .next()
+        .is_some_and(|next| next.starts_with(&folder))
 }
 
 /// Returns the text of the file at `path`, from the top.
@@ -209,13 +230,7 @@ pub fn read(
             continue;
         };
         // A folder whose name ends like a Markdown file's holds entries.
-        let folder = format!("{path}/");
-        if tree
-            .entries
-            .range(folder.clone()..)
-            .next()
-            .is_some_and(|next| next.starts_with(&folder))
-        {
+        if holds(tree, path) {
             continue;
         }
         let text = text_of(path, context, system)?;
@@ -232,10 +247,17 @@ pub fn read(
 /// `.agents/skills/` that holds anything.
 #[must_use]
 pub fn skills(tree: &Tree) -> Vec<String> {
+    folders(tree, SKILLS)
+}
+
+/// Returns the name of every folder directly in `root` that holds anything,
+/// in the order of the names.
+#[must_use]
+pub fn folders(tree: &Tree, root: &str) -> Vec<String> {
     let mut found: Vec<String> = tree
         .entries
         .iter()
-        .filter_map(|path| skill_of(path))
+        .filter_map(|path| folder_of(path, root))
         .map(str::to_owned)
         .collect();
     found.sort();

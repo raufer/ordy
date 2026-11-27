@@ -5,7 +5,7 @@
 //! | What happened | What the agent is told |
 //! |---|---|
 //! | the turn already went on once because a stop was answered | nothing, and the turn ends: `verify` is not run |
-//! | no finding | nothing |
+//! | no finding | what the branch still owes, to commit or to ship, once for each state ([`landing`]); else nothing |
 //! | findings | every finding, as `verify` printed it, and the turn goes on once |
 //! | `verify` did not run, or a tool of it failed and nothing was found | that `verify` did not run, and why, with the failed tool's own line; the turn goes on once, and the next stop ends it |
 //!
@@ -22,6 +22,7 @@ use crate::changed::Base;
 use crate::context::Context;
 use crate::finding::Exit;
 use crate::hook::event::{Reply, Turn};
+use crate::hook::landing;
 use crate::render::Format;
 use crate::stage::Scope;
 use crate::stages;
@@ -67,12 +68,29 @@ pub fn decide(ran: &Ran) -> Reply {
 }
 
 /// Answers a stop: nothing when the turn already went on once, else what
-/// [`decide`] makes of the run.
+/// [`decide`] makes of the run, and, where the run found nothing, what the
+/// branch still owes ([`landing::answer`]).
 #[must_use]
 pub fn answer(turn: Turn, system: &dyn System) -> Reply {
     match turn {
         Turn::Continued => Reply::Silent,
-        Turn::First => decide(&run(system)),
+        Turn::First => first(system),
+    }
+}
+
+/// Answers a stop of a turn that no stop sent on yet.
+fn first(system: &dyn System) -> Reply {
+    let mut context = match Context::load(system) {
+        Ok(context) => context,
+        Err(failed) => return decide(&Ran::Failed(failed.to_string())),
+    };
+    match decide(&run(&mut context, system)) {
+        Reply::Silent => landing::answer(&context, system),
+        told @ (Reply::Findings(_)
+        | Reply::Unjudged(_)
+        | Reply::Asked(_)
+        | Reply::Refused(_)
+        | Reply::Rules(_)) => told,
     }
 }
 
@@ -98,12 +116,8 @@ pub fn lock_file(context: &Context, system: &dyn System) -> PathBuf {
 
 /// Runs the lints over what the change touches, as `verify --fast` does,
 /// under the lock.
-fn run(system: &dyn System) -> Ran {
-    let mut context = match Context::load(system) {
-        Ok(context) => context,
-        Err(failed) => return Ran::Failed(failed.to_string()),
-    };
-    let file = lock_file(&context, system);
+fn run(context: &mut Context, system: &dyn System) -> Ran {
+    let file = lock_file(context, system);
     let _held = match system.lock(&file, LOCK_WAIT) {
         Ok(Some(held)) => held,
         Ok(None) => {
@@ -123,14 +137,14 @@ fn run(system: &dyn System) -> Ran {
     if let Err(failed) = context.measure(system, &Base::Default) {
         return Ran::Failed(failed.to_string());
     }
-    let graph = stages::graph::Graph::read(&context, system);
+    let graph = stages::graph::Graph::read(context, system);
     let stages = stages::standard(&graph);
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let exit = crate::verify(
         &stages,
         Scope::Lints,
         Format::Text,
-        &context,
+        context,
         system,
         &mut out,
         &mut err,

@@ -144,6 +144,23 @@ fn a_skill_a_pattern_and_a_rule_card_wake_the_stage() {
     }
 }
 
+/// A skill and a command file of a harness wake the stage too.
+///
+/// Scenario: the link that a harness reads the skills through, a file under it, and a command file of the harness are each the one changed path, none deleted.
+///
+/// Expected behavior:
+/// - each wakes the stage.
+#[test]
+fn a_skill_and_a_command_file_of_a_harness_wake_the_stage() {
+    for path in [
+        ".claude/skills",
+        ".claude/skills/guides/SKILL.md",
+        ".claude/commands/deploy.md",
+    ] {
+        assert!(wakes((path, false)), "{path}");
+    }
+}
+
 /// A Python source of the member wakes the stage, and no other Python file does.
 ///
 /// Scenario: a module of the member, a test file of it and a stub of it are each the one changed path; then a Python file under `tools/` and one of a copy under `upstream/`.

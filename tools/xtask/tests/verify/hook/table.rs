@@ -4,13 +4,36 @@
 //! repository holds it.
 //!
 //! The variable is the harness's own, `CLAUDE_CODE_DISABLE_SHIP`. Set to
-//! `1`, it turns the harness's commands `/ship` and `/steward` off, from
-//! Claude Code 2.1.331 on: typed while it is set, either says that it is
-//! turned off and starts nothing. Two things stand between the file and
-//! that, which the file cannot give. A project's `env` applies only once
-//! the person who starts the session has trusted the folder; and a change
-//! of it takes effect when the session is started again. Until both are so,
-//! and under an older harness, the commands start as they do anywhere.
+//! `1`, it turns the harness's own commands `/ship` and `/steward` off,
+//! from Claude Code 2.1.331 on: typed while the variable applies, either
+//! says that it is turned off, and nothing of the harness's starts. Those
+//! commands know no rule of this repository, which is why the file turns
+//! them off. It turns off no more than that: with the variable applying,
+//! the harness no longer keeps the two names, so a command that a person
+//! has under one of them, in their own folder, loads and starts.
+//!
+//! What stands between the file and its effect, which the file cannot
+//! give:
+//!
+//! - **Where the session starts.** The harness reads this file from the
+//!   folder that a session is started in. A session started at the top of
+//!   a checkout reads it; one started in a folder below the top reads
+//!   neither the variable nor the table of hooks.
+//! - **Trust.** Most values of a project's `env` apply only where the
+//!   folder, or one above it, is trusted, or the session runs in `-p`
+//!   mode; the values that the harness classes as safe apply at startup
+//!   from every file. No page of the harness says which class this
+//!   variable is in, and nothing here rests on either.
+//! - **A person's own settings.** A user's own file gives way to this
+//!   one; `.claude/settings.local.json`, a file given with `--settings`
+//!   and managed settings win over it, and may set the variable otherwise.
+//! - **The harness's version.** One older than 2.1.331 does not know the
+//!   variable.
+//!
+//! A session that is running when the file arrives takes a value of `env`
+//! that is added or changed when the file is saved, and from then on
+//! refuses the command as turned off; a variable that is taken out waits
+//! for the next session.
 
 use serde_json::Value;
 

@@ -11,7 +11,7 @@ The hooks of a coding harness, as one command of the tool.
 - **A write to a file that `GOVERNANCE.md` lists is refused where no prompt can be shown:** `dontAsk`, `bypassPermissions`, a mode unknown or not given; not under `acceptEdits` or `auto`, where the merge holds those files. The script decides only where `permission_mode` stands once, before `tool_input`, as the harness's own examples put it; otherwise the program decides, and with none the write is refused.
 - **The program is built from an export of the commit, each build in a folder of its own, under one lock,** never from the tree: the script says whose the lock is and how it changes hands.
 - **The tests under `../../tests/verify/hook/` that run the script start `sh`,** the one exception to the tool's rule on the machine.
-- **The table sets `CLAUDE_CODE_DISABLE_SHIP`,** so that the harness's own `/ship`, which knows no rule here, starts nothing. Held by `../../tests/verify/hook/table.rs`.
+- **The table sets `CLAUDE_CODE_DISABLE_SHIP`,** so that the harness's own `/ship` is off for a session started at the top of a checkout. Held by `../../tests/verify/hook/table.rs`.
 
 ## Map
 

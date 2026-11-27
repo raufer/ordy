@@ -8,12 +8,12 @@
 //! what stands as a folder's `.git`, `working.rs` the working tree,
 //! `rules.rs` its exclude rules, `stated.rs` the exclude file that the
 //! repository's own configuration states, `user.rs` that no file of a
-//! user's takes part, `names.rs` the names that it lists, `nested.rs`
-//! which folders are nested repositories, and `reading.rs` what one tree
-//! remembers and what it looks at again; `home.rs` writes a user's files
-//! and lists a working tree, `git.rs` runs the program, and `room.rs`
-//! says where the folders are made. The prepared trees hold links, which
-//! the tests make on Unix.
+//! user's and no variable of git's own takes part, `names.rs` the names
+//! that it lists, `nested.rs` which folders are nested repositories, and
+//! `reading.rs` what one tree remembers and what it looks at again;
+//! `home.rs` writes a user's files and lists a working tree, `git.rs`
+//! runs the program, and `room.rs` says where the folders are made. The
+//! prepared trees hold links, which the tests make on Unix.
 
 #[cfg(unix)]
 mod dot_git;

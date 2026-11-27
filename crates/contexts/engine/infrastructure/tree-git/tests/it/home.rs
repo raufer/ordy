@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A user's files as the tests make them, under a home or beside one, and
-//! the paths of a working tree as the adapter lists them.
+//! the paths of a working tree, as the adapter lists them and as a test
+//! writes out the ones that it expects.
 
 use std::path::Path;
 
@@ -19,6 +20,11 @@ pub(crate) fn at_home(home: &Path, files: &[(&str, &str)]) -> std::io::Result<()
         std::fs::write(place, text)?;
     }
     Ok(())
+}
+
+/// Returns `paths` as a listing gives them.
+pub(crate) fn these<const N: usize>(paths: [&str; N]) -> Vec<Vec<u8>> {
+    paths.map(|path| path.as_bytes().to_vec()).to_vec()
 }
 
 /// Returns the paths of the working tree of the repository at `folder`,

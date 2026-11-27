@@ -8,9 +8,11 @@
 //! test put there, no system configuration, a fixed identity and fixed
 //! dates. A home in which the test wrote nothing is that of a user whose
 //! own files ignore nothing: what git lists as that user is what the
-//! repository's own rules leave, which is what the adapter lists. A
-//! repository made here states its identity itself, and switches hooks
-//! and signing off. Only tests run it: the adapter starts no program.
+//! repository's own rules leave, which is what the adapter lists where
+//! the repository's configuration states no file outside the repository
+//! and includes none. A repository made here states its identity itself,
+//! and switches hooks and signing off. Only tests run it: the adapter
+//! starts no program.
 
 use std::ffi::OsStr;
 use std::path::Path;

@@ -2,7 +2,7 @@
 //! A repository, opened by its top folder, and the working tree that it
 //! gives.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use gix::bstr::BString;
 use ports::{TreeError, WorkingTrees};
@@ -34,9 +34,10 @@ fn same(one: &Path, other: &Path) -> bool {
 /// Holds one repository, which gives its working tree.
 ///
 /// It is opened with the repository's own configuration alone, the file
-/// `config` of its own folder and nothing that the file includes: no
-/// variable of the environment and no configuration of a user or of the
-/// machine is read, so that no exclude file, hook, filter, alias,
+/// `config` of its own folder, with the `config.worktree` of a working
+/// tree where the repository keeps one, and nothing that either includes:
+/// no variable of the environment and no configuration of a user or of
+/// the machine is read, so that no exclude file, hook, filter, alias,
 /// credential or address of theirs takes part, and one repository gives
 /// one working tree whoever asks.
 pub struct Repository {
@@ -137,49 +138,36 @@ impl Repository {
     }
 }
 
-/// Returns `path`, which is absolute, with each `..` taken away together
-/// with the part before it, in the text alone: no link is resolved, and
-/// the disk is not asked.
-fn resolved(path: &Path) -> PathBuf {
-    let mut resolved = PathBuf::new();
-    for part in path.components() {
-        if part == Component::ParentDir {
-            resolved.pop();
-        } else {
-            resolved.push(part);
-        }
-    }
-    resolved
-}
-
 /// Returns the exclude file that a working tree honours beside the
 /// repository's own files: the one that the repository's own configuration
 /// states as `stated`, where it stands inside the repository, under `top`
 /// or under `own`, the repository's own folder, which a linked working
 /// tree shares; and none otherwise, so that one repository gives one
-/// answer whoever asks and on whichever machine.
+/// answer whoever asks, on whichever machine and however its top is
+/// spelled.
 ///
 /// The path is taken from `top` where it is not absolute, as git, which
-/// runs at the top, takes it, and is judged as it is written, each `.` and
-/// `..` resolved in the text. So a file that is stated outside the
-/// repository is not read, and refuses nothing: one under a home or under
-/// the folder of a git program, by an opening of [`BY_WHO_ASKS`], and one
-/// outside by a whole path or by a `..`. The file is then read by the
-/// path as it was stated, which the system resolves: no link is looked
-/// for, so a path inside the repository that a link leads out of it is
-/// read all the same. No answer names a stated file that was not read.
+/// runs at the top, takes it. Where it stands is asked of the system,
+/// which resolves each link, each `..` and each spelling that the disk
+/// holds to be one, and so are `top` and `own`: the three are compared as
+/// places, never as text, and the file is read at the place that was
+/// judged. So a file that is stated outside the repository is not read,
+/// and refuses nothing: one under a home or under the folder of a git
+/// program, by an opening of [`BY_WHO_ASKS`]; one outside by a whole path
+/// or by a `..`; and one that a link leads out of the repository, where
+/// git reads through the link. A path at which the system finds nothing
+/// states no rule. No answer names a stated file that was not read.
 fn exclude_file(stated: Option<BString>, top: Option<&Path>, own: &Path) -> Option<PathBuf> {
     let stated = gix::config::Path::from(stated?).value;
     let by_who_asks = |opening: &&str| stated.starts_with(opening.as_bytes());
     if BY_WHO_ASKS.iter().any(by_who_asks) {
         return None;
     }
-    let file = top?.join(gix::path::from_bstring(stated).ok()?);
-    let written = resolved(&file);
-    let inside = [top?, own]
-        .iter()
-        .any(|folder| written.starts_with(resolved(folder)));
-    inside.then_some(file)
+    let place = std::fs::canonicalize(top?.join(gix::path::from_bstring(stated).ok()?)).ok()?;
+    let holds = |folder: &&Path| {
+        std::fs::canonicalize(folder).is_ok_and(|folder| place.starts_with(folder))
+    };
+    [top?, own].iter().any(holds).then_some(place)
 }
 
 /// Gives the working tree of the repository whose top a folder is: the

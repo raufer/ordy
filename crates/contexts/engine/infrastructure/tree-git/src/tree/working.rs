@@ -5,12 +5,15 @@
 //! Its files are the paths of the index that stand on disk, together with
 //! the untracked paths that the repository's own exclude rules do not
 //! ignore: what `git ls-files --cached --others --exclude-standard` lists
-//! for a user whose own files ignore nothing, less the tracked files that
-//! stand on disk no longer. So a tracked file that an ignore pattern
-//! matches is listed, and so is an untracked file that only a user's own
-//! exclude file names. The listing says what the tree holds; the bytes
-//! and the token of any file under the working tree's folder are given,
-//! those of an ignored file too.
+//! where no file outside the repository takes part, a user's own or one
+//! that the repository's configuration states, and where that
+//! configuration includes no file; less the tracked files that stand on
+//! disk no longer. So a tracked file that an ignore pattern matches is
+//! listed, and so is an untracked file that only a file outside the
+//! repository, or one that its configuration includes, names. The
+//! listing says what the tree holds; the bytes and the token of any file
+//! under the working tree's folder are given, those of an ignored file
+//! too.
 //!
 //! Each path is listed under the bytes by which its folders list it, and
 //! once. A tracked file that was renamed only in a way that the

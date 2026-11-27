@@ -9,16 +9,8 @@ use ports_suite::tree::{
 };
 
 use crate::git::{add, checkout, commit, git, listed_by_git};
+use crate::home::paths;
 use crate::room::{room, working};
-
-/// Returns the paths of the entries of `tree`, in their order.
-fn paths(tree: &impl Tree) -> Result<Vec<Vec<u8>>, TreeError> {
-    Ok(tree
-        .entries()?
-        .into_iter()
-        .map(|entry| entry.path.as_bytes().to_vec())
-        .collect())
-}
 
 /// The working tree of a clean checkout holds what was recorded.
 ///

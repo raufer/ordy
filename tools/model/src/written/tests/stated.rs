@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::super::{Beside, Project, Reading, TOP, Unfound, Value, Why, roots, stated};
+use super::super::{Beside, Project, Reading, StatedRoot, TOP, Unfound, Value, Why, roots, stated};
+use super::itself;
 
 mod forms;
 mod hatchling;
@@ -141,10 +142,24 @@ fn states(folders: &[&str]) -> Held {
     dropping(folders, folders, &[])
 }
 
-/// Returns what a file that states `folders` gives, where those of `dropped` hold no file: the reading, `roots` as the roots found, and those dropped.
+/// Returns what a file that states `folders` gives, each judged by itself, where those of `dropped` hold no file: the reading, `roots` as the roots found, and those dropped.
 fn dropping(folders: &[&str], roots: &[&str], dropped: &[&str]) -> Held {
     (
-        Reading::Roots(found(folders)),
+        Reading::Roots(itself(folders)),
+        Ok(found(roots)),
+        None,
+        found(dropped),
+    )
+}
+
+/// Returns what a file gives that states each root of `stated` as the folder above a package, the pair's second, which is the path judged for it: the reading; `roots` as the roots found; and `dropped`, the roots dropped, in the order stated.
+fn through(stated: &[(&str, &str)], roots: &[&str], dropped: &[&str]) -> Held {
+    let stated = stated.iter().map(|(root, judged)| StatedRoot {
+        root: (*root).to_owned(),
+        judged: (*judged).to_owned(),
+    });
+    (
+        Reading::Roots(stated.collect()),
         Ok(found(roots)),
         None,
         found(dropped),
@@ -299,15 +314,15 @@ fn wheel(names: &[&str]) -> Value {
     hatch(vec![(WHEEL, list(names))])
 }
 
-/// A project of hatchling states the folder above each package that it names, the packages taken by the number of their parts and then by their paths, and is rooted at each such folder that holds a file.
+/// A project of hatchling states the folder above each package that it names, with the package as the path judged for it, the packages taken by the number of their parts and then by their paths, and is rooted at each such folder whose package holds a file.
 ///
 /// Scenario: projects of `hatchling.build` at the tree's top, each of whose packages is or holds a file ending in `.py`, so that the folders stated are those that hatchling 1.33.0 puts on the path when it builds the project in place: no key, the package under `src` and in the folder; the wheel's `packages` naming `lib/demo_pkg`; `src`, itself the package; `b/demo_pkg`, `c/two` and `a/one`; `src/core` and `src-extra/plugin`; `src/demo_pkg/.`; `src/demo_pkg/..`; the module file `lib/demo_mod.py`; `a/b/pkg`, of three parts; an empty list, the package under `src`; `src/demo_pkg` with a `force-include`; `src/demo_pkg` and `src-extra/ns/plugin`; `a/b/pkg` and `z/pkg2`; and `.` and `src/..`, the project's folder itself, the package in the folder.
 ///
 /// Expected behavior:
 /// - the files with no key state nothing, and are rooted at `src` and at the top;
-/// - the wheel's packages state `lib`; the top; `a`, `b` and `c`; `src-extra` and then `src`; `src`; the top; `lib`; `a/b`; the top for the empty list; and `src` beside the `force-include`;
+/// - the wheel's packages state `lib`; the top; `a`, `b` and `c`; `src-extra` and then `src`; `src`; the top; `lib`; `a/b`; the top for the empty list; and `src` beside the `force-include`: each with its package as the path judged, `lib/demo_mod.py`, one file, among them, and the top of the empty list judged by itself; and each is a root;
 /// - packages of different depths state the shallower first: `src` and then `src-extra/ns`, and `z` and then `a/b`;
-/// - a package that is the project's folder states that folder, the top.
+/// - a package that is the project's folder states that folder, the top, judged by itself.
 #[test]
 fn a_project_of_hatchling_is_rooted_above_its_packages() {
     let forced = hatch(vec![
@@ -353,22 +368,29 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
 
     let got = each_held(&cases);
 
-    let stated: [&[&str]; 14] = [
-        &["lib"],
-        &[TOP],
-        &["a", "b", "c"],
-        &["src-extra", "src"],
-        &["src"],
-        &[TOP],
-        &["lib"],
-        &["a/b"],
-        &[TOP],
-        &["src"],
-        &["src", "src-extra/ns"],
-        &["z", "a/b"],
-        &[TOP],
-        &[TOP],
+    let stated: [&[(&str, &str)]; 14] = [
+        &[("lib", "lib/demo_pkg")],
+        &[(TOP, "src")],
+        &[("a", "a/one"), ("b", "b/demo_pkg"), ("c", "c/two")],
+        &[("src-extra", "src-extra/plugin"), ("src", "src/core")],
+        &[("src", "src/demo_pkg")],
+        &[(TOP, "src")],
+        &[("lib", "lib/demo_mod.py")],
+        &[("a/b", "a/b/pkg")],
+        &[(TOP, TOP)],
+        &[("src", "src/demo_pkg")],
+        &[
+            ("src", "src/demo_pkg"),
+            ("src-extra/ns", "src-extra/ns/plugin"),
+        ],
+        &[("z", "z/pkg2"), ("a/b", "a/b/pkg")],
+        &[(TOP, TOP)],
+        &[(TOP, TOP)],
     ];
     assert_eq!(got[0..2], [nothing("src"), nothing(TOP)]);
-    assert_eq!(got[2..], stated.map(states));
+    let rooted = stated.map(|pairs| {
+        let roots: Vec<&str> = pairs.iter().map(|(root, _)| *root).collect();
+        through(pairs, &roots, &[])
+    });
+    assert_eq!(got[2..], rooted);
 }

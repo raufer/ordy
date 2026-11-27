@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What finding roots gives, by hand: the roots as given, each project with how it is rooted, a root that a project drops twice, a root that two projects give, the three lists read from it, and a folder written twice.
 
-use super::root;
+use super::{itself, root};
 use crate::{Dropped, Found, Passed, Project, Rooted, Source, States, Why, roots};
 
 /// Returns the texts `texts`, each owned.
@@ -19,7 +19,7 @@ fn stating(root: &str, more: &[&str], dropped: &[&str]) -> Rooted {
     Rooted::Stated {
         root: root.to_owned(),
         more: owned(more),
-        dropped: owned(dropped),
+        dropped: itself(dropped),
     }
 }
 
@@ -27,7 +27,7 @@ fn stating(root: &str, more: &[&str], dropped: &[&str]) -> Rooted {
 fn inferring(root: &str, dropped: &[&str]) -> Rooted {
     Rooted::Inferred {
         root: root.to_owned(),
-        dropped: owned(dropped),
+        dropped: itself(dropped),
     }
 }
 
@@ -93,7 +93,7 @@ fn each_project_is_kept_in_the_order_of_its_path_with_how_it_is_rooted() {
         "tool/src/t.py",
     ];
     let says = |folder, states| Project { folder, states };
-    let lib = vec!["lib/src", "lib/gone", "lib/src", "lib/kit", "lib/app"];
+    let lib = itself(&["lib/src", "lib/gone", "lib/src", "lib/kit", "lib/app"]);
     let projects = [
         says("svc", States::Invalid),
         says("-old", States::Nothing),
@@ -127,13 +127,13 @@ fn each_project_is_kept_in_the_order_of_its_path_with_how_it_is_rooted() {
 #[test]
 fn a_root_that_a_project_drops_twice_is_kept_twice_in_the_order_stated() {
     let files = ["a/x.py", "b/src/y.py"];
-    let says = |folder, stated| Project {
+    let says = |folder, stated: &[&str]| Project {
         folder,
-        states: States::Roots(stated),
+        states: States::Roots(itself(stated)),
     };
     let projects = [
-        says("a", vec!["gone", "a", "lost", "gone", "none"]),
-        says("b", vec!["gone", "gone"]),
+        says("a", &["gone", "a", "lost", "gone", "none"]),
+        says("b", &["gone", "gone"]),
     ];
 
     let found = roots(&files, &[], &projects).unwrap();
@@ -147,6 +147,7 @@ fn a_root_that_a_project_drops_twice_is_kept_twice_in_the_order_stated() {
     let of = |project: &str, root: &str| Dropped {
         project: project.to_owned(),
         root: root.to_owned(),
+        judged: root.to_owned(),
     };
     let dropped = [
         of("a", "gone"),
@@ -172,8 +173,8 @@ fn a_project_is_rooted_at_a_root_that_an_earlier_project_gives_and_the_codebase_
     let says = |folder, states| Project { folder, states };
     let projects = [
         says("shared", States::Nothing),
-        says("a", States::Roots(vec!["shared", "a"])),
-        says(".", States::Roots(vec!["shared"])),
+        says("a", States::Roots(itself(&["shared", "a"]))),
+        says(".", States::Roots(itself(&["shared"]))),
     ];
 
     let found = roots(&files, &[], &projects).unwrap();
@@ -213,6 +214,7 @@ fn the_roots_dropped_and_the_projects_passed_over_are_read_in_the_order_of_the_p
     let of = |project: &str, root: &str| Dropped {
         project: project.to_owned(),
         root: root.to_owned(),
+        judged: root.to_owned(),
     };
     let over = |project: &str, why| Passed {
         project: project.to_owned(),

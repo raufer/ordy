@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project's file states where this version does not read its form (1.31): the project is passed over, and its root inferred (1.19).
 
-use super::super::super::{Beside, Reading, TOP, Value, Why, stated};
+use super::super::super::{Beside, Reading, StatedRoot, TOP, Value, Why, stated};
 use super::{
     DEV_DIRS, FLAT, Held, Keyed, LIB, MODULE, MODULES, PACKAGE_DIR, PACKAGES, SRC, WHERE,
     each_held, file, found, hatch, lib_dir, list, st, table, text,
@@ -187,7 +187,7 @@ fn a_link_named_as_flit_core_s_module_is_no_file_of_it() {
     let as_link = stated(TOP, Some(&file), &paths(&[]), &link);
     let under_src = stated(TOP, Some(&file), &paths(&["src/setup.py"]), &link);
 
-    assert_eq!(as_file, Reading::Roots(vec![TOP.to_owned()]));
+    assert_eq!(as_file, Reading::Roots(vec![StatedRoot::itself(TOP)]));
     assert_eq!(as_link, Reading::NotRead);
-    assert_eq!(under_src, Reading::Roots(vec!["src".to_owned()]));
+    assert_eq!(under_src, Reading::Roots(vec![StatedRoot::itself("src")]));
 }

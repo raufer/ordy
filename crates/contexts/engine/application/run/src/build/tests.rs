@@ -8,13 +8,15 @@ use facts::{
     Cap, ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed,
 };
 use ports::{
-    Beside, MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
+    Beside, MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision,
+    StatedRoot, TreePath,
 };
 
 use super::{Linked, Stated, linked, profiled, read, roots_found};
 use crate::profile::Profile;
 
 mod dropped;
+mod judged;
 mod links;
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
@@ -281,7 +283,10 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
     ];
     let recording = Recording::of(
         MemoryProjects::new()
-            .with(b"[lib]\n", Reading::Roots(vec!["lib/src".to_owned()]))
+            .with(
+                b"[lib]\n",
+                Reading::Roots(vec![StatedRoot::itself("lib/src")]),
+            )
             .with(b"[top]\n", Reading::NotRead),
     );
     let project = reading_with(
@@ -319,7 +324,7 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
             stated(
                 "lib",
                 "lib/pyproject.toml",
-                Reading::Roots(vec!["lib/src".to_owned()])
+                Reading::Roots(vec![StatedRoot::itself("lib/src")])
             ),
             stated(".", "pyproject.toml", Reading::NotRead),
         ]
@@ -370,7 +375,7 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     let stating = |roots: &[&str]| {
         let projects = MemoryProjects::new().with(
             b"[project]\n",
-            Reading::Roots(roots.iter().map(|root| (*root).to_owned()).collect()),
+            Reading::Roots(roots.iter().map(|root| StatedRoot::itself(root)).collect()),
         );
         reading_with(
             &[

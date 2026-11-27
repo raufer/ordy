@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project of hatchling states of its roots by its `dev-mode-dirs`, and by its packages where it does not stand at the tree's top (1.26).
 
-use super::super::super::{Reading, TOP, Value, stated};
+use super::super::super::{Reading, StatedRoot, TOP, Value, stated};
 use super::{
-    BUILD_PACKAGES, DEV_DIRS, Keyed, LIB, THREE, WHEEL, dropping, each_held, found, hatch, list,
-    nothing, states, table, text, wheel,
+    BUILD_PACKAGES, DEV_DIRS, Keyed, LIB, THREE, WHEEL, each_held, hatch, list, nothing, states,
+    table, text, through, wheel,
 };
 
 /// A project of hatchling is rooted at its `dev-mode-dirs` where it gives them, in the order of their paths, and else above its build-level `packages` where the wheel's target names none.
@@ -13,7 +13,7 @@ use super::{
 ///
 /// Expected behavior:
 /// - `dev-mode-dirs` state `a`, `b` and `c`; the top and then `-x`; `a`, `b` and `c`; and `lib`, whatever the wheel's `packages` say;
-/// - the build-level `packages` state `lib`, and the wheel's win over them, `src`.
+/// - the build-level `packages` state `lib`, judged by `lib/demo_pkg`, and the wheel's win over them, `src`, judged by `src/demo_pkg`.
 #[test]
 fn a_project_of_hatchling_is_rooted_at_its_dev_mode_dirs_and_else_above_its_build_s_packages() {
     let cases: [(Value, &[&str]); 6] = [
@@ -57,7 +57,13 @@ fn a_project_of_hatchling_is_rooted_at_its_dev_mode_dirs_and_else_above_its_buil
             states(&["lib"]),
         ]
     );
-    assert_eq!(got[4..6], [states(&["lib"]), states(&["src"])]);
+    assert_eq!(
+        got[4..6],
+        [
+            through(&[("lib", "lib/demo_pkg")], &["lib"], &[]),
+            through(&[("src", "src/demo_pkg")], &["src"], &[]),
+        ]
+    );
 }
 
 /// A project of hatchling whose `dev-mode-dirs` name a folder is rooted at those folders whatever its other keys give, and one whose `dev-mode-dirs` name none is read by its packages.
@@ -66,7 +72,7 @@ fn a_project_of_hatchling_is_rooted_at_its_dev_mode_dirs_and_else_above_its_buil
 ///
 /// Expected behavior:
 /// - each of the seven beside `dev-mode-dirs` states `lib`, as the build puts it;
-/// - the empty `dev-mode-dirs` alone state nothing, rooted at the top, inferred, and beside the wheel's `packages` state `lib`.
+/// - the empty `dev-mode-dirs` alone state nothing, rooted at the top, inferred, and beside the wheel's `packages` state `lib`, judged by `lib/demo_pkg`.
 #[test]
 fn a_project_of_hatchling_with_dev_mode_dirs_is_rooted_there_whatever_else_its_file_states() {
     let beside = |keyed: Keyed<'static>| hatch(vec![(DEV_DIRS, list(&["lib"])), keyed]);
@@ -97,7 +103,8 @@ fn a_project_of_hatchling_with_dev_mode_dirs_is_rooted_there_whatever_else_its_f
     let got = each_held(&cases);
 
     assert_eq!(got[0..7], vec![states(&["lib"]); 7]);
-    assert_eq!(got[7..9], [nothing(TOP), states(&["lib"])]);
+    let packaged = through(&[("lib", "lib/demo_pkg")], &["lib"], &[]);
+    assert_eq!(got[7..9], [nothing(TOP), packaged]);
 }
 
 /// A project of hatchling that does not stand at the tree's top is rooted from its own folder.
@@ -105,7 +112,7 @@ fn a_project_of_hatchling_with_dev_mode_dirs_is_rooted_there_whatever_else_its_f
 /// Scenario: a project at `p`, of `hatchling.build`, its package `demo_pkg` in its folder and under `src`, whose wheel's `packages` name `.`, the project's folder; `demo_pkg`; and `src/demo_pkg`.
 ///
 /// Expected behavior:
-/// - the first two state `p`, the project's folder, and the last `p/src`.
+/// - the first states `p`, the project's folder, judged by itself; the second `p`, judged by `p/demo_pkg`; and the last `p/src`, judged by `p/src/demo_pkg`.
 #[test]
 fn a_project_of_hatchling_away_from_the_top_is_rooted_from_its_folder() {
     let paths = vec![
@@ -124,19 +131,31 @@ fn a_project_of_hatchling_away_from_the_top_is_rooted_from_its_folder() {
         reading(&["src/demo_pkg"]),
     ];
 
-    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()]);
-    assert_eq!(readings, [stating("p"), stating("p"), stating("p/src")]);
+    let stating = |root: &str, judged: &str| {
+        Reading::Roots(vec![StatedRoot {
+            root: root.to_owned(),
+            judged: judged.to_owned(),
+        }])
+    };
+    assert_eq!(
+        readings,
+        [
+            stating("p", "p"),
+            stating("p", "p/demo_pkg"),
+            stating("p/src", "p/src/demo_pkg"),
+        ]
+    );
 }
 
-/// A package of hatchling states the folder above it whatever stands at its path: the folder is judged as every stated root is, by the files under it, and never by what the package holds.
+/// A package of hatchling states the folder above it whatever stands at its path, and is the path judged for that folder: the folder is a root where the package holds a file of the codebase, and is dropped where it holds none, whatever else stands under the folder.
 ///
 /// Scenario: projects of `hatchling.build` at the tree's top whose wheel's `packages` name a package that neither is nor holds a file of the codebase. Six name one that holds no file ending in `.py`, for which hatchling 1.33.0 puts no folder on the path when it builds the project in place: `lib/demo_pkg` and `data/assets`, which holds a JSON file alone; `lib/shop` and `nowhere/other`, where no folder `nowhere` stands; `data/assets` alone, beside `app.py` at the top; `data/assets`, beside `data/tool.py`; `lib/demo_pkg` and `src/demo`, where `src/demo_extra` stands and `src/demo` does not; and `lib/demo`, beside the package `lib/demo_pkg`. The seventh names `pkg`, which holds `pkg/.py` alone, a file named `.py` alone and so no file of the codebase (1.13), beside a package under `lib`.
 ///
 /// Expected behavior:
-/// - the first states `data` and then `lib`, is rooted at `lib`, and drops `data`; the second states `lib` and then `nowhere`, is rooted at `lib`, and drops `nowhere`;
+/// - the first states `data` and then `lib`, each judged by its package, is rooted at `lib`, and drops `data`; the second states `lib` and then `nowhere`, is rooted at `lib`, and drops `nowhere`;
 /// - the third states `data`, drops it, and is rooted at the top, inferred, and not passed over;
-/// - the fourth states `data` and is rooted there, since `data/tool.py` stands under it;
-/// - the fifth states `lib` and then `src` and is rooted at both; the sixth states `lib` and is rooted there; and the seventh states the top and is rooted there.
+/// - the fourth states `data` and drops it, though `data/tool.py` stands under it: its package `data/assets` holds no file, and the project is rooted at the top, inferred;
+/// - the fifth states `lib` and then `src`, is rooted at `lib`, and drops `src`, under which `src/demo_extra` stands; the sixth states `lib` and drops it, rooted at the top, inferred; and the seventh states the top, judged by `pkg`, and drops it, rooted at the top, inferred.
 #[test]
 fn a_package_of_hatchling_that_holds_no_python_file_states_the_folder_above_it() {
     let cases: [(Value, &[&str]); 7] = [
@@ -163,25 +182,60 @@ fn a_package_of_hatchling_that_holds_no_python_file_states_the_folder_above_it()
 
     let got = each_held(&cases);
 
+    let assets = ("data", "data/assets");
     assert_eq!(
         got[0..2],
         [
-            dropping(&["data", "lib"], &["lib"], &["data"]),
-            dropping(&["lib", "nowhere"], &["lib"], &["nowhere"]),
+            through(&[assets, ("lib", "lib/demo_pkg")], &["lib"], &["data"]),
+            through(
+                &[("lib", "lib/shop"), ("nowhere", "nowhere/other")],
+                &["lib"],
+                &["nowhere"]
+            ),
         ]
     );
-    assert_eq!(
-        got[2],
-        (
-            Reading::Roots(found(&["data"])),
-            Ok(found(&[TOP])),
-            None,
-            found(&["data"])
-        )
-    );
-    assert_eq!(got[3], states(&["data"]));
+    assert_eq!(got[2], through(&[assets], &[TOP], &["data"]));
+    assert_eq!(got[3], through(&[assets], &[TOP], &["data"]));
     assert_eq!(
         got[4..7],
-        [states(&["lib", "src"]), states(&["lib"]), states(&[TOP])]
+        [
+            through(
+                &[("lib", "lib/demo_pkg"), ("src", "src/demo")],
+                &["lib"],
+                &["src"]
+            ),
+            through(&[("lib", "lib/demo")], &[TOP], &["lib"]),
+            through(&[(TOP, "pkg")], &[TOP], &[TOP]),
+        ]
+    );
+}
+
+/// A folder above several packages is stated with each of them, and is a root where any of them holds a file; where none does, it is dropped once for each.
+///
+/// Scenario: projects of `hatchling.build` at the tree's top whose wheel's `packages` name two packages under `lib`, `lib/empty` and `lib/shop`: one beside `lib/shop/__init__.py` alone; one beside `lib/empty/__init__.py` alone; and one beside `lib/other.py` alone, neither package holding a file.
+///
+/// Expected behavior:
+/// - each states `lib` twice, judged by `lib/empty` and then by `lib/shop`;
+/// - the first and the second are rooted at `lib`, once, and drop nothing: one package that holds a file is enough, whichever it is;
+/// - the third drops `lib` twice, once for each package, and is rooted at the top, inferred.
+#[test]
+fn a_folder_above_several_packages_of_hatchling_is_a_root_where_any_of_them_holds_a_file() {
+    let file = wheel(&["lib/shop", "lib/empty"]);
+    let cases: [(Value, &[&str]); 3] = [
+        (file.clone(), &["lib/shop/__init__.py"]),
+        (file.clone(), &["lib/empty/__init__.py"]),
+        (file, &["lib/other.py"]),
+    ];
+
+    let got = each_held(&cases);
+
+    let both = [("lib", "lib/empty"), ("lib", "lib/shop")];
+    assert_eq!(
+        got,
+        [
+            through(&both, &["lib"], &[]),
+            through(&both, &["lib"], &[]),
+            through(&both, &[TOP], &["lib", "lib"]),
+        ]
     );
 }

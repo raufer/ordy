@@ -17,4 +17,4 @@ mod tests;
 pub use beside::Beside;
 pub use memory::MemoryProjects;
 pub use port::Projects;
-pub use reading::Reading;
+pub use reading::{Reading, StatedRoot};

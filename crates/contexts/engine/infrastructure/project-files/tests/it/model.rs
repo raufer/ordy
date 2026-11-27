@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use model::written::{Beside, Reading, Value, stated};
+use model::written::{Beside, Reading, StatedRoot, Value, stated};
 use ordy_project_files::ProjectFiles;
 use ports::Projects;
 
@@ -230,7 +230,13 @@ pub(crate) fn file(
 /// Returns the reading of the adapter in the model's words.
 fn modelled(reading: ports::Reading) -> Reading {
     match reading {
-        ports::Reading::Roots(folders) => Reading::Roots(folders),
+        ports::Reading::Roots(stated) => {
+            let modelled = |one: ports::StatedRoot| StatedRoot {
+                root: one.root,
+                judged: one.judged,
+            };
+            Reading::Roots(stated.into_iter().map(modelled).collect())
+        }
         ports::Reading::Nothing => Reading::Nothing,
         ports::Reading::NotRead => Reading::NotRead,
         ports::Reading::Invalid(_) => Reading::Invalid,

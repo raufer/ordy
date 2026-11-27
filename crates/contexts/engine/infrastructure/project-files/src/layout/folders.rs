@@ -2,7 +2,7 @@
 //! The folder that a key names, read from the project's folder (1.24 of `docs/spec/graph.md`), the folders that a file states, each once and in their order, and the reading of a backend whose one key names one folder (1.28).
 
 use graph::TOP;
-use ports::Reading;
+use ports::{Reading, StatedRoot};
 
 use super::keys::{Table, Why, at, misread};
 use crate::value::Value;
@@ -59,15 +59,21 @@ pub(super) fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Wh
     paths.iter().map(|path| placed(folder, path)).collect()
 }
 
-/// Returns the reading of `folders`: each once at its first place.
-pub(super) fn stating(folders: Vec<String>) -> Reading {
-    let mut kept: Vec<String> = Vec::new();
-    for folder in folders {
-        if !kept.contains(&folder) {
-            kept.push(folder);
+/// Returns the reading of `stated`: each root with its path judged, once at its first place.
+pub(super) fn judging(stated: Vec<StatedRoot>) -> Reading {
+    let mut kept: Vec<StatedRoot> = Vec::new();
+    for one in stated {
+        if !kept.contains(&one) {
+            kept.push(one);
         }
     }
     Reading::Roots(kept)
+}
+
+/// Returns the reading of `folders`, each a root whose path judged is itself, once at its first place.
+pub(super) fn stating(folders: Vec<String>) -> Reading {
+    let itself = |root: String| StatedRoot::itself(&root);
+    judging(folders.into_iter().map(itself).collect())
 }
 
 /// Returns `folders` in the order of their paths as the system would write them from one folder above the tree: the top first, and a folder before what it holds (1.26, 1.28).

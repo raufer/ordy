@@ -10,9 +10,9 @@
 //! whose one key names one folder. `keys.rs` reads the value at a key, and
 //! `folders.rs` the folder that a text names from the project's.
 //!
-//! A reading says what a file states, and never whether a folder that it
-//! states holds a file of the codebase: the graph judges each stated
-//! folder alone (1.32). Of the tree, a reading asks only what tells it what
+//! A reading says what a file states, each root with the path judged for
+//! it, and never whether the codebase holds a file there: the graph
+//! judges each stated root alone (1.32). Of the tree, a reading asks only what tells it what
 //! the file states: setuptools', whether one of its own two files stands
 //! beside the project's, and flit-core's, where the module that it names
 //! stands.

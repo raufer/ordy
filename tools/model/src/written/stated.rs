@@ -3,22 +3,23 @@
 //!
 //! The model reads no file: the file's tables are given as [`Value`]s, with
 //! the paths of the tree's files and what stands beside the project's file.
-//! It says what each backend's keys state, and never whether a folder that
-//! they state holds a file of the codebase, which the roots judge (1.32).
+//! It says what each backend's keys state, each root with the path judged
+//! for it, and never whether the codebase holds a file there, which the
+//! roots judge (1.32).
 
 use std::collections::BTreeMap;
 
 use super::beside::Beside;
 use super::codebase::TOP;
-use super::roots::{States, joined};
+use super::roots::{StatedRoot, States, joined};
 use super::value::Value;
 
 /// What a project's file states of its roots, as this version reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reading {
-    /// These folders, each a path from the tree's top, in their order
+    /// These roots, each with the path judged for it, in their order
     /// (1.29).
-    Roots(Vec<String>),
+    Roots(Vec<StatedRoot>),
     /// Nothing that 1.25 to 1.28 read: the root is inferred (1.18).
     Nothing,
     /// A form that this version does not read: the project is passed over
@@ -137,15 +138,21 @@ fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Invalid> {
         .collect()
 }
 
-/// Returns the reading of `folders`: each once at its first place.
-fn stating(folders: Vec<String>) -> Reading {
-    let mut kept: Vec<String> = Vec::new();
-    for folder in folders {
-        if !kept.contains(&folder) {
-            kept.push(folder);
+/// Returns the reading of `stated`: each root with its path judged, once at its first place.
+fn judging(stated: Vec<StatedRoot>) -> Reading {
+    let mut kept: Vec<StatedRoot> = Vec::new();
+    for one in stated {
+        if !kept.contains(&one) {
+            kept.push(one);
         }
     }
     Reading::Roots(kept)
+}
+
+/// Returns the reading of `folders`, each a root whose path judged is itself, once at its first place.
+fn stating(folders: Vec<String>) -> Reading {
+    let itself = |root: String| StatedRoot::itself(&root);
+    judging(folders.into_iter().map(itself).collect())
 }
 
 /// Returns `folders` in the order of their paths as the system would write them from one folder above the tree: the top first, and a folder before what it holds (1.26, 1.28).
@@ -326,30 +333,29 @@ fn normalised(path: &str) -> String {
     }
 }
 
-/// Returns the folder above each of `packages`, whatever stands at its path: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26).
+/// Returns the root that each of `packages` states, with the package as the path judged for it: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26).
 ///
 /// # Errors
 ///
 /// Where a package is written from the system's root or is above the tree's top (1.30).
-fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<String>, Invalid> {
+fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<StatedRoot>, Invalid> {
     let mut written = packages
         .iter()
         .map(|package| {
             let normal = normalised(package);
             let above = normal.rsplit_once('/').map_or("", |(above, _)| above);
-            placed(folder, package).ok_or(Invalid)?;
-            Ok((
-                normal.matches('/').count(),
-                normal.clone(),
-                placed(folder, above).ok_or(Invalid)?,
-            ))
+            let stated = StatedRoot {
+                judged: placed(folder, package).ok_or(Invalid)?,
+                root: placed(folder, above).ok_or(Invalid)?,
+            };
+            Ok((normal.matches('/').count(), normal, stated))
         })
         .collect::<Result<Vec<_>, Invalid>>()?;
     written.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
-    Ok(written.into_iter().map(|(_, _, above)| above).collect())
+    Ok(written.into_iter().map(|(_, _, stated)| stated).collect())
 }
 
-/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where it gives them; and else the folder above every package that it names, every key that it reads judged before any is stated.
+/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where it gives them; and else the folder above every package that it names, with the package as the path judged for it, every key that it reads judged before any is stated.
 fn hatchling(folder: &str, file: &Table) -> Result<Reading, Invalid> {
     let dirs = hatch_texts(file, &["tool", "hatch", "build", "dev-mode-dirs"])?
         .map(|dirs| all_placed(folder, &dirs))
@@ -379,8 +385,8 @@ fn hatchling(folder: &str, file: &Table) -> Result<Reading, Invalid> {
     }
     Ok(match folders {
         None => Reading::Nothing,
-        Some(folders) if folders.is_empty() => stating(vec![folder.to_owned()]),
-        Some(folders) => stating(folders),
+        Some(stated) if stated.is_empty() => stating(vec![folder.to_owned()]),
+        Some(stated) => judging(stated),
     })
 }
 
@@ -446,8 +452,8 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Invalid> {
 /// keys give, and one of a form that is not read makes it not read. Of the
 /// tree, a reading asks only what tells it what the file states: setuptools',
 /// whether one of its own two files stands beside the project's; flit-core's,
-/// where the module that it names stands. No reading asks whether a folder
-/// that it states holds a file.
+/// where the module that it names stands. No reading asks whether the
+/// codebase holds a file at the path judged for a root that it states.
 #[must_use]
 pub fn stated(folder: &str, file: Option<&Value>, paths: &[String], beside: &[Beside]) -> Reading {
     let Some(Value::Table(file)) = file else {

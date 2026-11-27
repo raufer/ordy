@@ -2,8 +2,8 @@
 //! The roots of the codebase as read, given or found in its projects, and the codebase linked under them into the content of a graph.
 
 use graph::{
-    Builder, Codebase, Found, Project, Root, Statements, States, Twice, Unfound, Written, kind,
-    link, roots,
+    Builder, Codebase, Found, Project, Root, StatedRoot, Statements, States, Twice, Unfound,
+    Written, kind, link, roots,
 };
 
 use ports::Reading;
@@ -19,7 +19,7 @@ pub(crate) struct Linked {
     pub(crate) statements: Statements,
 }
 
-/// Returns the roots found for `read`: `given`, each the path of a folder from the top, where any is given; else each project with how it is rooted, at the roots that its file states, or at the one inferred from its files where it states none that holds a file or is passed over.
+/// Returns the roots found for `read`: `given`, each the path of a folder from the top, where any is given; else each project with how it is rooted, at the roots that its file states, each judged by the path that the reading gives for it, or at the one inferred from its files where each root that it states is dropped or it is passed over.
 ///
 /// # Errors
 ///
@@ -35,8 +35,12 @@ pub(crate) fn roots_found(read: &AsRead, given: &[String]) -> Result<Found, Unfo
         .map(|project| Project {
             folder: &project.folder,
             states: match &project.reading {
-                Reading::Roots(folders) => {
-                    States::Roots(folders.iter().map(String::as_str).collect())
+                Reading::Roots(stated) => {
+                    let judged = |one: &ports::StatedRoot| StatedRoot {
+                        root: one.root.clone(),
+                        judged: one.judged.clone(),
+                    };
+                    States::Roots(stated.iter().map(judged).collect())
                 }
                 Reading::Nothing => States::Nothing,
                 Reading::NotRead => States::NotRead,

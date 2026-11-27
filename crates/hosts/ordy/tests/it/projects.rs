@@ -135,6 +135,7 @@ fn the_program_reads_each_project_s_file_for_its_roots() {
         [DroppedRoot {
             folder: "lib".to_owned(),
             file: "pyproject.toml".to_owned(),
+            judged: None,
         }]
     );
     let invalid = passed(&third);
@@ -187,7 +188,7 @@ const HATCHLING: [(&str, &str); 5] = [
 /// Expected behavior:
 /// - each repository is made, and each profile exits `0`;
 /// - in each, the one root is `lib`, stated by `pyproject.toml`, under which the one cycle holds `lib/shop/cart.py` and `lib/shop/pricing.py`;
-/// - in each, `plugins` is dropped, stated by `pyproject.toml`, and no project is passed over.
+/// - in each, `plugins` is dropped, stated by `pyproject.toml`, and no project is passed over; the first two name no path judged, which is the root itself, and the third names `plugins/extra`, the package.
 #[test]
 fn the_program_drops_a_stated_root_that_holds_no_file_and_keeps_the_others() {
     let (room, home) = fresh("dropping").unwrap();
@@ -206,7 +207,7 @@ fn the_program_drops_a_stated_root_that_holds_no_file_and_keeps_the_others() {
     let printed = [ask(&setuptools), ask(&poetry), ask(&hatchling)];
 
     assert_eq!(made, [true, true, true]);
-    for printed in printed {
+    for (printed, judged) in printed.into_iter().zip([None, None, Some("plugins/extra")]) {
         assert_eq!(printed.status.code(), Some(0));
         let profile = profiled(&printed).unwrap();
         let used: Vec<(String, RootSource)> = profile
@@ -231,10 +232,67 @@ fn the_program_drops_a_stated_root_that_holds_no_file_and_keeps_the_others() {
             [DroppedRoot {
                 folder: "plugins".to_owned(),
                 file: "pyproject.toml".to_owned(),
+                judged: judged.map(str::to_owned),
             }]
         );
         assert_eq!(profile.roots.passed_over.total(), 0);
     }
+}
+
+/// The program drops a root that a project of hatchling states as the folder above a package, where the package holds no file of the codebase, though a file stands under the root: the root is no root, and a module under it is no name at the top.
+///
+/// Scenario: a repository that `git init` made holds a project of hatchling whose `packages` names `data/assets`, which holds `x.json` alone; `data/tool.py`; and `app.py`, which imports `tool`. The program is asked `profile` of it by its path.
+///
+/// Expected behavior:
+/// - the repository is made, and the profile exits `0`;
+/// - the one root is the top, inferred, and no project is passed over;
+/// - `data` is dropped, stated by `pyproject.toml`, with `data/assets` as the path judged for it;
+/// - the one statement of `app.py` names the external package `tool`: `data/tool.py` is not read through `data`.
+#[test]
+fn the_program_drops_a_root_whose_package_holds_no_file_though_a_file_stands_under_it() {
+    let (room, home) = fresh("judged").unwrap();
+    let files = [
+        (
+            "pyproject.toml",
+            "[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"data/assets\"]\n",
+        ),
+        ("data/assets/x.json", "{}\n"),
+        ("data/tool.py", "x = 1\n"),
+        ("app.py", "import tool\n"),
+    ];
+    let made = repository(&room, &home, &files).unwrap();
+
+    let printed = asked(&room, &home).unwrap();
+
+    assert!(made);
+    assert_eq!(printed.status.code(), Some(0));
+    let profile = profiled(&printed).unwrap();
+    let used: Vec<(String, RootSource)> = profile
+        .roots
+        .used
+        .items()
+        .iter()
+        .map(|root| (root.folder.clone(), root.source.clone()))
+        .collect();
+    assert_eq!(used, [(".".to_owned(), RootSource::Inferred)]);
+    assert_eq!(profile.roots.passed_over.total(), 0);
+    assert_eq!(
+        profile.roots.dropped.items(),
+        [DroppedRoot {
+            folder: "data".to_owned(),
+            file: "pyproject.toml".to_owned(),
+            judged: Some("data/assets".to_owned()),
+        }]
+    );
+    let named: Vec<(String, u64)> = profile
+        .imports
+        .external
+        .packages
+        .items()
+        .iter()
+        .map(|package| (package.name.clone(), package.statements))
+        .collect();
+    assert_eq!(named, [("tool".to_owned(), 1)]);
 }
 
 /// The program takes a link named `setup.py` beside a project's file for setuptools' own file, and so passes a project of setuptools over for its form; the reading of a project of another backend does not change for it.

@@ -82,6 +82,7 @@ pub(super) fn two_roots() -> formats::Roots {
         dropped: formats::Bounded::of(vec![formats::DroppedRoot {
             folder: "plugins".to_owned(),
             file: "pyproject.toml".to_owned(),
+            judged: None,
         }]),
         passed_over: formats::Bounded::of(vec![formats::PassedOver {
             file: "lib/pyproject.toml".to_owned(),

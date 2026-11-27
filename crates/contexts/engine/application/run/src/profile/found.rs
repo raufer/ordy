@@ -43,13 +43,15 @@ pub struct Passed {
     pub why: Why,
 }
 
-/// A root that a project's file states, dropped: no file of the codebase stands under it, and the project keeps its other stated roots.
+/// A root that a project's file states, dropped: the codebase holds no file at the path judged for it, and the project keeps its other stated roots.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dropped {
     /// The root: the path of a folder from the top.
     pub folder: String,
     /// The path of the `pyproject.toml` that states it.
     pub file: String,
+    /// The path judged for the root, where it is not the root itself.
+    pub judged: Option<String>,
 }
 
 /// Holds the roots that a graph was read under, in their order; the stated roots dropped, in the order of their files' paths and then in the order stated; and the projects passed over, in the order of their files' paths, each once.

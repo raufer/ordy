@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project of hatchling states of its roots (1.26, 1.30 and 1.31 of `docs/spec/graph.md`).
 
-use ports::Reading;
+use ports::{Reading, StatedRoot};
 
-use super::folders::{all_placed, by_path, placed, stating};
+use super::folders::{all_placed, by_path, judging, placed, stating};
 use super::keys::{Table, Why, at, listed};
 
 /// The keys of hatchling's tables that place files in a way that this version does not read, where `dev-mode-dirs` names no folder (1.31).
@@ -57,30 +57,29 @@ fn normalised(path: &str) -> String {
     }
 }
 
-/// Returns the folder above each of `packages`, whatever stands at its path: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26). Whether a folder so stated holds a file of the codebase is the graph's to judge (1.32), and is not asked here.
+/// Returns the root that each of `packages` states, with the package as the path judged for it: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26). Whether the codebase holds a file at a package is the graph's to judge (1.32), and is not asked here.
 ///
 /// # Errors
 ///
 /// Where a package is written from the system's root or is above the tree's top (1.30).
-fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<String>, Why> {
+fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<StatedRoot>, Why> {
     let mut written = packages
         .iter()
         .map(|package| {
             let normal = normalised(package);
             let above = normal.rsplit_once('/').map_or("", |(above, _)| above);
-            placed(folder, package)?;
-            Ok((
-                normal.matches('/').count(),
-                normal.clone(),
-                placed(folder, above)?,
-            ))
+            let stated = StatedRoot {
+                judged: placed(folder, package)?,
+                root: placed(folder, above)?,
+            };
+            Ok((normal.matches('/').count(), normal, stated))
         })
         .collect::<Result<Vec<_>, Why>>()?;
     written.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
-    Ok(written.into_iter().map(|(_, _, above)| above).collect())
+    Ok(written.into_iter().map(|(_, _, stated)| stated).collect())
 }
 
-/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where they name a folder; and else the folder above every package that it names, every key that it reads judged before any is stated.
+/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where they name a folder; and else the folder above every package that it names, with the package as the path judged for it, every key that it reads judged before any is stated.
 ///
 /// # Errors
 ///
@@ -113,7 +112,7 @@ pub(super) fn reading(folder: &str, file: &Table) -> Result<Reading, Why> {
     }
     Ok(match folders {
         None => Reading::Nothing,
-        Some(folders) if folders.is_empty() => stating(vec![folder.to_owned()]),
-        Some(folders) => stating(folders),
+        Some(stated) if stated.is_empty() => stating(vec![folder.to_owned()]),
+        Some(stated) => judging(stated),
     })
 }

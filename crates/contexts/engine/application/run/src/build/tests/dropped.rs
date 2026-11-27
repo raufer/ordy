@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The stated roots dropped of a codebase of several projects: each named with the file that states it, a folder that two files state named for each, none lost where another project is passed over, and a root that the same file states standing with the source that an earlier project found it with (1.20 and 1.32 of `docs/spec/graph.md`, 9.3 of `docs/spec/profile.md`).
 
-use ports::{MemoryProjects, Reading};
+use ports::{MemoryProjects, Reading, StatedRoot};
 
 use super::{profile_of, reading_with};
 use crate::profile::{Dropped, Passed, Root, Source, Why};
 
 /// Returns the reading that states `folders`, in their order.
 fn stating(folders: &[&str]) -> Reading {
-    Reading::Roots(folders.iter().map(|folder| (*folder).to_owned()).collect())
+    Reading::Roots(
+        folders
+            .iter()
+            .map(|folder| StatedRoot::itself(folder))
+            .collect(),
+    )
 }
 
 /// Returns the root `folder` dropped, stated by `file`.
@@ -16,6 +21,7 @@ fn dropped(folder: &str, file: &str) -> Dropped {
     Dropped {
         folder: folder.to_owned(),
         file: file.to_owned(),
+        judged: None,
     }
 }
 

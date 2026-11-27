@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Why a file is invalid, as the reader says it.
 
-use ports::{Beside, Projects, Reading};
+use ports::{Beside, Projects, Reading, StatedRoot};
 
 use crate::ProjectFiles;
 
@@ -111,12 +111,12 @@ fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
     );
 }
 
-/// A package of hatchling states the folder above it whatever stands at its path: the reader asks nothing of the tree for it.
+/// A package of hatchling states the folder above it, with the package as the path judged for it, whatever stands at its path: the reader asks nothing of the tree for it.
 ///
 /// Scenario: a project at the tree's top of hatchling whose wheel's `packages` names `pkg` and `data/assets` is read four times: in a tree of no file; beside `pkg/.py`, a file named `.py` alone; beside `pkg/a.py` and `data/assets/x.json`; and beside `data/tool.py`.
 ///
 /// Expected behavior:
-/// - each of the four states the top and then `data`, the folder above each package: a package that holds no file of the codebase, and one that is not there, state the folder above them as a package that holds a module does.
+/// - each of the four states the top, judged by `pkg`, and then `data`, judged by `data/assets`: a package that holds no file of the codebase, and one that is not there, state the folder above them as a package that holds a module does, and the reader judges none.
 #[test]
 fn a_package_of_hatchling_states_the_folder_above_it_whatever_it_holds() {
     let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\", \"data/assets\"]\n";
@@ -132,7 +132,11 @@ fn a_package_of_hatchling_states_the_folder_above_it_whatever_it_holds() {
         ProjectFiles.reading(".", file, &paths, &[])
     });
 
-    let stated = Reading::Roots(vec![".".to_owned(), "data".to_owned()]);
+    let by = |root: &str, judged: &str| StatedRoot {
+        root: root.to_owned(),
+        judged: judged.to_owned(),
+    };
+    let stated = Reading::Roots(vec![by(".", "pkg"), by("data", "data/assets")]);
     assert_eq!(
         readings,
         [stated.clone(), stated.clone(), stated.clone(), stated]
@@ -144,8 +148,8 @@ fn a_package_of_hatchling_states_the_folder_above_it_whatever_it_holds() {
 /// Scenario: three files at the tree's top are each read five times, with, beside the file: nothing; the file `setup.py`, which is then a path of the tree too; the link `setup.py`; the file `setup.cfg`, a path of the tree too; and the link `setup.cfg`. The files are one of setuptools whose `where` is `src`; one of hatchling whose `packages` names `tools`; and one of flit-core whose module is `setup`.
 ///
 /// Expected behavior:
-/// - setuptools' states `src` with nothing beside it, and is of a form that is not read beside each of the four;
-/// - hatchling's states the top beside each of the five;
+/// - setuptools' states `src`, judged by itself, with nothing beside it, and is of a form that is not read beside each of the four;
+/// - hatchling's states the top, judged by `tools`, beside each of the five;
 /// - flit-core's states the top beside the file `setup.py`, which is its module, and is of a form that is not read beside the four others, its module standing nowhere: the link `setup.py` is no file of the tree.
 #[test]
 fn setuptools_own_files_beside_a_project_s_file_change_its_reading_alone() {
@@ -170,7 +174,13 @@ fn setuptools_own_files_beside_a_project_s_file_change_its_reading_alone() {
 
     let (by_setuptools, by_hatchling, by_flit) = (read(setuptools), read(hatchling), read(flit));
 
-    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()]);
+    let stating = |folder: &str| Reading::Roots(vec![StatedRoot::itself(folder)]);
+    let through = |root: &str, judged: &str| {
+        Reading::Roots(vec![StatedRoot {
+            root: root.to_owned(),
+            judged: judged.to_owned(),
+        }])
+    };
     let not_read = || Reading::NotRead;
     assert_eq!(
         by_setuptools,
@@ -182,7 +192,7 @@ fn setuptools_own_files_beside_a_project_s_file_change_its_reading_alone() {
             not_read()
         ]
     );
-    assert_eq!(by_hatchling, vec![stating("."); 5]);
+    assert_eq!(by_hatchling, vec![through(".", "tools"); 5]);
     assert_eq!(
         by_flit,
         [not_read(), stating("."), not_read(), not_read(), not_read()]

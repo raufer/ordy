@@ -7,15 +7,15 @@
 //! [`ports::Projects`]. `value.rs` reads a file's TOML into values of the
 //! crate's own, and `layout/` reads what each build backend's keys state,
 //! a backend to a file. It reads the bytes that it is given, and no file,
-//! variable or program of its own; and it says what a file states, never
-//! whether a folder that the file states holds a file of the codebase,
-//! which the graph judges (1.32).
+//! variable or program of its own; and it says what a file states, each
+//! root with the path judged for it, never whether the codebase holds a
+//! file there, which the graph judges (1.32).
 //!
 //! # Examples
 //!
 //! ```
 //! use ordy_project_files::ProjectFiles;
-//! use ports::{Projects, Reading};
+//! use ports::{Projects, Reading, StatedRoot};
 //!
 //! let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"src\"]\n";
 //!
@@ -23,7 +23,11 @@
 //!
 //! let reading = ProjectFiles.reading("members/product", file, &paths, &[]);
 //!
-//! assert_eq!(reading, Reading::Roots(vec!["members/product".to_owned()]));
+//! let stated = StatedRoot {
+//!     root: "members/product".to_owned(),
+//!     judged: "members/product/src".to_owned(),
+//! };
+//! assert_eq!(reading, Reading::Roots(vec![stated]));
 //! ```
 
 mod files;

@@ -59,13 +59,15 @@ pub struct PassedOver {
     pub why: Why,
 }
 
-/// A root that a project's file states, dropped: no file of the codebase stands under it, and the project keeps its other stated roots (9.3 of `docs/spec/profile.md`).
+/// A root that a project's file states, dropped: the codebase holds no file at the path judged for it, and the project keeps its other stated roots (9.3 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DroppedRoot {
     /// The root, the path of a folder from the top.
     pub folder: String,
     /// The path of the `pyproject.toml` that states it.
     pub file: String,
+    /// The path judged for the root, where it is not the root itself: a package that the file names.
+    pub judged: Option<String>,
 }
 
 /// The roots that the graph was read under, the stated roots dropped, and the projects passed over (section 9 of `docs/spec/profile.md`).
@@ -153,10 +155,15 @@ impl Roots {
             }
             Value::Object(fields)
         });
-        let dropped = self.dropped.value(
-            "roots",
-            |dropped| json!({ "folder": dropped.folder, "file": dropped.file }),
-        );
+        let dropped = self.dropped.value("roots", |dropped| {
+            let mut fields = Map::new();
+            fields.insert("folder".to_owned(), json!(dropped.folder));
+            fields.insert("file".to_owned(), json!(dropped.file));
+            if let Some(judged) = &dropped.judged {
+                fields.insert("judged".to_owned(), json!(judged));
+            }
+            Value::Object(fields)
+        });
         let mut fields = Map::new();
         fields.insert("used".to_owned(), used);
         fields.insert("dropped".to_owned(), dropped);
@@ -231,6 +238,18 @@ fn text(fields: &Map<String, Value>, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Returns the root dropped that `fields` state, with the path judged for it where they give one: none where they lack a folder or a file, or give a path judged that is no text, is empty or is the folder itself.
+fn dropped_root(fields: &Map<String, Value>) -> Option<DroppedRoot> {
+    let folder = text(fields, "folder")?;
+    let judged = optional(fields, "judged").ok()?;
+    let file = text(fields, "file")?;
+    (judged.as_ref() != Some(&folder)).then_some(DroppedRoot {
+        folder,
+        file,
+        judged,
+    })
+}
+
 /// Returns the roots that `fields` state: those used, each a folder once with its source; the stated roots dropped, each with its file; and the projects passed over, each with why, in the order of their files' paths, each once.
 pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> {
     let used = bounded(
@@ -262,12 +281,7 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
         object(fields, "dropped", "roots.dropped")?,
         "roots",
         "roots.dropped",
-        |dropped| {
-            Some(DroppedRoot {
-                folder: text(dropped, "folder")?,
-                file: text(dropped, "file")?,
-            })
-        },
+        dropped_root,
     )?;
     let in_order = dropped
         .items()

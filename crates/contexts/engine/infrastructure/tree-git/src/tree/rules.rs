@@ -6,13 +6,15 @@
 //! the top down, a later one before an earlier, and in one file a later
 //! rule before an earlier.
 //!
-//! The first two are read when a tree is made. A folder's own rules are
+//! The first two are judged and read when a tree is made, each only where
+//! it stands inside the repository, as `place.rs` says: one that stands
+//! outside is not read, and refuses nothing. A folder's own rules are
 //! handed over by the walk, which reads them under the name that the
 //! folder listed, and are held under the folder's path as the repository
 //! holds it: the library only parses the rules and matches a path against
 //! them, and reads no file of the working tree itself.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use gix::bstr::ByteSlice as _;
 use gix::glob::pattern::Case;
@@ -24,6 +26,7 @@ use ports::TreeError;
 use super::disk::What;
 use super::failure::{said, unreadable};
 use super::fold::Fold;
+use super::place;
 use super::walk::Rules;
 
 /// How a file of rules is parsed: as git parses one.
@@ -31,16 +34,46 @@ const AS_GIT: Ignore = Ignore {
     support_precious: false,
 };
 
-/// Returns the rules that stand outside a working tree's folders: those of
-/// `excludes`, the exclude file that the repository's own configuration
-/// states inside the repository, and those of the repository's own
-/// `info/exclude`. A file that is not there states nothing.
+/// Returns the rules that stand outside the folders of the working tree
+/// whose top is `top`: those of `stated`, the exclude file that the
+/// repository's own configuration states, its path taken from the top
+/// where it is not absolute, as git, which runs at the top, takes it;
+/// and then those of the repository's own `info/exclude`, as git orders
+/// the two. Each is read only where it stands inside the repository,
+/// under the top or under the repository's own folder, which a linked
+/// working tree shares, and from the one opening of its path as written:
+/// one that leads nowhere states nothing, and one that stands outside is
+/// not read and refuses nothing.
+///
+/// # Errors
+///
+/// [`TreeError::Unreadable`], when the system will not say where one of
+/// the two leads, and when one that stands inside the repository cannot
+/// be opened or read, a folder among it, on which git stops.
 pub(super) fn outside(
     repository: &gix::Repository,
-    excludes: Option<PathBuf>,
+    top: &Path,
+    stated: Option<&Path>,
 ) -> Result<Search, TreeError> {
-    Search::from_git_dir(repository.common_dir(), excludes, &mut Vec::new(), AS_GIT)
-        .map_err(|error| unreadable("The repository's exclude files", &error))
+    let own = [top, repository.common_dir()];
+    let stated = stated.map(|stated| {
+        let what = "The exclude file that the repository's own configuration states";
+        (top.join(stated), what)
+    });
+    let kept = repository.common_dir().join("info").join("exclude");
+    let mut lists = Search::default();
+    for (file, what) in stated
+        .into_iter()
+        .chain([(kept, "The repository's own `info/exclude`")])
+    {
+        let refused = |error: &std::io::Error| unreadable(what, error);
+        if let Some(bytes) = place::read(&file, &own).map_err(|error| refused(&error))? {
+            lists
+                .add_patterns_buffer(&bytes, file, None, AS_GIT)
+                .map_err(|error| refused(&error))?;
+        }
+    }
+    Ok(lists)
 }
 
 /// Gives the rules that the index holds for a folder's rules file, by the

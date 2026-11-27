@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Where the tests make their folders, how they open a repository, and
-//! how they make a folder that cannot be read.
+//! Where the tests make their folders, how they make a repository that
+//! holds files and open one, and how they make a folder that cannot be
+//! read.
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
@@ -8,12 +9,23 @@ use std::path::Path;
 
 use ordy_tree_git::{GitTree, Repository};
 use ports::TreeError;
-use ports_suite::tree::Folder;
+use ports_suite::tree::{Folder, Prepared};
+
+use crate::git::{add, repository};
 
 /// Returns cargo's folder for the files of this crate's tests, which
 /// stands under the build's own folder.
 pub(crate) fn room() -> &'static Path {
     Path::new(env!("CARGO_TARGET_TMPDIR"))
+}
+
+/// Returns a repository named `name`, with a home beside it, that holds
+/// `files`, none recorded, and whose own files ignore nothing.
+pub(crate) fn holding(name: &str, files: &Prepared) -> Folder {
+    let folder = Folder::fresh(room(), name);
+    repository(folder.home(), folder.path());
+    add(folder.home(), files, folder.path());
+    folder
 }
 
 /// Returns the repository at `folder`, opened.

@@ -15,16 +15,7 @@ use ports_suite::tree::{Folder, Prepared};
 
 use crate::git::{add, checkout, git, listed_by_git, repository};
 use crate::home::{at_home, listed, these};
-use crate::room::room;
-
-/// Returns a repository named `name`, with a home beside it, that holds
-/// `files`, none recorded, and whose own files ignore nothing.
-fn holding(name: &str, files: &Prepared) -> Folder {
-    let folder = Folder::fresh(room(), name);
-    repository(folder.home(), folder.path());
-    add(folder.home(), files, folder.path());
-    folder
-}
+use crate::room::{holding, room};
 
 /// An exclude file that the repository's own configuration states inside the working tree is read as git reads it, however its path is written, and before the repository's own `info/exclude`.
 ///

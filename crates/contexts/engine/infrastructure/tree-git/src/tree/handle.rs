@@ -2,7 +2,7 @@
 //! The type of a repository's tree.
 
 use std::cell::{RefCell, RefMut};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
 
@@ -63,17 +63,18 @@ pub struct GitTree {
 impl GitTree {
     /// Returns the working tree of `repository`, which stands in the
     /// folder `top`, folds names as `fold` says, and ignores what the file
-    /// `excludes` names beside what its own files name.
+    /// `stated` names, where that file stands inside the repository,
+    /// beside what its own files name.
     pub(super) fn working(
         repository: gix::Repository,
         top: PathBuf,
         fold: Fold,
-        excludes: Option<PathBuf>,
+        stated: Option<&Path>,
     ) -> Result<Self, TreeError> {
         let index = repository
             .index_or_empty()
             .map_err(|error| unreadable("The repository's index", &said(&error)))?;
-        let rules = rules::outside(&repository, excludes)?;
+        let rules = rules::outside(&repository, &top, stated)?;
         let disk = RefCell::new(Disk::under(top, fold, &index));
         Ok(Self {
             repository,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! That nothing of whoever asks takes part in what a working tree lists:
 //! no file of a user's, an exclude file or a configuration, by each of
-//! the three ways in which git finds one, and no variable of git's own.
+//! the three ways in which git finds one, and no variable of git's own, a
+//! ceiling of its search among them.
 //! Each is held by a second run of the test's own program, as a process
 //! that holds the variables in question and no other. That run is a test
 //! of its own, which a plain run never starts, so that no variable of
@@ -12,17 +13,23 @@ use std::path::Path;
 use std::process::Command;
 
 use ordy_tree_git::Repository;
+use ports::TreeError;
 use ports_suite::tree::{Folder, Prepared, assert_holds};
 
-use crate::git::{add, git, listed_by_git, listed_by_git_as, repository};
+use crate::git::{git, listed_by_git, listed_by_git_as, repository, stops_as};
 use crate::home::{at_home, listed, these};
-use crate::room::room;
+use crate::room::{holding, room};
 
 /// The variable that hands the repository's folder to the second run.
 const HANDED: &str = "ORDY_TREE_GIT_SECOND_RUN";
 
 /// The test that a second run runs, as the test's program names it.
 const SECOND: &str = "user::a_process_that_is_handed_a_repository_lists_its_four_files";
+
+/// The test that a second run runs where it is handed a folder beneath a
+/// repository's top, as the test's program names it.
+const SECOND_BENEATH: &str =
+    "user::a_process_that_is_handed_a_folder_beneath_a_repository_s_top_is_told_the_top";
 
 /// The rules that name two files of [`FILES`] as ignored: what a user's
 /// exclude file holds, in a place where git looks for one unasked.
@@ -76,27 +83,23 @@ fn the_four() -> Prepared {
 /// the files of [`FILES`], none recorded, and of whose own files none
 /// ignores or states anything.
 fn of_the_four(name: &str) -> Folder {
-    let folder = Folder::fresh(room(), name);
-    repository(folder.home(), folder.path());
-    add(folder.home(), &the_four(), folder.path());
-    folder
+    holding(name, &the_four())
 }
 
-/// Starts the test's own program once more, to run [`SECOND`] alone, as a
-/// process that holds `variables`, the repository's folder `top`, and no
-/// other variable; returns what that run wrote, where it failed or ran no
-/// test.
+/// Starts the test's own program once more, to run `second` alone, as a
+/// process that holds `variables`, the folder `handed`, and no other
+/// variable; returns what that run wrote, where it failed or ran no test.
 #[expect(
     clippy::expect_used,
     reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
 )]
-fn read_again(variables: Variables, top: &Path) -> Result<(), String> {
+fn read_again(second: &str, variables: Variables, handed: &Path) -> Result<(), String> {
     let program = std::env::current_exe().expect("the test's program has a path");
     let ran = Command::new(program)
-        .args(["--ignored", "--exact", SECOND])
+        .args(["--ignored", "--exact", second])
         .env_clear()
         .envs(variables.iter().copied())
-        .env(HANDED, top)
+        .env(HANDED, handed)
         .output()
         .expect("the test's program starts");
     let told = String::from_utf8_lossy(&ran.stdout);
@@ -143,7 +146,7 @@ fn assert_no_file_changes_the_listing(name: &str, users: &[User]) {
         );
 
         let by_git = listed_by_git_as(&variables, top);
-        let again = read_again(&variables, top);
+        let again = read_again(SECOND, &variables, top);
 
         assert_eq!(by_git, these(LEFT), "{user}");
         assert_eq!(again, Ok(()), "{user}");
@@ -253,7 +256,7 @@ fn an_empty_value_of_a_variable_that_names_a_user_changes_nothing_that_a_working
 
     for (variables, left_by_git) in settings {
         let by_git = listed_by_git_as(variables, top);
-        let again = read_again(variables, top);
+        let again = read_again(SECOND, variables, top);
 
         assert_eq!(by_git, left_by_git, "{variables:?}");
         assert_eq!(again, Ok(()), "{variables:?}");
@@ -301,7 +304,7 @@ fn no_variable_of_git_s_own_in_a_process_changes_what_a_working_tree_gives() {
     let seen = settings.map(|(setting, held)| {
         let mut variables: Vec<(&str, &OsStr)> = vec![("HOME", nobody.as_os_str())];
         variables.extend(held.iter().map(|(name, value)| (*name, value.as_os_str())));
-        (setting, read_again(&variables, top))
+        (setting, read_again(SECOND, &variables, top))
     });
 
     assert_eq!(by_the_adapter, Ok(these(FILES.map(|(path, _)| path))));
@@ -316,4 +319,57 @@ fn no_variable_of_git_s_own_in_a_process_changes_what_a_working_tree_gives() {
         ]
         .map(|setting| (setting, Ok(())))
     );
+}
+
+/// A process that is handed a folder beneath a repository's top is told the top, whatever else its variables hold.
+///
+/// Scenario: this is a second run, which a plain run never starts: the test of a ceiling starts the test's own program for this test alone, as a process whose variables it chose, and hands it, in `ORDY_TREE_GIT_SECOND_RUN`, a folder that stands beneath the top of a repository. That folder is opened.
+///
+/// Expected behavior:
+/// - the folder is refused as inside a repository, and the top that the refusal gives is the nearest folder above it that holds a `.git`, as the system gives that folder.
+#[test]
+#[ignore = "a second run, which the test of a ceiling starts by name as a process of its own making"]
+fn a_process_that_is_handed_a_folder_beneath_a_repository_s_top_is_told_the_top() {
+    let beneath = std::env::var_os(HANDED).expect("a first run hands the folder over");
+    let beneath = Path::new(&beneath);
+    let holds_a_repository = |above: &&Path| above.join(".git").exists();
+    let top = beneath.ancestors().skip(1).find(holds_a_repository);
+    let top = top.expect("the folder stands beneath a top");
+    let top = std::fs::canonicalize(top).expect("the top resolves");
+
+    let refused = Repository::open(beneath).map(|_| ());
+
+    assert_eq!(
+        refused,
+        Err(TreeError::InsideRepository {
+            folder: beneath.display().to_string(),
+            top: top.display().to_string(),
+            resolved: true,
+        })
+    );
+}
+
+/// A ceiling of git's own in a process does not hide the repository that a folder lies in.
+///
+/// Scenario: a repository holds the four files of `FILES`, none recorded, and a folder `tools/inner`, two folders beneath its top. A process holds the home of a user whose own files ignore nothing and `GIT_CEILING_DIRECTORIES`, set to the folder `tools` between the two, into which git then does not climb to look for a repository. In `tools/inner`, git is asked for the top; and the test starts its own program once more, for the second run of a folder beneath a top alone, as a process that holds those two variables and no other and is handed that folder.
+///
+/// Expected behavior:
+/// - under that ceiling, git itself stops: it finds no repository from `tools/inner`;
+/// - the second run passes, and ran one test: the folder is refused as inside the repository, with its top.
+#[test]
+fn a_ceiling_of_git_s_own_does_not_hide_the_repository_that_a_folder_lies_in() {
+    let folder = of_the_four("user-ceiling");
+    let (nobody, top) = (folder.home(), folder.path());
+    let (ceiling, beneath) = (top.join("tools"), top.join("tools/inner"));
+    std::fs::create_dir(&beneath).expect("the folder is made");
+    let variables: [(&str, &OsStr); 2] = [
+        ("HOME", nobody.as_os_str()),
+        ("GIT_CEILING_DIRECTORIES", ceiling.as_os_str()),
+    ];
+
+    let by_git = stops_as(&variables, &beneath, &["rev-parse", "--show-toplevel"]);
+    let again = read_again(SECOND_BENEATH, &variables, &beneath);
+
+    assert!(by_git);
+    assert_eq!(again, Ok(()));
 }

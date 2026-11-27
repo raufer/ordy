@@ -16,7 +16,7 @@
 
 use std::ffi::OsStr;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
 use ports_suite::tree::{Folder, Prepared};
 
@@ -42,21 +42,64 @@ pub(crate) fn git<W: AsRef<OsStr>>(home: &Path, folder: &Path, words: &[W]) -> V
 /// # Panics
 ///
 /// As [`git`].
-#[expect(
-    clippy::expect_used,
-    reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
-)]
 pub(crate) fn git_as<W: AsRef<OsStr>>(
     variables: &[(&str, &OsStr)],
     folder: &Path,
     words: &[W],
 ) -> Vec<u8> {
+    let ran = ran(variables, folder, words);
+    let words: Vec<&OsStr> = words.iter().map(AsRef::as_ref).collect();
+    assert!(
+        ran.status.success(),
+        "git {words:?} failed: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    ran.stdout
+}
+
+/// Returns whether `git` stops with a failure where it is asked, in
+/// `folder` and as the user whose home is `home`, for the untracked paths
+/// that its exclude rules leave: where it cannot use a file of rules.
+///
+/// # Panics
+///
+/// As [`stops_as`].
+pub(crate) fn stops_at_its_rules(home: &Path, folder: &Path) -> bool {
+    let words = ["ls-files", "--others", "--exclude-standard"];
+    stops_as(&[("HOME", home.as_os_str())], folder, &words)
+}
+
+/// Returns whether `git` stops with a failure when it is run with `words`
+/// in `folder`, in an environment of its own that holds `variables`.
+///
+/// # Panics
+///
+/// Where `git` cannot be started.
+pub(crate) fn stops_as<W: AsRef<OsStr>>(
+    variables: &[(&str, &OsStr)],
+    folder: &Path,
+    words: &[W],
+) -> bool {
+    !ran(variables, folder, words).status.success()
+}
+
+/// Runs `git` with `words` in `folder`, in the environment that
+/// [`git_as`] says, and returns how it ended and what it wrote.
+///
+/// # Panics
+///
+/// Where `git` cannot be started.
+#[expect(
+    clippy::expect_used,
+    reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
+)]
+fn ran<W: AsRef<OsStr>>(variables: &[(&str, &OsStr)], folder: &Path, words: &[W]) -> Output {
     let mut command = Command::new("git");
     command.current_dir(folder).args(words).env_clear();
     if let Some(path) = std::env::var_os("PATH") {
         command.env("PATH", path);
     }
-    let ran = command
+    command
         .envs(variables.iter().copied())
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -67,14 +110,7 @@ pub(crate) fn git_as<W: AsRef<OsStr>>(
         .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
         .env("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
         .output()
-        .expect(WHY);
-    let words: Vec<&OsStr> = words.iter().map(AsRef::as_ref).collect();
-    assert!(
-        ran.status.success(),
-        "git {words:?} failed: {}",
-        String::from_utf8_lossy(&ran.stderr)
-    );
-    ran.stdout
+        .expect(WHY)
 }
 
 /// The settings that each repository made here states itself: its

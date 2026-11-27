@@ -2,13 +2,13 @@
 //! Why a folder was not opened as a repository's top, said in the way
 //! that tells a caller what to give.
 
-use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gix::discover::upwards::{Options, TrustPolicy};
 use ports::TreeError;
 
-use super::failure::{said, unreadable, written};
+use super::failure::{absent, said, unreadable, written};
+use super::place::{Stood, stood};
 
 /// Returns why `folder`, which was given as `named`, was not opened, where
 /// the library failed with `error`: nothing stands there; what stands
@@ -41,11 +41,6 @@ pub(super) fn refused(folder: &Path, named: &str, error: &gix::Error) -> TreeErr
             unreadable(&format!("The repository `{named}`"), &why)
         }
     }
-}
-
-/// Returns whether `error` says that nothing stands at a place.
-fn absent(error: &std::io::Error) -> bool {
-    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
 }
 
 /// Says what stands as the `.git` of a folder, as git reads it.
@@ -155,6 +150,19 @@ pub(super) fn inside(named: String, top: &Path) -> TreeError {
 /// is a file, the folder that it names, and from there the folder that a
 /// `commondir` names, as a linked working tree's does.
 fn other_format(folder: &Path) -> Option<String> {
+    let (_, shared) = own_folders(folder)?;
+    let source = gix::config::Source::Local;
+    let read = gix::config::File::from_path_no_includes(shared.join("config"), source).ok()?;
+    let format = read.string("extensions.objectFormat")?.to_string();
+    (!format.eq_ignore_ascii_case("sha1")).then_some(format)
+}
+
+/// Returns the folders of the repository whose top is `folder`, as its
+/// `.git` names them: its own folder, which is that `.git` or, where it
+/// is a file, the folder that it names; and the folder that it shares
+/// with its repository, which a `commondir` there names, as a linked
+/// working tree's does, and which is its own folder otherwise.
+fn own_folders(folder: &Path) -> Option<(PathBuf, PathBuf)> {
     let dot_git = folder.join(".git");
     let own = if dot_git.is_file() {
         gix::discover::path::from_gitdir_file(&dot_git).ok()?
@@ -163,10 +171,37 @@ fn other_format(folder: &Path) -> Option<String> {
     };
     let shared = match gix::discover::path::from_plain_file(&own.join("commondir")) {
         Some(Ok(stated)) => own.join(stated),
-        Some(Err(_)) | None => own,
+        Some(Err(_)) | None => own.clone(),
     };
-    let source = gix::config::Source::Local;
-    let read = gix::config::File::from_path_no_includes(shared.join("config"), source).ok()?;
-    let format = read.string("extensions.objectFormat")?.to_string();
-    (!format.eq_ignore_ascii_case("sha1")).then_some(format)
+    Some((own, shared))
+}
+
+/// Refuses the repository whose top is `folder`, given as `named`, where
+/// a file of its own configuration stands outside it: its `config`, or
+/// the `config.worktree` of its own folder. Such a file is another's,
+/// and the library is not let read it; the refusal says which of the two
+/// it is, and nothing of where the file stands or of what it holds.
+///
+/// A file of the two that leads nowhere, or of which the system will not
+/// say where it leads, is left to the library, which then says why the
+/// repository cannot be read. The configuration of a folder that holds no
+/// `.git` is not judged: such a folder gives no working tree.
+pub(super) fn outside_configuration(folder: &Path, named: &str) -> Result<(), TreeError> {
+    let Some((own, shared)) = own_folders(folder) else {
+        return Ok(());
+    };
+    let repository = [folder, shared.as_path()];
+    let files = [
+        (shared.join("config"), "config"),
+        (own.join("config.worktree"), "config.worktree"),
+    ];
+    for (file, name) in files {
+        if matches!(stood(&file, &repository), Ok(Stood::Outside)) {
+            let why = format!(
+                "its `{name}` stands outside the repository, and no file outside it is read"
+            );
+            return Err(unreadable(&format!("The repository `{named}`"), &why));
+        }
+    }
+    Ok(())
 }

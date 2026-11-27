@@ -10,7 +10,8 @@ use ports::{TreeError, WorkingTrees};
 use super::failure::written;
 use super::fold::Fold;
 use super::handle::GitTree;
-use super::refused::{inside, refused};
+use super::place::one_folder;
+use super::refused::{inside, outside_configuration, refused};
 
 /// The setting of git's that names an exclude file.
 const EXCLUDES: &str = "core.excludesFile";
@@ -21,16 +22,6 @@ const EXCLUDES: &str = "core.excludesFile";
 /// folder of a git program.
 const BY_WHO_ASKS: [&str; 2] = ["~", "%(prefix)/"];
 
-/// Returns whether the two places are one: spelled alike, or resolved to
-/// one by the system, whatever link or spelling leads to each. Two
-/// spellings that the system cannot resolve, as where a resolved path
-/// passes its limit, are one only where they are alike.
-fn same(one: &Path, other: &Path) -> bool {
-    one == other
-        || std::fs::canonicalize(one)
-            .is_ok_and(|one| std::fs::canonicalize(other).is_ok_and(|other| one == other))
-}
-
 /// Holds one repository, which gives its working tree.
 ///
 /// It is opened with the repository's own configuration alone, the file
@@ -39,7 +30,13 @@ fn same(one: &Path, other: &Path) -> bool {
 /// no variable of the environment and no configuration of a user or of
 /// the machine is read, so that no exclude file, hook, filter, alias,
 /// credential or address of theirs takes part, and one repository gives
-/// one working tree whoever asks.
+/// one working tree whoever asks. Each of the two files is the
+/// repository's own only where it stands inside the repository: one that
+/// stands outside refuses the repository, and is not read.
+///
+/// The configuration is read once, when the repository is opened. The
+/// exclude file that it states is looked for afresh by each working
+/// tree.
 pub struct Repository {
     /// The library's handle of the repository.
     inner: gix::Repository,
@@ -50,10 +47,10 @@ pub struct Repository {
     top: Option<PathBuf>,
     /// Which spellings of a name the repository holds to be one.
     fold: Fold,
-    /// The exclude file that its working tree honours beside the
-    /// repository's own files: the one that its own configuration states,
-    /// where that file stands inside the repository.
-    excludes: Option<PathBuf>,
+    /// The path that its own configuration states as its exclude file,
+    /// where it states one that can be the repository's own: each working
+    /// tree judges where that path leads then.
+    stated: Option<PathBuf>,
 }
 
 impl Repository {
@@ -84,34 +81,36 @@ impl Repository {
     /// repository stands nearer, by that folder's name; and when the
     /// repository names its objects otherwise than by SHA-1, which alone
     /// is read: such a repository is refused by the name of its format,
-    /// and never read wrongly.
+    /// and never read wrongly; and when its `config`, or the
+    /// `config.worktree` of its own folder, stands outside the repository,
+    /// by the name of that file and with nothing of what it holds.
     pub fn open(folder: impl AsRef<Path>) -> Result<Self, TreeError> {
         let named = written(folder.as_ref());
         let Ok(folder) = std::path::absolute(folder.as_ref()) else {
             return Err(TreeError::NoSuchFolder { folder: named });
         };
+        outside_configuration(&folder, &named)?;
         let inner = gix::open_opts(folder.clone(), gix::open::Options::isolated())
             .map_err(|error| refused(&folder, &named, &error))?;
         let top = match inner.workdir() {
-            Some(stands) if same(stands, &folder) => Some(folder.clone()),
+            Some(stands) if one_folder(stands, &folder) => Some(folder.clone()),
             Some(stands) => return Err(inside(named, stands)),
             None => None,
         };
-        let (fold, excludes) = {
-            let stated = inner.config_snapshot();
+        let (fold, stated) = {
+            let own = inner.config_snapshot();
             let fold = Fold {
-                case: stated.boolean("core.ignoreCase").unwrap_or(false),
-                composed: stated.boolean("core.precomposeUnicode").unwrap_or(false),
+                case: own.boolean("core.ignoreCase").unwrap_or(false),
+                composed: own.boolean("core.precomposeUnicode").unwrap_or(false),
             };
-            let own = stated.string(EXCLUDES);
-            (fold, exclude_file(own, top.as_deref(), inner.common_dir()))
+            (fold, stated(own.string(EXCLUDES)))
         };
         Ok(Self {
             inner,
             named,
             top,
             fold,
-            excludes,
+            stated,
         })
     }
 
@@ -121,15 +120,18 @@ impl Repository {
     /// # Errors
     ///
     /// [`TreeError::NoWorkingTree`], when the repository has none, as a
-    /// bare one; [`TreeError::Unreadable`], when its index, its own
-    /// `info/exclude` or the exclude file that it states cannot be read.
+    /// bare one; [`TreeError::Unreadable`], when its index cannot be
+    /// read; and when the system will not say where its own
+    /// `info/exclude` or the exclude file that it states leads, or one of
+    /// them stands inside the repository and cannot be read, as a folder
+    /// cannot.
     pub fn working_tree(&self) -> Result<GitTree, TreeError> {
         match &self.top {
             Some(top) => GitTree::working(
                 self.inner.clone(),
                 top.clone(),
                 self.fold,
-                self.excludes.clone(),
+                self.stated.as_deref(),
             ),
             None => Err(TreeError::NoWorkingTree {
                 folder: self.named.clone(),
@@ -138,36 +140,23 @@ impl Repository {
     }
 }
 
-/// Returns the exclude file that a working tree honours beside the
-/// repository's own files: the one that the repository's own configuration
-/// states as `stated`, where it stands inside the repository, under `top`
-/// or under `own`, the repository's own folder, which a linked working
-/// tree shares; and none otherwise, so that one repository gives one
-/// answer whoever asks, on whichever machine and however its top is
-/// spelled.
+/// Returns the path that the repository's own configuration states as
+/// its exclude file, from the setting's value `value`, less the mark of a
+/// file that need not be there; and none where it states none, or an
+/// empty one, which names no file, as for git, or one that can never be
+/// the repository's own: a path that opens with one of [`BY_WHO_ASKS`],
+/// which git reads under a home or under the folder of a git program.
 ///
-/// The path is taken from `top` where it is not absolute, as git, which
-/// runs at the top, takes it. Where it stands is asked of the system,
-/// which resolves each link, each `..` and each spelling that the disk
-/// holds to be one, and so are `top` and `own`: the three are compared as
-/// places, never as text, and the file is read at the place that was
-/// judged. So a file that is stated outside the repository is not read,
-/// and refuses nothing: one under a home or under the folder of a git
-/// program, by an opening of [`BY_WHO_ASKS`]; one outside by a whole path
-/// or by a `..`; and one that a link leads out of the repository, where
-/// git reads through the link. A path at which the system finds nothing
-/// states no rule. No answer names a stated file that was not read.
-fn exclude_file(stated: Option<BString>, top: Option<&Path>, own: &Path) -> Option<PathBuf> {
-    let stated = gix::config::Path::from(stated?).value;
+/// Where the path leads is not asked here: each working tree asks it, and
+/// reads the file only where it stands inside the repository. No answer
+/// names a stated file that was not read.
+fn stated(value: Option<BString>) -> Option<PathBuf> {
+    let stated = gix::config::Path::from(value?).value;
     let by_who_asks = |opening: &&str| stated.starts_with(opening.as_bytes());
-    if BY_WHO_ASKS.iter().any(by_who_asks) {
+    if stated.is_empty() || BY_WHO_ASKS.iter().any(by_who_asks) {
         return None;
     }
-    let place = std::fs::canonicalize(top?.join(gix::path::from_bstring(stated).ok()?)).ok()?;
-    let holds = |folder: &&Path| {
-        std::fs::canonicalize(folder).is_ok_and(|folder| place.starts_with(folder))
-    };
-    [top?, own].iter().any(holds).then_some(place)
+    gix::path::from_bstring(stated).ok()
 }
 
 /// Gives the working tree of the repository whose top a folder is: the

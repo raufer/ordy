@@ -70,7 +70,7 @@ fn paths(tree: Result<GitTree, TreeError>) -> Result<Vec<Vec<u8>>, TreeError> {
 
 /// The repository's own `info/exclude` is read where a link leads it to a file inside the repository, and is not read where a link leads it outside.
 ///
-/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded. Its `info/exclude` is replaced by a link, in turn: to `policy/hidden` of its own working tree; and to a file outside the repository that names `*.bak` too. Under each, the adapter and git itself, as a user whose own files ignore nothing, list the working tree.
+/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded. Its `info/exclude` is replaced by a link, in turn: to `policy/hidden` of its own working tree, written from the link's own folder as `../../policy/hidden`; and to a file outside the repository that names `*.bak` too, written by its whole path. Under each, the adapter and git itself, as a user whose own files ignore nothing, list the working tree.
 ///
 /// Expected behavior:
 /// - with the link to the file inside, the tree's paths are `main.py` and `policy/hidden`, with no `draft.bak`, and they are the ones that git lists;
@@ -81,15 +81,15 @@ fn the_repository_s_own_info_exclude_is_read_only_where_it_stands_inside_the_rep
     let (home, top) = (folder.home(), folder.path());
     at_home(home, &[("apart/hidden", "*.bak\n")]).expect("the file is written");
     let read = these(["main.py", "policy/hidden"]);
-    let linked_to = |target: std::path::PathBuf| {
+    let linked_to = |target: &Path| {
         in_place_of_the_kept(top, &|kept| {
-            symlink(&target, kept).expect("the link is made");
+            symlink(target, kept).expect("the link is made");
         })
     };
 
-    let _ = linked_to(top.join("policy/hidden"));
+    let _ = linked_to(Path::new("../../policy/hidden"));
     let (inside, inside_by_git) = (listed(top), listed_by_git(home, top));
-    let _ = linked_to(home.join("apart/hidden"));
+    let _ = linked_to(&home.join("apart/hidden"));
     let (outside, outside_by_git) = (listed(top), listed_by_git(home, top));
 
     assert_eq!(inside, Ok(read.clone()));
@@ -256,6 +256,48 @@ fn a_stated_file_made_after_a_repository_was_opened_is_read_by_its_next_working_
 
     assert_eq!(before, Ok(these(["draft.bak", "main.py"])));
     assert_eq!(after, Ok(these(["main.py", "policy/late"])));
+}
+
+/// Moves the folder `top` to the end of a chain of folders under `room`, each named with 250 letters and standing in the one before, until the path that the system would resolve passes its limit; returns the short path by which the folder is then reached, through a link `j` in each folder of the chain, which leads to the next.
+fn past_the_limit(room: &Path, top: &Path) -> std::io::Result<std::path::PathBuf> {
+    let limit = if cfg!(target_os = "macos") {
+        1024
+    } else {
+        4096
+    };
+    let letters = "b".repeat(250);
+    let mut resolved = std::fs::canonicalize(room)?.as_os_str().len();
+    let mut reached = room.to_path_buf();
+    while resolved <= limit {
+        std::fs::create_dir(reached.join(&letters))?;
+        symlink(&letters, reached.join("j"))?;
+        reached.push("j");
+        resolved += letters.len() + 1;
+    }
+    let moved = reached.join("r");
+    std::fs::rename(top, &moved)?;
+    Ok(moved)
+}
+
+/// A repository whose own path the system cannot write out whole is judged as any other.
+///
+/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded, and its own configuration states `policy/hidden` as `core.excludesFile`. It is moved to the end of a chain of folders, each named with 250 letters, so that its top's path as the system would resolve it passes the system's limit, and is reached by a short path through a link in each folder of the chain. Its working tree is listed by that short path.
+///
+/// Expected behavior:
+/// - the system cannot resolve the top's path;
+/// - the tree's paths are `main.py` and `policy/hidden`, with no `draft.bak`: the stated file is judged to stand inside the repository, and is read, and nothing is refused.
+#[test]
+fn a_repository_whose_own_path_the_system_cannot_write_out_whole_is_judged_as_any_other() {
+    let folder = drafted("place-past-the-limit");
+    state(folder.home(), folder.path(), "policy/hidden");
+    let chain = folder.home().join("chain");
+    std::fs::create_dir(&chain).expect("the folder is made");
+    let top = past_the_limit(&chain, folder.path()).expect("the repository is moved");
+
+    let by_the_short_path = listed(&top);
+
+    assert!(std::fs::canonicalize(&top).is_err());
+    assert_eq!(by_the_short_path, Ok(these(["main.py", "policy/hidden"])));
 }
 
 /// A repository that states its own working tree is opened by any name of that folder.

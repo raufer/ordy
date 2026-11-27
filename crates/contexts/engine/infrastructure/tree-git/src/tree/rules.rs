@@ -41,9 +41,8 @@ const AS_GIT: Ignore = Ignore {
 /// and then those of the repository's own `info/exclude`, as git orders
 /// the two. Each is read only where it stands inside the repository,
 /// under the top or under the repository's own folder, which a linked
-/// working tree shares, and from the one opening of its path as written:
-/// one that leads nowhere states nothing, and one that stands outside is
-/// not read and refuses nothing.
+/// working tree shares: one that leads nowhere states nothing, and one
+/// that stands outside is not read and refuses nothing.
 ///
 /// # Errors
 ///

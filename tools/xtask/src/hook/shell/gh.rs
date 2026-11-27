@@ -15,15 +15,14 @@
 //! pull request, and nothing else ([`stands_down`]). Every other form is
 //! refused, so that no option of the command needs a reading to be safe.
 //!
-//! The words of a command may stand anywhere after `gh`, between its
-//! options, and whether the word after an option is that option's value
-//! depends on the command, which is not known until it is found. So a
-//! command is found wherever it may stand ([`names`]): a line that `gh`
-//! itself would refuse may be refused here as a merge, and no line that
-//! merges is passed. Once found, an option is read as `gh` reads one
-//! ([`read`]): by its whole name and never by a prefix, with its value
-//! after `=`, as the next word, or as the rest of a cluster of short
-//! options.
+//! The words of a command may stand anywhere after `gh`, between options,
+//! and the guard cannot tell whether the word after an option is that
+//! option's value before it knows the command. So it looks for a command
+//! wherever its words may stand ([`names`]), and refuses a line that way
+//! even where `gh` itself would not run it. An option is then read by its
+//! name, long or short, as the help of `gh` gives it, with its value after
+//! `=`, as the next word, or as the rest of a cluster of short options
+//! ([`read`]).
 //!
 //! What goes ahead: a review that comments or asks for changes, every
 //! read, and each other command of `gh`. [`api`] says what of `gh api` is

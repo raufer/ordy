@@ -32,10 +32,11 @@
 //!
 //! Not judged: a word that the shell builds when it runs (a variable, an
 //! alias, a function's later call, `eval`, `xargs`, a brace or an escape
-//! that it expands); a word that runs its arguments and is no wrapping word
-//! of the table; a subcommand of cargo that runs the tests and is not in
-//! the table of `shell/cargo.rs`, as `cargo watch -x test`, or that is
-//! started by its own program's name, as `cargo-hack hack test` and
+//! that it expands); a word that runs its arguments and is neither a
+//! wrapping word of the table nor a script that the line runs; a
+//! subcommand of cargo that runs the tests and is not in the table of
+//! `shell/cargo.rs`, as `cargo watch -x test`, or that is started by its
+//! own program's name, as `cargo-hack hack test` and
 //! `cargo-llvm-cov llvm-cov`; a run of tests from a folder below the top
 //! that names its own manifest, `Cargo.toml`, which is refused as naming
 //! none; a script piped into a shell; a script file that a line writes

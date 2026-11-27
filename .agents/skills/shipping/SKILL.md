@@ -46,7 +46,7 @@ Follow these steps, and never a harness's own command to ship in their place: su
 6. **Open the pull request, ready,** or use the one that the branch has (`gh pr view`):
 
    ```sh
-   gh pr create --base main --title '<type>(<scope>): <summary>' --body-file <file>  # the six sections, filled
+   gh pr create --base main --head <branch> --title '<type>(<scope>): <summary>' --body-file <file>  # the six sections, filled
    ```
 
    - **The title** becomes the squashed commit's first line: conventional, with one scope.
@@ -54,13 +54,14 @@ Follow these steps, and never a harness's own command to ship in their place: su
    - **`## Review`** holds one record line for each read, in the form that [`REVIEW.md`](../../../REVIEW.md) gives, and nothing that names who read.
    - **`## Trailers`**, **`## Scope`**, **`## Guides`** and **`## Verification`** as the template asks: under the last, each command with what it printed, and each break that you made on purpose with the test that failed.
    - It mentions nobody. To change it later, fetch the description, change one section, and write it back with `gh pr edit <n> --body-file <file>`: a copy that you kept loses what was written since.
-7. **Wait for `ci-ok`,** the one check that `main` requires, as [`.github/rules.toml`](../../../.github/rules.toml) states. `land` waits for nothing, so the wait is yours, as a command in the background:
+7. **Wait for `ci-ok`,** the one check that `main` requires, as [`.github/rules.toml`](../../../.github/rules.toml) states. `land` waits for nothing, so the wait is yours, as a command in the background, and then a look at the check itself:
 
    ```sh
-   gh pr checks <n> --watch --interval 30  # ends when every check of the head has ended
+   gh pr checks <n> --watch --interval 30  # ends when every check that the head shows has ended
+   gh pr checks <n> --json name,bucket --jq '.[] | select(.name == "ci-ok") | .bucket'  # `pass`, once `ci-ok` has ended well
    ```
 
-   [When `ci-ok` is red](#when-ci-ok-is-red) says what follows a failure.
+   `ci-ok` is the last check to be shown, some seconds after the others end: where the second line prints nothing, or `pending`, wait again. [When `ci-ok` is red](#when-ci-ok-is-red) says what follows `fail`.
 8. **Land it,** where you are the bot or the maintainer's session:
 
    ```sh
@@ -68,7 +69,7 @@ Follow these steps, and never a harness's own command to ship in their place: su
    cargo xtask land <n>  # judges, and squashes what nothing holds
    ```
 
-   `land` runs only as the build of a checkout whose tool is `main`'s tip, as [its hub](../../../tools/xtask/src/land/AGENTS.md) says. The branch's own checkout is one when the branch holds `main`'s tip and changes nothing under `CODE` of [`checkout.rs`](../../../tools/xtask/src/land/checkout.rs). Otherwise make one beside it, with `git worktree add --detach <folder> origin/main`, and run both commands there. [When `land` holds it](#when-land-holds-it) says what follows a refusal.
+   `land` runs only as the build of a checkout whose tool is `main`'s tip, as [its hub](../../../tools/xtask/src/land/AGENTS.md) says. The branch's own checkout is one when the branch holds `main`'s tip and changes nothing under `CODE` of [`checkout.rs`](../../../tools/xtask/src/land/checkout.rs). Otherwise make one beside it, with `git worktree add --detach <folder> origin/main`, run both commands there, and remove it once the change has landed, with `git worktree remove <folder>`. [When `land` holds it](#when-land-holds-it) says what follows a refusal.
 9. **See it on `main`.** `git fetch origin`, and `git log -1 origin/main` shows the squashed commit, with the message that `land` printed. Then leave the branch: `git switch --detach origin/main`.
 10. **Report,** as [the last section](#the-report) says.
 

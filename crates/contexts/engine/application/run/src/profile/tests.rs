@@ -4,13 +4,27 @@
 use ports::Revision;
 
 use super::{
-    Cycle, Dropped, Files, Imports, LeftOut, Package, Passed, Profile, Root, Roots, Source, Unread,
-    Why,
+    Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why,
 };
 
 /// Returns the paths of `names` as owned texts, in the order given.
 fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// Returns each package of `imports` as its name, how many statements name it and whether it is of the standard library, in the order held.
+fn packages(imports: &Imports) -> Vec<(&str, u64, bool)> {
+    imports
+        .packages()
+        .iter()
+        .map(|package| {
+            (
+                package.name.as_str(),
+                package.statements,
+                package.standard_library,
+            )
+        })
+        .collect()
 }
 
 /// Returns the cycle of the files at `names`, which a test gives two or more of.
@@ -195,17 +209,12 @@ fn the_roots_and_the_imports_hold_their_own_order() {
             dropped("b", "pyproject.toml"),
         ]
     );
-    let package = |name: &str, statements: u64| Package {
-        name: name.to_owned(),
-        statements,
-        standard_library: false,
-    };
     assert_eq!(
-        imports.packages(),
+        packages(&imports),
         [
-            package("requests", 5),
-            package("attr", 2),
-            package("yaml", 2)
+            ("requests", 5, false),
+            ("attr", 2, false),
+            ("yaml", 2, false)
         ]
     );
     assert_eq!(
@@ -220,7 +229,7 @@ fn the_roots_and_the_imports_hold_their_own_order() {
 
 /// Each external package is marked where its import root is of the standard library, and the mark changes no count and no order.
 ///
-/// Scenario: imports are made with 18 statements into six packages, given in this order: `os` by 2, `attr` by 2, `requests` by 5, `typing` by 7, `distutils` by 1 and `OS` by 1. Of the six names, `CPython`'s lists hold `os` and `typing`, on every line from 3.11 to 3.15, and `distutils`, on 3.11 alone.
+/// Scenario: imports are made with 18 statements into six packages, given in this order: `os` by 2, `attr` by 2, `requests` by 5, `typing` by 7, `distutils` by 1 and `OS` by 1. Of the six names, `CPython`'s lists hold `os` and `typing`, for Python 3.11 to Python 3.15, and `distutils`, for Python 3.11 alone.
 ///
 /// Expected behavior:
 /// - the packages stand the most named first, and those named by as many in the order of their names: `typing`, `requests`, `attr`, `os`, `OS`, `distutils`, each with the count given;
@@ -244,20 +253,15 @@ fn each_package_is_marked_where_its_import_root_is_of_the_standard_library_and_k
         0,
     );
 
-    let package = |name: &str, statements: u64, standard_library: bool| Package {
-        name: name.to_owned(),
-        statements,
-        standard_library,
-    };
     assert_eq!(
-        imports.packages(),
+        packages(&imports),
         [
-            package("typing", 7, true),
-            package("requests", 5, false),
-            package("attr", 2, false),
-            package("os", 2, true),
-            package("OS", 1, false),
-            package("distutils", 1, true),
+            ("typing", 7, true),
+            ("requests", 5, false),
+            ("attr", 2, false),
+            ("os", 2, true),
+            ("OS", 1, false),
+            ("distutils", 1, true),
         ]
     );
     assert_eq!(imports.external(), 18);

@@ -93,6 +93,11 @@ pub(super) fn example() -> Profile {
     }
 }
 
+/// Returns a package as a profile's line writes one that is not of the standard library: `name`, named by `statements` statements.
+pub(super) fn package(name: &str, statements: u64) -> Value {
+    serde_json::json!({ "name": name, "statements": statements, "standard_library": false })
+}
+
 /// Returns [`EXAMPLE`] as JSON, changed by `plant`.
 pub(super) fn planted(plant: impl FnOnce(&mut Value)) -> Value {
     let mut value: Value = serde_json::from_str(EXAMPLE).unwrap();

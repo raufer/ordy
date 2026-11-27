@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::example::{example, meets, planted, refused_at};
+use super::example::{example, meets, package, planted, refused_at};
 use crate::{Bounded, Package, Profile};
 
 /// Returns a change of the example's profile that gives it `names` as its list of two packages.
@@ -105,8 +105,12 @@ fn a_reader_refuses_a_package_that_does_not_say_whether_it_is_of_the_standard_li
 /// - the last two are refused at `imports.external.packages`: the mark moves no package before one of a name that comes first, or before one that more statements name.
 #[test]
 fn a_reader_holds_the_packages_to_their_order_whichever_are_of_the_standard_library() {
-    let os = |statements: u64| json!({ "name": "os", "statements": statements, "standard_library": true });
-    let requests = |statements: u64| json!({ "name": "requests", "statements": statements, "standard_library": false });
+    let os = |statements: u64| {
+        let mut os = package("os", statements);
+        os["standard_library"] = json!(true);
+        os
+    };
+    let requests = |statements: u64| package("requests", statements);
 
     let ordered = [
         json!([os(3), requests(2)]),

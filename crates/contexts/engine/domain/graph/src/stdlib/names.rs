@@ -1,35 +1,58 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The names of the modules of Python's standard library, as `CPython` publishes them: five lists joined, each name once, in the order of their bytes.
+//! The names of the modules of Python's standard library: every name that a final Python from Python 3.11.0 on has held, each once, in the order of their bytes.
 //!
-//! Each list is the file `Python/stdlib_module_names.h` of `CPython`'s
-//! public repository, <https://github.com/python/cpython>, from which a
-//! Python of that release makes its `sys.stdlib_module_names`. The five
-//! are those of the newest release of each line from 3.11 to 3.15, at
-//! the tags `v3.11.18`, `v3.12.16`, `v3.13.18`, `v3.14.10` and `v3.15.2`.
+//! The names were taken from `CPython`'s public repository,
+//! <https://github.com/python/cpython>: from its file
+//! `Python/stdlib_module_names.h`, of which a Python makes its
+//! `sys.stdlib_module_names`, at the tag of every final version of each
+//! minor version that `READ` names, from its first to the one named.
+//! Only the names were taken: none of that file's text, its comments or
+//! its code is here. So this file is this repository's own, under its
+//! own licence.
 //!
-//! The names are facts about Python, and nothing else of `CPython`'s file
-//! is here: none of its text, its comments or its code. So this file is
-//! this repository's own, under its own licence, and says where the
-//! names come from.
+//! A name that one of those Pythons held is here, and it stays here
+//! when a later Python drops it.
 //!
-//! To bring the names up to date, name in the loop below the newest
-//! release tag of each line from 3.11 to the newest line that is
-//! released, and run it at the repository's top. It joins the names
-//! that this file holds with those of the tags, so that no name leaves,
-//! and prints the array's items. Put them in place of the items here,
-//! state how many they are, name the tags above, and name the lines in
-//! `../stdlib.rs` and in 10.5 of `docs/spec/profile.md`. No build and no
-//! test runs it: it reads the network.
+//! The step below brings the names up to date, and repairs them: it
+//! reads every list again and nothing of this file. Run it where `git`,
+//! `curl` and `shasum` are, with the network; no build and no test runs
+//! it. It stops, and says why, where the tags or a list cannot be
+//! fetched, where a minor version has no final version, and where a list
+//! holds no name. It prints what `READ` holds, how many names there are,
+//! the seal that `tests.rs` states, and then the names: put each in its
+//! place. A minor version of Python enters by its number in `minors`,
+//! once it has a final version, and 10.5 of `docs/spec/profile.md`,
+//! `../stdlib.rs` and the tests that name the minor versions then name
+//! it too.
 //!
 //! ```sh
-//! names=crates/contexts/engine/domain/graph/src/stdlib/names.rs
-//! {
-//!   sed -n 's/^    "\(.*\)",$/\1/p' "$names"
-//!   for tag in v3.11.18 v3.12.16 v3.13.18 v3.14.10 v3.15.2; do
-//!     curl -fsSL "https://raw.githubusercontent.com/python/cpython/$tag/Python/stdlib_module_names.h"
-//!   done | sed -n 's/^"\(.*\)",$/\1/p'
-//! } | LC_ALL=C sort -u | sed 's/.*/    "&",/'
+//! set -eu
+//! minors="11 12 13 14 15"
+//! work=$(mktemp -d)
+//! trap 'rm -rf "$work"' EXIT
+//! git ls-remote --tags https://github.com/python/cpython 'refs/tags/v3.*' > "$work/tags"
+//! newest=""
+//! for minor in $minors; do
+//!   sed -n "s|.*refs/tags/v\(3\.$minor\.[0-9][0-9]*\)\$|\1|p" "$work/tags" | sort -t. -k3,3n > "$work/finals"
+//!   [ -s "$work/finals" ] || { echo "Python 3.$minor has no final version" >&2; exit 1; }
+//!   while read -r python; do
+//!     curl -fsSL "https://raw.githubusercontent.com/python/cpython/v$python/Python/stdlib_module_names.h" > "$work/list"
+//!     sed -n 's/^"\(.*\)",$/\1/p' "$work/list" > "$work/one"
+//!     [ -s "$work/one" ] || { echo "the list of Python $python holds no name" >&2; exit 1; }
+//!     cat "$work/one" >> "$work/all"
+//!   done < "$work/finals"
+//!   newest="$newest $(tail -n 1 "$work/finals")"
+//! done
+//! LC_ALL=C sort -u "$work/all" > "$work/names"
+//! echo "read:${newest}"
+//! echo "names: $(wc -l < "$work/names" | tr -d ' ')"
+//! echo "seal: $({ echo "${newest# }"; cat "$work/names"; } | shasum -a 256 | cut -c1-16)"
+//! sed 's/.*/    "&",/' "$work/names"
 //! ```
+
+/// The newest final version read of each minor version of Python: the lists joined in [`NAMES`] are those of every final version from the first of that minor version to this one, as `3.11.18` stands for Python 3.11.0 to Python 3.11.18.
+#[cfg(test)]
+pub(super) const READ: [&str; 5] = ["3.11.18", "3.12.16", "3.13.18", "3.14.10", "3.15.2"];
 
 /// The names, each once and in the order of their bytes, so that one is found by halving.
 pub(super) const NAMES: [&str; 330] = [

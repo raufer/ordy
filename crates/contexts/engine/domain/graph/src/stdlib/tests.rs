@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Whether a name is of the standard library, by hand: names that every line holds, names that one line holds, names that none does, and near misses of a name.
+//! Whether a name is of the standard library, by hand: names that every Python read holds, names that some held and later ones dropped, names that none held, and near misses of a name; and the committed names held, with the Pythons read, to the seal that the step printed.
 
-use super::names::NAMES;
+use std::fmt::Write as _;
+
+use super::names::{NAMES, READ};
 use super::standard_library;
 
-/// A name that the list of any of the five release lines holds is of the standard library.
+/// A name that a Python read has held is of the standard library, whichever held it, and stays so where a later one dropped it.
 ///
-/// Scenario: the members are 14 names of `CPython`'s lists, as 10.5 of the page gives them and as the lists hold them: `os`, `typing` and `json`, which every line from 3.11 to 3.15 holds; `distutils`, `imp` and `asyncore`, which 3.11 alone holds; `lib2to3` and `cgi`, which 3.11 and 3.12 hold; `annotationlib`, which 3.14 and 3.15 hold; `profiling`, which 3.15 alone holds; `cProfile`, written with a capital; `_thread`, which opens with an underscore; and `__future__` and `zoneinfo`, the first and the last of the names in the order of their bytes.
+/// Scenario: the members are 14 names of `CPython`'s lists: `os`, `typing` and `json`, which Python 3.11 to Python 3.15 all hold; `distutils`, `imp` and `asyncore`, which Python 3.11 holds and Python 3.12 dropped; `lib2to3` and `cgi`, which Python 3.13 dropped; `annotationlib`, which came with Python 3.14; `profiling`, which came with Python 3.15; `cProfile`, written with a capital; `_thread`, which opens with an underscore; and `__future__` and `zoneinfo`, the first and the last of the names in the order of their bytes.
 ///
 /// Expected behavior:
 /// - each of the 14 is of the standard library.
 #[test]
-fn a_name_that_the_list_of_any_of_the_five_lines_holds_is_of_the_standard_library() {
+fn a_name_that_a_python_read_has_held_is_of_the_standard_library_and_stays_so() {
     let held = [
         "os",
         "typing",
@@ -34,14 +36,14 @@ fn a_name_that_the_list_of_any_of_the_five_lines_holds_is_of_the_standard_librar
     }
 }
 
-/// A name that the list of no line holds is not of the standard library.
+/// A name that no Python read has held is not of the standard library.
 ///
-/// Scenario: the members are 9 names that none of `CPython`'s lists holds: `requests`, `yaml`, `numpy`, `setuptools` and `pip`, which are installed and never part of Python; `test` and `tests`, which a codebase names its own tests and `CPython`'s lists leave out; `__main__`, which names the program that runs; and `zzz`, which comes after every name of the lists.
+/// Scenario: the members are 10 names that none of the lists read holds: `requests`, `yaml`, `numpy`, `setuptools` and `pip`, which are installed and never part of Python; `test` and `tests`, which a codebase names its own tests, the first of which comes with Python though its lists leave it out; `binhex`, which Python 3.10 held last; `__main__`, which names the program that runs; and `zzz`, which comes after every name of the lists.
 ///
 /// Expected behavior:
-/// - none of the 9 is of the standard library.
+/// - none of the 10 is of the standard library.
 #[test]
-fn a_name_that_the_list_of_no_line_holds_is_not_of_the_standard_library() {
+fn a_name_that_no_python_read_has_held_is_not_of_the_standard_library() {
     let others = [
         "requests",
         "yaml",
@@ -50,6 +52,7 @@ fn a_name_that_the_list_of_no_line_holds_is_not_of_the_standard_library() {
         "pip",
         "test",
         "tests",
+        "binhex",
         "__main__",
         "zzz",
     ];
@@ -81,7 +84,7 @@ fn a_name_is_compared_whole_and_letter_for_letter() {
 
 /// Every name of the committed list is found, and the list holds each name once, in the order of its bytes.
 ///
-/// Scenario: the members are the names that the crate commits, read from the list itself: the five lists of `CPython` joined, which its file states as 330 names. Each is asked of in turn, and each is compared with the one after it.
+/// Scenario: the members are the names that the crate commits, read from the list itself, which its step counts as 330. Each is asked of in turn, and each is compared with the one after it.
 ///
 /// Expected behavior:
 /// - the list holds 330 names;
@@ -104,4 +107,37 @@ fn every_name_of_the_committed_list_is_found_and_stands_once_in_its_order() {
         );
         assert!(standard_library(name), "{name}");
     }
+}
+
+/// The committed names are the ones that the step printed for the Pythons read: together they hold the seal that it gave.
+///
+/// Scenario: the text that the step seals is made again from what the crate commits: one line that holds the newest final version read of each minor version, a space between two, then each name on a line of its own. It is sealed as `facts` seals bytes, by the first 8 bytes of its SHA-256, which the step prints as 16 hexadecimal digits.
+///
+/// Expected behavior:
+/// - the minor versions read are Python 3.11, 3.12, 3.13, 3.14 and 3.15, in that order, the ones that 10.5 of the page names, each with one final version of its own;
+/// - the seal is `6923f227387caa3f`, the one that the step printed with these names: a name that is not the step's, though it keeps its place and the count, gives another, and so does another version read.
+#[test]
+fn the_committed_names_and_the_pythons_read_hold_the_seal_that_the_step_printed() {
+    let mut sealed = READ.join(" ");
+    sealed.push('\n');
+    for name in NAMES {
+        sealed.push_str(name);
+        sealed.push('\n');
+    }
+
+    let seal = facts::seal(&[sealed.as_bytes()])
+        .iter()
+        .fold(String::new(), |mut hex, byte| {
+            // A `String` takes every write, so this cannot fail.
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        });
+
+    let minors: Vec<&str> = READ
+        .iter()
+        .filter_map(|read| read.rsplit_once('.'))
+        .map(|(minor, _)| minor)
+        .collect();
+    assert_eq!(minors, ["3.11", "3.12", "3.13", "3.14", "3.15"]);
+    assert_eq!(seal, "6923f227387caa3f");
 }

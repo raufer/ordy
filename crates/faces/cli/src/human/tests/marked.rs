@@ -4,7 +4,7 @@
 use formats::{Bounded, External, Imports, Missing, Outcome, Output, Package};
 use serde_json::Map;
 
-use super::made::{profile, unread};
+use super::made::{package, profile, unread};
 use crate::render;
 
 /// A package that the profile marks as of the standard library is rendered with those words after its count, and a package that it does not mark without them.
@@ -16,19 +16,18 @@ use crate::render;
 /// - the list holds exactly the three lines below, in the profile's order: `os` and `typing` each close with `, standard library`, and `requests` with its count.
 #[test]
 fn a_package_of_the_standard_library_is_rendered_with_those_words_after_its_count() {
-    let package = |name: &str, statements: u64, standard_library: bool| Package {
-        name: name.to_owned(),
-        statements,
-        standard_library,
+    let of_the_library = |name: &str, statements: u64| Package {
+        standard_library: true,
+        ..package(name, statements)
     };
     let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
     held.imports = Imports {
         external: External {
             statements: 6,
             packages: Bounded::of(vec![
-                package("os", 3, true),
-                package("requests", 2, false),
-                package("typing", 1, true),
+                of_the_library("os", 3),
+                package("requests", 2),
+                of_the_library("typing", 1),
             ]),
         },
         missing: Missing {

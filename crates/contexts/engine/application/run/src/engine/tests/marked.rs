@@ -5,7 +5,6 @@ use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Re
 
 use super::importing;
 use crate::engine::{Asked, Building, Engine, Outside};
-use crate::profile::Package;
 
 /// The engine marks each external package of a working tree whose import root is of the standard library, a package of the repository that stands under no root among them, and counts and orders them as it does unmarked.
 ///
@@ -47,20 +46,27 @@ fn the_engine_marks_each_external_package_of_the_standard_library_and_keeps_thei
 
     let profile = Building::new(outside).profile(&Asked::at("shop")).unwrap();
 
-    let package = |name: &str, statements: u64, standard_library: bool| Package {
-        name: name.to_owned(),
-        statements,
-        standard_library,
-    };
+    let packages: Vec<(&str, u64, bool)> = profile
+        .imports()
+        .packages()
+        .iter()
+        .map(|package| {
+            (
+                package.name.as_str(),
+                package.statements,
+                package.standard_library,
+            )
+        })
+        .collect();
     assert_eq!(profile.imports().external(), 3);
     assert_eq!(
-        profile.imports().packages(),
+        packages,
         [
-            package("os", 2, true),
-            package("OS", 1, false),
-            package("code", 1, true),
-            package("distutils", 1, true),
-            package("requests", 1, false),
+            ("os", 2, true),
+            ("OS", 1, false),
+            ("code", 1, true),
+            ("distutils", 1, true),
+            ("requests", 1, false),
         ]
     );
 }

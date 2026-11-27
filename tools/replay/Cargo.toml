@@ -2,7 +2,7 @@
 [package]
 name = "replay"
 version = "0.0.1"
-description = "The comparers that hold the engine's answers against recorded ones: the verdicts of import-linter against a file of records."
+description = "The comparers that hold the engine's answers against recorded ones, the verdicts of import-linter first, and the runner of the specification's cases."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

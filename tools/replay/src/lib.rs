@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The comparers that hold the engine's answers against recorded ones: the verdicts of import-linter against a file of records.
+//! The comparers that hold the engine's answers against recorded ones, the verdicts of import-linter first, and the runner of the specification's cases.
 //!
 //! Each side is read into one form, [`Answers`]: for each commit, each
 //! rule's verdict, the fingerprints of its breaches and the proofs listed

@@ -6,6 +6,7 @@ use serde_json::{Map, json};
 
 use crate::render;
 
+mod dropped;
 mod made;
 mod passed;
 mod rare;

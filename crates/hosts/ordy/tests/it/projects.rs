@@ -168,9 +168,21 @@ const POETRY: [(&str, &str); 5] = [
     ("plugins/extra/README.txt", "No plugin yet.\n"),
 ];
 
+/// The files of a repository whose project of hatchling names the packages `lib/shop` and `plugins/extra`, of which the second holds no file ending in `.py`, and nor does `plugins`.
+const HATCHLING: [(&str, &str); 5] = [
+    (
+        "pyproject.toml",
+        "[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"lib/shop\", \"plugins/extra\"]\n",
+    ),
+    ("lib/shop/__init__.py", ""),
+    ("lib/shop/cart.py", "import shop.pricing\n"),
+    ("lib/shop/pricing.py", "import shop.cart\n"),
+    ("plugins/extra/README.txt", "No plugin yet.\n"),
+];
+
 /// The program drops each stated root that holds no file, whatever the backend that states it, keeps the project's other stated root, and names the root dropped.
 ///
-/// Scenario: two repositories that `git init` made, each holding `lib/shop/cart.py`, which imports `shop.pricing`, and `lib/shop/pricing.py`, which imports `shop.cart`: one whose project of setuptools has the `where` `lib` and `plugins`, `plugins` holding `README.txt` alone; and one whose project of poetry-core names `shop` from `lib` and `extra` from `plugins`, `plugins/extra` holding `README.txt` alone. The program is asked `profile` of each by its path.
+/// Scenario: three repositories that `git init` made, each holding `lib/shop/cart.py`, which imports `shop.pricing`, and `lib/shop/pricing.py`, which imports `shop.cart`: one whose project of setuptools has the `where` `lib` and `plugins`, `plugins` holding `README.txt` alone; one whose project of poetry-core names `shop` from `lib` and `extra` from `plugins`, `plugins/extra` holding `README.txt` alone; and one whose project of hatchling names the packages `lib/shop` and `plugins/extra`, which holds `README.txt` alone. The program is asked `profile` of each by its path.
 ///
 /// Expected behavior:
 /// - each repository is made, and each profile exits `0`;
@@ -179,16 +191,21 @@ const POETRY: [(&str, &str); 5] = [
 #[test]
 fn the_program_drops_a_stated_root_that_holds_no_file_and_keeps_the_others() {
     let (room, home) = fresh("dropping").unwrap();
-    let (setuptools, poetry) = (room.join("setuptools"), room.join("poetry"));
+    let (setuptools, poetry, hatchling) = (
+        room.join("setuptools"),
+        room.join("poetry"),
+        room.join("hatchling"),
+    );
     let made = [
         repository(&setuptools, &home, &DROPPING).unwrap(),
         repository(&poetry, &home, &POETRY).unwrap(),
+        repository(&hatchling, &home, &HATCHLING).unwrap(),
     ];
     let ask = |folder: &Path| asked(folder, &home).unwrap();
 
-    let printed = [ask(&setuptools), ask(&poetry)];
+    let printed = [ask(&setuptools), ask(&poetry), ask(&hatchling)];
 
-    assert_eq!(made, [true, true]);
+    assert_eq!(made, [true, true, true]);
     for printed in printed {
         assert_eq!(printed.status.code(), Some(0));
         let profile = profiled(&printed).unwrap();
@@ -217,5 +234,70 @@ fn the_program_drops_a_stated_root_that_holds_no_file_and_keeps_the_others() {
             }]
         );
         assert_eq!(profile.roots.passed_over.total(), 0);
+    }
+}
+
+/// The program takes a link named `setup.py` beside a project's file for setuptools' own file, and so passes a project of setuptools over for its form; the reading of a project of another backend does not change for it.
+///
+/// Scenario: two repositories that `git init` made, each holding `lib/shop/__init__.py` and, at its top, a link `setup.py` that leads to `tools/setup.py`, which is not there: one whose project of setuptools has the `where` `lib`, and one whose project of hatchling names the package `lib/shop`. The program is asked `profile` of each by its path.
+///
+/// Expected behavior:
+/// - each repository is made, and each profile exits `0`;
+/// - the first is rooted at the top, inferred, and passes `pyproject.toml` over for a form that is not read;
+/// - the second is rooted at `lib`, stated by `pyproject.toml`, and passes nothing over;
+/// - each leaves the link `setup.py` out.
+#[test]
+fn the_program_takes_a_link_for_setuptools_own_file_of_a_project_of_setuptools_alone() {
+    let (room, home) = fresh("linked-setup").unwrap();
+    let (setuptools, hatchling) = (room.join("setuptools"), room.join("hatchling"));
+    let files =
+        |pyproject: &'static str| [("pyproject.toml", pyproject), ("lib/shop/__init__.py", "")];
+    let made = [
+        repository(&setuptools, &home, &files("[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[tool.setuptools.packages.find]\nwhere = [\"lib\"]\n")).unwrap(),
+        repository(&hatchling, &home, &files("[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"lib/shop\"]\n")).unwrap(),
+    ];
+    for folder in [&setuptools, &hatchling] {
+        std::os::unix::fs::symlink("tools/setup.py", folder.join("setup.py")).unwrap();
+    }
+
+    let printed = [
+        asked(&setuptools, &home).unwrap(),
+        asked(&hatchling, &home).unwrap(),
+    ];
+
+    assert_eq!(made, [true, true]);
+    let codes: Vec<Option<i32>> = printed
+        .iter()
+        .map(|printed| printed.status.code())
+        .collect();
+    assert_eq!(codes, [Some(0); 2]);
+    let [first, second] = printed.map(|printed| profiled(&printed).unwrap());
+    let used = |profile: &formats::Profile| -> Vec<(String, RootSource)> {
+        profile
+            .roots
+            .used
+            .items()
+            .iter()
+            .map(|root| (root.folder.clone(), root.source.clone()))
+            .collect()
+    };
+    let passed = |profile: &formats::Profile| -> Vec<(String, Why)> {
+        profile
+            .roots
+            .passed_over
+            .items()
+            .iter()
+            .map(|passed| (passed.file.clone(), passed.why.clone()))
+            .collect()
+    };
+    assert_eq!(used(&first), [(".".to_owned(), RootSource::Inferred)]);
+    assert_eq!(passed(&first), [("pyproject.toml".to_owned(), Why::Form)]);
+    let stated = RootSource::Stated {
+        file: "pyproject.toml".to_owned(),
+    };
+    assert_eq!(used(&second), [("lib".to_owned(), stated)]);
+    assert_eq!(passed(&second), []);
+    for profile in [&first, &second] {
+        assert_eq!(profile.unread.left_out.links.files(), ["setup.py"]);
     }
 }

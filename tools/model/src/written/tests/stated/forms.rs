@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project's file states where this version does not read its form (1.31): the project is passed over, and its root inferred (1.19).
 
-use super::super::super::{Reading, TOP, Value, Why, stated};
+use super::super::super::{Beside, Reading, TOP, Value, Why, stated};
 use super::{
-    DEV_DIRS, FLAT, Held, Keyed, LIB, MODULE, MODULES, PACKAGE_DIR, PACKAGES, SRC, WHEEL, WHERE,
+    DEV_DIRS, FLAT, Held, Keyed, LIB, MODULE, MODULES, PACKAGE_DIR, PACKAGES, SRC, WHERE,
     each_held, file, found, hatch, lib_dir, list, st, table, text,
 };
 
-/// Returns what a file of a form that is not read gives: the reading, `inferred` as the root, and the project passed over for its form.
+/// Returns what a file of a form that is not read gives: the reading, `inferred` as the root, the project passed over for its form, and no root dropped.
 fn not_read(inferred: &str) -> Held {
-    (Reading::NotRead, Ok(found(&[inferred])), Some(Why::NotRead))
+    (
+        Reading::NotRead,
+        Ok(found(&[inferred])),
+        Some(Why::NotRead),
+        Vec::new(),
+    )
 }
 
-/// A project of setuptools whose file states its layout in a form that this version does not read is not read, and its root is inferred, whatever else the file states.
+/// A project of setuptools whose file is of a form that this version does not read is not read, and its root is inferred, whatever its other keys give.
 ///
 /// Scenario: projects of `setuptools.build_meta` at the tree's top, each with its package in its folder unless said: with a `setup.py` beside the file, and with a `setup.cfg`; whose `package-dir` gives `demo_pkg` the folder `code/inner`; whose `where` is empty, its package under `src`; whose `packages` is an empty list, and an empty table; whose `py-modules` is empty; whose `package-dir` gives the empty name `lib` beside a `find` with no `where`, its package under `lib`; whose `where` is `src`, its package there, beside a `setup.py`; whose `packages` lists the package beside an empty `py-modules`; and whose `package-dir` gives the empty name `lib`, its package there, beside an empty `packages`.
 ///
@@ -76,12 +81,12 @@ const HATCH_FORMS: [&[&str]; 6] = [
     ],
 ];
 
-/// A project of another backend whose file states its layout in a form that this version does not read is not read, and its root is inferred.
+/// A project of another backend whose file is of a form that this version does not read is not read, and its root is inferred.
 ///
-/// Scenario: projects at the tree's top, each with its package under `lib` unless said: of the backend `maturin`, its package in its folder; of hatchling, giving each of the build's `sources`, `only-include` and `dev-mode-exact` and the wheel's `sources`, `only-include` and `dev-mode-dirs`; giving the wheel's `dev-mode-dirs` of `src` beside the build's of `lib`, which a build in place passes over for the wheel's; whose wheel's `packages` name `data/assets`, which holds a JSON file alone; `lib/demo`, beside which `lib/demo_pkg` stands; and `pkg`, which holds `pkg/.py` alone, a file named `.py` alone; and of flit-core, whose module `nowhere` stands in no folder, its package in its folder, and whose module `demo_pkg` stands both under `src` and in its folder.
+/// Scenario: projects at the tree's top, each with its package under `lib` unless said: of the backend `maturin`, its package in its folder; of hatchling, giving each of the build's `sources`, `only-include` and `dev-mode-exact` and the wheel's `sources`, `only-include` and `dev-mode-dirs`; giving the wheel's `dev-mode-dirs` of `src` beside the build's of `lib`, which a build in place passes over for the wheel's; and of flit-core, whose module `nowhere` stands in no folder, its package in its folder, and whose module `demo_pkg` stands both under `src` and in its folder.
 ///
 /// Expected behavior:
-/// - each of the thirteen is read as not read: a file named `.py` alone is no file that a package holds;
+/// - each of the ten is read as not read;
 /// - each is rooted at the top, inferred, as no file of it stands under `src`, but the eighth and the last, rooted at `src`, inferred.
 #[test]
 fn a_form_of_another_backend_that_this_version_does_not_read_leaves_the_root_inferred() {
@@ -99,15 +104,6 @@ fn a_form_of_another_backend_that_this_version_does_not_read_leaves_the_root_inf
             hatch(vec![(DEV_DIRS, list(&["lib"])), wheel_dirs]),
             lib_and_src,
         ),
-        (
-            hatch(vec![(WHEEL, list(&["data/assets"]))]),
-            &["lib/demo_pkg/__init__.py", "data/assets/x.json"],
-        ),
-        (hatch(vec![(WHEEL, list(&["lib/demo"]))]), LIB),
-        (
-            hatch(vec![(WHEEL, list(&["pkg"]))]),
-            &["lib/demo_pkg/__init__.py", "pkg/.py"],
-        ),
         (flit("nowhere"), FLAT),
         (
             flit("demo_pkg"),
@@ -117,38 +113,81 @@ fn a_form_of_another_backend_that_this_version_does_not_read_leaves_the_root_inf
 
     let got = each_held(&cases);
 
-    let mut inferred = vec![not_read(TOP); 13];
+    let mut inferred = vec![not_read(TOP); 10];
     inferred[7] = not_read("src");
-    inferred[12] = not_read("src");
+    inferred[9] = not_read("src");
     assert_eq!(got, inferred);
 }
 
-/// A file beside which setuptools' own files stand is read for the files in the project's folder, not the tree's top.
+/// A file beside which setuptools' own files stand is read for what stands in the project's folder, a file or a link, not for the tree's files.
 ///
-/// Scenario: a project of `setuptools.build_meta` at `p` that states no key, its package in its folder: with a `setup.py` in its folder, with a `setup.cfg` there, and with a `setup.py` and a `setup.cfg` at the tree's top alone.
+/// Scenario: a project of `setuptools.build_meta` at `p` that states no key, its package in its folder, is read with, beside its file: a file `setup.py`; a file `setup.cfg`; a link `setup.py`; a link `setup.cfg`; a file `setup.pyc` and a link `other.py`; and nothing, the tree holding `setup.py` and `setup.cfg` at its top and `p/lib/setup.py` in a folder of the project.
 ///
 /// Expected behavior:
-/// - the first two are read as not read, and the third as stating nothing.
+/// - the first four are read as not read, a link counting as a file does;
+/// - the fifth and the sixth state nothing: a file or a link of another name is none of the two, and nor is a file of either name that stands elsewhere in the tree.
 #[test]
 fn setuptools_own_files_are_looked_for_in_the_project_s_folder() {
     let file = st(Vec::new());
-    let reading = |beside: &[&str]| {
-        let mut paths: Vec<String> = beside.iter().map(|path| (*path).to_owned()).collect();
+    let named = |name: &str| name.to_owned();
+    let reading = |elsewhere: &[&str], beside: &[Beside]| {
+        let mut paths: Vec<String> = elsewhere.iter().map(|path| (*path).to_owned()).collect();
         paths.extend([
             "p/demo_pkg/__init__.py".to_owned(),
             "p/pyproject.toml".to_owned(),
         ]);
-        stated("p", Some(&file), &paths)
+        stated("p", Some(&file), &paths, beside)
     };
 
     let readings = [
-        reading(&["p/setup.py"]),
-        reading(&["p/setup.cfg"]),
-        reading(&["setup.py", "setup.cfg"]),
+        reading(&["p/setup.py"], &[Beside::File(named("setup.py"))]),
+        reading(&["p/setup.cfg"], &[Beside::File(named("setup.cfg"))]),
+        reading(&[], &[Beside::Link(named("setup.py"))]),
+        reading(&[], &[Beside::Link(named("setup.cfg"))]),
+        reading(
+            &["p/setup.pyc"],
+            &[
+                Beside::File(named("setup.pyc")),
+                Beside::Link(named("other.py")),
+            ],
+        ),
+        reading(&["setup.py", "setup.cfg", "p/lib/setup.py"], &[]),
     ];
 
-    assert_eq!(
-        readings,
-        [Reading::NotRead, Reading::NotRead, Reading::Nothing]
+    assert_eq!(readings[0..4], vec![Reading::NotRead; 4]);
+    assert_eq!(readings[4..6], vec![Reading::Nothing; 2]);
+}
+
+/// A link is no file where flit-core's module is looked for: a module stands where a file of the tree stands, and never where a link of its name does.
+///
+/// Scenario: a project of `flit_core.buildapi` at the tree's top whose `module.name` is `setup` is read three times: with the file `setup.py` among the tree's files and beside the project's file; with a link `setup.py` beside the project's file and no such file; and with the file `src/setup.py`, beside a link `setup.py`.
+///
+/// Expected behavior:
+/// - with the file, the module stands in the project's folder, and the top is stated;
+/// - with the link alone, the module stands nowhere, and the file is of a form that is not read;
+/// - with the file under `src` and the link beside, `src` is stated: the link does not make the module stand in both.
+#[test]
+fn a_link_named_as_flit_core_s_module_is_no_file_of_it() {
+    let file = file(Some("flit_core.buildapi"), vec![(MODULE, text("setup"))]);
+    let link = [Beside::Link("setup.py".to_owned())];
+    let paths = |files: &[&str]| -> Vec<String> {
+        files
+            .iter()
+            .chain(&["pyproject.toml"])
+            .map(|path| (*path).to_owned())
+            .collect()
+    };
+
+    let as_file = stated(
+        TOP,
+        Some(&file),
+        &paths(&["setup.py"]),
+        &[Beside::File("setup.py".to_owned())],
     );
+    let as_link = stated(TOP, Some(&file), &paths(&[]), &link);
+    let under_src = stated(TOP, Some(&file), &paths(&["src/setup.py"]), &link);
+
+    assert_eq!(as_file, Reading::Roots(vec![TOP.to_owned()]));
+    assert_eq!(as_link, Reading::NotRead);
+    assert_eq!(under_src, Reading::Roots(vec!["src".to_owned()]));
 }

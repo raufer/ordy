@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::super::{Project, Reading, TOP, Unfound, Value, Why, roots, stated};
+use super::super::{Beside, Project, Reading, TOP, Unfound, Value, Why, roots, stated};
 
 mod forms;
 mod hatchling;
@@ -68,14 +68,28 @@ fn file(backend: Option<&str>, keyed: Vec<Keyed<'_>>) -> Value {
     Value::Table(fields)
 }
 
-/// What a case gives: the reading of the project's file; the roots found from it, or why there are none; and why the project is passed over, where it is.
-type Held = (Reading, Result<Vec<String>, Unfound>, Option<Why>);
+/// What a case gives: the reading of the project's file; the roots found from it, or why there are none; why the project is passed over, where it is; and the stated roots dropped, in the order stated.
+type Held = (
+    Reading,
+    Result<Vec<String>, Unfound>,
+    Option<Why>,
+    Vec<String>,
+);
+
+/// Returns what stands beside the file of a project at the tree's top, of `files`: each file that stands in no folder, by its name.
+fn beside(files: &[&str]) -> Vec<Beside> {
+    files
+        .iter()
+        .filter(|path| !path.contains('/'))
+        .map(|name| Beside::File((*name).to_owned()))
+        .collect()
+}
 
 /// Returns what a tree whose top is the one project gives, with `file` as its `pyproject.toml` and `files` beside it.
 fn held(file: &Value, files: &[&str]) -> Held {
     let mut paths: Vec<String> = files.iter().map(|path| (*path).to_owned()).collect();
     paths.push("pyproject.toml".to_owned());
-    let reading = stated(TOP, Some(file), &paths);
+    let reading = stated(TOP, Some(file), &paths, &beside(files));
     let codebase: Vec<String> = paths
         .iter()
         .filter(|path| {
@@ -95,8 +109,18 @@ fn held(file: &Value, files: &[&str]) -> Held {
         .ok()
         .and_then(|found| found.passed.first())
         .map(|passed| passed.why.clone());
+    let dropped = found.as_ref().map_or_else(
+        |_| Vec::new(),
+        |found| {
+            found
+                .dropped
+                .iter()
+                .map(|dropped| dropped.root.clone())
+                .collect()
+        },
+    );
     let folders = found.map(|found| found.roots.into_iter().map(|root| root.folder).collect());
-    (reading, folders, why)
+    (reading, folders, why, dropped)
 }
 
 /// Returns what each of `cases`, a file with the files beside it, gives.
@@ -112,14 +136,24 @@ fn found(folders: &[&str]) -> Vec<String> {
     folders.iter().map(|folder| (*folder).to_owned()).collect()
 }
 
-/// Returns what a file that states `folders` gives: the reading, and those folders as the roots.
+/// Returns what a file that states `folders` gives, where each holds a file: the reading, those folders as the roots, and none dropped.
 fn states(folders: &[&str]) -> Held {
-    (Reading::Roots(found(folders)), Ok(found(folders)), None)
+    dropping(folders, folders, &[])
+}
+
+/// Returns what a file that states `folders` gives, where those of `dropped` hold no file: the reading, `roots` as the roots found, and those dropped.
+fn dropping(folders: &[&str], roots: &[&str], dropped: &[&str]) -> Held {
+    (
+        Reading::Roots(found(folders)),
+        Ok(found(roots)),
+        None,
+        found(dropped),
+    )
 }
 
 /// Returns what a file that states nothing gives: the reading, and `inferred` as the root.
 fn nothing(inferred: &str) -> Held {
-    (Reading::Nothing, Ok(found(&[inferred])), None)
+    (Reading::Nothing, Ok(found(&[inferred])), None, Vec::new())
 }
 
 /// The package `demo_pkg` under `src`.
@@ -265,13 +299,13 @@ fn wheel(names: &[&str]) -> Value {
     hatch(vec![(WHEEL, list(names))])
 }
 
-/// A project of hatchling is rooted where a build of it in place puts the folder above each package that holds a Python file, the packages taken by the number of their parts and then by their paths.
+/// A project of hatchling states the folder above each package that it names, the packages taken by the number of their parts and then by their paths, and is rooted at each such folder that holds a file.
 ///
-/// Scenario: projects of `hatchling.build` at the tree's top, as hatchling 1.33.0 builds each in place: no key, the package under `src` and in the folder; the wheel's `packages` naming `lib/demo_pkg`; `src`, itself the package; `b/demo_pkg`, `c/two` and `a/one`; `src/core` and `src-extra/plugin`; `lib/demo_pkg` and `data/assets`, which holds a JSON file alone; `lib/demo_pkg` and `src/demo`, beside which `src/demo_extra` stands; `src/demo_pkg/.`; `src/demo_pkg/..`; the module file `lib/demo_mod.py`; `a/b/pkg`, of three parts; an empty list, the package under `src`; `src/demo_pkg` with a `force-include`; `src/demo_pkg` and `src-extra/ns/plugin`; `a/b/pkg` and `z/pkg2`; and `.` and `src/..`, the project's folder itself, the package in the folder.
+/// Scenario: projects of `hatchling.build` at the tree's top, each of whose packages is or holds a file ending in `.py`, so that the folders stated are those that hatchling 1.33.0 puts on the path when it builds the project in place: no key, the package under `src` and in the folder; the wheel's `packages` naming `lib/demo_pkg`; `src`, itself the package; `b/demo_pkg`, `c/two` and `a/one`; `src/core` and `src-extra/plugin`; `src/demo_pkg/.`; `src/demo_pkg/..`; the module file `lib/demo_mod.py`; `a/b/pkg`, of three parts; an empty list, the package under `src`; `src/demo_pkg` with a `force-include`; `src/demo_pkg` and `src-extra/ns/plugin`; `a/b/pkg` and `z/pkg2`; and `.` and `src/..`, the project's folder itself, the package in the folder.
 ///
 /// Expected behavior:
 /// - the files with no key state nothing, and are rooted at `src` and at the top;
-/// - the wheel's packages state `lib`; the top; `a`, `b` and `c`; `src-extra` and then `src`; `lib` alone; `lib` alone; `src`; the top; `lib`; `a/b`; the top for the empty list; and `src` beside the `force-include`;
+/// - the wheel's packages state `lib`; the top; `a`, `b` and `c`; `src-extra` and then `src`; `src`; the top; `lib`; `a/b`; the top for the empty list; and `src` beside the `force-include`;
 /// - packages of different depths state the shallower first: `src` and then `src-extra/ns`, and `z` and then `a/b`;
 /// - a package that is the project's folder states that folder, the top.
 #[test]
@@ -283,7 +317,7 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
             table(vec![("extra/tool.py", text("demo_pkg/tool.py"))]),
         ),
     ]);
-    let cases: [(Value, &[&str]); 18] = [
+    let cases: [(Value, &[&str]); 16] = [
         (hatch(Vec::new()), SRC),
         (hatch(Vec::new()), FLAT),
         (wheel(&["lib/demo_pkg"]), LIB),
@@ -295,14 +329,6 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
         (
             wheel(&["src/core", "src-extra/plugin"]),
             &["src/core/__init__.py", "src-extra/plugin/__init__.py"],
-        ),
-        (
-            wheel(&["lib/demo_pkg", "data/assets"]),
-            &["lib/demo_pkg/__init__.py", "data/assets/x.json"],
-        ),
-        (
-            wheel(&["lib/demo_pkg", "src/demo"]),
-            &["lib/demo_pkg/__init__.py", "src/demo_extra/__init__.py"],
         ),
         (wheel(&["src/demo_pkg/."]), SRC),
         (wheel(&["src/demo_pkg/.."]), SRC),
@@ -327,13 +353,11 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
 
     let got = each_held(&cases);
 
-    let stated: [&[&str]; 16] = [
+    let stated: [&[&str]; 14] = [
         &["lib"],
         &[TOP],
         &["a", "b", "c"],
         &["src-extra", "src"],
-        &["lib"],
-        &["lib"],
         &["src"],
         &[TOP],
         &["lib"],

@@ -50,14 +50,6 @@ pub(super) fn joined(folder: &str, name: &str) -> String {
     }
 }
 
-/// Returns whether `path` stands under `folder`.
-pub(super) fn under(folder: &str, path: &str) -> bool {
-    folder == TOP
-        || path
-            .strip_prefix(folder)
-            .is_some_and(|rest| rest.starts_with('/'))
-}
-
 /// Returns the folders that `paths` name from the project's `folder` (1.24).
 ///
 /// # Errors

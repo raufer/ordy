@@ -142,7 +142,7 @@ fn a_folder_that_a_key_names_is_read_from_the_project_s_folder() {
     let paths = vec!["p/pyproject.toml".to_owned()];
     let module_root = |root: &str| {
         let file = one("uv_build", (MODULE_ROOT, text(root)));
-        stated("p", Some(&file), &paths)
+        stated("p", Some(&file), &paths, &[])
     };
 
     let readings: Vec<Reading> = ["./src/", "src/.", ".", "", "../shared"]

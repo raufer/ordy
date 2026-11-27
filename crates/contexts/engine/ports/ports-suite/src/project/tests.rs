@@ -5,7 +5,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use ports::{MemoryProjects, Projects, Reading};
+use ports::{Beside, MemoryProjects, Projects, Reading};
 
 use super::assert_reads_by_content;
 
@@ -50,9 +50,9 @@ fn planted(lie: Lie) -> Planted {
 }
 
 impl Projects for Planted {
-    fn reading(&self, folder: &str, file: &[u8], paths: &[String]) -> Reading {
+    fn reading(&self, folder: &str, file: &[u8], paths: &[String], beside: &[Beside]) -> Reading {
         self.asked.set(self.asked.get() + 1);
-        let honest = self.honest.reading(folder, file, paths);
+        let honest = self.honest.reading(folder, file, paths, beside);
         match self.lie {
             Lie::CarriesWhatItRead => self.carrying(file, honest),
             Lie::CountsItsCalls => Reading::Roots(vec![self.asked.get().to_string()]),

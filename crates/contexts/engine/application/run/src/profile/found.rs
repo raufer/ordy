@@ -26,7 +26,7 @@ pub struct Root {
 /// Why a project was passed over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// Its file states its layout in a form that this version does not read.
+    /// Its file is of a form that this version does not read.
     Form,
     /// Its file is invalid, and this says why, in the words of what read it.
     Invalid(String),

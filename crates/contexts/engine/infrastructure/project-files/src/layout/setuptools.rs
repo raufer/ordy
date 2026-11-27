@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project of setuptools states of its roots (1.25, 1.30 and 1.31 of `docs/spec/graph.md`).
 
-use ports::Reading;
+use ports::{Beside, Reading};
 
-use super::folders::{all_placed, joined, placed, stating};
+use super::folders::{all_placed, placed, stating};
 use super::keys::{Table, Why, at, listed, misread, texts};
 use crate::value::Value;
+
+/// The names of setuptools' own two files: a project beside whose file one stands, as a file or as a link, is described by that file too, in a form that this version does not read (1.31).
+const OWN: [&str; 2] = ["setup.py", "setup.cfg"];
 
 /// Names what a project of setuptools gives under `tool.setuptools.packages`.
 enum Packages {
@@ -72,12 +75,19 @@ fn package_dirs<'v>(folder: &str, file: &'v Table) -> Result<Option<Vec<(&'v str
         .map(Some)
 }
 
-/// Returns what a project of setuptools states (1.25, 1.30, 1.31): every key is judged before any is stated.
+/// Returns whether one of setuptools' own two files stands among `beside`, as a file or as a link: a build reads it through a link as it reads a file (1.31).
+fn described_beside(beside: &[Beside]) -> bool {
+    beside.iter().any(|entry| match entry {
+        Beside::File(name) | Beside::Link(name) => OWN.contains(&name.as_str()),
+    })
+}
+
+/// Returns what a project of setuptools states (1.25, 1.30, 1.31): every key is judged before any is stated. `beside` is what stands beside the project's file.
 ///
 /// # Errors
 ///
 /// Where the file is invalid (1.30).
-pub(super) fn reading(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Why> {
+pub(super) fn reading(folder: &str, file: &Table, beside: &[Beside]) -> Result<Reading, Why> {
     let dirs = package_dirs(folder, file)?.unwrap_or_default();
     let packages = packages(folder, file)?;
     let modules = listed(file, &["tool", "setuptools", "py-modules"])?;
@@ -85,9 +95,7 @@ pub(super) fn reading(folder: &str, file: &Table, paths: &[String]) -> Result<Re
         .iter()
         .find(|(name, _)| name.is_empty())
         .map(|(_, dir)| dir.clone());
-    let beside = |name: &str| paths.contains(&joined(folder, name));
-    let not_read = beside("setup.py")
-        || beside("setup.cfg")
+    let not_read = described_beside(beside)
         || dirs.iter().any(|(name, _)| !name.is_empty())
         || modules.as_ref().is_some_and(Vec::is_empty)
         || match &packages {

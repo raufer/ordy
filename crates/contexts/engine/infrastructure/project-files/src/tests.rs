@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Why a file is invalid, as the reader says it.
 
-use ports::{Projects, Reading};
+use ports::{Beside, Projects, Reading};
 
 use crate::ProjectFiles;
 
 /// Returns why the file of `text`, of the project at `p`, is invalid, or what it states otherwise.
 fn why(text: &[u8]) -> Result<String, Reading> {
-    match ProjectFiles.reading("p", text, &[]) {
+    match ProjectFiles.reading("p", text, &[], &[]) {
         Reading::Invalid(why) => Ok(why),
         reading @ (Reading::Roots(..) | Reading::Nothing | Reading::NotRead) => Err(reading),
     }
@@ -79,7 +79,7 @@ fn an_invalid_file_says_why() {
 #[test]
 fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
     let paths = vec!["x.py".to_owned()];
-    let why = |text: &str| match ProjectFiles.reading(".", text.as_bytes(), &paths) {
+    let why = |text: &str| match ProjectFiles.reading(".", text.as_bytes(), &paths, &[]) {
         Reading::Invalid(why) => Ok(why),
         reading @ (Reading::Roots(..) | Reading::Nothing | Reading::NotRead) => Err(reading),
     };
@@ -111,21 +111,80 @@ fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
     );
 }
 
-/// A package of hatchling is read by the files under it whose name ends in `.py` and holds at least one character before it: one that holds a file named `.py` alone states no folder.
+/// A package of hatchling states the folder above it whatever stands at its path: the reader asks nothing of the tree for it.
 ///
-/// Scenario: a project at the tree's top of hatchling whose wheel's `packages` names `pkg` is read twice: beside `pkg/.py` and `pyproject.toml` alone, and beside `pkg/a.py` and `pyproject.toml`.
+/// Scenario: a project at the tree's top of hatchling whose wheel's `packages` names `pkg` and `data/assets` is read four times: in a tree of no file; beside `pkg/.py`, a file named `.py` alone; beside `pkg/a.py` and `data/assets/x.json`; and beside `data/tool.py`.
 ///
 /// Expected behavior:
-/// - beside `pkg/.py` alone, the file is of a form that is not read: none of the packages that it names holds a file of the codebase;
-/// - beside `pkg/a.py`, it states the top.
+/// - each of the four states the top and then `data`, the folder above each package: a package that holds no file ending in `.py`, and one that is not there, state the folder above them as a package that holds a module does.
 #[test]
-fn a_package_of_hatchling_that_holds_a_file_named_py_alone_states_no_folder() {
-    let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\"]\n";
-    let beside = |module: &str| vec![module.to_owned(), "pyproject.toml".to_owned()];
+fn a_package_of_hatchling_states_the_folder_above_it_whatever_it_holds() {
+    let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\", \"data/assets\"]\n";
+    let trees: [&[&str]; 4] = [
+        &[],
+        &["pkg/.py"],
+        &["pkg/a.py", "data/assets/x.json"],
+        &["data/tool.py"],
+    ];
 
-    let alone = ProjectFiles.reading(".", file, &beside("pkg/.py"));
-    let named = ProjectFiles.reading(".", file, &beside("pkg/a.py"));
+    let readings = trees.map(|files| {
+        let paths: Vec<String> = files.iter().map(|path| (*path).to_owned()).collect();
+        ProjectFiles.reading(".", file, &paths, &[])
+    });
 
-    assert_eq!(alone, Reading::NotRead);
-    assert_eq!(named, Reading::Roots(vec![".".to_owned()]));
+    let stated = Reading::Roots(vec![".".to_owned(), "data".to_owned()]);
+    assert_eq!(
+        readings,
+        [stated.clone(), stated.clone(), stated.clone(), stated]
+    );
+}
+
+/// One of setuptools' own two files beside a project's file, as a file or as a link, makes a file of setuptools of a form that is not read, and changes no other backend's reading: a link is no file to them.
+///
+/// Scenario: three files at the tree's top are each read five times, with, beside the file: nothing; the file `setup.py`, which is then a path of the tree too; the link `setup.py`; the file `setup.cfg`, a path of the tree too; and the link `setup.cfg`. The files are one of setuptools whose `where` is `src`; one of hatchling whose `packages` names `tools`; and one of flit-core whose module is `setup`.
+///
+/// Expected behavior:
+/// - setuptools' states `src` with nothing beside it, and is of a form that is not read beside each of the four;
+/// - hatchling's states the top beside each of the five;
+/// - flit-core's states the top beside the file `setup.py`, which is its module, and is of a form that is not read beside the four others, its module standing nowhere: the link `setup.py` is no file of the tree.
+#[test]
+fn setuptools_own_files_beside_a_project_s_file_change_its_reading_alone() {
+    let setuptools = "[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[tool.setuptools.packages.find]\nwhere = [\"src\"]\n";
+    let hatchling = "[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"tools\"]\n";
+    let flit = "[build-system]\nbuild-backend = \"flit_core.buildapi\"\n[tool.flit.module]\nname = \"setup\"\n";
+    let file = |name: &str| (vec![name.to_owned()], vec![Beside::File(name.to_owned())]);
+    let link = |name: &str| (Vec::new(), vec![Beside::Link(name.to_owned())]);
+    let around = [
+        (Vec::new(), Vec::new()),
+        file("setup.py"),
+        link("setup.py"),
+        file("setup.cfg"),
+        link("setup.cfg"),
+    ];
+    let read = |text: &str| -> Vec<Reading> {
+        around
+            .iter()
+            .map(|(paths, beside)| ProjectFiles.reading(".", text.as_bytes(), paths, beside))
+            .collect()
+    };
+
+    let (by_setuptools, by_hatchling, by_flit) = (read(setuptools), read(hatchling), read(flit));
+
+    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()]);
+    let not_read = || Reading::NotRead;
+    assert_eq!(
+        by_setuptools,
+        [
+            stating("src"),
+            not_read(),
+            not_read(),
+            not_read(),
+            not_read()
+        ]
+    );
+    assert_eq!(by_hatchling, vec![stating("."); 5]);
+    assert_eq!(
+        by_flit,
+        [not_read(), stating("."), not_read(), not_read(), not_read()]
+    );
 }

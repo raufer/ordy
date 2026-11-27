@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::example::{Plant, example, planted, refused_at};
-use crate::{Listed, Possible, Profile};
+use crate::{Listed, Possible, Profile, RootSource};
 
 /// A profile with the roots, the imports and the cycles that only possible edges close reads back as it was written.
 ///
@@ -192,6 +192,52 @@ fn a_reader_refuses_roots_dropped_that_do_not_hold_together() {
 
     assert_eq!(refused, [Some("roots.dropped"); 4]);
     assert_eq!(read, Ok(vec!["z".to_owned(), "a".to_owned()]));
+}
+
+/// A reader reads a profile in which one folder stands both as a root and as a root dropped, whichever file drops it.
+///
+/// Scenario: the example's profile, whose root `tools` is inferred, is read twice with no project passed over and with `tools` dropped too, after `plugins` of `pyproject.toml`: once as stated by `tools/pyproject.toml`, the file of the project that the root is inferred for, and once as stated by `pyproject.toml`, another project's.
+///
+/// Expected behavior:
+/// - each is read, with `tools` in `roots.used` as inferred and in `roots.dropped` under the file that it was given.
+#[test]
+fn a_reader_reads_a_folder_that_stands_both_as_a_root_and_as_a_root_dropped() {
+    let both = |file: &str| {
+        let dropped = json!([
+            { "folder": "plugins", "file": "pyproject.toml" },
+            { "folder": "tools", "file": file }
+        ]);
+        planted(move |profile| {
+            profile["roots"]["passed_over"] =
+                json!({ "count": 0, "total": 0, "truncated": false, "projects": [] });
+            profile["roots"]["dropped"] =
+                json!({ "count": 2, "total": 2, "truncated": false, "roots": dropped });
+        })
+    };
+    let held = |value: &Value| {
+        Profile::read(value).map(|profile| {
+            let inferred = profile
+                .roots
+                .used
+                .items()
+                .iter()
+                .any(|root| root.folder == "tools" && root.source == RootSource::Inferred);
+            let dropped = profile
+                .roots
+                .dropped
+                .items()
+                .iter()
+                .find(|root| root.folder == "tools")
+                .map(|root| root.file.clone());
+            (inferred, dropped)
+        })
+    };
+
+    let own = held(&both("tools/pyproject.toml"));
+    let other = held(&both("pyproject.toml"));
+
+    assert_eq!(own, Ok((true, Some("tools/pyproject.toml".to_owned()))));
+    assert_eq!(other, Ok((true, Some("pyproject.toml".to_owned()))));
 }
 
 /// A reader refuses a package named twice, whatever the counts of the two.

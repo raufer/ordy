@@ -3,15 +3,12 @@
 
 use facts::{Facts, ParseStatus};
 use graph::TOP;
-use ports::{Entry, Parser, Projects, Reading, Stands, Tree, TreeError};
+use ports::{Beside, Entry, Parser, Projects, Reading, Stands, Tree, TreeError};
 
 use crate::profile::LeftOut;
 
 /// How the name of a codebase's file ends, after one character at least.
 const ENDING: &[u8] = b".py";
-
-/// The names of setuptools' own files, which a build reads beside a project's file whether each stands as a file or as a link (1.31 of `docs/spec/graph.md`).
-const SETUPTOOLS_OWN: [&[u8]; 2] = [b"setup.py", b"setup.cfg"];
 
 /// Returns the name of the entry at `path`, its last part.
 fn name(path: &[u8]) -> &[u8] {
@@ -78,6 +75,25 @@ fn project(path: &str) -> Option<String> {
     }
 }
 
+/// Returns what stands beside the file of the project at `folder` among `entries`: each file and each link that stands in that folder itself and whose name is text, by its name, the project's own file left aside. A nested tree is neither, and what stands in a folder of the project's is not beside its file.
+fn beside(entries: &[Entry], folder: &str) -> Vec<Beside> {
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let path = entry.path.text()?;
+            let (within, name) = path.rsplit_once('/').unwrap_or((TOP, path));
+            if within != folder || name == PYPROJECT {
+                return None;
+            }
+            match entry.stands {
+                Stands::File => Some(Beside::File(name.to_owned())),
+                Stands::Link(_) => Some(Beside::Link(name.to_owned())),
+                Stands::Nested => None,
+            }
+        })
+        .collect()
+}
+
 /// Returns the codebase that `tree` holds, each of its files read by `parser` and each project's file by `projects`.
 ///
 /// The codebase's files are the tree's files whose name ends in `.py` and
@@ -88,8 +104,9 @@ fn project(path: &str) -> Option<String> {
 /// (`docs/spec/graph.md`, 1.12 to 1.14). A folder that holds a
 /// `pyproject.toml` whose path is text is a project (1.15), and its file is
 /// read for what it states of its roots, with the paths that are text of
-/// every file of the tree, and of each link named `setup.py` or
-/// `setup.cfg`, beside it (1.23 to 1.31).
+/// every file of the tree, and with what stands beside it in its folder,
+/// each file and each link by its name: which of them a reading asks of
+/// is the reader's own (1.23 to 1.31).
 ///
 /// # Errors
 ///
@@ -105,27 +122,27 @@ pub(crate) fn read(
         .iter()
         .filter(|entry| match entry.stands {
             Stands::File => true,
-            Stands::Link(_) => SETUPTOOLS_OWN.contains(&name(entry.path.as_bytes())),
-            Stands::Nested => false,
+            Stands::Link(_) | Stands::Nested => false,
         })
         .filter_map(|entry| entry.path.text().map(str::to_owned))
         .collect();
     let mut files = Vec::new();
     let mut stated = Vec::new();
     let (mut links, mut nested, mut not_text) = (Vec::new(), Vec::new(), Vec::new());
-    for Entry { path, stands } in entries {
+    for Entry { path, stands } in &entries {
         match stands {
             Stands::Link(_) => links.push(path.to_string()),
             Stands::Nested => nested.push(path.to_string()),
             Stands::File if python(path.as_bytes()) => match path.text() {
-                Some(text) => files.push((text.to_owned(), parser.facts(&tree.bytes(&path)?))),
+                Some(text) => files.push((text.to_owned(), parser.facts(&tree.bytes(path)?))),
                 None => not_text.push(path.to_string()),
             },
             Stands::File => {
                 if let Some((text, folder)) =
                     path.text().and_then(|text| Some((text, project(text)?)))
                 {
-                    let reading = projects.reading(&folder, &tree.bytes(&path)?, &paths);
+                    let beside = beside(&entries, &folder);
+                    let reading = projects.reading(&folder, &tree.bytes(path)?, &paths, &beside);
                     stated.push(Stated {
                         folder,
                         file: text.to_owned(),

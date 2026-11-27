@@ -5,7 +5,7 @@ use super::{MemoryProjects, Projects, Reading};
 
 /// The in-memory form gives the reading that a test gave for a file's bytes, nothing for any other, and reads bytes that are not UTF-8 as an invalid file.
 ///
-/// Scenario: a form is given the reading `lib` for the bytes of one file and is asked of that file, of another file, and of bytes whose second byte is `0xff`, at the folder `p` with no path beside it; the first file is then given another reading, and asked again.
+/// Scenario: a form is given the reading `lib` for the bytes of one file and is asked of that file, of another file, and of bytes whose second byte is `0xff`, at the folder `p` with no path of the tree and nothing beside it; the first file is then given another reading, and asked again.
 ///
 /// Expected behavior:
 /// - the first file reads as stating `lib`, and then as the reading given after it;
@@ -16,12 +16,12 @@ fn the_form_in_memory_gives_the_reading_given_for_a_file_s_bytes() {
     let lib = Reading::Roots(vec!["lib".to_owned()]);
     let form = MemoryProjects::new().with(b"[tool]\n", lib.clone());
 
-    let given = form.reading("p", b"[tool]\n", &[]);
-    let other = form.reading("p", b"[project]\n", &[]);
-    let odd = form.reading("p", b"a\xff", &[]);
+    let given = form.reading("p", b"[tool]\n", &[], &[]);
+    let other = form.reading("p", b"[project]\n", &[], &[]);
+    let odd = form.reading("p", b"a\xff", &[], &[]);
     let again = form
         .with(b"[tool]\n", Reading::NotRead)
-        .reading("p", b"[tool]\n", &[]);
+        .reading("p", b"[tool]\n", &[], &[]);
 
     assert_eq!((given, again), (lib, Reading::NotRead));
     assert_eq!(other, Reading::Nothing);

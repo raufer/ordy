@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project of hatchling states of its roots (1.26, 1.30 and 1.31 of `docs/spec/graph.md`).
 
-use std::path::Path;
-
 use ports::Reading;
 
-use super::folders::{all_placed, by_path, placed, stating, under};
+use super::folders::{all_placed, by_path, placed, stating};
 use super::keys::{Table, Why, at, listed};
 
 /// The keys of hatchling's tables that place files in a way that this version does not read, where `dev-mode-dirs` names no folder (1.31).
@@ -59,47 +57,35 @@ fn normalised(path: &str) -> String {
     }
 }
 
-/// Returns the folder that a build of hatchling in place puts on the path for each of `packages` that is a file ending in `.py` or under which such a file stands, of `paths`: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26).
+/// Returns the folder above each of `packages`, whatever stands at its path: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26). Whether a folder so stated holds a file of the codebase is the graph's to judge (1.32), and is not asked here.
 ///
 /// # Errors
 ///
 /// Where a package is written from the system's root or is above the tree's top (1.30).
-fn above_packages(folder: &str, packages: &[&str], paths: &[String]) -> Result<Vec<String>, Why> {
-    let holds_python = |package: &str| {
-        paths.iter().any(|path| {
-            let python = Path::new(path)
-                .extension()
-                .is_some_and(|ending| ending == "py");
-            python && (path == package || under(package, path))
-        })
-    };
+fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<String>, Why> {
     let mut written = packages
         .iter()
         .map(|package| {
             let normal = normalised(package);
             let above = normal.rsplit_once('/').map_or("", |(above, _)| above);
+            placed(folder, package)?;
             Ok((
                 normal.matches('/').count(),
                 normal.clone(),
-                placed(folder, package)?,
                 placed(folder, above)?,
             ))
         })
         .collect::<Result<Vec<_>, Why>>()?;
     written.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
-    Ok(written
-        .into_iter()
-        .filter(|(_, _, package, _)| holds_python(package))
-        .map(|(_, _, _, above)| above)
-        .collect())
+    Ok(written.into_iter().map(|(_, _, above)| above).collect())
 }
 
-/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where they name a folder; and else every key that it reads judged before any is stated.
+/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where they name a folder; and else the folder above every package that it names, every key that it reads judged before any is stated.
 ///
 /// # Errors
 ///
 /// Where the file is invalid (1.30).
-pub(super) fn reading(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Why> {
+pub(super) fn reading(folder: &str, file: &Table) -> Result<Reading, Why> {
     let dirs = hatch_texts(file, &["tool", "hatch", "build", "dev-mode-dirs"])?
         .map(|dirs| all_placed(folder, &dirs))
         .transpose()?;
@@ -114,10 +100,9 @@ pub(super) fn reading(folder: &str, file: &Table, paths: &[String]) -> Result<Re
         &["tool", "hatch", "build", "targets", "wheel", "packages"],
     )?;
     let build = hatch_texts(file, &["tool", "hatch", "build", "packages"])?;
-    let packages = wheel.or(build);
-    let folders = packages
-        .as_deref()
-        .map(|packages| above_packages(folder, packages, paths))
+    let folders = wheel
+        .or(build)
+        .map(|packages| above_packages(folder, &packages))
         .transpose()?;
     let mut not_read = false;
     for keys in NOT_READ {
@@ -126,10 +111,9 @@ pub(super) fn reading(folder: &str, file: &Table, paths: &[String]) -> Result<Re
     if not_read {
         return Ok(Reading::NotRead);
     }
-    Ok(match (packages, folders) {
-        (None, _) => Reading::Nothing,
-        (Some(packages), _) if packages.is_empty() => stating(vec![folder.to_owned()]),
-        (Some(_), Some(folders)) if !folders.is_empty() => stating(folders),
-        (Some(_), _) => Reading::NotRead,
+    Ok(match folders {
+        None => Reading::Nothing,
+        Some(folders) if folders.is_empty() => stating(vec![folder.to_owned()]),
+        Some(folders) => stating(folders),
     })
 }

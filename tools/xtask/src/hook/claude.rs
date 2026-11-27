@@ -5,7 +5,7 @@
 //!
 //! | Its event | What is read of it | How a reply is spelled |
 //! |---|---|---|
-//! | `Stop` | `stop_hook_active` | findings: `decision` of `block`, with them as `reason`; `verify` did not run: `additionalContext` of `hookSpecificOutput` |
+//! | `Stop` | `stop_hook_active` | findings: `decision` of `block`, with them as `reason`; `verify` did not run, or a branch is asked to commit or to ship: `additionalContext` of `hookSpecificOutput` |
 //! | `PreToolUse` of `Bash` | `command` of `tool_input` | refused: `permissionDecision` of `deny` in `hookSpecificOutput`, with `permissionDecisionReason` |
 //! | `PreToolUse` of `Edit`, `Write` and `NotebookEdit` | `file_path` or `notebook_path` of `tool_input`, and `permission_mode` | the same |
 //! | `SessionStart` | nothing | `additionalContext` of `hookSpecificOutput` |
@@ -110,7 +110,9 @@ pub fn spell(reply: &Reply) -> Option<String> {
             ("decision", json!("block")),
             ("reason", json!(text)),
         ])),
-        Reply::Unjudged(text) => specific("Stop", &[("additionalContext", text)]),
+        Reply::Unjudged(text) | Reply::Asked(text) => {
+            specific("Stop", &[("additionalContext", text)])
+        }
         Reply::Refused(text) => specific(
             "PreToolUse",
             &[
@@ -142,13 +144,14 @@ mod tests {
 
     /// Each reply is spelled as the one object that its event reads.
     ///
-    /// Scenario: each of the five replies, with a text that holds a quote, a
+    /// Scenario: each of the six replies, with a text that holds a quote, a
     /// line feed and a backslash.
     ///
     /// Expected behavior:
     /// - nothing is spelled for a reply of nothing;
     /// - findings block the stop, with the text as the reason;
-    /// - a run that did not happen is context for the event `Stop`;
+    /// - a run that did not happen is context for the event `Stop`, and so
+    ///   is what a branch is asked;
     /// - a refusal denies the call of the event `PreToolUse`;
     /// - rules are context for the event `SessionStart`;
     /// - the text is escaped as JSON, on one line.
@@ -163,6 +166,12 @@ mod tests {
         );
         assert_eq!(
             spell(&Reply::Unjudged(text.clone())).as_deref(),
+            Some(
+                r#"{"hookSpecificOutput":{"additionalContext":"a \"b\"\nc\\d","hookEventName":"Stop"}}"#
+            )
+        );
+        assert_eq!(
+            spell(&Reply::Asked(text.clone())).as_deref(),
             Some(
                 r#"{"hookSpecificOutput":{"additionalContext":"a \"b\"\nc\\d","hookEventName":"Stop"}}"#
             )

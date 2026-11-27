@@ -43,7 +43,7 @@ impl Stage for Guides {
                 Decision::Run
             }
             Change::Known { .. } => Decision::Skip(context.change.untouched(
-                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, no file at the top that `GUIDE-001` reads, not `crates/map.toml`, no manifest, no Rust file and no Python source of the member, and deletes nothing",
+                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, no skill or command file of a harness, no file at the top that `GUIDE-001` reads, not `crates/map.toml`, no manifest, no Rust file and no Python source of the member, and deletes nothing",
             )),
         }
     }
@@ -78,6 +78,7 @@ impl Stage for Guides {
         outcome
             .findings
             .extend(skills::form::findings(&tree, &others));
+        outcome.findings.extend(skills::reserved::findings(&tree));
         outcome.findings.extend(skills::loaded::findings(&others));
         outcome.findings.extend(said(&tree, &scope, &others));
         match moved::findings(&tree, context, system) {

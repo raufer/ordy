@@ -114,8 +114,14 @@ impl Guide {
 /// Returns the name of the skill whose folder holds `path`.
 #[must_use]
 pub fn skill_of(path: &str) -> Option<&str> {
-    let inside = path.strip_prefix(SKILLS)?.strip_prefix('/')?;
-    inside.split_once('/').map(|(skill, _)| skill)
+    folder_of(path, SKILLS)
+}
+
+/// Returns the name of the folder directly in `root` that holds `path`.
+#[must_use]
+pub fn folder_of<'path>(path: &'path str, root: &str) -> Option<&'path str> {
+    let inside = path.strip_prefix(root)?.strip_prefix('/')?;
+    inside.split_once('/').map(|(folder, _)| folder)
 }
 
 /// Returns the kind of the guide at `path`, from the top, when a file there
@@ -232,10 +238,17 @@ pub fn read(
 /// `.agents/skills/` that holds anything.
 #[must_use]
 pub fn skills(tree: &Tree) -> Vec<String> {
+    folders(tree, SKILLS)
+}
+
+/// Returns the name of every folder directly in `root` that holds anything,
+/// in the order of the names.
+#[must_use]
+pub fn folders(tree: &Tree, root: &str) -> Vec<String> {
     let mut found: Vec<String> = tree
         .entries
         .iter()
-        .filter_map(|path| skill_of(path))
+        .filter_map(|path| folder_of(path, root))
         .map(str::to_owned)
         .collect();
     found.sort();

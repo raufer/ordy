@@ -6,6 +6,7 @@ use std::path::Path;
 
 use crate::changed::{Change, Changed};
 use crate::map::table;
+use crate::stages::guides::skills::reserved;
 use crate::stages::guides::tree::hub_folder;
 use crate::stages::guides::{beside, roster};
 use crate::stages::python::MEMBER;
@@ -64,8 +65,9 @@ impl Scope {
 /// Returns whether a changed path can change the stage's answer. A
 /// manifest, the root's too, adds or moves a crate, a Rust file anywhere
 /// may give a part its own line, define an item that a guide names, or be
-/// the table of the lints, and a Python source of the member may define a
-/// name that the member's hub states.
+/// the table of the lints, a Python source of the member may define a
+/// name that the member's hub states, and a skill or a command file of a
+/// harness may take a name that the harness keeps.
 #[must_use]
 pub fn watched(changed: &Changed) -> bool {
     let path = changed.path.as_str();
@@ -73,6 +75,7 @@ pub fn watched(changed: &Changed) -> bool {
         || hub_folder(path).is_some()
         || beside::names(path)
         || roster::watched(path)
+        || reserved::watched(path)
         || path.rsplit('/').next() == Some("Cargo.toml")
         || path == table::PATH
         || Path::new(path)

@@ -8,7 +8,7 @@
 //!
 //! | Event | What it does |
 //! |---|---|
-//! | `stop` | runs `verify --fast` under a lock; findings go back once, and a second stop in a row ends the turn ([`stop`]) |
+//! | `stop` | runs `verify --fast` under a lock; findings go back once, and a second stop in a row ends the turn ([`stop`]); with nothing found, a branch other than `main` is asked once to commit, and then to ship ([`landing`]) |
 //! | `shell` | refuses a whole tier, a skipped git hook, a push to `main` and a forced push ([`shell`]) |
 //! | `edit` | in a session that can show no prompt, refuses a write to a file that judges a change ([`edit`]) |
 //! | `start` | restates the rules that the changed files are due ([`rules`]) |
@@ -29,6 +29,7 @@ mod ask;
 pub mod claude;
 pub mod edit;
 pub mod event;
+pub mod landing;
 pub mod rules;
 pub mod shell;
 pub mod stop;

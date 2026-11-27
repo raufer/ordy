@@ -325,7 +325,7 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
 /// - the third gives the one root `lib` and drops `plugins` and then `nowhere`, in the order stated, each kept with the top's project;
 /// - the fourth passes the top over for its root `nowhere`, and gives the one root `src`, inferred: `lib` is not taken.
 #[test]
-fn a_stated_root_that_holds_no_file_is_dropped_where_its_build_skips_it() {
+fn a_stated_root_that_holds_no_file_is_dropped_where_its_key_drops_it() {
     let files = owned(&["lib/x.py", "src/shop/__init__.py"]);
     let stating = |folders: &[&str], empty: Empty| {
         roots(

@@ -174,8 +174,8 @@ impl Builder {
     }
 
     /// Gives a missing import of the file at `path`: a name that a
-    /// statement writes and that names something that does not exist, with the hop word `loads` of
-    /// where it stands. `name` is the dotted name that was looked up, or
+    /// statement writes and that names something that does not exist,
+    /// with the hop word `loads` of where it stands. `name` is the dotted name that was looked up, or
     /// the name as it is written, with its dots, where none was, and is
     /// kept as it is given. A name from the top gives nothing, and its
     /// first part gives something: where that part gives nothing, the

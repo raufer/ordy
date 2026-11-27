@@ -27,8 +27,8 @@ pub struct External {
 }
 
 /// A statement of a file that names an external package: one for each
-/// statement and each package that its names enter, kept so that the
-/// statements that enter a package can be counted (2.26).
+/// statement and each package that it names, kept so that the
+/// statements that name a package can be counted (2.26).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Entering {
     /// The file whose statement names the package.

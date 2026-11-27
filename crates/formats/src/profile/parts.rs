@@ -116,7 +116,7 @@ pub struct Missing {
 /// What the codebase's import statements name that is no file of it (section 10 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imports {
-    /// The external packages that they enter.
+    /// The external packages that they name.
     pub external: External,
     /// The missing imports.
     pub missing: Missing,

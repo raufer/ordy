@@ -88,7 +88,7 @@ fn a_reader_refuses_roots_and_projects_passed_over_that_do_not_hold_together() {
     }
 }
 
-/// A reader refuses external packages that are out of their order or named by more statements than name any.
+/// A reader refuses external packages that are out of their order, or named by no statement or by more statements than name any.
 ///
 /// Scenario: the example's profile, whose 5 statements name `requests` by 3 and `yaml` by 2, is read with one thing changed at a time: the two packages in the other order; `yaml` named by 3, as many as `requests`, after it; `yaml` named by 0; `requests` named by 6, more than the 5 statements; and `imports.missing.names` missing.
 ///

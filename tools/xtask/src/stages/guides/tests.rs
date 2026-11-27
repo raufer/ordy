@@ -3,9 +3,12 @@
 //! and what the prose of a guide says.
 
 use super::stage::said;
-use super::{NO_COMMIT, Scope, watched};
+use super::{Guides, NO_COMMIT, Scope, watched};
 use crate::changed::{Change, Changed};
+use crate::context::Context;
+use crate::stage::Stage;
 use crate::stages::guides::roster::{Guide, Kind};
+use crate::stages::guides::stub::context;
 use crate::stages::guides::tree::Tree;
 use std::collections::BTreeSet;
 
@@ -192,4 +195,39 @@ fn another_file_leaves_the_stage_asleep() {
     ] {
         assert!(!wakes((path, false)), "{path}");
     }
+}
+
+/// The stage's note says which hubs it judged, and that every hub was asked for its holders when the change touches code.
+///
+/// Scenario: the changed set against `main` holds a hub alone; then a Rust file.
+///
+/// Expected behavior:
+/// - for the hub, the note says that the stage judged the hubs above each changed path and the hubs owed there, and no more;
+/// - for the Rust file, it says so, and that what every hub names as holding a rule was judged, since the change touches a Rust or Python file.
+#[test]
+fn the_note_says_which_hubs_were_judged_and_that_a_change_to_code_asks_every_hub_for_its_holders() {
+    let changing = |path: &str| Context {
+        change: Change::Known {
+            base: "main".to_owned(),
+            from: "0123456789ab".to_owned(),
+            paths: vec![Changed {
+                path: path.to_owned(),
+                deleted: false,
+            }],
+        },
+        ..context()
+    };
+
+    assert_eq!(
+        Guides.detail(&changing("tools/AGENTS.md")).as_deref(),
+        Some("It judged the hubs above each changed path, and the hubs owed there.")
+    );
+    assert_eq!(
+        Guides
+            .detail(&changing("tools/xtask/src/lib.rs"))
+            .as_deref(),
+        Some(
+            "It judged the hubs above each changed path, and the hubs owed there; and, since the change touches a Rust or Python file, what every hub names as holding a rule."
+        )
+    );
 }

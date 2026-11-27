@@ -14,11 +14,15 @@
 //! stand-in holds those guides too; and the lint on a moved file, in
 //! `moved.rs`, has two, each a branch of a scratch repository with what git
 //! printed in it. That a file which git ignores answers no claim of a guide
-//! is in `held.rs`.
+//! is in `held.rs`, and what a guide names as holding a rule in `holding.rs`,
+//! whose case holds a crate's file of tests whole, beside `holders.txt`, the
+//! census of the repository's own lines that name a holder, with the names
+//! that the tool read on each.
 
 mod case;
 mod every;
 mod held;
+mod holding;
 mod markdown;
 mod moved;
 mod places;

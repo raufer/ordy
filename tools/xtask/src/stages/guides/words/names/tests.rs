@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{code_name, findings, holds};
+use super::{code_name, comment_of, findings, holds, identifiers, underscored};
 use crate::stages::guides::Scope;
 use crate::stages::guides::stub::{Stub, context};
 use crate::stages::guides::tree::Tree;
@@ -328,4 +328,52 @@ fn a_name_that_only_an_ignored_file_holds_does_not_resolve() {
         )]
     );
     assert_eq!(unasked, Vec::<String>::new());
+}
+
+/// The identifiers of a text are its runs of ASCII letters, digits and `_`, and those that hold a `_` are found each once, in order.
+///
+/// Scenario: a text whose first and last words hold a `_`, with between them a word of several `_`, a word with none, a number, a word that opens with `_` and one that ends with it, a lone `_`, and a word against a letter past ASCII; and an empty text.
+///
+/// Expected behavior:
+/// - the identifiers are each run, in order, a run of digits among them, and the letter past ASCII parts two;
+/// - the identifiers with a `_` are those of them that hold one, each once and in the same order, the first and the last of the text among them;
+/// - an empty text gives none of either.
+#[test]
+fn the_identifiers_of_a_text_are_its_runs_and_those_with_an_underscore_are_found_once_each() {
+    let text = "a_b(c_d_e, word 42 _open shut_ _ é_f) g_h";
+
+    let all: Vec<&str> = identifiers(text).collect();
+    let marked: Vec<&str> = underscored(text).collect();
+
+    assert_eq!(
+        all,
+        [
+            "a_b", "c_d_e", "word", "42", "_open", "shut_", "_", "_f", "g_h"
+        ]
+    );
+    assert_eq!(marked, ["a_b", "c_d_e", "_open", "shut_", "_", "_f", "g_h"]);
+    assert_eq!(identifiers("").count(), 0);
+    assert_eq!(underscored("").count(), 0);
+}
+
+/// A file is a source by its ending, and its ending says what opens a comment line.
+///
+/// Scenario: a Rust file, a Python file, a stub, and four files that are none: a manifest, a text, a file with no ending, and a folder.
+///
+/// Expected behavior:
+/// - the Rust file's comment opens with `//`, and the Python file's and the stub's with `#`;
+/// - the four others are no source.
+#[test]
+fn a_file_is_a_source_by_its_ending_which_says_what_opens_a_comment_line() {
+    assert_eq!(comment_of("crates/formats/src/lib.rs"), Some("//"));
+    assert_eq!(comment_of("python/tests/test_a.py"), Some("#"));
+    assert_eq!(comment_of("python/src/ordy/__init__.pyi"), Some("#"));
+    for other in [
+        "Cargo.toml",
+        "docs/notes.txt",
+        "LICENSE",
+        "crates/formats/src/",
+    ] {
+        assert_eq!(comment_of(other), None, "{other}");
+    }
 }

@@ -93,9 +93,9 @@ fn held(file: &Value, files: &[&str]) -> Held {
     let why = found
         .as_ref()
         .ok()
-        .and_then(|found| found.passed.first())
-        .map(|passed| passed.why.clone());
-    let folders = found.map(|found| found.roots.into_iter().map(|root| root.folder).collect());
+        .and_then(|found| found.passed().into_iter().next())
+        .map(|passed| passed.why);
+    let folders = found.map(|found| found.roots().into_iter().map(|root| root.folder).collect());
     (reading, folders, why)
 }
 

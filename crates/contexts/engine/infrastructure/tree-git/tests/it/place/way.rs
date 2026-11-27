@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use ports::TreeError;
 use ports_suite::tree::Prepared;
 
+use super::made::{STATED, drafted, in_place_of_the_kept, refusal_at, state};
 use crate::git::listed_by_git;
 use crate::home::{at_home, listed, paths, these};
-use crate::place::{STATED, in_place_of_the_kept, refusal_at, state};
 use crate::room::{holding, opened};
 
 /// Puts at `link` a link to `target`, in place of whatever stands there.
@@ -89,7 +89,7 @@ fn a_way_that_passes_a_link_outside_the_repository_is_outside_whatever_the_link_
 fn a_file_of_rules_at_the_end_of_as_many_links_as_the_system_follows_is_read_and_one_more_refuses()
 {
     let follows = if cfg!(target_os = "macos") { 32 } else { 40 };
-    let folder = crate::place::drafted("way-links");
+    let folder = drafted("way-links");
     let home = folder.home();
     let top = std::fs::canonicalize(folder.path()).expect("the top resolves");
     let chain = top.join(".git/chain");

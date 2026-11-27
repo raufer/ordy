@@ -6,65 +6,22 @@
 //! system will not place, or that stands inside and cannot be read, a
 //! folder among them, refuses the working tree; a path that does not
 //! open as a file states nothing; and a stated file is looked for afresh
-//! by each working tree. `way.rs` holds what the way to such a file may
-//! pass.
+//! by each working tree.
 
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use ordy_tree_git::Repository;
-use ports::TreeError;
-use ports_suite::tree::{Folder, Prepared};
+use ports_suite::tree::Prepared;
 
+use super::made::{KEPT, STATED, drafted, in_place_of_the_kept, refusal_at, state};
 use crate::git::{git, listed_by_git, stopped_at_its_rules};
 use crate::home::{at_home, listed, paths, these};
 use crate::room::{Locked, holding, opened};
-
-/// What opens the refusal of a stated exclude file.
-pub(crate) const STATED: &str = "The exclude file that the repository's own configuration states";
-
-/// What opens the refusal of the repository's own `info/exclude`.
-pub(crate) const KEPT: &str = "The repository's own `info/exclude`";
-
-/// Returns a repository named `name`, with a home beside it, that holds
-/// `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none
-/// recorded, and whose own files ignore nothing.
-pub(crate) fn drafted(name: &str) -> Folder {
-    let files = Prepared::new()
-        .file("draft.bak", "a draft\n")
-        .file("main.py", "main = 1\n")
-        .file("policy/hidden", "*.bak\n");
-    holding(name, &files)
-}
-
-/// States `path` as the exclude file of the repository at `top`, in the
-/// repository's own configuration.
-pub(crate) fn state(home: &Path, top: &Path, path: &str) {
-    let _ = git(home, top, &["config", "--local", "core.excludesFile", path]);
-}
-
-/// Returns the refusal of the working tree at `top`, where it is refused
-/// as unreadable when it is made: what opens the refusal, and why.
-pub(crate) fn refusal_at(top: &Path) -> Option<(String, String)> {
-    match Repository::open(top).and_then(|repository| repository.working_tree()) {
-        Err(TreeError::Unreadable { what, why }) => Some((what, why)),
-        Ok(_) | Err(_) => None,
-    }
-}
 
 /// Returns what opens the refusal of the working tree at `top`, where it
 /// is refused as unreadable when it is made.
 fn refused_at(top: &Path) -> Option<String> {
     refusal_at(top).map(|(what, _)| what)
-}
-
-/// Puts `stands` in place of the `info/exclude` of the repository at
-/// `top`, whatever stands there, and returns its path.
-pub(crate) fn in_place_of_the_kept(top: &Path, stands: &dyn Fn(&Path)) -> std::path::PathBuf {
-    let kept = top.join(".git/info/exclude");
-    let _ = std::fs::remove_file(&kept);
-    stands(&kept);
-    kept
 }
 
 /// Returns whether git, as it stopped saying `said`, said that it cannot

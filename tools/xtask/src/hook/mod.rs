@@ -29,6 +29,7 @@ mod ask;
 pub mod claude;
 pub mod edit;
 pub mod event;
+mod git;
 pub mod landing;
 pub mod rules;
 pub mod shell;

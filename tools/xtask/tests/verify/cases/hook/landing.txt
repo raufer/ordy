@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # A checkout on the branch `topic`, as git answers the stop's questions of it: each answer in the form that git 2.50
-# printed it in a clone of this repository, with the branch's name and the three ids changed for stand-ins. The branch
-# that is checked out; where git keeps what an operation leaves half done; the head, its tree and the tree of
+# printed it at the top of a clone of this repository, with the branch's name and the three ids changed for stand-ins.
+# The head's full name; where git keeps what an operation leaves half done; the head, its tree and the tree of
 # `origin/main`, once apart and once the same; and two paths that differ from the head. Then the reply that each ask
 # owes, as the one JSON object the harness reads.
 === branch
-topic
+refs/heads/topic
 === paths
 .git/MERGE_HEAD
 .git/CHERRY_PICK_HEAD
@@ -13,6 +13,7 @@ topic
 .git/BISECT_LOG
 .git/rebase-merge
 .git/rebase-apply
+.git/sequencer
 === ids
 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d
 5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081
@@ -25,6 +26,6 @@ topic
  M tools/xtask/src/lib.rs
 ?? notes.md
 === commit
-{"hookSpecificOutput":{"additionalContext":"`cargo xtask verify --fast` found nothing, and the branch `topic` holds 2 path(s) that no commit holds. A finished change on a branch is yours to commit and to take to `main`, and you are asked to here. Open the skill `shipping`, `.agents/skills/shipping/SKILL.md`, and follow it from its first step. Where the work is not finished, a path is left out on purpose, you were asked to hold, or the checkout is not yours to ship, say so and end the turn. This is asked once for each state of the tree.","hookEventName":"Stop"}}
+{"hookSpecificOutput":{"additionalContext":"`cargo xtask verify --fast` found nothing, and this branch holds 2 path(s) that no commit holds. A finished change on a branch is yours to commit and to take to `main`, and you are asked to here. Open the skill `shipping`, `.agents/skills/shipping/SKILL.md`, and follow it from its first step. Where the work is not finished, a path is left out on purpose, you were asked to hold, or the checkout is not yours to ship, say so and end the turn. This is asked once for each state of the tree.","hookEventName":"Stop"}}
 === ship
-{"hookSpecificOutput":{"additionalContext":"`cargo xtask verify --fast` found nothing, and the branch `topic` holds 2 commit(s) that `origin/main` does not hold, 1 of them on no remote branch. A change on a branch is done once it is on `main`, and you are asked to take it there. Open the skill `shipping`, `.agents/skills/shipping/SKILL.md`, and follow it from the step that the branch stands at. Where the change has landed, you were asked to hold, or the checkout is not yours to ship, say so and end the turn. This is asked once for each commit.","hookEventName":"Stop"}}
+{"hookSpecificOutput":{"additionalContext":"`cargo xtask verify --fast` found nothing, and this branch holds 2 commit(s) that no remote branch holds. A change on a branch is done once it is on `main`, and you are asked to take it there. Open the skill `shipping`, `.agents/skills/shipping/SKILL.md`, and follow it from the step that the branch stands at. Where the change has landed, you were asked to hold, or the checkout is not yours to ship, say so and end the turn. This is asked once for each commit.","hookEventName":"Stop"}}

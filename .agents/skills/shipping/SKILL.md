@@ -22,7 +22,7 @@ Follow these steps, and never a harness's own command to ship in their place: su
    |---|---|---|
    | `databaseId` is the number that `BOT_ID` states in [`owners.rs`](../../../tools/xtask/src/land/owners.rs) | the project's bot | every step below |
    | `login` is the one user that [`.github/CODEOWNERS`](../../../.github/CODEOWNERS) names | the maintainer's session | every step below |
-   | another account | a contributor | every step but the last: open the pull request, run no `land`, and report that the maintainer reads and merges it |
+   | another account | a contributor | steps 1 to 7, then the report: open the pull request, run no `land`, and report that the maintainer reads and merges it |
    | no answer | nobody | stop before the push, and report what `gh auth status` printed |
 
    Ask it this way: a token of the bot answers this question, and not `gh api user`. Such a token lasts an hour, so a step that GitHub refuses after a long wait needs another, from whoever gave the first. Never write a token into a file or into a command line.
@@ -131,4 +131,4 @@ End the task with these, one line each:
 
 ## What holds this
 
-The stop asks a branch other than `main` to commit, and then to ship, once for each state of the tree: [`landing.rs`](../../../tools/xtask/src/hook/landing.rs) says which checkout is asked. `cargo xtask land` holds its ten reasons, with their tests in [`tests/verify/land/`](../../../tools/xtask/tests/verify/land/); the guard holds a push to `main` and a forced one. Nothing holds the order of these steps, the question of who you are, or the wait: each is held by the one who follows it.
+The stop asks a branch other than `main` to commit what no commit holds, and then to ship what no remote branch holds, once for each state of the tree: [`landing.rs`](../../../tools/xtask/src/hook/landing.rs) says which checkout is asked. A branch that is pushed is asked nothing, and these steps take it on. `cargo xtask land` holds its ten reasons, with their tests in [`tests/verify/land/`](../../../tools/xtask/tests/verify/land/); the guard holds a push to `main` and a forced one. Nothing holds the order of these steps, the question of who you are, or the wait: each is held by the one who follows it.

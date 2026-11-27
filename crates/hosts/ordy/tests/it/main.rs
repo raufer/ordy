@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program as a caller meets it: its two streams and its exit status, in `process.rs`; in `profile.rs` and `projects.rs`, what it answers of a repository's working tree that `git` made; and, in `lines.rs`, every line that a leaf states, run as written over a tree that `git` made. The trees are made on Unix.
+//! The program as a caller meets it: its two streams and its exit status, in `process.rs`; in `profile.rs`, `projects.rs` and `marked.rs`, what it answers of a repository's working tree that `git` made; and, in `lines.rs`, every line that a leaf states, run as written over a tree that `git` made. The trees are made on Unix.
 
 #[cfg(unix)]
 mod lines;
+#[cfg(unix)]
+mod marked;
 mod process;
 #[cfg(unix)]
 mod profile;

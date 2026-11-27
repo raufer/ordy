@@ -35,6 +35,9 @@
 //! [`kind`] reads a file's kind from its path alone: a test file by its
 //! name, or by a folder `tests` on its path.
 //!
+//! [`standard_library`] says whether an import root is of Python's
+//! standard library, from the name alone.
+//!
 //! A [`Graph`] reads a snapshot's bytes in place and never changes them:
 //! [`Graph::of`] reads what a freeze gave, and [`Graph::open`] any bytes,
 //! those of a file mapped into memory among them, after it has held them to
@@ -103,6 +106,7 @@ mod link;
 mod name;
 mod roots;
 mod snapshot;
+mod stdlib;
 mod view;
 
 pub use build::{BuildError, Builder, Statements};
@@ -115,4 +119,5 @@ pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, States, Unfound, Why, roots,
 };
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
+pub use stdlib::standard_library;
 pub use view::{Components, Followed, Point, View};

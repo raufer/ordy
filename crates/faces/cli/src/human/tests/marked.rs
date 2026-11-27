@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The rendering's list of the external packages, where the profile marks one as of the standard library.
+
+use formats::{Bounded, External, Imports, Missing, Outcome, Output, Package};
+use serde_json::Map;
+
+use super::made::{profile, unread};
+use crate::render;
+
+/// A package that the profile marks as of the standard library is rendered with those words after its count, and a package that it does not mark without them.
+///
+/// Scenario: the result of `ordy profile` for a graph of 2 source files, with nothing else but 6 statements into three external packages: `os`, named by 3 statements and marked as of the standard library; `requests`, named by 2 and not marked; and `typing`, named by 1 and marked. It is rendered with no next action.
+///
+/// Expected behavior:
+/// - the imports' line counts 6 statements into 3 external packages;
+/// - the list holds exactly the three lines below, in the profile's order: `os` and `typing` each close with `, standard library`, and `requests` with its count.
+#[test]
+fn a_package_of_the_standard_library_is_rendered_with_those_words_after_its_count() {
+    let package = |name: &str, statements: u64, standard_library: bool| Package {
+        name: name.to_owned(),
+        statements,
+        standard_library,
+    };
+    let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
+    held.imports = Imports {
+        external: External {
+            statements: 6,
+            packages: Bounded::of(vec![
+                package("os", 3, true),
+                package("requests", 2, false),
+                package("typing", 1, true),
+            ]),
+        },
+        missing: Missing {
+            statements: 0,
+            names: 0,
+        },
+    };
+    let output = Output::new(
+        "ordy profile",
+        Outcome::Result {
+            args: Map::new(),
+            result: held.value(),
+        },
+        Vec::new(),
+    );
+
+    let rendering = render(&output);
+
+    assert!(
+        rendering.contains(
+            "  imports: 6 statements into 3 external packages, 0 statements writing 0 missing imports\n"
+        ),
+        "{rendering}"
+    );
+    assert!(
+        rendering.contains(
+            "  external packages:\n    os, 3 statements, standard library\n    requests, 2 statements\n    typing, 1 statement, standard library\n  not read whole"
+        ),
+        "{rendering}"
+    );
+}

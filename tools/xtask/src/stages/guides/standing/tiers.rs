@@ -22,7 +22,8 @@
 //! ([`Refusal::why`]). So a guide may not teach what the guard would
 //! refuse, for any of its reasons: a run of a whole tier, a skipped hook,
 //! hooks moved away, a push to `main`, a forced push, a configuration or an
-//! alias that it does not read. A line of a code block that ends with a
+//! alias that it does not read, a merge, an approval or a dismissal made by
+//! hand. A line of a code block that ends with a
 //! backslash is read with the line after it, as a shell reads it, and a
 //! prompt, `$ ` before a command, is taken off. A push that names no branch
 //! is read on a branch of a change, where the guard passes it.

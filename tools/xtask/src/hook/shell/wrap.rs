@@ -7,6 +7,15 @@
 //! option, an option's value, nor one of its own words: `echo`, in
 //! `time echo git push`. An option that the shape does not list is read as
 //! one that takes no value.
+//!
+//! A script that the line runs wraps the words after it too, since a script
+//! may run its arguments, as a helper does that makes a command act under
+//! another account. A shell that is given a script is read by
+//! [`given`]. A script that is run by its own name is known by its name's
+//! ending, a `.` and the name of a shell ([`is_script`]), and the command
+//! is what follows its own leading options ([`past_options`]); a value of
+//! such an option is taken for the program, so the command behind it is
+//! not found.
 
 /// Says where the command stands after a wrapping word's options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,4 +192,57 @@ pub fn runs<'a>(wrapper: &Wrapper, rest: &'a [&'a str]) -> Runs<'a> {
         runs.commands.push(command);
     }
     runs
+}
+
+/// The options of a shell that take the next word as their value.
+const OF_A_SHELL: [&str; 6] = ["-o", "+o", "-O", "+O", "--rcfile", "--init-file"];
+
+/// How many places after a shell's options a command may start at: the
+/// first word, the word after it, and the word after that.
+const PLACES: usize = 3;
+
+/// Returns each run of words that a shell may run as a command of their
+/// own, given the words after the shell: from the first word that is no
+/// option of the shell and no option's value, from the word after it, and
+/// from the word after that. The first is where the arguments of a script
+/// start that the shell reads from standard input; the second, where those
+/// of a script file start, and the name that the text after `-c` is given;
+/// the third, where the arguments of that text start.
+#[must_use]
+pub fn given<'a>(rest: &'a [&'a str]) -> Vec<&'a [&'a str]> {
+    let mut words = rest.iter().enumerate();
+    let mut first = rest.len();
+    while let Some((at, word)) = words.next() {
+        if OF_A_SHELL.contains(word) {
+            words.next();
+        } else if !word.starts_with(['-', '+']) {
+            first = at;
+            break;
+        }
+    }
+    (first..first + PLACES)
+        .filter_map(|at| rest.get(at..))
+        .filter(|command| !command.is_empty())
+        .collect()
+}
+
+/// Whether `name`, a word's last part in small letters, names a script of a
+/// shell by its ending: a `.` and one of [`SHELLS`](super::SHELLS).
+#[must_use]
+pub fn is_script(name: &str) -> bool {
+    super::SHELLS.iter().any(|shell| {
+        name.strip_suffix(shell)
+            .is_some_and(|stem| stem.ends_with('.'))
+    })
+}
+
+/// Returns `rest` from its first word that is no option: a word that opens
+/// with a dash and holds more.
+#[must_use]
+pub fn past_options<'a>(rest: &'a [&'a str]) -> &'a [&'a str] {
+    let options = rest
+        .iter()
+        .take_while(|word| word.len() > 1 && word.starts_with('-'))
+        .count();
+    rest.get(options..).unwrap_or_default()
 }

@@ -70,7 +70,7 @@ fn a_call_that_the_guard_would_pass_starts_no_program() {
 /// the run exited 0 and whether the stand-in was started. One folder serves
 /// every line, each with a record of its own, and the lines run beside each
 /// other.
-fn started_for(name: &str, lines: &[&str]) -> std::io::Result<Vec<(bool, bool)>> {
+pub(crate) fn started_for(name: &str, lines: &[&str]) -> std::io::Result<Vec<(bool, bool)>> {
     let scratch = Scratch::new(name)?;
     scratch.tool("exit 0")?;
     let path = scratch.stand_ins();

@@ -12,6 +12,7 @@
 //! | a configuration unread | `include.path` given by `-c` or `--config-env`, and `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM` set on the line: a file that may move the hooks; an alias of git made on the line, which hides the command it runs |
 //! | a push to `main` | `git push` or `git send-pack` whose destination is `main`, by name, by a pattern that holds it, by `--all`, `--branches` or `--mirror`, or by naming no branch while `main` is checked out |
 //! | a forced push | `git push` or `git send-pack` with `-f`, `--force`, `--force-with-lease`, `--force-if-includes`, `--mirror` or a `+` before a branch |
+//! | a merge, an approval or a dismissal by hand | `gh pr merge`, but where it turns an armed merge off or prints its help; `gh pr review` with `--approve` or `-a`; `gh api` with a write to a path, or a query that names a mutation, that merges a pull request, approves one or dismisses a review, as `shell/gh.rs` lists them |
 //!
 //! A long option of git is read by any prefix that git would take for it,
 //! `--no-verif` as `--no-verify`. A command is judged when its text holds
@@ -22,7 +23,12 @@
 //! ([`wrap::WRAPPERS`]). One of git's own programs, `git-push`, is read as
 //! `git push`, and `cargo-nextest` as cargo. The script given to a shell
 //! with `-c`, or fed to it by a here-document or a here-string, is judged as
-//! a line of its own.
+//! a line of its own. The words after a script that the line runs are
+//! judged as a command of their own, since a script may run its arguments:
+//! after a shell, `.` or `source` ([`wrap::given`]), and after a file that
+//! is run by its own name and ends in `.` and a shell's name
+//! ([`wrap::is_script`]). A script that runs a script is read
+//! eight deep, as a script that holds one is.
 //!
 //! Not judged: a word that the shell builds when it runs (a variable, an
 //! alias, a function's later call, `eval`, `xargs`, a brace or an escape
@@ -32,10 +38,15 @@
 //! started by its own program's name, as `cargo-hack hack test` and
 //! `cargo-llvm-cov llvm-cov`; a run of tests from a folder below the top
 //! that names its own manifest, `Cargo.toml`, which is refused as naming
-//! none; a script piped into a shell; and a script file that a line writes
-//! and then runs.
+//! none; a script piped into a shell; a script file that a line writes
+//! and then runs; a command of `gh` under an alias or in an extension; a
+//! query or a body that `gh api` takes from a file or a pipe; another
+//! client of GitHub's API; and a write to `main` through that API that
+//! is no merge of a pull request, which is for the rules of `main` to
+//! refuse, as `.github/rules.toml` states them.
 
 mod cargo;
+mod gh;
 mod git;
 pub mod plain;
 pub mod wrap;
@@ -51,6 +62,9 @@ pub const HOOKS: &str = "tools/xtask/hooks";
 
 /// The shells whose script is judged as a line of its own.
 pub const SHELLS: [&str; 6] = ["bash", "dash", "fish", "ksh", "sh", "zsh"];
+
+/// The words that run a script in the shell at hand.
+const SOURCES: [&str; 2] = [".", "source"];
 
 /// The programs that set a variable for the commands after them.
 const EXPORTS: [&str; 4] = ["declare", "export", "readonly", "typeset"];
@@ -84,6 +98,12 @@ pub enum Refusal {
     /// A configuration given to git that the guard does not read; the text
     /// is the word that gives it.
     OwnConfig(String),
+    /// A pull request merged by hand, at once, armed or queued.
+    MergedByHand,
+    /// A pull request approved by hand.
+    ApprovedByHand,
+    /// A review dismissed by hand.
+    DismissedByHand,
 }
 
 impl Refusal {
@@ -119,6 +139,9 @@ impl Refusal {
                 "`{word}` gives git a configuration that the guard does not read, and it may move `core.hooksPath`."
             ),
             Self::Unread => "The command nests `$(…)`, backticks or shells deeper than the guard reads, so it is refused unread.".to_owned(),
+            Self::MergedByHand => "The command merges a pull request by hand, or arms its merge, and a change reaches `main` by `cargo xtask land` alone.".to_owned(),
+            Self::ApprovedByHand => "The command approves a pull request, and an agent approves nothing.".to_owned(),
+            Self::DismissedByHand => "The command dismisses a review, and an agent dismisses nothing.".to_owned(),
         }
     }
 
@@ -141,6 +164,9 @@ impl Refusal {
             Self::Aliased(_) => "Run the command by its own name.".to_owned(),
             Self::OwnConfig(_) => "Run the git command without it.".to_owned(),
             Self::Unread => "Run its inner commands one at a time.".to_owned(),
+            Self::MergedByHand => "Run `cargo xtask land <n>`, which judges the pull request and merges what nothing holds, as the skill `shipping` says.".to_owned(),
+            Self::ApprovedByHand => "Leave an approval to a person, who gives it in GitHub; a change lands by `cargo xtask land <n>`, on its recorded reads.".to_owned(),
+            Self::DismissedByHand => "Answer the review, and leave its dismissal to a person, who makes it in GitHub.".to_owned(),
         }
     }
 }
@@ -173,19 +199,22 @@ enum Program {
     Git,
     Cargo,
     Xtask,
+    Gh,
     Shell,
 }
 
 /// Returns the judged program that `name` is, a word's last part in small
 /// letters: git and each of its own programs, cargo and `cargo-nextest`,
-/// the tool, and a shell.
+/// the tool, `gh`, and a shell or one of the two words that run a script
+/// in the shell at hand.
 fn named(name: &str) -> Option<Program> {
     match name {
         "git" => Some(Program::Git),
         own if own.starts_with("git-") => Some(Program::Git),
         "cargo" | "cargo-nextest" => Some(Program::Cargo),
         "xtask" => Some(Program::Xtask),
-        shell if SHELLS.contains(&shell) => Some(Program::Shell),
+        "gh" => Some(Program::Gh),
+        shell if SHELLS.contains(&shell) || SOURCES.contains(&shell) => Some(Program::Shell),
         _ => None,
     }
 }
@@ -199,6 +228,9 @@ fn one(simple: &Simple, branch: Option<&str>, depth: usize) -> Option<Refusal> {
 /// Judges the words of one command: the variables set for it, then its
 /// program, or what a wrapping word runs.
 fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Option<Refusal> {
+    if depth > SCRIPTS {
+        return Some(Refusal::Unread);
+    }
     let set = words.iter().take_while(|word| is_assignment(word)).count();
     let (before, after) = words.split_at(set);
     if let Some(refusal) = before.iter().find_map(|word| configures(word)) {
@@ -211,7 +243,11 @@ fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Op
     }
     let name = written.to_ascii_lowercase();
     let Some(program) = named(&name) else {
-        let wrapper = WRAPPERS.iter().find(|wrapper| wrapper.name == written)?;
+        let Some(wrapper) = WRAPPERS.iter().find(|wrapper| wrapper.name == written) else {
+            return wrap::is_script(&name)
+                .then(|| wrap::past_options(rest))
+                .and_then(|command| run(command, fed, branch, depth));
+        };
         let runs = wrap::runs(wrapper, rest);
         return runs
             .lines
@@ -231,10 +267,16 @@ fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Op
         }
         Program::Cargo => cargo::judge(rest),
         Program::Xtask => cargo::whole_verify(rest),
+        Program::Gh => gh::judge(rest, fed),
         Program::Shell => match script(rest) {
             Some(text) => line(text, branch, depth + 1),
             None => fed.iter().find_map(|text| line(text, branch, depth + 1)),
-        },
+        }
+        .or_else(|| {
+            wrap::given(rest)
+                .into_iter()
+                .find_map(|command| run(command, fed, branch, depth + 1))
+        }),
     }
 }
 

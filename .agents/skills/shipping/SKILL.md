@@ -115,9 +115,12 @@ Each reason that holds a pull request is one line that opens `[land]` and ends w
 |---|---|
 | push to `main`, or force a push | the hooks' guard, as [its hub](../../../tools/xtask/src/hook/AGENTS.md) says |
 | skip a hook of git, or run a whole tier in place of `verify` | the same guard |
-| merge by hand, by `gh pr merge` or by GitHub's API | nothing yet: `land` is the one way |
-| approve a pull request, dismiss a review, or mark ready a draft that another made | nothing yet: [`GOVERNANCE.md`](../../../GOVERNANCE.md) says whose each is |
+| merge by hand, by `gh pr merge` or by GitHub's API | the same guard, for a command of a shell, as [the guard's hub](../../../tools/xtask/src/hook/shell/AGENTS.md) says: `land` is the one way |
+| approve a pull request, or dismiss a review | the same guard, for a command of a shell: [`GOVERNANCE.md`](../../../GOVERNANCE.md) says whose each is |
+| mark ready a draft that another made | nothing yet: [`GOVERNANCE.md`](../../../GOVERNANCE.md) says whose it is |
 | change `REVIEW.md` in a change that it judges | nothing yet |
+
+The guard reads the command that a shell is about to run. What is left is a merge of a pull request, an approval or a dismissal that the line does not spell as a command where the guard reads one: written in a file or a pipe that the line runs or feeds to `gh`, built by the shell as it runs, or given to a word that the guard does not know runs it, such as a program that runs its arguments, an alias or an extension of `gh`, or another client of GitHub's API. Nothing holds that, nor a merge that a tool other than a shell makes.
 
 ## The report
 
@@ -131,4 +134,4 @@ End the task with these, one line each:
 
 ## What holds this
 
-The stop asks a branch other than `main` to commit what no commit holds, and then to ship what no remote branch holds, once for each state of the tree: [`landing.rs`](../../../tools/xtask/src/hook/landing.rs) says which checkout is asked. A branch that is pushed is asked nothing, and these steps take it on. `cargo xtask land` holds its ten reasons, with their tests in [`tests/verify/land/`](../../../tools/xtask/tests/verify/land/); the guard holds a push to `main` and a forced one. Nothing holds the order of these steps, the question of who you are, or the wait: each is held by the one who follows it.
+The stop asks a branch other than `main` to commit what no commit holds, and then to ship what no remote branch holds, once for each state of the tree: [`landing.rs`](../../../tools/xtask/src/hook/landing.rs) says which checkout is asked. A branch that is pushed is asked nothing, and these steps take it on. `cargo xtask land` holds its ten reasons, with their tests in [`tests/verify/land/`](../../../tools/xtask/tests/verify/land/); the guard holds a push to `main` and a forced one, and a merge, an approval and a dismissal that a command of a shell makes by hand. Nothing holds the order of these steps, the question of who you are, or the wait: each is held by the one who follows it.

@@ -281,6 +281,109 @@ fn a_line_whose_words_the_shell_builds_is_not_judged() {
     }
 }
 
+/// The words after a script that the line runs are read as a command of
+/// their own.
+///
+/// Scenario: a forced push as the arguments of a script: a file given to
+/// each of the six shells; a file with no ending given to a shell by its
+/// path, after the shell's options, and after `-o` and its value; the
+/// arguments of the text after `-c`, behind an option that opens with `+`
+/// and behind each of the shell's six options that take a value; a file
+/// run by its own name with each shell's name as its ending, behind a
+/// path, in capitals, and with options of its own first; a file run by
+/// `.` and by `source`; the text after `-c`, where the push stands from
+/// the name that the text is given and from the word after it; the
+/// arguments of a script that `-s` reads from standard input; and one
+/// script that runs another.
+///
+/// Expected behavior:
+/// - each line is refused as a forced push.
+#[test]
+fn the_words_after_a_script_are_read_as_a_command() {
+    let mut lines: Vec<String> = SHELLS
+        .iter()
+        .flat_map(|shell| {
+            [
+                format!("{shell} act.{shell} git push -f"),
+                format!("./act.{shell} git push -f"),
+            ]
+        })
+        .collect();
+    lines.extend(
+        [
+            "/bin/sh ../scratch/act git push -f",
+            "bash -eu act git push -f",
+            "bash -o pipefail act git push -f",
+            "bash +O extglob --rcfile rc act git push -f",
+            "bash +e -c '\"$@\"' act git push -f",
+            "scratch/ACT.SH git push -f",
+            "./act.sh --quiet -v git push -f",
+            ". ./act.sh git push -f",
+            "source act git push -f",
+            "sh -c '\"$0\" \"$@\"' git push -f",
+            "sh -c '\"$@\"' act git push -f",
+            "sh -s git push -f <<< '\"$@\"'",
+            "sh one.sh sh two.sh git push -f",
+        ]
+        .map(str::to_owned),
+    );
+    lines.extend(
+        ["-o", "+o", "-O", "+O", "--rcfile", "--init-file"]
+            .map(|option| format!("bash {option} v -c '\"$@\"' act git push -f")),
+    );
+
+    for line in lines {
+        assert_eq!(on_topic(&line), Some(forced("-f")), "{line}");
+    }
+}
+
+/// A script's arguments that are no refused command go ahead, and so does
+/// a refused command where no reading of the line makes it the arguments
+/// of a script.
+///
+/// Scenario: behind a script given to `sh`, a push of a named branch and
+/// the opening of a pull request; a forced push as one quoted word; the
+/// push four words after the shell's options, where no command is looked
+/// for; behind a file that is run by its own name and has no shell's
+/// ending, one of them a name that ends in `sh` with no `.` before it;
+/// behind such a file run by another program; and behind a
+/// script's own option and that option's value.
+///
+/// Expected behavior:
+/// - each line goes ahead.
+#[test]
+fn what_a_script_is_given_goes_ahead_where_it_is_no_refused_command() {
+    for line in [
+        "sh act.sh git push origin topic",
+        "sh act.sh gh pr create --base main --head topic --title x --body-file b.md",
+        "sh act.sh 'git push -f'",
+        "sh act.sh one two three git push -f",
+        "./act git push -f",
+        "./refresh git push -f",
+        "python3 act.py git push -f",
+        "./act.sh --as bot git push -f",
+    ] {
+        assert_eq!(on_topic(line), None, "{line}");
+    }
+}
+
+/// A script that runs a script is read eight deep, and refused unread
+/// beyond.
+///
+/// Scenario: a forced push behind eight scripts, each given to `sh` and
+/// each the argument of the one before; then behind nine.
+///
+/// Expected behavior:
+/// - eight deep, the push is read and refused as forced;
+/// - nine deep, the line is refused as unread.
+#[test]
+fn scripts_nested_too_deep_are_refused_unread() {
+    let nested = |levels: usize| format!("{}git push -f", "sh act.sh ".repeat(levels));
+
+    assert_eq!(on_topic(&nested(8)), Some(forced("-f")));
+    assert_eq!(on_topic(&nested(9)), Some(Refusal::Unread));
+}
+
 /// A line with quotes, a line feed and a substitution is read as text, and
 /// each of its commands is judged.
 ///

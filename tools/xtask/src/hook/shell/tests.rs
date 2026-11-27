@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The guard's decisions, each on a command line as an agent writes it:
 //! `cargo.rs` a whole tier, `nextest.rs` nextest's own options before its
-//! subcommand, `git.rs` git's hooks, `push.rs` a push, `found.rs` where a
-//! line holds its command, `plain.rs` which lines are judged at all.
+//! subcommand, `git.rs` git's hooks, `push.rs` a push, `gh.rs` a merge and
+//! an approving review by `gh`'s own commands, `api.rs` the same and a
+//! dismissal by `gh api`, `found.rs` where a line holds its command,
+//! `plain.rs` which lines are judged at all.
 
+mod api;
 mod cargo;
 mod found;
+mod gh;
 mod git;
 mod nextest;
 mod plain;
@@ -56,12 +60,17 @@ fn refused() -> Vec<&'static str> {
     lines.extend(git::CONFIGURED.iter().map(|(line, _)| *line));
     lines.extend(push::TO_MAIN);
     lines.extend(push::FORCED.iter().map(|(line, _)| *line));
+    lines.extend(gh::MERGED);
+    lines.extend(gh::APPROVED);
+    lines.extend(api::MERGED);
+    lines.extend(api::APPROVED);
+    lines.extend(api::DISMISSED);
     lines
 }
 
 /// Each refusal says what happened and what to run instead.
 ///
-/// Scenario: each of the ten refusals.
+/// Scenario: each of the thirteen refusals.
 ///
 /// Expected behavior:
 /// - a whole `verify` names `cargo xtask verify`;
@@ -74,7 +83,10 @@ fn refused() -> Vec<&'static str> {
 /// - a line that is not read says to run its commands one at a time;
 /// - an alias made on the line says to run the command by its own name;
 /// - a configuration that the guard does not read says to run git without
-///   it.
+///   it;
+/// - a merge by hand names `cargo xtask land` and the skill `shipping`;
+/// - an approval by hand is left to a person, and names `cargo xtask land`;
+/// - a dismissal by hand is left to a person, once the review is answered.
 #[test]
 fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
@@ -116,5 +128,17 @@ fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
         Refusal::OwnConfig("GIT_CONFIG_GLOBAL".to_owned()).says(),
         "`GIT_CONFIG_GLOBAL` gives git a configuration that the guard does not read, and it may move `core.hooksPath`. Run the git command without it."
+    );
+    assert_eq!(
+        Refusal::MergedByHand.says(),
+        "The command merges a pull request by hand, or arms its merge, and a change reaches `main` by `cargo xtask land` alone. Run `cargo xtask land <n>`, which judges the pull request and merges what nothing holds, as the skill `shipping` says."
+    );
+    assert_eq!(
+        Refusal::ApprovedByHand.says(),
+        "The command approves a pull request, and an agent approves nothing. Leave an approval to a person, who gives it in GitHub; a change lands by `cargo xtask land <n>`, on its recorded reads."
+    );
+    assert_eq!(
+        Refusal::DismissedByHand.says(),
+        "The command dismisses a review, and an agent dismisses nothing. Answer the review, and leave its dismissal to a person, who makes it in GitHub."
     );
 }

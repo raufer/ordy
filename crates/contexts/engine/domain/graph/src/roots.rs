@@ -56,12 +56,11 @@ pub enum States<'given> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Empty {
     /// It is dropped where another stated root is taken, and the project
-    /// keeps its others: the build gives it no module and builds the
-    /// others; where none is taken, the project is passed over.
+    /// keeps its others; where none is taken, the project is passed over
+    /// (1.32 of `docs/spec/graph.md`).
     Dropped,
-    /// The project is passed over, as every key but setuptools' `where`
-    /// and hatchling's has it: its build refuses such a folder, or the key
-    /// states one root alone.
+    /// The project is passed over: the reader gives this for every key
+    /// but the two that 1.32 of `docs/spec/graph.md` names.
     PassesOver,
 }
 

@@ -318,11 +318,12 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
 
 /// A stated root under which no file stands is dropped where the project's build skips it and another stated root is taken, and passes the project over where its build does not, whether it is stated first or last.
 ///
-/// Scenario: the codebase holds `lib/x.py` and `src/shop/__init__.py`, under a project at the top. Its file states `lib` and `nowhere`, which holds no file, by a key whose build skips such a folder; then `nowhere` and `lib`, by such a key; then `lib` and `nowhere`, by a key whose build refuses such a folder.
+/// Scenario: the codebase holds `lib/x.py` and `src/shop/__init__.py`, under a project at the top. Its file states `lib` and `nowhere`, which holds no file, by a key whose build skips such a folder; then `nowhere` and `lib`, by such a key; then `plugins`, `lib` and `nowhere`, two of which hold no file, by such a key; then `lib` and `nowhere`, by a key whose build refuses such a folder.
 ///
 /// Expected behavior:
 /// - the first two each give the one root `lib`, stated by `pyproject.toml`, and drop `nowhere`, kept with the top's project; no project is passed over;
-/// - the third passes the top over for its root `nowhere`, and gives the one root `src`, inferred: `lib` is not taken.
+/// - the third gives the one root `lib` and drops `plugins` and then `nowhere`, in the order stated, each kept with the top's project;
+/// - the fourth passes the top over for its root `nowhere`, and gives the one root `src`, inferred: `lib` is not taken.
 #[test]
 fn a_stated_root_that_holds_no_file_is_dropped_where_its_build_skips_it() {
     let files = owned(&["lib/x.py", "src/shop/__init__.py"]);
@@ -336,6 +337,7 @@ fn a_stated_root_that_holds_no_file_is_dropped_where_its_build_skips_it() {
 
     let dropped_last = stating(&["lib", "nowhere"], Empty::Dropped);
     let dropped_first = stating(&["nowhere", "lib"], Empty::Dropped);
+    let two = stating(&["plugins", "lib", "nowhere"], Empty::Dropped);
     let refused = stating(&["lib", "nowhere"], Empty::PassesOver);
 
     let dropping = Ok(Found {
@@ -348,6 +350,18 @@ fn a_stated_root_that_holds_no_file_is_dropped_where_its_build_skips_it() {
     });
     assert_eq!(dropped_last, dropping);
     assert_eq!(dropped_first, dropping);
+    let top = |root: &str| Dropped {
+        project: TOP.to_owned(),
+        root: root.to_owned(),
+    };
+    assert_eq!(
+        two,
+        Ok(Found {
+            roots: vec![stated("lib", "pyproject.toml")],
+            dropped: vec![top("plugins"), top("nowhere")],
+            passed: Vec::new(),
+        })
+    );
     assert_eq!(
         refused,
         Ok(Found {
@@ -443,6 +457,33 @@ fn a_project_passed_over_with_a_project_in_its_src_is_rooted_at_its_own_folder()
             roots: inferred(&[TOP, "src"]),
             dropped: Vec::new(),
             passed: vec![passed(TOP, Why::Invalid)],
+        })
+    );
+}
+
+/// A project passed over whose inferred root an earlier project already gave keeps that root's first source: no inferred root is listed for it.
+///
+/// Scenario: the codebase holds `lib/a.py`. The top's file states the root `lib`, which holds it, and the project `lib`, whose folder that is, is invalid.
+///
+/// Expected behavior:
+/// - the one root is `lib`, stated by `pyproject.toml`: `lib`'s inferred root is the same folder, found a second time, and is one root at its first place, with its first source;
+/// - `lib` is passed over for its invalid file.
+#[test]
+fn a_project_passed_over_whose_root_an_earlier_project_gave_lists_no_inferred_root() {
+    let files = owned(&["lib/a.py"]);
+    let projects = [
+        project(TOP, States::Roots(owned(&["lib"]), Empty::Dropped)),
+        project("lib", States::Invalid),
+    ];
+
+    let found = roots(&files, &[], &projects);
+
+    assert_eq!(
+        found,
+        Ok(Found {
+            roots: vec![stated("lib", "pyproject.toml")],
+            dropped: Vec::new(),
+            passed: vec![passed("lib", Why::Invalid)],
         })
     );
 }

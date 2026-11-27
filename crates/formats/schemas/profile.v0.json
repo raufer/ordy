@@ -269,7 +269,7 @@
       ]
     },
     "Imports": {
-      "description": "What the codebase's import statements name that is no file of it: the external packages that they enter, and the missing imports, each counted by statement.",
+      "description": "What the codebase's import statements name that is no file of it: the external packages that they name, and the missing imports that they write, each counted by statement.",
       "type": "object",
       "properties": {
         "external": {
@@ -280,7 +280,7 @@
               "minimum": 0
             },
             "packages": {
-              "description": "The external packages: how many are named, how many there are, and the first of them, the most entered first.",
+              "description": "The external packages: how many are named, how many there are, and the first of them, the one that the most statements name first.",
               "type": "object",
               "properties": {
                 "count": {
@@ -464,7 +464,7 @@
       ]
     },
     "Unread": {
-      "description": "What of the tree was not read whole: the files that are not admitted, the files of which a part was skipped at a cap, and what the tree holds and the codebase leaves out.",
+      "description": "What of the tree was not read whole: the files that are not admitted, the capped files, of which a part passed a cap and was not read, and what the tree holds and the codebase leaves out.",
       "type": "object",
       "properties": {
         "not_admitted": {

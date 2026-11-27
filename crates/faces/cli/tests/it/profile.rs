@@ -30,21 +30,21 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the profile of the current folder: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 3 statements into `requests` and `yaml`, and 2 statements writing 2 missing imports; a cycle of three files and one of two; one file that the grammar does not admit; and the link `venv` left out.
+/// Returns the profile of the current folder: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 3 statements into `requests` and `yaml`, and 2 statements writing 2 missing imports; a cycle of three files and one of two, each under `src`; one file under `src` that the grammar does not admit; and the link `venv` left out.
 fn here() -> Profile {
     let cycles: Vec<Cycle> = [
-        Cycle::of(paths(&["w.py", "x.py"])),
+        Cycle::of(paths(&["src/w.py", "src/x.py"])),
         Cycle::of(paths(&[
-            "billing/totals.py",
-            "billing/invoice.py",
-            "billing/ledger.py",
+            "src/billing/totals.py",
+            "src/billing/invoice.py",
+            "src/billing/ledger.py",
         ])),
     ]
     .into_iter()
     .flatten()
     .collect();
     let left_out = LeftOut::new(paths(&["venv"]), Vec::new(), Vec::new());
-    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new()).with_left_out(left_out);
+    let unread = Unread::new(paths(&["src/legacy/old.py"]), Vec::new()).with_left_out(left_out);
     let roots = Roots::new(
         vec![
             Root {
@@ -265,7 +265,8 @@ fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
 /// Expected behavior:
 /// - each golden is one line, ended by its line feed;
 /// - the page holds the golden line of `counted`, whole;
-/// - the page holds the golden line of `unknown-folder`, whole.
+/// - the page holds the golden line of `unknown-folder`, whole;
+/// - the result of `counted` is read back by the format's reader, so that the page's example is a profile that holds together.
 #[test]
 fn the_two_example_lines_of_the_profile_s_page_are_the_goldens_of_their_cases() {
     for case in ["counted", "unknown-folder"] {
@@ -277,6 +278,11 @@ fn the_two_example_lines_of_the_profile_s_page_are_the_goldens_of_their_cases() 
             "the page does not hold the line of `{case}`"
         );
     }
+    let counted: Value =
+        serde_json::from_str(&std::fs::read_to_string(golden("counted", Form::Json)).unwrap())
+            .unwrap();
+    let read = formats::Profile::read(&counted["result"]);
+    assert!(read.is_ok(), "{read:?}");
 }
 
 /// The refusal of a folder holds at most 4,096 bytes whatever the caller gives, and no next action carries a word of the caller's.

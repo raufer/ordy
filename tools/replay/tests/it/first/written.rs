@@ -269,11 +269,7 @@ pub(crate) fn written(
     let read_missing: Kept = reading
         .missing
         .into_iter()
-        .map(
-            |Missing {
-                 file, name, loads, ..
-             }| (file, name, loads),
-        )
+        .map(|Missing { file, name, loads }| (file, name, loads))
         .collect();
     for (what, read, stated) in [
         ("external packages", read_external, external),

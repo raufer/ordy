@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A list of files: how many it counts, how many it names, and the order that it holds.
 
-use crate::{LISTED, Listed};
+use crate::{Bounded, LISTED, Listed};
 
 /// A list names its first 100 files and is truncated only when it counts more.
 ///
@@ -55,5 +55,28 @@ fn a_list_holds_its_paths_each_once_in_their_order_and_writes_its_fields_in_the_
     assert_eq!(
         listed.value().to_string(),
         r#"{"count":3,"total":3,"truncated":false,"files":["Z.py","a/b.py","é.py"]}"#
+    );
+}
+
+/// A bounded list keeps its items in the order that it is given them, names the first 100, and counts every one, so that its maker's order is the one that it writes.
+///
+/// Scenario: bounded lists are made of the texts `z`, `a` and `m`, in that order, and of 101 texts numbered from 100 down to 0.
+///
+/// Expected behavior:
+/// - the first names `z`, `a` and `m` in that order, counts 3 and is not truncated;
+/// - the second counts 101, names its first 100, from `100` down to `1`, and is truncated.
+#[test]
+fn a_bounded_list_keeps_the_order_it_is_given_and_names_its_first_100() {
+    let given = Bounded::of(vec!["z", "a", "m"]);
+    let long = Bounded::of((0..=100).rev().map(|at| at.to_string()).collect());
+
+    assert_eq!(
+        (given.items(), given.total(), given.truncated()),
+        (&["z", "a", "m"][..], 3, false)
+    );
+    let named: Vec<String> = (1..=100).rev().map(|at| at.to_string()).collect();
+    assert_eq!(
+        (long.items(), long.total(), long.truncated()),
+        (&named[..], 101, true)
     );
 }

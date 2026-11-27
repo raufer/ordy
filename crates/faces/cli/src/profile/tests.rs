@@ -94,7 +94,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
     );
     assert_eq!(
         leaf.description,
-        "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."
+        "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole."
     );
     assert_eq!(leaf.examples, ["ordy profile", "ordy profile ."]);
     assert_eq!(
@@ -284,7 +284,7 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
   no cycle that only possible edges close
   roots: none
   imports: 0 statements into 0 external packages, 0 statements writing 0 missing imports
-  not read whole: 1 file not admitted, 0 files with a part skipped at a cap
+  not read whole: 1 file not admitted, 0 files capped
   not admitted:
     legacy/old.py
   left out: 0 links, 0 nested trees, 0 files whose path is no text
@@ -321,7 +321,7 @@ fn on_a_tree_that_holds_the_leaf_describe_lists_profile_and_help_returns_its_des
         listed["result"]["tree"]["leaves"],
         json!([
             { "path": "describe", "description": "Describe the command tree, or one leaf of it." },
-            { "path": "profile", "description": "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read." }
+            { "path": "profile", "description": "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole." }
         ])
     );
     assert_eq!(described["result"]["leaf"]["path"], "profile");

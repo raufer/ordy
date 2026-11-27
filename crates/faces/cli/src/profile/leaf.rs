@@ -65,7 +65,7 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
     });
     let leaf = Leaf {
         path: PATH.to_owned(),
-        description: "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read.".to_owned(),
+        description: "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole.".to_owned(),
         template: "ordy profile [<folder>]".to_owned(),
         parameters: serde_json::from_value(parameters).unwrap_or_default(),
         result: serde_json::from_value(profile_schema()).unwrap_or_default(),

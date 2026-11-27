@@ -1,24 +1,24 @@
 7 files, 2 cycles at import, the largest of 3 files
   6 source files, 1 test file
   the largest cycle:
-    billing/invoice.py
-    billing/ledger.py
-    billing/totals.py
+    src/billing/invoice.py
+    src/billing/ledger.py
+    src/billing/totals.py
   no cycle that only possible edges close
   roots:
     src, stated by pyproject.toml
     tools, inferred
   dropped:
-    plugins, stated by pyproject.toml, holds no file
+    plugins, stated by pyproject.toml, holds no Python file
   passed over:
     tools/pyproject.toml, a form that is not read
   imports: 3 statements into 2 external packages, 2 statements writing 2 missing imports
   external packages:
     requests, 2 statements
     yaml, 1 statement
-  not read whole: 1 file not admitted, 0 files with a part skipped at a cap
+  not read whole: 1 file not admitted, 0 files capped
   not admitted:
-    legacy/old.py
+    src/legacy/old.py
   left out: 1 link, 0 nested trees, 0 files whose path is no text
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile

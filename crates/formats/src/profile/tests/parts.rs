@@ -193,3 +193,145 @@ fn a_reader_refuses_roots_dropped_that_do_not_hold_together() {
     assert_eq!(refused, [Some("roots.dropped"); 4]);
     assert_eq!(read, Ok(vec!["z".to_owned(), "a".to_owned()]));
 }
+
+/// A reader refuses a package named twice, whatever the counts of the two.
+///
+/// Scenario: the example's profile, whose 5 statements name `requests` by 3 and `yaml` by 2, is read with `yaml` renamed `requests`, so that `requests` stands by 3 and then by 2.
+///
+/// Expected behavior:
+/// - it is refused at `imports.external.packages`.
+#[test]
+fn a_reader_refuses_a_package_named_twice_whatever_its_counts() {
+    let twice = refused_at(|profile| {
+        profile["imports"]["external"]["packages"]["names"][1]["name"] = json!("requests");
+    });
+
+    assert_eq!(twice, Some("imports.external.packages"));
+}
+
+/// A reader refuses a root that carries a `file` where its source states none, whatever the `file` holds, and a stated root whose `file` is an empty text.
+///
+/// Scenario: the example's profile, whose second root `tools` is inferred, is read with that root given a `file` of the empty text, of the number 7 and of `null`, and with it given and a `file` of `null`; and with its first root, `src`, stated, given a `file` of the empty text.
+///
+/// Expected behavior:
+/// - each of the five is refused at `roots.used`.
+#[test]
+fn a_reader_refuses_a_root_whose_file_does_not_follow_its_source() {
+    let tools = |source: &'static str, file: Value| {
+        move |profile: &mut Value| {
+            root_at(
+                profile,
+                1,
+                json!({ "folder": "tools", "source": source, "file": file }),
+            );
+        }
+    };
+
+    let refused = [
+        refused_at(tools("inferred", json!(""))),
+        refused_at(tools("inferred", json!(7))),
+        refused_at(tools("inferred", Value::Null)),
+        refused_at(tools("given", Value::Null)),
+        refused_at(|profile| {
+            root_at(
+                profile,
+                0,
+                json!({ "folder": "src", "source": "stated", "file": "" }),
+            );
+        }),
+    ];
+
+    assert_eq!(refused, [Some("roots.used"); 5]);
+}
+
+/// A reader refuses a profile that lacks a part of its roots, its imports or its cycles, at that part, and reads none of them as empty.
+///
+/// Scenario: the example's profile is read with one part taken out at a time: `roots.used`, `roots.dropped`, `roots.passed_over`, `imports.external.statements`, `imports.external.packages`, `imports.missing.statements`, `imports.missing.names` and `cycles.possible`.
+///
+/// Expected behavior:
+/// - each of the eight is refused at the part that it lacks.
+#[test]
+fn a_reader_refuses_a_profile_that_lacks_a_part_of_its_roots_imports_or_cycles() {
+    let parts: [(&[&str], &str, &str); 8] = [
+        (&["roots"], "used", "roots.used"),
+        (&["roots"], "dropped", "roots.dropped"),
+        (&["roots"], "passed_over", "roots.passed_over"),
+        (
+            &["imports", "external"],
+            "statements",
+            "imports.external.statements",
+        ),
+        (
+            &["imports", "external"],
+            "packages",
+            "imports.external.packages",
+        ),
+        (
+            &["imports", "missing"],
+            "statements",
+            "imports.missing.statements",
+        ),
+        (&["imports", "missing"], "names", "imports.missing.names"),
+        (&["cycles"], "possible", "cycles.possible"),
+    ];
+
+    let refused: Vec<Option<&str>> = parts
+        .iter()
+        .map(|(place, key, _)| {
+            refused_at(|profile| {
+                let part = place.iter().fold(profile, |part, at| &mut part[*at]);
+                part.as_object_mut().map(|fields| fields.remove(*key));
+            })
+        })
+        .collect();
+
+    let expected: Vec<Option<&str>> = parts.iter().map(|(_, _, field)| Some(*field)).collect();
+    assert_eq!(refused, expected);
+}
+
+/// A reader holds each of a bounded list's three checks alone: the items named are as many as `count`, `count` is the lesser of `total` and 100, and `truncated` says whether `total` is more.
+///
+/// Scenario: the example's profile, which drops one root, is read with its list of roots dropped changed one way at a time, each change failing one check alone: a `count` of 2 over a `total` of 2 with one root named, `truncated` true; a `count` of 1 over a `total` of 2 with one root named, `truncated` true; and a `count` and a `total` of 1 with one root named, `truncated` true.
+///
+/// Expected behavior:
+/// - each of the three is refused at `roots.dropped`.
+#[test]
+fn a_reader_holds_each_check_of_a_bounded_list_alone() {
+    let list = |count: u64, total: u64, truncated: bool| {
+        move |profile: &mut Value| {
+            profile["roots"]["dropped"] = json!({
+                "count": count, "total": total, "truncated": truncated,
+                "roots": [{ "folder": "plugins", "file": "pyproject.toml" }]
+            });
+        }
+    };
+
+    let refused = [
+        refused_at(list(2, 2, true)),
+        refused_at(list(1, 2, true)),
+        refused_at(list(1, 1, true)),
+    ];
+
+    assert_eq!(refused, [Some("roots.dropped"); 3]);
+}
+
+/// A reader holds the largest cycle that only possible edges close to the graph's files, beside the other lists of them.
+///
+/// Scenario: the example's profile, of 7 files, whose largest cycle names 3 and whose files not admitted name 1, is read with one cycle that only possible edges close, its largest of the four files `p/a.py` to `p/d.py`, which no other list names.
+///
+/// Expected behavior:
+/// - it is refused at `files`: the three lists name 8 files, more than the graph holds.
+#[test]
+fn a_reader_holds_the_largest_possible_cycle_to_the_files() {
+    let refused = refused_at(|profile| {
+        profile["cycles"]["possible"] = json!({
+            "count": 1,
+            "largest": {
+                "count": 4, "total": 4, "truncated": false,
+                "files": ["p/a.py", "p/b.py", "p/c.py", "p/d.py"]
+            }
+        });
+    });
+
+    assert_eq!(refused, Some("files"));
+}

@@ -225,3 +225,46 @@ fn what_statements_name_outside_the_codebase_is_counted_by_statement() {
     );
     assert_eq!(counted.missing, 3);
 }
+
+/// One name that a file writes at two hop words is two missing imports, one for each hop word, and the two statements that write it are two statements.
+///
+/// Scenario: under the top, the package `a` holds no module `x`. `q.py` holds `import a.x` at line 1, at its top level, and again at line 4, in the body of a function `load`.
+///
+/// Expected behavior:
+/// - the file keeps two missing imports of the name `a.x`: one at import and one later;
+/// - two statements write missing imports.
+#[test]
+fn one_name_written_at_two_hop_words_is_two_missing_imports() {
+    let function = Within::Body(Body::Function {
+        name: "load".into(),
+    });
+    let q = says(
+        vec![
+            at_line(module("a.x"), 1),
+            at_line(standing(module("a.x"), &[function]), 4),
+        ],
+        Vec::new(),
+    );
+    let files = [("a/__init__.py", says(Vec::new(), Vec::new())), ("q.py", q)];
+
+    let snapshot = linked(&files, &[TOP]);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let counted = link(&Codebase {
+        files: files
+            .iter()
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .collect(),
+        roots: vec![TOP],
+        lazy: LazyMode::Normal,
+    })
+    .unwrap()
+    .statements();
+
+    let (_, missing) = outside(&graph, "q.py");
+    assert_eq!(missing, [("a.x", Loads::AtImport), ("a.x", Loads::Later)]);
+    assert_eq!(counted.missing, 2);
+}

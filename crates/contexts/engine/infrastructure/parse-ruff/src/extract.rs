@@ -52,11 +52,11 @@ pub(crate) const STACK: usize = 16 << 20;
 ///   the parser meets, with each place that the grammar refuses.
 ///
 /// A statement at the top of the file that nests deeper than [`DEPTH`] is
-/// left out, and the reading goes on after it: the facts hold what stands
-/// outside each statement left out, and a [`Cap::Depth`] with the line of
+/// not read, and the reading goes on after it: the facts hold what stands
+/// outside each statement not read, and a [`Cap::Depth`] with the line of
 /// each, in the order of the file. From a statement that holds the first
 /// place where the text is not well formed, the rest of the file is one
-/// statement, left out where it could nest deeper than the bound. The
+/// statement, not read where it could nest deeper than the bound. The
 /// parser runs on a stack of its own, sized for the bound, so
 /// that no input outruns it; where the system gives no thread for one, it
 /// runs on the caller's. Nothing that Python refuses for where a statement
@@ -101,7 +101,7 @@ pub fn extract(bytes: &[u8]) -> Facts {
     if !fits(text.len()) {
         return facts(content, too_long(), Vec::new(), Read::default());
     }
-    // What is read is the text with each statement left out made its line
+    // What is read is the text with each statement not read made its line
     // ends, so that every line after it is where it is in the file; each
     // starts a line, its cap's.
     let left_out = too_deep(text);
@@ -173,7 +173,7 @@ pub(crate) fn on_a_stack_of_its_own<T: Send>(read: impl Fn() -> T + Sync) -> Res
 }
 
 /// Returns the parse status of `text` and what its statements say, a
-/// statement at the top left out at each of `left_out`.
+/// statement at the top not read at each of `left_out`.
 fn reading(text: &str, lines: &Lines<'_>, left_out: &[usize]) -> (ParseStatus, Read) {
     let tree = parse(text);
     let said = read(tree.statements(), lines, left_out);

@@ -134,7 +134,7 @@ fn roots() -> Value {
 /// Returns the schema of what a profile's import statements name outside the graph.
 fn imports() -> Value {
     json!({
-        "description": "What the codebase's import statements name that is no file of it: the external packages that they enter, and the missing imports, each counted by statement.",
+        "description": "What the codebase's import statements name that is no file of it: the external packages that they name, and the missing imports that they write, each counted by statement.",
         "type": "object",
         "properties": {
             "external": {
@@ -142,7 +142,7 @@ fn imports() -> Value {
                 "properties": {
                     "statements": from(0),
                     "packages": bounded(
-                        "The external packages: how many are named, how many there are, and the first of them, the most entered first.",
+                        "The external packages: how many are named, how many there are, and the first of them, the one that the most statements name first.",
                         "names",
                         &json!({
                             "type": "object",
@@ -182,7 +182,7 @@ fn possible() -> Value {
 /// Returns the schema of what of the tree a profile did not read whole.
 fn unread() -> Value {
     json!({
-        "description": "What of the tree was not read whole: the files that are not admitted, the files of which a part was skipped at a cap, and what the tree holds and the codebase leaves out.",
+        "description": "What of the tree was not read whole: the files that are not admitted, the capped files, of which a part passed a cap and was not read, and what the tree holds and the codebase leaves out.",
         "type": "object",
         "properties": {
             "not_admitted": { "$ref": "#/$defs/Listed" },

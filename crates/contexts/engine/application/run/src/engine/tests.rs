@@ -17,6 +17,7 @@ use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 use crate::build::{AsRead, Stated};
 use crate::profile::{Cycle, Dropped, Files, LeftOut, Passed, Profile, Root, Source, Unread, Why};
 
+mod possible;
 mod refused;
 
 /// Returns a profile of `source` source files and nothing else.
@@ -309,12 +310,12 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
 
 /// The engine passes over a project whose file states a root that holds no file, or is invalid, roots it where it infers, and names it with why; and drops a stated root that holds no file where the build skips it and another is taken, and names it.
 ///
-/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere` by a key whose build refuses a folder that holds no file; then as an invalid file, `no TOML`; and then as stating the top and `nowhere`, by a key whose build skips such a folder.
+/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere` by a key whose build refuses a folder that holds no file; then as an invalid file, `no TOML`; and then as stating `nowhere`, the top and `gone`, by a key whose build skips such a folder.
 ///
 /// Expected behavior:
 /// - each gives the one cycle of the shop;
 /// - the first two are rooted at the top, inferred, and drop nothing; the first passes the top's project over by `pyproject.toml`, for the root `nowhere`, which holds no file, and the second for its invalid file, `no TOML`;
-/// - the third is rooted at the top, stated by `pyproject.toml`, passes nothing over, and drops `nowhere`, stated by `pyproject.toml`.
+/// - the third is rooted at the top, stated by `pyproject.toml`, passes nothing over, and drops `nowhere` and then `gone`, in the order stated, each stated by `pyproject.toml`.
 #[test]
 fn the_engine_passes_over_a_project_or_drops_a_stated_root_and_names_each() {
     let reading = |read: Reading| {
@@ -337,7 +338,7 @@ fn the_engine_passes_over_a_project_or_drops_a_stated_root_and_names_each() {
     ))
     .unwrap();
     let broken = reading(Reading::Invalid("no TOML".to_owned())).unwrap();
-    let both = vec![".".to_owned(), "nowhere".to_owned()];
+    let both = vec!["nowhere".to_owned(), ".".to_owned(), "gone".to_owned()];
     let dropping = reading(Reading::Roots(both, Empty::Dropped)).unwrap();
 
     let top = [Root {
@@ -362,10 +363,10 @@ fn the_engine_passes_over_a_project_or_drops_a_stated_root_and_names_each() {
     );
     assert_eq!(
         dropping.roots().dropped(),
-        [Dropped {
-            folder: "nowhere".to_owned(),
+        ["nowhere", "gone"].map(|folder| Dropped {
+            folder: folder.to_owned(),
             file: "pyproject.toml".to_owned()
-        }]
+        })
     );
     assert_eq!(dropping.roots().passed(), []);
     assert_eq!(

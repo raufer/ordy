@@ -82,7 +82,7 @@ impl Listed {
     }
 }
 
-/// Holds how many items a part of a profile counts, and the first of them in the part's own order, [`LISTED`] at most: the roots in their order, the projects passed over in the order of their files' paths, the external packages from the most entered.
+/// Holds how many items a part of a profile counts, and the first of them in the part's own order, [`LISTED`] at most: the roots in their order, the roots dropped and the projects passed over in the order of their files' paths, the external packages from the one that the most statements name. It keeps the order in which it is given its items, as a [`Listed`] does not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bounded<T> {
     total: u64,

@@ -264,6 +264,37 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_a_root_dropped
     );
 }
 
+/// A project that drops two of its stated roots keeps both, with the project, in the order stated, and the root that it states and that holds a file.
+///
+/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The project `a` states `none`, `a` and `gone`, in that order, by a key whose build skips a folder that holds no file; `none` and `gone` hold none.
+///
+/// Expected behavior:
+/// - the roots are the top, inferred, and `a`, stated by `a/pyproject.toml`;
+/// - `none` and then `gone` are dropped, each kept with `a`, and no project is passed over.
+#[test]
+fn a_project_that_drops_two_roots_keeps_both_in_the_order_stated() {
+    let files = ["a/src/y.py", "a/x.py", "b/y.py"];
+    let a = Project {
+        folder: "a",
+        states: States::Roots(vec!["none", "a", "gone"], Empty::Dropped),
+    };
+
+    let found = roots(&files, &[], &[a]);
+
+    let dropping = |root: &str| Dropped {
+        project: "a".to_owned(),
+        root: root.to_owned(),
+    };
+    assert_eq!(
+        found,
+        Ok(Found {
+            roots: vec![root(".", Source::Inferred), root("a", stated("a"))],
+            dropped: vec![dropping("none"), dropping("gone")],
+            passed: Vec::new(),
+        })
+    );
+}
+
 /// A project's folder given twice is refused, the first in the order of the projects, whatever each states and in whichever order they are given.
 ///
 /// Scenario: a codebase holds `lib/x/a.py` and `svc/b.py`, and no root is given. The members are 4 lists of projects: `lib` stating the root `lib/x` and then `lib` stating nothing; the same two in the other order; the top given twice, with `svc` and `lib` each twice after it; and `svc` twice with `lib` once, `lib` invalid.

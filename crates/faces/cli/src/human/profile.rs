@@ -82,7 +82,7 @@ fn roots(text: &mut String, profile: &Profile) {
         );
         items(text, "    ", &roots.dropped, |dropped| {
             format!(
-                "{}, stated by {}, holds no file",
+                "{}, stated by {}, holds no Python file",
                 plain(&dropped.folder),
                 plain(&dropped.file)
             )
@@ -94,7 +94,7 @@ fn roots(text: &mut String, profile: &Profile) {
             let why = match &passed.why {
                 Why::Form => "a form that is not read".to_owned(),
                 Why::Invalid { detail } => format!("invalid: {}", plain(detail)),
-                Why::EmptyRoot { root } => format!("its root {} holds no file", plain(root)),
+                Why::EmptyRoot { root } => format!("its root {} holds no Python file", plain(root)),
             };
             format!("{}, {why}", plain(&passed.file))
         });
@@ -152,7 +152,8 @@ fn cycles(profile: &Profile) -> String {
 /// The first line says how many files the graph holds, how many cycles at
 /// import and the size of the largest. The lines under it give the files
 /// of each kind, the files of the largest cycle, the cycles that only
-/// possible edges close, the roots and the projects passed over, what the
+/// possible edges close with the files of their largest, the roots, the
+/// roots dropped and the projects passed over, what the
 /// statements name outside the graph, what was not read whole, what was
 /// left out, which state of the files was read and what wrote the
 /// profile, and the commands that may follow. Each path is written as the
@@ -176,15 +177,22 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
     }
     let possible = &profile.cycles.possible;
     // A `String` takes every write, so neither this nor the writes below can fail.
-    let _ = match &possible.largest {
-        None => writeln!(text, "  no cycle that only possible edges close"),
-        Some(largest) => writeln!(
-            text,
-            "  {} that only possible edges close, the largest of {}",
-            counted(possible.count, "cycle", "cycles"),
-            counted(largest.total(), "file", "files")
-        ),
-    };
+    match &possible.largest {
+        None => text.push_str("  no cycle that only possible edges close\n"),
+        Some(largest) => {
+            let size = counted(largest.total(), "file", "files");
+            let _ = if possible.count == 1 {
+                writeln!(text, "  1 cycle that only possible edges close, of {size}:")
+            } else {
+                writeln!(
+                    text,
+                    "  {} cycles that only possible edges close, the largest of {size}:",
+                    grouped(possible.count)
+                )
+            };
+            list(&mut text, "    ", largest);
+        }
+    }
     roots(&mut text, &profile);
     imports(&mut text, &profile);
     let unread = &profile.unread;
@@ -196,15 +204,11 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
             "file not admitted",
             "files not admitted"
         ),
-        counted(
-            unread.capped.total(),
-            "file with a part skipped at a cap",
-            "files with a part skipped at a cap"
-        ),
+        counted(unread.capped.total(), "file capped", "files capped"),
     );
     for (label, listed) in [
         ("not admitted", &unread.not_admitted),
-        ("with a part skipped at a cap", &unread.capped),
+        ("capped", &unread.capped),
     ] {
         if listed.total() > 0 {
             let _ = writeln!(text, "  {label}:");

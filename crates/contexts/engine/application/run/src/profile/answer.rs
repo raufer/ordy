@@ -82,7 +82,7 @@ fn ordered(paths: impl IntoIterator<Item = String>) -> Vec<String> {
 }
 
 impl Unread {
-    /// Returns what was not read whole: the files that are not admitted, and the files of which a part was skipped at a cap, the rest of each read, each path once and in the order of the paths; nothing is left out.
+    /// Returns what was not read whole: the files that are not admitted, and the capped files, each read but for its part past a cap, each path once and in the order of the paths; nothing is left out.
     #[must_use]
     pub fn new(
         not_admitted: impl IntoIterator<Item = String>,
@@ -107,7 +107,7 @@ impl Unread {
         &self.not_admitted
     }
 
-    /// Returns the paths of the files of which a part was skipped at a cap, the rest of each read, in their order.
+    /// Returns the paths of the capped files, each read but for its part past a cap, in their order.
     #[must_use]
     pub fn capped(&self) -> &[String] {
         &self.capped

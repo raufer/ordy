@@ -59,7 +59,7 @@ impl AsRead {
             .collect()
     }
 
-    /// Returns the paths of the files of which a part was skipped at a cap, the rest of each read.
+    /// Returns the paths of the capped files, each read but for its part past a cap.
     pub(crate) fn capped(&self) -> Vec<String> {
         self.files
             .iter()

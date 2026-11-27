@@ -6,7 +6,7 @@ args:
 result:
   leaf:
     path: profile
-    description: Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read.
+    description: Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole.
     template: ordy profile [<folder>]
     parameters:
       type: object
@@ -214,7 +214,7 @@ result:
             - dropped
             - passed_over
         Imports:
-          description: What the codebase's import statements name that is no file of it: the external packages that they enter, and the missing imports, each counted by statement.
+          description: What the codebase's import statements name that is no file of it: the external packages that they name, and the missing imports that they write, each counted by statement.
           type: object
           properties:
             external:
@@ -224,7 +224,7 @@ result:
                   type: integer
                   minimum: 0
                 packages:
-                  description: The external packages: how many are named, how many there are, and the first of them, the most entered first.
+                  description: The external packages: how many are named, how many there are, and the first of them, the one that the most statements name first.
                   type: object
                   properties:
                     count:
@@ -349,7 +349,7 @@ result:
             - truncated
             - files
         Unread:
-          description: What of the tree was not read whole: the files that are not admitted, the files of which a part was skipped at a cap, and what the tree holds and the codebase leaves out.
+          description: What of the tree was not read whole: the files that are not admitted, the capped files, of which a part passed a cap and was not read, and what the tree holds and the codebase leaves out.
           type: object
           properties:
             not_admitted:

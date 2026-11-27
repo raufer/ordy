@@ -47,6 +47,7 @@ Owns:
 - **hop**: one edge of a finding's chain: the file, its line, the file it loads, and whether the edge is certain.
 - **echo**: a text that the caller gave as an output carries it, `echo`: whole up to `ECHO`, 128 characters, and else cut there with `…`.
 - **listed**: the files that a part of a profile names, `Listed`: how many there are in all, and the first `LISTED`, 100, of them.
+- **bounded**: the items other than files that a part of a profile names, `Bounded`: how many there are in all, and the first `LISTED` of them, in the order that whoever made it gave.
 
 Reads from below: nothing.
 

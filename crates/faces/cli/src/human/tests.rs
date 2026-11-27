@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering for a person: the fields it shows, and the characters it never sends; `stated.rs`, the line of the statements of roots that were not read.
+//! The rendering for a person: the fields it shows, and the characters it never sends; `passed.rs`, the list of the projects passed over; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
 
 use formats::{NextAction, Outcome, Output, Refusal};
 use serde_json::{Map, json};
@@ -8,6 +8,7 @@ use crate::render;
 
 mod made;
 mod passed;
+mod rare;
 
 use made::{package, profile, singular, two_roots, unread};
 
@@ -188,7 +189,7 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 
 /// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, the cycles that only possible edges close, the roots and the projects passed over, what the statements name outside the graph, what was not read whole, what was left out, and the commands that may follow.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files and none that only possible edges close, read under `src`, stated by `pyproject.toml`, and `lib`, inferred, with `plugins`, stated by `pyproject.toml`, dropped, and `lib/pyproject.toml` passed over for its invalid file, `no TOML`; 300 statements into `requests` by 200 and `yaml` by 100, and 2,057 statements writing 2,500 missing imports; 12 files not admitted, one file with a part skipped at a cap, and 3 links left out, is rendered with its two next actions.
+/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files and none that only possible edges close, read under `src`, stated by `pyproject.toml`, and `lib`, inferred, with `plugins`, stated by `pyproject.toml`, dropped, and `lib/pyproject.toml` passed over for its invalid file, `no TOML`; 300 statements into `requests` by 200 and `yaml` by 100, and 2,057 statements writing 2,500 missing imports; 12 files not admitted, one file capped, and 3 links left out, is rendered with its two next actions.
 ///
 /// Expected behavior:
 /// - the rendering is exactly the text below;
@@ -238,14 +239,14 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     src, stated by pyproject.toml
     lib, inferred
   dropped:
-    plugins, stated by pyproject.toml, holds no file
+    plugins, stated by pyproject.toml, holds no Python file
   passed over:
     lib/pyproject.toml, invalid: no TOML
   imports: 300 statements into 2 external packages, 2,057 statements writing 2,500 missing imports
   external packages:
     requests, 200 statements
     yaml, 100 statements
-  not read whole: 12 files not admitted, 1 file with a part skipped at a cap
+  not read whole: 12 files not admitted, 1 file capped
   not admitted:
     n00.py
     n01.py
@@ -258,7 +259,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     n08.py
     n09.py
     … and 2 more
-  with a part skipped at a cap:
+  capped:
     k00.py
   left out: 3 links, 0 nested trees, 0 files whose path is no text
   read from the files as they stand, by ordy 1.2.3
@@ -316,7 +317,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   imports: 1 statement into 1 external package, 1 statement writing 1 missing import
   external packages:
     requests, 1 statement
-  not read whole: 0 files not admitted, 0 files with a part skipped at a cap
+  not read whole: 0 files not admitted, 0 files capped
   left out: 1 link, 1 nested tree, 1 file whose path is no text
   read from the files as they stand, by ordy 1.2.3
 "
@@ -332,7 +333,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   roots:
     ., inferred
   imports: 0 statements into 0 external packages, 0 statements writing 0 missing imports
-  not read whole: 0 files not admitted, 0 files with a part skipped at a cap
+  not read whole: 0 files not admitted, 0 files capped
   left out: 0 links, 0 nested trees, 0 files whose path is no text
   read from the revision 3f3e5f9, by ordy 1.2.3
 "
@@ -453,9 +454,7 @@ fn what_was_not_read_is_counted_from_each_list_s_total_and_the_cycles_from_their
     let second = render(&cycles_many);
 
     assert!(
-        first.contains(
-            "  not read whole: 150 files not admitted, 0 files with a part skipped at a cap\n"
-        ),
+        first.contains("  not read whole: 150 files not admitted, 0 files capped\n"),
         "{first}"
     );
     assert!(

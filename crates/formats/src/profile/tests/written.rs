@@ -92,21 +92,28 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
 
 /// The committed schema refuses a profile that lacks a field of the page.
 ///
-/// Scenario: the example's profile loses one field at a time: `producer`; `revision`; `files`; `roots`, each of its parts, and a field of a root and of a project passed over; `imports`, each of its parts and their fields; the `count` of the cycles and their `possible`, and its `count`; and, of the largest cycle, of a list of what was not read, of `unread` and of `left_out`, each field in turn.
+/// Scenario: the example's profile loses one field at a time: `producer`; `revision`; `files`; `roots`, each of its three parts, a field of a root and of a project passed over, both fields of a root dropped, and each of the four fields of the list of roots dropped; `imports`, each of its parts and their fields, and both fields of a package; the `count` of the cycles and their `possible`, and its `count`; and, of the largest cycle, of a list of what was not read, of `unread` and of `left_out`, each field in turn.
 ///
 /// Expected behavior:
 /// - the example as it is meets the schema;
-/// - each of the thirty-three profiles that lack a field does not.
+/// - each of the forty-two profiles that lack a field does not.
 #[test]
 fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
-    let lacking: [(&[&str], &str); 33] = [
+    let lacking: [(&[&str], &str); 42] = [
         (&[], "producer"),
         (&[], "revision"),
         (&[], "files"),
         (&[], "roots"),
         (&["roots"], "used"),
+        (&["roots"], "dropped"),
         (&["roots"], "passed_over"),
         (&["roots", "used"], "roots"),
+        (&["roots", "dropped"], "count"),
+        (&["roots", "dropped"], "total"),
+        (&["roots", "dropped"], "truncated"),
+        (&["roots", "dropped"], "roots"),
+        (&["roots", "dropped", "roots", "0"], "folder"),
+        (&["roots", "dropped", "roots", "0"], "file"),
         (&["roots", "used", "roots", "0"], "source"),
         (&["roots", "passed_over", "projects", "0"], "why"),
         (&[], "imports"),
@@ -114,6 +121,11 @@ fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
         (&["imports"], "missing"),
         (&["imports", "external"], "statements"),
         (&["imports", "external", "packages"], "names"),
+        (&["imports", "external", "packages", "names", "0"], "name"),
+        (
+            &["imports", "external", "packages", "names", "0"],
+            "statements",
+        ),
         (&["imports", "missing"], "statements"),
         (&["imports", "missing"], "names"),
         (&["cycles"], "count"),
@@ -278,4 +290,33 @@ fn no_object_of_a_profile_is_closed_in_the_schema() {
         assert!(meets(&grown), "{place}");
     }
     assert!(!PROFILE_SCHEMA.contains("additionalProperties"));
+}
+
+/// The committed schema refuses a part of the roots, the imports or the cycles that only possible edges close where it gives a value that the page does not.
+///
+/// Scenario: the example's profile is changed one way at a time: a package that no statement names, `statements` 0; a project passed over for a why that the page does not list, `lost`; a root found in a way that it does not list, `guessed`; one cycle that only possible edges close, with no largest; and none, with a largest of two files.
+///
+/// Expected behavior:
+/// - none of the five changed profiles meets the schema.
+#[test]
+fn the_committed_schema_refuses_roots_imports_and_possible_cycles_that_the_page_does_not_give() {
+    let changed: [Plant; 5] = [
+        |profile| profile["imports"]["external"]["packages"]["names"][1]["statements"] = json!(0),
+        |profile| profile["roots"]["passed_over"]["projects"][0]["why"] = json!("lost"),
+        |profile| profile["roots"]["used"]["roots"][1]["source"] = json!("guessed"),
+        |profile| profile["cycles"]["possible"] = json!({ "count": 1 }),
+        |profile| {
+            profile["cycles"]["possible"] = json!({
+                "count": 0,
+                "largest": { "count": 2, "total": 2, "truncated": false, "files": ["w.py", "x.py"] }
+            });
+        },
+    ];
+
+    let met: Vec<bool> = changed
+        .into_iter()
+        .map(|plant| meets(&planted(plant)))
+        .collect();
+
+    assert_eq!(met, [false; 5]);
 }

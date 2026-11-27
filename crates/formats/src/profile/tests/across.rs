@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out and the projects' files whose statements of roots were not read, which are no files of the graph.
+//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out and the projects passed over, which are no files of the graph.
 
 use serde_json::json;
 

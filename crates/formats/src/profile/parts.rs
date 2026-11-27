@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The roots that a profile was read under, with the stated roots dropped and the projects passed over, and what its import statements name outside the codebase: each part as a reader holds it, its JSON value, and how it is read.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value, json};
 
 use super::listed::Bounded;
@@ -84,21 +86,21 @@ pub struct Roots {
     pub passed_over: Bounded<PassedOver>,
 }
 
-/// An external package, by its import root, with how many statements enter it.
+/// An external package, by its import root, with how many statements name it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
     /// The import root.
     pub name: String,
-    /// How many statements enter it: one or more.
+    /// How many statements name it: one or more.
     pub statements: u64,
 }
 
 /// What the codebase's statements name outside it (10.2 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct External {
-    /// How many statements enter an external package.
+    /// How many statements name an external package.
     pub statements: u64,
-    /// The external packages, the most entered first, and of as many statements in the order of their names.
+    /// The external packages, the one that the most statements name first, and those named by as many in the order of their names.
     pub packages: Bounded<Package>,
 }
 
@@ -210,6 +212,17 @@ fn bounded<T>(
         .ok_or_else(refused)
 }
 
+/// Returns what stands at `key` of `fields`: `Ok(None)` where nothing does, `Ok(Some)` with a text that is not empty, and `Err` where anything else does, an empty text, another kind or `null` among it.
+fn optional(fields: &Map<String, Value>, key: &str) -> Result<Option<String>, ()> {
+    fields.get(key).map_or(Ok(None), |value| {
+        value
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .map(|text| Some(text.to_owned()))
+            .ok_or(())
+    })
+}
+
 /// Returns the text at `key` of `fields`, where it is a text that is not empty.
 fn text(fields: &Map<String, Value>, key: &str) -> Option<String> {
     fields
@@ -227,7 +240,7 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
         "roots.used",
         |root| {
             let folder = text(root, "folder")?;
-            let file = text(root, "file");
+            let file = optional(root, "file").ok()?;
             let source = match (root.get("source").and_then(Value::as_str)?, file) {
                 ("given", None) => RootSource::Given,
                 ("stated", Some(file)) => RootSource::Stated { file },
@@ -303,7 +316,7 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
     })
 }
 
-/// Returns what `fields` state of the statements' imports outside the codebase: the statements into external packages and each package with its own count, from the most entered, and the missing imports counted two ways.
+/// Returns what `fields` state of the statements' imports outside the codebase: the statements that name external packages and each package with its own count, the one that the most statements name first, and the missing imports counted two ways.
 pub(super) fn imports(fields: &Map<String, Value>) -> Result<Imports, ProfileError> {
     let external = object(fields, "external", "imports.external")?;
     let statements = count(external, "statements", "imports.external.statements")?;
@@ -313,10 +326,10 @@ pub(super) fn imports(fields: &Map<String, Value>) -> Result<Imports, ProfileErr
         "imports.external.packages",
         |package| {
             let name = text(package, "name")?;
-            let entered = package.get("statements").and_then(Value::as_u64)?;
-            (1..=statements).contains(&entered).then_some(Package {
+            let named = package.get("statements").and_then(Value::as_u64)?;
+            (1..=statements).contains(&named).then_some(Package {
                 name,
-                statements: entered,
+                statements: named,
             })
         },
     )?;
@@ -324,10 +337,15 @@ pub(super) fn imports(fields: &Map<String, Value>) -> Result<Imports, ProfileErr
         [before, after] => (after.statements, &before.name) < (before.statements, &after.name),
         _ => true,
     });
-    if !ordered {
+    let names: BTreeSet<&str> = packages
+        .items()
+        .iter()
+        .map(|package| package.name.as_str())
+        .collect();
+    if !ordered || names.len() != packages.items().len() {
         return Err(refuse(
             "imports.external.packages",
-            "packages the most entered first, and of as many statements in the order of their names, each once, none entered by more statements than `statements`",
+            "packages each once, the one that the most statements name first and those named by as many in the order of their names, none named by more statements than `statements`",
         ));
     }
     let missing = object(fields, "missing", "imports.missing")?;

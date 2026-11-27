@@ -30,6 +30,20 @@ fn folder(rng: &mut Rng) -> &'static str {
     rng.choice(FOLDERS).unwrap_or(".")
 }
 
+/// What a drawn project's file says of its roots.
+#[derive(Clone, Debug)]
+enum Says {
+    /// Nothing that is read.
+    Nothing,
+    /// An invalid file.
+    Invalid,
+    /// A form that is not read.
+    NotRead,
+    /// These roots, and whether a root among them that holds no file is
+    /// dropped where another is taken.
+    Roots(Vec<&'static str>, bool),
+}
+
 /// What is drawn for one reading of roots: the codebase's files, the
 /// roots given, and each project with what it states.
 struct Drawn {
@@ -37,10 +51,8 @@ struct Drawn {
     files: Vec<String>,
     /// The roots given.
     given: Vec<&'static str>,
-    /// The projects: each folder, the roots that it states, where it
-    /// states any, none where it is invalid, and whether its build skips
-    /// a stated root under which no file stands.
-    projects: Vec<(&'static str, Option<Vec<&'static str>>, bool)>,
+    /// The projects: each folder, with what its file says.
+    projects: Vec<(&'static str, Says)>,
 }
 
 /// Returns a root: four times in five a folder of `holding`, those under
@@ -53,11 +65,21 @@ fn root(rng: &mut Rng, holding: &[&'static str]) -> &'static str {
     }
 }
 
+/// Returns a root that a project states: one time in two a folder of `holding`, where there is one, and else any of the twelve, so that a project often states a root that holds no file beside one that holds a file.
+fn stated_root(rng: &mut Rng, holding: &[&'static str]) -> &'static str {
+    match rng.choice(holding) {
+        Some(folder) if rng.bool() => folder,
+        _ => folder(rng),
+    }
+}
+
 /// Returns what one reading is drawn with: up to 10 files in the first
 /// eleven folders; one time in three, 1 to 3 given roots; and up to 4
-/// projects, each of a folder of its own, each of which states nothing,
-/// states 1 or 2 roots, or, one time in twelve, is invalid, and whose
-/// build, one time in two, drops a stated root that holds no file.
+/// projects, each of a folder of its own, each of which states nothing;
+/// four times in twelve states 1 to 3 roots, 3 one time in two, drawn by
+/// [`stated_root`],
+/// dropping one that holds no file one time in two; and one time in twelve each, is invalid or of a
+/// form not read.
 fn drawn(rng: &mut Rng) -> Drawn {
     let stands: Vec<&'static str> = (0..rng.usize(0..=10))
         .map(|_| FOLDERS.get(rng.usize(0..11)).copied().unwrap_or("."))
@@ -87,18 +109,24 @@ fn drawn(rng: &mut Rng) -> Drawn {
     } else {
         Vec::new()
     };
-    let mut projects: Vec<(&'static str, Option<Vec<&'static str>>, bool)> = (0..rng.usize(0..=4))
+    let mut projects: Vec<(&'static str, Says)> = (0..rng.usize(0..=4))
         .map(|_| {
-            let states = match rng.usize(0..12) {
-                0 => None,
-                1..=3 => Some((0..rng.usize(1..=2)).map(|_| root(rng, &holding)).collect()),
-                _ => Some(Vec::new()),
+            let says = match rng.usize(0..12) {
+                0 => Says::Invalid,
+                1 => Says::NotRead,
+                2..=5 => Says::Roots(
+                    (0..rng.usize(1..=4).min(3))
+                        .map(|_| stated_root(rng, &holding))
+                        .collect(),
+                    rng.bool(),
+                ),
+                _ => Says::Nothing,
             };
-            (folder(rng), states, rng.bool())
+            (folder(rng), says)
         })
         .collect();
     let mut seen = Vec::new();
-    projects.retain(|(folder, _, _)| {
+    projects.retain(|(folder, _)| {
         let first = !seen.contains(folder);
         seen.push(*folder);
         first
@@ -147,39 +175,41 @@ fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Found, Unf
 
 /// The roots of a codebase, the stated roots dropped, the projects passed over, or why it has none, are the reference model's.
 ///
-/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 or 2 roots, or is invalid, and whose build, one time in two, drops a stated root that holds no file. Each is given to the model and to `roots`.
+/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 to 3 roots, one time in two any of the twelve folders and so often one that holds no file, by a build that drops such a root one time in two, is invalid, or is of a form not read. Each is given to the model and to `roots`.
 ///
 /// Expected behavior:
 /// - the roots are the model's, in the same order, each with the same source, the stated roots dropped are the model's, each with its project, the projects passed over are the model's, each with the same why, and a refusal is the model's, with the same root;
-/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 100 projects passed over for a stated root that holds no file, 100 for an invalid file, and 30 readings with a stated root dropped.
+/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 100 projects passed over for a stated root that holds no file, 100 for an invalid file, 80 readings with a stated root dropped, 12 with a project that drops two, 140 with a project passed over for a form not read, 30 with a root dropped beside a project passed over, and 100 with two projects passed over or more.
 #[test]
 fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
-    let mut census = [0_usize; 7];
+    let mut census = [0_usize; 11];
     for seed in 0..3_000 {
         let drawn = drawn(&mut Rng::with_seed(seed));
         let files: Vec<&str> = drawn.files.iter().map(String::as_str).collect();
         let projects: Vec<Project<'_>> = drawn
             .projects
             .iter()
-            .map(|(folder, states, drops)| Project {
+            .map(|(folder, says)| Project {
                 folder,
-                states: match states {
-                    None => States::Invalid,
-                    Some(roots) if roots.is_empty() => States::Nothing,
-                    Some(roots) if *drops => States::Roots(roots.clone(), Empty::Dropped),
-                    Some(roots) => States::Roots(roots.clone(), Empty::PassesOver),
+                states: match says {
+                    Says::Nothing => States::Nothing,
+                    Says::Invalid => States::Invalid,
+                    Says::NotRead => States::NotRead,
+                    Says::Roots(roots, true) => States::Roots(roots.clone(), Empty::Dropped),
+                    Says::Roots(roots, false) => States::Roots(roots.clone(), Empty::PassesOver),
                 },
             })
             .collect();
         let modelled: Vec<written::Project> = drawn
             .projects
             .iter()
-            .map(|(folder, states, drops)| written::Project {
+            .map(|(folder, says)| written::Project {
                 folder: (*folder).to_owned(),
-                states: match states {
-                    None => written::States::Invalid,
-                    Some(roots) if roots.is_empty() => written::States::Nothing,
-                    Some(roots) => written::States::Roots(
+                states: match says {
+                    Says::Nothing => written::States::Nothing,
+                    Says::Invalid => written::States::Invalid,
+                    Says::NotRead => written::States::NotRead,
+                    Says::Roots(roots, drops) => written::States::Roots(
                         roots.iter().map(|root| (*root).to_owned()).collect(),
                         if *drops {
                             written::Empty::Dropped
@@ -213,9 +243,23 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
                 .any(|passed| matches!(passed.why, Why::Empty(_))),
         );
         census[5] += usize::from(passing.iter().any(|passed| passed.why == Why::Invalid));
-        census[6] += usize::from(found.as_ref().is_ok_and(|found| !found.dropped.is_empty()));
+        let dropped: Vec<&Dropped> = found.iter().flat_map(|found| &found.dropped).collect();
+        census[6] += usize::from(!dropped.is_empty());
+        census[7] += usize::from(dropped.iter().any(|one| {
+            dropped
+                .iter()
+                .filter(|other| other.project == one.project)
+                .count()
+                >= 2
+        }));
+        census[8] += usize::from(passing.iter().any(|passed| passed.why == Why::NotRead));
+        census[9] += usize::from(!dropped.is_empty() && !passing.is_empty());
+        census[10] += usize::from(passing.len() >= 2);
     }
-    for (count, floor) in census.iter().zip([500, 300, 1_000, 100, 100, 100, 30]) {
+    for (count, floor) in census
+        .iter()
+        .zip([500, 300, 1_000, 100, 100, 100, 80, 12, 140, 30, 100])
+    {
         assert!(*count >= floor, "{census:?}");
     }
 }

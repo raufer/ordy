@@ -76,15 +76,15 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     assert_eq!(read.left_out.not_text(), ["odd\\xff.py"]);
 }
 
-/// A file is not admitted when its bytes are not UTF-8, it declares another encoding or the grammar refuses it, and capped when a part of it was skipped at a cap.
+/// A file is not admitted when its bytes are not UTF-8, it declares another encoding or the grammar refuses it, and capped when a part of it passes a cap and is not read.
 ///
-/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; `old.py`, which it reads as declaring the encoding `latin-1`; and `deep.py`, which it reads with a part skipped at a cap of depth, and `both.py`, as refused and with a part skipped at a cap.
+/// Scenario: a tree holds `ok.py`, which the parser reads whole; `broken.py`, which it reads as refused at line 1; `latin.py`, whose bytes are no UTF-8; `old.py`, which it reads as declaring the encoding `latin-1`; and `deep.py`, which it reads with a part past a cap of depth, and `both.py`, as refused and with a part past a cap.
 ///
 /// Expected behavior:
 /// - the files not admitted are `both.py`, `broken.py`, `latin.py` and `old.py`, in that order;
 /// - the files capped are `both.py` and `deep.py`, in that order.
 #[test]
-fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_a_part_is_skipped() {
+fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_a_part_passes_a_cap() {
     let line = NonZeroU32::MIN;
     let refused = ParseStatus::Invalid(vec![Unparsed {
         line,
@@ -187,19 +187,16 @@ fn cycles(read: &super::read::AsRead, given: &[&str]) -> Result<Vec<Vec<String>>
         .collect())
 }
 
-/// Returns the files of the projects that the profile of `read`, linked under the roots of its projects, says were passed over.
-fn passed_over(read: &super::read::AsRead) -> Vec<String> {
-    profile_of(read, &[]).map_or_else(
-        |_| Vec::new(),
-        |profile| {
-            profile
-                .roots()
-                .passed()
-                .iter()
-                .map(|passed| passed.file.clone())
-                .collect()
-        },
-    )
+/// Returns the files of the projects that the profile of `read`, linked under the roots of its projects, says were passed over, or why it has no roots.
+fn passed_over(read: &super::read::AsRead) -> Result<Vec<String>, graph::Unfound> {
+    profile_of(read, &[]).map(|profile| {
+        profile
+            .roots()
+            .passed()
+            .iter()
+            .map(|passed| passed.file.clone())
+            .collect()
+    })
 }
 
 /// The codebase is linked under the roots given, or under those inferred from its projects, and a given root under which no file stands is named.
@@ -319,9 +316,9 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
             "lib/src/kit/b.py".to_owned()
         ]])
     );
-    assert_eq!(passed_over(&project), ["pyproject.toml".to_owned()]);
+    assert_eq!(passed_over(&project), Ok(vec!["pyproject.toml".to_owned()]));
     assert_eq!(cycles(&none, &[]), Ok(Vec::new()));
-    assert_eq!(passed_over(&none), Vec::<String>::new());
+    assert_eq!(passed_over(&none), Ok(Vec::new()));
 }
 
 /// The codebase is linked under the roots given in their order, which decides the file that a name gives.

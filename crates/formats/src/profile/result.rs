@@ -139,7 +139,7 @@ pub struct Possible {
 pub struct Unread {
     /// The files that are not admitted.
     pub not_admitted: Listed,
-    /// The files of which a part was skipped at a cap.
+    /// The capped files: of each, a part passed a cap and was not read.
     pub capped: Listed,
     /// What the tree holds and the codebase leaves out.
     pub left_out: LeftOut,

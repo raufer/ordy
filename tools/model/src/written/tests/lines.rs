@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the line that each edge, each edge into an external package and each missing import keeps, each against 2.29 to 2.35 of `docs/spec/graph.md`.
+//! The tests of the line that each edge, each edge into an external package and each missing import keeps, each against 2.29 to 2.35 of `docs/spec/graph.md`; `lines/forms.rs` holds those of each hop word and each form of statement, and `lines/unstated.rs` those of the model's own rule for an import that it is given with no line, which no statement of the page speaks of.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -9,11 +9,14 @@ use crate::written::{AsRead, External, Import, Missing, PARENT_PACKAGE};
 
 use super::reading::{bound, edge, module, name, reading, relative};
 
+mod forms;
+mod unstated;
+
 /// The file that holds the statements of the shop.
-const MAIN: &str = "main.py";
+pub(super) const MAIN: &str = "main.py";
 
 /// The files of the shop: the packages `shop` and `shop.cart`, the modules `shop.cart.totals` and `shop.prices`, and `main.py`, which has no package.
-const SHOP: [&str; 5] = [
+pub(super) const SHOP: [&str; 5] = [
     "shop/__init__.py",
     "shop/cart/__init__.py",
     "shop/cart/totals.py",
@@ -21,22 +24,26 @@ const SHOP: [&str; 5] = [
     MAIN,
 ];
 
-/// The files of the package `pkg`, whose file binds the name `tool` beside its module `pkg.tool`, and three files that import it.
-const PKG: [&str; 5] = [
+/// The files of the package `pkg`, whose file binds the name `tool` beside its module `pkg.tool`, and four files that import it.
+pub(super) const PKG: [&str; 6] = [
     "pkg/__init__.py",
     "pkg/tool.py",
     "early.py",
     "late.py",
     "never.py",
+    "after.py",
 ];
 
 /// Returns the line `number` of a file.
-fn line(number: u32) -> NonZeroU32 {
+pub(super) fn line(number: u32) -> NonZeroU32 {
     NonZeroU32::new(number).unwrap()
 }
 
 /// Returns `imports` as those of `file`, each with the line on which its statement starts.
-fn held<'file>(file: &'file str, imports: &[(u32, Import)]) -> Vec<(&'file str, Import)> {
+pub(super) fn held<'file>(
+    file: &'file str,
+    imports: &[(u32, Import)],
+) -> Vec<(&'file str, Import)> {
     imports
         .iter()
         .map(|(number, import)| (file, import.clone().on_line(line(*number))))
@@ -44,12 +51,12 @@ fn held<'file>(file: &'file str, imports: &[(u32, Import)]) -> Vec<(&'file str, 
 }
 
 /// Returns the shop read, `main.py` holding `imports`, each with its line.
-fn shop(imports: &[(u32, Import)]) -> AsRead {
+pub(super) fn shop(imports: &[(u32, Import)]) -> AsRead {
     reading(&SHOP, &held(MAIN, imports))
 }
 
 /// Returns `lines` as a reading keeps them: each thing kept with its line.
-fn kept<K: Ord + Clone>(lines: &[(K, u32)]) -> BTreeMap<K, NonZeroU32> {
+pub(super) fn kept<K: Ord + Clone>(lines: &[(K, u32)]) -> BTreeMap<K, NonZeroU32> {
     lines
         .iter()
         .map(|(key, number)| (key.clone(), line(*number)))
@@ -57,17 +64,17 @@ fn kept<K: Ord + Clone>(lines: &[(K, u32)]) -> BTreeMap<K, NonZeroU32> {
 }
 
 /// Returns the certain edge by an import statement from `from` to `to`, whose target `loads` so.
-fn named(from: &str, to: &str, loads: Loads) -> Edge {
+pub(super) fn named(from: &str, to: &str, loads: Loads) -> Edge {
     edge(from, to, loads, IMPORT_STATEMENT)
 }
 
 /// Returns the certain edge by a parent package from `from` to `to`, whose target `loads` so.
-fn parent(from: &str, to: &str, loads: Loads) -> Edge {
+pub(super) fn parent(from: &str, to: &str, loads: Loads) -> Edge {
     edge(from, to, loads, PARENT_PACKAGE)
 }
 
 /// Returns the edge from `main.py` into the external package `package`, whose target `loads` so.
-fn external(package: &str, loads: Loads) -> External {
+pub(super) fn external(package: &str, loads: Loads) -> External {
     External {
         file: MAIN.to_owned(),
         package: package.to_owned(),
@@ -84,7 +91,7 @@ fn missing(name: &str, loads: Loads) -> Missing {
     }
 }
 
-/// Each edge that a statement gives keeps the line of that statement, the edge to the file named and each edge by a parent package alike.
+/// Each edge that one statement alone gives keeps the line of that statement, the edge to the file named and each edge by a parent package alike.
 ///
 /// Scenario: in the shop, `main.py` holds `import shop.cart.totals` on line 7 and, inside a function, `from shop import prices` on line 19.
 ///
@@ -93,7 +100,7 @@ fn missing(name: &str, loads: Loads) -> Missing {
 /// - later, the edge by an import statement to `shop/prices.py` and the edge by a parent package to `shop/__init__.py` each keep line 19: one file at two hop words is two edges, each with the line of its own statement;
 /// - the reading holds five edges, and each keeps a line.
 #[test]
-fn each_edge_that_a_statement_gives_keeps_the_line_of_that_statement() {
+fn each_edge_that_one_statement_alone_gives_keeps_the_line_of_that_statement() {
     let (at_import, later) = (Loads::AtImport, Loads::Later);
 
     let read = shop(&[
@@ -211,13 +218,14 @@ fn an_edge_that_several_statements_give_keeps_the_least_of_their_lines_in_whatev
 
 /// A certain edge keeps the line of the first statement that gives it as certain, and a possible edge the least line of all.
 ///
-/// Scenario: `pkg/__init__.py` binds the name `tool`, so `from pkg import tool` gives the edge to `pkg/tool.py` as possible, and `import pkg.tool` gives it as certain. `early.py` holds `from pkg import tool` on line 4 and `import pkg.tool` on lines 11 and 8, given in that order; `late.py` holds `import pkg.tool` on line 3 and `from pkg import tool` on line 6; `never.py` holds `from pkg import tool` on lines 10 and 2.
+/// Scenario: `pkg/__init__.py` binds the name `tool`, so `from pkg import tool` gives the edge to `pkg/tool.py` as possible, and `import pkg.tool` gives it as certain. `early.py` holds `from pkg import tool` on line 4 and `import pkg.tool` on lines 11 and 8, given in that order; `late.py` holds `import pkg.tool` on line 3 and `from pkg import tool` on line 6; `never.py` holds `from pkg import tool` on lines 10 and 2; `after.py` holds `from pkg import tool` on line 2 and `import pkg.tool` on line 9, given with the statement of line 9 first.
 ///
 /// Expected behavior:
 /// - from `early.py` the edge to `pkg/tool.py` is certain and keeps line 8: neither 4, where it is given as possible, nor 11;
 /// - from `late.py` it is certain and keeps line 3;
 /// - from `never.py` it is possible and keeps line 2, the least line of the two;
-/// - the edge by a parent package to `pkg/__init__.py`, which every statement gives as certain, keeps the least line of its file: 4, 3 and 2.
+/// - from `after.py` it is certain and keeps line 9: the statement on line 2, given after it, gives it as possible and lends it nothing;
+/// - the edge by a parent package to `pkg/__init__.py`, which every statement gives as certain, keeps the least line of its file: 4, 3, 2 and 2.
 #[test]
 fn a_certain_edge_keeps_the_line_of_the_first_statement_that_gives_it_as_certain() {
     let from_pkg = || name("pkg", "tool");
@@ -231,6 +239,10 @@ fn a_certain_edge_keeps_the_line_of_the_first_statement_that_gives_it_as_certain
     );
     imports.extend(held("late.py", &[(3, module("pkg.tool")), (6, from_pkg())]));
     imports.extend(held("never.py", &[(10, from_pkg()), (2, from_pkg())]));
+    imports.extend(held(
+        "after.py",
+        &[(9, module("pkg.tool")), (2, from_pkg())],
+    ));
     let (at_import, tool, package) = (Loads::AtImport, "pkg/tool.py", "pkg/__init__.py");
 
     let read = bound(&PKG, &imports, &[(package, "tool")]);
@@ -251,65 +263,13 @@ fn a_certain_edge_keeps_the_line_of_the_first_statement_that_gives_it_as_certain
             (parent("early.py", package, at_import), 4),
             (parent("late.py", package, at_import), 3),
             (parent("never.py", package, at_import), 2),
+            (named("after.py", tool, at_import), 9),
+            (parent("after.py", package, at_import), 2),
         ])
     );
 }
 
-/// An edge that is given with no line keeps none, and an edge keeps a line where one of the imports that give it has one.
-///
-/// Scenario: `main.py` is given `import shop.prices` with no line, as what no statement of the file writes, and holds `import shop.cart` on line 18.
-///
-/// Expected behavior:
-/// - the edge by an import statement to `shop/prices.py` is read, and keeps no line;
-/// - the edge by an import statement to `shop/cart/__init__.py` keeps line 18;
-/// - the edge by a parent package to `shop/__init__.py`, which both give, keeps line 18.
-#[test]
-fn an_edge_given_with_no_line_keeps_none_and_one_given_a_line_once_keeps_it() {
-    let mut imports = vec![(MAIN, module("shop.prices"))];
-    imports.extend(held(MAIN, &[(18, module("shop.cart"))]));
-    let at_import = Loads::AtImport;
-
-    let read = reading(&SHOP, &imports);
-
-    assert!(
-        read.edges
-            .contains(&named(MAIN, "shop/prices.py", at_import))
-    );
-    assert_eq!(
-        read.lines,
-        kept(&[
-            (named(MAIN, "shop/cart/__init__.py", at_import), 18),
-            (parent(MAIN, "shop/__init__.py", at_import), 18),
-        ])
-    );
-}
-
-/// A statement that gives an edge as possible lends its line to no edge that is kept as certain.
-///
-/// Scenario: `pkg/__init__.py` binds the name `tool`. `early.py` is given `import pkg.tool` with no line, which gives the edge to `pkg/tool.py` as certain, and holds `from pkg import tool` on line 4, which gives it as possible.
-///
-/// Expected behavior:
-/// - the edge to `pkg/tool.py` is certain, and keeps no line: line 4 is not taken for it;
-/// - the edge by a parent package to `pkg/__init__.py`, which both give as certain, keeps line 4.
-#[test]
-fn a_statement_that_gives_an_edge_as_possible_lends_no_line_to_the_edge_kept_as_certain() {
-    let mut imports = vec![("early.py", module("pkg.tool"))];
-    imports.extend(held("early.py", &[(4, name("pkg", "tool"))]));
-    let at_import = Loads::AtImport;
-
-    let read = bound(&PKG, &imports, &[("pkg/__init__.py", "tool")]);
-
-    assert!(
-        read.edges
-            .contains(&named("early.py", "pkg/tool.py", at_import))
-    );
-    assert_eq!(
-        read.lines,
-        kept(&[(parent("early.py", "pkg/__init__.py", at_import), 4)])
-    );
-}
-
-/// The imports of one statement written over several lines each keep the line on which the statement starts.
+/// The imports of one statement each keep the line that the statement is given, wherever its names are written.
 ///
 /// Scenario: `main.py` holds one statement, `from shop import (` on line 21, `cart,` on line 22, `prices,` on line 23 and `)` on line 24. It is given as the model takes a statement: two imports of the statement numbered 1, each with the statement's line, 21.
 ///
@@ -317,7 +277,7 @@ fn a_statement_that_gives_an_edge_as_possible_lends_no_line_to_the_edge_kept_as_
 /// - the edges by an import statement to `shop/cart/__init__.py` and to `shop/prices.py` each keep line 21;
 /// - the edge by a parent package to `shop/__init__.py` keeps line 21, and no other line is kept.
 #[test]
-fn the_imports_of_one_statement_over_several_lines_each_keep_the_line_on_which_it_starts() {
+fn the_imports_of_one_statement_each_keep_the_line_that_the_statement_is_given() {
     let first = NonZeroU32::MIN;
     let statement = [name("shop", "cart"), name("shop", "prices")]
         .map(|import| (21, import.in_statement(first)));
@@ -364,30 +324,64 @@ fn two_statements_on_one_line_give_an_edge_that_one_line() {
     );
 }
 
-/// In a file that is read in part, an edge keeps the line of the first statement that is read, and each statement read keeps its own line.
+/// A statement that is not given to the model, as one that is not read, gives no edge and lends no line, and the statements given keep their own lines.
 ///
-/// Scenario: `main.py` writes `import shop.prices` on lines 3, 40 and 52, the first of them inside a statement that passes a cap. The file is given whole, with the three, and as it is read, with the two that stand after the cap; `shop/prices.py`, as a file whose text is not read, is given with no import.
+/// Scenario: `main.py` writes `import shop.prices` on lines 3, 40 and 52, the first of them inside a statement that passes a cap, and `import shop.cart` on line 45. The file is given whole, with the four, and as it is read, with the three that stand after the cap.
 ///
 /// Expected behavior:
-/// - given whole, the edges to `shop/prices.py` and to `shop/__init__.py` each keep line 3;
-/// - given as it is read, each keeps line 40, the line that the statement has in the file;
-/// - no edge goes from `shop/prices.py`.
+/// - given whole, the edges to `shop/prices.py` and by a parent package to `shop/__init__.py` each keep line 3, and the edge to `shop/cart/__init__.py` keeps line 45;
+/// - given as it is read, the first two each keep line 40, the least line of the statements given, and the edge to `shop/cart/__init__.py` still keeps line 45.
 #[test]
-fn in_a_file_read_in_part_an_edge_keeps_the_line_of_the_first_statement_that_is_read() {
-    let on = |number: u32| (number, module("shop.prices"));
-    let lines = |number: u32| {
+fn a_statement_that_is_not_given_gives_no_edge_and_lends_no_line() {
+    let prices = |number: u32| (number, module("shop.prices"));
+    let cart = (45, module("shop.cart"));
+    let lines = |first: u32| {
         kept(&[
-            (named(MAIN, "shop/prices.py", Loads::AtImport), number),
-            (parent(MAIN, "shop/__init__.py", Loads::AtImport), number),
+            (named(MAIN, "shop/prices.py", Loads::AtImport), first),
+            (parent(MAIN, "shop/__init__.py", Loads::AtImport), first),
+            (named(MAIN, "shop/cart/__init__.py", Loads::AtImport), 45),
         ])
     };
 
-    let whole = shop(&[on(52), on(3), on(40)]);
-    let in_part = shop(&[on(52), on(40)]);
+    let whole = shop(&[prices(52), cart.clone(), prices(3), prices(40)]);
+    let as_read = shop(&[prices(52), cart, prices(40)]);
 
     assert_eq!(whole.lines, lines(3));
-    assert_eq!(in_part.lines, lines(40));
-    assert!(in_part.edges.iter().all(|edge| edge.from == MAIN));
+    assert_eq!(as_read.lines, lines(40));
+}
+
+/// The line that an edge keeps is the same in whatever order the codebase's files are given, and with the statements of two files given one among the other.
+///
+/// Scenario: beside the shop, `side.py` holds `import shop.prices` on lines 7 and 21, and `main.py` holds it on lines 30 and 12. The codebase is given with its files in the order written here and its statements file by file, and again with its files in the opposite order and the statements of the two files taken in turn, the later line of each first.
+///
+/// Expected behavior:
+/// - from `main.py` the edges to `shop/prices.py` and by a parent package to `shop/__init__.py` each keep line 12, and from `side.py` each keep line 7;
+/// - the second reading keeps the same four lines.
+#[test]
+fn the_line_of_an_edge_is_the_same_in_whatever_order_files_and_statements_are_given() {
+    let side = "side.py";
+    let on = |file: &'static str, number: u32| (file, module("shop.prices").on_line(line(number)));
+    let files = [&SHOP[..], &[side]].concat();
+    let turned: Vec<&str> = files.iter().rev().copied().collect();
+    let at_import = Loads::AtImport;
+
+    let read = reading(
+        &files,
+        &[on(MAIN, 30), on(MAIN, 12), on(side, 7), on(side, 21)],
+    );
+    let mixed = reading(
+        &turned,
+        &[on(side, 21), on(MAIN, 30), on(side, 7), on(MAIN, 12)],
+    );
+
+    let lines = kept(&[
+        (named(MAIN, "shop/prices.py", at_import), 12),
+        (parent(MAIN, "shop/__init__.py", at_import), 12),
+        (named(side, "shop/prices.py", at_import), 7),
+        (parent(side, "shop/__init__.py", at_import), 7),
+    ]);
+    assert_eq!(read.lines, lines);
+    assert_eq!(mixed.lines, lines);
 }
 
 /// An edge whose statement moves to another line is the same edge, with another line.

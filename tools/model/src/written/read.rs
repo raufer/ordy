@@ -90,11 +90,13 @@ pub struct AsRead {
     /// The statements that write a missing import, each with its name.
     pub writing: BTreeSet<Writing>,
     /// The line that each edge between files keeps, by the edge as it is
-    /// kept: the line of the first statement that gives it so (2.31,
-    /// 2.32). An edge that keeps no line has no entry (2.33).
+    /// kept: the line of the first statement that gives it so (2.32). An
+    /// edge has no entry where no import that gives it so has a line,
+    /// which is this model's own rule for an import that it is given with
+    /// no line, and no statement of the page.
     pub lines: BTreeMap<Edge, NonZeroU32>,
     /// The line that each edge into an external package keeps: the least
-    /// line of the statements that give it (2.31, 2.32).
+    /// line of the statements that give it (2.32).
     pub external_lines: BTreeMap<External, NonZeroU32>,
     /// The line that each missing import keeps: the least line of the
     /// statements that write it (2.35).
@@ -102,8 +104,8 @@ pub struct AsRead {
 }
 
 /// How an edge between files is kept while a codebase is read: how sure,
-/// and the line of the first statement that gives it so, where one of
-/// them has a line (2.3, 2.32).
+/// and the line of the first statement that gives it so (2.3, 2.32); no
+/// line where every import that gives it so was given with none.
 type Kept = (Certainty, Option<NonZeroU32>);
 
 /// Returns the earlier of two lines, a line before none.
@@ -323,8 +325,13 @@ fn listed(edges: BTreeMap<(&File, File, Loads, &str), Kept>) -> Listed {
 /// missing import names the last file that its name gives on the way; no
 /// edge goes from a file to itself; and an edge read once as certain and
 /// once as possible is certain (2.3). Each edge keeps the line of the
-/// first statement that gives it as it is kept, and none where no import
-/// that gives it so has a line.
+/// first statement that gives it as it is kept (2.32).
+///
+/// An import that the caller gives with no line is read by a rule of the
+/// model's own, since no statement of the page speaks of one: it gives its
+/// edges, with their certainty, and lends them no line. So an edge keeps
+/// the least line among the imports that give it as it is kept and have
+/// one, and none where none of them has.
 #[must_use]
 pub fn read(codebase: &Codebase) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Kept> = BTreeMap::new();

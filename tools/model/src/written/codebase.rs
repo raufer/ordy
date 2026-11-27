@@ -43,8 +43,9 @@ pub struct Import {
     pub statement: Option<NonZeroU32>,
     /// The line of its file on which its statement starts, counted from 1,
     /// the imports of one statement sharing it wherever each name is
-    /// written (2.30); none where the caller gives the import with no
-    /// line, as what no statement of the file writes (2.33).
+    /// written (2.30). None where the caller states none: a convenience of
+    /// this model's interface, of which no statement of the page speaks,
+    /// and [`read`](super::read) says what it does with such an import.
     pub line: Option<NonZeroU32>,
 }
 

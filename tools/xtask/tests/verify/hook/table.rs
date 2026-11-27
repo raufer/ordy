@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The table that tells Claude Code which hook to call when:
-//! `.claude/settings.json`, as the repository holds it.
+//! The table that tells Claude Code which hook to call when, and the one
+//! variable that it starts a session with: `.claude/settings.json`, as the
+//! repository holds it.
 
 use serde_json::Value;
 
 /// The table names the one shim for four events, by the project's folder,
-/// and holds no other setting.
+/// and the file holds one setting beside it.
 ///
 /// Scenario: the committed `.claude/settings.json`, read as JSON.
 ///
 /// Expected behavior:
-/// - its one key is `hooks`, and the events are `PreToolUse`,
+/// - its keys are `env` and `hooks`, and the events are `PreToolUse`,
 ///   `SessionStart` and `Stop`;
 /// - the four commands are the shim, by `"$CLAUDE_PROJECT_DIR"`, with
 ///   `start`, `shell`, `edit` and `stop`;
@@ -58,7 +59,7 @@ fn the_table_names_the_shim_for_four_events_and_nothing_else() {
         )
     };
 
-    assert_eq!(keys(&table), ["hooks"]);
+    assert_eq!(keys(&table), ["env", "hooks"]);
     assert_eq!(keys(hooks), ["PreToolUse", "SessionStart", "Stop"]);
     assert_eq!(
         rows,
@@ -81,4 +82,22 @@ fn the_table_names_the_shim_for_four_events_and_nothing_else() {
         .and_then(|row| row.4)
         .expect("the table gives a stop its limit");
     assert!(harness >= 100 + 5 + 15, "{harness}");
+}
+
+/// The file turns the harness's own command to ship off, and sets no other
+/// variable.
+///
+/// Scenario: the committed `.claude/settings.json`, read as JSON.
+///
+/// Expected behavior:
+/// - `env` is one variable, `CLAUDE_CODE_DISABLE_SHIP`, set to the text `1`.
+#[test]
+fn the_file_turns_the_harness_s_own_command_to_ship_off_and_sets_no_other_variable() {
+    let table: Value = serde_json::from_str(include_str!("../../../../../.claude/settings.json"))
+        .expect("the table is JSON");
+
+    assert_eq!(
+        table["env"],
+        serde_json::json!({ "CLAUDE_CODE_DISABLE_SHIP": "1" })
+    );
 }

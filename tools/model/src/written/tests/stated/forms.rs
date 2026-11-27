@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states where this version does not read its form (1.31): the root is inferred.
+//! What a project's file states where this version does not read its form (1.31): the project is passed over, and its root inferred (1.19).
 
-use super::super::super::{Reading, TOP, Value, stated};
+use super::super::super::{Reading, TOP, Value, Why, stated};
 use super::{
     DEV_DIRS, FLAT, Held, Keyed, LIB, MODULE, MODULES, PACKAGE_DIR, PACKAGES, SRC, WHEEL, WHERE,
     each_held, file, found, hatch, lib_dir, list, st, table, text,
 };
 
-/// Returns what a file of a form that is not read gives: the reading, and `inferred` as the root.
+/// Returns what a file of a form that is not read gives: the reading, `inferred` as the root, and the project passed over for its form.
 fn not_read(inferred: &str) -> Held {
-    (Reading::NotRead, Ok(found(&[inferred])))
+    (Reading::NotRead, Ok(found(&[inferred])), Some(Why::NotRead))
 }
 
 /// A project of setuptools whose file states its layout in a form that this version does not read is not read, and its root is inferred, whatever else the file states.
@@ -78,10 +78,10 @@ const HATCH_FORMS: [&[&str]; 6] = [
 
 /// A project of another backend whose file states its layout in a form that this version does not read is not read, and its root is inferred.
 ///
-/// Scenario: projects at the tree's top, each with its package under `lib` unless said: of the backend `maturin`, its package in its folder; of hatchling, giving each of the build's `sources`, `only-include` and `dev-mode-exact` and the wheel's `sources`, `only-include` and `dev-mode-dirs`; giving the wheel's `dev-mode-dirs` of `src` beside the build's of `lib`, which a build in place passes over for the wheel's; whose wheel's `packages` name `data/assets`, which holds a JSON file alone; and `lib/demo`, beside which `lib/demo_pkg` stands; and of flit-core, whose module `nowhere` stands in no folder, its package in its folder, and whose module `demo_pkg` stands both under `src` and in its folder.
+/// Scenario: projects at the tree's top, each with its package under `lib` unless said: of the backend `maturin`, its package in its folder; of hatchling, giving each of the build's `sources`, `only-include` and `dev-mode-exact` and the wheel's `sources`, `only-include` and `dev-mode-dirs`; giving the wheel's `dev-mode-dirs` of `src` beside the build's of `lib`, which a build in place passes over for the wheel's; whose wheel's `packages` name `data/assets`, which holds a JSON file alone; `lib/demo`, beside which `lib/demo_pkg` stands; and `pkg`, which holds `pkg/.py` alone, a file named `.py` alone; and of flit-core, whose module `nowhere` stands in no folder, its package in its folder, and whose module `demo_pkg` stands both under `src` and in its folder.
 ///
 /// Expected behavior:
-/// - each of the twelve is read as not read;
+/// - each of the thirteen is read as not read: a file named `.py` alone is no file that a package holds;
 /// - each is rooted at the top, inferred, as no file of it stands under `src`, but the eighth and the last, rooted at `src`, inferred.
 #[test]
 fn a_form_of_another_backend_that_this_version_does_not_read_leaves_the_root_inferred() {
@@ -104,6 +104,10 @@ fn a_form_of_another_backend_that_this_version_does_not_read_leaves_the_root_inf
             &["lib/demo_pkg/__init__.py", "data/assets/x.json"],
         ),
         (hatch(vec![(WHEEL, list(&["lib/demo"]))]), LIB),
+        (
+            hatch(vec![(WHEEL, list(&["pkg"]))]),
+            &["lib/demo_pkg/__init__.py", "pkg/.py"],
+        ),
         (flit("nowhere"), FLAT),
         (
             flit("demo_pkg"),
@@ -113,9 +117,9 @@ fn a_form_of_another_backend_that_this_version_does_not_read_leaves_the_root_inf
 
     let got = each_held(&cases);
 
-    let mut inferred = vec![not_read(TOP); 12];
+    let mut inferred = vec![not_read(TOP); 13];
     inferred[7] = not_read("src");
-    inferred[11] = not_read("src");
+    inferred[12] = not_read("src");
     assert_eq!(got, inferred);
 }
 

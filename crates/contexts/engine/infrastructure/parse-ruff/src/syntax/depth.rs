@@ -56,12 +56,12 @@
 //! bracket or a `lambda`'s parameters open, a string or an f-string is not
 //! closed, or the lexer refuses a token.
 //!
-//! A statement at the top whose count passes the bound is left out, from
+//! A statement at the top whose count passes the bound is not read, from
 //! its start to the start of the next statement at the top, and the count
 //! starts again there: every statement read is within the bound. From the
 //! statement that holds the first place that is not well formed, the rest
 //! of the file is one statement, since nothing there is taken as closed;
-//! it is left out where it could pass the bound, or where it already has.
+//! it is not read where it could pass the bound, or where it already has.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -369,7 +369,7 @@ pub(crate) fn too_deep(text: &str) -> Vec<Range<usize>> {
     // first token stands past that place where the line is indented; and
     // the lexer opens a block for that indentation, as for any other.
     let mut top = Some(lead);
-    // The statements left out so far, whether the one being read is, and
+    // The statements not read so far, whether the one being read is, and
     // the line ends that the scan for a later statement has found.
     let (mut caps, mut over) = (Vec::new(), false);
     let mut line_ends = [Next::default(); 2];

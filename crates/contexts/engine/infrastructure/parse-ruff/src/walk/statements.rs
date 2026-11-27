@@ -72,7 +72,7 @@ pub(super) struct Walk<'a> {
 }
 
 /// Returns what `statements`, a module's, say, with each place read from
-/// `lines`. A statement at the top that the reading left out stood at each
+/// `lines`. A statement at the top that is not read stood at each
 /// of `left_out`, in the order of the text: what follows it is read as
 /// after a statement that may bind any name.
 pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &[usize]) -> Read {

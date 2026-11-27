@@ -8,7 +8,7 @@
 //! with the innermost body or guard that its statement stands in, and each
 //! statement that changes `__all__` or `__lazy_modules__`. [`EXTRACTOR`] is
 //! the version that the facts state, and [`DEPTH`] the nesting past which
-//! a statement is left out: the parser runs on a thread of its own, whose
+//! a statement is not read: the parser runs on a thread of its own, whose
 //! stack holds a statement at that bound, so that no input outruns it.
 //! [`Ruff`] is the same reading as the engine asks for a parser, under the
 //! trait of `ports`. The crate owns no word of its own: it translates a

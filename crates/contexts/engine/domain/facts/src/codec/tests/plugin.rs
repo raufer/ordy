@@ -341,7 +341,7 @@ pub(super) fn open() -> Facts {
 }
 
 /// Returns what [`NESTED`] says to an extractor whose bound is one guard:
-/// its import, in two, is left out on line 3.
+/// its import, in two, is not read, with a cap on line 3.
 pub(super) fn nested() -> Facts {
     bare(header(
         NESTED.as_bytes(),

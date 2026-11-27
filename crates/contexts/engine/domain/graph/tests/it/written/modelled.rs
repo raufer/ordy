@@ -136,6 +136,7 @@ impl Statement {
         model::Import {
             imported: self.imported.clone(),
             loads: self.loads(),
+            statement: None,
         }
     }
 

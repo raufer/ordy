@@ -32,7 +32,7 @@
 //! let spelled = profile(&engine, &Asked::here(), "0.1.0").map_err(|refused| refused.refusal.reason().to_owned())?;
 //! assert_eq!(
 //!     spelled.value().to_string(),
-//!     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":3,"test":1},"cycles":{"when":"at-import","count":1,"largest":{"count":2,"total":2,"truncated":false,"files":["a.py","b.py"]}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":0,"total":0,"truncated":false,"files":[]}}}"#
+//!     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":3,"test":1},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":1,"largest":{"count":2,"total":2,"truncated":false,"files":["a.py","b.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
 //! );
 //!
 //! let refused = profile(&engine, &Asked::at("nope"), "0.1.0").err().ok_or("no folder is there")?;
@@ -46,5 +46,7 @@ mod profile;
 mod spell;
 
 pub use engine::{Asked, Building, Engine, InMemory, Outside, Unanswered};
-pub use profile::{Cycle, Files, LeftOut, Profile, Unread};
+pub use profile::{
+    Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why,
+};
 pub use spell::{Refused, profile};

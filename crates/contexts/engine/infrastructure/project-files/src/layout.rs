@@ -2,7 +2,7 @@
 //! What each build backend's keys state of a project's roots (1.23 to 1.31 of `docs/spec/graph.md`).
 //!
 //! Every key that a backend reads, and every folder that it names, is
-//! judged before any folder is stated: a file that cannot be read is never
+//! judged before any folder is stated: an invalid file is never
 //! read as one that states a folder, or as one of a form not read.
 
 use std::collections::BTreeMap;
@@ -19,10 +19,10 @@ const SETUPTOOLS: &str = "setuptools.build_meta";
 /// A table of a project's file.
 type Table = BTreeMap<String, Value>;
 
-/// Why a project's file cannot be read (1.30).
+/// Why a project's file is invalid (1.30).
 type Why = String;
 
-/// Returns why a file cannot be read where `keys` holds a value of another kind than is read.
+/// Returns why a file is invalid where `keys` holds a value of another kind than is read.
 fn misread(keys: &[&str]) -> Why {
     format!(
         "`{}` holds a value of another kind than is read",
@@ -296,14 +296,11 @@ const WHEEL_DIRS: &[&str] = &[
 ///
 /// # Errors
 ///
-/// As [`listed`], and where a text is empty, which hatchling refuses (1.30).
+/// As [`listed`], and where a text is empty (1.30).
 fn hatch_texts<'v>(file: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Why> {
     let listed = listed(file, keys)?;
     if listed.iter().flatten().any(|item| item.is_empty()) {
-        return Err(format!(
-            "`{}` holds an empty text, which hatchling refuses",
-            keys.join(".")
-        ));
+        return Err(format!("`{}` holds an empty text", keys.join(".")));
     }
     Ok(listed)
 }
@@ -459,7 +456,7 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Why> {
 ///
 /// # Errors
 ///
-/// Where the file cannot be read (1.30).
+/// Where the file is invalid (1.30).
 fn read(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Why> {
     let backend_at = ["build-system", "build-backend"];
     let backend = match at(file, &backend_at)? {
@@ -489,9 +486,9 @@ fn read(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Why> {
 /// The backend is the file's `build-system.build-backend`, setuptools'
 /// where it names none; the keys of that backend's own table are read and
 /// no others. Every key that a backend reads is judged before any is
-/// stated: one that cannot be read makes the file unread, with why,
+/// stated: one that is invalid makes the file invalid, with why,
 /// whatever else it states, and one of a form that is not read makes it
 /// not read.
 pub(crate) fn stated(folder: &str, file: &Table, paths: &[String]) -> Reading {
-    read(folder, file, paths).unwrap_or_else(Reading::Unread)
+    read(folder, file, paths).unwrap_or_else(Reading::Invalid)
 }

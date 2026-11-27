@@ -14,15 +14,13 @@ use crate::profile::args;
 /// The path of the leaf in the tree.
 pub(crate) const PATH: &str = "profile";
 
-/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, `rootless` states a root that holds no file, `broken` holds a project's file that cannot be read, and `odd` gives no graph; and the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text.
-const REFUSING: [(Reason, &str); 11] = [
+/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph; and the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text.
+const REFUSING: [(Reason, &str); 9] = [
     (Reason::UnknownFolder, "ordy profile nope"),
     (Reason::NoRepository, "ordy profile /tmp"),
     (Reason::InsideRepository, "ordy profile shop/billing"),
     (Reason::BareRepository, "ordy profile shop.git"),
     (Reason::UnreadableFolder, "ordy profile locked"),
-    (Reason::UnknownRoot, "ordy profile rootless"),
-    (Reason::UnreadableProject, "ordy profile broken"),
     (Reason::UnbuiltGraph, "ordy profile odd"),
     (Reason::UnknownOption, "ordy profile --nope"),
     (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
@@ -67,7 +65,7 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
     });
     let leaf = Leaf {
         path: PATH.to_owned(),
-        description: "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read.".to_owned(),
+        description: "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole.".to_owned(),
         template: "ordy profile [<folder>]".to_owned(),
         parameters: serde_json::from_value(parameters).unwrap_or_default(),
         result: serde_json::from_value(profile_schema()).unwrap_or_default(),

@@ -30,6 +30,7 @@ fn star() -> Import {
             },
         },
         loads: Loads::AtImport,
+        statement: None,
     }
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out and the projects' files whose statements of roots were not read, which are no files of the graph.
+//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out and the projects passed over, which are no files of the graph.
 
 use serde_json::json;
 
@@ -28,14 +28,15 @@ fn a_reader_refuses_lists_that_cannot_all_be_lists_of_the_graphs_files() {
     let capped = |path: &str| {
         planted(|profile| {
             profile["files"] = json!({ "source": 101, "test": 0 });
-            profile["cycles"] = json!({ "when": "at-import", "count": 0 });
+            profile["cycles"] =
+                json!({ "when": "at-import", "count": 0, "possible": { "count": 0 } });
             profile["unread"]["not_admitted"] = first("p");
             profile["unread"]["capped"] = one(path);
         })
     };
     let cycle = planted(|profile| {
         profile["files"] = json!({ "source": 101, "test": 0 });
-        profile["cycles"] = json!({ "when": "at-import", "count": 1, "largest": first("c") });
+        profile["cycles"] = json!({ "when": "at-import", "count": 1, "largest": first("c"), "possible": { "count": 0 } });
         profile["unread"]["not_admitted"] = one("a.py");
     });
 
@@ -70,19 +71,22 @@ fn a_reader_holds_no_list_of_what_was_left_out_to_the_files() {
     assert_eq!(again, Ok(odd));
 }
 
-/// A reader holds no list of the projects' files whose statements of roots were not read to the graph's files.
+/// A reader holds no list of the projects passed over to the graph's files.
 ///
-/// Scenario: the example's profile, of 7 files, is read with 150 projects' `pyproject.toml` whose statements of roots were not read, the first 100 named, `s000.py` to `s099.py`.
+/// Scenario: the example's profile, of 7 files, is read with 150 projects passed over for a form that is not read, the first 100 named, `s000/pyproject.toml` to `s099/pyproject.toml`.
 ///
 /// Expected behavior:
 /// - the profile is read, its list counting 150.
 #[test]
-fn a_reader_holds_no_list_of_statements_of_roots_to_the_files() {
-    let statements = planted(|profile| {
-        profile["unread"]["stated_roots"] =
-            json!({ "count": 100, "total": 150, "truncated": true, "files": hundred("s") });
+fn a_reader_holds_no_list_of_projects_passed_over_to_the_files() {
+    let projects: Vec<serde_json::Value> = (0..100)
+        .map(|at| json!({ "file": format!("s{at:03}/pyproject.toml"), "why": "form" }))
+        .collect();
+    let passed = planted(|profile| {
+        profile["roots"]["passed_over"] =
+            json!({ "count": 100, "total": 150, "truncated": true, "projects": projects });
     });
 
-    let read = Profile::read(&statements).map(|profile| profile.unread.stated_roots.total());
+    let read = Profile::read(&passed).map(|profile| profile.roots.passed_over.total());
     assert_eq!(read, Ok(150));
 }

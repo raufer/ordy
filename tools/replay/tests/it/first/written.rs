@@ -141,7 +141,16 @@ fn statement(
     };
     Ok(imported
         .into_iter()
-        .map(|imported| (file.clone(), Import { imported, loads }))
+        .map(|imported| {
+            (
+                file.clone(),
+                Import {
+                    imported,
+                    loads,
+                    statement: None,
+                },
+            )
+        })
         .collect())
 }
 

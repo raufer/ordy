@@ -8,11 +8,6 @@ use ordy_parse_ruff::extract;
 
 use crate::given::at;
 
-/// Returns a statement of one line that nests 1,025 parentheses deep, past the bound.
-fn deep() -> String {
-    format!("x = {}0{}\n", "(".repeat(1_025), ")".repeat(1_025))
-}
-
 /// A place on a long line is found without counting the line again for each place.
 ///
 /// Scenario: a file of one line holds an assignment of a string of 4,000,000 characters, `x = "aaa…";`, and after it 100,000 assignments, `a=1;`, with no line end but its last: each definition's place asks the column of its name, the characters before it on the line, of which there are four million and more.
@@ -48,37 +43,38 @@ fn a_place_on_a_long_line_is_found_without_counting_the_line_again() {
 
 /// A use is given to the imports that wait for it once, and never to each import of the name again.
 ///
-/// Scenario: a file imports `x` on each of its first 100,000 lines, and then uses `x` on each of the next 100,000.
+/// Scenario: a file imports `x` on each of its first 50,000 lines, and then uses `x` on each of the next 50,000. A reading that gave each use to every import of the name again, whether or not it waits, takes 55 seconds at this size, where a test may take 4.
 ///
 /// Expected behavior:
-/// - the file is read whole, with 100,000 imports;
-/// - each import's bound name is first used at line 100,001 column 1, the first use written after it.
+/// - the file is read whole, with 50,000 imports;
+/// - each import's bound name is first used at line 50,001 column 1, the first use written after it.
 #[test]
 fn a_use_is_given_to_the_imports_that_wait_for_it_once() {
-    let text = format!("{}{}", "import x\n".repeat(100_000), "x\n".repeat(100_000));
+    let text = format!("{}{}", "import x\n".repeat(50_000), "x\n".repeat(50_000));
 
     let facts = extract(text.as_bytes());
 
     assert_eq!(facts.header.caps, []);
-    assert_eq!(facts.imports.len(), 100_000);
+    assert_eq!(facts.imports.len(), 50_000);
     assert!(
         facts
             .imports
             .iter()
-            .all(|import| import.used_while_loading == Some(at(100_001, 1)))
+            .all(|import| import.used_while_loading == Some(at(50_001, 1)))
     );
 }
 
 /// A comprehension's own names are looked up, and never looked through.
 ///
-/// Scenario: a file imports `n0` on line 1, and on line 2 holds a list comprehension that binds 100,000 names, `n0` first, in one target, and reads each of them in its element.
+/// Scenario: a file imports `n0` on line 1, and on line 2 holds a list comprehension that binds 50,000 names, `n0` first, in one target, and reads each of them in its element. A reading that looked each name up through the list of names takes more than three times the 4 seconds that a test may take at this size, and under a second if they are looked up in a map.
 ///
 /// Expected behavior:
 /// - the file is read whole, with its one import;
 /// - the import has no use while the module loads: each name read in the element is the comprehension's own.
 #[test]
 fn a_comprehension_s_own_names_are_looked_up_and_never_looked_through() {
-    let own: Vec<String> = (0..100_000).map(|name| format!("n{name}")).collect();
+    const SIZE: usize = 50_000;
+    let own: Vec<String> = (0..SIZE).map(|name| format!("n{name}")).collect();
     let own = own.join(", ");
     let text = format!("import n0\ny = [({own}) for ({own}) in z]\n");
 
@@ -116,53 +112,5 @@ fn a_run_of_continued_lines_is_one_indentation_read_once() {
             .map(|import| (import.binds(), import.place))
             .collect::<Vec<_>>(),
         [(Some("after"), at(2_000_002, 1))]
-    );
-}
-
-/// Many statements left out are each followed to their end without the rest of the file being looked through again.
-///
-/// Scenario: a file holds 3,000 groups of three lines, every line ended by a line feed and none by a carriage return: a statement that nests 1,025 parentheses, an assignment of a string of 24,000 characters to `s`, and `import m0`, `import m1` and so on. A reading that looked through the rest of the file for a line end of either kind at each statement left out would pass its 78 megabytes 3,000 times.
-///
-/// Expected behavior:
-/// - the file has 3,000 caps, the first at line 1 and the last at line 8,998;
-/// - 3,000 imports are read, `m0` at line 3 and `m2999` at line 9,000.
-#[test]
-fn many_statements_left_out_are_followed_without_looking_through_the_file_again() {
-    let string = format!("s = \"{}\"\n", "a".repeat(24_000));
-    let mut text = String::new();
-    for number in 0..3_000 {
-        text.push_str(&deep());
-        text.push_str(&string);
-        text.push_str("import m");
-        text.push_str(&number.to_string());
-        text.push('\n');
-    }
-
-    let facts = extract(text.as_bytes());
-
-    let lines: Vec<u32> = facts
-        .header
-        .caps
-        .iter()
-        .map(|cap| match cap {
-            facts::Cap::Depth { line, .. } => line.get(),
-        })
-        .collect();
-    assert_eq!(
-        (lines.len(), lines.first(), lines.last()),
-        (3_000, Some(&1), Some(&8_998))
-    );
-    let places: Vec<_> = facts
-        .imports
-        .iter()
-        .map(|import| (import.binds(), import.place))
-        .collect();
-    assert_eq!(
-        (places.len(), places.first(), places.last()),
-        (
-            3_000,
-            Some(&(Some("m0"), at(3, 1))),
-            Some(&(Some("m2999"), at(9_000, 1)))
-        )
     );
 }

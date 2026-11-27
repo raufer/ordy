@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program over a working tree: `ordy profile` of a repository that `git` made, read by the engine that the program composes as the user whom its variables name, and a folder word that is not text.
+//! The program over a working tree: `ordy profile` of a repository that `git` made, read by the engine that the program composes, which no file of the user whom its variables name changes, and a folder word that is not text.
 //!
 //! Each test makes its repository in a folder of its own under cargo's
 //! folder for a test's files, as a user whose home the test made beside
@@ -149,68 +149,65 @@ pub(crate) fn placed(folder: &Path, name: &str, text: &str) -> std::io::Result<P
     Ok(file)
 }
 
-/// The program reads the user's own exclude file where git finds it, by the home, by the configuration folder, and by the one file of global configuration that the process names, and reads none where that variable is set and empty.
+/// No exclude file and no configuration of the user whom the process's variables name changes what the program profiles.
 ///
-/// Scenario: a repository that `git init` made holds `app.py` and `skipped.py`, none recorded. Its profile is asked by its path six times, each as another user: one whose home holds `.config/git/ignore`, which names `skipped.py`; one whose home is empty and whose `XDG_CONFIG_HOME` holds `git/ignore`, which names it; one whose home is empty and whose `GIT_CONFIG_GLOBAL` names a file whose `core.excludesFile` is a file that names it; one whose home's `.gitconfig` states that same file; the same user with `GIT_CONFIG_GLOBAL` set and empty; and one whose home is empty and who sets nothing else.
+/// Scenario: a repository that `git init` made holds `app.py`, `kept.py` and `rules`, which names `kept.py`, none recorded, and no file of its own ignores or states anything. The members are five users, each of whom names `kept.py` as ignored by one of the ways in which git finds a user's files: a home whose `.config/git/ignore` names it; a home whose `.gitconfig` states the repository's file `rules` as the exclude file, by a path that the repository's own configuration could state; an empty home with `XDG_CONFIG_HOME`, a folder whose `git/ignore` names it; an empty home with `XDG_CONFIG_HOME`, a folder whose `git/config` states `rules`; and an empty home with `GIT_CONFIG_GLOBAL`, a file that states `rules`. As a user whose home is empty and as each of the five, `git` lists the unrecorded files that it does not ignore, and the program is asked the repository's profile by its path.
 ///
 /// Expected behavior:
 /// - the repository is made;
-/// - the first four profiles each hold 1 source file, `skipped.py` being ignored;
-/// - the fifth holds 2: git reads no global configuration where the variable is set and empty;
-/// - the last holds 2.
+/// - as the user whose home is empty, `git` lists `app.py`, `kept.py` and `rules`, and the profile holds 2 source files;
+/// - as each of the five, `git` lists `app.py` and `rules` alone: the user's file is one that git finds;
+/// - as each of the five, the profile holds 2 source files all the same.
 #[test]
-fn the_program_reads_the_user_s_own_exclude_file_where_git_finds_it() {
-    let (repo, home) = fresh("excluded").unwrap();
-    for (name, text) in [("app.py", "x = 1\n"), ("skipped.py", "y = 2\n")] {
-        placed(&repo, name, text).unwrap();
+fn no_exclude_file_and_no_configuration_of_the_user_changes_what_the_program_profiles() {
+    let (repo, home) = fresh("whoever-asks").unwrap();
+    for name in ["app.py", "kept.py"] {
+        placed(&repo, name, "x = 1\n").unwrap();
     }
-    let ignore = "skipped.py\n";
-    placed(&home, "a/.config/git/ignore", ignore).unwrap();
-    placed(&home, "xdg/git/ignore", ignore).unwrap();
-    let list = placed(&home, "list", ignore).unwrap();
-    let excludes = format!("[core]\n\texcludesFile = {}\n", list.display());
-    let global = placed(&home, "global", &excludes).unwrap();
-    placed(&home, "b/.gitconfig", &excludes).unwrap();
+    placed(&repo, "rules", "kept.py\n").unwrap();
+    let stating = "[core]\n\texcludesFile = rules\n";
+    placed(&home, "by-default/.config/git/ignore", "kept.py\n").unwrap();
+    placed(&home, "by-gitconfig/.gitconfig", stating).unwrap();
+    placed(&home, "folder-ignore/git/ignore", "kept.py\n").unwrap();
+    placed(&home, "folder-config/git/config", stating).unwrap();
+    let global = placed(&home, "global", stating).unwrap();
     std::fs::create_dir_all(home.join("empty")).unwrap();
-    let (a, empty, xdg) = (home.join("a"), home.join("empty"), home.join("xdg"));
-    let made = ran(
-        "git",
-        &["init", "--quiet"],
-        &repo,
-        &[("HOME", empty.as_path())],
-    )
-    .unwrap();
+    let at = |name: &str| home.join(name);
+    let (empty, by_default, by_gitconfig) = (at("empty"), at("by-default"), at("by-gitconfig"));
+    let (folder_ignore, folder_config) = (at("folder-ignore"), at("folder-config"));
+    let nobody = [("HOME", empty.as_path())];
+    let users: [&[(&str, &Path)]; 5] = [
+        &[("HOME", by_default.as_path())],
+        &[("HOME", by_gitconfig.as_path())],
+        &[nobody[0], ("XDG_CONFIG_HOME", folder_ignore.as_path())],
+        &[nobody[0], ("XDG_CONFIG_HOME", folder_config.as_path())],
+        &[nobody[0], ("GIT_CONFIG_GLOBAL", global.as_path())],
+    ];
+    let made = ran("git", &["init", "--quiet"], &repo, &nobody).unwrap();
+    let by_git = |variables: &[(&str, &Path)]| {
+        let words = ["ls-files", "--others", "--exclude-standard"];
+        let printed = ran("git", &words, &repo, variables).unwrap();
+        String::from_utf8(printed.stdout).unwrap()
+    };
     let source = |variables: &[(&str, &Path)]| {
         let words = ["profile", repo.to_str().unwrap()];
         let printed = ran(env!("CARGO_BIN_EXE_ordy"), &words, &home, variables).unwrap();
         profiled(&printed).map(|profile| profile.files.source)
     };
 
-    let by_home = source(&[("HOME", a.as_path())]);
-    let by_folder = source(&[
-        ("HOME", empty.as_path()),
-        ("XDG_CONFIG_HOME", xdg.as_path()),
-    ]);
-    let by_global = source(&[
-        ("HOME", empty.as_path()),
-        ("GIT_CONFIG_GLOBAL", global.as_path()),
-    ]);
-    let b = home.join("b");
-    let by_gitconfig = source(&[("HOME", b.as_path())]);
-    let by_empty_global = source(&[("HOME", b.as_path()), ("GIT_CONFIG_GLOBAL", Path::new(""))]);
-    let by_none = source(&[("HOME", empty.as_path())]);
+    let as_nobody = (by_git(&nobody), source(&nobody));
+    let as_each = users.map(|user| (by_git(user), source(user)));
 
     assert!(
         made.status.success(),
         "{}",
         String::from_utf8_lossy(&made.stderr)
     );
-    assert_eq!(
-        (by_home, by_folder, by_global, by_gitconfig),
-        (Ok(1), Ok(1), Ok(1), Ok(1))
-    );
-    assert_eq!(by_empty_global, Ok(2));
-    assert_eq!(by_none, Ok(2));
+    assert_eq!(as_nobody, ("app.py\nkept.py\nrules\n".to_owned(), Ok(2)));
+    for (user, (listed, profiled)) in users.iter().zip(as_each) {
+        assert_eq!(listed, "app.py\nrules\n", "{user:?}");
+        assert_eq!(profiled, Ok(2), "{user:?}");
+    }
 }
 
 /// A folder word that is not text is refused before any folder is asked.

@@ -46,7 +46,7 @@ Owns:
 
 Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal is its `seal`, and a version its `Version`; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.
 
-Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, gives (`Given`), package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, certain, possible, hop word, mechanism, label, point, follows, reaches, unit, project, states (`States`), a root's source (`Source`), a project passed over (`Passed`) with why (`Why`), a root dropped (`Dropped`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does.
+Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, gives (`Given`), package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, certain, possible, hop word, mechanism, label, point, follows, reaches, unit, project, states (`States`), a root's source (`Source`), a project passed over (`Passed`) with why (`Why`), a root dropped (`Dropped`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does; of the standard library (`standard_library`), as `docs/spec/profile.md` does.
 
 Never says: rule, breach, selection, contract; a parser's node; the name of a packaging tool.
 

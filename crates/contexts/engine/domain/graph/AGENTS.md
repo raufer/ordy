@@ -34,6 +34,9 @@ Owns:
 - **component**: a largest set of files each of which reaches every other on a view, `Components`.
 - **resolution**: what a dotted name resolves to, `Resolved`: the longest prefix that gives something, the parts dropped, and what it gives.
 - **unfound**: why a codebase has no roots, `Unfound`.
+- **roots found**: what finding a codebase's roots gives, `Found`: the roots, the roots dropped and the projects passed over.
+- **empty**: what becomes of a stated root that holds no file, `Empty`: it is dropped, or it passes its project over, as the reader says of the key that states it.
+- **statements**: the counts that the builder keeps of statements, `Statements`: those that name an external package, in all and by package, and those that write a missing import.
 - **twice**: why a codebase is not linked, a path given twice with two kinds or with facts that differ, `Twice`.
 - **signature**: the 12 bytes that every snapshot opens with.
 - **table**: the 29 entries after the header, each the start and the length of a section.
@@ -43,7 +46,7 @@ Owns:
 
 Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal is its `seal`, and a version its `Version`; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.
 
-Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, gives (`Given`), package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, certain, possible, hop word, mechanism, label, point, follows, reaches, unit, project, states (`States`), a root's source (`Source`), a project passed over (`Passed`) with why (`Why`), a root dropped (`Dropped`), what becomes of a stated root that holds no file (`Empty`), what finding the roots gives (`Found`), the statements counted outside the codebase (`Statements`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does.
+Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, gives (`Given`), package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, certain, possible, hop word, mechanism, label, point, follows, reaches, unit, project, states (`States`), a root's source (`Source`), a project passed over (`Passed`) with why (`Why`), a root dropped (`Dropped`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does.
 
 Never says: rule, breach, selection, contract; a parser's node; the name of a packaging tool.
 

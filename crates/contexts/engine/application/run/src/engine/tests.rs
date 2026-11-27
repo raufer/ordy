@@ -236,7 +236,7 @@ fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
 /// - it holds 8 source files and 1 test file, `tests/test_app.py`;
 /// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`, and neither the package's `__init__.py`, joined by the package that loads on the way, nor `totals.py`, joined by an import that loads later, nor `app.py`, joined to a test file, nor `tax.py` and `rates.py`, joined only on the possible graph;
 /// - the one cycle that only possible edges close holds `billing/rates.py` and `billing/tax.py`;
-/// - the file not admitted is `broken.py`, no file is capped, and the one missing import is `app.py`'s `billing.missing`, of one statement, and no statement enters an external package;
+/// - the file not admitted is `broken.py`, no file is capped, and the one missing import is `app.py`'s `billing.missing`, of one statement, and no statement names an external package;
 /// - the one link left out is `venv`, and nothing else is left out;
 /// - the one root is the top, inferred, and the top's project is passed over by its `pyproject.toml`, for a form that is not read.
 #[test]

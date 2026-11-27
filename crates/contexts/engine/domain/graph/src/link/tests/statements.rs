@@ -85,7 +85,7 @@ fn each_import_gives_its_edges_an_edge_into_an_external_package_or_a_missing_imp
     assert_eq!(missing, names);
 }
 
-/// A statement with a level is read from the package of its file, and one that names nothing is a missing import kept as it is written.
+/// A statement with a level is read from the package of its file, and one that names nothing writes a missing import kept as it is written.
 ///
 /// Scenario: under the top, `pkg/__init__.py` and `pkg/core.py` say nothing. `pkg/sub/deep.py`, whose package is `pkg.sub`, holds `from . import deep`, its own file; `from .. import core`; `from ... import x`, whose level leaves no part of the package; `from .gone import x`; and `from ..core import *`. `pkg/sub/__init__.py`, whose package is `pkg.sub` too, holds `from . import deep` and `from .. import core`. The codebase is linked, frozen and opened.
 ///
@@ -184,7 +184,7 @@ fn at_line(mut import: Placed<Import>, line: u32) -> Placed<Import> {
 /// Scenario: under the top, the package `a` holds no module `x`. `q.py`, which has no package, holds five statements, at lines 1 to 5: `import zz, yy`, two imports at one place, of no file; `import zz.sub`; `from a.x import nothing, other`, two imports at one place; `import a.x.nothing`; and `from .gone import x`, a relative name that names nothing. `r.py` holds `import zz` at line 1.
 ///
 /// Expected behavior:
-/// - three statements enter an external package, the first two of `q.py` and the one of `r.py`: `zz` is entered by all three, and `yy` by the first;
+/// - three statements name an external package, the first two of `q.py` and the one of `r.py`: all three name `zz`, and the first names `yy`;
 /// - three statements write missing imports, the third, the fourth and the fifth of `q.py`, the third writing two.
 #[test]
 fn what_statements_name_outside_the_codebase_is_counted_by_statement() {

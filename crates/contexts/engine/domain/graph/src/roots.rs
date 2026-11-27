@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots of a codebase, each with its source: given, stated by a project, or inferred from a project's files, the stated roots dropped, and the projects passed over with why (1.15 to 1.20 of `docs/spec/graph.md`).
+//! The roots of a codebase, each with its source: given, stated by a project, or inferred from a project's files, the stated roots dropped, and the projects passed over with why (1.15 to 1.20 and 1.32 of `docs/spec/graph.md`).
 //!
 //! Nothing here reads a file: the codebase's files are given by their
 //! paths, each project by its folder, and what a project's
@@ -51,8 +51,8 @@ pub enum States<'given> {
 }
 
 /// What becomes of a root that a project's file states and under which no
-/// file of the codebase stands, as the project's build does with that
-/// folder (1.19).
+/// file of the codebase stands, as the key that states it has it (1.19,
+/// 1.32).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Empty {
     /// It is dropped where another stated root is taken, and the project
@@ -245,7 +245,7 @@ enum Gives<'given> {
     Passed(Why),
 }
 
-/// Returns what `project` gives: the roots that it states, those under which no file of `folders` stands dropped where its build skips them and another is taken; and otherwise why it is passed over: its file of a form not read, its file invalid, or the first root that it states under which no file stands.
+/// Returns what `project` gives: the roots that it states, those under which no file of `folders` stands dropped where its key drops them and another is taken; and otherwise why it is passed over: its file of a form not read, its file invalid, or the first root that it states under which no file stands.
 fn gives<'given>(project: &Project<'given>, folders: &Folders<'_>) -> Gives<'given> {
     match &project.states {
         States::Nothing => Gives::Inferred,
@@ -273,7 +273,7 @@ fn gives<'given>(project: &Project<'given>, folders: &Folders<'_>) -> Gives<'giv
 /// own files, its folder `src` where a file of the project stands under
 /// it and its own folder otherwise. A folder that is found twice is one
 /// root, at its first place. A stated root under which no file stands is
-/// dropped where the project's build skips it and another stated root is
+/// dropped where the key that states it drops it and another stated root is
 /// taken, and is kept with its project. A project whose file is of a form
 /// not read or invalid, or states a root under which no file stands that
 /// is not so dropped, is passed over: its root is inferred, none that it

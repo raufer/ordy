@@ -17,7 +17,7 @@ pub enum Reading {
     Invalid(String),
 }
 
-/// Names what becomes of a root that a project's file states and under which no file of the codebase stands, as the project's build does with that folder (1.19 of `docs/spec/graph.md`).
+/// Names what becomes of a root that a project's file states and under which no file of the codebase stands, as the key that states it has it (1.19 and 1.32 of `docs/spec/graph.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Empty {
     /// It is dropped where another stated root is taken, and the project keeps its others, as the reader reads setuptools' `where` and hatchling's keys; where none is taken, the project is passed over (1.19, 1.32).

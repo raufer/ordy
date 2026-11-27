@@ -92,14 +92,14 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
 
 /// The committed schema refuses a profile that lacks a field of the page.
 ///
-/// Scenario: the example's profile loses one field at a time: `producer`; `revision`; `files`; `roots`, each of its three parts, a field of a root and of a project passed over, both fields of a root dropped, and each of the four fields of the list of roots dropped; `imports`, each of its parts and their fields, and both fields of a package; the `count` of the cycles and their `possible`, and its `count`; and, of the largest cycle, of a list of what was not read, of `unread` and of `left_out`, each field in turn.
+/// Scenario: the example's profile loses one field at a time: `producer`; `revision`; `files`; `roots`, each of its three parts, each of the four fields of each of their lists, both fields of a root, of a root dropped and of a project passed over; `imports`, each of its parts and their fields, each of the four fields of its list of packages, and both fields of a package; the `count` of the cycles and their `possible`, and its `count`; and, of the largest cycle, of a list of what was not read, of `unread` and of `left_out`, each field in turn.
 ///
 /// Expected behavior:
 /// - the example as it is meets the schema;
-/// - each of the forty-two profiles that lack a field does not.
+/// - each of the fifty-five profiles that lack a field does not.
 #[test]
 fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
-    let lacking: [(&[&str], &str); 42] = [
+    let lacking: [(&[&str], &str); 55] = [
         (&[], "producer"),
         (&[], "revision"),
         (&[], "files"),
@@ -107,7 +107,16 @@ fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
         (&["roots"], "used"),
         (&["roots"], "dropped"),
         (&["roots"], "passed_over"),
+        (&["roots", "used"], "count"),
+        (&["roots", "used"], "total"),
+        (&["roots", "used"], "truncated"),
         (&["roots", "used"], "roots"),
+        (&["roots", "used", "roots", "0"], "folder"),
+        (&["roots", "passed_over"], "count"),
+        (&["roots", "passed_over"], "total"),
+        (&["roots", "passed_over"], "truncated"),
+        (&["roots", "passed_over"], "projects"),
+        (&["roots", "passed_over", "projects", "0"], "file"),
         (&["roots", "dropped"], "count"),
         (&["roots", "dropped"], "total"),
         (&["roots", "dropped"], "truncated"),
@@ -120,6 +129,10 @@ fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
         (&["imports"], "external"),
         (&["imports"], "missing"),
         (&["imports", "external"], "statements"),
+        (&["imports", "external"], "packages"),
+        (&["imports", "external", "packages"], "count"),
+        (&["imports", "external", "packages"], "total"),
+        (&["imports", "external", "packages"], "truncated"),
         (&["imports", "external", "packages"], "names"),
         (&["imports", "external", "packages", "names", "0"], "name"),
         (

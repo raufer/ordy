@@ -9,7 +9,7 @@
     src, stated by pyproject.toml
     tools, inferred
   dropped:
-    plugins, stated by pyproject.toml, holds no Python file
+    plugins, stated by pyproject.toml, holds no file of the codebase
   passed over:
     tools/pyproject.toml, a form that is not read
   imports: 3 statements into 2 external packages, 2 statements writing 2 missing imports

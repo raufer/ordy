@@ -2,4 +2,4 @@
 kind = "added"
 breaks = false
 surfaces = ["ordy profile"]
-text = "`ordy profile` reads each project's `pyproject.toml` for the roots that it states, by the keys of its build backend; a stated root that holds no file is dropped where setuptools' `where` or a key of hatchling's states it and another stated root is taken, as their builds skip it, and is named under `roots.dropped`; a project whose file states its layout in a form that it does not read, whose file is invalid, or of which no stated root can be taken, is passed over, rooted where it infers, and named under `roots.passed_over` with why; neither refuses anything."
+text = "`ordy profile` reads each project's `pyproject.toml` for the roots that it states, by the keys of its build backend; a stated root that holds no file is dropped where setuptools' `where` or a key of hatchling's states it and another stated root is taken, and is named under `roots.dropped`; a project whose file states its layout in a form that it does not read, whose file is invalid, or of which no stated root can be taken, is passed over, rooted where it infers, and named under `roots.passed_over` with why; neither refuses anything."

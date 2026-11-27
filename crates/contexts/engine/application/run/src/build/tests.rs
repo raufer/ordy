@@ -14,6 +14,8 @@ use ports::{
 use super::{Linked, Stated, linked, profiled, read, rooted};
 use crate::profile::Profile;
 
+mod links;
+
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
 fn at(bytes: &[u8]) -> TreePath {
     TreePath::new(bytes).unwrap()

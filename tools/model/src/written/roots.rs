@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase's roots: given, stated by its projects, or inferred from their files, each with its source, the stated roots dropped, and the projects passed over with why (1.15 to 1.20 of `docs/spec/graph.md`).
+//! A codebase's roots: given, stated by its projects, or inferred from their files, each with its source, the stated roots dropped, and the projects passed over with why (1.15 to 1.20 and 1.32 of `docs/spec/graph.md`).
 
 use crate::graph::File;
 
@@ -41,8 +41,8 @@ pub enum States {
 }
 
 /// What becomes of a root that a project's file states and under which no
-/// file of the codebase stands, as the project's build does with that
-/// folder (1.19, 1.25 to 1.28).
+/// file of the codebase stands, as the key that states it has it (1.19,
+/// 1.32).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Empty {
     /// It is dropped where another stated root is taken, and the project
@@ -56,7 +56,7 @@ pub enum Empty {
 }
 
 /// A root that a project's file states, dropped: no file of the codebase
-/// stands under it, and the project keeps its other stated roots (1.19).
+/// stands under it, and the project keeps its other stated roots (1.32).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Dropped {
     /// The project's folder: a path from the top, or [`TOP`].
@@ -178,7 +178,7 @@ enum Gives<'p> {
     Passed(Why),
 }
 
-/// Returns what `project` gives (1.19): the roots that it states, those under which no file stands, as `holds` says, dropped where its build skips them and another is taken; and otherwise why it is passed over: its file of a form not read, its file invalid, or the first root that it states under which no file stands.
+/// Returns what `project` gives (1.19, 1.32): the roots that it states, those under which no file stands, as `holds` says, dropped where its key drops them and another is taken; and otherwise why it is passed over: its file of a form not read, its file invalid, or the first root that it states under which no file stands.
 fn gives<'p>(project: &'p Project, holds: &impl Fn(&str) -> bool) -> Gives<'p> {
     match &project.states {
         States::Nothing => Gives::Inferred,
@@ -205,8 +205,8 @@ fn gives<'p>(project: &'p Project, holds: &impl Fn(&str) -> bool) -> Gives<'p> {
 /// files, the files under it that stand under no project inside it (1.15,
 /// 1.17, 1.18). A folder that is found twice is one root, at its first
 /// place (1.20). A stated root under which no file stands is dropped where
-/// the project's build skips it and another is taken, and kept with its
-/// project; a project whose file is of a form not read or invalid, or
+/// the key that states it drops it and another is taken, and kept with its
+/// project (1.32); a project whose file is of a form not read or invalid, or
 /// states a root under which no file stands that is not so dropped, is
 /// passed over: its root is inferred, and it is kept with why (1.19).
 ///

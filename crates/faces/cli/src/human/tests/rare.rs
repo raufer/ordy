@@ -62,7 +62,7 @@ fn the_cycles_that_only_possible_edges_close_are_rendered_with_their_largest_s_f
 /// Scenario: the result of `ordy profile` for a graph of 2 source files, read under `lib`, given, with `tools/pyproject.toml` passed over for its root `tools/src`, which holds no file, is rendered with no next action.
 ///
 /// Expected behavior:
-/// - the roots' lines are `lib, given` and, under `passed over:`, `tools/pyproject.toml, its root tools/src holds no Python file`.
+/// - the roots' lines are `lib, given` and, under `passed over:`, `tools/pyproject.toml, its root tools/src holds no file of the codebase`.
 #[test]
 fn a_root_given_and_a_project_passed_over_for_an_empty_root_are_rendered() {
     let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
@@ -81,7 +81,7 @@ fn a_root_given_and_a_project_passed_over_for_an_empty_root_are_rendered() {
 
     assert!(
         text.contains(
-            "  roots:\n    lib, given\n  passed over:\n    tools/pyproject.toml, its root tools/src holds no Python file\n"
+            "  roots:\n    lib, given\n  passed over:\n    tools/pyproject.toml, its root tools/src holds no file of the codebase\n"
         ),
         "{text}"
     );

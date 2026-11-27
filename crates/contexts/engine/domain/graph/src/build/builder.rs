@@ -44,12 +44,12 @@ type Statement = (u32, (u32, u32));
 /// `docs/spec/graph.md`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Statements {
-    /// How many statements enter an external package.
+    /// How many statements name an external package.
     pub external: u64,
     /// For each external package, by its import root, how many statements
-    /// enter it.
+    /// name it.
     pub packages: BTreeMap<String, u64>,
-    /// How many statements are missing imports.
+    /// How many statements write a missing import.
     pub missing: u64,
 }
 
@@ -106,11 +106,11 @@ pub struct Builder {
     pub(super) entering: Vec<(u32, Box<str>, Loads)>,
     /// The missing imports: each path, the name and the hop word.
     pub(super) missing: Vec<(u32, Box<str>, Loads)>,
-    /// Each statement that enters an external package: its path, where it
+    /// Each statement that names an external package: its path, where it
     /// starts, and the package's import root. It is counted, and not
     /// frozen.
     pub(super) entered: Vec<(u32, (u32, u32), Box<str>)>,
-    /// Each statement that is a missing import: its path and where it
+    /// Each statement that writes a missing import: its path and where it
     /// starts. It is counted, and not frozen.
     pub(super) missed: Vec<Statement>,
     /// Whether more texts were given than a number of 4 bytes counts.
@@ -173,8 +173,8 @@ impl Builder {
         }
     }
 
-    /// Gives a missing import of the file at `path`: a statement that
-    /// names something that does not exist, with the hop word `loads` of
+    /// Gives a missing import of the file at `path`: a name that a statement
+    /// looks up and that names something that does not exist, with the hop word `loads` of
     /// where it stands. `name` is the dotted name that was looked up, or
     /// the name as it is written, with its dots, where none was, and is
     /// kept as it is given. A name from the top gives nothing, and its
@@ -188,7 +188,7 @@ impl Builder {
     }
 
     /// Gives a statement of the file at `path`, which starts at `at`, its
-    /// line and its column, and which enters the external package whose
+    /// line and its column, and which names the external package whose
     /// import root is `package`. A statement given twice for one package
     /// is counted once (2.26 of `docs/spec/graph.md`).
     pub fn statement_entering(&mut self, path: &str, package: &str, at: (u32, u32)) {
@@ -198,8 +198,8 @@ impl Builder {
     }
 
     /// Gives a statement of the file at `path`, which starts at `at`, its
-    /// line and its column, and which is a missing import, however many
-    /// of its names are missing (2.27 of `docs/spec/graph.md`).
+    /// line and its column, and which writes a missing import, however
+    /// many it writes (2.27 of `docs/spec/graph.md`).
     pub fn statement_missing(&mut self, path: &str, at: (u32, u32)) {
         if let Some(path) = self.path(path) {
             self.missed.push((path, at));

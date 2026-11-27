@@ -75,11 +75,10 @@ fn stated_root(rng: &mut Rng, holding: &[&'static str]) -> &'static str {
 
 /// Returns what one reading is drawn with: up to 10 files in the first
 /// eleven folders; one time in three, 1 to 3 given roots; and up to 4
-/// projects, each of a folder of its own, each of which states nothing;
-/// four times in twelve states 1 to 3 roots, 3 one time in two, drawn by
-/// [`stated_root`],
-/// dropping one that holds no file one time in two; and one time in twelve each, is invalid or of a
-/// form not read.
+/// projects, each of a folder of its own, each of which states nothing; four
+/// times in twelve states 1 to 3 roots, 3 one time in two, drawn by
+/// [`stated_root`], dropping one that holds no file one time in two; and one
+/// time in twelve each, is invalid or of a form not read.
 fn drawn(rng: &mut Rng) -> Drawn {
     let stands: Vec<&'static str> = (0..rng.usize(0..=10))
         .map(|_| FOLDERS.get(rng.usize(0..11)).copied().unwrap_or("."))

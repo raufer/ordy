@@ -82,7 +82,7 @@ fn roots(text: &mut String, profile: &Profile) {
         );
         items(text, "    ", &roots.dropped, |dropped| {
             format!(
-                "{}, stated by {}, holds no Python file",
+                "{}, stated by {}, holds no file of the codebase",
                 plain(&dropped.folder),
                 plain(&dropped.file)
             )
@@ -94,7 +94,9 @@ fn roots(text: &mut String, profile: &Profile) {
             let why = match &passed.why {
                 Why::Form => "a form that is not read".to_owned(),
                 Why::Invalid { detail } => format!("invalid: {}", plain(detail)),
-                Why::EmptyRoot { root } => format!("its root {} holds no Python file", plain(root)),
+                Why::EmptyRoot { root } => {
+                    format!("its root {} holds no file of the codebase", plain(root))
+                }
             };
             format!("{}, {why}", plain(&passed.file))
         });

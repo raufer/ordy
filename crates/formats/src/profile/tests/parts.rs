@@ -291,7 +291,7 @@ fn a_reader_refuses_a_profile_that_lacks_a_part_of_its_roots_imports_or_cycles()
 
 /// A reader holds each of a bounded list's three checks alone: the items named are as many as `count`, `count` is the lesser of `total` and 100, and `truncated` says whether `total` is more.
 ///
-/// Scenario: the example's profile, which drops one root, is read with its list of roots dropped changed one way at a time, each change failing one check alone: a `count` of 2 over a `total` of 2 with one root named, `truncated` true; a `count` of 1 over a `total` of 2 with one root named, `truncated` true; and a `count` and a `total` of 1 with one root named, `truncated` true.
+/// Scenario: the example's profile, which drops one root, is read with its list of roots dropped changed one way at a time, each change failing one of the reader's checks alone, the reader taking `truncated` to be whether fewer items are named than `total` counts: a `count` of 2 over a `total` of 2 with one root named, `truncated` true; a `count` of 1 over a `total` of 2 with one root named, `truncated` true; and a `count` and a `total` of 1 with one root named, `truncated` true.
 ///
 /// Expected behavior:
 /// - each of the three is refused at `roots.dropped`.

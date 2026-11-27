@@ -102,7 +102,7 @@ impl Roots {
     }
 }
 
-/// Holds what the import statements of a graph name outside it, counted by statement: the statements into external packages and each package with its own count, the most entered first, and the missing imports, by statement and by name.
+/// Holds what the import statements of a graph name outside it, counted by statement: the statements that name external packages and each package with its own count, the most named first, and the missing imports, by statement and by name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Imports {
     external: u64,
@@ -112,7 +112,7 @@ pub struct Imports {
 }
 
 impl Imports {
-    /// Returns what the statements name outside the graph: `external` statements enter an external package, each of `packages` by its import root with how many statements enter it, kept the most entered first and of as many in the order of their names; `missing_statements` write missing imports, `missing_names` of them, one for each file, name and hop word.
+    /// Returns what the statements name outside the graph: `external` statements name an external package, each of `packages` by its import root with how many statements enter it, kept the most entered first and of as many in the order of their names; `missing_statements` write missing imports, `missing_names` of them, one for each file, name and hop word.
     #[must_use]
     pub fn new(
         external: u64,
@@ -134,19 +134,19 @@ impl Imports {
         }
     }
 
-    /// Returns how many statements enter an external package.
+    /// Returns how many statements name an external package.
     #[must_use]
     pub const fn external(&self) -> u64 {
         self.external
     }
 
-    /// Returns the external packages, each by its import root with how many statements enter it, the most entered first.
+    /// Returns the external packages, each by its import root with how many statements name it, the most named first.
     #[must_use]
     pub fn packages(&self) -> &[(String, u64)] {
         &self.packages
     }
 
-    /// Returns how many statements are missing imports.
+    /// Returns how many statements write a missing import.
     #[must_use]
     pub const fn missing_statements(&self) -> u64 {
         self.missing_statements

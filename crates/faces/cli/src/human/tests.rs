@@ -239,7 +239,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     src, stated by pyproject.toml
     lib, inferred
   dropped:
-    plugins, stated by pyproject.toml, holds no Python file
+    plugins, stated by pyproject.toml, holds no file of the codebase
   passed over:
     lib/pyproject.toml, invalid: no TOML
   imports: 300 statements into 2 external packages, 2,057 statements writing 2,500 missing imports

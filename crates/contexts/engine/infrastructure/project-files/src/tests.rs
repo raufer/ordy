@@ -116,7 +116,7 @@ fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
 /// Scenario: a project at the tree's top of hatchling whose wheel's `packages` names `pkg` and `data/assets` is read four times: in a tree of no file; beside `pkg/.py`, a file named `.py` alone; beside `pkg/a.py` and `data/assets/x.json`; and beside `data/tool.py`.
 ///
 /// Expected behavior:
-/// - each of the four states the top and then `data`, the folder above each package: a package that holds no file ending in `.py`, and one that is not there, state the folder above them as a package that holds a module does.
+/// - each of the four states the top and then `data`, the folder above each package: a package that holds no file of the codebase, and one that is not there, state the folder above them as a package that holds a module does.
 #[test]
 fn a_package_of_hatchling_states_the_folder_above_it_whatever_it_holds() {
     let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\", \"data/assets\"]\n";

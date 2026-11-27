@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering for a person: the fields it shows, and the characters it never sends; `passed.rs`, the list of the projects passed over; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
+//! The rendering for a person: the fields it shows, and the characters it never sends; `marked.rs`, a package of the standard library; `passed.rs`, the list of the projects passed over; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
 
 use formats::{NextAction, Outcome, Output, Refusal};
 use serde_json::{Map, json};
@@ -7,6 +7,7 @@ use serde_json::{Map, json};
 use crate::render;
 
 mod made;
+mod marked;
 mod passed;
 mod rare;
 

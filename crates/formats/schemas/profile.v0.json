@@ -275,7 +275,7 @@
               "minimum": 0
             },
             "packages": {
-              "description": "The external packages: how many are named, how many there are, and the first of them, the one that the most statements name first.",
+              "description": "The external packages: how many are named, how many there are, and the first of them, the one that the most statements name first, each with whether its import root is of the standard library.",
               "type": "object",
               "properties": {
                 "count": {
@@ -302,11 +302,15 @@
                       "statements": {
                         "type": "integer",
                         "minimum": 1
+                      },
+                      "standard_library": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "name",
-                      "statements"
+                      "statements",
+                      "standard_library"
                     ]
                   },
                   "maxItems": 100

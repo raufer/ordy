@@ -9,8 +9,8 @@ use crate::{
     UsedRoot, Why,
 };
 
-/// A profile in the page's form, as one line: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 5 statements into two external packages, `requests` by 3 and `yaml` by 2, and one statement writing two missing imports; a cycle of three files and one of two, and none that only possible edges close; one file that is not admitted; and one link left out.
-pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"src","source":"stated","file":"pyproject.toml"},{"folder":"tools","source":"inferred"}]},"dropped":{"count":1,"total":1,"truncated":false,"roots":[{"folder":"plugins","file":"pyproject.toml"}]},"passed_over":{"count":1,"total":1,"truncated":false,"projects":[{"file":"tools/pyproject.toml","why":"form"}]}},"imports":{"external":{"statements":5,"packages":{"count":2,"total":2,"truncated":false,"names":[{"name":"requests","statements":3},{"name":"yaml","statements":2}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#;
+/// A profile in the page's form, as one line: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 5 statements into two external packages, `requests` by 3 and `yaml` by 2, neither of the standard library, and one statement writing two missing imports; a cycle of three files and one of two, and none that only possible edges close; one file that is not admitted; and one link left out.
+pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"src","source":"stated","file":"pyproject.toml"},{"folder":"tools","source":"inferred"}]},"dropped":{"count":1,"total":1,"truncated":false,"roots":[{"folder":"plugins","file":"pyproject.toml"}]},"passed_over":{"count":1,"total":1,"truncated":false,"projects":[{"file":"tools/pyproject.toml","why":"form"}]}},"imports":{"external":{"statements":5,"packages":{"count":2,"total":2,"truncated":false,"names":[{"name":"requests","statements":3,"standard_library":false},{"name":"yaml","statements":2,"standard_library":false}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#;
 
 /// A change that a test makes to the example's profile.
 pub(super) type Plant = fn(&mut Value);
@@ -55,10 +55,12 @@ pub(super) fn example() -> Profile {
                     Package {
                         name: "requests".to_owned(),
                         statements: 3,
+                        standard_library: false,
                     },
                     Package {
                         name: "yaml".to_owned(),
                         statements: 2,
+                        standard_library: false,
                     },
                 ]),
             },
@@ -89,6 +91,11 @@ pub(super) fn example() -> Profile {
             },
         },
     }
+}
+
+/// Returns a package as a profile's line writes one that is not of the standard library: `name`, named by `statements` statements.
+pub(super) fn package(name: &str, statements: u64) -> Value {
+    serde_json::json!({ "name": name, "statements": statements, "standard_library": false })
 }
 
 /// Returns [`EXAMPLE`] as JSON, changed by `plant`.

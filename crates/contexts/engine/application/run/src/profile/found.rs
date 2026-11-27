@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use graph::standard_library;
+
 /// How a root was found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -100,17 +102,28 @@ impl Roots {
     }
 }
 
-/// Holds what the import statements of a graph name outside it, counted by statement: the statements that name external packages and each package with its own count, the most named first, and the missing imports, by statement and by name.
+/// An external package, by its import root, with how many statements name it and whether it is of the standard library.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Package {
+    /// The package's import root.
+    pub name: String,
+    /// How many statements name it.
+    pub statements: u64,
+    /// Whether its import root is of the standard library, as `graph` judges the name.
+    pub standard_library: bool,
+}
+
+/// Holds what the import statements of a graph name outside it, counted by statement: the statements that name external packages and each package with its own count and its mark, the most named first, and the missing imports, by statement and by name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Imports {
     external: u64,
-    packages: Vec<(String, u64)>,
+    packages: Vec<Package>,
     missing_statements: u64,
     missing_names: u64,
 }
 
 impl Imports {
-    /// Returns what the statements name outside the graph: `external` statements name an external package, each of `packages` by its import root with how many statements name it, kept the most named first and of as many in the order of their names; `missing_statements` write missing imports, `missing_names` of them, one for each file, name and hop word.
+    /// Returns what the statements name outside the graph: `external` statements name an external package, each of `packages` by its import root with how many statements name it, kept the most named first and of as many in the order of their names, each marked where its import root is of the standard library, which changes no count and no order; `missing_statements` write missing imports, `missing_names` of them, one for each file, name and hop word.
     #[must_use]
     pub fn new(
         external: u64,
@@ -124,6 +137,14 @@ impl Imports {
             .into_iter()
             .collect();
         packages.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+        let packages = packages
+            .into_iter()
+            .map(|(name, statements)| Package {
+                standard_library: standard_library(&name),
+                name,
+                statements,
+            })
+            .collect();
         Self {
             external,
             packages,
@@ -138,9 +159,9 @@ impl Imports {
         self.external
     }
 
-    /// Returns the external packages, each by its import root with how many statements name it, the most named first.
+    /// Returns the external packages, each by its import root with how many statements name it and whether it is of the standard library, the most named first.
     #[must_use]
-    pub fn packages(&self) -> &[(String, u64)] {
+    pub fn packages(&self) -> &[Package] {
         &self.packages
     }
 

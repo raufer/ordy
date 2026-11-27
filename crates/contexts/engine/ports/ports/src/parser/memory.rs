@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use facts::{ContentId, Facts, ParseStatus};
 
+use super::declared::declared_encoding;
 use super::port::Parser;
 
 /// Holds, in memory, what each file says: the facts that a test gave for
@@ -13,13 +14,22 @@ use super::port::Parser;
 /// The parser is made from the facts of a file that says nothing, which
 /// state its extractor, and gives them for any bytes that the test gave
 /// nothing for. Whatever it gives, it gives under the content id of the
-/// bytes asked and under its own extractor, as a parser does. Whether a
-/// file is UTF-8 is read from its bytes, whatever was given: bytes that
-/// are not say nothing, and are read as not UTF-8 from their first such
-/// byte; and facts given as not UTF-8 for bytes that are, are read as
-/// valid. So the form gives no facts that no parser could give for the
-/// bytes' encoding. Whether the grammar admits a file is the test's to
-/// give.
+/// bytes asked and under its own extractor, as a parser does.
+///
+/// Whether a file is UTF-8 is read from its bytes, whatever was given:
+/// bytes that are not are read as not UTF-8 from their first such byte,
+/// and facts given as not UTF-8 for bytes that are, are read as valid.
+/// Facts given as encoded are read as encoded only where the bytes declare
+/// that encoding ([`declared_encoding`]), and then whatever the bytes are,
+/// as a parser reads a file's declaration before it tries its bytes; where
+/// the bytes declare no such encoding, the file is read by its bytes, as
+/// not UTF-8 or as valid. So the form gives no answer on a file's encoding
+/// that the suite of a parser refuses. A file that is read as not UTF-8 or
+/// as encoded says nothing: whatever else the facts given for it hold is
+/// left out, so that its facts hold together. Whatever a file whose text
+/// is read is given to say is given as it is. Whether the grammar admits
+/// a file, and whether a file that declares an encoding is read as
+/// encoded, are the test's to give.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryParser {
     /// The facts of a file that says nothing, which state the extractor.
@@ -41,8 +51,9 @@ impl MemoryParser {
 
     /// Returns the parser with `facts` as what the file of `bytes` says.
     /// Their header is given the content id of `bytes` and the parser's
-    /// extractor, whatever it stated, and whether the file is UTF-8 is
-    /// read from the bytes.
+    /// extractor, whatever it stated; whether the file is UTF-8 is read
+    /// from the bytes; and facts of a file whose text is not read say
+    /// nothing.
     #[must_use]
     pub fn with(mut self, bytes: &[u8], facts: Facts) -> Self {
         self.given.insert(ContentId::of(bytes), facts);
@@ -56,21 +67,34 @@ impl Parser for MemoryParser {
         let mut facts = self.given.get(&content).unwrap_or(&self.blank).clone();
         facts.header.content = content;
         facts.header.extractor = self.blank.header.extractor;
-        match std::str::from_utf8(bytes) {
-            Err(error) => {
+        let (encoded, given_as_unread) = match &facts.header.parse {
+            ParseStatus::Encoded { encoding } => {
+                (declared_encoding(bytes) == Some(encoding.as_str()), true)
+            }
+            ParseStatus::NotUtf8 { .. } => (false, true),
+            ParseStatus::Valid | ParseStatus::Invalid(_) => (false, false),
+        };
+        // A file that is not read as encoded is read by its bytes: what
+        // was given of its encoding stands only where the bytes agree.
+        if !encoded {
+            if let Err(error) = std::str::from_utf8(bytes) {
                 let offset = u64::try_from(error.valid_up_to()).unwrap_or(u64::MAX);
                 facts.header.parse = ParseStatus::NotUtf8 { offset };
-                facts.header.caps.clear();
-                facts.definitions.clear();
-                facts.imports.clear();
-                facts.lazy_modules.clear();
-                facts.all.clear();
+            } else if given_as_unread {
+                facts.header.parse = ParseStatus::Valid;
             }
-            Ok(_) => {
-                if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) {
-                    facts.header.parse = ParseStatus::Valid;
-                }
-            }
+        }
+        let read = match facts.header.parse {
+            ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => false,
+            ParseStatus::Valid | ParseStatus::Invalid(_) => true,
+        };
+        if !read {
+            facts.header.caps.clear();
+            facts.enclosures.clear();
+            facts.definitions.clear();
+            facts.imports.clear();
+            facts.lazy_modules.clear();
+            facts.all.clear();
         }
         facts
     }

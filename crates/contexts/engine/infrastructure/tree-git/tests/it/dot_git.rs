@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ordy_tree_git::{Repositories, User};
+use ordy_tree_git::Repositories;
 use ports::{TreeError, WorkingTrees as _};
 use ports_suite::tree::{Folder, Prepared};
 
@@ -191,10 +191,10 @@ enum Told {
     Other(String),
 }
 
-/// Returns how the working tree at `given` is answered, as no user.
+/// Returns how the working tree at `given` is answered.
 fn told(given: &Path) -> Told {
     let asked = given.display().to_string();
-    match Repositories::of(User::none()).working_tree(given) {
+    match Repositories.working_tree(given) {
         Ok(_) => Told::Given,
         Err(TreeError::InsideRepository { folder, top, .. }) if folder == asked => {
             Told::Inside(top)

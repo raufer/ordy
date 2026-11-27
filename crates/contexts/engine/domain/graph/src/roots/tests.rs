@@ -178,9 +178,9 @@ fn a_project_states_its_roots_and_a_folder_found_twice_is_one_root_at_its_first_
     assert_eq!(of_the_top, Ok(alone(vec![root("shared", by_the_top)])));
 }
 
-/// A project whose file is invalid, whose file is of a form not read, or that states a root under which no file stands that its build does not skip, is passed over: its root is inferred, none that it states is taken, and it is kept with why. A stated root under which no file stands is dropped where the build skips it and another is taken.
+/// A project whose file is invalid, whose file is of a form not read, or that states a root under which no file stands that its key does not drop, is passed over: its root is inferred, none that it states is taken, and it is kept with why. A stated root under which no file stands is dropped where its key drops it and another is taken.
 ///
-/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The members are 5 lists of projects: `a` states the roots `a` and `gone` by a key whose build refuses such a folder; `b` is invalid; `b` is of a form not read while `a` states `gone`; `a` states `a` and `gone` by a key whose build skips such a folder; and `a` states `gone` and `none`, neither of which holds a file, by such a key.
+/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The members are 5 lists of projects: `a` states the roots `a` and `gone` by a key that passes its project over for such a folder; `b` is invalid; `b` is of a form not read while `a` states `gone`; `a` states `a` and `gone` by a key that drops such a folder; and `a` states `gone` and `none`, neither of which holds a file, by such a key.
 ///
 /// Expected behavior:
 /// - the first passes `a` over for the root `gone`: the roots are the top, inferred, and `a/src`, inferred, and `a`, which it also states, is not taken as stated;
@@ -266,7 +266,7 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_a_root_dropped
 
 /// A project that drops two of its stated roots keeps both, with the project, in the order stated, and the root that it states and that holds a file.
 ///
-/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The project `a` states `none`, `a` and `gone`, in that order, by a key whose build skips a folder that holds no file; `none` and `gone` hold none.
+/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The project `a` states `none`, `a` and `gone`, in that order, by a key that drops a root that holds no file; `none` and `gone` hold none.
 ///
 /// Expected behavior:
 /// - the roots are the top, inferred, and `a`, stated by `a/pyproject.toml`;

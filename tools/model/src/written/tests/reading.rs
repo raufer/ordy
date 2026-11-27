@@ -408,7 +408,7 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
 /// Scenario: on the plain codebase, `q.py`, which has no package, holds five statements, numbered as they stand: the first imports the modules `zz` and `yy`, of no file; the second imports `zz.sub`; the third imports `nothing` and `other` from `a.x`, which the package `a` does not hold; the fourth imports `a.x.nothing`; and the fifth is `from .gone import x`, a relative name that names nothing. A sixth import of `zz`, numbered by no statement, stands beside them.
 ///
 /// Expected behavior:
-/// - what enters an external package is the first statement, into `yy` and into `zz`, the second, into `zz`, and the unnumbered import, into `zz`: four entries, of two statements and one import that no statement numbers;
+/// - the statements kept as naming an external package are the first, into `yy` and into `zz`, the second, into `zz`, and the unnumbered import, into `zz`: four entries, of two statements and one import that no statement numbers;
 /// - the missing imports kept are `.gone.x`, `a.x.nothing` and `a.x.other`, each once;
 /// - the statements kept beside them are the fifth, writing `.gone.x`, the third and the fourth, writing `a.x.nothing`, and the third, writing `a.x.other`: the third statement writes two missing imports, and `a.x.nothing` is written by two statements;
 /// - the edges into external packages are one to `yy` and one to `zz`, each once whatever the statements.

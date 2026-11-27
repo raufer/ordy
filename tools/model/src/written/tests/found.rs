@@ -266,9 +266,9 @@ fn passed(folder: &str, why: Why) -> Passed {
     }
 }
 
-/// A project whose file is invalid, whose file is of a form not read, or that states a root under which no file stands and that its build does not skip, is passed over: its root is inferred from its own files, none that its file states is taken, and it is kept with why.
+/// A project whose file is invalid, whose file is of a form not read, or that states a root under which no file stands and that its key does not drop, is passed over: its root is inferred from its own files, none that its file states is taken, and it is kept with why.
 ///
-/// Scenario: the codebase holds `lib/x.py` and `src/shop/__init__.py`. Its roots are found four times with one project at the top: one whose file states `src` and `nowhere`, which holds no file, by a key whose build refuses such a folder; one whose file is invalid; one whose file is of a form not read; and, beside the top stating `src`, a project `lib` whose file is invalid.
+/// Scenario: the codebase holds `lib/x.py` and `src/shop/__init__.py`. Its roots are found four times with one project at the top: one whose file states `src` and `nowhere`, which holds no file, by a key that passes its project over for such a folder; one whose file is invalid; one whose file is of a form not read; and, beside the top stating `src`, a project `lib` whose file is invalid.
 ///
 /// Expected behavior:
 /// - the first three each give the one root `src`, inferred, and pass the top over: for the root `nowhere`, `src` that it also states not being taken as stated; for an invalid file; and for a form not read;
@@ -316,9 +316,9 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
     );
 }
 
-/// A stated root under which no file stands is dropped where the project's build skips it and another stated root is taken, and passes the project over where its build does not, whether it is stated first or last.
+/// A stated root under which no file stands is dropped where the key that states it drops it and another stated root is taken, and passes the project over where the key does not, whether it is stated first or last.
 ///
-/// Scenario: the codebase holds `lib/x.py` and `src/shop/__init__.py`, under a project at the top. Its file states `lib` and `nowhere`, which holds no file, by a key whose build skips such a folder; then `nowhere` and `lib`, by such a key; then `plugins`, `lib` and `nowhere`, two of which hold no file, by such a key; then `lib` and `nowhere`, by a key whose build refuses such a folder.
+/// Scenario: the codebase holds `lib/x.py` and `src/shop/__init__.py`, under a project at the top. Its file states `lib` and `nowhere`, which holds no file, by a key that drops such a folder; then `nowhere` and `lib`, by such a key; then `plugins`, `lib` and `nowhere`, two of which hold no file, by such a key; then `lib` and `nowhere`, by a key that passes its project over for such a folder.
 ///
 /// Expected behavior:
 /// - the first two each give the one root `lib`, stated by `pyproject.toml`, and drop `nowhere`, kept with the top's project; no project is passed over;
@@ -372,9 +372,9 @@ fn a_stated_root_that_holds_no_file_is_dropped_where_its_build_skips_it() {
     );
 }
 
-/// Where no root that a project states holds a file, none can be taken: the project is passed over for the first of them, whatever its build does with them, and none is dropped.
+/// Where no root that a project states holds a file, none can be taken: the project is passed over for the first of them, whatever its key does with them, and none is dropped.
 ///
-/// Scenario: the codebase holds `src/shop/__init__.py`, under a project at the top whose file states `plugins` and then `nowhere`, neither of which holds a file, once by a key whose build skips such a folder and once by one whose build refuses it.
+/// Scenario: the codebase holds `src/shop/__init__.py`, under a project at the top whose file states `plugins` and then `nowhere`, neither of which holds a file, once by a key that drops such a folder and once by one that passes its project over for it.
 ///
 /// Expected behavior:
 /// - each gives the one root `src`, inferred, passes the top over for its root `plugins`, the first stated, and drops nothing.

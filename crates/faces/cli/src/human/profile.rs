@@ -103,7 +103,7 @@ fn roots(text: &mut String, profile: &Profile) {
     }
 }
 
-/// Writes what the statements of `profile` name outside the graph: the external packages, the most entered first, and the missing imports.
+/// Writes what the statements of `profile` name outside the graph: the external packages, the most named first, and the missing imports.
 fn imports(text: &mut String, profile: &Profile) {
     let imports = &profile.imports;
     // A `String` takes every write, so this cannot fail.

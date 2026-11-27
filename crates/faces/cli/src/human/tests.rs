@@ -196,7 +196,7 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 /// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
 /// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
 /// - the roots stand in their order, each with how it was found, then the root dropped, with the file that states it and why, and the project passed over with why;
-/// - the imports' line counts the statements, the packages and the names, and the packages stand the most entered first;
+/// - the imports' line counts the statements, the packages and the names, and the packages stand the most named first;
 /// - the line of what was left out counts 3 links, no nested tree and no file whose path is no text, and names none;
 /// - the line before the next actions says that the files were read as they stand, and that `ordy 1.2.3` wrote the profile;
 /// - the next actions stand last, the first after `try`.

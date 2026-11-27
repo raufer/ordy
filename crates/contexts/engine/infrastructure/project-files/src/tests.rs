@@ -117,7 +117,7 @@ fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
 ///
 /// Expected behavior:
 /// - beside `pkg/.py` alone, the file is of a form that is not read: none of the packages that it names holds a file of the codebase;
-/// - beside `pkg/a.py`, it states the top, by a key whose build skips a folder under which no file stands.
+/// - beside `pkg/a.py`, it states the top, by a key that drops a root under which no file stands.
 #[test]
 fn a_package_of_hatchling_that_holds_a_file_named_py_alone_states_no_folder() {
     let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\"]\n";

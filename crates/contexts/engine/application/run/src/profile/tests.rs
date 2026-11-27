@@ -128,7 +128,7 @@ fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
     assert_eq!(unread.left_out().not_text(), ["a\\xfe.py", "z\\xff.py"]);
 }
 
-/// The projects passed over are held each once and in the order of their files' paths, the roots dropped in the order of their files' paths and of one file as given, the roots in the order given, and the external packages the most entered first.
+/// The projects passed over are held each once and in the order of their files' paths, the roots dropped in the order of their files' paths and of one file as given, the roots in the order given, and the external packages the most named first.
 ///
 /// Scenario: roots are made with `src`, stated by `pyproject.toml`, and the top, inferred; with the projects passed over by `pyproject.toml`, for a form that is not read, `lib/pyproject.toml`, for an invalid file, and `lib/pyproject.toml` again, in that order; and with the roots dropped `x`, of `pyproject.toml`, `a/y`, of `a/pyproject.toml`, and `b`, of `pyproject.toml`, in that order. Imports are made with 7 statements into the packages `yaml` by 2, `attr` by 2 and `requests` by 5, and 3 statements writing 4 missing imports.
 ///

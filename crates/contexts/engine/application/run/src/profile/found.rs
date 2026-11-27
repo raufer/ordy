@@ -112,7 +112,7 @@ pub struct Imports {
 }
 
 impl Imports {
-    /// Returns what the statements name outside the graph: `external` statements name an external package, each of `packages` by its import root with how many statements enter it, kept the most entered first and of as many in the order of their names; `missing_statements` write missing imports, `missing_names` of them, one for each file, name and hop word.
+    /// Returns what the statements name outside the graph: `external` statements name an external package, each of `packages` by its import root with how many statements name it, kept the most named first and of as many in the order of their names; `missing_statements` write missing imports, `missing_names` of them, one for each file, name and hop word.
     #[must_use]
     pub fn new(
         external: u64,

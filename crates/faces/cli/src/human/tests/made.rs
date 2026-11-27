@@ -55,7 +55,7 @@ pub(super) fn unread(not_admitted: &[String], capped: &[String]) -> formats::Unr
     }
 }
 
-/// Returns the package `name`, entered by `statements` statements.
+/// Returns the package `name`, named by `statements` statements.
 pub(super) fn package(name: &str, statements: u64) -> formats::Package {
     formats::Package {
         name: name.to_owned(),

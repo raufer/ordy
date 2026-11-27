@@ -112,7 +112,7 @@ fn found(folders: &[&str]) -> Vec<String> {
     folders.iter().map(|folder| (*folder).to_owned()).collect()
 }
 
-/// Returns what a file that states `folders` by a key whose build refuses a folder under which no file stands gives: the reading, and those folders as the roots.
+/// Returns what a file that states `folders` by a key that passes its project over for a root under which no file stands gives: the reading, and those folders as the roots.
 fn states(folders: &[&str]) -> Held {
     (
         Reading::Roots(found(folders), Empty::PassesOver),
@@ -121,7 +121,7 @@ fn states(folders: &[&str]) -> Held {
     )
 }
 
-/// Returns what a file that states `folders` by a key whose build skips a folder under which no file stands gives: the reading, and those folders as the roots.
+/// Returns what a file that states `folders` by a key that drops a root under which no file stands gives: the reading, and those folders as the roots.
 fn dropping(folders: &[&str]) -> Held {
     (
         Reading::Roots(found(folders), Empty::Dropped),

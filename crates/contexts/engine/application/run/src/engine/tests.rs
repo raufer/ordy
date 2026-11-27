@@ -308,9 +308,9 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
     assert_eq!(billing.files(), Files { source: 8, test: 1 });
 }
 
-/// The engine passes over a project whose file states a root that holds no file, or is invalid, roots it where it infers, and names it with why; and drops a stated root that holds no file where the build skips it and another is taken, and names it.
+/// The engine passes over a project whose file states a root that holds no file, or is invalid, roots it where it infers, and names it with why; and drops a stated root that holds no file where its key drops it and another is taken, and names it.
 ///
-/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere` by a key whose build refuses a folder that holds no file; then as an invalid file, `no TOML`; and then as stating `nowhere`, the top and `gone`, by a key whose build skips such a folder.
+/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere` by a key that passes its project over for a root that holds no file; then as an invalid file, `no TOML`; and then as stating `nowhere`, the top and `gone`, by a key that drops such a folder.
 ///
 /// Expected behavior:
 /// - each gives the one cycle of the shop;

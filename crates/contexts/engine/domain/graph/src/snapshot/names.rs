@@ -72,8 +72,8 @@ fn named(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
 /// Holds the external packages and the edges into them: the import roots
 /// stand in order, none twice, each one part that no dotted name of the
 /// snapshot is; each file's edges go into packages of the snapshot, by
-/// their package and then their hop word, none twice; and each package
-/// has an edge into it.
+/// their package and then their hop word, none twice, with a line or none
+/// for each; and each package has an edge into it.
 fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
     let text = Section::ExternalNameText;
     let packages = bounded(sections, Section::ExternalNameOffsets)?;
@@ -84,6 +84,9 @@ fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
     let loads = sections.bytes(Section::ExternalLoads);
     if loads.len() != targets.len() {
         return Err(refused(Section::ExternalLoads, Fault::Miscounted));
+    }
+    if sections.numbers(Section::ExternalLines).len() != targets.len() {
+        return Err(refused(Section::ExternalLines, Fault::Miscounted));
     }
     let names = sections.numbers(Section::ExternalNameOffsets);
     rising(
@@ -144,14 +147,17 @@ fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
 /// Holds the missing imports: each name is UTF-8 and well made, dots
 /// alone or a dotted name, with dots before it or none; a name from the
 /// top is no dotted name of the snapshot, and its first part is one;
-/// each hop word is one; and each file's stand by their name and then
-/// their hop word, none twice.
+/// each hop word is one, and each has a line or none; and each file's
+/// stand by their name and then their hop word, none twice.
 fn missing(sections: &Sections<'_>) -> Result<(), OpenError> {
     let text = Section::MissingNameText;
     let count = bounded(sections, Section::MissingNameOffsets)?;
     let loads = sections.bytes(Section::MissingLoads);
     if loads.len() != count {
         return Err(refused(Section::MissingLoads, Fault::Miscounted));
+    }
+    if sections.numbers(Section::MissingLines).len() != count {
+        return Err(refused(Section::MissingLines, Fault::Miscounted));
     }
     let name_offsets = sections.numbers(Section::MissingNameOffsets);
     rising(

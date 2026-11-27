@@ -18,7 +18,14 @@ fn a_snapshot_of_65_536_labels_opens_and_one_of_65_537_is_refused_for_its_unused
     builder.file("a.py", Kind::Source);
     for label in 0..65_536 {
         let label = format!("{label:05}");
-        builder.edge("a.py", "a.py", Certainty::Certain, Loads::AtImport, &label);
+        builder.edge(
+            "a.py",
+            "a.py",
+            Certainty::Certain,
+            Loads::AtImport,
+            &label,
+            None,
+        );
     }
     let whole = builder.freeze().unwrap().into_bytes();
     let mut parts = Parts::of_snapshot(&whole);

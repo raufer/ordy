@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the frozen graph's reading: the order of each list, an id that names nothing, and that reading changes nothing; `names.rs` holds those of the names, the external packages and the missing imports.
+//! The tests of the frozen graph's reading: the order of each list, an id that names nothing, and that reading changes nothing; `names.rs` holds those of the names, the external packages and the missing imports, and `lines.rs` those of the line that each edge and each missing import is asked.
 
+mod lines;
 mod names;
 
 use crate::{Builder, Certainty, Graph, Head, Kind, Loads, MechanismId, Snapshot};
@@ -32,6 +33,7 @@ fn package() -> Snapshot {
         Certainty::Certain,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
     builder.edge(
         "app.py",
@@ -39,6 +41,7 @@ fn package() -> Snapshot {
         Certainty::Certain,
         Loads::AtImport,
         PACKAGE,
+        None,
     );
     builder.freeze().unwrap()
 }
@@ -106,29 +109,16 @@ fn the_edges_at_a_file_stand_by_their_other_end_then_their_mechanism_then_their_
     for path in ["c.py", "a.py", "b.py"] {
         builder.file(path, Kind::Source);
     }
-    builder.edge("a.py", "c.py", Certainty::Possible, Loads::Later, STATEMENT);
-    builder.edge("a.py", "b.py", Certainty::Certain, Loads::AtImport, PACKAGE);
-    builder.edge(
-        "a.py",
-        "b.py",
-        Certainty::Possible,
-        Loads::ForTypes,
-        STATEMENT,
-    );
-    builder.edge(
-        "c.py",
-        "b.py",
-        Certainty::Certain,
-        Loads::AtImport,
-        STATEMENT,
-    );
-    builder.edge(
-        "a.py",
-        "b.py",
-        Certainty::Certain,
-        Loads::AtImport,
-        STATEMENT,
-    );
+    let (certain, possible) = (Certainty::Certain, Certainty::Possible);
+    for (from, to, certainty, loads, label) in [
+        ("a.py", "c.py", possible, Loads::Later, STATEMENT),
+        ("a.py", "b.py", certain, Loads::AtImport, PACKAGE),
+        ("a.py", "b.py", possible, Loads::ForTypes, STATEMENT),
+        ("c.py", "b.py", certain, Loads::AtImport, STATEMENT),
+        ("a.py", "b.py", certain, Loads::AtImport, STATEMENT),
+    ] {
+        builder.edge(from, to, certainty, loads, label, None);
+    }
     let snapshot = builder.freeze().unwrap();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let [a, b, c] = ["a.py", "b.py", "c.py"].map(|path| graph.file(path).unwrap());
@@ -250,7 +240,7 @@ fn a_graph_counts_its_files_its_edges_its_mechanisms_and_its_units_each_from_its
     }
     for (edge, label) in ["x", "y", "z"].into_iter().cycle().take(11).enumerate() {
         let (from, to) = (paths[edge % 7], paths[edge % 5]);
-        builder.edge(from, to, Certainty::Certain, Loads::AtImport, label);
+        builder.edge(from, to, Certainty::Certain, Loads::AtImport, label, None);
     }
     builder.unit("u", &paths[..3]);
     builder.unit("v", &paths[3..5]);

@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 29 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
+//! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 32 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
+
+use std::num::NonZeroU32;
 
 use crate::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Section, Snapshot};
 
 /// The number that stands for "none" in a section, written out.
 pub(super) const NONE: u32 = 0xFFFF_FFFF;
+
+/// Returns the line `number` of a file, as a builder takes one.
+pub(super) fn line(number: u32) -> Option<NonZeroU32> {
+    NonZeroU32::new(number)
+}
 
 /// Returns the small graph, frozen: three files, `a.py` and `b.py` source
 /// files and `t.py` a test file; four edges of two mechanisms, every hop
@@ -13,17 +20,22 @@ pub(super) const NONE: u32 = 0xFFFF_FFFF;
 /// those files, and the dotted name `pkg`, which gives a package with no
 /// file; three edges into the external packages `httpx`
 /// and `pytest`; and two missing imports of `a.py`, both of `pkg.gone`.
-/// The content is given out of its order, and some of it twice.
+/// The content is given out of its order, and some of it twice: the edge
+/// from `a.py` to `b.py` at import as possible on line 2 and as certain on
+/// line 9, and the edge from `t.py` into `httpx` on lines 12 and 6. One
+/// edge, one edge into an external package and one missing import are
+/// given with no line.
 pub(super) fn frozen() -> Snapshot {
     let mut builder = Builder::default();
     builder.unit("old", &[]);
-    builder.external("t.py", "pytest", Loads::AtImport);
+    builder.external("t.py", "pytest", Loads::AtImport, None);
     builder.edge(
         "t.py",
         "b.py",
         Certainty::Possible,
         Loads::AtImport,
         "import statement",
+        line(7),
     );
     builder.edge(
         "a.py",
@@ -31,10 +43,11 @@ pub(super) fn frozen() -> Snapshot {
         Certainty::Possible,
         Loads::Later,
         "parent package",
+        line(4),
     );
     builder.gives("pkg.b", "b.py");
     builder.file("t.py", Kind::Test);
-    builder.missing("a.py", "pkg.gone", Loads::Later);
+    builder.missing("a.py", "pkg.gone", Loads::Later, None);
     builder.module("b.py", "pkg.b");
     builder.edge(
         "a.py",
@@ -42,8 +55,9 @@ pub(super) fn frozen() -> Snapshot {
         Certainty::Possible,
         Loads::AtImport,
         "import statement",
+        line(2),
     );
-    builder.external("t.py", "httpx", Loads::Later);
+    builder.external("t.py", "httpx", Loads::Later, line(12));
     builder.file("b.py", Kind::Source);
     builder.package("pkg");
     builder.edge(
@@ -52,20 +66,22 @@ pub(super) fn frozen() -> Snapshot {
         Certainty::Certain,
         Loads::ForTypes,
         "import statement",
+        None,
     );
     builder.unit("lib", &["b.py", "a.py"]);
-    builder.missing("a.py", "pkg.gone", Loads::AtImport);
+    builder.missing("a.py", "pkg.gone", Loads::AtImport, line(5));
     builder.file("a.py", Kind::Source);
-    builder.external("a.py", "httpx", Loads::AtImport);
+    builder.external("a.py", "httpx", Loads::AtImport, line(3));
     builder.edge(
         "a.py",
         "b.py",
         Certainty::Certain,
         Loads::AtImport,
         "import statement",
+        line(9),
     );
     builder.gives("a", "a.py");
-    builder.external("t.py", "httpx", Loads::Later);
+    builder.external("t.py", "httpx", Loads::Later, line(6));
     builder.module("a.py", "a");
     builder.freeze().unwrap()
 }
@@ -79,13 +95,13 @@ pub(super) fn numbers(numbers: &[u32]) -> Vec<u8> {
         .collect()
 }
 
-/// The 29 sections of a snapshot, each as its bytes, in the table's order.
+/// The 32 sections of a snapshot, each as its bytes, in the table's order.
 #[derive(Clone)]
 pub(super) struct Parts(pub(super) Vec<Vec<u8>>);
 
 impl Parts {
     /// Returns the sections of the snapshot `bytes`, each read where the
-    /// table of 29 entries says that it lies.
+    /// table of 32 entries says that it lies.
     pub(super) fn of_snapshot(bytes: &[u8]) -> Self {
         let number = |at: usize| {
             let number = u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
@@ -95,7 +111,7 @@ impl Parts {
             let (start, length) = (number(28 + 16 * entry), number(36 + 16 * entry));
             bytes[start..start + length].to_vec()
         };
-        Self((0..29).map(section).collect())
+        Self((0..32).map(section).collect())
     }
 
     /// Returns the bytes of `section`, to be changed.
@@ -140,7 +156,8 @@ impl Parts {
 /// `import statement` and `parent package` 0 and 1; the units `lib` and
 /// `old` 0 and 1; the external packages `httpx` and `pytest` 0 and 1. An edge's
 /// manner is four bytes, lowest first: 0 certain or 1 possible; 0 at
-/// import, 1 later or 2 for types only; then its label in two.
+/// import, 1 later or 2 for types only; then its label in two. A line is
+/// its number, and 0 where none is kept.
 pub(super) fn parts() -> Parts {
     Parts(vec![
         // The paths' offsets: three paths of four bytes each.
@@ -152,6 +169,9 @@ pub(super) fn parts() -> Parts {
         // Their manners: certain at import by label 0; possible later by label 1;
         // certain for types only by label 0; possible at import by label 0.
         numbers(&[0x0000_0000, 0x0001_0101, 0x0000_0200, 0x0000_0001]),
+        // Their lines: 9, where the edge is given as certain, and not 2, where it
+        // is given as possible; 4; none; 7.
+        numbers(&[9, 4, 0, 7]),
         // Where the edges to each file start: one to `a.py`, three to `b.py`, none to `t.py`.
         numbers(&[0, 1, 4, 4]),
         // Each one's source: `t.py`; then `a.py` twice and `t.py`.
@@ -180,10 +200,14 @@ pub(super) fn parts() -> Parts {
         numbers(&[0, 1, 1, 3]),
         // The package of each: `httpx`; then `httpx` and `pytest`.
         numbers(&[0, 0, 1]),
+        // Their lines: 3; 6, the lesser of 12 and 6; none.
+        numbers(&[3, 6, 0]),
         // Where each file's missing imports start: two of `a.py`.
         numbers(&[0, 2, 2, 2]),
         // The offsets of their names: `pkg.gone` twice.
         numbers(&[0, 8, 16]),
+        // Their lines: 5 at import; none later.
+        numbers(&[5, 0]),
         // The kinds: source, source, test.
         vec![0, 0, 1],
         // The hop word of each edge into an external package: at import; later; at import.
@@ -228,14 +252,20 @@ pub(super) fn frozen_again(graph: &Graph<'_, Head>) -> Vec<u8> {
                 edge.certainty,
                 edge.loads,
                 label,
+                graph.line(edge),
             );
         }
         for edge in graph.externals_from(file) {
             let root = graph.import_root(edge.package).unwrap();
-            builder.external(path(file), root, edge.loads);
+            builder.external(path(file), root, edge.loads, graph.external_line(edge));
         }
         for missing in graph.missing_from(file) {
-            builder.missing(path(file), missing.name, missing.loads);
+            builder.missing(
+                path(file),
+                missing.name,
+                missing.loads,
+                graph.missing_line(missing),
+            );
         }
     }
     for unit in graph.units() {

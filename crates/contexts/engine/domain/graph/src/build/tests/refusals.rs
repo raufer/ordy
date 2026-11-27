@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each thing that makes no graph, with what a freeze names of it, and the order in which a freeze looks for them.
 
-use super::given::edge;
+use super::given::{edge, labelled};
 use crate::build::intern::Interner;
-use crate::{BuildError, Builder, Certainty, Graph, Head, Kind, Loads};
+use crate::{BuildError, Builder, Graph, Head, Kind, Loads};
 
 /// A content that makes no graph: what gives it to a builder, and the
 /// refusal that a freeze owes it.
@@ -107,14 +107,14 @@ fn names_given_twice(builder: &mut Builder) {
 /// Gives `builder` edges into an external package from `z.py` and from
 /// `a.py`, no files.
 fn external_edges_of_strangers(builder: &mut Builder) {
-    builder.external("z.py", "requests", Loads::AtImport);
-    builder.external("a.py", "requests", Loads::AtImport);
+    builder.external("z.py", "requests", Loads::AtImport, None);
+    builder.external("a.py", "requests", Loads::AtImport, None);
 }
 
 /// Gives `builder` missing imports of `z.py` and of `a.py`, no files.
 fn missing_imports_of_strangers(builder: &mut Builder) {
-    builder.missing("z.py", "gone", Loads::AtImport);
-    builder.missing("a.py", "gone", Loads::AtImport);
+    builder.missing("z.py", "gone", Loads::AtImport, None);
+    builder.missing("a.py", "gone", Loads::AtImport, None);
 }
 
 /// Gives `builder` two dotted names whose parents give nothing, `z.y`
@@ -129,17 +129,17 @@ fn names_with_no_parent(builder: &mut Builder) {
 /// roots, `z.y` before `b.c`.
 fn packages_that_are_no_import_roots(builder: &mut Builder) {
     four_files(builder);
-    builder.external("a.py", "z.y", Loads::AtImport);
-    builder.external("a.py", "b.c", Loads::AtImport);
+    builder.external("a.py", "z.y", Loads::AtImport, None);
+    builder.external("a.py", "b.c", Loads::AtImport, None);
 }
 
 /// Gives `builder` three missing imports whose names have an empty part:
 /// one of `z.py`, then `z..y` and `b..c` of `a.py`.
 fn missing_imports_that_are_none(builder: &mut Builder) {
     four_files(builder);
-    builder.missing("z.py", "a..b", Loads::AtImport);
-    builder.missing("a.py", "z..y", Loads::AtImport);
-    builder.missing("a.py", "b..c", Loads::AtImport);
+    builder.missing("z.py", "a..b", Loads::AtImport, None);
+    builder.missing("a.py", "z..y", Loads::AtImport, None);
+    builder.missing("a.py", "b..c", Loads::AtImport, None);
 }
 
 /// Each thing that makes no graph is refused with its own error, which names what comes first in order.
@@ -215,8 +215,8 @@ fn each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order() {
         builder.module("a.py", "a");
         for _ in 0..2 {
             edge(builder, "a.py", "a.py");
-            builder.external("a.py", "requests", Loads::AtImport);
-            builder.missing("a.py", "ns.gone", Loads::AtImport);
+            builder.external("a.py", "requests", Loads::AtImport, None);
+            builder.missing("a.py", "ns.gone", Loads::AtImport, None);
             builder.gives("a", "a.py");
             builder.package("ns");
         }
@@ -258,14 +258,14 @@ fn faults(builder: &mut Builder, first: usize, last: usize) {
             builder.gives("same", "c.py");
         },
         |builder| builder.package("lone.part"),
-        |builder| builder.external("nowhere.py", "requests", Loads::AtImport),
-        |builder| builder.external("a.py", "two.parts", Loads::AtImport),
-        |builder| builder.missing("nowhere.py", "gone", Loads::AtImport),
-        |builder| builder.missing("a.py", "gone", Loads::AtImport),
+        |builder| builder.external("nowhere.py", "requests", Loads::AtImport, None),
+        |builder| builder.external("a.py", "two.parts", Loads::AtImport, None),
+        |builder| builder.missing("nowhere.py", "gone", Loads::AtImport, None),
+        |builder| builder.missing("a.py", "gone", Loads::AtImport, None),
         |builder| {
             for label in 0..=65_536 {
                 let label = label.to_string();
-                builder.edge("a.py", "b.py", Certainty::Certain, Loads::AtImport, &label);
+                labelled(builder, "a.py", "b.py", &label);
             }
         },
     ];
@@ -374,7 +374,7 @@ fn a_graph_of_65_536_labels_freezes_and_one_of_65_537_is_refused_as_too_large() 
         builder.file("a.py", Kind::Source);
         for label in 0..labels {
             let label = label.to_string();
-            builder.edge("a.py", "a.py", Certainty::Certain, Loads::AtImport, &label);
+            labelled(&mut builder, "a.py", "a.py", &label);
         }
         builder.freeze()
     };
@@ -481,7 +481,7 @@ fn a_graph_of_65_536_external_packages_freezes_and_one_of_65_537_is_refused_as_t
         let mut builder = Builder::default();
         builder.file("a.py", Kind::Source);
         for package in 0..packages {
-            builder.external("a.py", &package.to_string(), Loads::AtImport);
+            builder.external("a.py", &package.to_string(), Loads::AtImport, None);
         }
         builder.freeze()
     };

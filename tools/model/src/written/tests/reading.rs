@@ -111,7 +111,7 @@ fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way
         },
         loads: Loads::AtImport,
         statement: None,
-        line: None,
+        line: NonZeroU32::MIN,
     };
 
     let of = |import: &[Import]| {

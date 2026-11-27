@@ -69,8 +69,10 @@ const TABBED: Shape = ("a tab deeper", 1_364, |n| format!("x = f(\n{}", tabbed(n
 /// start, so the scan reads the rest of the text through the lexer, about
 /// 32 megabytes here. A reading with no cap ends the process from 6,150
 /// repetitions on the machine where it was measured, and answers at 6,100;
-/// 8,000 stand 30% past that, so that a build whose frames are a quarter
-/// smaller still overflows with no cap.
+/// 8,000 stand 30% past that, so that a build whose frames are up to 23%
+/// smaller (1 − 6,150 / 8,000) still overflows with no cap. The test does
+/// not rest on that margin: a capped reading is judged by its answer, one
+/// cap and nothing read at or after its line, whatever the stack holds.
 const CLOSED_FAR: usize = 8_000;
 
 /// The shapes of lines among parentheses that close late or close nothing.

@@ -363,3 +363,66 @@ fn a_string_left_open_after_a_statement_left_out_is_weighed_on_its_own() {
 
     assert_eq!(found(&facts), (caps(&[2]), modules(&["before", "after"])));
 }
+
+/// A file of many statements left out has a cap for each, at its line, and reads each statement that stands between them where it stands.
+///
+/// Scenario: a file holds 300 pairs of lines, each a statement that nests 1,025 parentheses and then `import m0`, `import m1` and so on, every line ended by a line feed. How much text the count looks through for it is held apart, by `the_scan_for_a_later_statement_looks_through_each_byte_once_for_each_kind_of_line_end`.
+///
+/// Expected behavior:
+/// - the file has 300 caps, at the odd lines from 1 to 599;
+/// - 300 imports are read, `m0` to `m299`, at the even lines from 2 to 600, each at column 1.
+#[test]
+fn a_file_of_many_statements_left_out_has_a_cap_for_each_and_reads_what_stands_between() {
+    let mut source = String::new();
+    for number in 0..300 {
+        source.push_str(&deep("x = "));
+        source.push_str("import m");
+        source.push_str(&number.to_string());
+        source.push('\n');
+    }
+
+    let facts = extract(source.as_bytes());
+
+    let odd: Vec<u32> = (0..300).map(|pair| 2 * pair + 1).collect();
+    assert_eq!(facts.header.caps, caps(&odd));
+    let expected: Vec<_> = (0..300_u32)
+        .map(|pair| import(module(&format!("m{pair}")), 2 * pair + 2, 1, vec![]))
+        .collect();
+    assert_eq!(imports(&facts), expected);
+}
+
+/// The line after a statement left out starts at the nearer of the two kinds of line end, whichever kind ends a line further on.
+///
+/// Scenario: a file of two lines: a statement that nests 1,025 parentheses, ended by a line feed, and `import a`, ended by a bare carriage return, so that the first carriage return after the statement stands past the line feed.
+///
+/// Expected behavior:
+/// - the file has one cap, at line 1;
+/// - `a` is read: the statement left out ends at its line feed, not at the carriage return.
+#[test]
+fn the_line_after_a_statement_left_out_starts_at_the_nearer_line_end() {
+    let source = format!("{}import a\r", deep("x = "));
+
+    let facts = extract(source.as_bytes());
+
+    assert_eq!(found(&facts), (caps(&[1]), modules(&["a"])));
+}
+
+/// The indentations of a statement count in its own depth, never in that of the statement after it.
+///
+/// Scenario: a file whose first statement is a list over three lines, its middle line indented by one space inside the bracket, which counts as a block does, 2 units; then a statement that nests 1,024 parentheses, 4,096 units, at the bound; then `import a`.
+///
+/// Expected behavior:
+/// - the file has no cap: the second statement is at the bound, its count not holding the first statement's indentation;
+/// - `a` is read.
+#[test]
+fn the_indentations_of_a_statement_count_in_its_own_depth_alone() {
+    let source = format!(
+        "y = [\n 1,\n]\nx = {}0{}\nimport a\n",
+        "(".repeat(1_024),
+        ")".repeat(1_024)
+    );
+
+    let facts = extract(source.as_bytes());
+
+    assert_eq!(found(&facts), (caps(&[]), modules(&["a"])));
+}

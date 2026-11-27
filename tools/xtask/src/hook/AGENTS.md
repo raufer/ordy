@@ -4,6 +4,7 @@ The hooks of a coding harness, as one command of the tool.
 
 - **A decision is a function of the types in `event.rs`, and a harness is one file of translation,** `claude.rs`, so that a second harness changes no decision.
 - **A stop fails open and says so, and a guard fails closed:** a call that the program cannot read, or that cannot be placed in a checkout, is refused. Held by `../../tests/verify/hook/`.
+- **A stop that finds nothing asks a branch other than `main` to commit, then to ship, once for each state,** so that a finished change reaches `main`: `landing.rs`. Held by `../../tests/verify/hook/landing.rs`.
 - **A stop ends at the script's own limit, by the clock or its naps, whichever says more, and rests on no signal:** it returns about a second after its program ends, 0.6 s at the median; `.claude/hooks/hook.sh` says how.
 - **A call that the guard would pass starts no program, and no part of a call is run:** the script makes the test of `shell/plain.rs` on the one command of the call's `tool_input`, and starts the program for every call in which it does not find that command, for a command that holds `\u`, and for an input of more than 8,192 characters. It is no check that its input is JSON, which the harness writes.
 - **No state leaves an agent unable to mend it:** `.claude/hooks/hook.sh` says how, at its head.

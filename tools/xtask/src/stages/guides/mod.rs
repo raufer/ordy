@@ -15,7 +15,7 @@
 //! | `GUIDE-001` | every link, path, code name and lint id that a guide or a file of the project at the top names resolves, none leads outside the repository, and every hub is reached from the root hub by links ([`claims`]); what a guide names as holding a rule, after the words `held by` on their line or in the column that they head, is a name that the code holds, a lint of the workspace, or a key with its file ([`claims::held`]) |
 //! | `GUIDE-002` | each hub inside its class's lines and tokens, at least 2% under them when the change grew it, the allowances along every chain inside 7,800 tokens, and a chain's hubs inside 32 KiB of real bytes ([`allowance`]); the rule cards and the skills' descriptions inside what an agent always reads ([`skills::loaded`]) |
 //! | `GUIDE-003` | every part that owes a hub has one, and every hub has a class and is a file of its own; the header, and the fixed sections in their order; no raw HTML; `## Language` where the class requires it alone; the first line and the map as `cargo xtask gen` writes them ([`shape`]) |
-//! | `GUIDE-004` | a skill's front matter, the sizes of an index, a reference, a pattern and a rule card, no raw HTML in any of them, and each reference linked from its index ([`skills::form`]) |
+//! | `GUIDE-004` | a skill's front matter, the sizes of an index, a reference, a pattern and a rule card, no raw HTML in any of them, and each reference linked from its index ([`skills::form`]); no skill and no command file under a name that a harness keeps for itself ([`skills::reserved`]) |
 //! | `GUIDE-005` | no calendar date, no to-do mark and no promise of what is to come in a guide's prose ([`standing::prose`]) |
 //! | `GUIDE-007` | no guide prescribes a command that the guard refuses to an agent, a run of a whole tier first among them ([`standing::tiers`]) |
 //! | `GUIDE-009` | no `CLAUDE.md` sits in a folder that holds a hub ([`beside`]) |
@@ -24,7 +24,8 @@
 //! | `WORD-003` | a word that one hub's `## Language` owns is owned by no other hub, and the section states what it owns in the form that is read ([`words::owner`]) |
 //!
 //! The stage runs for a change that touches a hub, a `CLAUDE.md`, a skill,
-//! a pattern or a rule card, a file of the project at the top that
+//! a pattern or a rule card, a skill or a command file of a harness
+//! ([`skills::reserved::watched`]), a file of the project at the top that
 //! `GUIDE-001` reads ([`roster::TOP_FILES`]), `crates/map.toml`, a manifest, which adds or
 //! moves a crate, a Rust file, whose first doc paragraph may be a hub's
 //! first line and whose items a guide may name, or a Python source of the

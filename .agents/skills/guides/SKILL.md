@@ -141,7 +141,7 @@ Held by `GUIDE-002`, for the allowance, and by `GUIDE-003` and `GUIDE-001`, for 
 | What a guide names is there: a link, a path, a code name, a lint id, what holds a rule | `GUIDE-001` |
 | A guide stays inside what an agent can read | `GUIDE-002` |
 | A hub has its form and its generated lines | `GUIDE-003` |
-| A skill, a pattern and a rule card have their form and their size | `GUIDE-004` |
+| A skill, a pattern and a rule card have their form and their size, and no skill takes a name that a harness keeps for itself | `GUIDE-004` |
 | A guide says what holds now | `GUIDE-005` |
 | A guide prescribes only what the guard passes | `GUIDE-007` |
 | No `CLAUDE.md` sits beside a hub | `GUIDE-009` |

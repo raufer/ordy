@@ -6,13 +6,16 @@
 //! for each event, and the replies written from what `tools/xtask/src/hook/`
 //! states: a file is cut at each line that opens with `=== `, and the word
 //! after it names the part, as `case.rs` reads it. `calls.rs` and
-//! `stop.rs` replay them on the fake machine. `shim.rs` runs the shim
+//! `stop.rs` replay them on the fake machine, and `landing.rs` replays the
+//! stop on a branch, where git answers as `landing.txt` records it.
+//! `shim.rs` runs the shim
 //! itself under `sh`, with stand-ins for git and for the program in a
 //! folder that each test makes and removes; `machine.rs` holds what the
 //! machine itself does for a hook; `table.rs` holds the harness's table.
 
 mod calls;
 mod case;
+mod landing;
 mod machine;
 mod shim;
 mod stop;

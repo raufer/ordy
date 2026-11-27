@@ -135,6 +135,40 @@ fn a_statement_over_several_lines_is_placed_where_it_starts() {
     );
 }
 
+/// A statement whose later keyword stands on a later line is placed at its first word.
+///
+/// Scenario: the members are four files of one import statement each, in which a backslash carries the statement onto a second line before a later keyword of it: `from shop.cart \` and then `import totals`, on lines 2 and 3, after an assignment; `lazy \` and then `import yaml`, on lines 1 and 2; `lazy from shop \` and then `import prices as p`, on lines 2 and 3, after a comment; and `from \` and then `shop import prices`, on lines 1 and 2. Python's `ast` gives each statement the line and the column of its first word.
+///
+/// Expected behavior:
+/// - each file is read as one import;
+/// - the places are line 2 column 1, line 1 column 1, line 2 column 1 and line 1 column 1: where `from`, `lazy`, `lazy` and `from` are written, and never the line of `import`;
+/// - the second and the third are lazy, and the first and the fourth are not.
+#[test]
+fn a_statement_whose_later_keyword_stands_on_a_later_line_is_placed_at_its_first_word() {
+    let sources = [
+        "total = 0\nfrom shop.cart \\\n    import totals\n",
+        "lazy \\\n    import yaml\n",
+        "# the prices\nlazy from shop \\\n    import prices as p\n",
+        "from \\\n    shop import prices\n",
+    ];
+
+    let found = sources.map(|source| {
+        let imports = read(source).imports;
+        let first = imports.first().map(|import| (import.place, import.lazy));
+        (imports.len(), first)
+    });
+
+    assert_eq!(
+        found,
+        [
+            (1, Some((at(2, 1), false))),
+            (1, Some((at(1, 1), true))),
+            (1, Some((at(2, 1), true))),
+            (1, Some((at(1, 1), false))),
+        ]
+    );
+}
+
 /// A name is given as Python reads it: whole where it is not ASCII, and in the form that Python normalises it to.
 ///
 /// Scenario: a file of four statements whose names are not ASCII: `from ñandú_模块 import *`, `from . import ñandú_模块`, `import paquete.ñandú_模块.パン`, and `import ｆｏｏ`, written in full-width letters, which Python reads as `foo` (PEP 3131).

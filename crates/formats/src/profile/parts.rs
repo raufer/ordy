@@ -79,13 +79,20 @@ pub struct Roots {
     pub passed_over: Bounded<PassedOver>,
 }
 
-/// An external package, by its import root, with how many statements name it.
+/// An external package, by its import root, with how many statements name it and whether it is of the standard library (10.2 and 10.5 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
     /// The import root.
     pub name: String,
     /// How many statements name it: one or more.
     pub statements: u64,
+    /// Whether its import root is of the standard library, as whoever wrote the profile says.
+    pub standard_library: bool,
+}
+
+impl Package {
+    /// The key under which a package says whether it is of the standard library.
+    pub const STANDARD_LIBRARY: &'static str = "standard_library";
 }
 
 /// What the codebase's statements name outside it (10.2 of `docs/spec/profile.md`).
@@ -93,7 +100,7 @@ pub struct Package {
 pub struct External {
     /// How many statements name an external package.
     pub statements: u64,
-    /// The external packages, the one that the most statements name first, and those named by as many in the order of their names.
+    /// The external packages, the one that the most statements name first, and those named by as many in the order of their names, whichever are of the standard library.
     pub packages: Bounded<Package>,
 }
 
@@ -161,10 +168,13 @@ impl Roots {
 impl Imports {
     /// Returns the part as a JSON value: `external` and `missing`.
     pub(crate) fn value(&self) -> Value {
-        let packages = self.external.packages.value(
-            "names",
-            |package| json!({ "name": package.name, "statements": package.statements }),
-        );
+        let packages = self.external.packages.value("names", |package| {
+            json!({
+                "name": package.name,
+                "statements": package.statements,
+                Package::STANDARD_LIBRARY: package.standard_library
+            })
+        });
         json!({
             "external": { "statements": self.external.statements, "packages": packages },
             "missing": { "statements": self.missing.statements, "names": self.missing.names }
@@ -302,7 +312,7 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
     })
 }
 
-/// Returns what `fields` state of the statements' imports outside the codebase: the statements that name external packages and each package with its own count, the one that the most statements name first, and the missing imports counted two ways.
+/// Returns what `fields` state of the statements' imports outside the codebase: the statements that name external packages and each package with its own count and whether it is of the standard library, the one that the most statements name first, and the missing imports counted two ways.
 pub(super) fn imports(fields: &Map<String, Value>) -> Result<Imports, ProfileError> {
     let external = object(fields, "external", "imports.external")?;
     let statements = count(external, "statements", "imports.external.statements")?;
@@ -313,9 +323,13 @@ pub(super) fn imports(fields: &Map<String, Value>) -> Result<Imports, ProfileErr
         |package| {
             let name = text(package, "name")?;
             let named = package.get("statements").and_then(Value::as_u64)?;
+            let standard_library = package
+                .get(Package::STANDARD_LIBRARY)
+                .and_then(Value::as_bool)?;
             (1..=statements).contains(&named).then_some(Package {
                 name,
                 statements: named,
+                standard_library,
             })
         },
     )?;

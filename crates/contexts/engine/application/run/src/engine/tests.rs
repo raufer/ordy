@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of; `refused.rs`, each refusal of a working tree.
+//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of; `refused.rs`, each refusal of a working tree; `marked.rs`, the external packages of the standard library.
 
 use std::num::NonZeroU32;
 
@@ -15,6 +15,7 @@ use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 use crate::build::{AsRead, Stated};
 use crate::profile::{Cycle, Dropped, Files, LeftOut, Passed, Profile, Root, Source, Unread, Why};
 
+mod marked;
 mod possible;
 mod refused;
 

@@ -47,6 +47,7 @@ mod spell;
 
 pub use engine::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 pub use profile::{
-    Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why,
+    Cycle, Dropped, Files, Imports, LeftOut, Package, Passed, Profile, Root, Roots, Source, Unread,
+    Why,
 };
 pub use spell::{Refused, profile};

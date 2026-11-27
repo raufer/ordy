@@ -30,7 +30,7 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the profile of the current folder: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 3 statements into `requests` and `yaml`, and 2 statements writing 2 missing imports; a cycle of three files and one of two, each under `src`; one file under `src` that the grammar does not admit; and the link `venv` left out.
+/// Returns the profile of the current folder: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 3 statements into `requests` and `os`, the second of the standard library, and 2 statements writing 2 missing imports; a cycle of three files and one of two, each under `src`; one file under `src` that the grammar does not admit; and the link `venv` left out.
 fn here() -> Profile {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["src/w.py", "src/x.py"])),
@@ -65,12 +65,7 @@ fn here() -> Profile {
         folder: "plugins".to_owned(),
         file: "pyproject.toml".to_owned(),
     }]);
-    let imports = Imports::new(
-        3,
-        [("requests".to_owned(), 2), ("yaml".to_owned(), 1)],
-        2,
-        2,
-    );
+    let imports = Imports::new(3, [("requests".to_owned(), 2), ("os".to_owned(), 1)], 2, 2);
     Profile::working(Files { source: 6, test: 1 }, cycles, unread)
         .with_roots(roots)
         .with_imports(imports)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
+//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/lines.rs` those of the line that each edge keeps, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
 
 use super::{
     Codebase, Dropped, Given, KEYWORDS, Passed, Project, Root, Source, States, Unfound, look_up,
@@ -9,6 +9,7 @@ use super::{
 mod by_project;
 mod found;
 mod kinds;
+mod lines;
 mod possible;
 mod reading;
 mod stated;

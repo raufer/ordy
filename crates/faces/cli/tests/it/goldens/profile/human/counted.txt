@@ -15,7 +15,7 @@
   imports: 3 statements into 2 external packages, 2 statements writing 2 missing imports
   external packages:
     requests, 2 statements
-    yaml, 1 statement
+    os, 1 statement, standard library
   not read whole: 1 file not admitted, 0 files capped
   not admitted:
     src/legacy/old.py

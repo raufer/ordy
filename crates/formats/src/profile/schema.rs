@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 use super::listed::LISTED;
-use super::parts::Why;
+use super::parts::{Package, Why};
 use super::result::{PROFILE_VERSION, Revision, WHEN};
 use crate::PROGRAM;
 
@@ -141,12 +141,16 @@ fn imports() -> Value {
                 "properties": {
                     "statements": from(0),
                     "packages": bounded(
-                        "The external packages: how many are named, how many there are, and the first of them, the one that the most statements name first.",
+                        "The external packages: how many are named, how many there are, and the first of them, the one that the most statements name first, each with whether its import root is of the standard library.",
                         "names",
                         &json!({
                             "type": "object",
-                            "properties": { "name": text(), "statements": from(1) },
-                            "required": ["name", "statements"]
+                            "properties": {
+                                "name": text(),
+                                "statements": from(1),
+                                Package::STANDARD_LIBRARY: { "type": "boolean" }
+                            },
+                            "required": ["name", "statements", Package::STANDARD_LIBRARY]
                         })
                     )
                 },

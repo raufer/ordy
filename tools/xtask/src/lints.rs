@@ -161,8 +161,8 @@ pub const TABLE: &[Lint] = &[
     own(
         form::LINT,
         SKILLS,
-        "A skill's index opens with front matter that holds `name`, its folder's name, and `description`, at most 500 characters with a \"Use when\" cue, and no other key; an index, a reference, a pattern and a rule card are inside their sizes and hold no raw HTML; and every reference is linked from its index.",
-        "Write the front matter in its form, shorten the file, write the line as Markdown, or link the reference from its index.",
+        "A skill's index opens with front matter that holds `name`, its folder's name, and `description`, at most 500 characters with a \"Use when\" cue, and no other key; an index, a reference, a pattern and a rule card are inside their sizes and hold no raw HTML; every reference is linked from its index; and no skill and no command file takes a name that a harness keeps for itself.",
+        "Write the front matter in its form, shorten the file, write the line as Markdown, link the reference from its index, or rename the skill or the command file.",
     ),
     own(
         prose::LINT,

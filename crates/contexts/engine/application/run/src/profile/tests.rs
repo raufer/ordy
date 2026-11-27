@@ -12,6 +12,21 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
+/// Returns each package of `imports` as its name, how many statements name it and whether it is of the standard library, in the order held.
+fn packages(imports: &Imports) -> Vec<(&str, u64, bool)> {
+    imports
+        .packages()
+        .iter()
+        .map(|package| {
+            (
+                package.name.as_str(),
+                package.statements,
+                package.standard_library,
+            )
+        })
+        .collect()
+}
+
 /// Returns the cycle of the files at `names`, which a test gives two or more of.
 fn cycle(names: &[&str]) -> Cycle {
     Cycle::of(paths(names)).unwrap()
@@ -136,7 +151,7 @@ fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
 /// - the roots are `src` and then the top, as given;
 /// - the projects passed over are `lib/pyproject.toml` and then `pyproject.toml`, each once;
 /// - the roots dropped are `a/y`, and then `x` and `b`, of `pyproject.toml`, in the order given;
-/// - the packages are `requests`, then `attr` and `yaml`, in the order of their names, each with its count;
+/// - the packages are `requests`, then `attr` and `yaml`, in the order of their names, each with its count, and none of the standard library;
 /// - the counts of statements and of names are as given.
 #[test]
 fn the_roots_and_the_imports_hold_their_own_order() {
@@ -195,8 +210,12 @@ fn the_roots_and_the_imports_hold_their_own_order() {
         ]
     );
     assert_eq!(
-        imports.packages(),
-        [named("requests", 5), named("attr", 2), named("yaml", 2)]
+        packages(&imports),
+        [
+            ("requests", 5, false),
+            ("attr", 2, false),
+            ("yaml", 2, false)
+        ]
     );
     assert_eq!(
         (
@@ -206,4 +225,44 @@ fn the_roots_and_the_imports_hold_their_own_order() {
         ),
         (7, 3, 4)
     );
+}
+
+/// Each external package is marked where its import root is of the standard library, and the mark changes no count and no order.
+///
+/// Scenario: imports are made with 18 statements into six packages, given in this order: `os` by 2, `attr` by 2, `requests` by 5, `typing` by 7, `distutils` by 1 and `OS` by 1. Of the six names, `CPython`'s lists hold `os` and `typing`, for Python 3.11 to Python 3.15, and `distutils`, for Python 3.11 alone.
+///
+/// Expected behavior:
+/// - the packages stand the most named first, and those named by as many in the order of their names: `typing`, `requests`, `attr`, `os`, `OS`, `distutils`, each with the count given;
+/// - `typing`, `os` and `distutils` are of the standard library, and `requests`, `attr` and `OS` are not;
+/// - 18 statements name an external package, as given.
+#[test]
+fn each_package_is_marked_where_its_import_root_is_of_the_standard_library_and_keeps_its_place() {
+    let named = |name: &str, count: u64| (name.to_owned(), count);
+
+    let imports = Imports::new(
+        18,
+        [
+            named("os", 2),
+            named("attr", 2),
+            named("requests", 5),
+            named("typing", 7),
+            named("distutils", 1),
+            named("OS", 1),
+        ],
+        0,
+        0,
+    );
+
+    assert_eq!(
+        packages(&imports),
+        [
+            ("typing", 7, true),
+            ("requests", 5, false),
+            ("attr", 2, false),
+            ("os", 2, true),
+            ("OS", 1, false),
+            ("distutils", 1, true),
+        ]
+    );
+    assert_eq!(imports.external(), 18);
 }

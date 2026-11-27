@@ -1,6 +1,6 @@
 ## Task
 
-<!-- What this change does and why, in one or two sentences. A review reads the change against it. -->
+<!-- What holds on `main` once this change lands, and why, in the present tense, in one to three paragraphs. This text becomes the squashed commit's body, and a review reads the change against it. -->
 
 ## Scope
 

@@ -15,11 +15,11 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 
 /// A reader reads back the profile that was written, and ignores a field that it does not know.
 ///
-/// Scenario: the example's line is read; then the same line with a field added to the profile, to its revision, to `cycles` and to a list; then the value of a profile of the revision `3f3e5f9`, of 150 source files, with no cycle and a truncated list of 150 files.
+/// Scenario: the example's line is read; then the same line with a field added to the profile, to its revision, to `cycles`, to a list and to a package; then the value of a profile of the revision `3f3e5f9`, of 150 source files, with no cycle and a truncated list of 150 files.
 ///
 /// Expected behavior:
 /// - the example reads as the profile that it states;
-/// - the line with the four added fields reads as the same profile;
+/// - the line with the five added fields reads as the same profile;
 /// - the profile of the fixed revision, with no cycle and the truncated list, reads back as it was written.
 #[test]
 fn a_reader_reads_back_the_profile_that_was_written_and_ignores_a_field_it_does_not_know() {
@@ -28,6 +28,7 @@ fn a_reader_reads_back_the_profile_that_was_written_and_ignores_a_field_it_does_
         profile["revision"]["later"] = json!(true);
         profile["cycles"]["later"] = json!([1]);
         profile["unread"]["capped"]["later"] = json!("x");
+        profile["imports"]["external"]["packages"]["names"][0]["later"] = json!(0);
     });
     let mut other = example();
     other.files.source = 150;

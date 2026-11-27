@@ -148,6 +148,7 @@ fn statement(
                     imported,
                     loads,
                     statement: None,
+                    line: None,
                 },
             )
         })

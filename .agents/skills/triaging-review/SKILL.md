@@ -5,7 +5,7 @@ description: "Give every finding of a review one verdict (fix, decline with a re
 
 # Triaging review
 
-One reviewer looks at your change, and it is not you: a reviewer that did not write the change, and that does not see this conversation. You start that review on your branch, before you push and open the pull request. Nothing reviews the pull request in CI; a person may still open a thread on it.
+One reviewer looks at your change, and it is not you: a reviewer that did not write the change, and that does not see this conversation. You start that review on your branch, before you push and open the pull request. Nothing reviews the pull request in CI; a person may still open a thread on it. Where each read stands among the steps from a finished change to `main`, and who pushes, opens and lands, is [`shipping`](../shipping/SKILL.md)'s.
 
 The **review standard** is [`REVIEW.md`](../../../REVIEW.md), at the root of the repository that the change is in: what counts as a finding, the severities, what is out of scope, and the checks on every pull request. The review reads no `REVIEW.md` of its own accord; the card [`.claude/rules/review.md`](../../../.claude/rules/review.md) points it there. Read the standard once before you triage.
 
@@ -55,7 +55,7 @@ Write replies for a reader who was not here: what changed, or why not. No thanks
 
 Opening the pull request asks no reviewer, and nothing waits on a review: answer any thread that a person opens. Nothing tells you that one was opened, so read the threads each time you come back to the pull request.
 
-Answering a thread never merges. [`GOVERNANCE.md`](../../../GOVERNANCE.md) says who decides what merges.
+Answering a thread never merges. [`GOVERNANCE.md`](../../../GOVERNANCE.md) says who decides what merges, and [`shipping`](../shipping/SKILL.md) how a change lands.
 
 ### Read the open threads
 

@@ -8,12 +8,14 @@
 //! codebase. It holds no alignment of two graphs, and no reach,
 //! dependents or chain.
 //!
-//! [`roots`] gives a codebase's roots in their order, each a [`Root`]
-//! with its [`Source`]: those given, or else each [`Project`]'s own,
-//! stated or inferred from its files, with each project passed over, a
-//! [`Passed`] with its [`Why`], all in a [`Found`]; or why the codebase
-//! has none, an [`Unfound`]. It reads no file: what a project [`States`]
-//! is given.
+//! [`roots`] gives what finding a codebase's roots gives, a [`Found`]:
+//! the roots as given, or else each [`Project`]'s folder with how it is
+//! [`Rooted`], at the roots that its file states, at the one inferred
+//! from its files, or passed over. The codebase's roots in their order,
+//! each a [`Root`] with its [`Source`], each stated root [`Dropped`] and
+//! each project passed over, a [`Passed`] with its [`Why`], are read
+//! from it; or it gives why the codebase has none, an [`Unfound`]. It
+//! reads no file: what a project [`States`] is given.
 //!
 //! [`link`] reads a [`Codebase`] as written, its files with their facts,
 //! its roots in their order and its [`LazyMode`], into a [`Builder`]:
@@ -32,6 +34,9 @@
 //!
 //! [`kind`] reads a file's kind from its path alone: a test file by its
 //! name, or by a folder `tests` on its path.
+//!
+//! [`standard_library`] says whether an import root is of Python's
+//! standard library, from the name alone.
 //!
 //! A [`Graph`] reads a snapshot's bytes in place and never changes them:
 //! [`Graph::of`] reads what a freeze gave, and [`Graph::open`] any bytes,
@@ -101,6 +106,7 @@ mod link;
 mod name;
 mod roots;
 mod snapshot;
+mod stdlib;
 mod view;
 
 pub use build::{BuildError, Builder, Statements};
@@ -109,6 +115,9 @@ pub use graph::{Edges, External, Given, Graph, Missing, Resolved};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice, Written, link};
-pub use roots::{Dropped, Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
+pub use roots::{
+    Dropped, Found, Passed, Project, Root, Rooted, Source, States, Unfound, Why, roots,
+};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
+pub use stdlib::standard_library;
 pub use view::{Components, Followed, Point, View};

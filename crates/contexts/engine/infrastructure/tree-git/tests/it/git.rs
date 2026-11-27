@@ -6,9 +6,13 @@
 //! caller but `PATH`, a home that the test made, or the variables of a user
 //! that the test names, so that the only global configuration is what the
 //! test put there, no system configuration, a fixed identity and fixed
-//! dates. A repository made here states its
-//! identity itself, and switches hooks and signing off. Only tests run
-//! it: the adapter starts no program.
+//! dates. A home in which the test wrote nothing is that of a user whose
+//! own files ignore nothing: what git lists as that user is what the
+//! repository's own rules leave, which is what the adapter lists where
+//! the repository's configuration states no file outside the repository
+//! and includes none. A repository made here states its identity itself,
+//! and switches hooks and signing off. Only tests run it: the adapter
+//! starts no program.
 
 use std::ffi::OsStr;
 use std::path::Path;
@@ -175,9 +179,9 @@ pub(crate) fn listed_by_git(home: &Path, folder: &Path) -> Vec<Vec<u8>> {
 /// Returns the paths that git itself lists in the working tree of
 /// `folder`, in their order, as the user that `variables` name: the paths
 /// of its index together with the untracked paths that its excludes do not
-/// ignore, the user's own exclude file among them, less the tracked files
-/// that stand on disk no longer. A nested repository that git lists as a
-/// folder, with a `/` at its end, is given without it.
+/// ignore, those of that user's own exclude file among them, less the
+/// tracked files that stand on disk no longer. A nested repository that
+/// git lists as a folder, with a `/` at its end, is given without it.
 ///
 /// # Panics
 ///

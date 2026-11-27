@@ -44,11 +44,12 @@ Stated in [the stage's hub](../../../../tools/xtask/src/stages/guides/AGENTS.md)
 
 ## GUIDE-004: a skill, a pattern and a rule card have theirs
 
-**A skill's index opens with its front matter, in its form; an index, a reference, a pattern and a rule card are inside their sizes and hold no raw HTML; and every reference is linked from its index.**
+**A skill's index opens with its front matter, in its form; an index, a reference, a pattern and a rule card are inside their sizes and hold no raw HTML; every reference is linked from its index; and no skill and no command file takes a name that a harness keeps for itself.**
 
 - The front matter stands between two `---` lines and holds `name`, the name of the skill's folder, and `description`, with the cue `Use when`, and no other key. A name that YAML would read as a number or a truth value is written in quotes.
 - Every other Markdown file of a skill's folder is a reference, wherever it lies, and the index links it.
 - A code name that holds angle brackets is written in a code span: outside one, Markdown reads it as a tag of HTML.
+- A skill's folder, and a command file of a harness, as `.claude/commands/<name>.md`, takes no name that the harness keeps for itself: [`reserved.rs`](../../../../tools/xtask/src/stages/guides/skills/reserved.rs) lists them, and says what is not refused.
 
 Stated in [`skills/AGENTS.md`](../../../../tools/xtask/src/stages/guides/skills/AGENTS.md).
 

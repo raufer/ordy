@@ -100,7 +100,7 @@ fn roots(text: &mut String, profile: &Profile) {
     }
 }
 
-/// Writes what the statements of `profile` name outside the graph: the external packages, the most named first, and the missing imports.
+/// Writes what the statements of `profile` name outside the graph: the external packages, the most named first, each that the profile marks said to be of the standard library, and the missing imports.
 fn imports(text: &mut String, profile: &Profile) {
     let imports = &profile.imports;
     // A `String` takes every write, so this cannot fail.
@@ -119,8 +119,13 @@ fn imports(text: &mut String, profile: &Profile) {
     if imports.external.packages.total() > 0 {
         text.push_str("  external packages:\n");
         items(text, "    ", &imports.external.packages, |package| {
+            let library = if package.standard_library {
+                ", standard library"
+            } else {
+                ""
+            };
             format!(
-                "{}, {}",
+                "{}, {}{library}",
                 plain(&package.name),
                 counted(package.statements, "statement", "statements")
             )

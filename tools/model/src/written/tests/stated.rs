@@ -107,19 +107,19 @@ fn held(file: &Value, files: &[&str]) -> Held {
     let why = found
         .as_ref()
         .ok()
-        .and_then(|found| found.passed.first())
-        .map(|passed| passed.why.clone());
+        .and_then(|found| found.passed().into_iter().next())
+        .map(|passed| passed.why);
     let dropped = found.as_ref().map_or_else(
         |_| Vec::new(),
         |found| {
             found
-                .dropped
-                .iter()
-                .map(|dropped| dropped.root.clone())
+                .dropped()
+                .into_iter()
+                .map(|dropped| dropped.root)
                 .collect()
         },
     );
-    let folders = found.map(|found| found.roots.into_iter().map(|root| root.folder).collect());
+    let folders = found.map(|found| found.roots().into_iter().map(|root| root.folder).collect());
     (reading, folders, why, dropped)
 }
 

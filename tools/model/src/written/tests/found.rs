@@ -2,19 +2,10 @@
 //! The tests of which entries of a tree are the codebase's files, and of how its roots are found, each against a statement of section 1 of `docs/spec/graph.md`.
 
 use crate::written::{
-    Dropped, Entry, Found, Left, Passed, Project, Root, Source, Stands, States, TOP, Unfound, Why,
-    held, roots,
+    Dropped, Entry, Left, Passed, Project, Root, Source, Stands, States, TOP, Unfound, Why, held,
 };
 
-use super::owned;
-
-/// Returns the project at `folder`, whose file says `states`.
-fn project(folder: &str, states: States) -> Project {
-    Project {
-        folder: folder.to_owned(),
-        states,
-    }
-}
+use super::{Lists, lists, owned, project, stated};
 
 /// Returns the root `folder`, given.
 fn given(folder: &str) -> Root {
@@ -33,14 +24,6 @@ fn inferred(folders: &[&str]) -> Vec<Root> {
             source: Source::Inferred,
         })
         .collect()
-}
-
-/// Returns the root `folder` that the file `states` states.
-fn stated(folder: &str, states: &str) -> Root {
-    Root {
-        folder: folder.to_owned(),
-        source: Source::Stated(states.to_owned()),
-    }
 }
 
 /// The codebase's files are the tree's files that end in `.py`, and a link, a nested tree and such a file whose path is no text are left out, each with why, whatever order the entries were given in.
@@ -96,9 +79,9 @@ fn the_codebase_s_files_are_the_tree_s_files_that_end_in_py_and_a_link_and_a_nes
     assert_eq!(read, otherwise);
 }
 
-/// Returns what finding roots gives where no project is passed over: `roots`, and nothing passed.
-fn alone(roots: Vec<Root>) -> Found {
-    Found {
+/// Returns the lists where no project is passed over and no root dropped: `roots`, and nothing beside them.
+fn alone(roots: Vec<Root>) -> Lists {
+    Lists {
         roots,
         dropped: Vec::new(),
         passed: Vec::new(),
@@ -107,23 +90,24 @@ fn alone(roots: Vec<Root>) -> Found {
 
 /// Roots that are given are the codebase's roots, in the order given and each once, and nothing is stated or inferred beside them, were it one root alone, an invalid project among what is not passed over.
 ///
-/// Scenario: the codebase holds `lib/a.py` and `src/shop/__init__.py`, under a project at the top that states the root `src`, and a project at `lib` whose file is invalid. Its roots are asked with `lib`, the top and `lib` again given; and again with `lib` alone given.
+/// Scenario: the codebase holds `lib/a.py`, `src/shop/__init__.py` and `tools/gen.py`, under a project at the top that states the root `src`, and a project at `lib` whose file is invalid. Its roots are asked with `lib`, the top, `tools` and `lib` again given; and again with `lib` alone given.
 ///
 /// Expected behavior:
-/// - with three given, the roots are `lib` and then the top, each given: the second `lib` is no second root, `src` is no root, and the invalid project is not passed over, its file being read for nothing;
+/// - with four given, the roots are `lib`, the top and then `tools`, each given: the second `lib` is no second root, `src` is no root, and the invalid project is not passed over, its file being read for nothing;
 /// - with `lib` alone given, it is the one root: no root is stated or inferred beside one that is given.
 #[test]
 fn roots_that_are_given_are_the_roots_in_the_order_given_and_nothing_beside_them() {
-    let files = owned(&["lib/a.py", "src/shop/__init__.py"]);
+    let files = owned(&["lib/a.py", "src/shop/__init__.py", "tools/gen.py"]);
     let projects = [
         project(TOP, States::Roots(owned(&["src"]))),
         project("lib", States::Invalid),
     ];
 
-    let three = roots(&files, &owned(&["lib", TOP, "lib"]), &projects);
-    let one = roots(&files, &owned(&["lib"]), &projects);
+    let four = lists(&files, &owned(&["lib", TOP, "tools", "lib"]), &projects);
+    let one = lists(&files, &owned(&["lib"]), &projects);
 
-    assert_eq!(three, Ok(alone(vec![given("lib"), given(TOP)])));
+    let kept = vec![given("lib"), given(TOP), given("tools")];
+    assert_eq!(four, Ok(alone(kept)));
     assert_eq!(one, Ok(alone(vec![given("lib")])));
 }
 
@@ -151,7 +135,7 @@ fn each_project_gives_the_roots_that_it_states_or_the_one_inferred_from_its_own_
         project(TOP, States::Nothing),
     ];
 
-    let found = roots(&files, &[], &projects);
+    let found = lists(&files, &[], &projects);
 
     let [top, old] = [TOP, "-old"].map(|folder| inferred(&[folder]).remove(0));
     assert_eq!(
@@ -176,7 +160,7 @@ fn a_top_that_states_its_roots_gives_those_alone() {
     let files = owned(&["lib/shop/__init__.py", "tools/gen.py"]);
     let projects = [project(TOP, States::Roots(owned(&["lib"])))];
 
-    let found = roots(&files, &[], &projects);
+    let found = lists(&files, &[], &projects);
 
     assert_eq!(found, Ok(alone(vec![stated("lib", "pyproject.toml")])));
 }
@@ -220,7 +204,7 @@ fn a_project_s_inferred_root_is_its_src_where_a_file_of_its_own_stands_under_it_
         (&["app/src/lib/x.py"], &nested, &[TOP, "app", "app/src"]),
     ];
 
-    let found = members.map(|(files, projects, _)| roots(&owned(files), &[], projects));
+    let found = members.map(|(files, projects, _)| lists(&owned(files), &[], projects));
 
     for ((files, _, expected), found) in members.iter().zip(found) {
         assert_eq!(found, Ok(alone(inferred(expected))), "{files:?}");
@@ -239,13 +223,13 @@ fn a_project_s_inferred_root_is_its_src_where_a_file_of_its_own_stands_under_it_
 fn a_root_that_is_given_and_names_nothing_leaves_no_roots() {
     let no_root = |root: &str| Err(Unfound::Given(root.to_owned()));
 
-    let given = roots(
+    let given = lists(
         &owned(&["src/shop/__init__.py"]),
         &owned(&["src", "srcc"]),
         &[],
     );
-    let begins = roots(&owned(&["srcc/a.py"]), &owned(&["src"]), &[]);
-    let empty = roots(&[], &owned(&[TOP]), &[]);
+    let begins = lists(&owned(&["srcc/a.py"]), &owned(&["src"]), &[]);
+    let empty = lists(&[], &owned(&[TOP]), &[]);
 
     assert_eq!(given, no_root("srcc"));
     assert_eq!(begins, no_root("src"));
@@ -280,16 +264,16 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
     let files = owned(&["lib/x.py", "src/shop/__init__.py"]);
     let at_the_top = |states| [project(TOP, states)];
     let inferring = |why: Why| {
-        Ok(Found {
+        Ok(Lists {
             roots: inferred(&["src"]),
             dropped: Vec::new(),
             passed: vec![passed(TOP, why)],
         })
     };
 
-    let invalid = roots(&files, &[], &at_the_top(States::Invalid));
-    let not_read = roots(&files, &[], &at_the_top(States::NotRead));
-    let beside = roots(
+    let invalid = lists(&files, &[], &at_the_top(States::Invalid));
+    let not_read = lists(&files, &[], &at_the_top(States::NotRead));
+    let beside = lists(
         &files,
         &[],
         &[
@@ -304,7 +288,7 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
     roots.extend(inferred(&["lib"]));
     assert_eq!(
         beside,
-        Ok(Found {
+        Ok(Lists {
             roots,
             dropped: Vec::new(),
             passed: vec![passed("lib", Why::Invalid)],
@@ -323,14 +307,14 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
 fn each_stated_root_is_judged_alone_and_one_that_holds_no_file_is_dropped() {
     let files = owned(&["lib/x.py", "src/shop/__init__.py"]);
     let stating =
-        |folders: &[&str]| roots(&files, &[], &[project(TOP, States::Roots(owned(folders)))]);
+        |folders: &[&str]| lists(&files, &[], &[project(TOP, States::Roots(owned(folders)))]);
 
     let last = stating(&["lib", "nowhere"]);
     let first = stating(&["nowhere", "lib"]);
     let two = stating(&["plugins", "lib", "nowhere"]);
 
     let lib = |dropping: &[&str]| {
-        Ok(Found {
+        Ok(Lists {
             roots: vec![stated("lib", "pyproject.toml")],
             dropped: dropping.iter().map(|root| dropped(TOP, root)).collect(),
             passed: Vec::new(),
@@ -353,11 +337,11 @@ fn a_project_none_of_whose_stated_roots_holds_a_file_drops_each_and_is_rooted_wh
     let files = owned(&["src/shop/__init__.py"]);
     let projects = [project(TOP, States::Roots(owned(&["plugins", "nowhere"])))];
 
-    let found = roots(&files, &[], &projects);
+    let found = lists(&files, &[], &projects);
 
     assert_eq!(
         found,
-        Ok(Found {
+        Ok(Lists {
             roots: inferred(&["src"]),
             dropped: vec![dropped(TOP, "plugins"), dropped(TOP, "nowhere")],
             passed: Vec::new(),
@@ -383,11 +367,11 @@ fn the_projects_passed_over_in_one_codebase_are_each_kept_with_why_in_the_order_
         project("c", States::Invalid),
     ];
 
-    let found = roots(&files, &[], &projects);
+    let found = lists(&files, &[], &projects);
 
     assert_eq!(
         found,
-        Ok(Found {
+        Ok(Lists {
             roots: inferred(&[TOP, "a", "b/src", "c"]),
             dropped: vec![dropped(TOP, "nowhere")],
             passed: vec![
@@ -415,14 +399,14 @@ fn a_dropped_folder_may_also_stand_among_the_roots_as_an_inferred_one() {
     ];
     let own = [project("p", States::Roots(owned(&["p"])))];
 
-    let across = roots(&files, &[], &other);
-    let itself = roots(&files, &[], &own);
+    let across = lists(&files, &[], &other);
+    let itself = lists(&files, &[], &own);
 
     let mut both = vec![stated("a", "pyproject.toml")];
     both.extend(inferred(&["b"]));
     assert_eq!(
         across,
-        Ok(Found {
+        Ok(Lists {
             roots: both,
             dropped: vec![dropped(TOP, "b")],
             passed: Vec::new(),
@@ -430,7 +414,7 @@ fn a_dropped_folder_may_also_stand_among_the_roots_as_an_inferred_one() {
     );
     assert_eq!(
         itself,
-        Ok(Found {
+        Ok(Lists {
             roots: inferred(&[TOP, "p"]),
             dropped: vec![dropped("p", "p")],
             passed: Vec::new(),
@@ -453,11 +437,11 @@ fn a_project_passed_over_with_a_project_in_its_src_is_rooted_at_its_own_folder()
         project("src", States::Nothing),
     ];
 
-    let found = roots(&files, &[], &projects);
+    let found = lists(&files, &[], &projects);
 
     assert_eq!(
         found,
-        Ok(Found {
+        Ok(Lists {
             roots: inferred(&[TOP, "src"]),
             dropped: Vec::new(),
             passed: vec![passed(TOP, Why::Invalid)],
@@ -465,12 +449,12 @@ fn a_project_passed_over_with_a_project_in_its_src_is_rooted_at_its_own_folder()
     );
 }
 
-/// A project passed over whose inferred root an earlier project already gave keeps that root's first source: no inferred root is listed for it.
+/// A project passed over whose inferred root an earlier project already gave adds no root to the codebase's roots: the folder is one root there, at its first place and with its first source.
 ///
 /// Scenario: the codebase holds `lib/a.py`. The top's file states the root `lib`, which holds it, and the project `lib`, whose folder that is, is invalid.
 ///
 /// Expected behavior:
-/// - the one root is `lib`, stated by `pyproject.toml`: `lib`'s inferred root is the same folder, found a second time, and is one root at its first place, with its first source;
+/// - the codebase's one root is `lib`, stated by `pyproject.toml`: the root inferred for the project `lib` is the same folder, found a second time, and is one root at its first place, with its first source;
 /// - `lib` is passed over for its invalid file.
 #[test]
 fn a_project_passed_over_whose_root_an_earlier_project_gave_lists_no_inferred_root() {
@@ -480,11 +464,11 @@ fn a_project_passed_over_whose_root_an_earlier_project_gave_lists_no_inferred_ro
         project("lib", States::Invalid),
     ];
 
-    let found = roots(&files, &[], &projects);
+    let found = lists(&files, &[], &projects);
 
     assert_eq!(
         found,
-        Ok(Found {
+        Ok(Lists {
             roots: vec![stated("lib", "pyproject.toml")],
             dropped: Vec::new(),
             passed: vec![passed("lib", Why::Invalid)],

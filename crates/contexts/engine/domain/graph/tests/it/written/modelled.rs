@@ -137,6 +137,7 @@ impl Statement {
             imported: self.imported.clone(),
             loads: self.loads(),
             statement: None,
+            line: None,
         }
     }
 

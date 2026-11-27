@@ -151,12 +151,12 @@ pub(crate) fn placed(folder: &Path, name: &str, text: &str) -> std::io::Result<P
 
 /// No exclude file and no configuration of the user whom the process's variables name changes what the program profiles.
 ///
-/// Scenario: a repository that `git init` made holds `app.py` and `kept.py`, none recorded, and no file of its own names either as ignored. The members are five users, each of whom names `kept.py` as ignored by one of the ways in which git finds a user's files: a home whose `.config/git/ignore` names it; a home whose `.gitconfig` states an exclude file that names it; an empty home with `XDG_CONFIG_HOME`, a folder whose `git/ignore` names it; an empty home with `XDG_CONFIG_HOME`, a folder whose `git/config` states that exclude file; and an empty home with `GIT_CONFIG_GLOBAL`, a file that states it. As a user whose home is empty and as each of the five, `git` lists the unrecorded files that it does not ignore, and the program is asked the repository's profile by its path.
+/// Scenario: a repository that `git init` made holds `app.py`, `kept.py` and `rules`, which names `kept.py`, none recorded, and no file of its own ignores or states anything. The members are five users, each of whom names `kept.py` as ignored by one of the ways in which git finds a user's files: a home whose `.config/git/ignore` names it; a home whose `.gitconfig` states the repository's file `rules` as the exclude file, by a path that the repository's own configuration could state; an empty home with `XDG_CONFIG_HOME`, a folder whose `git/ignore` names it; an empty home with `XDG_CONFIG_HOME`, a folder whose `git/config` states `rules`; and an empty home with `GIT_CONFIG_GLOBAL`, a file that states `rules`. As a user whose home is empty and as each of the five, `git` lists the unrecorded files that it does not ignore, and the program is asked the repository's profile by its path.
 ///
 /// Expected behavior:
 /// - the repository is made;
-/// - as the user whose home is empty, `git` lists `app.py` and `kept.py`, and the profile holds 2 source files;
-/// - as each of the five, `git` lists `app.py` alone: the user's file is one that git finds;
+/// - as the user whose home is empty, `git` lists `app.py`, `kept.py` and `rules`, and the profile holds 2 source files;
+/// - as each of the five, `git` lists `app.py` and `rules` alone: the user's file is one that git finds;
 /// - as each of the five, the profile holds 2 source files all the same.
 #[test]
 fn no_exclude_file_and_no_configuration_of_the_user_changes_what_the_program_profiles() {
@@ -164,13 +164,13 @@ fn no_exclude_file_and_no_configuration_of_the_user_changes_what_the_program_pro
     for name in ["app.py", "kept.py"] {
         placed(&repo, name, "x = 1\n").unwrap();
     }
-    let list = placed(&home, "list", "kept.py\n").unwrap();
-    let stating = format!("[core]\n\texcludesFile = {}\n", list.display());
+    placed(&repo, "rules", "kept.py\n").unwrap();
+    let stating = "[core]\n\texcludesFile = rules\n";
     placed(&home, "by-default/.config/git/ignore", "kept.py\n").unwrap();
-    placed(&home, "by-gitconfig/.gitconfig", &stating).unwrap();
+    placed(&home, "by-gitconfig/.gitconfig", stating).unwrap();
     placed(&home, "folder-ignore/git/ignore", "kept.py\n").unwrap();
-    placed(&home, "folder-config/git/config", &stating).unwrap();
-    let global = placed(&home, "global", &stating).unwrap();
+    placed(&home, "folder-config/git/config", stating).unwrap();
+    let global = placed(&home, "global", stating).unwrap();
     std::fs::create_dir_all(home.join("empty")).unwrap();
     let at = |name: &str| home.join(name);
     let (empty, by_default, by_gitconfig) = (at("empty"), at("by-default"), at("by-gitconfig"));
@@ -203,9 +203,9 @@ fn no_exclude_file_and_no_configuration_of_the_user_changes_what_the_program_pro
         "{}",
         String::from_utf8_lossy(&made.stderr)
     );
-    assert_eq!(as_nobody, ("app.py\nkept.py\n".to_owned(), Ok(2)));
+    assert_eq!(as_nobody, ("app.py\nkept.py\nrules\n".to_owned(), Ok(2)));
     for (user, (listed, profiled)) in users.iter().zip(as_each) {
-        assert_eq!(listed, "app.py\n", "{user:?}");
+        assert_eq!(listed, "app.py\nrules\n", "{user:?}");
         assert_eq!(profiled, Ok(2), "{user:?}");
     }
 }

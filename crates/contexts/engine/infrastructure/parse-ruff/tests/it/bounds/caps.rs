@@ -426,3 +426,19 @@ fn the_indentations_of_a_statement_count_in_its_own_depth_alone() {
 
     assert_eq!(found(&facts), (caps(&[]), modules(&["a"])));
 }
+
+/// A comment at the top starts no statement: a statement left out after a comment's line starts at its own line.
+///
+/// Scenario: a file of three lines: a comment, a statement that nests 1,025 parentheses, and `import a`.
+///
+/// Expected behavior:
+/// - the file has one cap, at line 2, the statement's own line, not at the comment's line;
+/// - `a` is read.
+#[test]
+fn a_comment_at_the_top_starts_no_statement() {
+    let source = format!("# a comment\n{}import a\n", deep("x = "));
+
+    let facts = extract(source.as_bytes());
+
+    assert_eq!(found(&facts), (caps(&[2]), modules(&["a"])));
+}

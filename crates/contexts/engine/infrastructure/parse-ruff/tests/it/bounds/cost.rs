@@ -43,7 +43,7 @@ fn a_place_on_a_long_line_is_found_without_counting_the_line_again() {
 
 /// A use is given to the imports that wait for it once, and never to each import of the name again.
 ///
-/// Scenario: a file imports `x` on each of its first 50,000 lines, and then uses `x` on each of the next 50,000. A reading that gave each use to every import of the name again, whether or not it waits, takes more than ten times the 4 seconds that a test may take at this size.
+/// Scenario: a file imports `x` on each of its first 50,000 lines, and then uses `x` on each of the next 50,000. A reading that gave each use to every import of the name again, whether or not it waits, takes 55 seconds at this size, where a test may take 4.
 ///
 /// Expected behavior:
 /// - the file is read whole, with 50,000 imports;

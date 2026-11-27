@@ -196,7 +196,7 @@ fn the_parser_reads_a_text_of_4294967295_bytes_and_none_that_is_longer() {
 ///
 /// Expected behavior:
 /// - each text has 300 statements left out;
-/// - the finders looked through each byte after the first statement left out at least once, so that a count that stops counting is red;
+/// - the finders looked through at least as many bytes as the text holds after its first statement, so that a count that stops counting is red: for one kind of line end, the finder of the kind the text lacks looks through all of them; for a carriage return and a line feed, neither finder looks through the 1,028 bytes of a deep line before its count passes the bound, and the two together look through the rest, from there to the line end that each finds next and on through the import's line, as many bytes as the text holds;
 /// - they looked through at most twice the text's bytes, once for each kind of line end, where a scan that looked from each statement left out to the end of the text again would look through about 150 times the text.
 #[test]
 fn the_scan_for_a_later_statement_looks_through_each_byte_once_for_each_kind_of_line_end() {

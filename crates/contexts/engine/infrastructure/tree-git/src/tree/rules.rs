@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A working tree's exclude rules, as git orders them: the exclude file
-//! that the repository or the user states, then the repository's own
-//! `info/exclude`, then each folder's `.gitignore` from the top down, a
-//! later one before an earlier, and in one file a later rule before an
-//! earlier.
+//! A working tree's exclude rules, the repository's own alone, as git
+//! orders them: the exclude file that the repository's own configuration
+//! states, then the repository's own `info/exclude`, then each folder's
+//! `.gitignore` from the top down, a later one before an earlier, and in
+//! one file a later rule before an earlier.
 //!
 //! The first two are read when a tree is made. A folder's own rules are
 //! handed over by the walk, which reads them under the name that the
@@ -31,9 +31,9 @@ const AS_GIT: Ignore = Ignore {
 };
 
 /// Returns the rules that stand outside a working tree's folders: those of
-/// `excludes`, the exclude file that the repository was opened with, and
-/// those of the repository's own `info/exclude`. A file that is not there
-/// states nothing.
+/// `excludes`, the exclude file that the repository's own configuration
+/// states, and those of the repository's own `info/exclude`. A file that
+/// is not there states nothing.
 pub(super) fn outside(
     repository: &gix::Repository,
     excludes: Option<PathBuf>,

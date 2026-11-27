@@ -8,7 +8,7 @@ use facts::{
     Cap, ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed,
 };
 use ports::{
-    Empty, MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
+    MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
 };
 
 use super::{Linked, Stated, linked, profiled, read, rooted};
@@ -264,10 +264,7 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
     ];
     let recording = Recording {
         answering: MemoryProjects::new()
-            .with(
-                b"[lib]\n",
-                Reading::Roots(vec!["lib/src".to_owned()], Empty::PassesOver),
-            )
+            .with(b"[lib]\n", Reading::Roots(vec!["lib/src".to_owned()]))
             .with(b"[top]\n", Reading::NotRead),
         asked: RefCell::new(Vec::new()),
     };
@@ -306,7 +303,7 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
             stated(
                 "lib",
                 "lib/pyproject.toml",
-                Reading::Roots(vec!["lib/src".to_owned()], Empty::PassesOver)
+                Reading::Roots(vec!["lib/src".to_owned()])
             ),
             stated(".", "pyproject.toml", Reading::NotRead),
         ]
@@ -357,10 +354,7 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     let stating = |roots: &[&str]| {
         let projects = MemoryProjects::new().with(
             b"[project]\n",
-            Reading::Roots(
-                roots.iter().map(|root| (*root).to_owned()).collect(),
-                Empty::Dropped,
-            ),
+            Reading::Roots(roots.iter().map(|root| (*root).to_owned()).collect()),
         );
         reading_with(
             &[

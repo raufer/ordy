@@ -323,15 +323,16 @@ fn no_object_of_a_profile_is_closed_in_the_schema() {
 
 /// The committed schema refuses a part of the roots, the imports or the cycles that only possible edges close where it gives a value that the page does not.
 ///
-/// Scenario: the example's profile is changed one way at a time: a package that no statement names, `statements` 0; a project passed over for a why that the page does not list, `lost`; a root found in a way that it does not list, `guessed`; one cycle that only possible edges close, with no largest; and none, with a largest of two files.
+/// Scenario: the example's profile is changed one way at a time: a package that no statement names, `statements` 0; a project passed over for a why that the page does not list, `lost`, and for `empty_root`, which this version does not give; a root found in a way that it does not list, `guessed`; one cycle that only possible edges close, with no largest; and none, with a largest of two files.
 ///
 /// Expected behavior:
-/// - none of the five changed profiles meets the schema.
+/// - none of the six changed profiles meets the schema.
 #[test]
 fn the_committed_schema_refuses_roots_imports_and_possible_cycles_that_the_page_does_not_give() {
-    let changed: [Plant; 5] = [
+    let changed: [Plant; 6] = [
         |profile| profile["imports"]["external"]["packages"]["names"][1]["statements"] = json!(0),
         |profile| profile["roots"]["passed_over"]["projects"][0]["why"] = json!("lost"),
+        |profile| profile["roots"]["passed_over"]["projects"][0]["why"] = json!("empty_root"),
         |profile| profile["roots"]["used"]["roots"][1]["source"] = json!("guessed"),
         |profile| profile["cycles"]["possible"] = json!({ "count": 1 }),
         |profile| {
@@ -347,5 +348,5 @@ fn the_committed_schema_refuses_roots_imports_and_possible_cycles_that_the_page_
         .map(|plant| meets(&planted(plant)))
         .collect();
 
-    assert_eq!(met, [false; 5]);
+    assert_eq!(met, [false; 6]);
 }

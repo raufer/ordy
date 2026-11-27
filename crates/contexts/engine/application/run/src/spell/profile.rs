@@ -39,7 +39,6 @@ fn roots(profile: &Profile) -> Roots {
                 Why::Invalid(detail) => formats::Why::Invalid {
                     detail: echo(detail),
                 },
-                Why::Empty(root) => formats::Why::EmptyRoot { root: root.clone() },
             },
         })
         .collect();

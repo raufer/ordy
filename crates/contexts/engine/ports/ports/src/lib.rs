@@ -42,7 +42,7 @@ mod project;
 mod tree;
 
 pub use parser::{MemoryParser, Parser, declared_encoding};
-pub use project::{Empty, MemoryProjects, Projects, Reading};
+pub use project::{MemoryProjects, Projects, Reading};
 
 pub use tree::{
     Carried, Changes, Entry, MemoryFolders, MemoryRevisions, MemoryTree, Moved, Revision,

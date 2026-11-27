@@ -119,9 +119,8 @@ fn roots() -> Value {
                     "type": "object",
                     "properties": {
                         "file": text(),
-                        "why": { "enum": [Why::FORM, Why::INVALID, Why::EMPTY_ROOT] },
-                        "detail": text(),
-                        "root": text()
+                        "why": { "enum": [Why::FORM, Why::INVALID] },
+                        "detail": text()
                     },
                     "required": ["file", "why"]
                 })

@@ -12,7 +12,7 @@
 //!
 //! ```
 //! use ordy_project_files::ProjectFiles;
-//! use ports::{Empty, Projects, Reading};
+//! use ports::{Projects, Reading};
 //!
 //! let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"src\"]\n";
 //!
@@ -20,7 +20,7 @@
 //!
 //! let reading = ProjectFiles.reading("members/product", file, &paths);
 //!
-//! assert_eq!(reading, Reading::Roots(vec!["members/product".to_owned()], Empty::Dropped));
+//! assert_eq!(reading, Reading::Roots(vec!["members/product".to_owned()]));
 //! ```
 
 mod files;

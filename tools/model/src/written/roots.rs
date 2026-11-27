@@ -32,31 +32,16 @@ pub enum States {
     /// Nothing: its roots are inferred.
     Nothing,
     /// These roots, each the path of a folder from the tree's top, in the
-    /// order stated, and what becomes of one under which no file stands.
-    Roots(Vec<String>, Empty),
+    /// order stated.
+    Roots(Vec<String>),
     /// Its layout, in a form that this version does not read (1.31).
     NotRead,
     /// The file is invalid (1.30).
     Invalid,
 }
 
-/// What becomes of a root that a project's file states and under which no
-/// file of the codebase stands, as the key that states it has it (1.19,
-/// 1.32).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Empty {
-    /// It is dropped where another stated root is taken, and the project
-    /// keeps its others, as setuptools' `where` and hatchling's keys are
-    /// read; where none is taken, the project is passed over (1.32).
-    Dropped,
-    /// The project is passed over, as every key but setuptools' `where`
-    /// and hatchling's has it: its build refuses such a folder, or the key
-    /// states one root alone.
-    PassesOver,
-}
-
 /// A root that a project's file states, dropped: no file of the codebase
-/// stands under it, and the project keeps its other stated roots (1.32).
+/// stands under it, and nothing else changes (1.32).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Dropped {
     /// The project's folder: a path from the top, or [`TOP`].
@@ -65,8 +50,8 @@ pub struct Dropped {
     pub root: String,
 }
 
-/// Why a project is passed over: its roots are inferred, and none that its
-/// file states is taken (1.19).
+/// Why a project is passed over: its file gives no roots to judge, and its
+/// root is inferred (1.19).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Why {
     /// Its file states its layout in a form that this version does not
@@ -74,9 +59,6 @@ pub enum Why {
     NotRead,
     /// Its file is invalid (1.30).
     Invalid,
-    /// A root that its file states holds no file of the codebase: the
-    /// first such root, in the order stated.
-    Empty(String),
 }
 
 /// A project passed over, with why (1.19).
@@ -168,32 +150,25 @@ fn own_files<'f>(files: &'f [File], ordered: &[&Project], project: &Project) -> 
         .collect()
 }
 
-/// What a project gives as its roots are found (1.17 to 1.19).
+/// What a project gives as its roots are found (1.17 to 1.19, 1.32).
 enum Gives<'p> {
-    /// Its inferred root.
-    Inferred,
-    /// The roots that it states and that are taken, and those dropped.
+    /// The roots that its file states, those that hold a file and those
+    /// that hold none; its root is inferred where the first are none.
     Stated(Vec<&'p String>, Vec<&'p String>),
-    /// Nothing that it states: it is passed over, for this why.
-    Passed(Why),
+    /// Nothing that it states: its root is inferred, and where this why is
+    /// given, it is passed over.
+    Inferred(Option<Why>),
 }
 
-/// Returns what `project` gives (1.19, 1.32): the roots that it states, those under which no file stands, as `holds` says, dropped where its key drops them and another is taken; and otherwise why it is passed over: its file of a form not read, its file invalid, or the first root that it states under which no file stands.
+/// Returns what `project` gives (1.19, 1.32): each root that it states, judged alone by `holds`; or, where it states none, why it is passed over, its file of a form not read or invalid, or nothing where it states nothing.
 fn gives<'p>(project: &'p Project, holds: &impl Fn(&str) -> bool) -> Gives<'p> {
     match &project.states {
-        States::Nothing => Gives::Inferred,
-        States::NotRead => Gives::Passed(Why::NotRead),
-        States::Invalid => Gives::Passed(Why::Invalid),
-        States::Roots(stated, empty) => {
-            let (taken, unheld): (Vec<&String>, Vec<&String>) =
-                stated.iter().partition(|root| holds(root));
-            match (unheld.first(), empty) {
-                (None, _) => Gives::Stated(taken, unheld),
-                (Some(_), Empty::Dropped) if !taken.is_empty() => Gives::Stated(taken, unheld),
-                (Some(first), Empty::Dropped | Empty::PassesOver) => {
-                    Gives::Passed(Why::Empty((*first).clone()))
-                }
-            }
+        States::Nothing => Gives::Inferred(None),
+        States::NotRead => Gives::Inferred(Some(Why::NotRead)),
+        States::Invalid => Gives::Inferred(Some(Why::Invalid)),
+        States::Roots(stated) => {
+            let (held, unheld) = stated.iter().partition(|root| holds(root));
+            Gives::Stated(held, unheld)
         }
     }
 }
@@ -204,11 +179,11 @@ fn gives<'p>(project: &'p Project, holds: &impl Fn(&str) -> bool) -> Gives<'p> {
 /// top first, the roots that it states, or the one inferred from its own
 /// files, the files under it that stand under no project inside it (1.15,
 /// 1.17, 1.18). A folder that is found twice is one root, at its first
-/// place (1.20). A stated root under which no file stands is dropped where
-/// the key that states it drops it and another is taken, and kept with its
-/// project (1.32); a project whose file is of a form not read or invalid, or
-/// states a root under which no file stands that is not so dropped, is
-/// passed over: its root is inferred, and it is kept with why (1.19).
+/// place (1.20). Each root that a project states is judged alone: one under
+/// which a file stands is a root, and one under which none stands is
+/// dropped, kept with its project (1.32). A project's root is inferred where
+/// no root that it states holds a file, and where its file is of a form not
+/// read or invalid, which passes it over and keeps it with why (1.19).
 ///
 /// # Errors
 ///
@@ -252,26 +227,28 @@ pub fn roots(files: &[File], given: &[String], projects: &[Project]) -> Result<F
     for project in &ordered {
         let own = own_files(files, &ordered, project);
         match gives(project, &holds) {
-            Gives::Passed(why) => {
-                passed.push(Passed {
-                    project: project.folder.clone(),
-                    why,
-                });
-                add(&inferred(project, &own), Source::Inferred);
-            }
-            Gives::Stated(taken, unheld) => {
-                for root in taken {
-                    add(
-                        root,
-                        Source::Stated(joined(&project.folder, "pyproject.toml")),
-                    );
+            Gives::Stated(held, unheld) => {
+                let file = joined(&project.folder, "pyproject.toml");
+                for root in &held {
+                    add(root, Source::Stated(file.clone()));
                 }
                 dropped.extend(unheld.into_iter().map(|root| Dropped {
                     project: project.folder.clone(),
                     root: root.clone(),
                 }));
+                if held.is_empty() {
+                    add(&inferred(project, &own), Source::Inferred);
+                }
             }
-            Gives::Inferred => add(&inferred(project, &own), Source::Inferred),
+            Gives::Inferred(why) => {
+                if let Some(why) = why {
+                    passed.push(Passed {
+                        project: project.folder.clone(),
+                        why,
+                    });
+                }
+                add(&inferred(project, &own), Source::Inferred);
+            }
         }
     }
     Ok(Found {

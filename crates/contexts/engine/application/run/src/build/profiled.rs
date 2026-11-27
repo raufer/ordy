@@ -46,7 +46,6 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
             .iter()
             .find(|project| project.folder == passed.project)?;
         let why = match (&passed.why, &stated.reading) {
-            (graph::Why::Empty(root), _) => Why::Empty(root.clone()),
             (graph::Why::Invalid, Reading::Invalid(detail)) => Why::Invalid(detail.clone()),
             (graph::Why::Invalid, _) => Why::Invalid(String::new()),
             (graph::Why::NotRead, _) => Why::Form,

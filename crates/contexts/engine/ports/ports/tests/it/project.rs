@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The in-memory form of what reads a project's file, held to the suite of the reader.
 
-use ordy_ports::{Empty, MemoryProjects, Reading};
+use ordy_ports::{MemoryProjects, Reading};
 use ports_suite::project::assert_reads_by_content;
 
 /// The reader in memory reads each file by its content alone.
@@ -15,7 +15,7 @@ use ports_suite::project::assert_reads_by_content;
 /// - the file that is not UTF-8 is invalid.
 #[test]
 fn the_reader_in_memory_reads_each_file_by_its_content_alone() {
-    let lib = Reading::Roots(vec!["lib".to_owned()], Empty::Dropped);
+    let lib = Reading::Roots(vec!["lib".to_owned()]);
     let reader = MemoryProjects::new().with(b"[tool]\n", lib);
 
     assert_reads_by_content(|| reader.clone(), &[b"[tool]\n", b"[project]\n"]);

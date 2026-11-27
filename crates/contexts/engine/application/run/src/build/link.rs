@@ -2,8 +2,8 @@
 //! The roots of the codebase as read, given or found in its projects, and the codebase linked under them into the content of a graph.
 
 use graph::{
-    Builder, Codebase, Empty, Found, Project, Root, Statements, States, Twice, Unfound, Written,
-    kind, link, roots,
+    Builder, Codebase, Found, Project, Root, Statements, States, Twice, Unfound, Written, kind,
+    link, roots,
 };
 
 use ports::Reading;
@@ -35,13 +35,9 @@ pub(crate) fn rooted(read: &AsRead, given: &[String]) -> Result<Found, Unfound> 
         .map(|project| Project {
             folder: &project.folder,
             states: match &project.reading {
-                Reading::Roots(folders, empty) => States::Roots(
-                    folders.iter().map(String::as_str).collect(),
-                    match empty {
-                        ports::Empty::Dropped => Empty::Dropped,
-                        ports::Empty::PassesOver => Empty::PassesOver,
-                    },
-                ),
+                Reading::Roots(folders) => {
+                    States::Roots(folders.iter().map(String::as_str).collect())
+                }
                 Reading::Nothing => States::Nothing,
                 Reading::NotRead => States::NotRead,
                 Reading::Invalid(_) => States::Invalid,

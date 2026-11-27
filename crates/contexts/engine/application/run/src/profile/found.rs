@@ -30,8 +30,6 @@ pub enum Why {
     Form,
     /// Its file is invalid, and this says why, in the words of what read it.
     Invalid(String),
-    /// A root that its file states holds no file of the codebase: the first such root.
-    Empty(String),
 }
 
 /// A project passed over, by the path of its `pyproject.toml`, with why.

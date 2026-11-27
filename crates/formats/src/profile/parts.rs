@@ -41,11 +41,6 @@ pub enum Why {
         /// The words that say why, cut as an output cuts a text.
         detail: String,
     },
-    /// No root that its file states can be taken, for a root under which no file of the codebase stands.
-    EmptyRoot {
-        /// The first such root, in the order stated.
-        root: String,
-    },
 }
 
 impl Why {
@@ -53,8 +48,6 @@ impl Why {
     pub const FORM: &'static str = "form";
     /// The word of an invalid file.
     pub const INVALID: &'static str = "invalid";
-    /// The word of a stated root that holds no file.
-    pub const EMPTY_ROOT: &'static str = "empty_root";
 }
 
 /// A project passed over, by its file, with why.
@@ -149,10 +142,6 @@ impl Roots {
                 Why::Invalid { detail } => {
                     fields.insert("why".to_owned(), json!(Why::INVALID));
                     fields.insert("detail".to_owned(), json!(detail));
-                }
-                Why::EmptyRoot { root } => {
-                    fields.insert("why".to_owned(), json!(Why::EMPTY_ROOT));
-                    fields.insert("root".to_owned(), json!(root));
                 }
             }
             Value::Object(fields)
@@ -290,9 +279,6 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
                 Why::FORM => Why::Form,
                 Why::INVALID => Why::Invalid {
                     detail: text(passed, "detail")?,
-                },
-                Why::EMPTY_ROOT => Why::EmptyRoot {
-                    root: text(passed, "root")?,
                 },
                 _ => return None,
             };

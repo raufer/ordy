@@ -35,7 +35,6 @@ Owns:
 - **resolution**: what a dotted name resolves to, `Resolved`: the longest prefix that gives something, the parts dropped, and what it gives.
 - **unfound**: why a codebase has no roots, `Unfound`.
 - **roots found**: what finding a codebase's roots gives, `Found`: the roots, the roots dropped and the projects passed over.
-- **empty outcome**: what becomes of a stated root that holds no file, `Empty`, as the key that states it has it: the root is dropped, or the project is passed over; `Why::Empty` is the why of a project passed over for such a root.
 - **statement counts**: what the builder counts of the codebase's import statements, `Statements`: how many name an external package, in all and for each package, and how many write a missing import.
 - **twice**: why a codebase is not linked, a path given twice with two kinds or with facts that differ, `Twice`.
 - **signature**: the 12 bytes that every snapshot opens with.

@@ -3,9 +3,7 @@
 
 use fastrand::Rng;
 use model::written;
-use ordy_graph::{
-    Dropped, Empty, Found, Passed, Project, Root, Source, States, Unfound, Why, roots,
-};
+use ordy_graph::{Dropped, Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
 
 /// The folders that a drawn file stands in, a drawn project is, and a
 /// drawn root names: the top, and folders to three deep, `src` among
@@ -39,9 +37,8 @@ enum Says {
     Invalid,
     /// A form that is not read.
     NotRead,
-    /// These roots, and whether a root among them that holds no file is
-    /// dropped where another is taken.
-    Roots(Vec<&'static str>, bool),
+    /// These roots.
+    Roots(Vec<&'static str>),
 }
 
 /// What is drawn for one reading of roots: the codebase's files, the
@@ -75,10 +72,10 @@ fn stated_root(rng: &mut Rng, holding: &[&'static str]) -> &'static str {
 
 /// Returns what one reading is drawn with: up to 10 files in the first
 /// eleven folders; one time in three, 1 to 3 given roots; and up to 4
-/// projects, each of a folder of its own, each of which states nothing; four
-/// times in twelve states 1 to 3 roots, 3 one time in two, drawn by
-/// [`stated_root`], dropping one that holds no file one time in two; and one
-/// time in twelve each, is invalid or of a form not read.
+/// projects, each of a folder of its own, each of which states nothing;
+/// four times in twelve states 1 to 3 roots, 3 one time in two, drawn by
+/// [`stated_root`]; and one time in twelve each, is invalid or of a form
+/// not read.
 fn drawn(rng: &mut Rng) -> Drawn {
     let stands: Vec<&'static str> = (0..rng.usize(0..=10))
         .map(|_| FOLDERS.get(rng.usize(0..11)).copied().unwrap_or("."))
@@ -117,7 +114,6 @@ fn drawn(rng: &mut Rng) -> Drawn {
                     (0..rng.usize(1..=4).min(3))
                         .map(|_| stated_root(rng, &holding))
                         .collect(),
-                    rng.bool(),
                 ),
                 _ => Says::Nothing,
             };
@@ -152,7 +148,6 @@ fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Found, Unf
         why: match passed.why {
             written::Why::NotRead => Why::NotRead,
             written::Why::Invalid => Why::Invalid,
-            written::Why::Empty(root) => Why::Empty(root),
         },
     };
     match found {
@@ -174,11 +169,11 @@ fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Found, Unf
 
 /// The roots of a codebase, the stated roots dropped, the projects passed over, or why it has none, are the reference model's.
 ///
-/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 to 3 roots, one time in two any of the twelve folders and so often one that holds no file, by a build that drops such a root one time in two, is invalid, or is of a form not read. Each is given to the model and to `roots`.
+/// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 to 3 roots, one time in two any of the twelve folders and so often one that holds no file, is invalid, or is of a form not read. Each is given to the model and to `roots`.
 ///
 /// Expected behavior:
 /// - the roots are the model's, in the same order, each with the same source, the stated roots dropped are the model's, each with its project, the projects passed over are the model's, each with the same why, and a refusal is the model's, with the same root;
-/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 100 projects passed over for a stated root that holds no file, 100 for an invalid file, 80 readings with a stated root dropped, 12 with a project that drops two, 140 with a project passed over for a form not read, 30 with a root dropped beside a project passed over, and 100 with two projects passed over or more.
+/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 80 readings with a project none of whose stated roots holds a file, 150 with a project passed over for an invalid file, 240 with a stated root dropped, 80 with a project that drops two, 130 with a project passed over for a form not read, 60 with a root dropped beside a project passed over, and 40 with two projects passed over or more.
 #[test]
 fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
     let mut census = [0_usize; 11];
@@ -194,8 +189,7 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
                     Says::Nothing => States::Nothing,
                     Says::Invalid => States::Invalid,
                     Says::NotRead => States::NotRead,
-                    Says::Roots(roots, true) => States::Roots(roots.clone(), Empty::Dropped),
-                    Says::Roots(roots, false) => States::Roots(roots.clone(), Empty::PassesOver),
+                    Says::Roots(roots) => States::Roots(roots.clone()),
                 },
             })
             .collect();
@@ -208,13 +202,8 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
                     Says::Nothing => written::States::Nothing,
                     Says::Invalid => written::States::Invalid,
                     Says::NotRead => written::States::NotRead,
-                    Says::Roots(roots, drops) => written::States::Roots(
+                    Says::Roots(roots) => written::States::Roots(
                         roots.iter().map(|root| (*root).to_owned()).collect(),
-                        if *drops {
-                            written::Empty::Dropped
-                        } else {
-                            written::Empty::PassesOver
-                        },
                     ),
                 },
             })
@@ -236,13 +225,11 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
             .filter(|root| root.source == Source::Inferred && root.folder.ends_with("src"))
             .count();
         census[3] += usize::from(matches!(found, Err(Unfound::Given { .. })));
-        census[4] += usize::from(
-            passing
-                .iter()
-                .any(|passed| matches!(passed.why, Why::Empty(_))),
-        );
-        census[5] += usize::from(passing.iter().any(|passed| passed.why == Why::Invalid));
         let dropped: Vec<&Dropped> = found.iter().flat_map(|found| &found.dropped).collect();
+        census[4] += usize::from(drawn.projects.iter().any(|(folder, says)| {
+            matches!(says, Says::Roots(roots) if dropped.iter().filter(|one| one.project == *folder).count() == roots.len())
+        }));
+        census[5] += usize::from(passing.iter().any(|passed| passed.why == Why::Invalid));
         census[6] += usize::from(!dropped.is_empty());
         census[7] += usize::from(dropped.iter().any(|one| {
             dropped
@@ -257,7 +244,7 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
     }
     for (count, floor) in census
         .iter()
-        .zip([500, 300, 1_000, 100, 100, 100, 80, 12, 140, 30, 100])
+        .zip([500, 300, 1_000, 100, 80, 150, 240, 80, 130, 60, 40])
     {
         assert!(*count >= floor, "{census:?}");
     }

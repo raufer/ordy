@@ -94,9 +94,6 @@ fn roots(text: &mut String, profile: &Profile) {
             let why = match &passed.why {
                 Why::Form => "a form that is not read".to_owned(),
                 Why::Invalid { detail } => format!("invalid: {}", plain(detail)),
-                Why::EmptyRoot { root } => {
-                    format!("its root {} holds no file of the codebase", plain(root))
-                }
             };
             format!("{}, {why}", plain(&passed.file))
         });

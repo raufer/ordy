@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering's lines that a profile of this version's own command rarely or never carries: cycles that only possible edges close, a root given, and a project passed over for a stated root that holds no file.
+//! The rendering's lines that a profile of this version's own command rarely or never carries: cycles that only possible edges close, and a root given.
 
-use formats::{Bounded, Listed, Outcome, Output, PassedOver, Possible, RootSource, UsedRoot, Why};
+use formats::{Bounded, Listed, Outcome, Output, Possible, RootSource, UsedRoot};
 use serde_json::Map;
 
 use super::made::{profile, unread};
@@ -57,32 +57,22 @@ fn the_cycles_that_only_possible_edges_close_are_rendered_with_their_largest_s_f
     );
 }
 
-/// A root given is rendered as given, and a project passed over for a stated root that holds no file names that root, though no command of this version gives a root: the rendering renders any profile that reads, whoever wrote it.
+/// A root given is rendered as given, though no command of this version gives a root: the rendering renders any profile that reads, whoever wrote it.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 2 source files, read under `lib`, given, with `tools/pyproject.toml` passed over for its root `tools/src`, which holds no file, is rendered with no next action.
+/// Scenario: the result of `ordy profile` for a graph of 2 source files, read under `lib`, given, is rendered with no next action.
 ///
 /// Expected behavior:
-/// - the roots' lines are `lib, given` and, under `passed over:`, `tools/pyproject.toml, its root tools/src holds no file of the codebase`.
+/// - the roots' lines are `roots:` and `lib, given`, and no project is passed over.
 #[test]
-fn a_root_given_and_a_project_passed_over_for_an_empty_root_are_rendered() {
+fn a_root_given_is_rendered_as_given() {
     let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
     held.roots.used = Bounded::of(vec![UsedRoot {
         folder: "lib".to_owned(),
         source: RootSource::Given,
     }]);
-    held.roots.passed_over = Bounded::of(vec![PassedOver {
-        file: "tools/pyproject.toml".to_owned(),
-        why: Why::EmptyRoot {
-            root: "tools/src".to_owned(),
-        },
-    }]);
 
     let text = rendered(&held);
 
-    assert!(
-        text.contains(
-            "  roots:\n    lib, given\n  passed over:\n    tools/pyproject.toml, its root tools/src holds no file of the codebase\n"
-        ),
-        "{text}"
-    );
+    assert!(text.contains("  roots:\n    lib, given\n"), "{text}");
+    assert!(!text.contains("passed over"), "{text}");
 }

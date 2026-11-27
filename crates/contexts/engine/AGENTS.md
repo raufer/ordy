@@ -26,6 +26,6 @@ Owns:
 - **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser` and `MemoryProjects`.
 - **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
 - **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree beside it, into a reading, `Projects`; `ProjectFiles` of `project-files` implements it.
-- **reading**: what a project's file states of its roots, as the reader of projects' files gives it, `Reading`: the folders that it states, with what becomes of one under which no file stands, dropped or passing the project over (`Roots`, `Empty`), nothing that is read (`Nothing`), a form that is not read (`NotRead`), or an invalid file, with why (`Invalid`).
+- **reading**: what a project's file states of its roots, as the reader of projects' files gives it, `Reading`: the folders that it states (`Roots`), each judged by the graph and none by the reader, nothing that is read (`Nothing`), a form that is not read (`NotRead`), or an invalid file, with why (`Invalid`).
 
 Never says: commit, blob or rename, which are git's and stay inside its adapter.

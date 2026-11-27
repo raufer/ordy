@@ -34,7 +34,7 @@ fn root_at(profile: &mut Value, at: usize, value: Value) {
 
 /// A reader refuses roots and projects passed over that do not hold together.
 ///
-/// Scenario: the example's profile is read with one thing changed at a time: the second root named as the first; a root stated with no file; a root given with a file; a root of another source; the projects passed over out of the order of their files' paths; a project passed over as invalid with no detail; one passed over for a root that holds no file with no root; one passed over for another reason; and a list of roots that says it names 3 and names 2.
+/// Scenario: the example's profile is read with one thing changed at a time: the second root named as the first; a root stated with no file; a root given with a file; a root of another source; the projects passed over out of the order of their files' paths; a project passed over as invalid with no detail; one passed over for `empty_root`, a why that this version does not give; one passed over for another word; and a list of roots that says it names 3 and names 2.
 ///
 /// Expected behavior:
 /// - each of the first four, and the last, is refused at `roots.used`;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project of hatchling states of its roots by its `dev-mode-dirs`, and by its packages where it does not stand at the tree's top (1.26).
 
-use super::super::super::{Empty, Reading, TOP, Value, stated};
+use super::super::super::{Reading, TOP, Value, stated};
 use super::{
-    BUILD_PACKAGES, DEV_DIRS, Keyed, LIB, THREE, WHEEL, dropping, each_held, hatch, list, nothing,
+    BUILD_PACKAGES, DEV_DIRS, Keyed, LIB, THREE, WHEEL, each_held, hatch, list, nothing, states,
     table, text,
 };
 
@@ -51,13 +51,13 @@ fn a_project_of_hatchling_is_rooted_at_its_dev_mode_dirs_and_else_above_its_buil
     assert_eq!(
         got[0..4],
         [
-            dropping(&["a", "b", "c"]),
-            dropping(&[TOP, "-x"]),
-            dropping(&["a", "b", "c"]),
-            dropping(&["lib"]),
+            states(&["a", "b", "c"]),
+            states(&[TOP, "-x"]),
+            states(&["a", "b", "c"]),
+            states(&["lib"]),
         ]
     );
-    assert_eq!(got[4..6], [dropping(&["lib"]), dropping(&["src"])]);
+    assert_eq!(got[4..6], [states(&["lib"]), states(&["src"])]);
 }
 
 /// A project of hatchling whose `dev-mode-dirs` name a folder is rooted at those folders whatever else its file states, and one whose `dev-mode-dirs` name none is read by its packages.
@@ -96,8 +96,8 @@ fn a_project_of_hatchling_with_dev_mode_dirs_is_rooted_there_whatever_else_its_f
 
     let got = each_held(&cases);
 
-    assert_eq!(got[0..7], vec![dropping(&["lib"]); 7]);
-    assert_eq!(got[7..9], [nothing(TOP), dropping(&["lib"])]);
+    assert_eq!(got[0..7], vec![states(&["lib"]); 7]);
+    assert_eq!(got[7..9], [nothing(TOP), states(&["lib"])]);
 }
 
 /// A project of hatchling that does not stand at the tree's top is rooted from its own folder.
@@ -124,6 +124,6 @@ fn a_project_of_hatchling_away_from_the_top_is_rooted_from_its_folder() {
         reading(&["src/demo_pkg"]),
     ];
 
-    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()], Empty::Dropped);
+    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()]);
     assert_eq!(readings, [stating("p"), stating("p"), stating("p/src")]);
 }

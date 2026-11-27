@@ -8,9 +8,7 @@ use facts::{
     Origin, ParseStatus, Place, Unparsed, Within,
 };
 use graph::Twice;
-use ports::{
-    Empty, MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath,
-};
+use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
 
 use super::building::answered;
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
@@ -308,16 +306,17 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
     assert_eq!(billing.files(), Files { source: 8, test: 1 });
 }
 
-/// The engine passes over a project whose file states a root that holds no file, or is invalid, roots it where it infers, and names it with why; and drops a stated root that holds no file where its key drops it and another is taken, and names it.
+/// The engine passes over a project whose file is invalid, roots it where it infers, and names it with why; and drops each stated root that holds no file, naming it with the file that states it, rooting the project where it infers where none of its stated roots holds a file.
 ///
-/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere` by a key that passes its project over for a root that holds no file; then as an invalid file, `no TOML`; and then as stating `nowhere`, the top and `gone`, by a key that drops such a folder.
+/// Scenario: the engine over the outside of a shop is asked the profile of `shop`, with the reader of projects' files reading the shop's `pyproject.toml` as stating the root `nowhere` alone, which holds no file; then as an invalid file, `no TOML`; and then as stating `nowhere`, the top and `gone`.
 ///
 /// Expected behavior:
 /// - each gives the one cycle of the shop;
-/// - the first two are rooted at the top, inferred, and drop nothing; the first passes the top's project over by `pyproject.toml`, for the root `nowhere`, which holds no file, and the second for its invalid file, `no TOML`;
+/// - the first is rooted at the top, inferred, drops `nowhere`, stated by `pyproject.toml`, and passes nothing over;
+/// - the second is rooted at the top, inferred, drops nothing, and passes the top's project over by `pyproject.toml`, for its invalid file, `no TOML`;
 /// - the third is rooted at the top, stated by `pyproject.toml`, passes nothing over, and drops `nowhere` and then `gone`, in the order stated, each stated by `pyproject.toml`.
 #[test]
-fn the_engine_passes_over_a_project_or_drops_a_stated_root_and_names_each() {
+fn the_engine_passes_over_an_invalid_project_and_drops_each_stated_root_that_holds_no_file() {
     let reading = |read: Reading| {
         let outside = Outside {
             projects: MemoryProjects::new().with(b"[project]\n", read),
@@ -325,58 +324,47 @@ fn the_engine_passes_over_a_project_or_drops_a_stated_root_and_names_each() {
         };
         Building::new(outside).profile(&Asked::at("shop"))
     };
-    let passed = |why: Why| {
-        vec![Passed {
-            file: "pyproject.toml".to_owned(),
-            why,
-        }]
+    let dropped = |folders: &[&str]| -> Vec<Dropped> {
+        folders
+            .iter()
+            .map(|folder| Dropped {
+                folder: (*folder).to_owned(),
+                file: "pyproject.toml".to_owned(),
+            })
+            .collect()
     };
 
-    let nowhere = reading(Reading::Roots(
-        vec!["nowhere".to_owned()],
-        Empty::PassesOver,
-    ))
-    .unwrap();
+    let nowhere = reading(Reading::Roots(vec!["nowhere".to_owned()])).unwrap();
     let broken = reading(Reading::Invalid("no TOML".to_owned())).unwrap();
-    let both = vec!["nowhere".to_owned(), ".".to_owned(), "gone".to_owned()];
-    let dropping = reading(Reading::Roots(both, Empty::Dropped)).unwrap();
+    let three = vec!["nowhere".to_owned(), ".".to_owned(), "gone".to_owned()];
+    let dropping = reading(Reading::Roots(three)).unwrap();
 
-    let top = [Root {
-        folder: ".".to_owned(),
-        source: Source::Inferred,
-    }];
+    let root = |source: Source| {
+        [Root {
+            folder: ".".to_owned(),
+            source,
+        }]
+    };
     for profile in [&nowhere, &broken, &dropping] {
         let cycles: Vec<&[String]> = profile.cycles().iter().map(Cycle::files).collect();
         assert_eq!(cycles, [["billing/invoice.py", "billing/ledger.py"]]);
     }
-    for profile in [&nowhere, &broken] {
-        assert_eq!(profile.roots().used(), top);
-        assert_eq!(profile.roots().dropped(), []);
-    }
-    let stated = Source::Stated("pyproject.toml".to_owned());
-    assert_eq!(
-        dropping.roots().used(),
-        [Root {
-            folder: ".".to_owned(),
-            source: stated
-        }]
-    );
-    assert_eq!(
-        dropping.roots().dropped(),
-        ["nowhere", "gone"].map(|folder| Dropped {
-            folder: folder.to_owned(),
-            file: "pyproject.toml".to_owned()
-        })
-    );
-    assert_eq!(dropping.roots().passed(), []);
-    assert_eq!(
-        nowhere.roots().passed(),
-        passed(Why::Empty("nowhere".to_owned()))
-    );
+    assert_eq!(nowhere.roots().used(), root(Source::Inferred));
+    assert_eq!(nowhere.roots().dropped(), dropped(&["nowhere"]));
+    assert_eq!(nowhere.roots().passed(), []);
+    assert_eq!(broken.roots().used(), root(Source::Inferred));
+    assert_eq!(broken.roots().dropped(), []);
     assert_eq!(
         broken.roots().passed(),
-        passed(Why::Invalid("no TOML".to_owned()))
+        [Passed {
+            file: "pyproject.toml".to_owned(),
+            why: Why::Invalid("no TOML".to_owned()),
+        }]
     );
+    let stated = Source::Stated("pyproject.toml".to_owned());
+    assert_eq!(dropping.roots().used(), root(stated));
+    assert_eq!(dropping.roots().dropped(), dropped(&["nowhere", "gone"]));
+    assert_eq!(dropping.roots().passed(), []);
 }
 
 /// A codebase as read that names a project twice, or a file twice with other facts, is a graph that the engine could not build.

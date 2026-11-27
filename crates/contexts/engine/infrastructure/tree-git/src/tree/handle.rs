@@ -63,8 +63,8 @@ pub struct GitTree {
 impl GitTree {
     /// Returns the working tree of `repository`, which stands in the
     /// folder `top`, folds names as `fold` says, and ignores what the file
-    /// `stated` names, where that file stands inside the repository,
-    /// beside what its own files name.
+    /// `stated` names, a path from the top, where the way to it stays
+    /// under the top, beside what its own files name.
     pub(super) fn working(
         repository: gix::Repository,
         top: PathBuf,

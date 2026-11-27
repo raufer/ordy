@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where the tests make their folders, how they make a repository that
-//! holds files and open one, and how they make a folder that cannot be
-//! read.
+//! holds files and open one, how they make a folder that cannot be read,
+//! and the two bounds of the system that the tests build up to.
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
@@ -12,6 +12,18 @@ use ports::TreeError;
 use ports_suite::tree::{Folder, Prepared};
 
 use crate::git::{add, repository};
+
+/// How long a path the system reads, in bytes, its end among them: 1,024
+/// on a Mac, and 4,096 elsewhere.
+pub(crate) const LIMIT: usize = if cfg!(target_os = "macos") {
+    1024
+} else {
+    4096
+};
+
+/// How many links the system follows on one path: 32 on a Mac, and 40
+/// elsewhere.
+pub(crate) const FOLLOWED: usize = if cfg!(target_os = "macos") { 32 } else { 40 };
 
 /// Returns cargo's folder for the files of this crate's tests, which
 /// stands under the build's own folder.

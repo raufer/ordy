@@ -7,8 +7,8 @@
 //! working tree from the index and the disk, `disk.rs` finds a path on
 //! disk by the names that its folders list and through no link, `walk.rs`
 //! walks the untracked paths through those names, `rules.rs` holds the
-//! exclude rules that the walk asks, `place.rs` says whether a file that
-//! the rules come from stands inside the repository, `fold.rs` says which
+//! exclude rules that the walk asks, `place.rs` says where the way to a file
+//! that the rules come from ends, `fold.rs` says which
 //! spellings of a name are one, and `failure.rs` says a failure in the
 //! trait's words.
 

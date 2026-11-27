@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Where a file of exclude rules stands, judged by what the folders are:
-//! the repository's own `info/exclude` and the exclude file that its
-//! configuration states are each read only where they stand inside the
-//! repository; one outside is not read and refuses nothing; one that the
-//! system will not place, or that stands inside and cannot be read, a
-//! folder among them, refuses the working tree; a path that does not
-//! open as a file states nothing; and a stated file is looked for afresh
-//! by each working tree.
+//! Where a file of exclude rules stands, by the way to it from a folder
+//! of the repository's: the repository's own `info/exclude` and the
+//! exclude file that its configuration states are each read only where
+//! the way stays under its start; one whose way leaves is not read and
+//! refuses nothing; one that the system will not place, or that cannot
+//! be read, a folder among them, refuses the working tree; a path that
+//! does not open as a file states nothing; and a stated file is looked
+//! for afresh by each working tree.
 
 use std::os::unix::fs::symlink;
 use std::path::Path;
@@ -30,42 +30,50 @@ fn of_an_exclude_file(said: Option<&str>) -> bool {
     said.is_some_and(|said| said.contains("cannot use") && said.contains("as an exclude file"))
 }
 
-/// The repository's own `info/exclude` is read where a link leads it to a file inside the repository, and is not read where a link leads it outside.
+/// The repository's own `info/exclude` is read where a link leads it to a file under the folder that holds it, and is not read where the link's way leaves that folder.
 ///
-/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded. Its `info/exclude` is replaced by a link, in turn: to `policy/hidden` of its own working tree, written from the link's own folder as `../../policy/hidden`; and to a file outside the repository that names `*.bak` too, written by its whole path. Under each, the adapter and git itself, as a user whose own files ignore nothing, list the working tree.
+/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded, and a file `rules` of its own folder names `*.bak` too. Its `info/exclude` is replaced by a link, in turn: to that `rules`, written from the link's own folder as `../rules`; to `policy/hidden` of its working tree, written as `../../policy/hidden`, which climbs above the repository's own folder; and to a file outside the repository that names `*.bak`, written by its whole path. Under each, the adapter and git itself, as a user whose own files ignore nothing, list the working tree.
 ///
 /// Expected behavior:
-/// - with the link to the file inside, the tree's paths are `main.py` and `policy/hidden`, with no `draft.bak`, and they are the ones that git lists;
-/// - with the link to the file outside, git lists the same two, since it reads through the link, and the tree's paths are all three, `draft.bak` among them: the file outside is not read, and nothing is refused.
+/// - under each, git itself lists `main.py` and `policy/hidden`, with no `draft.bak`: it reads through every link;
+/// - with the link to `rules`, the tree's paths are those two;
+/// - with the link into the working tree, and with the link written from the root, the tree's paths are all three, `draft.bak` among them: the file is not read, and nothing is refused.
 #[test]
-fn the_repository_s_own_info_exclude_is_read_only_where_it_stands_inside_the_repository() {
+fn the_repository_s_own_info_exclude_is_read_only_where_its_way_stays_under_the_folder_that_holds_it()
+ {
     let folder = drafted("place-kept");
     let (home, top) = (folder.home(), folder.path());
     at_home(home, &[("apart/hidden", "*.bak\n")]).expect("the file is written");
+    std::fs::write(top.join(".git/rules"), "*.bak\n").expect("the file is written");
     let read = these(["main.py", "policy/hidden"]);
-    let linked_to = |target: &Path| {
-        in_place_of_the_kept(top, &|kept| {
+    let all = these(["draft.bak", "main.py", "policy/hidden"]);
+    let outside = home.join("apart/hidden");
+    let targets = [
+        Path::new("../rules"),
+        Path::new("../../policy/hidden"),
+        outside.as_path(),
+    ];
+
+    let listed = targets.map(|target| {
+        let _ = in_place_of_the_kept(top, &|kept| {
             symlink(target, kept).expect("the link is made");
-        })
-    };
+        });
+        (listed(top), listed_by_git(home, top))
+    });
 
-    let _ = linked_to(Path::new("../../policy/hidden"));
-    let (inside, inside_by_git) = (listed(top), listed_by_git(home, top));
-    let _ = linked_to(&home.join("apart/hidden"));
-    let (outside, outside_by_git) = (listed(top), listed_by_git(home, top));
-
-    assert_eq!(inside, Ok(read.clone()));
-    assert_eq!(inside_by_git, read);
-    assert_eq!(outside_by_git, read);
     assert_eq!(
-        outside,
-        Ok(these(["draft.bak", "main.py", "policy/hidden"]))
+        listed,
+        [
+            (Ok(read.clone()), read.clone()),
+            (Ok(all.clone()), read.clone()),
+            (Ok(all), read),
+        ]
     );
 }
 
 /// A folder that stands where a file of rules is looked for, inside the repository, refuses the working tree, where git stops.
 ///
-/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, none recorded. The members are three folders, each put in turn where a file of rules is looked for: `policy`, a folder of the working tree, stated as `core.excludesFile`; the working tree's top, stated by its whole path; and, with no file stated, a folder made in place of the repository's own `info/exclude`. Under each, the working tree is asked, and git is asked for the untracked paths that its rules leave.
+/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, none recorded. The members are three folders, each put in turn where a file of rules is looked for: `policy`, a folder of the working tree, stated as `core.excludesFile`; the working tree's top, stated as `policy/..`, one step down and one up; and, with no file stated, a folder made in place of the repository's own `info/exclude`. Under each, the working tree is asked, and git is asked for the untracked paths that its rules leave.
 ///
 /// Expected behavior:
 /// - under each of the first two, the working tree is refused as unreadable, and the refusal opens with the stated exclude file;
@@ -75,9 +83,8 @@ fn the_repository_s_own_info_exclude_is_read_only_where_it_stands_inside_the_rep
 fn a_folder_where_a_file_of_rules_is_looked_for_inside_the_repository_refuses_the_working_tree() {
     let folder = drafted("place-folder");
     let (home, top) = (folder.home(), folder.path());
-    let whole = top.to_str().expect("the room's path is text");
 
-    for stated in ["policy", whole] {
+    for stated in ["policy", "policy/.."] {
         state(home, top, stated);
 
         assert_eq!(refused_at(top).as_deref(), Some(STATED), "{stated}");
@@ -281,38 +288,4 @@ fn a_repository_that_states_its_own_working_tree_is_opened_by_any_name_of_that_f
     assert_eq!(by_its_path, Ok(these(["main.py"])));
     assert_eq!(through_the_link, Ok(these(["main.py"])));
     assert_eq!(listed_by_git(home, top), these(["main.py"]));
-}
-
-/// One repository gives one answer by a second name of its top that is no link.
-///
-/// Scenario: on a Mac, the system gives every folder of the data volume a second name, under `/System/Volumes/Data`, which is no link: the system resolves each of the two names to itself. A repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded, and its own configuration states, each by its whole path under the first name, its top as `core.worktree` and `policy/hidden` as `core.excludesFile`. Its working tree is asked by the second name of its top.
-///
-/// Expected behavior:
-/// - the second name of the top resolves to another text than the first, and is the same folder, by the device that holds it and its number there;
-/// - the tree's paths are `main.py` and `policy/hidden`, with no `draft.bak`: the folder asked is the working tree that the configuration states, and the stated file stands inside it, by whichever name the top is asked.
-#[cfg(target_os = "macos")]
-#[test]
-fn one_repository_gives_one_answer_by_a_second_name_of_its_top_that_is_no_link() {
-    use std::os::unix::fs::MetadataExt as _;
-
-    let folder = drafted("place-second-name");
-    let (home, top) = (folder.home(), folder.path());
-    let first = std::fs::canonicalize(top).expect("the top resolves");
-    let below = first
-        .strip_prefix("/")
-        .expect("the room's path is absolute");
-    let second = Path::new("/System/Volumes/Data").join(below);
-    let whole = first.to_str().expect("the room's path is text");
-    let _ = git(home, top, &["config", "--local", "core.worktree", whole]);
-    state(home, top, &format!("{whole}/policy/hidden"));
-    let is = |folder: &Path| {
-        let told = std::fs::metadata(folder).expect("the folder is there");
-        (told.dev(), told.ino())
-    };
-
-    let by_the_second_name = listed(&second);
-
-    assert_ne!(std::fs::canonicalize(&second).ok(), Some(first.clone()));
-    assert_eq!(is(&first), is(&second));
-    assert_eq!(by_the_second_name, Ok(these(["main.py", "policy/hidden"])));
 }

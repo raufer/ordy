@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The repository's own configuration, judged before the library opens
-//! anything: a `config`, or a `config.worktree` that is read, refuses
-//! the repository where it is reached from outside, where the system
-//! will not place it, where it cannot be read and where it holds no
-//! configuration, each by the file's name and in words that hold nothing
-//! of the file; whatever layout the repository has; and one that a link
-//! leads to inside the repository is read as git reads it.
+//! anything, by a way that starts at the folder that holds it: a
+//! `config`, or a `config.worktree` that is read, refuses the repository
+//! where its way leaves that folder, where the system will not place it,
+//! where it cannot be read and where it holds no configuration, each by
+//! the file's name and in words that hold nothing of the file; whatever
+//! layout the repository has; and one that a link leads to under that
+//! folder is read as git reads it.
 
 use std::ffi::OsStr;
 use std::os::unix::fs::symlink;
@@ -17,10 +18,11 @@ use ports_suite::tree::{Folder, Prepared};
 
 use crate::git::{add, commit, git, listed_by_git, states};
 use crate::home::{at_home, listed, these};
-use crate::room::{Locked, holding, room};
+use crate::room::{FOLLOWED, Locked, holding, room};
 
-/// Why a configuration that is reached from outside refuses.
-const REACHED: &str = "it is reached from outside the repository, and no file that is, is read";
+/// Why a configuration whose way leaves the folder that holds it refuses.
+const LEAVES: &str =
+    "the way to it leaves the folder that holds it, and no file reached so is read";
 
 /// Why a file that holds no configuration refuses.
 const NONE: &str = "what it holds is no configuration in git's form";
@@ -97,11 +99,11 @@ fn leads_out(own: &Path, home: &Path, file: &str, text: Option<&str>) -> std::io
 /// Expected behavior:
 /// - each of the four links is made;
 /// - git itself lists the first's `main.py`: the link is one that git reads through;
-/// - the first and the second are each refused as unreadable: the refusal opens with the repository's own `config` and says that it is reached from outside the repository, in exactly those words;
+/// - the first and the second are each refused as unreadable: the refusal opens with the repository's own `config` and says that the way to it leaves the folder that holds it, in exactly those words;
 /// - the third is refused so, by its own `config.worktree`;
 /// - the fourth is opened, and its one path is `main.py`.
 #[test]
-fn a_repository_whose_own_configuration_is_reached_from_outside_is_refused_by_the_file_s_name() {
+fn a_repository_whose_own_configuration_a_link_leads_out_of_it_is_refused_by_the_file_s_name() {
     let moved = of_one_file("configuration-moved");
     let letter = of_one_file("configuration-letter");
     let second = of_one_file("configuration-second");
@@ -126,9 +128,9 @@ fn a_repository_whose_own_configuration_is_reached_from_outside_is_refused_by_th
     assert_eq!(
         refused,
         [
-            refusal("config", REACHED),
-            refusal("config", REACHED),
-            refusal("config.worktree", REACHED),
+            refusal("config", LEAVES),
+            refusal("config", LEAVES),
+            refusal("config.worktree", LEAVES),
         ]
     );
     assert_eq!(unread, Ok(these(["main.py"])));
@@ -140,7 +142,7 @@ fn a_repository_whose_own_configuration_is_reached_from_outside_is_refused_by_th
 ///
 /// Expected behavior:
 /// - each of the four links is made;
-/// - the first three are each refused as unreadable, by the repository's own `config`, as reached from outside the repository;
+/// - the first three are each refused as unreadable, by the repository's own `config`, whose way leaves the folder that holds it;
 /// - the fourth is refused so, by its own `config.worktree`.
 #[test]
 fn the_configuration_that_is_judged_is_the_one_that_the_library_opens_in_each_layout() {
@@ -175,70 +177,89 @@ fn the_configuration_that_is_judged_is_the_one_that_the_library_opens_in_each_la
     assert_eq!(
         refused,
         [
-            refusal("config", REACHED),
-            refusal("config", REACHED),
-            refusal("config", REACHED),
-            refusal("config.worktree", REACHED),
+            refusal("config", LEAVES),
+            refusal("config", LEAVES),
+            refusal("config", LEAVES),
+            refusal("config.worktree", LEAVES),
         ]
     );
 }
 
-/// A configuration that is reached by a way which leaves the repository and returns is refused, whatever the link outside leads to.
+/// A configuration whose way leaves the folder that holds it is refused, wherever the way leads back, and whatever a link outside leads to.
 ///
-/// Scenario: a repository holds `main.py`. Its `config` is moved to `settings` of its own folder, and a copy of it stands there as `spare`; outside the repository stands a link `hop`, to `settings`; and the repository's `config` is a link to `hop`. The repository is opened; then `hop` is made to lead to `spare`, and it is opened once more.
+/// Scenario: the members are three repositories, each of which holds `main.py`, and each of whose `config` is moved and replaced by a link. The first's goes to `settings` of its own folder, with a copy of it in a folder beside the repository's home; outside the repository stands a link `back`, to the repository's own folder; and its `config` is a link, written from the system's root, to `settings` beneath `back`. It is opened, then `back` is made to lead to the folder of the copy, and it is opened once more. The second's goes to `settings` of its own folder too, and its `config` is a link written `../.git/settings`, which climbs to the working tree's top and comes back by name. The third's goes to `policy/settings` of its working tree, and its `config` is a link written `../policy/settings`. Git itself, as a user whose own files ignore nothing, lists the second and the third.
 ///
 /// Expected behavior:
-/// - each time, the repository is refused as unreadable, by its own `config`, as reached from outside the repository: the file at the end stands inside, and the way to it does not.
+/// - git itself lists the second's `main.py`, and the third's `main.py` and `policy/settings`: each link is one that git reads through;
+/// - the first is refused as unreadable both times, by the repository's own `config`, whose way leaves the folder that holds it;
+/// - the second and the third are each refused so.
 #[test]
-fn a_configuration_reached_by_a_way_that_leaves_the_repository_and_returns_is_refused() {
-    let folder = of_one_file("configuration-returns");
-    let (home, own) = (folder.home(), folder.path().join(".git"));
+fn a_configuration_whose_way_leaves_the_folder_that_holds_it_is_refused_wherever_it_leads_back() {
+    let returns = of_one_file("configuration-returns");
+    let (home, own) = (returns.home(), returns.path().join(".git"));
     std::fs::rename(own.join("config"), own.join("settings")).expect("the file is moved");
-    std::fs::copy(own.join("settings"), own.join("spare")).expect("the file is copied");
-    at_home(home, &[("apart/kept", "")]).expect("the folder is made");
-    let hop = home.join("apart/hop");
-    symlink(own.join("settings"), &hop).expect("the link is made");
-    symlink(&hop, own.join("config")).expect("the link is made");
+    at_home(home, &[("apart/copy/settings", "")]).expect("the folder is made");
+    std::fs::copy(own.join("settings"), home.join("apart/copy/settings"))
+        .expect("the file is copied");
+    let back = home.join("apart/back");
+    symlink(&own, &back).expect("the link is made");
+    symlink(back.join("settings"), own.join("config")).expect("the link is made");
+    let climbs = of_one_file("configuration-climbs");
+    let own_of = |folder: &Folder| folder.path().join(".git");
+    std::fs::rename(
+        own_of(&climbs).join("config"),
+        own_of(&climbs).join("settings"),
+    )
+    .expect("the file is moved");
+    symlink("../.git/settings", own_of(&climbs).join("config")).expect("the link is made");
+    let tracked = of_one_file("configuration-in-the-tree");
+    std::fs::create_dir(tracked.path().join("policy")).expect("the folder is made");
+    std::fs::rename(
+        own_of(&tracked).join("config"),
+        tracked.path().join("policy/settings"),
+    )
+    .expect("the file is moved");
+    symlink("../policy/settings", own_of(&tracked).join("config")).expect("the link is made");
 
-    let before = asked(folder.path());
-    std::fs::remove_file(&hop).expect("the link is removed");
-    symlink(own.join("spare"), &hop).expect("the link is made");
-    let after = asked(folder.path());
+    let before = asked(returns.path());
+    std::fs::remove_file(&back).expect("the link is removed");
+    symlink(home.join("apart/copy"), &back).expect("the link is made");
+    let after = asked(returns.path());
+    let by_git = [
+        listed_by_git(climbs.home(), climbs.path()),
+        listed_by_git(tracked.home(), tracked.path()),
+    ];
+    let refused = [asked(climbs.path()), asked(tracked.path())];
 
-    assert_eq!(before, refusal("config", REACHED));
-    assert_eq!(after, refusal("config", REACHED));
+    assert_eq!(
+        by_git,
+        [these(["main.py"]), these(["main.py", "policy/settings"])]
+    );
+    assert_eq!(
+        [before, after],
+        [refusal("config", LEAVES), refusal("config", LEAVES)]
+    );
+    assert_eq!(
+        refused,
+        [refusal("config", LEAVES), refusal("config", LEAVES)]
+    );
 }
 
-/// A configuration of which the system will not say where it stands refuses the repository by the file's name, in the system's own words.
+/// A configuration of which the system will not say what stands on the way refuses the repository by the file's name, in the system's own words.
 ///
-/// Scenario: the members are two repositories, each of which holds `main.py`. The first's `config` is moved outside the repository, and in its place stands a link whose target climbs in and out of two folders of the repository's own folder, as many times as fill what a link may hold, and then leads to the file outside: the system follows it, and the folder's path with that target before it is longer than the system reads. The second's `config` is moved into a folder `vault` of its own folder, a link to it stands in its place, and `vault` is set to the mode `000` while the repository is asked. Beside each, the system is asked the same thing once by the test itself.
+/// Scenario: the members are two repositories, each of which holds `main.py`. The first's `config` is replaced by a link to a name of 300 letters, which is longer than the system reads as one name. The second's `config` is moved into a folder `vault` of its own folder, a link to it stands in its place, and `vault` is set to the mode `000` while the repository is asked. Beside each, the system is asked the same thing once by the test itself.
 ///
 /// Expected behavior:
-/// - the first's link is made, and the system follows it to the file outside;
 /// - the folder at the mode `000` is one that the test's user cannot enter;
 /// - each is refused as unreadable: the refusal opens with the repository's own `config`, and gives the words in which the system refuses the test the same: a name too long, and no permission.
 #[test]
 fn a_configuration_that_the_system_will_not_place_refuses_the_repository_by_the_file_s_name() {
-    let limit = if cfg!(target_os = "macos") {
-        1024
-    } else {
-        4096
-    };
     let long = of_one_file("configuration-long");
     let own = long.path().join(".git");
-    let home_name = long.home().file_name().expect("the home has a name");
-    let ending = format!("../../{}/apart/config", home_name.to_string_lossy());
-    let filled = limit - 2 - ending.len();
-    let (turn, turns) = (format!("{}/../", "w".repeat(100)), filled / 104 - 1);
-    let last = "v".repeat(filled - turns * 104 - 4);
-    let target = format!("{}{last}/../{ending}", turn.repeat(turns));
-    let made = std::fs::create_dir(own.join("w".repeat(100)))
-        .and_then(|()| std::fs::create_dir(own.join(&last)))
-        .and_then(|()| std::fs::create_dir_all(long.home().join("apart")))
-        .and_then(|()| std::fs::rename(own.join("config"), long.home().join("apart/config")))
-        .and_then(|()| symlink(&target, own.join("config")));
-    let followed = std::fs::read(own.join("config")).map(|_| ());
-    let too_long = std::fs::metadata(own.join(&target)).map(|_| ());
+    let name = "n".repeat(300);
+    std::fs::remove_file(own.join("config")).expect("the file is removed");
+    symlink(&name, own.join("config")).expect("the link is made");
+    let too_long = std::fs::symlink_metadata(own.join(&name)).map(|_| ());
     let closed = of_one_file("configuration-closed");
     let vault = closed.path().join(".git/vault");
     std::fs::create_dir(&vault).expect("the folder is made");
@@ -255,8 +276,7 @@ fn a_configuration_that_the_system_will_not_place_refuses_the_repository_by_the_
         )
     };
 
-    assert_eq!((made.ok(), followed.ok()), (Some(()), Some(())));
-    let name_too_long = too_long.expect_err("the system reads no path that long");
+    let name_too_long = too_long.expect_err("the system reads no name that long");
     let no_permission = not_entered.expect_err("the test's user cannot enter the folder");
     assert_eq!(unplaced, refusal("config", &name_too_long.to_string()));
     assert_eq!(behind, refusal("config", &no_permission.to_string()));
@@ -269,11 +289,10 @@ fn a_configuration_that_the_system_will_not_place_refuses_the_repository_by_the_
 /// Expected behavior:
 /// - the first's `config` is one that the test's user cannot read;
 /// - the first is refused as unreadable, by the repository's own `config`, in the words in which the system refuses the test its bytes;
-/// - the second is refused so, in the judgment's own words: the way passes more links than the system follows, 32 on a Mac and 40 elsewhere;
+/// - the second is refused so, in the judgment's own words: the way passes more links than the system follows on one path;
 /// - the third is refused so, in the words in which the system refuses the test the bytes of a folder.
 #[test]
 fn a_configuration_inside_the_repository_that_cannot_be_read_refuses_the_repository() {
-    let follows = if cfg!(target_os = "macos") { 32 } else { 40 };
     let closed = of_one_file("configuration-no-read");
     let circle = of_one_file("configuration-circle");
     let folder = of_one_file("configuration-folder");
@@ -298,7 +317,7 @@ fn a_configuration_inside_the_repository_that_cannot_be_read_refuses_the_reposit
         refusal("config", &no_permission.to_string())
     );
     let passes = format!(
-        "the way to it passes more than {follows} links, and the system follows no more on one path"
+        "the way to it passes more than {FOLLOWED} links, and the system follows no more on one path"
     );
     assert_eq!(in_a_circle, refusal("config", &passes));
     assert_eq!(to_a_folder, refusal("config", &a_folder.to_string()));
@@ -362,49 +381,86 @@ fn a_configuration_that_the_library_refuses_for_what_it_states_holds_none_of_it_
     );
 }
 
-/// A repository whose own configuration a link leads to inside it is read as git reads it.
+/// A repository whose own configuration a link leads to under the folder that holds it is read as git reads it.
 ///
-/// Scenario: the members are two repositories, each of which holds `draft.bak` and `main.py`, none recorded, and states an exclude file that names `*.bak`, and each of whose `config` is then moved and replaced by a link to where it went. The first's goes to `policy/settings` of its working tree, beside the stated file, `policy/hidden`. The second's own folder stands apart from its working tree, and its `config` goes to `settings` of that folder, beside the stated file, `hidden`.
+/// Scenario: the members are two repositories, each of which holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded, and states `policy/hidden` as its exclude file, and each of whose `config` is then moved and replaced by a link to where it went. The first's goes to `kept/settings` of its own folder, one folder down. The second's own folder stands apart from its working tree, and its `config` goes to `settings` of that folder.
 ///
 /// Expected behavior:
-/// - the first's paths are `main.py`, `policy/hidden` and `policy/settings`, with no `draft.bak`: the configuration is read through the link, under the working tree's top;
-/// - the second's one path is `main.py`: the configuration is read through the link, under the repository's own folder;
+/// - each one's paths are `main.py` and `policy/hidden`, with no `draft.bak`: the configuration is read through the link;
 /// - each listing is the one that git itself gives as a user whose own files ignore nothing.
 #[test]
-fn a_repository_whose_own_configuration_a_link_leads_to_inside_it_is_read() {
+fn a_repository_whose_own_configuration_a_link_leads_to_under_its_folder_is_read() {
     let files = Prepared::new()
         .file("draft.bak", "a draft\n")
-        .file("main.py", "main = 1\n");
-    let within = holding(
-        "configuration-within",
-        &files.clone().file("policy/hidden", "*.bak\n"),
-    );
-    let stating = |home: &Path, top: &Path, stated: &OsStr| {
-        let words = ["config", "--local", "core.excludesFile"].map(OsStr::new);
-        let _ = git(home, top, &[&words[..], &[stated]].concat());
-    };
-    stating(within.home(), within.path(), OsStr::new("policy/hidden"));
+        .file("main.py", "main = 1\n")
+        .file("policy/hidden", "*.bak\n");
+    let stating = ["config", "--local", "core.excludesFile", "policy/hidden"];
+    let within = holding("configuration-within", &files);
+    let _ = git(within.home(), within.path(), &stating);
     let own = within.path().join(".git");
-    std::fs::rename(own.join("config"), within.path().join("policy/settings"))
-        .expect("the file is moved");
-    symlink("../policy/settings", own.join("config")).expect("the link is made");
+    std::fs::create_dir(own.join("kept")).expect("the folder is made");
+    std::fs::rename(own.join("config"), own.join("kept/settings")).expect("the file is moved");
+    symlink("kept/settings", own.join("config")).expect("the link is made");
     let apart = apart("configuration-apart", &files);
+    let _ = git(apart.home(), apart.path(), &stating);
     let own = apart.home().join("own");
-    at_home(&own, &[("hidden", "*.bak\n")]).expect("the file is written");
-    stating(apart.home(), apart.path(), own.join("hidden").as_os_str());
     std::fs::rename(own.join("config"), own.join("settings")).expect("the file is moved");
     symlink("settings", own.join("config")).expect("the link is made");
 
-    let (under_the_top, under_its_own) = (listed(within.path()), listed(apart.path()));
+    let (in_its_git, in_its_own) = (listed(within.path()), listed(apart.path()));
+
+    assert_eq!(in_its_git, Ok(these(["main.py", "policy/hidden"])));
+    assert_eq!(in_its_own, Ok(these(["main.py", "policy/hidden"])));
+    assert_eq!(in_its_git, Ok(listed_by_git(within.home(), within.path())));
+    assert_eq!(in_its_own, Ok(listed_by_git(apart.home(), apart.path())));
+}
+
+/// A folder whose files name a working tree elsewhere is answered with that tree as its top, and no way starts or stays in the folder that is named.
+///
+/// Scenario: the members are three folders, each asked as a repository. The first is the own folder of a linked working tree, under its repository's own folder, whose files name the linked tree as its working tree. The second is the same folder of another repository, whose shared `config` is replaced by a link, written from the system's root, to a letter that stands in the linked working tree. The third is a repository whose own configuration states another folder as its working tree.
+///
+/// Expected behavior:
+/// - the first is refused as inside a repository, and the top that the refusal gives is the linked working tree, as the system gives that folder;
+/// - the second is refused as unreadable, by the repository's own `config`, whose way leaves the folder that holds it: the letter is not read, so nothing is said of whether it is a configuration;
+/// - the third is refused as inside a repository, with the folder that its configuration states as the top.
+#[test]
+fn a_folder_whose_files_name_a_working_tree_elsewhere_is_answered_with_that_tree_as_its_top() {
+    let inside = |folder: &Path, top: &Path| -> Result<(), TreeError> {
+        let top = std::fs::canonicalize(top).expect("the folder resolves");
+        Err(TreeError::InsideRepository {
+            folder: folder.display().to_string(),
+            top: top.display().to_string(),
+            resolved: true,
+        })
+    };
+    let plain = of_one_file("configuration-names");
+    let tree = linked(&plain, "configuration-names-linked");
+    let its_own = plain
+        .path()
+        .join(".git/worktrees/configuration-names-linked");
+    let letter = of_one_file("configuration-names-letter");
+    let read = linked(&letter, "configuration-names-letter-linked");
+    let no_configuration = "Dear friend,\nthis is no configuration.\n";
+    std::fs::write(read.path().join("letter"), no_configuration).expect("the file is written");
+    let shared = letter.path().join(".git");
+    std::fs::remove_file(shared.join("config")).expect("the file is removed");
+    symlink(read.path().join("letter"), shared.join("config")).expect("the link is made");
+    let of_the_letter = shared.join("worktrees/configuration-names-letter-linked");
+    let states = of_one_file("configuration-states");
+    let elsewhere = states.home().join("elsewhere");
+    std::fs::create_dir(&elsewhere).expect("the folder is made");
+    let stating = ["config", "--local", "core.worktree"].map(OsStr::new);
+    let words = [&stating[..], &[elsewhere.as_os_str()]].concat();
+    let _ = git(states.home(), states.path(), &words);
+
+    let answered = [asked(&its_own), asked(&of_the_letter), asked(states.path())];
 
     assert_eq!(
-        under_the_top,
-        Ok(these(["main.py", "policy/hidden", "policy/settings"]))
+        answered,
+        [
+            inside(&its_own, tree.path()),
+            refusal("config", LEAVES),
+            inside(states.path(), &elsewhere),
+        ]
     );
-    assert_eq!(under_its_own, Ok(these(["main.py"])));
-    assert_eq!(
-        under_the_top,
-        Ok(listed_by_git(within.home(), within.path()))
-    );
-    assert_eq!(under_its_own, Ok(listed_by_git(apart.home(), apart.path())));
 }

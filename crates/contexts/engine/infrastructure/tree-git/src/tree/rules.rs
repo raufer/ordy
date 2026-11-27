@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A working tree's exclude rules, the repository's own alone, as git
 //! orders them: the exclude file that the repository's own configuration
-//! states, where that file stands inside the repository, then the
+//! states, by a path from the working tree's top, then the
 //! repository's own `info/exclude`, then each folder's `.gitignore` from
 //! the top down, a later one before an earlier, and in one file a later
 //! rule before an earlier.
 //!
-//! The first two are judged and read when a tree is made, each only where
-//! the way to it lies in the repository, as `place.rs` says: one that is
-//! reached from outside is not read, and refuses nothing. A folder's own
-//! rules are
+//! The first two are judged and read when a tree is made, each by a way
+//! that starts at a folder of the repository's and stays under it, as
+//! `place.rs` says: one whose way leaves is not read, and refuses
+//! nothing. A folder's own rules are
 //! handed over by the walk, which reads them under the name that the
 //! folder listed, and are held under the folder's path as the repository
 //! holds it: the library only parses the rules and matches a path against
@@ -37,40 +37,39 @@ const AS_GIT: Ignore = Ignore {
 
 /// Returns the rules that stand outside the folders of the working tree
 /// whose top is `top`: those of `stated`, the exclude file that the
-/// repository's own configuration states, its path taken from the top
-/// where it is not absolute, as git, which runs at the top, takes it;
-/// and then those of the repository's own `info/exclude`, as git orders
-/// the two. Each is read only where the way to it lies in the
-/// repository, from the top or from the repository's own folder, which a
-/// linked working tree shares: one that leads nowhere states nothing, and
-/// one that is reached from outside is not read and refuses nothing.
+/// repository's own configuration states by a path from the top; and
+/// then those of the repository's own `info/exclude`, as git orders the
+/// two. Each is looked for by a way that starts at a folder of the
+/// repository's, the top for the first and the shared folder for the
+/// second, and is read only where the way stays under its start: one
+/// that leads nowhere states nothing, and one whose way leaves is not
+/// read and refuses nothing.
 ///
 /// # Errors
 ///
 /// [`TreeError::Unreadable`], when the system will not say what stands on
-/// the way to one of the two, and when one that stands inside the
-/// repository cannot be opened or read, a folder among it, on which git
-/// stops.
+/// the way to one of the two, and when what a way ends at cannot be
+/// opened or read, a folder among it, on which git stops.
 pub(super) fn outside(
     repository: &gix::Repository,
     top: &Path,
     stated: Option<&Path>,
 ) -> Result<Search, TreeError> {
-    let own = [top, repository.common_dir()];
     let stated = stated.map(|stated| {
         let what = "The exclude file that the repository's own configuration states";
-        (top.join(stated), what)
+        (top, stated, what)
     });
-    let kept = repository.common_dir().join("info").join("exclude");
+    let kept = (
+        repository.common_dir(),
+        Path::new("info/exclude"),
+        "The repository's own `info/exclude`",
+    );
     let mut lists = Search::default();
-    for (file, what) in stated
-        .into_iter()
-        .chain([(kept, "The repository's own `info/exclude`")])
-    {
+    for (start, along, what) in stated.into_iter().chain([kept]) {
         let refused = |error: &std::io::Error| unreadable(what, error);
-        if let Some(bytes) = place::read(&file, &own).map_err(|error| refused(&error))? {
+        if let Some(bytes) = place::read(start, along).map_err(|error| refused(&error))? {
             lists
-                .add_patterns_buffer(&bytes, file, None, AS_GIT)
+                .add_patterns_buffer(&bytes, start.join(along), None, AS_GIT)
                 .map_err(|error| refused(&error))?;
         }
     }

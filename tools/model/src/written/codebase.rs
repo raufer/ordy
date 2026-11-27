@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written: its files, its roots in their order, and each file's imports as their statements write them (1.7 and 2.18 of `docs/spec/graph.md`).
+//! A codebase as written: its files, its roots in their order, and each file's imports as their statements write them, each with the line on which its statement starts (1.7, 2.18 and 2.30 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
@@ -41,6 +41,11 @@ pub struct Import {
     /// imports of one statement sharing it (2.18); none where the caller
     /// numbers no statement.
     pub statement: Option<NonZeroU32>,
+    /// The line of its file on which its statement starts, counted from 1,
+    /// the imports of one statement sharing it wherever each name is
+    /// written (2.30); none where the caller gives the import with no
+    /// line, as what no statement of the file writes (2.33).
+    pub line: Option<NonZeroU32>,
 }
 
 /// What an import names, in its statement's form (2.18).
@@ -94,6 +99,7 @@ impl Import {
             },
             loads,
             statement: None,
+            line: None,
         }
     }
 
@@ -110,6 +116,7 @@ impl Import {
             },
             loads,
             statement: None,
+            line: None,
         }
     }
 
@@ -127,6 +134,7 @@ impl Import {
             },
             loads,
             statement: None,
+            line: None,
         }
     }
 
@@ -136,6 +144,16 @@ impl Import {
     pub fn in_statement(self, statement: NonZeroU32) -> Self {
         Self {
             statement: Some(statement),
+            ..self
+        }
+    }
+
+    /// Returns this import as one whose statement starts on the line
+    /// `line` of its file (2.30).
+    #[must_use]
+    pub fn on_line(self, line: NonZeroU32) -> Self {
+        Self {
+            line: Some(line),
             ..self
         }
     }

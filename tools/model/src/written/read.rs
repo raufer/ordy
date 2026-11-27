@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports (2.21 to 2.27 of `docs/spec/graph.md`).
+//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps (2.21 to 2.27 and 2.29 to 2.35 of `docs/spec/graph.md`).
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
@@ -73,8 +74,8 @@ pub struct Writing {
 }
 
 /// A codebase as read: what a codebase as written is read into (2.21 to
-/// 2.27).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// 2.27), and the line that each thing read keeps (2.29 to 2.35).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AsRead {
     /// The edges between files, each once, in their order: each certain,
     /// save the one that 2.24 gives as possible.
@@ -88,6 +89,53 @@ pub struct AsRead {
     pub missing: BTreeSet<Missing>,
     /// The statements that write a missing import, each with its name.
     pub writing: BTreeSet<Writing>,
+    /// The line that each edge between files keeps, by the edge as it is
+    /// kept: the line of the first statement that gives it so (2.31,
+    /// 2.32). An edge that keeps no line has no entry (2.33).
+    pub lines: BTreeMap<Edge, NonZeroU32>,
+    /// The line that each edge into an external package keeps: the least
+    /// line of the statements that give it (2.31, 2.32).
+    pub external_lines: BTreeMap<External, NonZeroU32>,
+    /// The line that each missing import keeps: the least line of the
+    /// statements that write it (2.35).
+    pub missing_lines: BTreeMap<Missing, NonZeroU32>,
+}
+
+/// How an edge between files is kept while a codebase is read: how sure,
+/// and the line of the first statement that gives it so, where one of
+/// them has a line (2.3, 2.32).
+type Kept = (Certainty, Option<NonZeroU32>);
+
+/// Returns the earlier of two lines, a line before none.
+fn earlier(one: Option<NonZeroU32>, other: Option<NonZeroU32>) -> Option<NonZeroU32> {
+    match (one, other) {
+        (Some(one), Some(other)) => Some(one.min(other)),
+        (line, None) | (None, line) => line,
+    }
+}
+
+/// Returns how an edge that is `kept` so, and `given` once more, is kept
+/// (2.3, 2.32): as certain where either gives it as certain, with the
+/// earliest line of the statements that give it as it is kept. So the line
+/// of a statement that gives the edge as possible is never the line of an
+/// edge kept as certain.
+fn first(kept: Kept, given: Kept) -> Kept {
+    match kept.0.cmp(&given.0) {
+        Ordering::Less => kept,
+        Ordering::Greater => given,
+        Ordering::Equal => (kept.0, earlier(kept.1, given.1)),
+    }
+}
+
+/// Keeps `line` as the line of `kept` in `lines`, unless an earlier one is
+/// kept there or the line is none.
+fn keep_line<K: Ord>(lines: &mut BTreeMap<K, NonZeroU32>, kept: K, line: Option<NonZeroU32>) {
+    if let Some(line) = line {
+        lines
+            .entry(kept)
+            .and_modify(|held| *held = (*held).min(line))
+            .or_insert(line);
+    }
 }
 
 /// Returns the dotted name that `origin` names, written in `file`: the
@@ -199,6 +247,44 @@ fn dot(written: &str) -> &'static str {
 }
 
 impl AsRead {
+    /// Keeps the missing import `name` that `import`, written in `file`,
+    /// writes (2.27): once for its file, its name and its hop word, with
+    /// the least line of the statements that write it (2.35), and the
+    /// statement beside it.
+    fn write(&mut self, file: &File, import: &Import, name: String) {
+        self.writing.insert(Writing {
+            file: file.clone(),
+            name: name.clone(),
+            statement: import.statement,
+        });
+        let missing = Missing {
+            file: file.clone(),
+            name,
+            loads: import.loads,
+        };
+        keep_line(&mut self.missing_lines, missing.clone(), import.line);
+        self.missing.insert(missing);
+    }
+
+    /// Keeps the edge from `file` into the external package `package`,
+    /// which `import` names (2.26): once for its hop word, with the least
+    /// line of the statements that give it (2.31, 2.32), and the statement
+    /// beside it.
+    fn enter(&mut self, file: &File, import: &Import, package: String) {
+        self.entering.insert(Entering {
+            file: file.clone(),
+            package: package.clone(),
+            statement: import.statement,
+        });
+        let external = External {
+            file: file.clone(),
+            package,
+            loads: import.loads,
+        };
+        keep_line(&mut self.external_lines, external.clone(), import.line);
+        self.external.insert(external);
+    }
+
     /// Returns the external packages of the reading, each a node named by
     /// its import root (2.26).
     #[must_use]
@@ -210,55 +296,44 @@ impl AsRead {
     }
 }
 
-/// Returns the edges that `read` keeps, each with its certainty, as a list in their order.
-fn listed(edges: BTreeMap<(&File, File, Loads, &str), Certainty>) -> Vec<Edge> {
+/// The edges between files in their order, and the line that each keeps.
+type Listed = (Vec<Edge>, BTreeMap<Edge, NonZeroU32>);
+
+/// Returns the edges that `read` keeps, each with its certainty, as a list
+/// in their order, and beside them the line of each edge that keeps one.
+fn listed(edges: BTreeMap<(&File, File, Loads, &str), Kept>) -> Listed {
+    let mut lines = BTreeMap::new();
     let mut edges: Vec<Edge> = edges
         .into_iter()
-        .map(|((from, to, loads, mechanism), certainty)| {
-            Edge::known(from, &to, certainty, loads, mechanism)
+        .map(|((from, to, loads, mechanism), (certainty, line))| {
+            let edge = Edge::known(from, &to, certainty, loads, mechanism);
+            keep_line(&mut lines, edge.clone(), line);
+            edge
         })
         .collect();
     edges.sort();
-    edges
+    (edges, lines)
 }
 
 /// Returns `codebase` read into its edges (2.21 to 2.25), the edges into
-/// its external packages (2.26) and each file's missing imports (2.27).
+/// its external packages (2.26) and each file's missing imports (2.27),
+/// each with the line that it keeps (2.29 to 2.35).
 /// Each import gives an edge by an import statement to the file that it
 /// names, and an edge by a parent package to each file on the way; a
 /// missing import names the last file that its name gives on the way; no
 /// edge goes from a file to itself; and an edge read once as certain and
-/// once as possible is certain (2.3).
+/// once as possible is certain (2.3). Each edge keeps the line of the
+/// first statement that gives it as it is kept, and none where no import
+/// that gives it so has a line.
 #[must_use]
 pub fn read(codebase: &Codebase) -> AsRead {
-    let mut edges: BTreeMap<(&File, File, Loads, &str), Certainty> = BTreeMap::new();
-    let (mut external, mut missing) = (BTreeSet::new(), BTreeSet::new());
-    let (mut entering, mut writing) = (BTreeSet::new(), BTreeSet::new());
-    for (
-        file,
-        Import {
-            imported,
-            loads,
-            statement,
-        },
-    ) in &codebase.imports
-    {
-        let mut keep = |name: String| {
-            writing.insert(Writing {
-                file: file.clone(),
-                name: name.clone(),
-                statement: *statement,
-            });
-            missing.insert(Missing {
-                file: file.clone(),
-                name,
-                loads: *loads,
-            });
-        };
-        let (name, looked) = match target(imported, file, codebase) {
+    let mut edges: BTreeMap<(&File, File, Loads, &str), Kept> = BTreeMap::new();
+    let mut read = AsRead::default();
+    for (file, import) in &codebase.imports {
+        let (name, looked) = match target(&import.imported, file, codebase) {
             Ok(found) => found,
             Err(written) => {
-                keep(written);
+                read.write(file, import, written);
                 continue;
             }
         };
@@ -267,44 +342,31 @@ pub fn read(codebase: &Codebase) -> AsRead {
             Given::File(target) => Some(target),
             Given::Package => None,
             Given::Nothing if looked.first => {
-                keep(name);
+                read.write(file, import, name);
                 on_the_way.next_back()
             }
             Given::Nothing => {
                 let package = name.split('.').next().unwrap_or_default().to_owned();
-                entering.insert(Entering {
-                    file: file.clone(),
-                    package: package.clone(),
-                    statement: *statement,
-                });
-                external.insert(External {
-                    file: file.clone(),
-                    package,
-                    loads: *loads,
-                });
+                read.enter(file, import, package);
                 None
             }
         };
         let loaded = on_the_way
             .map(|parent| (parent, PARENT_PACKAGE, Certainty::Certain))
             .chain(names.map(|named| {
-                let sure = certainty(imported, file, named, codebase);
+                let sure = certainty(&import.imported, file, named, codebase);
                 (named, IMPORT_STATEMENT, sure)
             }));
         for (target, mechanism, certainty) in loaded {
             if target != file {
-                let sure = edges
-                    .entry((file, target.clone(), *loads, mechanism))
-                    .or_insert(certainty);
-                *sure = (*sure).min(certainty);
+                let given = (certainty, import.line);
+                edges
+                    .entry((file, target.clone(), import.loads, mechanism))
+                    .and_modify(|kept| *kept = first(*kept, given))
+                    .or_insert(given);
             }
         }
     }
-    AsRead {
-        edges: listed(edges),
-        external,
-        entering,
-        missing,
-        writing,
-    }
+    (read.edges, read.lines) = listed(edges);
+    read
 }

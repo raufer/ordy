@@ -5,7 +5,7 @@
 
 use std::ffi::OsStr;
 
-use ordy_tree_git::{Repository, User};
+use ordy_tree_git::Repository;
 use ports::{Tree, TreeError};
 use ports_suite::tree::{Folder, Prepared, assert_holds};
 
@@ -357,7 +357,7 @@ fn a_linked_working_tree_honours_the_rules_of_the_repository_that_it_is_linked_t
         .file("y.py", "y = 1\n");
     add(home, &unrecorded, linked.path());
 
-    let tree = Repository::open(linked.path(), &User::at(home))
+    let tree = Repository::open(linked.path())
         .expect("the folder is a repository")
         .working_tree()
         .expect("the repository has a working tree");

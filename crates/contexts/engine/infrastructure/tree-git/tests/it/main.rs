@@ -2,15 +2,16 @@
 //! The adapter through its public surface, on repositories that each test
 //! makes in a folder of its own, under cargo's folder for a test's files,
 //! with the `git` program: the oracle, which the tests alone run, as a
-//! user that the test made, by a home of its own or by the variables that
-//! the test names. `repository.rs` holds what is opened and
-//! what is refused, `dot_git.rs` what stands as a folder's `.git`,
-//! `working.rs` the working tree, `rules.rs` its exclude rules, `names.rs`
-//! the names that it lists, `nested.rs` which folders are nested
-//! repositories, `reading.rs` what one tree remembers and what it looks at
-//! again, `user.rs` the user whose exclude file it honours, and
-//! `variables.rs` the user that the variables of a process name; `home.rs`
-//! makes a user's home and lists a working tree as a user, `git.rs`
+//! user whose own files ignore nothing, by a home that the test made
+//! empty, or, where a test says so, as a user whose files the test wrote.
+//! `repository.rs` holds what is opened and what is refused, `dot_git.rs`
+//! what stands as a folder's `.git`, `working.rs` the working tree,
+//! `rules.rs` its exclude rules, `stated.rs` the exclude file that the
+//! repository's own configuration states, `user.rs` that no file of a
+//! user's and no variable of git's own takes part, `names.rs` the names
+//! that it lists, `nested.rs` which folders are nested repositories, and
+//! `reading.rs` what one tree remembers and what it looks at again;
+//! `home.rs` writes a user's files and lists a working tree, `git.rs`
 //! runs the program, and `room.rs` says where the folders are made. The
 //! prepared trees hold links, which the tests make on Unix.
 
@@ -33,8 +34,8 @@ mod room;
 #[cfg(unix)]
 mod rules;
 #[cfg(unix)]
-mod user;
+mod stated;
 #[cfg(unix)]
-mod variables;
+mod user;
 #[cfg(unix)]
 mod working;

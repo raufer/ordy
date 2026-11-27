@@ -4,7 +4,7 @@
 
 use std::ffi::OsStr;
 
-use ordy_tree_git::{Repository, User};
+use ordy_tree_git::Repository;
 use ports::{Stands, Tree, TreeError, TreePath};
 use ports_suite::tree::{Folder, Prepared, assert_holds, assert_refuses};
 
@@ -201,7 +201,7 @@ fn nothing_of_a_repository_s_own_folder_is_a_path_of_its_working_tree() {
     let _ = git(home, folder.path(), &words);
 
     for top in [folder.path(), linked.path()] {
-        let tree = Repository::open(top, &User::at(home))
+        let tree = Repository::open(top)
             .expect("the folder is a repository")
             .working_tree()
             .expect("the repository has a working tree");

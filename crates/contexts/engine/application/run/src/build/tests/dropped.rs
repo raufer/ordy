@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The stated roots dropped of a codebase of several projects: each named with the file that states it, a folder that two files state named for each, and none lost where another project is passed over (1.32 of `docs/spec/graph.md`, 9.3 of `docs/spec/profile.md`).
+//! The stated roots dropped of a codebase of several projects: each named with the file that states it, a folder that two files state named for each, none lost where another project is passed over, and a root that the same file states standing with the source that an earlier project found it with (1.20 and 1.32 of `docs/spec/graph.md`, 9.3 of `docs/spec/profile.md`).
 
 use ports::{MemoryProjects, Reading};
 
@@ -148,5 +148,59 @@ fn a_root_dropped_is_listed_where_another_project_is_passed_over() {
             },
             stated("svc/lib", "svc/pyproject.toml"),
         ]
+    );
+}
+
+/// A root that a file states beside one that it drops stands once among the roots, with the source that an earlier project found it with: stated by that project's file, or inferred.
+///
+/// Scenario: two trees are read and linked with no root given. The first holds `pkg/lib/a.py`, the top's `pyproject.toml`, which the reader reads as stating `pkg/lib`, and `pkg/pyproject.toml`, read as stating `pkg/lib` and `pkg/gen`, under which no file stands. The second holds `src/a.py`, with no `pyproject.toml` at its top, and `svc/pyproject.toml`, read as stating `src` and `svc/gone`, under which no file stands.
+///
+/// Expected behavior:
+/// - in the first, the one root is `pkg/lib`, stated by the top's `pyproject.toml`, and `pkg/gen` is dropped, stated by `pkg/pyproject.toml`: that file names a root dropped and none of the roots, though its project's root is the stated `pkg/lib`;
+/// - in the second, the one root is `src`, inferred for the top, and `svc/gone` is dropped, stated by `svc/pyproject.toml`: no root is inferred for `svc`, whose root is the stated `src`;
+/// - neither passes a project over.
+#[test]
+fn a_root_that_an_earlier_project_found_keeps_its_source_where_a_later_file_states_it() {
+    let nested = MemoryProjects::new()
+        .with(b"[top]\n", stating(&["pkg/lib"]))
+        .with(b"[pkg]\n", stating(&["pkg/lib", "pkg/gen"]));
+    let first = reading_with(
+        &[
+            (b"pkg/lib/a.py", "x = 1\n"),
+            (b"pkg/pyproject.toml", "[pkg]\n"),
+            (b"pyproject.toml", "[top]\n"),
+        ],
+        &nested,
+    );
+    let beside = MemoryProjects::new().with(b"[svc]\n", stating(&["src", "svc/gone"]));
+    let second = reading_with(
+        &[(b"src/a.py", "x = 1\n"), (b"svc/pyproject.toml", "[svc]\n")],
+        &beside,
+    );
+
+    let (first, second) = (
+        profile_of(&first, &[]).unwrap(),
+        profile_of(&second, &[]).unwrap(),
+    );
+
+    assert_eq!(first.roots().used(), [stated("pkg/lib", "pyproject.toml")]);
+    assert_eq!(
+        first.roots().dropped(),
+        [dropped("pkg/gen", "pkg/pyproject.toml")]
+    );
+    assert_eq!(
+        second.roots().used(),
+        [Root {
+            folder: "src".to_owned(),
+            source: Source::Inferred,
+        }]
+    );
+    assert_eq!(
+        second.roots().dropped(),
+        [dropped("svc/gone", "svc/pyproject.toml")]
+    );
+    assert_eq!(
+        (first.roots().passed(), second.roots().passed()),
+        (&[][..], &[][..])
     );
 }

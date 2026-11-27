@@ -21,7 +21,7 @@ Held by nothing yet.
 **A statement is one numbered sentence of a section, or one row of a table,** so that it is cited, held and removed alone.
 
 - **A section has a number, and its statements theirs.** The second statement of section 8 is cited `8.2`.
-- **A number names a section or a statement for good.** Pages and code cite it, so it never moves. A section that a later change adds takes the page's next free number and stands just before the page's last two sections, so that what is not promised and what holds each statement still close the page. A page's section numbers therefore need not rise down the file: do not reorder them.
+- **A number names a section or a statement for good.** Pages and code cite it, so it never moves; a statement that stops being held keeps its number as [`a-change.md`](a-change.md#removing-a-promise) says. A section that a later change adds takes the number one past the page's highest, never one that a section has held, and stands just before the page's last two sections, so that what is not promised and what holds each statement still close the page. A page's section numbers therefore need not rise down the file: do not reorder them.
 - **A table is for members that have the same parts:** the fields, the exit classes, the codes, the reasons. Each row is a statement.
 - **One fact to a statement.** A sentence that states two is two statements, each with its own number.
 - **A statement is one that a test can hold.** If you cannot name an input that would show it false, it states nothing: say what a caller would see.

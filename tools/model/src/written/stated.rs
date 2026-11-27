@@ -292,7 +292,7 @@ const WHEEL_DIRS: &[&str] = &[
 ///
 /// # Errors
 ///
-/// As [`listed`], and where a text is empty, which hatchling refuses (1.30).
+/// As [`listed`], and where a text is empty (1.30).
 fn hatch_texts<'v>(file: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Invalid> {
     let listed = listed(file, keys)?;
     if listed

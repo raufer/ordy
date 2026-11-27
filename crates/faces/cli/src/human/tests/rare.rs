@@ -26,11 +26,11 @@ fn rendered(held: &formats::Profile) -> String {
 
 /// The cycles that only possible edges close are rendered with the files of their largest: one of them is said in the singular, with its size, and two or more with the size of the largest.
 ///
-/// Scenario: two results of `ordy profile` are rendered with no next action, each of 20 source files and no cycle at import, read under the top, inferred: one with one cycle that only possible edges close, of `a.py` and `b.py`; and one with three such cycles, the largest of `c.py`, `d.py` and `e.py`.
+/// Scenario: two results of `ordy profile` are rendered with no next action, each of 20 source files and no cycle at import, read under the top, inferred: one with one cycle that only possible edges close, of `a.py` and `b.py`; and one with four such cycles, the largest of `c.py`, `d.py` and `e.py`, so that the count and the size differ.
 ///
 /// Expected behavior:
 /// - the first says `1 cycle that only possible edges close, of 2 files:` and lists `a.py` and `b.py` under it;
-/// - the second says `3 cycles that only possible edges close, the largest of 3 files:` and lists `c.py`, `d.py` and `e.py` under it.
+/// - the second says `4 cycles that only possible edges close, the largest of 3 files:` and lists `c.py`, `d.py` and `e.py` under it.
 #[test]
 fn the_cycles_that_only_possible_edges_close_are_rendered_with_their_largest_s_files() {
     let with = |count: u64, files: &[&str]| {
@@ -43,17 +43,17 @@ fn the_cycles_that_only_possible_edges_close_are_rendered_with_their_largest_s_f
     };
 
     let one = with(1, &["a.py", "b.py"]);
-    let three = with(3, &["c.py", "d.py", "e.py"]);
+    let four = with(4, &["c.py", "d.py", "e.py"]);
 
     assert!(
         one.contains("  1 cycle that only possible edges close, of 2 files:\n    a.py\n    b.py\n"),
         "{one}"
     );
     assert!(
-        three.contains(
-            "  3 cycles that only possible edges close, the largest of 3 files:\n    c.py\n    d.py\n    e.py\n"
+        four.contains(
+            "  4 cycles that only possible edges close, the largest of 3 files:\n    c.py\n    d.py\n    e.py\n"
         ),
-        "{three}"
+        "{four}"
     );
 }
 

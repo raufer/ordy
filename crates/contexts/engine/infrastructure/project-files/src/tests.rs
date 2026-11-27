@@ -68,13 +68,13 @@ fn an_invalid_file_says_why() {
     );
 }
 
-/// An invalid file for a table on the way, or for what hatchling refuses, says why in the reader's words.
+/// An invalid file for a table on the way, or for an empty text among hatchling's folders, says why in the reader's words.
 ///
 /// Scenario: the files of a project at the tree's top are read, beside a module `x.py`: a `build-system` that is a text; a file of hatchling whose `tool.hatch` is a number; one whose wheel's `packages` names the empty text; and one whose wheel's `packages` names `..`, above the top.
 ///
 /// Expected behavior:
 /// - `build-system` and `tool.hatch` each hold a value of another kind than is read, named by its keys;
-/// - the wheel's `packages` holds an empty text, which hatchling refuses;
+/// - the wheel's `packages` holds an empty text;
 /// - the folder `..` is above the tree's top.
 #[test]
 fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
@@ -103,7 +103,7 @@ fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
     assert_eq!(tool, kind("tool.hatch"));
     assert_eq!(
         empty,
-        Ok("`tool.hatch.build.targets.wheel.packages` holds an empty text, which hatchling refuses".to_owned())
+        Ok("`tool.hatch.build.targets.wheel.packages` holds an empty text".to_owned())
     );
     assert_eq!(
         top,

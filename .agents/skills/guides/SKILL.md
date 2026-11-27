@@ -41,7 +41,7 @@ Never an appended note: a sentence added under a guide's last section, outside i
 
 Exemplar: in the root [`AGENTS.md`](../../../AGENTS.md), the rule that no answer depends on order is a bold clause, then "so that two runs give the same bytes", then the lint that holds it; and its rule on licences says in so many words what nothing holds.
 
-Held by the census of [`census.rs`](../../../tools/xtask/tests/verify/table/census.rs), for a lint with no case that must fail and for a row whose hub does not name its id. Nothing holds the order. `GUIDE-001` holds that the test, the other function or the lint of the workspace that a "held by" names is there, and nothing holds that it does hold the rule: a review opens the test.
+Held by the census of [`census.rs`](../../../tools/xtask/tests/verify/table/census.rs), for a lint with no case that must fail and for a row whose hub does not name its id. Nothing holds the order. `GUIDE-001` holds that a name given directly after "held by" is one that the code holds, or a lint of the workspace, and nothing holds that it does hold the rule: a review opens the test.
 
 ## The form of a hub
 
@@ -101,7 +101,7 @@ A guide says what holds now. When a thing happened belongs to its commit's messa
 |---|---|---|
 | deletes or moves a file | the hub nearest above the file, and above its place after the move; or the trailer below | `GUIDE-011` |
 | renames a public name: a crate, a type, a command, a word of a message | each guide that names it, and the `## Language` that owns the word | `GUIDE-001`, for a path, or an item named from its crate, in a code span; `WORD-002`, for a name under `## Language`; the first check of [`REVIEW.md`](../../../REVIEW.md) for the rest |
-| changes what holds a rule: a lint, a test, a lint of the compiler | the rule's "held by", in its hub and in each skill that gives it in one line | `GUIDE-001`, for a lint id that is no row, and for a test, another function or a lint of the workspace that is gone; nothing yet for a name written away from the words and from a column that they head |
+| changes what holds a rule: a lint, a test, a lint of the compiler | the rule's "held by", in its hub and in each skill that gives it in one line | `GUIDE-001`, for a lint id that is no row, and for a name given directly after "held by" that no code holds any longer; nothing yet for a holder named elsewhere, or for a name that another file or a text still holds |
 | changes a command or one of its options | the `## Commands` of the hub that states it, and each skill that shows it | `GUIDE-007`, for a command that the guard refuses; nothing yet for one that is gone |
 | adds, moves or removes a part that has a hub | the generated lines of the hubs around it: run `cargo xtask gen` | `GUIDE-003` |
 

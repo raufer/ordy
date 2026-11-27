@@ -99,6 +99,9 @@ impl Stage for Guides {
             Change::Known { from, .. } if from == NO_COMMIT => {
                 "The repository holds no commit, so it judged every hub.".to_owned()
             }
+            Change::Known { .. } if claims::held::touches_code(&context.change) => {
+                "It judged the hubs above each changed path, and the hubs owed there; and, since the change touches a Rust or Python file, what every hub names as holding a rule.".to_owned()
+            }
             Change::Known { .. } => {
                 "It judged the hubs above each changed path, and the hubs owed there.".to_owned()
             }

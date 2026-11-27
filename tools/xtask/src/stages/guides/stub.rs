@@ -6,6 +6,7 @@
 //! as it is. It starts no program, save git where it is given git's answers.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Instant;
 
 use crate::context::Context;
@@ -28,6 +29,9 @@ pub(crate) struct Stub {
     /// What git prints, with exit 0, for a command line that holds the key:
     /// the first key that the line holds wins.
     pub(crate) git: Vec<(&'static str, &'static str)>,
+    /// Each path that the machine was asked to read, from the top, in the
+    /// order asked.
+    pub(crate) asked: Mutex<Vec<String>>,
 }
 
 /// The context of a tree at `/r` whose one crate is the tool.
@@ -69,6 +73,9 @@ impl System for Stub {
 
     fn read(&self, path: &Path) -> Result<String, String> {
         let from_top = path.strip_prefix("/r").unwrap_or(path);
+        if let Ok(mut asked) = self.asked.lock() {
+            asked.push(from_top.to_string_lossy().into_owned());
+        }
         if self
             .unreadable
             .iter()

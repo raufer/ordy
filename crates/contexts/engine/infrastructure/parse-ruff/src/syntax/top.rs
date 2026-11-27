@@ -111,9 +111,29 @@ impl Next {
                 .get(at..)
                 .and_then(|rest| rest.find(end))
                 .map(|found| at + found);
+            #[cfg(test)]
+            SEARCHED.with(|searched| {
+                let through = self.at.map_or(text.len(), |found| found + 1);
+                searched.set(searched.get() + through.saturating_sub(at));
+            });
         }
         self.at
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many bytes every finder of line ends on this thread has looked
+    /// through: kept outside the finders, so that a reading that makes new
+    /// ones, or forgets what one found, still counts each search.
+    static SEARCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Returns how many bytes the finders of line ends on this thread have
+/// looked through since the last call.
+#[cfg(test)]
+pub(super) fn searched() -> usize {
+    SEARCHED.with(|searched| searched.replace(0))
 }
 
 /// Returns whether no line that starts in `text` after `from` could start a

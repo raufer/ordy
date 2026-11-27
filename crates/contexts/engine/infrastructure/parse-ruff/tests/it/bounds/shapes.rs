@@ -2,10 +2,11 @@
 //! Texts that are not well formed, in the shapes that make a parser recover
 //! deeper than their tokens say: an open field of an f-string that takes
 //! the rest of the file for a string, a bracket closed by another kind, a
-//! `lambda` whose parameters swallow a closing bracket, lines inside a
-//! bracket that the parser reads as blocks, and a word written against a
-//! number, which the lexer reads apart. Each is read at every size without
-//! the process ending, and past the bound each is a cap.
+//! `lambda` whose parameters swallow a closing bracket, and a word written
+//! against a number, which the lexer reads apart; `lines.rs` holds the
+//! lines inside a bracket that the parser reads as blocks. Each is read at
+//! every size without the process ending, and past the bound each is
+//! left out whole: one cap, and nothing read at or after its line.
 //!
 //! Each shape states the most repetitions of it that are read with no cap,
 //! which the count's rule gives: the bound is 4,096 units, and a text that
@@ -17,33 +18,103 @@
 //! of letters and digits that opens with a digit weighs each such word
 //! that it holds.
 
+use facts::{Cap, Facts, ParseStatus};
 use ordy_parse_ruff::extract;
 
 /// One shape: its name, the most repetitions of it that are read with no
 /// cap, and the text of so many repetitions.
-type Shape = (&'static str, usize, fn(usize) -> String);
+pub(super) type Shape = (&'static str, usize, fn(usize) -> String);
 
-/// Returns whether the text of `repetitions` of `shape` hits a cap, read
-/// from a thread whose stack is 1 MiB, and nothing where the thread did
-/// not start or did not answer.
-fn capped(shape: fn(usize) -> String, repetitions: usize) -> Option<bool> {
+/// How many repetitions of a shape are read far past its bound: where a
+/// reading with no cap ends the process for each shape of `lines.rs` whose
+/// lines nest with nothing closing them between, which on the machine where
+/// it was measured happens between 6,000 and 7,000, so that a build whose
+/// frames are smaller still overflows with no cap.
+pub(super) const FAR: usize = 10_000;
+
+/// What a reading of a text answers, as the caller of the extractor sees
+/// it.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Answer {
+    /// No cap: the text is read whole, the parser's verdict whatever it is.
+    Whole,
+    /// One cap, and nothing at its line or after it in the facts: no place
+    /// that the parser refuses, no import and no definition, so that no
+    /// part of the statement left out reached the parser.
+    LeftOut,
+    /// A cap, and something at or after its line, or another cap.
+    Partly,
+}
+
+impl Answer {
+    /// Returns what `facts` answer.
+    fn of(facts: &Facts) -> Self {
+        let lines: Vec<u32> = facts
+            .header
+            .caps
+            .iter()
+            .map(|cap| match cap {
+                Cap::Depth { line, .. } => line.get(),
+            })
+            .collect();
+        let refused = match &facts.header.parse {
+            ParseStatus::Invalid(places) => places.iter().map(|place| place.line.get()).collect(),
+            ParseStatus::Valid | ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => {
+                Vec::new()
+            }
+        };
+        let read = facts
+            .imports
+            .iter()
+            .map(|import| import.place.line.get())
+            .chain(
+                facts
+                    .definitions
+                    .iter()
+                    .map(|definition| definition.place.line.get()),
+            )
+            .chain(refused);
+        match lines.as_slice() {
+            [] => Self::Whole,
+            [cap] if read.into_iter().all(|line| line < *cap) => Self::LeftOut,
+            _ => Self::Partly,
+        }
+    }
+}
+
+/// Returns what the text of `repetitions` of `shape` answers, read from a
+/// thread whose stack is 1 MiB, and nothing where the thread did not start
+/// or did not answer.
+pub(super) fn answer(shape: fn(usize) -> String, repetitions: usize) -> Option<Answer> {
     let text = shape(repetitions);
     let reading = std::thread::Builder::new()
         .stack_size(1 << 20)
-        .spawn(move || !extract(text.as_bytes()).header.caps.is_empty());
+        .spawn(move || Answer::of(&extract(text.as_bytes())));
     reading.ok().and_then(|reading| reading.join().ok())
 }
 
-/// Asserts that each of `shapes` is a cap at 10,000 repetitions, is read
-/// with no cap at none and at the most that it states, and is a cap at one
-/// more, the process ending at none of them.
+/// Asserts that each of `shapes` is left out whole at [`FAR`] repetitions,
+/// is read with no cap at none and at the most that it states, and is left
+/// out whole at one more, the process ending at none of them.
 fn assert_capped_and_never_ended(shapes: &[Shape]) {
-    for (name, most, shape) in shapes {
-        assert_eq!(capped(*shape, 10_000), Some(true), "{name} at 10,000");
-        assert_eq!(capped(*shape, 0), Some(false), "{name} at none");
-        assert_eq!(capped(*shape, *most), Some(false), "{name} at {most}");
-        assert_eq!(capped(*shape, most + 1), Some(true), "{name} past {most}");
+    for shape in shapes {
+        assert_capped_and_never_ended_at(shape, FAR);
     }
+}
+
+/// Asserts that `shape` is left out whole at `far` repetitions, is read
+/// with no cap at none and at the most that it states, and is left out
+/// whole at one more, the process ending at none of them.
+pub(super) fn assert_capped_and_never_ended_at(shape: &Shape, far: usize) {
+    let (name, most, text) = *shape;
+    assert_eq!(answer(text, far), Some(Answer::LeftOut), "{name} at {far}");
+    assert_eq!(answer(text, 0), Some(Answer::Whole), "{name} at none");
+    assert_eq!(answer(text, most), Some(Answer::Whole), "{name} at {most}");
+    assert_eq!(
+        answer(text, most + 1),
+        Some(Answer::LeftOut),
+        "{name} past {most}"
+    );
 }
 
 /// Returns a line of `open` repeated, then `0`, then `close` repeated.
@@ -57,7 +128,7 @@ fn nested(open: &str, close: &str, repetitions: usize) -> String {
 
 /// Returns `repetitions` lines of `line`, each one space deeper than the
 /// one before it, each written after `before` and ended by `end`.
-fn deeper(before: &str, line: &str, end: &str, repetitions: usize) -> String {
+pub(super) fn deeper(before: &str, line: &str, end: &str, repetitions: usize) -> String {
     let mut text = String::new();
     for level in 0..repetitions {
         text.push_str(before);
@@ -68,28 +139,13 @@ fn deeper(before: &str, line: &str, end: &str, repetitions: usize) -> String {
     text
 }
 
-/// Returns `repetitions` lines of `for x in a,:` after `first`, each one
-/// space deeper than the one before it, with a closing parenthesis on a
-/// line of its own after every tenth.
-fn strayed(first: &str, repetitions: usize) -> String {
-    let mut text = String::from(first);
-    for level in 0..repetitions {
-        text.push_str(&" ".repeat(level + 1));
-        text.push_str("for x in a,:\n");
-        if level % 10 == 9 {
-            text.push_str(")\n");
-        }
-    }
-    text
-}
-
 /// An open field of an f-string, whose rest the parser reads as code, never ends the process.
 ///
 /// Scenario: the first eleven members are texts whose first line opens a field of a triple-quoted string and closes the string with the field still open, so that a lexer takes the rest of the file for a string and the parser reads it as code; the second line nests. The first lines are `x = f'''{a'''`, the same with `t`, with `"""`, with `!r` after the name, and with a comment after it, each before parentheses; then the first of them before square brackets, minus signs, `lambda:`, `a +`, `.b`, and nested `if` blocks. The first line weighs 10, its six quotes and its brace. A bracket weighs 4, and so does `lambda:`, so 1,021 of either are read (10 + 4 × 1,021 = 4,094); a minus sign, a plus sign and a dot weigh 1, so 4,086 are read; the `if a:` under the first line weighs 2 and each deeper one 4, its indentation among them, so 1,021 are read (12 + 4 × 1,021 = 4,096). The twelfth member leaves a field open on one line, `x = f"{a"`, and writes on the next `}`, parentheses and `"`, which a lexer takes for the rest of the string and the parser reads as code: its three quotes and its brace weigh 7, so 1,022 parentheses are read (7 + 4 × 1,022 = 4,095). Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
 ///
 /// Expected behavior:
-/// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
-/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is a cap;
+/// - at 10,000 repetitions each is left out whole, and at none each is read with no cap;
+/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is left out whole;
 /// - the process ends at none of them.
 #[test]
 fn an_open_field_of_an_f_string_never_ends_the_process() {
@@ -140,8 +196,8 @@ fn an_open_field_of_an_f_string_never_ends_the_process() {
 /// Scenario: the members are seven texts. In six, each opening bracket is followed by a closing bracket of another kind, which closes nothing: `x = ` before `[),` repeated; before `{),`; before `f(],`; before `[},`; before `[)` with no comma; and a line `[)` repeated. In the seventh, `x = ` before `($),` repeated, each bracket holds `$`, which is no token of Python, so that nothing after the first is taken as closed. Each opening bracket weighs 4, so 1,024 are read (4 × 1,024 = 4,096). Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
 ///
 /// Expected behavior:
-/// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
-/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is a cap;
+/// - at 10,000 repetitions each is left out whole, and at none each is read with no cap;
+/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is left out whole;
 /// - the process ends at none of them.
 #[test]
 fn a_bracket_closed_by_another_kind_never_ends_the_process() {
@@ -158,79 +214,13 @@ fn a_bracket_closed_by_another_kind_never_ends_the_process() {
     assert_capped_and_never_ended(&shapes);
 }
 
-/// Lines inside a bracket that nothing closes, which the parser reads as blocks, never end the process.
-///
-/// Scenario: the members are seven texts that open with `x = f(`, which nothing closes, and then hold lines of `for x in a,:`, each a block deeper than the one before in the parser's reading: by one space more; by a form feed before its spaces; by a backslash and a line end before its spaces; by one space more where each line ends with a bare carriage return, and where each ends with a carriage return and a line feed; and by a backslash before its spaces with a bare carriage return after it, and with a carriage return and a line feed after it. The parenthesis weighs 4; a line weighs 3, its indentation and its colon, a line after a backslash too, since the backslash continues the line and what stands on either side of it is one indentation: so 1,364 of each are read (4 + 3 × 1,364 = 4,096). Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
-///
-/// Expected behavior:
-/// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
-/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is a cap;
-/// - the process ends at none of them.
-#[test]
-fn lines_inside_a_bracket_that_nothing_closes_never_end_the_process() {
-    let shapes: [Shape; 7] = [
-        ("a space deeper", 1_364, |n| {
-            format!("x = f(\n{}", deeper("", "for x in a,:", "\n", n))
-        }),
-        ("a form feed before the spaces", 1_364, |n| {
-            format!("x = f(\n{}", deeper("\x0c", "for x in a,:", "\n", n))
-        }),
-        ("a backslash before the spaces", 1_364, |n| {
-            format!("x = f(\n{}", deeper("\\\n", "for x in a,:", "\n", n))
-        }),
-        ("lines ended by a bare carriage return", 1_364, |n| {
-            format!("x = f(\r{}", deeper("", "for x in a,:", "\r", n))
-        }),
-        (
-            "lines ended by a carriage return and a line feed",
-            1_364,
-            |n| format!("x = f(\r\n{}", deeper("", "for x in a,:", "\r\n", n)),
-        ),
-        ("a backslash and a bare carriage return", 1_364, |n| {
-            format!("x = f(\n{}", deeper("\\\r", "for x in a,:", "\n", n))
-        }),
-        (
-            "a backslash, a carriage return and a line feed",
-            1_364,
-            |n| format!("x = f(\n{}", deeper("\\\r\n", "for x in a,:", "\n", n)),
-        ),
-    ];
-
-    assert_capped_and_never_ended(&shapes);
-}
-
-/// Lines inside a bracket that a parenthesis closes late, or that a stray one stands among, never end the process.
-///
-/// Scenario: the members are three texts of lines of `for x in a,:`, each one space deeper than the one before. The first opens with `x = f(` and closes the parenthesis after the last line: it is well formed, each line counts 2 for its indentation beside the 4 of the parenthesis, so 2,046 are read (4 + 2 × 2,046 = 4,096). The second opens with `x = f(` and holds a closing parenthesis on a line of its own after every tenth line: the first closes the call, the second closes nothing and starts a statement that is not well formed, after which each line weighs 3, so 1,385 are read (3 × 1,365 = 4,095 after the first twenty). The third opens with `x = f[`, which no parenthesis closes: the bracket weighs 4 and each line 3, so 1,364 are read (4 + 3 × 1,364 = 4,096). Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
-///
-/// Expected behavior:
-/// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
-/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is a cap;
-/// - the process ends at none of them.
-#[test]
-fn lines_among_parentheses_that_close_late_or_close_nothing_never_end_the_process() {
-    let shapes: [Shape; 3] = [
-        ("the bracket closed at the end", 2_046, |n| {
-            format!("x = f(\n{})\n", deeper("", "for x in a,:", "\n", n))
-        }),
-        ("a parenthesis after every tenth line", 1_385, |n| {
-            strayed("x = f(\n", n)
-        }),
-        ("a parenthesis among a square bracket's lines", 1_364, |n| {
-            strayed("x = f[\n", n)
-        }),
-    ];
-
-    assert_capped_and_never_ended(&shapes);
-}
-
 /// A `lambda` whose parameters swallow a closing bracket, and a statement before a statement, never end the process.
 ///
 /// Scenario: the members are six texts in which the parser keeps a level open that the tokens seem to close: `(lambda ) :` repeated on one line, where each closing parenthesis stands among a lambda's parameters; the same with a line end after each; `[lambda ] :` repeated; `lambda` alone on a line and `: (` on the next, repeated; `lambda` alone on a line and `:` on the next, repeated, where each line end stands among a lambda's parameters; and `async` repeated before `def f(): pass`. A bracket, a `lambda` and a colon weigh 8 together, so 512 of each of the first four are read (8 × 512 = 4,096); a `lambda` and a colon weigh 4, so 1,024 of the fifth are read; the last is well formed, each `async` counts 2 beside the 4 of the parenthesis, so 2,046 are read (4 + 2 × 2,046 = 4,096). Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
 ///
 /// Expected behavior:
-/// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
-/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is a cap;
+/// - at 10,000 repetitions each is left out whole, and at none each is read with no cap;
+/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is left out whole;
 /// - the process ends at none of them.
 #[test]
 fn a_lambda_whose_parameters_swallow_a_closing_bracket_never_ends_the_process() {
@@ -263,8 +253,8 @@ fn a_lambda_whose_parameters_swallow_a_closing_bracket_never_ends_the_process() 
 /// Scenario: the members are eleven texts that are not well formed and hold `0if 0else ` repeated before a last `0`: a conditional expression in each `else` of the one before, whose `if` the lexer reads apart from the `0` that it is written against. The text is made not well formed by a closing parenthesis on its first line, in the first member; in the second the same holds `1e5if 1jelse `, an exponent and a complex number; then by `$`, which is no token; by a string left open on the first line, whose quote weighs 1; and by a line that goes back to an indentation that no line before it has, after `if a:` and a line of eight spaces, which weigh 6 with the two indentations. Then, after the closing parenthesis, the expression stands in a decorator of `def f(): pass`, which weighs 6 with its `@`; in the body of a `lambda`, which weighs 4 with its colon; in the guard of a `case`, which weighs 5 with its `if`, its two colons and its indentation; after a form feed, and after a backslash and a line end, each an indentation, which weighs 2. Each `0if` weighs 1, so 4,096 are read less what the rest of the text weighs. In the last member each repetition is `0if0if 0else `, whose first run holds the word twice and weighs 2, so 2,048 are read. Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
 ///
 /// Expected behavior:
-/// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
-/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is a cap;
+/// - at 10,000 repetitions each is left out whole, and at none each is read with no cap;
+/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is left out whole;
 /// - the process ends at none of them.
 #[test]
 fn a_word_written_against_a_number_never_ends_the_process() {
@@ -315,8 +305,8 @@ fn a_word_written_against_a_number_never_ends_the_process() {
 /// Scenario: the members are fourteen texts that open with a closing parenthesis on a line of its own, which makes them not well formed, and then nest by one word or one operator. `x = ` before `not ` repeated, and before `await ` repeated, each of which weighs 1, so 4,096 are read. `async ` repeated before `def f(): pass`, which weighs 5 with its parenthesis and its colon: each `async` weighs 2, so 2,045 are read (5 + 2 × 2,045 = 4,095). In a function of one indented line, which weighs 7 with its parenthesis, its colon and its indentation, `x = ` before `yield ` repeated: each weighs 3, so 1,363 are read (7 + 3 × 1,363 = 4,096). Then `x = ` before `~` repeated; and `x = a` before each of `*a`, `/a`, `%a`, `@a`, `<a`, `>a`, `&a`, `|a` and `^a` repeated: each operator weighs 1, so 4,096 are read. Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
 ///
 /// Expected behavior:
-/// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
-/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is a cap;
+/// - at 10,000 repetitions each is left out whole, and at none each is read with no cap;
+/// - at the most repetitions that its weight gives each is read with no cap, and one repetition more is left out whole;
 /// - the process ends at none of them.
 #[test]
 fn each_word_and_each_operator_weighs_in_a_text_that_is_not_well_formed() {

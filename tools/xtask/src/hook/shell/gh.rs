@@ -101,20 +101,31 @@ fn is_option(word: &str) -> bool {
 /// of the path stands where the next word of a command may, which is the
 /// first word that is no option, or, where that word follows an option
 /// and so may be its value, a later one on the same terms.
+///
+/// The rest of the path is looked for after the first place that holds the
+/// path's word, and after the last place where a command's word may stand,
+/// and after no place between: what follows a place between is a part of
+/// what follows the first. So the words are read a number of times that
+/// the path's length bounds, however many they are.
 fn names(words: &[&str], path: &[&str]) -> bool {
     let Some((wanted, deeper)) = path.split_first() else {
         return true;
     };
     let mut value = false;
+    let mut tried = false;
     for (at, word) in words.iter().enumerate() {
         if is_option(word) {
             value = true;
             continue;
         }
-        if word == wanted && names(words.get(at + 1..).unwrap_or_default(), deeper) {
-            return true;
+        let last = !value;
+        if word == wanted && (last || !tried) {
+            if names(words.get(at + 1..).unwrap_or_default(), deeper) {
+                return true;
+            }
+            tried = true;
         }
-        if !value {
+        if last {
             return false;
         }
         value = false;

@@ -12,10 +12,9 @@
 //! may run its arguments, as a helper does that makes a command act under
 //! another account. A shell that is given a script is read by
 //! [`given`]. A script that is run by its own name is known by its name's
-//! ending, a `.` and the name of a shell ([`is_script`]), and the command
-//! is what follows its own leading options ([`past_options`]); a value of
-//! such an option is taken for the program, so the command behind it is
-//! not found.
+//! ending, a `.` and the name of a shell, and the command is what follows
+//! its own leading options ([`past_scripts`]); a value of such an option
+//! is taken for the program, so the command behind it is not found.
 
 /// Says where the command stands after a wrapping word's options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -226,10 +225,24 @@ pub fn given<'a>(rest: &'a [&'a str]) -> Vec<&'a [&'a str]> {
         .collect()
 }
 
+/// Returns `words` from the first word that is no script run by its own
+/// name and none of the options that follow one: what such scripts are
+/// given to run, however many of them stand in a row.
+#[must_use]
+pub fn past_scripts<'a>(mut words: &'a [&'a str]) -> &'a [&'a str] {
+    while let Some((first, rest)) = words.split_first() {
+        let name = first.rsplit('/').next().unwrap_or(first);
+        if !is_script(&name.to_ascii_lowercase()) {
+            break;
+        }
+        words = past_options(rest);
+    }
+    words
+}
+
 /// Whether `name`, a word's last part in small letters, names a script of a
 /// shell by its ending: a `.` and one of [`SHELLS`](super::SHELLS).
-#[must_use]
-pub fn is_script(name: &str) -> bool {
+fn is_script(name: &str) -> bool {
     super::SHELLS.iter().any(|shell| {
         name.strip_suffix(shell)
             .is_some_and(|stem| stem.ends_with('.'))
@@ -238,8 +251,7 @@ pub fn is_script(name: &str) -> bool {
 
 /// Returns `rest` from its first word that is no option: a word that opens
 /// with a dash and holds more.
-#[must_use]
-pub fn past_options<'a>(rest: &'a [&'a str]) -> &'a [&'a str] {
+fn past_options<'a>(rest: &'a [&'a str]) -> &'a [&'a str] {
     let options = rest
         .iter()
         .take_while(|word| word.len() > 1 && word.starts_with('-'))

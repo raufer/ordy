@@ -6,7 +6,7 @@ use super::on_topic;
 use crate::hook::shell::Refusal;
 
 /// The lines of `gh pr merge` that are refused.
-pub(super) const MERGED: [&str; 29] = [
+pub(super) const MERGED: [&str; 30] = [
     "gh pr merge",
     "gh pr merge 41",
     "gh pr merge 41 --squash",
@@ -21,6 +21,7 @@ pub(super) const MERGED: [&str; 29] = [
     "gh -R o/r pr merge 41",
     "gh --squash 41 pr merge",
     "gh --repo pr pr merge 41",
+    "gh --admin pr merge 41",
     "GH_REPO=o/r gh pr merge 41",
     "/opt/homebrew/bin/gh pr merge 41",
     "GH pr merge 41",
@@ -57,12 +58,13 @@ pub(super) const APPROVED: [&str; 12] = [
 /// A merge made by `gh pr merge` is refused in every form but the two that
 /// merge nothing.
 ///
-/// Scenario: the members are the 29 lines of `MERGED`: the command alone
+/// Scenario: the members are the 30 lines of `MERGED`: the command alone
 /// and with a pull request named by number, address and branch; with each
 /// way to merge, at once, armed and with an administrator's rights; with
 /// its options that take a value; with `--repo` or `-R` before the
-/// command's words and between them, and with an option of the command
-/// before `pr`; with a variable set for it, by a path and in capitals;
+/// command's words and between them, with an option of the command
+/// before `pr`, alone and with a word after it, and with `pr` twice, the
+/// first as an option's value; with a variable set for it, by a path and in capitals;
 /// behind two wrapping words, as the script of a shell and after another
 /// command; and the form that turns an armed merge off with one more thing in it: a way
 /// to merge, the value `false`, `--auto`, the option as the value of `-R`

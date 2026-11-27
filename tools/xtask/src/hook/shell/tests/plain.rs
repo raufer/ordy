@@ -11,13 +11,13 @@ use crate::hook::shell::{Refusal, judge};
 /// each of them again as a JSON string inside the harness's input.
 ///
 /// Expected behavior:
-/// - the files list 226 lines;
+/// - the files list 227 lines;
 /// - each line is judged;
 /// - each is judged in its quoted form too, which is what the shim reads.
 #[test]
 fn every_refused_line_is_judged() {
     let lines = refused();
-    assert_eq!(lines.len(), 226);
+    assert_eq!(lines.len(), 227);
     for line in lines {
         assert!(judged(line), "{line}");
         let quoted = serde_json::json!({ "tool_input": { "command": line } }).to_string();

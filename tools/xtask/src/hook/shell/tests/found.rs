@@ -290,7 +290,8 @@ fn a_line_whose_words_the_shell_builds_is_not_judged() {
 /// arguments of the text after `-c`, behind an option that opens with `+`
 /// and behind each of the shell's six options that take a value; a file
 /// run by its own name with each shell's name as its ending, behind a
-/// path, in capitals, and with options of its own first; a file run by
+/// path, in capitals, with a name that opens as one of git's own programs
+/// does, and with options of its own first; a file run by
 /// `.` and by `source`; the text after `-c`, where the push stands from
 /// the name that the text is given and from the word after it; the
 /// arguments of a script that `-s` reads from standard input; and one
@@ -317,6 +318,7 @@ fn the_words_after_a_script_are_read_as_a_command() {
             "bash +O extglob --rcfile rc act git push -f",
             "bash +e -c '\"$@\"' act git push -f",
             "scratch/ACT.SH git push -f",
+            "./git-act.sh git push -f",
             "./act.sh --quiet -v git push -f",
             ". ./act.sh git push -f",
             "source act git push -f",
@@ -367,21 +369,27 @@ fn what_a_script_is_given_goes_ahead_where_it_is_no_refused_command() {
     }
 }
 
-/// A script that runs a script is read eight deep, and refused unread
-/// beyond.
+/// A shell that is given a script is read eight deep, and refused unread
+/// beyond; scripts that are run by their own names are read however many
+/// they are.
 ///
 /// Scenario: a forced push behind eight scripts, each given to `sh` and
-/// each the argument of the one before; then behind nine.
+/// each the argument of the one before, and behind nine; then behind
+/// 20,000 scripts that are run by their own names, each the argument of
+/// the one before.
 ///
 /// Expected behavior:
-/// - eight deep, the push is read and refused as forced;
-/// - nine deep, the line is refused as unread.
+/// - eight shells deep, the push is read and refused as forced;
+/// - nine deep, the line is refused as unread;
+/// - behind the 20,000 scripts, the push is read and refused as forced.
 #[test]
 fn scripts_nested_too_deep_are_refused_unread() {
     let nested = |levels: usize| format!("{}git push -f", "sh act.sh ".repeat(levels));
+    let many = format!("{}git push -f", "./act.sh ".repeat(20_000));
 
     assert_eq!(on_topic(&nested(8)), Some(forced("-f")));
     assert_eq!(on_topic(&nested(9)), Some(Refusal::Unread));
+    assert_eq!(on_topic(&many), Some(forced("-f")));
 }
 
 /// A line with quotes, a line feed and a substitution is read as text, and

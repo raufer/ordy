@@ -27,8 +27,9 @@
 //! judged as a command of their own, since a script may run its arguments:
 //! after a shell, `.` or `source` ([`wrap::given`]), and after a file that
 //! is run by its own name and ends in `.` and a shell's name
-//! ([`wrap::is_script`]). A script that runs a script is read
-//! eight deep, as a script that holds one is.
+//! ([`wrap::past_scripts`]). A shell that is given a script which is
+//! given a shell is read eight deep, as a script that holds one is, and
+//! refused unread beyond.
 //!
 //! Not judged: a word that the shell builds when it runs (a variable, an
 //! alias, a function's later call, `eval`, `xargs`, a brace or an escape
@@ -227,7 +228,8 @@ fn one(simple: &Simple, branch: Option<&str>, depth: usize) -> Option<Refusal> {
 }
 
 /// Judges the words of one command: the variables set for it, then its
-/// program, or what a wrapping word runs.
+/// program, behind any script that is run by its own name, or what a
+/// wrapping word runs.
 fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Option<Refusal> {
     if depth > SCRIPTS {
         return Some(Refusal::Unread);
@@ -237,18 +239,14 @@ fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Op
     if let Some(refusal) = before.iter().find_map(|word| configures(word)) {
         return Some(refusal);
     }
-    let (first, rest) = after.split_first()?;
+    let (first, rest) = wrap::past_scripts(after).split_first()?;
     let written = first.rsplit('/').next().unwrap_or(first);
     if EXPORTS.contains(&written) {
         return rest.iter().find_map(|word| configures(word));
     }
     let name = written.to_ascii_lowercase();
     let Some(program) = named(&name) else {
-        let Some(wrapper) = WRAPPERS.iter().find(|wrapper| wrapper.name == written) else {
-            return wrap::is_script(&name)
-                .then(|| wrap::past_options(rest))
-                .and_then(|command| run(command, fed, branch, depth));
-        };
+        let wrapper = WRAPPERS.iter().find(|wrapper| wrapper.name == written)?;
         let runs = wrap::runs(wrapper, rest);
         return runs
             .lines

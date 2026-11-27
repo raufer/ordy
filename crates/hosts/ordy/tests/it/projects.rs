@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program over the files of a repository's projects: each project's `pyproject.toml` read for the roots that it states, a form that is not read named, and a file that states a root holding no file, or that cannot be read, refusing the codebase.
+//! The program over the files of a repository's projects: each project's `pyproject.toml` read for the roots that it states, a stated root dropped named with the file that states it, and a project passed over named with why.
 
 use std::path::Path;
-use std::process::Output;
 
-use formats::{Listed, Outcome};
+use formats::{DroppedRoot, Listed, RootSource, Why};
 
 use crate::profile::{fresh, placed, profiled, ran};
 
@@ -21,8 +20,15 @@ pub(crate) fn repository(
     Ok(made.status.success())
 }
 
-/// A refusal as a test reads it: its reason, its details, and the status of the process.
-type Refused = (String, Vec<(String, String)>, Option<i32>);
+/// Returns what the program prints when it is asked `profile` of `folder`, as the user whose home is `home`.
+///
+/// # Errors
+///
+/// Where the program cannot be started.
+fn asked(folder: &Path, home: &Path) -> std::io::Result<std::process::Output> {
+    let words = [std::ffi::OsStr::new("profile"), folder.as_os_str()];
+    ran(env!("CARGO_BIN_EXE_ordy"), &words, home, &[("HOME", home)])
+}
 
 /// The first repository's files: a project of hatchling whose package is `src` itself, two of its modules that import each other, and a project of a backend that is not read.
 const STATED: [(&str, &str); 5] = [
@@ -40,7 +46,7 @@ const STATED: [(&str, &str); 5] = [
 ];
 
 /// The second repository's files: a project of `uv_build` whose root `lib` holds no file.
-pub(crate) const ROOTLESS: [(&str, &str); 2] = [
+const ROOTLESS: [(&str, &str); 2] = [
     (
         "pyproject.toml",
         "[build-system]\nbuild-backend = \"uv_build\"\n[tool.uv.build-backend]\nmodule-root = \"lib\"\n",
@@ -48,33 +54,15 @@ pub(crate) const ROOTLESS: [(&str, &str); 2] = [
     ("app.py", ""),
 ];
 
-/// Returns the reason that the line of `printed` refuses with, and its exit, or what it printed when it carries no refusal.
-fn refused(printed: &Output) -> Result<Refused, String> {
-    let line = String::from_utf8_lossy(&printed.stdout).into_owned();
-    let output = formats::Output::read(&line).map_err(|_| line.clone())?;
-    match output.outcome() {
-        Outcome::Refusal { refusal, .. } => Ok((
-            refusal.reason().to_owned(),
-            refusal
-                .details()
-                .iter()
-                .map(|(key, value)| (key.clone(), value.as_str().unwrap_or_default().to_owned()))
-                .collect(),
-            printed.status.code(),
-        )),
-        Outcome::Result { .. } => Err(line),
-    }
-}
-
-/// The program reads each project's file for its roots: the folders that it states are roots, a form that is not read is named, and a file that states a root holding no file, or that cannot be read, refuses the codebase.
+/// The program reads each project's file for its roots: the folders that it states and that hold a file are roots, one that holds none is dropped, and a project passed over, for a form that is not read or an invalid file, is rooted where it infers and named with why.
 ///
 /// Scenario: three repositories that `git init` made. The first holds a project of hatchling whose `packages` names `src`, the package itself, whose `src/a.py` imports `src.b` and `src/b.py` imports `src.a`; and the project `tools`, whose backend is `maturin`. The second's project is of `uv_build` and names the `module-root` `lib`, which holds no file. The third's `pyproject.toml` is no TOML. The program is asked `profile` of each by its path.
 ///
 /// Expected behavior:
-/// - the three repositories are made;
-/// - the first exits `0`: its one cycle holds `src/a.py` and `src/b.py`, under the root that its file states, and the one statement of roots not read is `tools/pyproject.toml`;
-/// - the second is refused `unknown_root`, with the folder as it was asked, the root `lib` and its source `pyproject.toml`, and exits `3`;
-/// - the third is refused `unreadable_project`, with the project `pyproject.toml`, and exits `6`.
+/// - the three repositories are made, and each profile exits `0`;
+/// - the first's one cycle holds `src/a.py` and `src/b.py`, under the top, stated by `pyproject.toml`, and `tools`, inferred; its one project passed over is `tools/pyproject.toml`, for a form that is not read;
+/// - the second drops `lib`, stated by `pyproject.toml`, which holds no file, is rooted at the top, inferred, and passes nothing over;
+/// - the third is rooted at the top, inferred, and passes `pyproject.toml` over for its invalid file, in the words of the reader of TOML.
 #[test]
 fn the_program_reads_each_project_s_file_for_its_roots() {
     let (room, home) = fresh("projects").unwrap();
@@ -93,53 +81,141 @@ fn the_program_reads_each_project_s_file_for_its_roots() {
         )
         .unwrap(),
     ];
-    let ask = |folder: &Path| {
-        let words = ["profile", folder.to_str().unwrap()];
-        ran(
-            env!("CARGO_BIN_EXE_ordy"),
-            &words,
-            &home,
-            &[("HOME", home.as_path())],
-        )
-        .unwrap()
-    };
+    let ask = |folder: &Path| asked(folder, &home).unwrap();
 
-    let read = ask(&stated);
-    let unknown = refused(&ask(&rootless));
-    let unread = refused(&ask(&broken));
+    let answered = [ask(&stated), ask(&rootless), ask(&broken)];
 
     assert_eq!(made, [true, true, true]);
-    assert_eq!(read.status.code(), Some(0));
-    let profile = profiled(&read).unwrap();
-    let largest = profile.cycles.largest.as_ref().map(Listed::files);
+    let codes: Vec<Option<i32>> = answered
+        .iter()
+        .map(|printed| printed.status.code())
+        .collect();
+    assert_eq!(codes, [Some(0); 3]);
+    let [first, second, third] = answered.map(|printed| profiled(&printed).unwrap());
+    let largest = first.cycles.largest.as_ref().map(Listed::files);
     let cycle = ["src/a.py".to_owned(), "src/b.py".to_owned()];
-    assert_eq!((profile.cycles.count, largest), (1, Some(&cycle[..])));
-    assert_eq!(
-        profile.unread.stated_roots.files(),
-        ["tools/pyproject.toml"]
-    );
-    let pairs = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
-        pairs
+    assert_eq!((first.cycles.count, largest), (1, Some(&cycle[..])));
+    let used = |profile: &formats::Profile| -> Vec<(String, RootSource)> {
+        profile
+            .roots
+            .used
+            .items()
             .iter()
-            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .map(|root| (root.folder.clone(), root.source.clone()))
+            .collect()
+    };
+    let stated_by = RootSource::Stated {
+        file: "pyproject.toml".to_owned(),
+    };
+    assert_eq!(
+        used(&first),
+        [
+            (".".to_owned(), stated_by),
+            ("tools".to_owned(), RootSource::Inferred)
+        ]
+    );
+    let passed = |profile: &formats::Profile| -> Vec<(String, Why)> {
+        profile
+            .roots
+            .passed_over
+            .items()
+            .iter()
+            .map(|passed| (passed.file.clone(), passed.why.clone()))
             .collect()
     };
     assert_eq!(
-        unknown,
-        Ok((
-            "unknown_root".to_owned(),
-            pairs(&[
-                ("folder", rootless.to_str().unwrap()),
-                ("root", "lib"),
-                ("source", "pyproject.toml")
-            ]),
-            Some(3)
-        ))
+        passed(&first),
+        [("tools/pyproject.toml".to_owned(), Why::Form)]
     );
-    let (reason, details, exit) = unread.unwrap();
-    assert_eq!((reason.as_str(), exit), ("unreadable_project", Some(6)));
+    let top = [(".".to_owned(), RootSource::Inferred)];
+    assert_eq!((used(&second), used(&third)), (top.to_vec(), top.to_vec()));
+    assert_eq!(passed(&second), []);
     assert_eq!(
-        details[1],
-        ("project".to_owned(), "pyproject.toml".to_owned())
+        second.roots.dropped.items(),
+        [DroppedRoot {
+            folder: "lib".to_owned(),
+            file: "pyproject.toml".to_owned(),
+        }]
     );
+    let invalid = passed(&third);
+    assert!(
+        matches!(&invalid[..], [(file, Why::Invalid { detail })] if file == "pyproject.toml" && detail.starts_with("the file is no TOML: ")),
+        "{invalid:?}"
+    );
+}
+
+/// The files of a repository whose project of setuptools finds its packages under `lib` and `plugins`, which holds no file of the codebase.
+const DROPPING: [(&str, &str); 5] = [
+    (
+        "pyproject.toml",
+        "[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[tool.setuptools.packages.find]\nwhere = [\"lib\", \"plugins\"]\n",
+    ),
+    ("lib/shop/__init__.py", ""),
+    ("lib/shop/cart.py", "import shop.pricing\n"),
+    ("lib/shop/pricing.py", "import shop.cart\n"),
+    ("plugins/README.txt", "No plugin yet.\n"),
+];
+
+/// The files of a repository whose project of poetry-core names the package `shop` from `lib` and the package `extra` from `plugins`, which holds no file of the codebase.
+const POETRY: [(&str, &str); 5] = [
+    (
+        "pyproject.toml",
+        "[build-system]\nbuild-backend = \"poetry.core.masonry.api\"\n[tool.poetry]\npackages = [{include = \"shop\", from = \"lib\"}, {include = \"extra\", from = \"plugins\"}]\n",
+    ),
+    ("lib/shop/__init__.py", ""),
+    ("lib/shop/cart.py", "import shop.pricing\n"),
+    ("lib/shop/pricing.py", "import shop.cart\n"),
+    ("plugins/extra/README.txt", "No plugin yet.\n"),
+];
+
+/// The program drops each stated root that holds no file, whatever the backend that states it, keeps the project's other stated root, and names the root dropped.
+///
+/// Scenario: two repositories that `git init` made, each holding `lib/shop/cart.py`, which imports `shop.pricing`, and `lib/shop/pricing.py`, which imports `shop.cart`: one whose project of setuptools has the `where` `lib` and `plugins`, `plugins` holding `README.txt` alone; and one whose project of poetry-core names `shop` from `lib` and `extra` from `plugins`, `plugins/extra` holding `README.txt` alone. The program is asked `profile` of each by its path.
+///
+/// Expected behavior:
+/// - each repository is made, and each profile exits `0`;
+/// - in each, the one root is `lib`, stated by `pyproject.toml`, under which the one cycle holds `lib/shop/cart.py` and `lib/shop/pricing.py`;
+/// - in each, `plugins` is dropped, stated by `pyproject.toml`, and no project is passed over.
+#[test]
+fn the_program_drops_a_stated_root_that_holds_no_file_and_keeps_the_others() {
+    let (room, home) = fresh("dropping").unwrap();
+    let (setuptools, poetry) = (room.join("setuptools"), room.join("poetry"));
+    let made = [
+        repository(&setuptools, &home, &DROPPING).unwrap(),
+        repository(&poetry, &home, &POETRY).unwrap(),
+    ];
+    let ask = |folder: &Path| asked(folder, &home).unwrap();
+
+    let printed = [ask(&setuptools), ask(&poetry)];
+
+    assert_eq!(made, [true, true]);
+    for printed in printed {
+        assert_eq!(printed.status.code(), Some(0));
+        let profile = profiled(&printed).unwrap();
+        let used: Vec<(String, RootSource)> = profile
+            .roots
+            .used
+            .items()
+            .iter()
+            .map(|root| (root.folder.clone(), root.source.clone()))
+            .collect();
+        let stated = RootSource::Stated {
+            file: "pyproject.toml".to_owned(),
+        };
+        assert_eq!(used, [("lib".to_owned(), stated)]);
+        let cycle = [
+            "lib/shop/cart.py".to_owned(),
+            "lib/shop/pricing.py".to_owned(),
+        ];
+        let largest = profile.cycles.largest.as_ref().map(Listed::files);
+        assert_eq!((profile.cycles.count, largest), (1, Some(&cycle[..])));
+        assert_eq!(
+            profile.roots.dropped.items(),
+            [DroppedRoot {
+                folder: "plugins".to_owned(),
+                file: "pyproject.toml".to_owned(),
+            }]
+        );
+        assert_eq!(profile.roots.passed_over.total(), 0);
+    }
 }

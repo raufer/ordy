@@ -5,7 +5,8 @@
 //! hooks' hub says; and the tests that hold a committed file or folder to the
 //! code, which read it from the tree when they run: `table/census.rs`, which
 //! reads the tool's sources and hubs, `ci/workflow.rs`, which lists the
-//! folder of the workflows, and `changelog/table.rs`, which reads the file
+//! folder of the workflows, `guides/harness.rs`, which reads the link that
+//! a harness finds the skills by, and `changelog/table.rs`, which reads the file
 //! that the versioning page's example names, or the release entries. It holds each lint of the workspace and each
 //! stage of `verify` with a case that must fail.
 //!

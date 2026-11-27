@@ -202,9 +202,11 @@ fn edges(
 ) {
     if let Some(root) = &statement.external {
         builder.external(from, root, statement.loads);
+        builder.statement_entering(from, root, statement.at);
     }
     if let Some(name) = &statement.missing {
         builder.missing(from, name, statement.loads);
+        builder.statement_missing(from, statement.at);
     }
     let path = |file: usize| files.get(file).map(|read| read.path);
     let parents = statement.on_the_way.iter().filter(|file| **file != place);

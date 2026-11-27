@@ -48,11 +48,12 @@ Held by the sixth check of [`REVIEW.md`](../../../../REVIEW.md), a behaviour and
 
 ## Removing a promise
 
-**A statement leaves the page in the change that stops holding it,** so that the page is never wider than what is held.
+**A statement stops promising in the change that stops holding it,** so that the page is never wider than what is held, and no other statement's number moves.
 
+- Where it is the last statement of its section, it leaves the page, and its row leaves the last section with it.
+- Where a statement of its section follows it, it stays at its number as one line that says where its matter went, such as "A missing import is not counted here: `imports.missing` counts them (10.3)", and its row says what holds that line, or that the code alone does. A list of a page has no gap, so this is how a number stays put.
 - If a caller could still take the thing for a promise, it gains its line under what is not promised.
 - The test that held it goes or changes in the same change. A test of Rust that is removed, skipped or loosened owes its trailer, `Test-Change`, which names the test and says why: `TEST-016` asks for it.
-- The statement's row leaves the last section with it.
 
 Held by nothing yet, for the statement; by `TEST-016`, for its test.
 

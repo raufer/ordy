@@ -10,8 +10,10 @@
 //!
 //! [`roots`] gives a codebase's roots in their order, each a [`Root`]
 //! with its [`Source`]: those given, or else each [`Project`]'s own,
-//! stated or inferred from its files; or why the codebase has none, an
-//! [`Unfound`]. It reads no file: what a project [`States`] is given.
+//! stated or inferred from its files, with each project passed over, a
+//! [`Passed`] with its [`Why`], all in a [`Found`]; or why the codebase
+//! has none, an [`Unfound`]. It reads no file: what a project [`States`]
+//! is given.
 //!
 //! [`link`] reads a [`Codebase`] as written, its files with their facts,
 //! its roots in their order and its [`LazyMode`], into a [`Builder`]:
@@ -101,12 +103,12 @@ mod roots;
 mod snapshot;
 mod view;
 
-pub use build::{BuildError, Builder};
+pub use build::{BuildError, Builder, Statements};
 pub use edge::{Certainty, Edge, Loads};
 pub use graph::{Edges, External, Given, Graph, Missing, Resolved};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice, Written, link};
-pub use roots::{Project, Root, Source, States, Unfound, roots};
+pub use roots::{Dropped, Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use view::{Components, Followed, Point, View};

@@ -7,7 +7,10 @@ use std::fmt;
 use serde_json::{Map, Value};
 
 use super::listed::Listed;
-use super::result::{Cycles, Files, LeftOut, PROFILE_VERSION, Profile, Revision, Unread, WHEN};
+use super::parts::{imports, roots};
+use super::result::{
+    Cycles, Files, LeftOut, PROFILE_VERSION, Possible, Profile, Revision, Unread, WHEN,
+};
 use crate::PROGRAM;
 use crate::version::reads_as;
 
@@ -49,12 +52,12 @@ impl fmt::Display for ProfileError {
 impl std::error::Error for ProfileError {}
 
 /// Returns the refusal of the field at `field`, where the reader expected `expected`.
-const fn refuse(field: &'static str, expected: &'static str) -> ProfileError {
+pub(super) const fn refuse(field: &'static str, expected: &'static str) -> ProfileError {
     ProfileError::Field { field, expected }
 }
 
 /// Returns the object at `key` of `fields`.
-fn object<'v>(
+pub(super) fn object<'v>(
     fields: &'v Map<String, Value>,
     key: &str,
     field: &'static str,
@@ -66,7 +69,11 @@ fn object<'v>(
 }
 
 /// Returns the whole number at `key` of `fields`, which is not negative.
-fn count(fields: &Map<String, Value>, key: &str, field: &'static str) -> Result<u64, ProfileError> {
+pub(super) fn count(
+    fields: &Map<String, Value>,
+    key: &str,
+    field: &'static str,
+) -> Result<u64, ProfileError> {
     fields
         .get(key)
         .and_then(Value::as_u64)
@@ -151,25 +158,52 @@ fn left_out(fields: &Map<String, Value>) -> Result<LeftOut, ProfileError> {
     })
 }
 
-/// Returns the cycles that `fields` state: the point, how many, and the largest exactly when there is one.
+/// Returns how many cycles `fields` count under `field`, and the largest exactly when there is one, of 2 files or more.
+fn counted(
+    fields: &Map<String, Value>,
+    field: &'static str,
+    largest_field: &'static str,
+    expected: &'static str,
+) -> Result<(u64, Option<Listed>), ProfileError> {
+    let count = count(fields, "count", field)?;
+    let largest = match (fields.get("largest"), count) {
+        (None, 0) => None,
+        (Some(Value::Object(part)), 1..) => Some(
+            listed(part, largest_field)
+                .ok()
+                .filter(|largest| largest.total() >= 2)
+                .ok_or(refuse(largest_field, expected))?,
+        ),
+        (None | Some(_), _) => return Err(refuse(largest_field, expected)),
+    };
+    Ok((count, largest))
+}
+
+/// Returns the cycles that `fields` state: the point, how many, the largest exactly when there is one, and those that only possible edges close, counted alike.
 fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
     if fields.get("when").and_then(Value::as_str) != Some(WHEN) {
         return Err(refuse("cycles.when", "`at-import`"));
     }
-    let count = count(fields, "count", "cycles.count")?;
-    let expected =
-        "an object when `cycles.count` is 1 or more, of 2 files or more, and absent when it is 0";
-    let largest = match (fields.get("largest"), count) {
-        (None, 0) => None,
-        (Some(Value::Object(part)), 1..) => Some(
-            listed(part, "cycles.largest")
-                .ok()
-                .filter(|largest| largest.total() >= 2)
-                .ok_or(refuse("cycles.largest", expected))?,
-        ),
-        (None | Some(_), _) => return Err(refuse("cycles.largest", expected)),
-    };
-    Ok(Cycles { count, largest })
+    let (count, largest) = counted(
+        fields,
+        "cycles.count",
+        "cycles.largest",
+        "an object when `cycles.count` is 1 or more, of 2 files or more, and absent when it is 0",
+    )?;
+    let (possible, possible_largest) = counted(
+        object(fields, "possible", "cycles.possible")?,
+        "cycles.possible.count",
+        "cycles.possible.largest",
+        "an object when `cycles.possible.count` is 1 or more, of 2 files or more, and absent when it is 0",
+    )?;
+    Ok(Cycles {
+        count,
+        largest,
+        possible: Possible {
+            count: possible,
+            largest: possible_largest,
+        },
+    })
 }
 
 /// Returns whether `list` provably lacks `path`: it does not name it, and either names every file that it counts or names a later path, since it names its first paths in their order.
@@ -205,22 +239,31 @@ fn stand_among(lists: &[&Listed], files: u128) -> bool {
 /// holds. A file that was not read whole is a file of the graph, as each
 /// file that a list counts is: so a list's `total`, with the paths that
 /// the other lists name and that it provably lacks, is no more than the
-/// graph's files, which are added up with room to spare. What was left
-/// out, and each project's `pyproject.toml`, are no files of the graph, and
-/// are held to no count of files.
+/// graph's files, which are added up with room to spare. The cycles that
+/// only possible edges close fit the source files as the certain ones do,
+/// and their largest is a list of the graph's files. What was left out,
+/// the roots, and each project's `pyproject.toml`, are no files of the
+/// graph, and are held to no count of files.
 fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
-    let fitted = profile.cycles.largest.as_ref().is_none_or(|largest| {
-        profile
-            .cycles
-            .count
-            .checked_sub(1)
-            .and_then(|others| others.checked_mul(2))
-            .and_then(|others| largest.total().checked_add(others))
-            .is_some_and(|needed| needed <= profile.files.source)
-    });
-    if !fitted {
+    let fits = |count: u64, largest: Option<&Listed>| {
+        largest.is_none_or(|largest| {
+            count
+                .checked_sub(1)
+                .and_then(|others| others.checked_mul(2))
+                .and_then(|others| largest.total().checked_add(others))
+                .is_some_and(|needed| needed <= profile.files.source)
+        })
+    };
+    if !fits(profile.cycles.count, profile.cycles.largest.as_ref()) {
         return Err(refuse(
             "cycles",
+            "cycles that fit the source files: the largest's `total`, and two files for each other cycle, no more than `files.source`",
+        ));
+    }
+    let possible = &profile.cycles.possible;
+    if !fits(possible.count, possible.largest.as_ref()) {
+        return Err(refuse(
+            "cycles.possible",
             "cycles that fit the source files: the largest's `total`, and two files for each other cycle, no more than `files.source`",
         ));
     }
@@ -236,6 +279,7 @@ fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
         .cycles
         .largest
         .iter()
+        .chain(&profile.cycles.possible.largest)
         .chain([&profile.unread.not_admitted, &profile.unread.capped])
         .collect();
     if !stand_among(&lists, files) {
@@ -282,6 +326,8 @@ impl Profile {
             source: count(files, "source", "files.source")?,
             test: count(files, "test", "files.test")?,
         };
+        let roots = roots(object(fields, "roots", "roots")?)?;
+        let imports = imports(object(fields, "imports", "imports")?)?;
         let cycles = cycles(object(fields, "cycles", "cycles")?)?;
         let unread = object(fields, "unread", "unread")?;
         let unread = Unread {
@@ -290,17 +336,14 @@ impl Profile {
                 "unread.not_admitted",
             )?,
             capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
-            missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
             left_out: left_out(object(unread, "left_out", "unread.left_out")?)?,
-            stated_roots: listed(
-                object(unread, "stated_roots", "unread.stated_roots")?,
-                "unread.stated_roots",
-            )?,
         };
         coherent(Self {
             producer,
             revision,
             files,
+            roots,
+            imports,
             cycles,
             unread,
         })

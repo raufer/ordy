@@ -1,6 +1,8 @@
 # How work lands
 
-A change reaches `main` as a pull request. These files say how, and each is the one home of what it states. Read them before you commit, and again before you push.
+A change reaches `main` as a pull request. **On a branch other than `main`, a finished change is yours to commit and to take to `main`: you are asked to, here.** [`.agents/skills/shipping/SKILL.md`](../../.agents/skills/shipping/SKILL.md) holds the steps in their order, from the commit to `cargo xtask land`: follow it, and no command of a harness in its place. On `main`, commit and push only when you are asked.
+
+These files say how, and each is the one home of what it states. Read them before you commit, and again before you push.
 
 - **How a change is built, checked and sent; what an agent's commit carries; what text from outside is to an agent:** [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 - **How a change is judged:** `cargo xtask verify`, whose contract is in [`tools/xtask/AGENTS.md`](../../tools/xtask/AGENTS.md).

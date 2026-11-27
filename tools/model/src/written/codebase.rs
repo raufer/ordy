@@ -36,6 +36,11 @@ pub struct Import {
     pub imported: Imported,
     /// The hop word that the order of 2.6 reads where its statement stands.
     pub loads: Loads,
+    /// Which statement of its file writes it, by a number that the caller
+    /// gives each statement of the file, as where it stands does, the
+    /// imports of one statement sharing it (2.18); none where the caller
+    /// numbers no statement.
+    pub statement: Option<NonZeroU32>,
 }
 
 /// What an import names, in its statement's form (2.18).
@@ -88,6 +93,7 @@ impl Import {
                 module: module.to_owned(),
             },
             loads,
+            statement: None,
         }
     }
 
@@ -103,6 +109,7 @@ impl Import {
                 name: name.to_owned(),
             },
             loads,
+            statement: None,
         }
     }
 
@@ -119,6 +126,17 @@ impl Import {
                 name: name.to_owned(),
             },
             loads,
+            statement: None,
+        }
+    }
+
+    /// Returns this import as one that the statement numbered `statement`
+    /// of its file writes (2.18).
+    #[must_use]
+    pub fn in_statement(self, statement: NonZeroU32) -> Self {
+        Self {
+            statement: Some(statement),
+            ..self
         }
     }
 }

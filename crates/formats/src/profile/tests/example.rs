@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The page's example profile, as the tests read it: its line, the profile that it states, and the line changed for a planted case.
+//! A profile in the page's form, as the tests read it: its line, the profile that it states, and the line changed for a planted case.
 
 use serde_json::Value;
 
-use crate::{Cycles, Files, LeftOut, Listed, PROFILE_SCHEMA, Profile, Revision, Unread};
+use crate::{
+    Bounded, Cycles, DroppedRoot, External, Files, Imports, LeftOut, Listed, Missing,
+    PROFILE_SCHEMA, Package, PassedOver, Possible, Profile, Revision, RootSource, Roots, Unread,
+    UsedRoot, Why,
+};
 
-/// The profile of the page's example, as one line: 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, one link left out, and the top's `pyproject.toml`, whose statement of roots was not read.
-pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":1,"total":1,"truncated":false,"files":["pyproject.toml"]}}}"#;
+/// A profile in the page's form, as one line: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 5 statements into two external packages, `requests` by 3 and `yaml` by 2, and one statement writing two missing imports; a cycle of three files and one of two, and none that only possible edges close; one file that is not admitted; and one link left out.
+pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"src","source":"stated","file":"pyproject.toml"},{"folder":"tools","source":"inferred"}]},"dropped":{"count":1,"total":1,"truncated":false,"roots":[{"folder":"plugins","file":"pyproject.toml"}]},"passed_over":{"count":1,"total":1,"truncated":false,"projects":[{"file":"tools/pyproject.toml","why":"form"}]}},"imports":{"external":{"statements":5,"packages":{"count":2,"total":2,"truncated":false,"names":[{"name":"requests","statements":3},{"name":"yaml","statements":2}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#;
 
 /// A change that a test makes to the example's profile.
 pub(super) type Plant = fn(&mut Value);
@@ -22,6 +26,47 @@ pub(super) fn example() -> Profile {
         producer: "ordy 0.1.0".to_owned(),
         revision: Revision::Working,
         files: Files { source: 6, test: 1 },
+        roots: Roots {
+            used: Bounded::of(vec![
+                UsedRoot {
+                    folder: "src".to_owned(),
+                    source: RootSource::Stated {
+                        file: "pyproject.toml".to_owned(),
+                    },
+                },
+                UsedRoot {
+                    folder: "tools".to_owned(),
+                    source: RootSource::Inferred,
+                },
+            ]),
+            dropped: Bounded::of(vec![DroppedRoot {
+                folder: "plugins".to_owned(),
+                file: "pyproject.toml".to_owned(),
+            }]),
+            passed_over: Bounded::of(vec![PassedOver {
+                file: "tools/pyproject.toml".to_owned(),
+                why: Why::Form,
+            }]),
+        },
+        imports: Imports {
+            external: External {
+                statements: 5,
+                packages: Bounded::of(vec![
+                    Package {
+                        name: "requests".to_owned(),
+                        statements: 3,
+                    },
+                    Package {
+                        name: "yaml".to_owned(),
+                        statements: 2,
+                    },
+                ]),
+            },
+            missing: Missing {
+                statements: 1,
+                names: 2,
+            },
+        },
         cycles: Cycles {
             count: 2,
             largest: Some(Listed::of(&paths(&[
@@ -29,17 +74,19 @@ pub(super) fn example() -> Profile {
                 "billing/ledger.py",
                 "billing/totals.py",
             ]))),
+            possible: Possible {
+                count: 0,
+                largest: None,
+            },
         },
         unread: Unread {
             not_admitted: Listed::of(&paths(&["legacy/old.py"])),
             capped: Listed::of(&[]),
-            missing_imports: 2,
             left_out: LeftOut {
                 links: Listed::of(&paths(&["venv"])),
                 nested: Listed::of(&[]),
                 not_text: Listed::of(&[]),
             },
-            stated_roots: Listed::of(&paths(&["pyproject.toml"])),
         },
     }
 }

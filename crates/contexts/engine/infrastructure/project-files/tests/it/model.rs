@@ -231,7 +231,7 @@ fn modelled(reading: ports::Reading) -> Reading {
         ports::Reading::Roots(folders) => Reading::Roots(folders),
         ports::Reading::Nothing => Reading::Nothing,
         ports::Reading::NotRead => Reading::NotRead,
-        ports::Reading::Unread(_) => Reading::Unread,
+        ports::Reading::Invalid(_) => Reading::Invalid,
     }
 }
 
@@ -255,7 +255,7 @@ pub(crate) fn differing(files: &[(String, BTreeMap<String, Value>, Vec<String>)]
 ///
 /// Expected behavior:
 /// - 16,929 files are read, and the reader's reading of each is the model's;
-/// - the bytes that are no TOML cannot be read, by the reader as by the model, the reader saying that the file is no TOML.
+/// - the bytes that are no TOML are invalid, by the reader as by the model, the reader saying that the file is no TOML.
 #[test]
 fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
     let few = [text("lib"), list(vec![text("b"), text("a")]), Value::Other];
@@ -277,9 +277,9 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
 
     assert_eq!(files.len(), 16_929);
     assert_eq!(differing(&files), Vec::<String>::new());
-    assert_eq!(stated("p", None, &[]), Reading::Unread);
+    assert_eq!(stated("p", None, &[]), Reading::Invalid);
     assert!(
-        matches!(&broken, ports::Reading::Unread(why) if why.starts_with("the file is no TOML: ")),
+        matches!(&broken, ports::Reading::Invalid(why) if why.starts_with("the file is no TOML: ")),
         "{broken:?}"
     );
 }
@@ -287,7 +287,7 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
 /// A key's path from a file's top, and the value that it is given.
 type Statement = (&'static [&'static str], Value);
 
-/// Returns the statements that two keys make together in the readings of setuptools and hatchling: each key that one reads beside another, of a form that states a folder, that is not read or that cannot be read.
+/// Returns the statements that two keys make together in the readings of setuptools and hatchling: each key that one reads beside another, of a form that states a folder, that is not read or that is invalid.
 fn statements() -> Vec<Statement> {
     let texts = |items: &[&str]| list(items.iter().map(|item| text(item)).collect());
     let package_dir: &'static [&'static str] = &["tool", "setuptools", "package-dir"];

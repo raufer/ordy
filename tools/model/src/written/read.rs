@@ -2,6 +2,7 @@
 //! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports (2.21 to 2.27 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 
 use crate::graph::{Certainty, Edge, File, IMPORT_STATEMENT, Loads};
 
@@ -25,19 +26,50 @@ pub struct External {
     pub loads: Loads,
 }
 
-/// A missing import of a file: a statement whose name the codebase holds
-/// in part and no further, or a relative name that names nothing (2.27).
+/// A statement of a file that names an external package: one for each
+/// statement and each package that it names, kept so that the
+/// statements that name a package can be counted (2.26).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Entering {
+    /// The file whose statement names the package.
+    pub file: File,
+    /// The package's import root.
+    pub package: String,
+    /// The statement's number in its file, where the caller gives one
+    /// (2.18).
+    pub statement: Option<NonZeroU32>,
+}
+
+/// A missing import of a file: a name that a statement looks up, which
+/// the codebase holds in part and no further, or a relative name that
+/// names nothing; one for each file, name and hop word, however many
+/// statements write it (2.27).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Missing {
-    /// The file whose statement writes it.
+    /// The file whose statements write it.
     pub file: File,
     /// The dotted name that was looked up, or, for a relative name that
     /// names nothing, its dots, the module named after them and the name
     /// imported, joined by a dot: `.a.x` for `from .a import x`, `.x` for
     /// `from . import x`, and the dots and the module for a star.
     pub name: String,
-    /// The hop word of where the statement stands.
+    /// The hop word of where its statements stand.
     pub loads: Loads,
+}
+
+/// A statement of a file that writes a missing import: one for each
+/// statement and each missing import that it writes, kept beside the
+/// missing imports so that the statements that write them can be counted
+/// (2.18, 2.27).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Writing {
+    /// The file whose statement writes the missing import.
+    pub file: File,
+    /// The missing import's name, as [`Missing`] keeps it.
+    pub name: String,
+    /// The statement's number in its file, where the caller gives one
+    /// (2.18).
+    pub statement: Option<NonZeroU32>,
 }
 
 /// A codebase as read: what a codebase as written is read into (2.21 to
@@ -49,8 +81,13 @@ pub struct AsRead {
     pub edges: Vec<Edge>,
     /// The edges into external packages.
     pub external: BTreeSet<External>,
+    /// The statements that name an external package, each with the
+    /// package.
+    pub entering: BTreeSet<Entering>,
     /// Each file's missing imports.
     pub missing: BTreeSet<Missing>,
+    /// The statements that write a missing import, each with its name.
+    pub writing: BTreeSet<Writing>,
 }
 
 /// Returns the dotted name that `origin` names, written in `file`: the
@@ -173,6 +210,18 @@ impl AsRead {
     }
 }
 
+/// Returns the edges that `read` keeps, each with its certainty, as a list in their order.
+fn listed(edges: BTreeMap<(&File, File, Loads, &str), Certainty>) -> Vec<Edge> {
+    let mut edges: Vec<Edge> = edges
+        .into_iter()
+        .map(|((from, to, loads, mechanism), certainty)| {
+            Edge::known(from, &to, certainty, loads, mechanism)
+        })
+        .collect();
+    edges.sort();
+    edges
+}
+
 /// Returns `codebase` read into its edges (2.21 to 2.25), the edges into
 /// its external packages (2.26) and each file's missing imports (2.27).
 /// Each import gives an edge by an import statement to the file that it
@@ -184,16 +233,32 @@ impl AsRead {
 pub fn read(codebase: &Codebase) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Certainty> = BTreeMap::new();
     let (mut external, mut missing) = (BTreeSet::new(), BTreeSet::new());
-    for (file, Import { imported, loads }) in &codebase.imports {
-        let kept = |name: String| Missing {
-            file: file.clone(),
-            name,
-            loads: *loads,
+    let (mut entering, mut writing) = (BTreeSet::new(), BTreeSet::new());
+    for (
+        file,
+        Import {
+            imported,
+            loads,
+            statement,
+        },
+    ) in &codebase.imports
+    {
+        let mut keep = |name: String| {
+            writing.insert(Writing {
+                file: file.clone(),
+                name: name.clone(),
+                statement: *statement,
+            });
+            missing.insert(Missing {
+                file: file.clone(),
+                name,
+                loads: *loads,
+            });
         };
         let (name, looked) = match target(imported, file, codebase) {
             Ok(found) => found,
             Err(written) => {
-                missing.insert(kept(written));
+                keep(written);
                 continue;
             }
         };
@@ -202,13 +267,19 @@ pub fn read(codebase: &Codebase) -> AsRead {
             Given::File(target) => Some(target),
             Given::Package => None,
             Given::Nothing if looked.first => {
-                missing.insert(kept(name));
+                keep(name);
                 on_the_way.next_back()
             }
             Given::Nothing => {
+                let package = name.split('.').next().unwrap_or_default().to_owned();
+                entering.insert(Entering {
+                    file: file.clone(),
+                    package: package.clone(),
+                    statement: *statement,
+                });
                 external.insert(External {
                     file: file.clone(),
-                    package: name.split('.').next().unwrap_or_default().to_owned(),
+                    package,
                     loads: *loads,
                 });
                 None
@@ -229,16 +300,11 @@ pub fn read(codebase: &Codebase) -> AsRead {
             }
         }
     }
-    let mut edges: Vec<Edge> = edges
-        .into_iter()
-        .map(|((from, to, loads, mechanism), certainty)| {
-            Edge::known(from, &to, certainty, loads, mechanism)
-        })
-        .collect();
-    edges.sort();
     AsRead {
-        edges,
+        edges: listed(edges),
         external,
+        entering,
         missing,
+        writing,
     }
 }

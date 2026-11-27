@@ -89,7 +89,7 @@ pub struct Unparsed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cap {
     /// The extractor read no statement that nests deeper than `bound`, so
-    /// that no nesting outruns its stack, and left out the one that starts
+    /// that no nesting outruns its stack, and did not read the one that starts
     /// at `line`, reading what follows as after a statement that may bind
     /// any name: no spelling of `TYPE_CHECKING` holds past it, and each of
     /// the two lists of names is set there to names that the text does not
@@ -104,7 +104,7 @@ pub enum Cap {
         /// The deepest that a statement read nests, as the extractor counts
         /// depth.
         bound: u32,
-        /// The line of the statement that the bound left out, counted
+        /// The line of the statement that the bound kept from the reading, counted
         /// from 1.
         line: NonZeroU32,
     },

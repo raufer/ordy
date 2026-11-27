@@ -38,6 +38,9 @@ pub(super) struct Statement<'given> {
     /// Whether the statement stands in the body of a class, a function or
     /// a method, where it binds no name of its module.
     pub(super) in_a_body: bool,
+    /// Where the statement starts in its file, which the imports of one
+    /// statement share: what the statement is known by (2.18).
+    pub(super) at: (u32, u32),
 }
 
 /// Returns the dotted name that `origin` names, written in a file whose
@@ -167,6 +170,7 @@ impl<'given> Statement<'given> {
             from: None,
             binds: import.binds(),
             star: matches!(import.imported, Imported::Star { .. }),
+            at: (import.place.line.get(), import.place.column.get()),
             in_a_body: within
                 .iter()
                 .any(|around| matches!(around, Within::Body(_))),

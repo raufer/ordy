@@ -86,6 +86,49 @@ fn guide_004_each_fault_of_a_skill_and_of_a_card_is_a_finding() {
     );
 }
 
+/// GUIDE-004: a skill and a command file under a name that a harness keeps for itself are findings, wherever the harness reads them.
+///
+/// Scenario: the same stand-in, which holds beside its own skill a skill whose folder is named `ship`; in a folder of its own that a harness reads its skills from, a skill named `Synced` and a skill `sending` whose index states the name `ship-local`; four command files of the harness at the top, `steward.md`, `synced.md`, `pdf.md` in a folder `anthropic-skills` and `ship.md` in a folder `team`; and `ship.md` among the command files of the folder `tools`.
+///
+/// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
+/// - six findings, in the order of their places: the skill `ship` at its index, the command file whose folder makes its command `anthropic-skills:pdf`, the command file `steward.md`, the skill `Synced` at its index under `.claude/skills/`, the skill `sending` there, and the command file `ship.md` under `tools`;
+/// - the first says that the harness loads no skill of the folder's name, the second that the file's command is `anthropic-skills:pdf`, and the fifth that the front matter names the skill `ship-local`;
+/// - the stand-in's own skill, `synced.md` and `ship.md` in the folder `team` give none.
+#[test]
+fn guide_004_a_skill_and_a_command_file_under_a_kept_name_are_findings() {
+    let (run, printed) = replayed(include_str!("../cases/guides/reserved.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        heads(&run.out),
+        [
+            "[GUIDE-004] .agents/skills/ship/SKILL.md:1",
+            "[GUIDE-004] .claude/commands/anthropic-skills/pdf.md:1",
+            "[GUIDE-004] .claude/commands/steward.md:1",
+            "[GUIDE-004] .claude/skills/Synced/SKILL.md:1",
+            "[GUIDE-004] .claude/skills/sending/SKILL.md:1",
+            "[GUIDE-004] tools/.claude/commands/ship.md:1",
+        ]
+    );
+    assert_eq!(
+        said(&run.out, "[GUIDE-004] .agents/skills/ship/SKILL.md:1"),
+        "The skill's folder is named `ship`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one."
+    );
+    assert_eq!(
+        said(
+            &run.out,
+            "[GUIDE-004] .claude/commands/anthropic-skills/pdf.md:1"
+        ),
+        "The command file gives the command `anthropic-skills:pdf`, a name that the harness keeps for itself, so the harness loads no command of that name."
+    );
+    assert_eq!(
+        said(&run.out, "[GUIDE-004] .claude/skills/sending/SKILL.md:1"),
+        "The skill's front matter names it `ship-local`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one."
+    );
+}
+
 /// GUIDE-005 and GUIDE-007: a date, a to-do mark and a promise in a guide's prose, and a command that the guard refuses among those it prescribes, are findings in a hub, a skill and a pattern alike.
 ///
 /// Scenario: the same stand-in. The hub of `cli` holds a date in digits with a time after it and, on the rule's second line, a date with a month's name, beside a mark in a code span, a version, a count and a port whose first number is no year. The skill's index holds a to-do mark in its prose, and its reference two promises, beside a fenced block that holds all three forms. The hub of `formats` forbids two runs of a whole tier in the code spans of a rule, and under `## Commands` prescribes, in a fenced block of a shell, a run of every stage and a forced push, beside a run of one crate's tests, and a run of the whole workspace's tests in a code span. The pattern prescribes a run of every test in a fenced block of a shell, and shows another in a block of text.

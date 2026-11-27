@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of the roots as they are kept by project, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
+//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
 
 use super::{
-    Codebase, Dropped, Given, KEYWORDS, Passed, Project, Root, Unfound, look_up, module_name,
-    package, roots, writable,
+    Codebase, Dropped, Given, KEYWORDS, Passed, Project, Root, Source, States, Unfound, look_up,
+    module_name, package, roots, writable,
 };
 
 mod by_project;
@@ -16,6 +16,22 @@ mod stated;
 /// Returns the list of `texts`, each owned.
 fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|&text| text.to_owned()).collect()
+}
+
+/// Returns the project at `folder`, whose file says `states`.
+fn project(folder: &str, states: States) -> Project {
+    Project {
+        folder: folder.to_owned(),
+        states,
+    }
+}
+
+/// Returns the root `folder` that the file `states` states.
+fn stated(folder: &str, states: &str) -> Root {
+    Root {
+        folder: folder.to_owned(),
+        source: Source::Stated(states.to_owned()),
+    }
 }
 
 /// The three lists that are read from what finding roots gives: the codebase's roots in their order, the stated roots dropped, and the projects passed over.

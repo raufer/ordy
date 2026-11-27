@@ -11,7 +11,7 @@ use ports::{
     MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
 };
 
-use super::{Linked, Stated, linked, profiled, read, rooted};
+use super::{Linked, Stated, linked, profiled, read, roots_found};
 use crate::profile::Profile;
 
 mod links;
@@ -172,7 +172,7 @@ fn reading_with(files: &[(&[u8], &str)], projects: &impl Projects) -> super::rea
 /// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or why it has none.
 fn profile_of(read: &super::read::AsRead, given: &[&str]) -> Result<Profile, graph::Unfound> {
     let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
-    let found = rooted(read, &given)?;
+    let found = roots_found(read, &given)?;
     let builder = linked(read, &found.roots()).unwrap();
     let statements = builder.statements();
     let snapshot = builder.freeze().unwrap();

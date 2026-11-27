@@ -57,10 +57,10 @@ fn stated(folder: &str) -> Source {
 
 /// Where roots are given, they are the codebase's roots, in the order given, each once, and no project is read.
 ///
-/// Scenario: a codebase holds `app.py`, `src/kit/tool.py` and `lib/x.py`. The roots `src`, the top and `src` again are given, with the project `lib` given twice, its file invalid. Then a codebase whose two files both stand at the top, so that no folder holds a file, is read with the top given.
+/// Scenario: a codebase holds `app.py`, `src/kit/tool.py` and `lib/x.py`. The roots `src`, the top, `lib` and `src` again are given, with the project `lib` given twice, its file invalid. Then a codebase whose two files both stand at the top, so that no folder holds a file, is read with the top given.
 ///
 /// Expected behavior:
-/// - the roots are `src` and then the top, each given, and `src` once;
+/// - the roots are `src`, the top and then `lib`, each given, and `src` once;
 /// - the project is not read: nothing is refused or passed over, and no root is inferred;
 /// - the one root of the second codebase is the top, given.
 #[test]
@@ -71,11 +71,12 @@ fn where_roots_are_given_they_are_the_roots_in_the_order_given_each_once() {
         states: States::Invalid,
     };
 
-    let found = lists(&files, &["src", ".", "src"], &[invalid.clone(), invalid]);
+    let given = ["src", ".", "lib", "src"];
+    let found = lists(&files, &given, &[invalid.clone(), invalid]);
     let at_the_top = lists(&["a.py", "b.py"], &["."], &[]);
 
-    let expected = vec![root("src", Source::Given), root(".", Source::Given)];
-    assert_eq!(found, Ok(alone(expected)));
+    let expected = ["src", ".", "lib"].map(|folder| root(folder, Source::Given));
+    assert_eq!(found, Ok(alone(expected.to_vec())));
     assert_eq!(at_the_top, Ok(alone(vec![root(".", Source::Given)])));
 }
 

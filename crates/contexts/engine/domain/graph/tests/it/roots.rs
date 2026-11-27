@@ -171,21 +171,46 @@ const fn why_here(why: &written::Why) -> Why {
     }
 }
 
-/// Returns what the model finds, the roots as given or each project with what it gives, as this crate holds it.
+/// Returns what the model finds, the roots as given or each project with how it is rooted, as this crate holds it.
 fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Found, Unfound> {
-    let rooted = |rooted: written::Rooted| Rooted {
-        project: rooted.project,
-        roots: rooted.roots.into_iter().map(root_here).collect(),
-        dropped: rooted.dropped,
-        passed: rooted.passed.as_ref().map(why_here),
+    let here = |(project, rooted): (String, written::Rooted)| {
+        let rooted = match rooted {
+            written::Rooted::Stated {
+                root,
+                more,
+                dropped,
+            } => Rooted::Stated {
+                root,
+                more,
+                dropped,
+            },
+            written::Rooted::Inferred { root, dropped } => Rooted::Inferred { root, dropped },
+            written::Rooted::PassedOver { root, why } => Rooted::PassedOver {
+                root,
+                why: why_here(&why),
+            },
+        };
+        (project, rooted)
     };
     match found {
         Ok(written::Found::Given(folders)) => Ok(Found::Given(folders)),
         Ok(written::Found::Projects(projects)) => {
-            Ok(Found::Projects(projects.into_iter().map(rooted).collect()))
+            Ok(Found::Projects(projects.into_iter().map(here).collect()))
         }
         Err(written::Unfound::Given(root)) => Err(Unfound::Given { root }),
     }
+}
+
+/// Returns how many roots the projects of `found` are rooted at, a folder counted for each project that gives it; none where roots were given.
+fn given_by_projects(found: &Found) -> usize {
+    let Found::Projects(projects) = found else {
+        return 0;
+    };
+    let count = |(_, rooted): &(String, Rooted)| match rooted {
+        Rooted::Stated { more, .. } => 1 + more.len(),
+        Rooted::Inferred { .. } | Rooted::PassedOver { .. } => 1,
+    };
+    projects.iter().map(count).sum()
 }
 
 /// Returns the three lists that the model reads from what it finds, as this crate holds them: the codebase's roots in their order, the stated roots dropped, and the projects passed over.
@@ -210,7 +235,7 @@ fn lists_here(found: &written::Found) -> (Vec<Root>, Vec<Dropped>, Vec<Passed>) 
 /// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 to 3 roots, one time in two any of the twelve folders and so often one that holds no file, is invalid, or is of a form not read. Each is given to the model and to `roots`.
 ///
 /// Expected behavior:
-/// - what is found is the model's: the roots given, in the same order; or the same projects in the same order, each with the same roots in its order, each root with the same source, the same stated roots dropped and the same why where it is passed over; and a refusal is the model's, with the same root;
+/// - what is found is the model's: the roots given, in the same order; or the same projects in the same order, each rooted in the same of the three ways, at the same roots in its order, with the same stated roots dropped or the same why; and a refusal is the model's, with the same root;
 /// - the three lists read from what is found are those that the model reads from its own: the codebase's roots, in the same order, each with the same source; the stated roots dropped, each with its project; and the projects passed over, each with the same why;
 /// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 80 readings with a project none of whose stated roots holds a file, 150 with a project passed over for an invalid file, 240 with a stated root dropped, 80 with a project that drops two, 130 with a project passed over for a form not read, 60 with a root dropped beside a project passed over, 40 with two projects passed over or more, and 150 with a project that gives a root that an earlier project gives.
 #[test]
@@ -246,13 +271,13 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
             "seed {seed}"
         );
         assert_eq!(found, as_here(modelled), "seed {seed}");
-        let rooted: Vec<Root> = found.iter().flat_map(Found::roots).collect();
+        let listed: Vec<Root> = found.iter().flat_map(Found::roots).collect();
         let passing: Vec<Passed> = found.iter().flat_map(Found::passed).collect();
         let sources =
-            |source: fn(&Source) -> bool| rooted.iter().filter(|root| source(&root.source)).count();
+            |source: fn(&Source) -> bool| listed.iter().filter(|root| source(&root.source)).count();
         census[0] += usize::from(sources(|source| *source == Source::Given) > 0);
         census[1] += usize::from(sources(|source| matches!(source, Source::Stated(_))) > 0);
-        census[2] += rooted
+        census[2] += listed
             .iter()
             .filter(|root| root.source == Source::Inferred && root.folder.ends_with("src"))
             .count();
@@ -273,11 +298,8 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
         census[8] += usize::from(passing.iter().any(|passed| passed.why == Why::NotRead));
         census[9] += usize::from(!dropped.is_empty() && !passing.is_empty());
         census[10] += usize::from(passing.len() >= 2);
-        let listed = match &found {
-            Ok(Found::Projects(projects)) => projects.iter().map(|each| each.roots.len()).sum(),
-            Ok(Found::Given(_)) | Err(_) => rooted.len(),
-        };
-        census[11] += usize::from(listed > rooted.len());
+        let by_projects = found.as_ref().map_or(0, given_by_projects);
+        census[11] += usize::from(by_projects > listed.len());
     }
     for (count, floor) in census
         .iter()

@@ -9,13 +9,13 @@
 //! dependents or chain.
 //!
 //! [`roots`] gives what finding a codebase's roots gives, a [`Found`]:
-//! the roots as given, or else each [`Project`] with its own, a
-//! [`Rooted`], each [`Root`] stated or inferred from the project's files
-//! and kept with its [`Source`]. The codebase's roots in their order,
-//! each stated root [`Dropped`] and each project passed over, a
-//! [`Passed`] with its [`Why`], are read from it; or it gives why the
-//! codebase has none, an [`Unfound`]. It reads no file: what a project
-//! [`States`] is given.
+//! the roots as given, or else each [`Project`]'s folder with how it is
+//! [`Rooted`], at the roots that its file states, at the one inferred
+//! from its files, or passed over. The codebase's roots in their order,
+//! each a [`Root`] with its [`Source`], each stated root [`Dropped`] and
+//! each project passed over, a [`Passed`] with its [`Why`], are read
+//! from it; or it gives why the codebase has none, an [`Unfound`]. It
+//! reads no file: what a project [`States`] is given.
 //!
 //! [`link`] reads a [`Codebase`] as written, its files with their facts,
 //! its roots in their order and its [`LazyMode`], into a [`Builder`]:

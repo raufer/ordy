@@ -5,15 +5,7 @@ use crate::written::{
     Dropped, Entry, Left, Passed, Project, Root, Source, Stands, States, TOP, Unfound, Why, held,
 };
 
-use super::{Lists, lists, owned};
-
-/// Returns the project at `folder`, whose file says `states`.
-fn project(folder: &str, states: States) -> Project {
-    Project {
-        folder: folder.to_owned(),
-        states,
-    }
-}
+use super::{Lists, lists, owned, project, stated};
 
 /// Returns the root `folder`, given.
 fn given(folder: &str) -> Root {
@@ -32,14 +24,6 @@ fn inferred(folders: &[&str]) -> Vec<Root> {
             source: Source::Inferred,
         })
         .collect()
-}
-
-/// Returns the root `folder` that the file `states` states.
-fn stated(folder: &str, states: &str) -> Root {
-    Root {
-        folder: folder.to_owned(),
-        source: Source::Stated(states.to_owned()),
-    }
 }
 
 /// The codebase's files are the tree's files that end in `.py`, and a link, a nested tree and such a file whose path is no text are left out, each with why, whatever order the entries were given in.
@@ -106,23 +90,24 @@ fn alone(roots: Vec<Root>) -> Lists {
 
 /// Roots that are given are the codebase's roots, in the order given and each once, and nothing is stated or inferred beside them, were it one root alone, an invalid project among what is not passed over.
 ///
-/// Scenario: the codebase holds `lib/a.py` and `src/shop/__init__.py`, under a project at the top that states the root `src`, and a project at `lib` whose file is invalid. Its roots are asked with `lib`, the top and `lib` again given; and again with `lib` alone given.
+/// Scenario: the codebase holds `lib/a.py`, `src/shop/__init__.py` and `tools/gen.py`, under a project at the top that states the root `src`, and a project at `lib` whose file is invalid. Its roots are asked with `lib`, the top, `tools` and `lib` again given; and again with `lib` alone given.
 ///
 /// Expected behavior:
-/// - with three given, the roots are `lib` and then the top, each given: the second `lib` is no second root, `src` is no root, and the invalid project is not passed over, its file being read for nothing;
+/// - with four given, the roots are `lib`, the top and then `tools`, each given: the second `lib` is no second root, `src` is no root, and the invalid project is not passed over, its file being read for nothing;
 /// - with `lib` alone given, it is the one root: no root is stated or inferred beside one that is given.
 #[test]
 fn roots_that_are_given_are_the_roots_in_the_order_given_and_nothing_beside_them() {
-    let files = owned(&["lib/a.py", "src/shop/__init__.py"]);
+    let files = owned(&["lib/a.py", "src/shop/__init__.py", "tools/gen.py"]);
     let projects = [
         project(TOP, States::Roots(owned(&["src"]))),
         project("lib", States::Invalid),
     ];
 
-    let three = lists(&files, &owned(&["lib", TOP, "lib"]), &projects);
+    let four = lists(&files, &owned(&["lib", TOP, "tools", "lib"]), &projects);
     let one = lists(&files, &owned(&["lib"]), &projects);
 
-    assert_eq!(three, Ok(alone(vec![given("lib"), given(TOP)])));
+    let kept = vec![given("lib"), given(TOP), given("tools")];
+    assert_eq!(four, Ok(alone(kept)));
     assert_eq!(one, Ok(alone(vec![given("lib")])));
 }
 
@@ -464,12 +449,12 @@ fn a_project_passed_over_with_a_project_in_its_src_is_rooted_at_its_own_folder()
     );
 }
 
-/// A project passed over whose inferred root an earlier project already gave keeps that root's first source: no inferred root is listed for it.
+/// A project passed over whose inferred root an earlier project already gave adds no root to the codebase's roots: the folder is one root there, at its first place and with its first source.
 ///
 /// Scenario: the codebase holds `lib/a.py`. The top's file states the root `lib`, which holds it, and the project `lib`, whose folder that is, is invalid.
 ///
 /// Expected behavior:
-/// - the one root is `lib`, stated by `pyproject.toml`: `lib`'s inferred root is the same folder, found a second time, and is one root at its first place, with its first source;
+/// - the codebase's one root is `lib`, stated by `pyproject.toml`: the root inferred for the project `lib` is the same folder, found a second time, and is one root at its first place, with its first source;
 /// - `lib` is passed over for its invalid file.
 #[test]
 fn a_project_passed_over_whose_root_an_earlier_project_gave_lists_no_inferred_root() {

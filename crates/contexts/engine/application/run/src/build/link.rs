@@ -10,23 +10,23 @@ use ports::Reading;
 
 use super::read::AsRead;
 
-/// Holds what linking found beyond the graph's content: the roots, with the stated roots dropped and the projects passed over, and what the statements name outside the codebase, counted by statement.
+/// Holds what linking found beyond the graph's content: the roots found, and what the statements name outside the codebase, counted by statement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Linked {
-    /// The roots, with the stated roots dropped and the projects passed over.
+    /// The roots found: those given, or each project with how it is rooted, from which the codebase's roots, the stated roots dropped and the projects passed over are read.
     pub(crate) found: Found,
     /// What the statements name outside the codebase.
     pub(crate) statements: Statements,
 }
 
-/// Returns the roots of `read`, in their order, with the stated roots dropped and the projects passed over: `given`, each the path of a folder from the top, where any is given; else each project's own, stated by its file or inferred from its files where it states nothing that is read or is passed over.
+/// Returns the roots found for `read`: `given`, each the path of a folder from the top, where any is given; else each project with how it is rooted, at the roots that its file states, or at the one inferred from its files where it states none that holds a file or is passed over.
 ///
 /// # Errors
 ///
 /// Why the codebase has no roots, as the graph says it: a root given under
 /// which no file of the codebase stands, or a project's folder found
 /// twice, which a tree, listing each path once, never gives.
-pub(crate) fn rooted(read: &AsRead, given: &[String]) -> Result<Found, Unfound> {
+pub(crate) fn roots_found(read: &AsRead, given: &[String]) -> Result<Found, Unfound> {
     let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
     let given: Vec<&str> = given.iter().map(String::as_str).collect();
     let projects: Vec<Project<'_>> = read

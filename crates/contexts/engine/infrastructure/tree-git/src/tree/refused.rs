@@ -2,13 +2,13 @@
 //! Why a folder was not opened as a repository's top, said in the way
 //! that tells a caller what to give.
 
-use std::io::ErrorKind;
 use std::path::Path;
 
 use gix::discover::upwards::{Options, TrustPolicy};
 use ports::TreeError;
 
-use super::failure::{said, unreadable, written};
+use super::configuration::taken;
+use super::failure::{absent, said, unreadable, written};
 
 /// Returns why `folder`, which was given as `named`, was not opened, where
 /// the library failed with `error`: nothing stands there; what stands
@@ -31,21 +31,16 @@ pub(super) fn refused(folder: &Path, named: &str, error: &gix::Error) -> TreeErr
         DotGit::NoRepository => above(folder, named),
         DotGit::Repository => {
             let why = other_format(folder).map_or_else(
-                || said(error),
+                || unopened(error),
                 |format| {
                     format!(
-                        "its objects are named by `{format}`, and a repository of `sha1` alone is read"
+                        "its objects are named by {format}, and a repository of `sha1` alone is read"
                     )
                 },
             );
             unreadable(&format!("The repository `{named}`"), &why)
         }
     }
-}
-
-/// Returns whether `error` says that nothing stands at a place.
-fn absent(error: &std::io::Error) -> bool {
-    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
 }
 
 /// Says what stands as the `.git` of a folder, as git reads it.
@@ -150,23 +145,37 @@ pub(super) fn inside(named: String, top: &Path) -> TreeError {
 }
 
 /// Returns the format by which the repository at `folder` names its
-/// objects, where its configuration states one that is not SHA-1. The
-/// configuration is the one of the repository's own folder: where `.git`
-/// is a file, the folder that it names, and from there the folder that a
-/// `commondir` names, as a linked working tree's does.
+/// objects, as a refusal says it, where its configuration states one that
+/// is not SHA-1: the name as it is stated, in backticks, where it is one
+/// word of letters and digits, sixteen at most, and no more than that it
+/// is no word otherwise, so that no free text of a file is said again.
+/// The configuration is the one that the library reads for the folder,
+/// which was judged before the library was asked.
 fn other_format(folder: &Path) -> Option<String> {
-    let dot_git = folder.join(".git");
-    let own = if dot_git.is_file() {
-        gix::discover::path::from_gitdir_file(&dot_git).ok()?
-    } else {
-        dot_git
-    };
-    let shared = match gix::discover::path::from_plain_file(&own.join("commondir")) {
-        Some(Ok(stated)) => own.join(stated),
-        Some(Err(_)) | None => own,
-    };
+    let shared = taken(folder)?.shared;
     let source = gix::config::Source::Local;
     let read = gix::config::File::from_path_no_includes(shared.join("config"), source).ok()?;
     let format = read.string("extensions.objectFormat")?.to_string();
-    (!format.eq_ignore_ascii_case("sha1")).then_some(format)
+    if format.eq_ignore_ascii_case("sha1") {
+        return None;
+    }
+    let a_name =
+        (1..=16).contains(&format.len()) && format.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    Some(if a_name {
+        format!("`{format}`")
+    } else {
+        "a format whose name is no word".to_owned()
+    })
+}
+
+/// Returns why the library did not open a repository, in words that hold
+/// nothing of a file of the repository's: the system's own, where the
+/// system refused the library something; and otherwise no more than
+/// that the library does not open it, since the library's own words may
+/// hold a piece of what it read.
+fn unopened(error: &gix::Error) -> String {
+    match error.downcast_any_ref::<std::io::Error>() {
+        Some(system) if system.raw_os_error().is_some() => system.to_string(),
+        Some(_) | None => "the git library does not open it".to_owned(),
+    }
 }

@@ -2,10 +2,15 @@
 //! `GUIDE-004`: no skill and no command file takes a name that a harness
 //! keeps for itself.
 //!
-//! Claude Code keeps some names for commands and skills of its own, and
-//! loads no skill and no command of a project under one of them. The guide
-//! that takes such a name is then one that no session is given, and nothing
-//! says so where it is written. The names are the ones that the harness's
+//! Claude Code keeps some names for commands and skills of its own. While
+//! it keeps them, it loads no skill and no command of a project under one
+//! of them, and nothing says so where the guide is written. It lets go of
+//! `ship`, `ship-local` and `steward` only in a session where the variable
+//! of `.claude/settings.json` applies, and a guide of the tree must load
+//! in every session: under a harness that does not know the variable, in a
+//! session started in a folder below the top, and wherever else the
+//! variable does not apply. So a guide takes none of the names, with the
+//! variable or without it. The names are the ones that the harness's
 //! own pages on skills and on its command `/ship` state: each of [`KEPT`]
 //! and every name that opens with [`NAMESPACE`], for a skill and for a
 //! command; and [`SYNCED`], for a skill's folder alone. A name is compared

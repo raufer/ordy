@@ -102,7 +102,7 @@ fn a_reader_refuses_external_packages_out_of_their_order_or_over_the_statements(
             profile["imports"]["external"]["packages"]["names"] = names.clone();
         }
     };
-    let package = |name: &str, statements: u64| json!({ "name": name, "statements": statements });
+    let package = super::example::package;
 
     let swapped = names(json!([package("yaml", 2), package("requests", 3)]));
     let tied = names(json!([package("requests", 3), package("yaml", 3)]));

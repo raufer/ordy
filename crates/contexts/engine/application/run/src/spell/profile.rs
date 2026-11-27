@@ -64,9 +64,10 @@ fn imports(profile: &Profile) -> Imports {
     let packages = imports
         .packages()
         .iter()
-        .map(|(name, statements)| Package {
-            name: name.clone(),
-            statements: *statements,
+        .map(|package| Package {
+            name: package.name.clone(),
+            statements: package.statements,
+            standard_library: package.standard_library,
         })
         .collect();
     Imports {

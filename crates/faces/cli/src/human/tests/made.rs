@@ -55,11 +55,12 @@ pub(super) fn unread(not_admitted: &[String], capped: &[String]) -> formats::Unr
     }
 }
 
-/// Returns the package `name`, named by `statements` statements.
+/// Returns the package `name`, named by `statements` statements, which is not of the standard library.
 pub(super) fn package(name: &str, statements: u64) -> formats::Package {
     formats::Package {
         name: name.to_owned(),
         statements,
+        standard_library: false,
     }
 }
 

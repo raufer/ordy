@@ -5,6 +5,7 @@ A crate of the engine's `application`. It depends on `facts`, `formats`, `graph`
 
 - **A face asks through one function for each question, `profile`, and is handed the published value or the refusal,** so that no face spells a word of the engine's own. Held by `src/spell/tests.rs`, for what is handed; by MAP-003, for what a face may depend on.
 - **The engine's own words meet the published language in `src/spell/` alone,** so that one place changes when either does: an `Engine` answers a `Profile` or says why it is `Unanswered`, and the spelling makes the `formats` value or the refusal by its reason's constructor. Held by nothing yet.
+- **A profile's external packages are marked by `Imports::new` alone, each where `graph` says that its import root is of the standard library,** so that no engine and no test states a mark that the name does not give, and the spelling copies it. Held by `src/profile/tests.rs` and `src/engine/tests/marked.rs`.
 - **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
 - **A refusal names the folder as it was asked, cut by `echo` of `formats`, and never a path that an engine answers with; what the engine says beside it, a repository's top or why a folder could not be read, stands under a key of its own, cut the same way,** so that the line of a refusal stays bounded whichever face asked, and `folder` holds no path that the caller did not give. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters` and `the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s`, in `src/spell/tests.rs`.
 - **A face meets `run`'s own types alone, and never one of `ports` or of the domain:** a profile holds the context's `Revision`, and is made by `Profile::working` or `Profile::fixed`, which name it not. Held by MAP-003, for what a face may depend on; nothing yet for a signature.
@@ -32,7 +33,7 @@ Owns:
 
 Reads from below: refusal, reason and the published profile, from `formats`; tree, working tree, entry, parser, reader of projects' files and reading, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view and component, from `graph`.
 
-Reads from the specification: profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, left out, invalid, passed over, dropped and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, left out, invalid, passed over, dropped and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 
 Reads from the context: revision and working tree, from [`../../AGENTS.md`](../../AGENTS.md).
 

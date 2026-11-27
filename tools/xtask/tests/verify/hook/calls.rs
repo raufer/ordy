@@ -54,7 +54,7 @@ fn each_recorded_shell_call_gets_its_reply() {
 
     for (call, reply) in calls {
         let fake = Fake::clean()
-            .answering("git symbolic-ref", exits(0, "main\n"))
+            .answering("git symbolic-ref", exits(0, "refs/heads/main\n"))
             .with_input(&call);
 
         let run = run("hook shell --host claude", &fake);
@@ -67,14 +67,19 @@ fn each_recorded_shell_call_gets_its_reply() {
 /// The branch checked out is read only for a push that names none, and
 /// decides it.
 ///
-/// Scenario: `git push` and `git  push`, with two blanks, with `main`
-/// checked out; `git push` with `topic` checked out; where git fails and
-/// prints nothing; where git fails and still prints `main`; then a push that
-/// names its branch, and a line that is no push.
+/// Scenario: git answers the head's full name. `git push` and `git  push`,
+/// with two blanks, with `main` checked out; `git push` with `topic`
+/// checked out, and with a branch named `heads/main`; where the head names
+/// a ref that is no branch; where git fails and prints nothing; where git
+/// fails and still prints `main`'s full name; then a push that names its
+/// branch, and a line that is no push.
 ///
 /// Expected behavior:
 /// - on `main` both spellings are denied as a push to `main`;
-/// - on `topic` the push goes ahead, and git was asked for the branch;
+/// - on `topic` the push goes ahead, and git was asked for the head's full
+///   name, with no short form;
+/// - on the branch `heads/main`, which is not `main`, it goes ahead;
+/// - a head that names no branch is denied as naming no branch;
 /// - where git fails, with or without output, the push is denied as naming
 ///   no branch;
 /// - git is not asked for the branch by a push that names its own, nor by a
@@ -92,31 +97,39 @@ fn the_branch_checked_out_is_read_only_for_a_push_that_names_none() {
             .answering("git symbolic-ref", branch)
             .with_input(&shell_call(command));
         let out = run("hook shell --host claude", &fake).out;
-        (out, fake.ran("git symbolic-ref --quiet --short HEAD"))
+        (out, fake.ran("git symbolic-ref --quiet HEAD"))
     };
 
     for command in ["git push", "git  push"] {
         assert_eq!(
-            answered(command, exits(0, "main\n")).0,
+            answered(command, exits(0, "refs/heads/main\n")).0,
             [to_main.as_str()],
             "{command}"
         );
     }
     assert_eq!(
-        answered("git push", exits(0, "topic\n")),
+        answered("git push", exits(0, "refs/heads/topic\n")),
         (Vec::new(), true)
+    );
+    assert_eq!(
+        answered("git push", exits(0, "refs/heads/heads/main\n")),
+        (Vec::new(), true)
+    );
+    assert_eq!(
+        answered("git push", exits(0, "refs/remotes/origin/main\n")).0,
+        [unnamed.as_str()]
     );
     assert_eq!(answered("git push", exits(128, "")).0, [unnamed.as_str()]);
     assert_eq!(
-        answered("git push", exits(1, "main\n")).0,
+        answered("git push", exits(1, "refs/heads/main\n")).0,
         [unnamed.as_str()]
     );
     assert_eq!(
-        answered("git push origin topic", exits(0, "main\n")),
+        answered("git push origin topic", exits(0, "refs/heads/main\n")),
         (Vec::new(), false)
     );
     assert_eq!(
-        answered("ls -la crates", exits(0, "main\n")),
+        answered("ls -la crates", exits(0, "refs/heads/main\n")),
         (Vec::new(), false)
     );
 }

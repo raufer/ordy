@@ -16,6 +16,7 @@ Run `doctor` first: it names a pinned tool that is missing or at another version
 - **Its title follows one convention,** `type(scope): summary`, the form of [Conventional Commits](https://www.conventionalcommits.org/), because the title becomes that commit's first line.
 - **It fills the sections of [the template](.github/pull_request_template.md):** the task, the scope, the trailers, the review's record, the guides it touched and how it was verified.
 - **It is reviewed against [`REVIEW.md`](REVIEW.md),** which says what a review reports and what it leaves alone.
+- **An agent takes it from a finished change to `main` by [the skill `shipping`](.agents/skills/shipping/SKILL.md),** which gives these steps their order and says what to do when one refuses.
 
 ## Sign off your commits
 

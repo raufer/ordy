@@ -58,6 +58,10 @@ pub enum Reply {
     /// To a stop: `verify` did not run. The agent is told why, the turn goes
     /// on once, and the next stop ends it.
     Unjudged(String),
+    /// To a stop: `verify` found nothing, and the branch holds work that is
+    /// not on `main`. The agent is asked to commit it or to ship it, the
+    /// turn goes on once, and the next stop ends it.
+    Asked(String),
     /// To a call: it is refused; the text says why and what to run instead.
     Refused(String),
     /// To a session's start: the rules that the changed files are due.

@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 use gix::bstr::BString;
 use ports::{TreeError, WorkingTrees};
 
+use super::configuration::judged;
 use super::failure::written;
 use super::fold::Fold;
 use super::handle::GitTree;
 use super::place::one_folder;
-use super::refused::{inside, outside_configuration, refused};
+use super::refused::{inside, refused};
 
 /// The setting of git's that names an exclude file.
 const EXCLUDES: &str = "core.excludesFile";
@@ -30,9 +31,10 @@ const BY_WHO_ASKS: [&str; 2] = ["~", "%(prefix)/"];
 /// no variable of the environment and no configuration of a user or of
 /// the machine is read, so that no exclude file, hook, filter, alias,
 /// credential or address of theirs takes part, and one repository gives
-/// one working tree whoever asks. Each of the two files is the
-/// repository's own only where it stands inside the repository: one that
-/// stands outside refuses the repository, and is not read.
+/// one working tree whoever asks. Each of the two files is judged before
+/// the library opens anything, as `configuration.rs` says: one that is
+/// not the repository's own to read refuses the repository, and is not
+/// read.
 ///
 /// The configuration is read once, when the repository is opened. The
 /// exclude file that it states is looked for afresh by each working
@@ -81,15 +83,16 @@ impl Repository {
     /// repository stands nearer, by that folder's name; and when the
     /// repository names its objects otherwise than by SHA-1, which alone
     /// is read: such a repository is refused by the name of its format,
-    /// and never read wrongly; and when its `config`, or the
-    /// `config.worktree` of its own folder, stands outside the repository,
+    /// and never read wrongly; and when its `config`, or a
+    /// `config.worktree` that it reads, is reached from outside the
+    /// repository, cannot be placed or read, or holds no configuration,
     /// by the name of that file and with nothing of what it holds.
     pub fn open(folder: impl AsRef<Path>) -> Result<Self, TreeError> {
         let named = written(folder.as_ref());
         let Ok(folder) = std::path::absolute(folder.as_ref()) else {
             return Err(TreeError::NoSuchFolder { folder: named });
         };
-        outside_configuration(&folder, &named)?;
+        judged(&folder)?;
         let inner = gix::open_opts(folder.clone(), gix::open::Options::isolated())
             .map_err(|error| refused(&folder, &named, &error))?;
         let top = match inner.workdir() {
@@ -121,10 +124,10 @@ impl Repository {
     ///
     /// [`TreeError::NoWorkingTree`], when the repository has none, as a
     /// bare one; [`TreeError::Unreadable`], when its index cannot be
-    /// read; and when the system will not say where its own
-    /// `info/exclude` or the exclude file that it states leads, or one of
-    /// them stands inside the repository and cannot be read, as a folder
-    /// cannot.
+    /// read; and when the system will not say what stands on the way to
+    /// its own `info/exclude` or to the exclude file that it states, or
+    /// one of them stands inside the repository and cannot be read, as a
+    /// folder cannot.
     pub fn working_tree(&self) -> Result<GitTree, TreeError> {
         match &self.top {
             Some(top) => GitTree::working(
@@ -148,8 +151,8 @@ impl Repository {
 /// which git reads under a home or under the folder of a git program.
 ///
 /// Where the path leads is not asked here: each working tree asks it, and
-/// reads the file only where it stands inside the repository. No answer
-/// names a stated file that was not read.
+/// reads the file only where the way to it lies in the repository. No
+/// answer names a stated file that was not read.
 fn stated(value: Option<BString>) -> Option<PathBuf> {
     let stated = gix::config::Path::from(value?).value;
     let by_who_asks = |opening: &&str| stated.starts_with(opening.as_bytes());

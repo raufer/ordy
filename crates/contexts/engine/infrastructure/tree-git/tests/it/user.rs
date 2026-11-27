@@ -16,7 +16,7 @@ use ordy_tree_git::Repository;
 use ports::TreeError;
 use ports_suite::tree::{Folder, Prepared, assert_holds};
 
-use crate::git::{git, listed_by_git, listed_by_git_as, repository, stops_as};
+use crate::git::{git, listed_by_git, listed_by_git_as, repository, stopped_as};
 use crate::home::{at_home, listed, these};
 use crate::room::{holding, room};
 
@@ -354,7 +354,7 @@ fn a_process_that_is_handed_a_folder_beneath_a_repository_s_top_is_told_the_top(
 /// Scenario: a repository holds the four files of `FILES`, none recorded, and a folder `tools/inner`, two folders beneath its top. A process holds the home of a user whose own files ignore nothing and `GIT_CEILING_DIRECTORIES`, set to the folder `tools` between the two, into which git then does not climb to look for a repository. In `tools/inner`, git is asked for the top; and the test starts its own program once more, for the second run of a folder beneath a top alone, as a process that holds those two variables and no other and is handed that folder.
 ///
 /// Expected behavior:
-/// - under that ceiling, git itself stops: it finds no repository from `tools/inner`;
+/// - under that ceiling, git itself stops, and says that the folder is in no git repository;
 /// - the second run passes, and ran one test: the folder is refused as inside the repository, with its top.
 #[test]
 fn a_ceiling_of_git_s_own_does_not_hide_the_repository_that_a_folder_lies_in() {
@@ -367,9 +367,14 @@ fn a_ceiling_of_git_s_own_does_not_hide_the_repository_that_a_folder_lies_in() {
         ("GIT_CEILING_DIRECTORIES", ceiling.as_os_str()),
     ];
 
-    let by_git = stops_as(&variables, &beneath, &["rev-parse", "--show-toplevel"]);
+    let by_git = stopped_as(&variables, &beneath, &["rev-parse", "--show-toplevel"]);
     let again = read_again(SECOND_BENEATH, &variables, &beneath);
 
-    assert!(by_git);
+    assert!(
+        by_git
+            .as_deref()
+            .is_some_and(|said| said.contains("not a git repository")),
+        "{by_git:?}"
+    );
     assert_eq!(again, Ok(()));
 }

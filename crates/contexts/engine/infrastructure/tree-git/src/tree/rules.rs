@@ -7,8 +7,9 @@
 //! rule before an earlier.
 //!
 //! The first two are judged and read when a tree is made, each only where
-//! it stands inside the repository, as `place.rs` says: one that stands
-//! outside is not read, and refuses nothing. A folder's own rules are
+//! the way to it lies in the repository, as `place.rs` says: one that is
+//! reached from outside is not read, and refuses nothing. A folder's own
+//! rules are
 //! handed over by the walk, which reads them under the name that the
 //! folder listed, and are held under the folder's path as the repository
 //! holds it: the library only parses the rules and matches a path against
@@ -39,16 +40,17 @@ const AS_GIT: Ignore = Ignore {
 /// repository's own configuration states, its path taken from the top
 /// where it is not absolute, as git, which runs at the top, takes it;
 /// and then those of the repository's own `info/exclude`, as git orders
-/// the two. Each is read only where it stands inside the repository,
-/// under the top or under the repository's own folder, which a linked
-/// working tree shares: one that leads nowhere states nothing, and one
-/// that stands outside is not read and refuses nothing.
+/// the two. Each is read only where the way to it lies in the
+/// repository, from the top or from the repository's own folder, which a
+/// linked working tree shares: one that leads nowhere states nothing, and
+/// one that is reached from outside is not read and refuses nothing.
 ///
 /// # Errors
 ///
-/// [`TreeError::Unreadable`], when the system will not say where one of
-/// the two leads, and when one that stands inside the repository cannot
-/// be opened or read, a folder among it, on which git stops.
+/// [`TreeError::Unreadable`], when the system will not say what stands on
+/// the way to one of the two, and when one that stands inside the
+/// repository cannot be opened or read, a folder among it, on which git
+/// stops.
 pub(super) fn outside(
     repository: &gix::Repository,
     top: &Path,

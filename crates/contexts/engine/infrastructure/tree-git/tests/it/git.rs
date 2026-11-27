@@ -57,30 +57,32 @@ pub(crate) fn git_as<W: AsRef<OsStr>>(
     ran.stdout
 }
 
-/// Returns whether `git` stops with a failure where it is asked, in
-/// `folder` and as the user whose home is `home`, for the untracked paths
-/// that its exclude rules leave: where it cannot use a file of rules.
+/// Returns what `git` says as it stops, where it is asked, in `folder`
+/// and as the user whose home is `home`, for the untracked paths that its
+/// exclude rules leave; and nothing where it does not stop.
 ///
 /// # Panics
 ///
-/// As [`stops_as`].
-pub(crate) fn stops_at_its_rules(home: &Path, folder: &Path) -> bool {
+/// As [`stopped_as`].
+pub(crate) fn stopped_at_its_rules(home: &Path, folder: &Path) -> Option<String> {
     let words = ["ls-files", "--others", "--exclude-standard"];
-    stops_as(&[("HOME", home.as_os_str())], folder, &words)
+    stopped_as(&[("HOME", home.as_os_str())], folder, &words)
 }
 
-/// Returns whether `git` stops with a failure when it is run with `words`
-/// in `folder`, in an environment of its own that holds `variables`.
+/// Returns what `git` writes to standard error as it stops with a
+/// failure, where it is run with `words` in `folder`, in an environment
+/// of its own that holds `variables`; and nothing where it does not stop.
 ///
 /// # Panics
 ///
 /// Where `git` cannot be started.
-pub(crate) fn stops_as<W: AsRef<OsStr>>(
+pub(crate) fn stopped_as<W: AsRef<OsStr>>(
     variables: &[(&str, &OsStr)],
     folder: &Path,
     words: &[W],
-) -> bool {
-    !ran(variables, folder, words).status.success()
+) -> Option<String> {
+    let ran = ran(variables, folder, words);
+    (!ran.status.success()).then(|| String::from_utf8_lossy(&ran.stderr).into_owned())
 }
 
 /// Runs `git` with `words` in `folder`, in the environment that

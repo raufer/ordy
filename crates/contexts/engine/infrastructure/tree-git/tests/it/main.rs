@@ -8,7 +8,8 @@
 //! what stands as a folder's `.git`, `working.rs` the working tree,
 //! `rules.rs` its exclude rules, `stated.rs` the exclude file that the
 //! repository's own configuration states, `place.rs` where a file of
-//! exclude rules stands, by what the folders are, `configuration.rs`
+//! exclude rules stands, by what the folders are, `way.rs` what the way
+//! to one may pass, `configuration.rs`
 //! where the repository's own configuration stands, `user.rs` that no
 //! file of a user's and no variable of git's own takes part, `names.rs`
 //! the names that it lists, `nested.rs` which folders are nested
@@ -44,5 +45,7 @@ mod rules;
 mod stated;
 #[cfg(unix)]
 mod user;
+#[cfg(unix)]
+mod way;
 #[cfg(unix)]
 mod working;

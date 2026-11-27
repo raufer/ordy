@@ -6,29 +6,30 @@
 //! system will not place, or that stands inside and cannot be read, a
 //! folder among them, refuses the working tree; a path that does not
 //! open as a file states nothing; and a stated file is looked for afresh
-//! by each working tree.
+//! by each working tree. `way.rs` holds what the way to such a file may
+//! pass.
 
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use ordy_tree_git::{GitTree, Repository};
-use ports::{Tree as _, TreeError};
+use ordy_tree_git::Repository;
+use ports::TreeError;
 use ports_suite::tree::{Folder, Prepared};
 
-use crate::git::{git, listed_by_git, stops_at_its_rules};
-use crate::home::{at_home, listed, these};
+use crate::git::{git, listed_by_git, stopped_at_its_rules};
+use crate::home::{at_home, listed, paths, these};
 use crate::room::{Locked, holding, opened};
 
 /// What opens the refusal of a stated exclude file.
-const STATED: &str = "The exclude file that the repository's own configuration states";
+pub(crate) const STATED: &str = "The exclude file that the repository's own configuration states";
 
 /// What opens the refusal of the repository's own `info/exclude`.
-const KEPT: &str = "The repository's own `info/exclude`";
+pub(crate) const KEPT: &str = "The repository's own `info/exclude`";
 
 /// Returns a repository named `name`, with a home beside it, that holds
 /// `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none
 /// recorded, and whose own files ignore nothing.
-fn drafted(name: &str) -> Folder {
+pub(crate) fn drafted(name: &str) -> Folder {
     let files = Prepared::new()
         .file("draft.bak", "a draft\n")
         .file("main.py", "main = 1\n")
@@ -38,34 +39,38 @@ fn drafted(name: &str) -> Folder {
 
 /// States `path` as the exclude file of the repository at `top`, in the
 /// repository's own configuration.
-fn state(home: &Path, top: &Path, path: &str) {
+pub(crate) fn state(home: &Path, top: &Path, path: &str) {
     let _ = git(home, top, &["config", "--local", "core.excludesFile", path]);
+}
+
+/// Returns the refusal of the working tree at `top`, where it is refused
+/// as unreadable when it is made: what opens the refusal, and why.
+pub(crate) fn refusal_at(top: &Path) -> Option<(String, String)> {
+    match Repository::open(top).and_then(|repository| repository.working_tree()) {
+        Err(TreeError::Unreadable { what, why }) => Some((what, why)),
+        Ok(_) | Err(_) => None,
+    }
 }
 
 /// Returns what opens the refusal of the working tree at `top`, where it
 /// is refused as unreadable when it is made.
 fn refused_at(top: &Path) -> Option<String> {
-    match Repository::open(top).and_then(|repository| repository.working_tree()) {
-        Err(TreeError::Unreadable { what, .. }) => Some(what),
-        Ok(_) | Err(_) => None,
-    }
+    refusal_at(top).map(|(what, _)| what)
 }
 
 /// Puts `stands` in place of the `info/exclude` of the repository at
 /// `top`, whatever stands there, and returns its path.
-fn in_place_of_the_kept(top: &Path, stands: &dyn Fn(&Path)) -> std::path::PathBuf {
+pub(crate) fn in_place_of_the_kept(top: &Path, stands: &dyn Fn(&Path)) -> std::path::PathBuf {
     let kept = top.join(".git/info/exclude");
     let _ = std::fs::remove_file(&kept);
     stands(&kept);
     kept
 }
 
-/// Returns the paths of `tree`, in their order.
-fn paths(tree: Result<GitTree, TreeError>) -> Result<Vec<Vec<u8>>, TreeError> {
-    let entries = tree?.entries()?.into_iter();
-    Ok(entries
-        .map(|entry| entry.path.as_bytes().to_vec())
-        .collect())
+/// Returns whether git, as it stopped saying `said`, said that it cannot
+/// use a file as an exclude file.
+fn of_an_exclude_file(said: Option<&str>) -> bool {
+    said.is_some_and(|said| said.contains("cannot use") && said.contains("as an exclude file"))
 }
 
 /// The repository's own `info/exclude` is read where a link leads it to a file inside the repository, and is not read where a link leads it outside.
@@ -108,7 +113,7 @@ fn the_repository_s_own_info_exclude_is_read_only_where_it_stands_inside_the_rep
 /// Expected behavior:
 /// - under each of the first two, the working tree is refused as unreadable, and the refusal opens with the stated exclude file;
 /// - under the third, it is refused as unreadable, and the refusal opens with the repository's own `info/exclude`;
-/// - under each, git itself stops.
+/// - under each, git itself stops, and says that it cannot use that folder as an exclude file.
 #[test]
 fn a_folder_where_a_file_of_rules_is_looked_for_inside_the_repository_refuses_the_working_tree() {
     let folder = drafted("place-folder");
@@ -119,7 +124,11 @@ fn a_folder_where_a_file_of_rules_is_looked_for_inside_the_repository_refuses_th
         state(home, top, stated);
 
         assert_eq!(refused_at(top).as_deref(), Some(STATED), "{stated}");
-        assert!(stops_at_its_rules(home, top), "{stated}");
+        let by_git = stopped_at_its_rules(home, top);
+        assert!(
+            of_an_exclude_file(by_git.as_deref()),
+            "{stated}: {by_git:?}"
+        );
     }
     let _ = git(
         home,
@@ -130,8 +139,9 @@ fn a_folder_where_a_file_of_rules_is_looked_for_inside_the_repository_refuses_th
         std::fs::create_dir(kept).expect("the folder is made");
     });
 
+    let by_git = stopped_at_its_rules(home, top);
     assert_eq!(refused_at(top).as_deref(), Some(KEPT));
-    assert!(stops_at_its_rules(home, top));
+    assert!(of_an_exclude_file(by_git.as_deref()), "{by_git:?}");
 }
 
 /// A file of rules that stands inside the repository and cannot be read refuses the working tree.
@@ -210,94 +220,84 @@ fn a_file_of_rules_that_the_system_will_not_place_refuses_the_working_tree() {
 
 /// A stated path that does not open as a file states no rule, as for git, though a file stands on its way.
 ///
-/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded. The members are two paths, each stated in turn as `core.excludesFile` by the repository's own configuration: `policy/hidden/`, the file's own path with a `/` after it, and `policy/hidden/deeper`, a name beneath the file.
+/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded, and a link `policy/slashed` whose target is written `hidden/`, the file's name with a `/` after it. The members are four paths, each stated in turn as `core.excludesFile` by the repository's own configuration: `policy/hidden/`, the file's own path with a `/` after it; `policy/hidden/deeper`, a name beneath the file; `policy/hidden/..`, the folder above the file, asked of the file as if it were a folder; and `policy/slashed`.
 ///
 /// Expected behavior:
-/// - under each, the tree's paths are all three, `draft.bak` among them: the file is not read;
+/// - under each, the tree's paths are the three files and the link, `draft.bak` among them: the file is not read, and nothing is refused;
 /// - under each, they are the ones that git itself lists as a user whose own files ignore nothing.
 #[test]
 fn a_stated_path_that_does_not_open_as_a_file_states_no_rule() {
     let folder = drafted("place-no-file");
     let (home, top) = (folder.home(), folder.path());
+    symlink("hidden/", top.join("policy/slashed")).expect("the link is made");
 
-    for stated in ["policy/hidden/", "policy/hidden/deeper"] {
+    let stated = [
+        "policy/hidden/",
+        "policy/hidden/deeper",
+        "policy/hidden/..",
+        "policy/slashed",
+    ];
+    for stated in stated {
         state(home, top, stated);
 
         let by_the_adapter = listed(top);
 
         assert_eq!(
             by_the_adapter,
-            Ok(these(["draft.bak", "main.py", "policy/hidden"])),
+            Ok(these([
+                "draft.bak",
+                "main.py",
+                "policy/hidden",
+                "policy/slashed"
+            ])),
             "{stated}"
         );
         assert_eq!(by_the_adapter, Ok(listed_by_git(home, top)), "{stated}");
     }
 }
 
-/// A stated file that is made after a repository was opened is read by the next working tree of that repository.
+/// A stated file that is made, replaced or removed after a repository was opened is judged anew by each working tree of that repository.
 ///
-/// Scenario: a repository holds `draft.bak` and `main.py`, none recorded, and its own configuration states `policy/late` as `core.excludesFile`, at which nothing stands. The repository is opened and its working tree listed; then `policy/late` is written, naming `*.bak`, and the working tree of the same opened repository is asked and listed once more.
+/// Scenario: a repository holds `draft.bak` and `main.py`, none recorded, and its own configuration states `policy/late` as `core.excludesFile`, at which nothing stands. The repository is opened once, and its working tree is asked and listed five times: as it stands; after `policy/late` is written, naming `*.bak`; after that file is replaced by one that names `main.py`; after it is replaced by a link to a file outside the repository that names `*.bak`; and after the link is removed.
 ///
 /// Expected behavior:
-/// - the first tree's paths are `draft.bak` and `main.py`;
-/// - the second tree's paths are `main.py` and `policy/late`, with no `draft.bak`: the stated file is looked for when each tree is made.
+/// - with nothing there, the paths are `draft.bak` and `main.py`;
+/// - with the file made, they are `main.py` and `policy/late`;
+/// - with the file replaced, they are `draft.bak` and `policy/late`;
+/// - with the link that leads out in its place, they are `draft.bak`, `main.py` and `policy/late`: the file outside is not read;
+/// - with nothing there again, they are `draft.bak` and `main.py`.
 #[test]
-fn a_stated_file_made_after_a_repository_was_opened_is_read_by_its_next_working_tree() {
+fn a_stated_file_made_replaced_or_removed_after_a_repository_was_opened_is_judged_by_each_tree() {
     let files = Prepared::new()
         .file("draft.bak", "a draft\n")
         .file("main.py", "main = 1\n");
     let folder = holding("place-late", &files);
-    state(folder.home(), folder.path(), "policy/late");
+    let (home, top) = (folder.home(), folder.path());
+    state(home, top, "policy/late");
+    at_home(home, &[("apart/hidden", "*.bak\n")]).expect("the file is written");
+    let late = top.join("policy/late");
     let repository = opened(&folder).expect("the folder is a repository");
+    let read = || repository.working_tree().and_then(|tree| paths(&tree));
 
-    let before = paths(repository.working_tree());
-    at_home(folder.path(), &[("policy/late", "*.bak\n")]).expect("the file is written");
-    let after = paths(repository.working_tree());
+    let with_nothing = read();
+    at_home(top, &[("policy/late", "*.bak\n")]).expect("the file is written");
+    let made = read();
+    std::fs::write(&late, "main.py\n").expect("the file is written");
+    let replaced = read();
+    std::fs::remove_file(&late).expect("the file is removed");
+    symlink(home.join("apart/hidden"), &late).expect("the link is made");
+    let leading_out = read();
+    std::fs::remove_file(&late).expect("the link is removed");
+    let with_nothing_again = read();
 
-    assert_eq!(before, Ok(these(["draft.bak", "main.py"])));
-    assert_eq!(after, Ok(these(["main.py", "policy/late"])));
-}
-
-/// Moves the folder `top` to the end of a chain of folders under `room`, each named with 250 letters and standing in the one before, until the path that the system would resolve passes its limit; returns the short path by which the folder is then reached, through a link `j` in each folder of the chain, which leads to the next.
-fn past_the_limit(room: &Path, top: &Path) -> std::io::Result<std::path::PathBuf> {
-    let limit = if cfg!(target_os = "macos") {
-        1024
-    } else {
-        4096
-    };
-    let letters = "b".repeat(250);
-    let mut resolved = std::fs::canonicalize(room)?.as_os_str().len();
-    let mut reached = room.to_path_buf();
-    while resolved <= limit {
-        std::fs::create_dir(reached.join(&letters))?;
-        symlink(&letters, reached.join("j"))?;
-        reached.push("j");
-        resolved += letters.len() + 1;
-    }
-    let moved = reached.join("r");
-    std::fs::rename(top, &moved)?;
-    Ok(moved)
-}
-
-/// A repository whose own path the system cannot write out whole is judged as any other.
-///
-/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, none recorded, and its own configuration states `policy/hidden` as `core.excludesFile`. It is moved to the end of a chain of folders, each named with 250 letters, so that its top's path as the system would resolve it passes the system's limit, and is reached by a short path through a link in each folder of the chain. Its working tree is listed by that short path.
-///
-/// Expected behavior:
-/// - the system cannot resolve the top's path;
-/// - the tree's paths are `main.py` and `policy/hidden`, with no `draft.bak`: the stated file is judged to stand inside the repository, and is read, and nothing is refused.
-#[test]
-fn a_repository_whose_own_path_the_system_cannot_write_out_whole_is_judged_as_any_other() {
-    let folder = drafted("place-past-the-limit");
-    state(folder.home(), folder.path(), "policy/hidden");
-    let chain = folder.home().join("chain");
-    std::fs::create_dir(&chain).expect("the folder is made");
-    let top = past_the_limit(&chain, folder.path()).expect("the repository is moved");
-
-    let by_the_short_path = listed(&top);
-
-    assert!(std::fs::canonicalize(&top).is_err());
-    assert_eq!(by_the_short_path, Ok(these(["main.py", "policy/hidden"])));
+    assert_eq!(with_nothing, Ok(these(["draft.bak", "main.py"])));
+    assert_eq!(made, Ok(these(["main.py", "policy/late"])));
+    assert_eq!(replaced, Ok(these(["draft.bak", "policy/late"])));
+    assert_eq!(
+        leading_out,
+        Ok(these(["draft.bak", "main.py", "policy/late"]))
+    );
+    assert_eq!(with_nothing_again, Ok(these(["draft.bak", "main.py"])));
 }
 
 /// A repository that states its own working tree is opened by any name of that folder.

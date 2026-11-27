@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use ordy_tree_git::Repository;
-use ports::{Tree as _, TreeError};
+use ports::{Tree, TreeError};
 
 /// Writes each of `files`, a path under the folder `home` and its text,
 /// with the folders above it.
@@ -27,12 +27,17 @@ pub(crate) fn these<const N: usize>(paths: [&str; N]) -> Vec<Vec<u8>> {
     paths.map(|path| path.as_bytes().to_vec()).to_vec()
 }
 
-/// Returns the paths of the working tree of the repository at `folder`,
-/// in their order.
-pub(crate) fn listed(folder: &Path) -> Result<Vec<Vec<u8>>, TreeError> {
-    let entries = Repository::open(folder)?.working_tree()?.entries()?;
-    Ok(entries
+/// Returns the paths of the entries of `tree`, in their order.
+pub(crate) fn paths(tree: &impl Tree) -> Result<Vec<Vec<u8>>, TreeError> {
+    Ok(tree
+        .entries()?
         .into_iter()
         .map(|entry| entry.path.as_bytes().to_vec())
         .collect())
+}
+
+/// Returns the paths of the working tree of the repository at `folder`,
+/// in their order.
+pub(crate) fn listed(folder: &Path) -> Result<Vec<Vec<u8>>, TreeError> {
+    paths(&Repository::open(folder)?.working_tree()?)
 }

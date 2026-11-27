@@ -1,76 +1,109 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where a file that a repository's rules come from stands, inside the
-//! repository or outside it, judged by what the folders are.
+//! repository or outside it, judged by the way to it and by what the
+//! folders on that way are.
 //!
 //! The rules come from three files: the exclude file that the
 //! repository's own configuration states, its `info/exclude` and its
-//! `config`. Each is the repository's own only where it stands inside the
-//! repository, under the working tree's top or under the repository's own
-//! folder: a file outside is the machine's or the asker's, and would
-//! change the answer with them.
+//! `config`. Each is the repository's own only where the way to it lies
+//! in the repository: a file that is reached from outside is the
+//! machine's or the asker's, and would change the answer with them.
 //!
-//! The system is asked what stands at a path, a link at its end followed
-//! as the system follows it, and then what the folder that holds it is,
-//! and each folder above that one, up to the system's root: on Unix, the
-//! device that holds a folder and the folder's number on it, which the
-//! system tells of any folder that the asker may reach, one that it may
-//! not list among them. Each is compared with what each folder of the
-//! repository is. No text of a path is compared, and the system is never
-//! asked to write a path out whole, so a repository whose own path
-//! resolves past the system's limit is judged as any other. So no
-//! spelling decides, of the file or of the repository's top: not a link,
-//! not a `..`, not another case of letters, and not a second name by
-//! which a system gives one folder without a link. On a system that is
-//! not Unix, what a folder is, is the text that the system resolves its
-//! path to, so that a second name that is no link is there another
-//! folder.
+//! The judgment has three answers, and passes no failure of its own on
+//! as one of them. **Inside**: some part of the path, as it is written,
+//! is a folder of the repository, its working tree's top or the folder
+//! that it shares, and from there on every step stays in that folder: no
+//! `..` climbs above it, and each link met there leads, from the folder
+//! that holds the link, to a place that is inside by this same rule.
+//! **Nowhere**: nothing stands at the path, or a part of it is no folder.
+//! **Outside**: anything else that stands, a file inside the repository
+//! among it where the way to it passes a link that stands outside. Where
+//! the system will not say what stands on the way, that is the answer,
+//! and a caller refuses.
 //!
-//! A path is asked as it is written, as git opens it: one that names
-//! nothing for the system, as one written with a `/` after a file's name,
-//! states nothing, as for git. What stands outside the repository is
-//! asked what it is, and never opened. What stands inside is opened once
-//! and read from that opening. The place is asked and the file opened in
-//! one step, when a tree is made; a writer that changes the folders
-//! between the two is not guarded against, and nothing that a path can
-//! be asked would guard against one.
+//! How the repository's own folder is reached does not decide: a folder
+//! is what the system says it is, on Unix the device that holds it and
+//! its number there, which the system tells of any folder that the asker
+//! may reach, one that it may not list among them. So no link above the
+//! top, no `..`, no other case of letters and no second name by which a
+//! system gives one folder without a link changes the answer. On a system
+//! that is not Unix, what a folder is, is the text that the system
+//! resolves its path to, so that a second name that is no link is there
+//! another folder.
 //!
+//! Each path that the system is asked is a part of the path as written,
+//! and no longer; only a link inside the repository is asked with the
+//! path of the folder that holds it before its target, so where those
+//! two together pass the system's limit, the system will not say. The
+//! links that the judgment follows itself on one way are counted, up to
+//! [`LINKS`], as many as the system follows; one more, and the system
+//! will not say either.
+//!
+//! What stands outside the repository is asked what it is, and never
+//! opened. What stands inside is opened once and read from that opening.
+//! The way is judged and the file opened in one step, when a tree is
+//! made; a writer that changes the folders between the two is not guarded
+//! against, and nothing that a path can be asked would guard against one.
 //! A hard link is a file of each folder that names it: one inside the
 //! repository to a file that also stands outside is read, as git reads
 //! it.
 
 use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use super::failure::absent;
 
-/// How many links are followed at the end of one path: as many as any
-/// system that this crate is built for follows there, and no fewer.
+/// How many links the judgment follows on one way: as many as the system
+/// that the crate is built for follows on one path.
+#[cfg(target_os = "macos")]
+const LINKS: usize = 32;
+
+/// How many links the judgment follows on one way: as many as the system
+/// that the crate is built for follows on one path.
+#[cfg(not(target_os = "macos"))]
 const LINKS: usize = 40;
 
-/// What the system says a folder is, as [`what_is`] gives it.
+/// Is what the system says a folder is: the device that holds it, and
+/// its number there.
 #[cfg(unix)]
-type Is = (u64, u64);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Is {
+    /// The device that holds the folder.
+    device: u64,
+    /// The folder's number on that device.
+    number: u64,
+}
 
-/// What the system says a folder is, as [`what_is`] gives it.
+#[cfg(unix)]
+impl Is {
+    /// Returns what a folder is that the device `device` holds under the
+    /// number `number`.
+    pub(super) const fn of(device: u64, number: u64) -> Self {
+        Self { device, number }
+    }
+}
+
+/// Is what the system says a folder is: the text that it resolves the
+/// folder's path to, every link resolved.
 #[cfg(not(unix))]
-type Is = PathBuf;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Is(PathBuf);
 
 /// Returns what the system says the folder at `folder` is, whatever link
-/// or spelling leads to it: the device that holds it and its number
-/// there. Nothing is opened: the asker need only reach the folder.
+/// or spelling leads to it. Nothing is opened: the asker need only reach
+/// the folder.
 #[cfg(unix)]
 fn what_is(folder: &Path) -> std::io::Result<Is> {
     use std::os::unix::fs::MetadataExt as _;
 
     let told = std::fs::metadata(folder)?;
-    Ok((told.dev(), told.ino()))
+    Ok(Is::of(told.dev(), told.ino()))
 }
 
-/// Returns what the system says the folder at `folder` is: the text that
-/// it resolves the folder's path to, every link resolved.
+/// Returns what the system says the folder at `folder` is.
 #[cfg(not(unix))]
 fn what_is(folder: &Path) -> std::io::Result<Is> {
-    std::fs::canonicalize(folder)
+    std::fs::canonicalize(folder).map(Is)
 }
 
 /// Returns whether the two places are one folder: spelled alike, or one
@@ -85,80 +118,187 @@ pub(super) fn one_folder(one: &Path, other: &Path) -> bool {
 pub(super) enum Stood {
     /// Nowhere: nothing stands there, or a part of the path is no folder.
     Nowhere,
-    /// To a place outside the repository: under none of its folders.
+    /// To what stands, by a way that does not lie in the repository.
     Outside,
-    /// To a place inside the repository: one of its folders, or under one.
+    /// To what stands, by a way that lies in the repository.
     Inside,
 }
 
-/// Returns where `path` leads: nowhere, or inside or outside the
+/// Says where a way stands, at one of its steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    /// Outside the repository, or not yet at a folder of it.
+    Outside,
+    /// Inside the repository: so many folders beneath the folder of the
+    /// repository's that the way passed last.
+    Inside(usize),
+}
+
+/// Is where a way ended, and whether a folder stands there.
+#[derive(Clone, Copy, Debug)]
+struct Ended {
+    /// Where the way stands at its end.
+    way: Way,
+    /// Whether what stands there is a folder.
+    folder: bool,
+}
+
+/// Returns where `path` leads: nowhere, or by a way that lies in the
 /// repository whose folders are `repository`, its working tree's top and
-/// its own folder, which a linked working tree shares.
-///
-/// A link at the path's end is followed, from the folder that holds it,
-/// as the system follows one; what stands at the end is judged by the
-/// folder that holds it, or, where it is a folder, by itself.
+/// the folder that it shares, or by one that does not.
 ///
 /// # Errors
 ///
-/// The system's own, where it will not say what stands at the path or
-/// what a folder above it is, as where a folder on the way may not be
-/// entered, the path is longer than the system reads, or its links lead
-/// in a circle; and where it will not say what a folder of `repository`
-/// is. Who may enter then decides between an answer and a refusal, and
-/// never between two answers.
+/// The system's own, where it will not say what stands on the way or
+/// what a folder of `repository` is, as where a folder may not be
+/// entered, or links outside the repository lead in a circle; and this
+/// function's own, where the way passes more links inside the repository
+/// than the system follows. Who may enter then decides between an answer
+/// and a refusal, and never between two answers.
 pub(super) fn stood(path: &Path, repository: &[&Path]) -> std::io::Result<Stood> {
     let own = repository
         .iter()
         .map(|folder| what_is(folder))
         .collect::<std::io::Result<Vec<Is>>>()?;
-    let mut at = path.to_path_buf();
-    for _ in 0..LINKS {
-        let told = match std::fs::symlink_metadata(&at) {
-            Ok(told) => told,
-            Err(error) if absent(&error) => return Ok(Stood::Nowhere),
-            Err(error) => return Err(error),
+    let ended = gone(Path::new(""), Way::Outside, path, &own, &mut 0)?;
+    Ok(match ended.map(|ended| ended.way) {
+        None => Stood::Nowhere,
+        Some(Way::Outside) => Stood::Outside,
+        Some(Way::Inside(_)) => Stood::Inside,
+    })
+}
+
+/// Returns where the way `along` ends, taken part by part from the folder
+/// `from`, at which the way stands as `way` says, among the repository's
+/// folders `own`; and nothing where nothing stands at its end. A way from
+/// the system's root starts outside, and `links` counts the links that
+/// the judgment has followed.
+///
+/// Inside the repository a `..` is one step up, which leaves the
+/// repository from its own folder, and a name is asked as itself
+/// ([`named`]); outside, each part is asked of the system ([`met`]).
+fn gone(
+    from: &Path,
+    mut way: Way,
+    along: &Path,
+    own: &[Is],
+    links: &mut usize,
+) -> std::io::Result<Option<Ended>> {
+    let mut at = from.to_path_buf();
+    let mut folder = true;
+    for part in along.components() {
+        let next = match part {
+            Component::CurDir => continue,
+            Component::Prefix(prefix) => {
+                at = PathBuf::from(prefix.as_os_str());
+                way = Way::Outside;
+                continue;
+            }
+            Component::RootDir => {
+                way = Way::Outside;
+                at.join(part)
+            }
+            Component::ParentDir | Component::Normal(_) => at.join(part),
         };
-        if told.is_symlink() {
-            at = held_in(&at).join(std::fs::read_link(&at)?);
-        } else if told.is_dir() {
-            return climbed(at, &own);
-        } else {
-            return climbed(held_in(&at), &own);
+        if !folder {
+            return Ok(None);
         }
+        let up = matches!(part, Component::ParentDir);
+        let ended = match way {
+            Way::Inside(beneath) if up && beneath > 0 => Some(Ended {
+                way: Way::Inside(beneath - 1),
+                folder,
+            }),
+            Way::Inside(beneath) if !up => named(&at, &next, beneath, own, links)?,
+            Way::Inside(_) | Way::Outside => met(&next, own)?,
+        };
+        let Some(ended) = ended else {
+            return Ok(None);
+        };
+        (way, folder, at) = (ended.way, ended.folder, next);
     }
-    // Links that lead on without an end: the system's own refusal of them.
-    std::fs::metadata(path).map(|_| Stood::Outside)
+    Ok((folder || !written_as_a_folder(along)).then_some(Ended { way, folder }))
 }
 
-/// Returns the folder that holds what `at` names, by the path as it is
-/// written: what stands before its last name.
-fn held_in(at: &Path) -> PathBuf {
-    at.parent().unwrap_or(at).to_path_buf()
+/// Returns where a way ends that takes the name at `next`, in the folder
+/// `at`, which stands `beneath` folders beneath a folder of the
+/// repository's: one folder further down, where a folder or a file stands
+/// there; where its target ends, from the folder that holds it, where a
+/// link does, which is counted in `links`; and nothing where nothing
+/// stands there. The name is asked as itself, and no link is followed
+/// unseen.
+fn named(
+    at: &Path,
+    next: &Path,
+    beneath: usize,
+    own: &[Is],
+    links: &mut usize,
+) -> std::io::Result<Option<Ended>> {
+    let Some(told) = asked(std::fs::symlink_metadata(next))? else {
+        return Ok(None);
+    };
+    if !told.is_symlink() {
+        return Ok(Some(Ended {
+            way: Way::Inside(beneath + 1),
+            folder: told.is_dir(),
+        }));
+    }
+    *links += 1;
+    if *links > LINKS {
+        return Err(std::io::Error::other(format!(
+            "the way to it passes more than {LINKS} links, and the system follows no more on one path"
+        )));
+    }
+    gone(
+        at,
+        Way::Inside(beneath),
+        &std::fs::read_link(next)?,
+        own,
+        links,
+    )
 }
 
-/// Returns whether `folder`, or a folder above it, is one of `own`, the
-/// folders of a repository: it climbs by `..`, which the system reads as
-/// the folder above whatever link led to a folder, until the system's
-/// root, which is the folder above itself.
-fn climbed(mut folder: PathBuf, own: &[Is]) -> std::io::Result<Stood> {
-    let mut is = what_is(&folder)?;
-    loop {
-        if own.contains(&is) {
-            return Ok(Stood::Inside);
-        }
-        folder.push("..");
-        let above = what_is(&folder)?;
-        if above == is {
-            return Ok(Stood::Outside);
-        }
-        is = above;
+/// Returns where a way ends that takes, outside the repository, the part
+/// at `next`: the system is asked, and follows what links it meets; the
+/// way comes inside where a folder stands there that is one of `own`,
+/// the repository's, and stays outside otherwise. Nothing where nothing
+/// stands there.
+fn met(next: &Path, own: &[Is]) -> std::io::Result<Option<Ended>> {
+    let Some(told) = asked(std::fs::metadata(next))? else {
+        return Ok(None);
+    };
+    let folder = told.is_dir();
+    let way = if folder && own.contains(&what_is(next)?) {
+        Way::Inside(0)
+    } else {
+        Way::Outside
+    };
+    Ok(Some(Ended { way, folder }))
+}
+
+/// Returns what the system told of a place, or nothing where it says that
+/// nothing stands there.
+fn asked(told: std::io::Result<std::fs::Metadata>) -> std::io::Result<Option<std::fs::Metadata>> {
+    match told {
+        Ok(told) => Ok(Some(told)),
+        Err(error) if absent(&error) => Ok(None),
+        Err(error) => Err(error),
     }
 }
 
-/// Returns the bytes of the file at `path`, where it leads inside the
-/// repository whose folders are `repository`; and nothing where it leads
-/// nowhere, or outside.
+/// Returns whether `path` is written as a folder's is: with a separator
+/// at its end, or a `.` after one, which only a folder answers to.
+fn written_as_a_folder(path: &Path) -> bool {
+    let written = path.as_os_str().as_encoded_bytes();
+    let before_a_dot = written.strip_suffix(b".").unwrap_or(written);
+    before_a_dot
+        .last()
+        .is_some_and(|last| std::path::is_separator(char::from(*last)))
+}
+
+/// Returns the bytes of the file at `path`, where the way to it lies in
+/// the repository whose folders are `repository`; and nothing where it
+/// leads nowhere, or by a way that does not.
 ///
 /// # Errors
 ///

@@ -143,7 +143,7 @@ pub const TABLE: &[Lint] = &[
     own(
         claims::LINT,
         GUIDES,
-        "Every link, path, code name and lint id that a guide or a file of the project at the top names resolves, and so does the name that it gives directly after `held by` as holding a rule, in the code or among the workspace's lints; none leads outside the repository, and every hub is reached from the root hub by links.",
+        "Every link, path, code name and lint id that a guide or a file of the project at the top names resolves, and so does each name that it gives after `held by` as holding a rule, in the code or among the workspace's lints; none leads outside the repository, and every hub is reached from the root hub by links.",
         "Name the present path, item or lint, or remove the line when the thing is gone.",
     ),
     own(

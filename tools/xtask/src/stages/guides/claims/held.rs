@@ -1,35 +1,27 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The part of `GUIDE-001` that reads what a guide names as holding a rule.
 //!
-//! It never refuses a line that is true: where it cannot tell what a code
-//! span names, it does not read the span. A span that it leaves unread is
-//! as it was before this part; a true line refused would be reworded until
-//! nothing read it.
+//! **What is read.** A guide says what holds a rule after the words `held
+//! by`, in either case, or in the cells of the column of a table that those
+//! words head. On the line where the words stand, every code span after
+//! them is read, and so is every code span in a cell of that column, when
+//! it has the form of a name: one identifier in small letters, digits and
+//! `_`, opening with a letter and holding a `_`, with `()` after it or
+//! nothing ([`named`]). A name that ends with `_` is the opening of names,
+//! as a guide writes for the tests whose names open alike. A path, a lint
+//! id, a name with a capital or with `::`, as a lint written with its tool
+//! is, and a word with no `_` are the other parts' to read, or no one's. A
+//! table is a paragraph whose second line is a rule of `|`, `-` and `:`, as
+//! the parser, which reads no extension, gives it, and a cell is counted by
+//! the `|` before it on its line.
 //!
-//! **Where a holder stands.** A guide says what holds a rule after the
-//! words `held by`, in either case, or in the cells of the column of a
-//! table that those words head. A sentence holds from those words to its
-//! end, which is a full stop, a question mark or an exclamation mark before
-//! a space; a cell of that column holds from its start. In what holds, a
-//! code span is a holder when it stands directly after the word `by`, as
-//! the first after the words does, or first in its cell; when a comma,
-//! `and` or `or` joins it to the holder before it; and, as the opening of
-//! names, directly after the words `open with`. A span after any other
-//! word is given its home by that word, as in the key `…`, the compiler's
-//! `…` or the suite's `…`, and is not read; one after `of` is the file of
-//! the holder before it, and parts no list. A table is a paragraph whose
-//! second line is a rule of `|`, `-` and `:`, as the parser, which reads
-//! no extension, gives it, and a cell is counted by the `|` before it on
-//! its line.
-//!
-//! **What is looked up.** A holder is looked up when it is one identifier
-//! in small letters, digits and `_`, opening with a letter and holding a
-//! `_`, with `()` after it or nothing ([`named`]). A path, a lint id, a
-//! name with a capital or with `::`, as a lint written with its tool is,
-//! and a word with no `_` are the other parts' to read, or no one's. A
-//! holder that stands before `of` and a path that is no Rust or Python
-//! file, as a key of a settings file does, is that file's, and is not
-//! looked up.
+//! **What is a file's.** A name that stands before `of` and a path that is
+//! no Rust or Python file is a key of that file, and so is each name that a
+//! comma, `and` or `or` joins to it from before: `root_package` and
+//! `containers` of `pyproject.toml`. A key is not looked up at all, in its
+//! file or elsewhere: its file is named as the guide's writer names it, by
+//! its name alone or from any folder, and a key is spelled as its file's
+//! format spells it, so no one reading finds every key that is there.
 //!
 //! **What resolves.** A name resolves when a line that is no comment of a
 //! Rust or Python file of the tree, outside `upstream/`, holds it as a
@@ -42,18 +34,25 @@
 //! the change touches a Rust or Python file, since a name that the change
 //! removes may be one that the hub of another part gives ([`findings`]).
 //!
-//! **What it misses.** A holder after another word, after a colon or a
-//! semicolon, or in a later sentence than the words'. A name that a string
-//! holds, or a second file: it resolves while any line of code holds it, so
-//! a test renamed in one file is not found while another file defines its
-//! name or a test names it in a text. An opening as short as `a_`. A `|`
-//! that a cell escapes, which counts as one that parts two cells. And
-//! whether the test that a guide names does hold the rule, which a review
-//! reads. One true line is refused: one that names a test whose name a
-//! macro builds from parts, which no line of code holds whole.
+//! **What is refused though it is true,** each with the way to write it. A
+//! name after the words, on their line, that is no code, no lint of the
+//! table and no key with its file, such as a setting's name in the
+//! sentence after: it is written before `of` and its file, on a line of its
+//! own, or with no code span. A lint that only a group or the compiler
+//! denies: it is written with its tool, as `clippy::…`, or named in the
+//! table. A test whose name a macro builds from parts, which no line of
+//! code holds whole: the guide names the file of the macro's tests.
+//!
+//! **What it misses.** A holder on another line than the words', or
+//! before them. A test that is joined, from before, to a key and its file.
+//! A name that a string holds, or a second file: it resolves while any
+//! line of code holds it, so a test renamed in one file is not found while
+//! another file defines its name or a test names it in a text. An opening
+//! as short as `a_`. A `|` that a cell escapes, which counts as one that
+//! parts two cells. And whether the test that a guide names does hold the
+//! rule, which a review reads.
 
 use std::collections::BTreeSet;
-use std::ops::Bound;
 
 use pulldown_cmark::Options;
 use toml::Spanned;
@@ -74,23 +73,14 @@ use crate::upstream;
 /// The words after which a guide names what holds a rule, in small letters.
 const WORDS: &str = "held by";
 
-/// The word that a holder stands directly after.
-const BY: &str = "by";
-
-/// The words that the opening of names stands directly after.
-const OPEN_WITH: &str = "open with";
-
-/// The word between a holder and the file that it is a key of.
+/// The word between a key and the file that it is a key of.
 const OF: &str = "of";
 
-/// What joins a holder to the holder before it.
+/// What joins a key to the key after it.
 const JOINS: [&str; 5] = [",", "and", ", and", "or", ", or"];
 
-/// What ends a sentence.
-const ENDS: [&str; 3] = [". ", "! ", "? "];
-
 /// What a holder that resolves to nothing does instead.
-const FIX: &str = "Name the test, the function or the lint as its source spells it. Write any other holder so that the line says what it is: after its kind, as in the key `…` or the compiler's `…`; with its tool, as `clippy::…`; or before `of` and its file, as a key of a settings file. Where nothing holds the rule, say so in words";
+const FIX: &str = "Name the test, the function or the lint as its source spells it. Write a key or a setting before `of` and its file, as a key of `pyproject.toml`; a lint that the table does not name, with its tool, as `clippy::…`; and a name that is no code, on a line of its own or with no code span. Where nothing holds the rule, say so in words";
 
 /// Names how a guide gives a holder's name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,43 +102,53 @@ pub struct Holder {
     pub given: Given,
 }
 
-/// Holds the names of the tree that the guides' holders ask for.
+/// Holds what the tree answers to the guides' holders.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Names {
-    /// Each identifier that a holder names whole, or that opens with a
-    /// holder's opening, and that a line of code holds: a line that is no
-    /// comment of a Rust or Python file of the tree, outside `upstream/`.
-    pub words: BTreeSet<String>,
+    /// Each name that a holder gives whole and that a line of code holds:
+    /// a line that is no comment of a Rust or Python file of the tree,
+    /// outside `upstream/`.
+    pub whole: BTreeSet<String>,
+    /// Each opening that a holder gives and that an identifier of such a
+    /// line opens with.
+    pub opened: BTreeSet<String>,
     /// Each lint that a table of `[workspace.lints]` in the root manifest
     /// names.
     pub lints: BTreeSet<String>,
 }
 
 impl Names {
-    /// Reads, of the tree of `context`, the names that `asked` asks for,
-    /// in one reading of its code: a file that cannot be read gives none,
-    /// and neither does a root manifest that is no TOML.
+    /// Reads, of the tree of `context`, what `asked` asks for, in one
+    /// reading of its code: a file that cannot be read answers nothing, and
+    /// neither does a root manifest that is no TOML.
     #[must_use]
     pub fn read(tree: &Tree, context: &Context, system: &dyn System, asked: &[&Holder]) -> Self {
         let of = |given: Given| -> BTreeSet<&str> {
             let wanted = asked.iter().filter(|holder| holder.given == given);
             wanted.map(|holder| holder.name.as_str()).collect()
         };
-        let (whole, openings) = (of(Given::Whole), of(Given::Opening));
-        let mut words = BTreeSet::new();
+        let (wholes, openings) = (of(Given::Whole), of(Given::Opening));
+        let (mut whole, mut opened) = (BTreeSet::new(), BTreeSet::new());
         let ours = |path: &str| !within(path, upstream::FOLDER);
         for source in sources(tree, context, system, ours) {
             for word in underscored(&source) {
-                let opened = || openings.iter().any(|opening| word.starts_with(opening));
-                if whole.contains(word) || opened() {
-                    words.insert(word.to_owned());
+                if wholes.contains(word) {
+                    whole.insert(word.to_owned());
                 }
+                let opens = openings
+                    .iter()
+                    .filter(|opening| word.starts_with(**opening));
+                opened.extend(opens.map(|opening| (*opening).to_owned()));
             }
         }
         let lints = system
             .read(&context.root.join("Cargo.toml"))
             .map_or_else(|_| BTreeSet::new(), |manifest| lints(&manifest));
-        Self { words, lints }
+        Self {
+            whole,
+            opened,
+            lints,
+        }
     }
 
     /// Returns whether the tree holds `holder`: its name whole, as an
@@ -158,12 +158,8 @@ impl Names {
     pub fn holds(&self, holder: &Holder) -> bool {
         let name = holder.name.as_str();
         match holder.given {
-            Given::Whole => self.words.contains(name) || self.lints.contains(name),
-            Given::Opening => self
-                .words
-                .range::<str, _>((Bound::Included(name), Bound::Unbounded))
-                .next()
-                .is_some_and(|word| word.starts_with(name)),
+            Given::Whole => self.whole.contains(name) || self.lints.contains(name),
+            Given::Opening => self.opened.contains(name),
         }
     }
 }
@@ -225,10 +221,10 @@ pub fn unmet(path: &str, asked: &[Holder], names: &Names) -> Vec<Finding> {
             let name = &holder.name;
             let message = match holder.given {
                 Given::Whole => format!(
-                    "`{name}` is given as what holds a rule, and nothing of that name is there: no line of code in a Rust or Python file of the repository, outside `{folder}/`, holds `{name}`, and `[workspace.lints]` of the root `Cargo.toml` names no such lint"
+                    "`{name}` stands where the guide says what holds a rule, and nothing of that name is there: no line of code in a Rust or Python file of the repository, outside `{folder}/`, holds `{name}`, and `[workspace.lints]` of the root `Cargo.toml` names no such lint"
                 ),
                 Given::Opening => format!(
-                    "`{name}` is given as the opening of the names that hold a rule, and no identifier in a line of code in a Rust or Python file of the repository, outside `{folder}/`, opens with it"
+                    "`{name}` stands where the guide says what holds a rule, as the opening of names, and no identifier in a line of code in a Rust or Python file of the repository, outside `{folder}/`, opens with it"
                 ),
             };
             Finding::new(super::LINT, path, holder.line, &message, FIX)
@@ -248,53 +244,16 @@ pub fn touches_code(change: &Change) -> bool {
     }
 }
 
-/// Holds where the reading of one block stands.
-#[derive(Clone, Copy, Default)]
-struct Reading {
-    /// Whether the sentence, or the cell, holds.
-    holds: bool,
-    /// Whether the span to come is the first of its cell.
-    opens: bool,
-    /// How the span before was given, when it was a holder.
-    listed: Option<Given>,
-}
-
-impl Reading {
-    /// Takes `gap`, the text between the span before and a span, and returns
-    /// how the span is given, when it is a holder.
-    fn take(&mut self, gap: &str) -> Option<Given> {
-        let ended = ENDS
-            .iter()
-            .filter_map(|end| gap.rfind(end).map(|at| at + end.len()))
-            .max();
-        if ended.is_some() {
-            *self = Self::default();
-        }
-        let opens = std::mem::take(&mut self.opens);
-        let tail = gap.get(ended.unwrap_or(0)..).unwrap_or_default();
-        let tail = tail.to_ascii_lowercase();
-        self.holds |= said(&tail);
-        if after(&tail, OF) {
-            // The file of what stands before: a list goes on after it.
-            return None;
-        }
-        let joined = self.listed.filter(|_| JOINS.contains(&tail.trim()));
-        self.listed = if !self.holds {
-            None
-        } else if after(&tail, OPEN_WITH) {
-            Some(Given::Opening)
-        } else if after(&tail, BY) || (opens && tail.trim().is_empty()) {
-            Some(Given::Whole)
-        } else {
-            joined
-        };
-        self.listed
-    }
-}
-
 /// The holders that one block names.
 fn holders(block: &Block) -> Vec<Holder> {
     let headed = column(block);
+    let lowered = block.text.to_ascii_lowercase();
+    // Where the words stand in the block's text, with the line of each.
+    let said: Vec<(usize, u32)> = lowered
+        .match_indices(WORDS)
+        .filter(|(at, _)| whole(&lowered, *at))
+        .map(|(at, _)| (at, block.line_at(at)))
+        .collect();
     // Each span with where its mark stands in the block's text.
     let marks: Vec<(usize, u32, &str)> = block
         .text
@@ -303,30 +262,18 @@ fn holders(block: &Block) -> Vec<Holder> {
         .map(|((at, _), (line, span))| (at, *line, span.as_str()))
         .collect();
     let mut found = Vec::new();
-    let mut reading = Reading::default();
-    let mut from = 0;
-    let mut stood = None;
     for (index, &(at, line, span)) in marks.iter().enumerate() {
-        if let Some(wanted) = headed
-            && let Some((bars, opens)) = cell(block, at, line)
-            && stood != Some((line, bars))
-        {
-            // The first span of a cell: one of the words' column holds
-            // from its start.
-            stood = Some((line, bars));
-            reading = Reading {
-                holds: bars == wanted,
-                opens: true,
-                listed: None,
-            };
-            from = opens;
-        }
-        let gap = block.text.get(from..at).unwrap_or_default();
-        from = at + SPAN.len_utf8();
-        if let Some(given) = reading.take(gap)
+        let after_the_words = said.iter().any(|(words, on)| *words < at && *on == line);
+        let in_their_column = headed.is_some() && headed == bars_before(block, at, line);
+        if (after_the_words || in_their_column)
             && let Some(name) = function_name(span)
-            && !of_another_file(block, &marks, index)
+            && !of_a_file(block, &marks, index)
         {
+            let given = if name.ends_with('_') {
+                Given::Opening
+            } else {
+                Given::Whole
+            };
             found.push(Holder {
                 line,
                 name: name.to_owned(),
@@ -337,39 +284,40 @@ fn holders(block: &Block) -> Vec<Holder> {
     found
 }
 
-/// Whether `text`, in small letters, holds the words as words of their own:
-/// no letter or digit directly before them, and none directly after. The
-/// words are prose, so a `_` beside them parts them as any mark does, where
-/// it would be a part of a name.
-fn said(text: &str) -> bool {
-    text.match_indices(WORDS).any(|(at, _)| {
-        let before = text.get(..at).and_then(|head| head.chars().next_back());
-        let after = text
-            .get(at + WORDS.len()..)
-            .and_then(|rest| rest.chars().next());
-        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
-    })
+/// Whether the words at the byte `at` of `text` stand as words of their
+/// own: no letter or digit directly before them, and none directly after.
+/// The words are prose, so a `_` beside them parts them as any mark does,
+/// where it would be a part of a name.
+fn whole(text: &str, at: usize) -> bool {
+    let before = text.get(..at).and_then(|head| head.chars().next_back());
+    let after = text
+        .get(at + WORDS.len()..)
+        .and_then(|rest| rest.chars().next());
+    !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
 }
 
-/// Whether `text` ends with `words` as words of their own, whatever white
-/// space follows them.
-fn after(text: &str, words: &str) -> bool {
-    text.trim_end()
-        .strip_suffix(words)
-        .is_some_and(|before| !before.ends_with(char::is_alphanumeric))
-}
-
-/// Whether the span at `index` of `marks` stands before `of` and a span
-/// that is a path of no Rust or Python file.
-fn of_another_file(block: &Block, marks: &[(usize, u32, &str)], index: usize) -> bool {
-    let (Some(&(at, ..)), Some(&(next, _, path))) = (marks.get(index), marks.get(index + 1)) else {
-        return false;
-    };
-    let between = block.text.get(at + SPAN.len_utf8()..next);
-    let path = path.trim();
-    between.is_some_and(|between| after(between, OF))
-        && path.contains(['.', '/'])
-        && comment_of(path).is_none()
+/// Whether the span at `index` of `marks` is a key of a file: it stands
+/// before `of` and a span that is a path of no Rust or Python file, or a
+/// comma, `and` or `or` joins it to a span that is such a key.
+fn of_a_file(block: &Block, marks: &[(usize, u32, &str)], index: usize) -> bool {
+    let mut at = index;
+    while let (Some(&(here, ..)), Some(&(next, _, path))) = (marks.get(at), marks.get(at + 1)) {
+        let between = block.text.get(here + SPAN.len_utf8()..next);
+        let between = between.unwrap_or_default();
+        let before_of = between
+            .trim_end()
+            .strip_suffix(OF)
+            .is_some_and(|before| !before.ends_with(char::is_alphanumeric));
+        if before_of {
+            let path = path.trim();
+            return path.contains(['.', '/']) && comment_of(path).is_none();
+        }
+        if !JOINS.contains(&between.trim()) {
+            return false;
+        }
+        at += 1;
+    }
+    false
 }
 
 /// Returns the name that a code span holds, when the span has the form of
@@ -396,14 +344,11 @@ fn column(block: &Block) -> Option<usize> {
         .filter(|_| ruled)
 }
 
-/// Returns the cell that the byte `at` of `block`, on `line`, stands in:
-/// how many `|` stand before it on its line, and the byte at which the
-/// cell's text starts.
-fn cell(block: &Block, at: usize, line: u32) -> Option<(usize, usize)> {
+/// Returns how many `|` stand on `line` of `block` before the byte `at` of
+/// its text: the cell that the byte stands in.
+fn bars_before(block: &Block, at: usize, line: u32) -> Option<usize> {
     let start = row(block, line)?.1;
-    let before = block.text.get(start..at)?;
-    let opens = before.rfind('|').map_or(start, |bar| start + bar + 1);
-    Some((before.matches('|').count(), opens))
+    Some(block.text.get(start..at)?.matches('|').count())
 }
 
 /// Returns the text of `block` that stands on `line`, and the byte of the

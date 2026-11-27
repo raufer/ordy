@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A census of the repository's own guides, recorded from a real run: each line of a hub, a skill or a reference on which
+# `cargo xtask verify --all --fast`, built with the part of `GUIDE-001` that reads what holds a rule made to hold no name,
+# printed a finding, under the guide's path, the line's number and the names that the run read there, an opening with `*`
+# after it. A line is kept as its guide writes it, and a table's row with its heading and its rule.
+=== .agents/skills/architecture/SKILL.md:44: disallowed_methods print_stderr print_stdout
+| Rule | Held by |
+|---|---|
+| A face returns the output, and never prints it | `print_stdout`, `print_stderr`, `disallowed_methods` |
+=== .agents/skills/architecture/SKILL.md:68: unreachable_pub
+| Rule | Held by |
+|---|---|
+| Nothing is `pub` that its crate does not publish | `unreachable_pub` |
+=== .agents/skills/architecture/references/inside-a-crate.md:15: unreachable_pub
+**Nothing is `pub` that its crate does not publish.** What a folder gives the rest of its crate is `pub(crate)`, as in [`crates/faces/cli/src/describe/mod.rs`](../../../../crates/faces/cli/src/describe/mod.rs). Held by `unreachable_pub`.
+=== .agents/skills/architecture/references/inside-a-crate.md:29: each_of_the_six_names_is_refused_as_a_file_and_as_a_folder
+Held by `NAME-004`, in the stage `sizes`, for those six names, as a Rust file and as a folder: `each_of_the_six_names_is_refused_as_a_file_and_as_a_folder`, in [`tools/xtask/src/rules/name.rs`](../../../../tools/xtask/src/rules/name.rs). A crate's own folder and the rows above it are not judged, so the row `utils` stands. Nothing yet holds a file that gathers a role under another name.
+=== .agents/skills/architecture/references/inside-a-crate.md:33: a_folder_whose_one_entry_is_a_mod_rs_is_found_at_that_file
+Held by `STRUCT-009`, in the stage `sizes`: `a_folder_whose_one_entry_is_a_mod_rs_is_found_at_that_file`, in [`tools/xtask/src/rules/lone.rs`](../../../../tools/xtask/src/rules/lone.rs).
+=== .agents/skills/architecture/references/inside-a-crate.md:57: a_file_of_500_lines_fits_and_one_of_501_is_found_at_line_501 a_folder_of_15_files_fits_and_one_of_16_is_found_at_its_mod_rs each_lint_of_the_sizes_finds_its_planted_fault_in_the_recorded_stand_in too_many_lines
+Held by `too_many_lines`, for a function; by `STRUCT-001` and `STRUCT-006`, in the stage `sizes`, for a file and a folder: `a_file_of_500_lines_fits_and_one_of_501_is_found_at_line_501` and `a_folder_of_15_files_fits_and_one_of_16_is_found_at_its_mod_rs`, in [`tools/xtask/src/rules/size.rs`](../../../../tools/xtask/src/rules/size.rs). `each_lint_of_the_sizes_finds_its_planted_fault_in_the_recorded_stand_in`, in [`tools/xtask/tests/verify/rules/sizes.rs`](../../../../tools/xtask/tests/verify/rules/sizes.rs), replays the four lints of the stage on a recorded crate. A folder's size is the Rust files directly in it: a folder inside it and a file of another kind are not counted.
+=== .agents/skills/architecture/references/the-map.md:33: the_clean_stand_in_with_every_exception_gives_no_finding
+Held by the stage `map`. [`tools/xtask/src/map/mod.rs`](../../../../tools/xtask/src/map/mod.rs) states each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`, and what it holds. Each id has a stand-in workspace that must fail, under [`tools/xtask/tests/verify/cases/map/`](../../../../tools/xtask/tests/verify/cases/map/map-001.txt). The tests of [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs) replay them, each named for the id that it proves, and `the_clean_stand_in_with_every_exception_gives_no_finding` is their control.
+=== .agents/skills/architecture/references/the-map.md:49: a_second_crate_that_depends_on_a_supplier_s_crate_is_map_006_and_its_wrapper_is_not
+Held by MAP-006, in the stage `deny`, with its cases under [`tools/xtask/tests/verify/cases/deny/`](../../../../tools/xtask/tests/verify/cases/deny/deny-supplier.txt): `a_second_crate_that_depends_on_a_supplier_s_crate_is_map_006_and_its_wrapper_is_not`, in [`tools/xtask/tests/verify/dependencies.rs`](../../../../tools/xtask/tests/verify/dependencies.rs).
+=== .agents/skills/architecture/references/the-map.md:83: map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_them
+Exemplar: [`tools/xtask/Cargo.toml`](../../../../tools/xtask/Cargo.toml). Held by MAP-002: `map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_them`, in [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs).
+=== .agents/skills/architecture/references/the-map.md:91: a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line
+Held by the stage `import-linter`: `an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line` and `a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module`, in [`tools/xtask/tests/verify/python.rs`](../../../../tools/xtask/tests/verify/python.rs).
+=== .agents/skills/coding-style/SKILL.md:40: allow_attributes_without_reason allow_attributes unfulfilled_lint_expectations
+| Rule | Held by |
+|---|---|
+| A suppression names its lint and its reason, in place, in one form | `LINTS-002`, in Rust and in Python; `allow_attributes`, `allow_attributes_without_reason`, `unfulfilled_lint_expectations`; in Python, the stages `ruff` and `pyright` |
+=== .agents/skills/coding-style/SKILL.md:42: every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint every_lint_of_the_table_has_a_case_that_must_fail
+| Rule | Held by |
+|---|---|
+| A lint enters with a case that must fail | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint`, for the workspace's lints; `every_lint_of_the_table_has_a_case_that_must_fail`, for the tool's table of lints |
+=== .agents/skills/coding-style/SKILL.md:48: expect_used indexing_slicing string_slice unwrap_used
+| Rule | Held by |
+|---|---|
+| No panic that input can reach | `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`, `indexing_slicing`, `string_slice` |
+=== .agents/skills/coding-style/SKILL.md:53: unsafe_code
+| Rule | Held by |
+|---|---|
+| No `unsafe`, and nothing lifts its refusal | `unsafe_code`, of the workspace's lints, and `UNSAFE-001` |
+=== .agents/skills/coding-style/SKILL.md:59: every_text_of_the_registry_is_a_full_sentence_and_no_fix_repeats_its_message
+| Rule | Held by |
+|---|---|
+| A message says what happened, and its fix what to do, each in full sentences | `every_text_of_the_registry_is_a_full_sentence_and_no_fix_repeats_its_message`, for the registry; nothing yet for a finding of the tool |
+=== .agents/skills/coding-style/SKILL.md:61: a_finding_prints_in_the_one_format
+| Rule | Held by |
+|---|---|
+| A finding is one line of one shape | `a_finding_prints_in_the_one_format` |
+=== .agents/skills/coding-style/SKILL.md:67: missing_crate_level_docs missing_docs
+| Rule | Held by |
+|---|---|
+| Every public item is documented | `missing_docs`, `missing_crate_level_docs` |
+=== .agents/skills/coding-style/SKILL.md:69: bare_urls broken_intra_doc_links private_intra_doc_links redundant_explicit_links
+| Rule | Held by |
+|---|---|
+| A link in a doc comment resolves | `broken_intra_doc_links`, `private_intra_doc_links`, `bare_urls`, `redundant_explicit_links` |
+=== .agents/skills/coding-style/SKILL.md:77: match_wildcard_for_single_variants wildcard_enum_match_arm
+| Rule | In Rust | Exemplar | Held by |
+|---|---|---|---|
+| **A closed sum is matched in full, with no wildcard arm,** so that a member added later fails where it is not handled | every `match` on an enum names each variant, alone or joined with `\|` | [`crates/formats/src/output/code.rs`](../../../crates/formats/src/output/code.rs) | `wildcard_enum_match_arm`, `match_wildcard_for_single_variants` |
+=== .agents/skills/coding-style/SKILL.md:78: fn_params_excessive_bools
+| Rule | In Rust | Exemplar | Held by |
+|---|---|---|---|
+| **A choice between two is a sum too, never a `bool` parameter,** so that a call says what it chose | an enum of two variants | `Mode`, in [`tools/xtask/src/gen/command.rs`](../../../tools/xtask/src/gen/command.rs) | `fn_params_excessive_bools` |
+=== .agents/skills/coding-style/SKILL.md:79: iter_over_hash_type
+| Rule | In Rust | Exemplar | Held by |
+|---|---|---|---|
+| **No answer depends on order,** so that two runs give the same bytes | never iterate a hash container; keep a `Vec` in a stated order, or a `BTreeMap` or a `BTreeSet`; sort what is printed | `Outcome::settle`, in [`tools/xtask/src/finding.rs`](../../../tools/xtask/src/finding.rs) | `iter_over_hash_type` |
+=== .agents/skills/coding-style/SKILL.md:80: disallowed_methods
+| Rule | In Rust | Exemplar | Held by |
+|---|---|---|---|
+| **The outside world arrives as one value,** so that every test runs on a fake of it | a trait that the subject is given, never a call to the system in place | [`tools/xtask/src/system.rs`](../../../tools/xtask/src/system.rs) | `disallowed_methods`, for the clock, sleep and the two standard streams |
+=== .agents/skills/coding-style/SKILL.md:81: dbg_macro disallowed_methods print_stderr print_stdout
+| Rule | In Rust | Exemplar | Held by |
+|---|---|---|---|
+| **Nothing prints but the one output** (OUT-001), so that output parses | a function returns its text, and `main` alone writes it | [`crates/hosts/ordy/src/main.rs`](../../../crates/hosts/ordy/src/main.rs) | `print_stdout`, `print_stderr`, `dbg_macro`, `disallowed_methods` |
+=== .agents/skills/coding-style/SKILL.md:82: too_many_lines
+| Rule | In Rust | Exemplar | Held by |
+|---|---|---|---|
+| **A function holds at most 80 lines,** so that it is read in one sitting | counted without blank lines and comments | | `too_many_lines`, whose threshold is in [`clippy.toml`](../../../clippy.toml) |
+=== .agents/skills/coding-style/references/documentation.md:17: missing_crate_level_docs missing_docs
+Held by `missing_docs` and `missing_crate_level_docs`.
+=== .agents/skills/coding-style/references/documentation.md:49: bare_urls broken_intra_doc_links private_intra_doc_links redundant_explicit_links
+Held by `broken_intra_doc_links`, `private_intra_doc_links`, `bare_urls` and `redundant_explicit_links`, which the stage `rustdoc` reports.
+=== .agents/skills/coding-style/references/failure.md:23: expect_used indexing_slicing string_slice unwrap_used
+Held by `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`, `indexing_slicing` and `string_slice`. A test may panic: its failure is the panic.
+=== .agents/skills/coding-style/references/failure.md:66: a_finding_and_a_broken_tool_exit_one_and_both_are_reported a_missing_tool_alone_exits_two_and_names_the_tool
+Held by `a_missing_tool_alone_exits_two_and_names_the_tool` and `a_finding_and_a_broken_tool_exit_one_and_both_are_reported`, in [`tools/xtask/tests/verify/contract.rs`](../../../../tools/xtask/tests/verify/contract.rs).
+=== .agents/skills/coding-style/references/failure.md:82: each_place_of_unsafe_and_each_suppression_in_another_form_is_one_finding unsafe_code
+Held by `unsafe_code`, of the workspace's lints, and by `UNSAFE-001`, in the stage `source`: `each_place_of_unsafe_and_each_suppression_in_another_form_is_one_finding`, in [`tools/xtask/tests/verify/source/forms.rs`](../../../../tools/xtask/tests/verify/source/forms.rs).
+=== .agents/skills/coding-style/references/lints-and-suppressions.md:19: a_crate_whose_own_lints_do_not_inherit_is_found_at_the_line_that_names_them a_file_beside_the_project_that_would_configure_a_tool_is_that_tool_s_finding
+Held by `cargo::missing_lints_inheritance`, which refuses a manifest with no `[lints]`, and by `LINTS-001`, in the stage `inheritance`, for a manifest whose own `lints` do not inherit: `a_crate_whose_own_lints_do_not_inherit_is_found_at_the_line_that_names_them`, in [`tools/xtask/tests/verify/rules/inheritance.rs`](../../../../tools/xtask/tests/verify/rules/inheritance.rs). In Python, a file beside `pyproject.toml` that would configure a tool is a finding of that tool's stage: `a_file_beside_the_project_that_would_configure_a_tool_is_that_tool_s_finding`, in [`tools/xtask/tests/verify/python/pinned.rs`](../../../../tools/xtask/tests/verify/python/pinned.rs).
+=== .agents/skills/coding-style/references/lints-and-suppressions.md:45: an_entry_the_base_lacks_is_known_001_without_a_trailer_and_its_finding_is_not_reported an_entry_whose_finding_is_gone_is_a_finding_of_the_list
+Held by `KNOWN-001` and `[known]`, in the stage `known`: `an_entry_the_base_lacks_is_known_001_without_a_trailer_and_its_finding_is_not_reported` and `an_entry_whose_finding_is_gone_is_a_finding_of_the_list`, in [`tools/xtask/tests/verify/known.rs`](../../../../tools/xtask/tests/verify/known.rs).
+=== .agents/skills/coding-style/references/lints-and-suppressions.md:71: a_python_directive_with_no_comment_on_the_line_above_is_one_finding each_place_of_unsafe_and_each_suppression_in_another_form_is_one_finding
+Held by `LINTS-002`, in the stage `source`, for the one form in both languages. [`suppression.rs`](../../../../tools/xtask/src/stages/source/suppression.rs) states each form that it refuses and what it does not see, and `each_place_of_unsafe_and_each_suppression_in_another_form_is_one_finding` and `a_python_directive_with_no_comment_on_the_line_above_is_one_finding`, in [`tools/xtask/tests/verify/source/forms.rs`](../../../../tools/xtask/tests/verify/source/forms.rs), plant them.
+=== .agents/skills/coding-style/references/lints-and-suppressions.md:83: every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint every_lint_of_the_table_has_a_case_that_must_fail
+Held by `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint`, in [`tools/xtask/tests/verify/lints.rs`](../../../../tools/xtask/tests/verify/lints.rs), for the workspace's lints; and by `every_lint_of_the_table_has_a_case_that_must_fail`, in [`tools/xtask/tests/verify/table/census.rs`](../../../../tools/xtask/tests/verify/table/census.rs), for the tool's table of lints. A change to either is a change to the files that judge a change, which [`GOVERNANCE.md`](../../../../GOVERNANCE.md) lists.
+=== .agents/skills/coding-style/references/messages.md:47: a_finding_prints_in_the_one_format a_sentence_gains_a_capital_and_a_full_stop_and_loses_line_breaks
+Held by `a_finding_prints_in_the_one_format` and `a_sentence_gains_a_capital_and_a_full_stop_and_loses_line_breaks`, in `tools/xtask/src/finding.rs`, for the shape. Nothing yet holds the wording of a finding.
+=== .agents/skills/coding-style/references/messages.md:57: each_constructor_gives_its_reason_s_code_texts_and_declared_keys every_text_of_the_registry_is_a_full_sentence_and_no_fix_repeats_its_message
+Held by `every_text_of_the_registry_is_a_full_sentence_and_no_fix_repeats_its_message`, in [`crates/formats/src/output/tests/registry.rs`](../../../../crates/formats/src/output/tests/registry.rs), which also refuses the seven words above; and by `each_constructor_gives_its_reason_s_code_texts_and_declared_keys`, in the same file.
+=== .agents/skills/coding-style/references/messages.md:65: a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65 a_reader_refuses_a_format_version_that_it_does_not_know
+Held by `a_reader_refuses_a_format_version_that_it_does_not_know` and `a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65`, in [`crates/formats/src/output/tests/read.rs`](../../../../crates/formats/src/output/tests/read.rs), for those two texts.
+=== .agents/skills/writing-tests/SKILL.md:51: disallowed_methods
+| Rule | Held by |
+|---|---|
+| A unit test does no input or output, reads no clock and never sleeps | `disallowed_methods`, for the clock, sleep and the two standard streams; nothing yet for a file |
+=== .agents/skills/writing-tests/SKILL.md:59: every_disallowed_method_has_a_case_that_must_fail every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint every_lint_of_the_table_has_a_case_that_must_fail
+| Rule | Held by |
+|---|---|
+| A lint enters with a case that must fail, recorded from a real run and replayed | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` and `every_disallowed_method_has_a_case_that_must_fail`, for the workspace's lints; `every_lint_of_the_table_has_a_case_that_must_fail`, the census, for each row of the tool's table of lints; nothing yet for a finding of a stage's own, which is no row |
+=== .agents/skills/writing-tests/SKILL.md:63: the_two_example_lines_of_the_page_are_the_goldens_of_their_cases
+| Rule | Held by |
+|---|---|
+| An example line of a page is a golden | `the_two_example_lines_of_the_page_are_the_goldens_of_their_cases` |
+=== .agents/skills/writing-tests/SKILL.md:98: a_renamed_test_is_a_removal a_test_marked_to_be_skipped_is_test_016 a_test_removed_without_a_trailer_is_test_016 a_test_with_an_assertion_removed_is_test_016
+Held by `TEST-016`, for a test of Rust that a change removes, renames, skips or loosens with no such trailer, as far as a reader of syntax sees: [`tools/xtask/src/known/facts.rs`](../../../tools/xtask/src/known/facts.rs) says what it reads, and what it does not. `a_test_removed_without_a_trailer_is_test_016`, `a_renamed_test_is_a_removal`, `a_test_marked_to_be_skipped_is_test_016` and `a_test_with_an_assertion_removed_is_test_016`, in [`tools/xtask/tests/verify/weakened.rs`](../../../tools/xtask/tests/verify/weakened.rs), prove it.
+=== .agents/skills/writing-tests/SKILL.md:100: a_run_that_left_a_test_out_is_a_finding_at_the_project
+Held by the stage `pytest`, for a Python test that a run skips, deselects or expects to fail: `a_run_that_left_a_test_out_is_a_finding_at_the_project`, in [`tools/xtask/src/stages/python/tests/suite.rs`](../../../tools/xtask/src/stages/python/tests/suite.rs). No lint holds an assertion that is made weaker while the count of assertions stays: the seventh check of [`REVIEW.md`](../../../REVIEW.md) reports an expected value that moves with its code.
+=== .agents/skills/writing-tests/references/cases-and-goldens.md:27: every_disallowed_method_has_a_case_that_must_fail every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint every_lint_of_the_table_has_a_case_that_must_fail
+Held by `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` and `every_disallowed_method_has_a_case_that_must_fail`, for each of the workspace's lints, in the root `Cargo.toml`, and a method of `clippy.toml`: each fails until the entry has its case. For a row of the tool's table of lints, held by `every_lint_of_the_table_has_a_case_that_must_fail`, the census of [`tools/xtask/tests/verify/table/census.rs`](../../../../tools/xtask/tests/verify/table/census.rs): it fails for a row with no recorded case that a test includes, and no test that writes its finding out. Nothing yet holds it for a finding of a stage's own, which is no row of that table.
+=== .agents/skills/writing-tests/references/cases-and-goldens.md:42: a_description_without_dependencies_is_cargo_s_failure
+Held by the stages that judge it. `a_description_without_dependencies_is_cargo_s_failure`, in [`tools/xtask/tests/verify/map/stage.rs`](../../../../tools/xtask/tests/verify/map/stage.rs), shows what a description that lacks a key becomes.
+=== .agents/skills/writing-tests/references/cases-and-goldens.md:63: every_answer_is_its_golden_in_both_forms
+Held by the tests of [`tools/xtask/tests/verify/rewrite.rs`](../../../../tools/xtask/tests/verify/rewrite.rs), for what `verify` starts and finds; by `every_answer_is_its_golden_in_both_forms`, for the bytes, the exit and the stream. Nothing yet holds that a golden was not edited by hand.
+=== .agents/skills/writing-tests/references/cases-and-goldens.md:73: disallowed_methods
+Held by `disallowed_methods`, for the clock and the two standard streams. Nothing yet holds the rest. The long form is [`the-outside-world-as-one-value.md`](../../../patterns/the-outside-world-as-one-value.md).
+=== .agents/skills/writing-tests/references/form.md:200: disallowed_methods
+Held by `disallowed_methods`, whose list is in [`clippy.toml`](../../../../clippy.toml): the clock, sleep and the two standard streams. Nothing yet holds a unit test off a file.
+=== .agents/skills/writing-tests/references/form.md:206: a_test_past_its_allowance_alone_too_is_found_at_its_function four_seconds_fit_and_a_millisecond_more_does_not
+In Rust, a test past 4 seconds is timed again alone before it is a finding, so that a busy machine fails none. Held by `TEST-027`, which the stage `nextest` applies: `four_seconds_fit_and_a_millisecond_more_does_not`, in [`tools/xtask/src/rules/time.rs`](../../../../tools/xtask/src/rules/time.rs), and `a_test_past_its_allowance_alone_too_is_found_at_its_function`, in [`tools/xtask/tests/verify/rules/time.rs`](../../../../tools/xtask/tests/verify/rules/time.rs).
+=== .agents/skills/writing-tests/references/form.md:208: a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped
+In Python, a test past 4 seconds is stopped, and fails. Held by `timeout` of [`python/pyproject.toml`](../../../../python/pyproject.toml), through the stage `pytest`: `a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped`, in [`tools/xtask/tests/verify/python.rs`](../../../../tools/xtask/tests/verify/python.rs).
+=== .agents/skills/writing-tests/references/kinds-and-places.md:49: a_change_to_source_files_and_test_files_runs_their_test_files_alone a_file_that_every_test_reads_or_that_no_test_file_mirrors_runs_every_test
+Held by the tests of [`tools/xtask/tests/verify/selection.rs`](../../../../tools/xtask/tests/verify/selection.rs), for the crates; by `a_change_to_source_files_and_test_files_runs_their_test_files_alone` and `a_file_that_every_test_reads_or_that_no_test_file_mirrors_runs_every_test`, in [`tools/xtask/src/stages/python/tests/suite.rs`](../../../../tools/xtask/src/stages/python/tests/suite.rs), for the Python member.
+=== .agents/skills/writing-tests/references/kinds-and-places.md:55: a_test_file_outside_tests_is_a_finding_of_a_run_of_every_test
+Held by the stage `pytest`, for a test file outside `tests/`: `a_test_file_outside_tests_is_a_finding_of_a_run_of_every_test`, in [`tools/xtask/tests/verify/python/hidden.rs`](../../../../tools/xtask/tests/verify/python/hidden.rs). Nothing yet holds the mirror's name: a source file with no mirror runs every test, and is no finding.
+=== .agents/skills/writing-tests/references/proving-a-check.md:79: a_pytest_ini_beside_the_project_hides_no_test_and_is_refused the_caller_s_pytest_addopts_hides_no_test
+Held by `[rewrite]` and those tests, for the listed variables; and by the stage `pytest`: `the_caller_s_pytest_addopts_hides_no_test` and `a_pytest_ini_beside_the_project_hides_no_test_and_is_refused`, in [`tools/xtask/tests/verify/python/hidden.rs`](../../../../tools/xtask/tests/verify/python/hidden.rs). [`tools/xtask/src/stages/AGENTS.md`](../../../../tools/xtask/src/stages/AGENTS.md) says what is not judged: a `runner` of the tree's cargo configuration, a test's own code, and the configuration that cargo reads outside the tree.
+=== .agents/skills/writing-tests/references/upstream.md:52: a_file_of_a_copy_changed_without_its_pin_is_a_finding_at_the_file a_row_gone_back_to_not_yet_covered_is_a_finding_at_the_row a_row_marked_covered_that_names_no_test_is_a_finding_at_the_row
+Held by `UPSTREAM-001`, in the stage `upstream`: `a_row_marked_covered_that_names_no_test_is_a_finding_at_the_row`, `a_row_gone_back_to_not_yet_covered_is_a_finding_at_the_row` and `a_file_of_a_copy_changed_without_its_pin_is_a_finding_at_the_file`, in [`tools/xtask/tests/verify/upstream.rs`](../../../../tools/xtask/tests/verify/upstream.rs). The lint holds that a covered row names a test that the repository holds, and that no row goes back. It does not judge whether that test holds what the upstream test holds, nor whether a row was moved when its test arrived: both are the writer's to make true, and a reviewer's to read.
+=== .agents/skills/writing-the-specification/SKILL.md:42: the_two_example_lines_of_the_page_are_the_goldens_of_their_cases
+| Rule | Held by |
+|---|---|
+| An example line of a page is a golden | `the_two_example_lines_of_the_page_are_the_goldens_of_their_cases`, for the examples that the test names |
+=== .agents/skills/writing-the-specification/SKILL.md:55: a_property_removed_is_a_break_named_by_its_place
+| Rule | Held by |
+|---|---|
+| A change that a reader of the older format would misread raises the format's version | `OUT-003`, which `cargo xtask gen` gives for each kind that a schema spells, held by `a_property_removed_is_a_break_named_by_its_place` and its neighbours; nothing for another meaning |
+=== .agents/skills/writing-the-specification/SKILL.md:56: each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name
+| Rule | Held by |
+|---|---|
+| The committed files of a format are what the code states | `each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name` |
+=== .agents/skills/writing-the-specification/references/a-change.md:73: each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name
+Held by `each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name`, in [`crates/formats/src/output/tests/schema.rs`](../../../../crates/formats/src/output/tests/schema.rs): a committed file that is not what the code states fails it.
+=== AGENTS.md:9: match_wildcard_for_single_variants wildcard_enum_match_arm
+- **A closed sum is matched in full, with no wildcard arm,** so that an alternative added later fails where it is not handled. Held by `wildcard_enum_match_arm` and `match_wildcard_for_single_variants`.
+=== AGENTS.md:11: iter_over_hash_type
+- **No answer depends on order:** a hash container is never iterated, so that two runs give the same bytes. Held by `iter_over_hash_type`.
+=== AGENTS.md:12: too_many_lines
+- **A function holds at most 80 lines, a Rust file 500 and a folder 15 Rust files,** so that each is read in one sitting. Held by `too_many_lines`, `STRUCT-001` and `STRUCT-006`.
+=== AGENTS.md:13: missing_docs unreachable_pub
+- **Every public item is documented, and nothing is `pub` that its crate does not publish,** so that a crate's surface is what its docs show. Held by `missing_docs` and `unreachable_pub`.
+=== AGENTS.md:14: disallowed_methods
+- **A unit test does no input or output and is deterministic:** the clock is a parameter and nothing sleeps, so that a failure repeats. Held by `disallowed_methods`, whose list is in `clippy.toml`, for the clock, sleep and the two streams; nothing yet for a file.
+=== AGENTS.md:16: dbg_macro disallowed_methods print_stderr print_stdout
+- **Nothing prints but the one output** (OUT-001), so that output parses. Held by `print_stdout`, `print_stderr`, `dbg_macro`, `exit` and `disallowed_methods`.
+=== crates/contexts/engine/application/run/AGENTS.md:9: the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s
+- **A refusal names the folder as it was asked, cut by `echo` of `formats`, and never a path that an engine answers with; what the engine says beside it, a repository's top, why a folder could not be read, a root, stands under a key of its own, cut the same way,** so that the line of a refusal stays bounded whichever face asked, and `folder` holds no path that the caller did not give. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters` and `the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s`, in `src/spell/tests.rs`.
+=== crates/contexts/engine/domain/facts/AGENTS.md:6: facts_are_pure_*
+- **Facts are pure: the same bytes and the same extractor give the same facts, on any machine and in any order of reading,** so that a store keys them by the content id alone. They hold no path, no other file's word and no setting of a run, such as the Python version that a project targets or the lazy mode that it declares, and nothing is kept from one call to the next. Held by the tests whose names open with `facts_are_pure_`, in `src/file/tests.rs` and `src/codec/tests/`.
+=== crates/contexts/engine/domain/facts/AGENTS.md:8: an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand
+- **The facts hold each body and each guard once, as an enclosure that names the one it stands inside; a definition and an import name the innermost that they stand in, and `Facts::within` gives those around either from the outside in. An import holds also its statement's place, whether it is written `lazy`, and where its bound name is first used while its module loads,** so that whatever reads it needs nothing beside the facts. The module is no enclosure. Held by the types of `src/file/` and `an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand`.
+=== crates/contexts/engine/domain/facts/AGENTS.md:9: facts_are_pure_the_content_id_is_the_sha_256_of_the_bytes_alone
+- **The content id is the SHA-256 of the file's bytes,** a standard that gives the same digest on every platform and whose collisions no one can make, so that one id means one content. Held by `facts_are_pure_the_content_id_is_the_sha_256_of_the_bytes_alone`, on the standard's own examples.
+=== crates/contexts/engine/domain/facts/AGENTS.md:13: a_seal_is_the_first_8_bytes_of_the_sha_256_of_its_runs_one_after_the_other bytes_that_do_not_hold_their_seal_are_refused_as_corrupt
+- **The bytes carry a seal of themselves, the first 8 bytes of the SHA-256 of every byte but its own, and the reader refuses bytes that do not hold it before it reads the facts,** so that damaged bytes mean that the facts are read again, never other facts. The codec takes its seal from `seal`, the one public function over runs of bytes in their order, so that a crate that keeps other bytes seals them the same way. Held by `bytes_that_do_not_hold_their_seal_are_refused_as_corrupt` and the fuzz; and by `a_seal_is_the_first_8_bytes_of_the_sha_256_of_its_runs_one_after_the_other`, on the standard's own examples.
+=== crates/contexts/engine/domain/facts/AGENTS.md:14: facts_of_a_file_that_is_not_utf_8_and_say_something_are_refused_as_incoherent facts_that_name_an_enclosure_that_they_do_not_hold_are_refused the_writer_refuses_facts_of_a_file_that_is_not_utf_8_and_say_something
+- **Facts hold together: a line and a column are each 1 or more, and the writer and the reader each refuse, by the one check of `src/codec/coherent.rs`, facts of a file whose text was not read that hold anything beside their header, and facts in which a thing names an enclosure that does not stand before it,** so that what the facts say can be, and the writer writes no bytes that the reader refuses. Held by the types, for lines; by `the_writer_refuses_facts_of_a_file_that_is_not_utf_8_and_say_something` and `facts_of_a_file_that_is_not_utf_8_and_say_something_are_refused_as_incoherent`, each member alone, and `facts_that_name_an_enclosure_that_they_do_not_hold_are_refused`, for the rest.
+=== crates/contexts/engine/domain/facts/AGENTS.md:15: facts_are_whole_only_where_valid_uncapped_and_of_the_extractor_asked
+- **A reader asks `Facts::whole` whether facts are the whole file's: a valid parse, no cap, and the extractor that it asks for.** Held by `facts_are_whole_only_where_valid_uncapped_and_of_the_extractor_asked`.
+=== crates/contexts/engine/domain/graph/AGENTS.md:6: a_frozen_graph_is_a_copied_borrow_of_its_bytes_and_reading_it_changes_none
+- **A graph is built once and then frozen: nothing changes a snapshot, or the graph that reads it,** so that every reader of one graph reads the same one. Held by the types: `Graph` is a copied borrow of bytes, and no method gives them out to be changed; `a_frozen_graph_is_a_copied_borrow_of_its_bytes_and_reading_it_changes_none`, in `src/graph/tests.rs`, stops building where `Graph` is no longer `Copy`.
+=== crates/contexts/engine/domain/graph/AGENTS.md:9: a_freeze_refuses_a_drawn_graph_where_the_model_refuses_it
+- **What makes no graph is refused at the freeze, in one order, with the path or the name that comes first,** so that the same content is refused in the same way whatever its order. Held by the tests of `src/build/tests/refusals.rs`, and by `a_freeze_refuses_a_drawn_graph_where_the_model_refuses_it`, in `tests/it/refusals.rs`.
+=== crates/contexts/engine/domain/graph/AGENTS.md:10: an_id_of_a_larger_graph_of_the_same_role_names_nothing_in_a_smaller_one
+- **An id is of one role: `FileId`, `MechanismId`, `UnitId`, `ExternalId` and `Graph` carry `Base` or `Head` as a type parameter,** so that an id of the base is never given to the graph of the head; the snapshot's bytes say no role. The type does not tell two graphs of one role apart: there an id names nothing, or another file. Held by the compiler, in the example of `Role` that does not build, and by `an_id_of_a_larger_graph_of_the_same_role_names_nothing_in_a_smaller_one`.
+=== crates/contexts/engine/domain/graph/AGENTS.md:14: unsafe_code
+- **The bytes are read where they lie, through `zerocopy`'s checked casts, as numbers of no alignment,** so that a file mapped into memory is read as any other bytes; the crate holds no file. Held by `unsafe_code` and UNSAFE-001.
+=== crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md:6: facts_are_pure_the_same_bytes_give_the_same_facts_in_any_order ruff_gives_each_file_what_extract_gives the_lock_file_holds_each_of_unicode_s_tables_at_the_extractor_s_version
+- **Bytes in, facts out: `extract` is a function of the bytes and of `EXTRACTOR` alone,** which takes no path, no setting and no other file, and keeps nothing from one call to the next, so that a store keys what it returns by the content id. Every change to what it returns for some bytes raises `EXTRACTOR`: what is read, the parser's pin, a version of one of Unicode's tables that the parser reads names with, the grammar, a bound. `Ruff` is the same reading under the trait of `ports`. Held by `facts_are_pure_the_same_bytes_give_the_same_facts_in_any_order`, for the first, and for `Ruff` by `ruff_gives_each_file_what_extract_gives`; by `the_lock_file_holds_each_of_unicode_s_tables_at_the_extractor_s_version`, for the tables; nothing yet for the rest.
+=== crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md:8: a_reading_at_the_bound_spends_its_depth_on_a_stack_of_its_own the_parser_reads_a_text_of_4294967295_bytes_and_none_that_is_longer
+- **No input makes the extractor panic, outrun its stack or read without bound.** A file that declares an encoding other than UTF-8, as `src/encoding.rs` reads the declaration, is not read, and neither are bytes that are not UTF-8. A file of more bytes than the parser counts, 4,294,967,295, is refused on its first line in the parser's words. A statement at the top of the file that could nest deeper than `DEPTH`, 4,096 units, is left out with a cap at its line, and the reading goes on after it as after a statement that may bind any name: no spelling of `TYPE_CHECKING` holds past it, both name lists set in part; from the first place that is not well formed, the rest of the file is one such statement. `src/syntax/depth.rs` counts depth before the parser descends, as an upper bound of what the parser does: exact while the text is well formed, by the weights of `src/syntax/weight.rs`, each what the parser's recursion costs for that construct, measured, and nothing for what the parser reads in a loop, save three forms that the tokens cannot tell from nesting, which `src/syntax/depth.rs` names; and from the first place that is not well formed, with nothing taken as closed to the end of the file. The parser and the walk run on a thread of their own, whose stack holds a statement at the bound in every way of nesting, and the walk goes through an expression by a list of steps. A panic of the parser is caught where the build unwinds; the program's build, under the profile `dist`, aborts on a panic, so there the catch is idle and these bounds alone keep the process alive. Held by the tests of `tests/it/bounds/limits.rs`, at the bound and one past it in each way of nesting, and whole for each form that the parser reads in a loop; by the tests of `tests/it/bounds/flat.rs`, for what each flat form weighs; by `a_reading_at_the_bound_spends_its_depth_on_a_stack_of_its_own`, from a thread of 256 KiB; by the tests of `tests/it/bounds/shapes.rs`, each text that is not well formed at its deepest and at 10,000 repetitions, from a thread of 1 MiB; by the seeded fuzz of `tests/it/fuzz.rs`; and by `the_parser_reads_a_text_of_4294967295_bytes_and_none_that_is_longer` for the size, which no test reads at its full length.
+=== crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md:10: a_place_that_an_earlier_grammar_alone_admits_is_refused_in_the_parser_s_words
+- **One grammar: every file is read under Python 3.15's,** the latest that the parser reads, as part of what `EXTRACTOR` names and no setting of a run, so that a file's facts do not depend on the version that a project targets. A place that an earlier grammar alone admits is refused like any other. Held by `a_place_that_an_earlier_grammar_alone_admits_is_refused_in_the_parser_s_words`.
+=== crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md:11: an_import_s_place_is_where_its_statement_starts_in_characters
+- **A place is the place that Python gives:** a line is counted as Python counts lines, `\n`, `\r\n` and a bare `\r` each ending one; a column is counted in Unicode code points from 1, after a byte order mark, where Python's `ast` counts bytes from 0; and a place at the end of the file is on its last line. Held by the tests of line ends in `src/syntax/tests.rs` and by `an_import_s_place_is_where_its_statement_starts_in_characters`.
+=== crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md:14: a_lazy_import_is_read_with_its_lazy_and_its_first_use the_parser_admits_a_lazy_import_inside_a_function
+- **What the parser cannot see is stated where the file is read, and a test holds it:** a statement that Python refuses for where it stands, such as `lazy import` inside a function, reads as valid, and its import's facts say where it stands. Held by `the_parser_admits_a_lazy_import_inside_a_function` and `a_lazy_import_is_read_with_its_lazy_and_its_first_use`.
+=== crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md:16: the_facts_of_each_real_looking_source_are_its_golden
+- **A golden is the facts of one source, written by its test alone:** `tests/it/goldens/` holds three sources and the facts of each, which a change to what is read turns red. A run with `GOLDENS=overwrite` writes them again and fails, so that no run that wrote a golden passes; each is then read against its source. Held by `the_facts_of_each_real_looking_source_are_its_golden`.
+=== crates/contexts/engine/infrastructure/project-files/AGENTS.md:7: a_file_that_cannot_be_read_says_why
+- **A file that cannot be read says why, in words that name its bytes, its TOML, the key of another kind or the folder,** so that the answer that refuses the codebase tells what to mend. Held by `a_file_that_cannot_be_read_says_why`, in [`src/tests.rs`](src/tests.rs).
+=== crates/contexts/engine/infrastructure/tree-git/AGENTS.md:7: no_variable_of_the_process_and_no_configuration_of_its_user_takes_part
+- **No program is started, and no variable of the process is read:** the library reads a repository's index and matches its exclude rules, with the repository's own configuration and the exclude file of the `User` given, so that the engine runs where `git` is not installed. The `git` program is the tests' oracle alone, run as a user that the test made, by a home or by the variables that it names. Held by `no_variable_of_the_process_and_no_configuration_of_its_user_takes_part`, for the variables; nothing yet for a program.
+=== crates/contexts/engine/infrastructure/tree-git/AGENTS.md:8: a_repository_of_another_object_format_is_refused_by_the_name_of_its_format
+- **The library's pin is the one line of `Cargo.toml`, its defaults off and three features, each said there with what it is for.** A repository whose objects are not named by SHA-1 is refused by the name of its format, and never read wrongly. Held by `a_repository_of_another_object_format_is_refused_by_the_name_of_its_format`.
+=== crates/contexts/engine/infrastructure/tree-git/src/tree/AGENTS.md:6: assert_refuses
+- **Every path that a tree lists is one that it reads,** as [`working.rs`](working.rs) and [`disk.rs`](disk.rs) say; `.git` and `.gitignore` alone are asked by a name no folder listed, where one lists them in another case, to tell a disk that folds case. Held by [`tests/it/names.rs`](../../tests/it/names.rs) and the suite's `assert_refuses`.
+=== crates/contexts/engine/infrastructure/tree-git/src/tree/AGENTS.md:12: the_working_tree_gives_its_tokens_as_asked_and_each_is_the_id_that_git_gives_the_bytes
+- **A token is the id that git gives a file's bytes on disk,** and decides only whether a file changed. Held by `the_working_tree_gives_its_tokens_as_asked_and_each_is_the_id_that_git_gives_the_bytes`.
+=== crates/contexts/engine/ports/ports/AGENTS.md:8: each_refusal_says_what_happened_and_what_to_do
+- **A request that cannot be answered is an alternative of the trait's error, named for its condition,** so that a caller acts on which it was. Held by `each_refusal_says_what_happened_and_what_to_do`, for the tree's twelve.
+=== crates/contexts/engine/ports/ports/AGENTS.md:10: a_tree_in_memory_refuses_what_would_stand_beneath_a_file_a_link_or_a_nested_tree
+- **The in-memory form passes its trait's suite, as every adapter does, and holds only what the outside can hold,** so that a test on it stands for a test on an adapter. Held by [`tests/it/tree.rs`](tests/it/tree.rs), [`tests/it/parser.rs`](tests/it/parser.rs) and [`tests/it/project.rs`](tests/it/project.rs), and by `a_tree_in_memory_refuses_what_would_stand_beneath_a_file_a_link_or_a_nested_tree`.
+=== crates/contexts/engine/ports/ports/src/tree/AGENTS.md:5: assert_refuses
+- **Nothing is followed out of a tree:** a link is named with its target, a nested tree is named, and beneath a link, a nested tree or a file the tree holds nothing, whatever a disk gives there. Held by the suite's `assert_refuses`.
+=== crates/contexts/engine/ports/ports/src/tree/AGENTS.md:6: assert_refuses
+- **A path is bytes, joined by `/`, with no part that is empty, `.` or `..`, and names an entry by its exact bytes:** a name that is not UTF-8 is a path, and another spelling of a name, by case or by Unicode normalisation, names nothing. A name that only one system reads as leaving a folder is a path too, and the adapter that reads a disk guards it. Held by the tests of `tests/path.rs`, for the type; by `assert_refuses`, for the other spellings and the other readings of a prepared name; for a name that is not UTF-8, by the in-memory form's own test, and by nothing yet for an adapter.
+=== crates/contexts/engine/ports/ports/src/tree/AGENTS.md:7: assert_follows_bytes assert_holds assert_tokens_as_asked
+- **Tokens come one for each path asked, in the order asked; a token is its tree's own, and decides only whether bytes changed,** never the key that anything is kept under. Listing a tree reads no file's bytes. Held by the suite's `assert_holds`, `assert_tokens_as_asked` and `assert_follows_bytes`; nothing yet for the listing.
+=== crates/contexts/engine/ports/ports/src/tree/AGENTS.md:8: assert_holds paths_are_ordered_byte_by_byte
+- **Every answer stands in the order of its paths, byte by byte, each path once.** Held by `paths_are_ordered_byte_by_byte` and `assert_holds`.
+=== crates/contexts/engine/ports/ports/src/tree/AGENTS.md:9: assert_tells
+- **A move is an adapter's best knowledge, and says how it is known:** the same bytes at another path, or a guess from likeness. A copy is no move, an empty file never moves, and a whole move says that bytes are the same, not that a file is. Held by the tests of `tests/changes.rs` and `assert_tells`.
+=== crates/contexts/engine/ports/ports/src/tree/AGENTS.md:10: assert_is_cut assert_names_one_revision
+- **A tree that a history gives is a fixed revision, under the history's own id; a cut history gives what it holds, and refuses any other name as shallow.** Held by `assert_names_one_revision` and `assert_is_cut`.
+=== crates/faces/AGENTS.md:6: disallowed_methods print_stderr print_stdout
+- **A face returns the output, and never prints it,** so that every answer is tested as a value and one place writes (OUT-001). Held by `print_stdout`, `print_stderr` and `disallowed_methods`.
+=== crates/formats/AGENTS.md:12: no_object_of_a_description_is_closed_in_the_schema no_object_of_a_line_is_closed_in_the_schema
+- **No object of a line is closed in its schema,** so that a line with a field added later still meets the schema of version 1. Held by `no_object_of_a_line_is_closed_in_the_schema` and `no_object_of_a_description_is_closed_in_the_schema`, in `src/output/tests/`.
+=== crates/hosts/AGENTS.md:8: disallowed_methods
+- **A host's `main` is the one place of the product that writes to standard output and standard error** (OUT-001): the text that the face returns, to the stream that the face names, and one note, with exit `1`, when the system refuses that write. A stream that was closed, or that cannot be written to, when the program started is not detected. Held by `disallowed_methods`, lifted there with its reason; the generator's `main` and the benchmark's lift it the same way, each for its report.
+=== crates/mechanisms/fold/AGENTS.md:8: a_concatenation_is_every_pair_at_the_width_and_what_the_pairs_share_one_pair_past_it a_join_at_the_width_keeps_each_string_and_one_string_more_leaves_what_they_share a_literal_as_long_as_the_length_is_exact_and_one_character_longer_keeps_its_two_ends every_result_of_an_operation_stands_within_the_width
+- **A value holds at most a width of known strings, each of at most the width's length; past either it is open: one prefix and one suffix that every string shares, each of at most that length,** so that what an operation costs is set by its width, whatever it is given. Held by `every_result_of_an_operation_stands_within_the_width`; at each end of the two ranges by `a_join_at_the_width_keeps_each_string_and_one_string_more_leaves_what_they_share`, `a_concatenation_is_every_pair_at_the_width_and_what_the_pairs_share_one_pair_past_it` and `a_literal_as_long_as_the_length_is_exact_and_one_character_longer_keeps_its_two_ends`.
+=== crates/mechanisms/fold/AGENTS.md:9: the_least_width_holds_the_empty_text_alone
+- **A width holds one known string or more, by its type,** since an open value cut within one of its ends is one known string, which every width must hold; its length may be 0. Held by the type of what a `Width` is made from, and at the least width by `the_least_width_holds_the_empty_text_alone`.
+=== crates/mechanisms/fold/AGENTS.md:10: each_operation_fits_its_result_to_its_own_width_and_a_cut_keeps_its_operand_s the_ends_of_an_open_operand_are_fitted_to_the_length_of_the_operation_s_width
+- **Each operation that takes a width fits its result to that width, whatever widths its operands were made within; `cut` and `slice` take none, and their result stands within the width that their operand stands within.** Held by `each_operation_fits_its_result_to_its_own_width_and_a_cut_keeps_its_operand_s`, for the number of strings, and by `the_ends_of_an_open_operand_are_fitted_to_the_length_of_the_operation_s_width`, for the length.
+=== crates/mechanisms/fold/AGENTS.md:11: several_strings_and_an_unknown_operand_are_one_prefix_the_start_that_they_share
+- **An open value is one prefix and one suffix, and no more.** Several prefixes side by side, or known text between two unknown parts, cannot be kept within a width by a monotone rule: a set of strings past the width then has two least covers, neither at most the other. So several known strings followed by an unknown operand are one prefix, the start that they share, and a caller that wants each apart applies the operation to each known string. Held by `several_strings_and_an_unknown_operand_are_one_prefix_the_start_that_they_share`.
+=== crates/mechanisms/fold/AGENTS.md:12: a_cut_of_an_open_value_s_start_keeps_of_its_suffix_only_what_every_string_keeps a_cut_of_the_start_leaves_of_a_longer_suffix_what_the_longer_end_leaves a_cut_within_the_prefix_keeps_of_the_suffix_only_what_every_string_keeps a_join_past_the_width_keeps_two_ends_that_share_characters_of_a_string
+- **The two ends of an open value are judged apart, and may share characters of a string:** `aba` starts with `ab` and ends with `ba`, so that a join keeps the start and the end that its strings share without asking how long each string is. Held by `a_join_past_the_width_keeps_two_ends_that_share_characters_of_a_string`, and for the cuts by `a_cut_within_the_prefix_keeps_of_the_suffix_only_what_every_string_keeps`, `a_cut_of_an_open_value_s_start_keeps_of_its_suffix_only_what_every_string_keeps` and `a_cut_of_the_start_leaves_of_a_longer_suffix_what_the_longer_end_leaves`.
+=== crates/mechanisms/fold/AGENTS.md:13: two_values_are_equal_exactly_when_they_admit_the_same_strings
+- **Two values are equal exactly when they admit the same strings,** so that a caller tells values apart, or keeps one of each, by `==` alone. Held by `two_values_are_equal_exactly_when_they_admit_the_same_strings`, over every value of ends and known strings of up to 2 characters.
+=== crates/mechanisms/fold/AGENTS.md:14: the_order_is_an_order_of_what_values_admit
+- **`at_most` is the order of approximation, and says what values admit:** a value that is at most another admits no string that the other does not. Held by `the_order_is_an_order_of_what_values_admit`.
+=== crates/mechanisms/fold/AGENTS.md:15: a_join_is_at_least_each_side a_join_is_at_most_every_value_that_is_at_least_both_sides
+- **A join is the least value of its width that both sides are at most,** so that alternatives joined in any order and any grouping give one value. Held by `a_join_is_at_least_each_side` and `a_join_is_at_most_every_value_that_is_at_least_both_sides`.
+=== crates/mechanisms/fold/AGENTS.md:16: every_operation_is_monotone
+- **Every operation is monotone: of a value that is at most another, it gives a value that is at most what it gives of the other,** so that a caller that learns more of an operand never learns less of the result. Held by `every_operation_is_monotone`, for each operation as each of its operands in turn.
+=== crates/mechanisms/fold/AGENTS.md:17: the_far_side_of_a_cut_keeps_what_stands_past_the_separator_in_the_far_end
+- **A cut of an open value keeps, on its far side, what stands past the separator in the far end:** the text before the last separator starts with what stands before the last one in the prefix, and the text after the first ends with what follows the first one in the suffix. Held by `the_far_side_of_a_cut_keeps_what_stands_past_the_separator_in_the_far_end`.
+=== crates/mechanisms/fold/AGENTS.md:20: the_known_strings_are_listed_in_order_and_an_open_value_lists_none
+- **No answer depends on order:** the known strings are a sorted set. Held by `the_known_strings_are_listed_in_order_and_an_open_value_lists_none`.
+=== python/AGENTS.md:9: test_the_distribution_states_the_package_s_version_and_requires_the_program_at_it
+- **uv installs the tools and never this project,** `package = false`, so that no tool waits for a Rust build; and it never resolves the program's distribution, `ordy`, `exclude-dependencies`, so that no package index is asked for it. The wheel states the package's version and requires that distribution at it: held by `test_the_distribution_states_the_package_s_version_and_requires_the_program_at_it`.
+=== python/AGENTS.md:10: test_the_package_states_the_workspace_s_version
+- **The package's version is the program's, stated in three places that `cargo xtask release` raises together:** `VERSION` of `src/ordy/version.py`, and the project's own version and the program's that it requires in `pyproject.toml`. Its one home is the workspace's manifest, `../Cargo.toml`, which the tests read: held by `test_the_package_states_the_workspace_s_version`.
+=== python/AGENTS.md:12: test_the_stub_declares_exactly_the_names_that_the_extension_module_has
+- **The stub `src/ordy/_native.pyi` declares exactly the names that the extension module has,** so that pyright, which reads the stub, judges what ships. Held by `test_the_stub_declares_exactly_the_names_that_the_extension_module_has`.
+=== python/AGENTS.md:13: each_licence_text_under_python_is_the_file_at_the_top_byte_for_byte
+- **`LICENSE-APACHE`, `LICENSE-MIT` and `NOTICE` here are copies of the files at the top,** since a wheel takes its licence files from its own project's folder alone. Held by `each_licence_text_under_python_is_the_file_at_the_top_byte_for_byte`, in `../tools/xtask/tests/verify/python/licences.rs`; that the wheel carries the three, each as the top holds it, by the test of `tests/test_distribution.py`.
+=== tools/model/AGENTS.md:7: no_answer_depends_on_order
+- **Every answer is a set or a sorted list,** so that no answer depends on the order in which anything was given. Held by `no_answer_depends_on_order`.
+=== tools/replay/AGENTS.md:11: iter_over_hash_type
+- **Every answer is in an ordered map or set,** so that the report is the same whatever order the files gave. Held by `iter_over_hash_type`, which refuses a hash container iterated.
+=== tools/xtask/src/affected/AGENTS.md:10: a_context_that_is_given_its_change_by_hand_affects_every_crate
+- **A context is made by `Context::measure` wherever a change is judged by its crates:** one given its change by hand has read no source, so its change affects every crate. Held by `a_context_that_is_given_its_change_by_hand_affects_every_crate` of `tests.rs`, and for the hook's stop by `../../tests/verify/selection/reads.rs`.
+=== tools/xtask/src/map/AGENTS.md:10: the_stage_gives_cargo_deny_the_policy_by_its_path
+- **The dependencies meet `deny.toml`, and no other file is the policy,** so that a licence, a source or a second way to a supplier's crate never enters in silence: the stage `deny` runs cargo-deny's licences, sources and bans offline, where a supplier's crate is one line of `[bans] deny`, and enters through the crates that the line names as its wrappers (`MAP-006`). It gives cargo-deny `deny.toml` by its path, and a `deny.toml` that is missing, is not TOML or is a folder is one `[deny]` finding. Held by `../../tests/verify/dependencies.rs` and `../../tests/verify/dependencies/policy.rs`, whose `the_stage_gives_cargo_deny_the_policy_by_its_path` holds the path.

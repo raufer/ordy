@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # A stand-in workspace of the program, its face and the published language, recorded from a real run:
 # what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its hubs, and each crate's source cut to its first doc line.
-# The hub of `cli` gives, as what holds its two rules, a test of the crate, a lint of the workspace, a key before `of` and its file, a lint id beside a key that it reads, and the opening of the test's name,
-# none of which is a finding; and a test that no code holds and an opening that no name has, which are the two.
+# The hub of `cli` gives, as what holds its two rules, a test of the crate, a lint of the workspace, two keys joined before `of` and their file, and the opening of the test's name,
+# none of which is a finding; and, after a colon, a test that no code holds, and in a later sentence an opening that no name has, which are the two.
 # The crate's file of tests follows whole.
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"ordy-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"ordy-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"ordy_cli","kind":["lib"]}]},{"name":"ordy-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_formats","kind":["lib"]}]},{"name":"ordy","manifest_path":"/r/crates/hosts/ordy/Cargo.toml","dependencies":[{"name":"ordy-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"ordy","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
-[GUIDE-001] crates/faces/cli/AGENTS.md:5: `a_line_is_read_in_part` is given as what holds a rule, and nothing of that name is there: no line of code in a Rust or Python file of the repository, outside `upstream/`, holds `a_line_is_read_in_part`, and `[workspace.lints]` of the root `Cargo.toml` names no such lint. — fix: Name the test, the function or the lint as its source spells it. Write any other holder so that the line says what it is: after its kind, as in the key `…` or the compiler's `…`; with its tool, as `clippy::…`; or before `of` and its file, as a key of a settings file. Where nothing holds the rule, say so in words.
-[GUIDE-001] crates/faces/cli/AGENTS.md:6: `a_page_is_` is given as the opening of the names that hold a rule, and no identifier in a line of code in a Rust or Python file of the repository, outside `upstream/`, opens with it. — fix: Name the test, the function or the lint as its source spells it. Write any other holder so that the line says what it is: after its kind, as in the key `…` or the compiler's `…`; with its tool, as `clippy::…`; or before `of` and its file, as a key of a settings file. Where nothing holds the rule, say so in words.
+[GUIDE-001] crates/faces/cli/AGENTS.md:5: `a_line_is_read_in_part` stands where the guide says what holds a rule, and nothing of that name is there: no line of code in a Rust or Python file of the repository, outside `upstream/`, holds `a_line_is_read_in_part`, and `[workspace.lints]` of the root `Cargo.toml` names no such lint. — fix: Name the test, the function or the lint as its source spells it. Write a key or a setting before `of` and its file, as a key of `pyproject.toml`; a lint that the table does not name, with its tool, as `clippy::…`; and a name that is no code, on a line of its own or with no code span. Where nothing holds the rule, say so in words.
+[GUIDE-001] crates/faces/cli/AGENTS.md:6: `a_page_is_` stands where the guide says what holds a rule, as the opening of names, and no identifier in a line of code in a Rust or Python file of the repository, outside `upstream/`, opens with it. — fix: Name the test, the function or the lint as its source spells it. Write a key or a setting before `of` and its file, as a key of `pyproject.toml`; a lint that the table does not name, with its tool, as `clippy::…`; and a name that is no code, on a line of its own or with no code span. Where nothing holds the rule, say so in words.
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -195,8 +195,8 @@ A stand-in for `cli`.
 
 ## Rules
 
-- **A rule,** so that it is held. Held by `a_line_is_read_whole` and `unwrap_used`, by `xfail_strict` of `pyproject.toml`, and by `a_line_is_read_in_part`.
-- **Another,** as the map says. Held by `MAP-002`, which reads the key `may_depend_on`, and by the tests whose names open with `a_line_is_` and `a_page_is_`.
+- **A rule,** so that it is held. Held by `a_line_is_read_whole` and `unwrap_used`, by `root_package` and `xfail_strict` of `pyproject.toml`, and by `MAP-002`: `a_line_is_read_in_part`.
+- **Another.** Held by the tests whose names open with `a_line_is_`. Those whose names open with `a_page_is_` are gone.
 === crates/formats/AGENTS.md
 A stand-in for `formats`.
 

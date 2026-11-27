@@ -3,7 +3,7 @@
 //!
 //! This is the one place that writes to standard output or standard error
 //! (OUT-001). It composes the engine from its adapters, the working trees
-//! of git's repositories as the user that the process's variables name,
+//! of git's repositories, which no variable of the process changes,
 //! Ruff's parser and the reader of projects' files, and hands the command
 //! tree over that engine the words after the program's name and the value
 //! of the variable that asks for a form, each as the process gives it with
@@ -27,9 +27,8 @@ use std::sync::Arc;
 fn main() -> ExitCode {
     let words: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let setting = std::env::var_os(cli::OUTPUT);
-    let user = tree_git::User::found_by(|name| std::env::var_os(name));
     let engine = run::Building::new(run::Outside {
-        trees: tree_git::Repositories::of(user),
+        trees: tree_git::Repositories,
         parser: parse_ruff::Ruff,
         projects: project_files::ProjectFiles,
     });

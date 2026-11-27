@@ -6,7 +6,7 @@ use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use ordy_tree_git::{GitTree, Repository, User};
+use ordy_tree_git::{GitTree, Repository};
 use ports::TreeError;
 use ports_suite::tree::Folder;
 
@@ -16,14 +16,12 @@ pub(crate) fn room() -> &'static Path {
     Path::new(env!("CARGO_TARGET_TMPDIR"))
 }
 
-/// Returns the repository at `folder`, opened as the user whose home
-/// stands beside it: the user that the tests run `git` as.
+/// Returns the repository at `folder`, opened.
 pub(crate) fn opened(folder: &Folder) -> Result<Repository, TreeError> {
-    Repository::open(folder.path(), &User::at(folder.home()))
+    Repository::open(folder.path())
 }
 
-/// Returns the working tree of the repository at `folder`, read as the
-/// user whose home stands beside it.
+/// Returns the working tree of the repository at `folder`.
 pub(crate) fn working(folder: &Folder) -> Result<GitTree, TreeError> {
     opened(folder)?.working_tree()
 }

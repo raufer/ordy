@@ -5,23 +5,21 @@
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
-use ordy_tree_git::{Repositories, Repository, User};
+use ordy_tree_git::{Repositories, Repository};
 use ports::{Tree as _, TreeError, WorkingTrees as _};
 use ports_suite::tree::{Folder, Prepared, assert_holds, assert_refuses_folders, assert_stands_at};
 
 use crate::git::{SETTINGS, checkout, commit, git, repository, states};
 use crate::room::{Locked, opened, room};
 
-/// Returns how the working tree at `folder` is refused, as `user`.
-fn refusal(folder: &Path, user: &User) -> Result<(), TreeError> {
-    Repositories::of(user.clone())
-        .working_tree(folder)
-        .map(|_| ())
+/// Returns how the working tree at `folder` is refused.
+fn refusal(folder: &Path) -> Result<(), TreeError> {
+    Repositories.working_tree(folder).map(|_| ())
 }
 
 /// The working tree at a folder is given, and what is no folder that can be read is refused, each in its own way.
 ///
-/// Scenario: the suite's head is recorded in a repository; beside it stands a folder at the mode `000`. The working trees at the repository's folder, at a place where nothing stands, at the repository's file `README.md`, beneath that file, and at the folder at the mode `000` are asked, as the user whose home the test made.
+/// Scenario: the suite's head is recorded in a repository; beside it stands a folder at the mode `000`. The working trees at the repository's folder, at a place where nothing stands, at the repository's file `README.md`, beneath that file, and at the folder at the mode `000` are asked.
 ///
 /// Expected behavior:
 /// - the folder at the mode `000` is one that the test's user cannot list;
@@ -35,7 +33,7 @@ fn the_working_tree_at_a_folder_is_given_and_what_is_no_readable_folder_is_refus
     let folder = checkout(room(), "folders-held", &Prepared::head());
     let other = Folder::fresh(room(), "folders-locked");
     let _locked = Locked::at(other.path(), 0o000).expect("the folder's mode is set");
-    let trees = Repositories::of(User::at(folder.home()));
+    let trees = Repositories;
 
     assert!(std::fs::read_dir(other.path()).is_err());
     assert_stands_at(&trees, folder.path(), &Prepared::head());
@@ -55,7 +53,7 @@ fn the_working_tree_at_a_folder_is_given_and_what_is_no_readable_folder_is_refus
 /// - it is refused as a folder inside no repository, with the folder that was given.
 #[test]
 fn a_folder_inside_no_repository_is_refused_as_such() {
-    let refused = refusal(Path::new("/"), &User::none());
+    let refused = refusal(Path::new("/"));
 
     assert_eq!(
         refused,
@@ -74,12 +72,10 @@ fn a_folder_inside_no_repository_is_refused_as_such() {
 #[test]
 fn a_folder_inside_a_repository_that_is_not_its_top_is_refused_with_the_top() {
     let folder = checkout(room(), "repository-inside", &Prepared::head());
-    let user = User::at(folder.home());
-
     for inside in ["pkg/sub", ".git", ".git/objects"] {
         let given = folder.path().join(inside);
 
-        let refused = refusal(&given, &user);
+        let refused = refusal(&given);
 
         assert_eq!(
             refused,
@@ -127,12 +123,9 @@ fn a_repository_with_no_working_tree_gives_none_and_says_so() {
         .map(|tree| tree.revision());
 
     assert_eq!(of_the_clone, Err(none(clone.path())));
-    assert_eq!(
-        refusal(clone.path(), &User::none()),
-        Err(none(clone.path()))
-    );
+    assert_eq!(refusal(clone.path()), Err(none(clone.path())));
     let objects = clone.path().join("objects");
-    assert_eq!(refusal(&objects, &User::none()), Err(none(&objects)));
+    assert_eq!(refusal(&objects), Err(none(&objects)));
 }
 
 /// A repository that cannot be read is refused as unreadable, and never as no repository.
@@ -159,7 +152,7 @@ fn a_repository_that_cannot_be_read_is_refused_as_unreadable() {
     assert!(std::fs::read_dir(&own).is_err());
     assert!(std::fs::read(&file).is_err());
     for folder in [&closed, &garbled, &filed] {
-        let refused = refusal(folder.path(), &User::none());
+        let refused = refusal(folder.path());
 
         let named = format!("The repository `{}`", folder.path().display());
         assert!(
@@ -182,7 +175,7 @@ fn a_folder_beneath_a_repository_that_cannot_be_read_is_refused_as_unreadable() 
     let own = folder.path().join(".git");
     let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
 
-    let refused = refusal(&folder.path().join("pkg/sub"), &User::none());
+    let refused = refusal(&folder.path().join("pkg/sub"));
 
     assert!(std::fs::read_dir(&own).is_err());
     let named = format!("The repository `{}`", folder.path().display());
@@ -215,10 +208,7 @@ fn a_git_that_cannot_be_read_above_a_repository_does_not_refuse_what_lies_inside
         outer.path().join("bare/objects"),
     );
 
-    let (first, second) = (
-        refusal(&in_the_tree, &User::none()),
-        refusal(&in_the_bare, &User::none()),
-    );
+    let (first, second) = (refusal(&in_the_tree), refusal(&in_the_bare));
 
     assert!(std::fs::read_dir(&own).is_err());
     assert_eq!(
@@ -256,7 +246,7 @@ fn a_folder_whose_git_is_no_repository_is_refused_by_what_stands_above_it() {
     for inside in ["stray/sub", "other"] {
         let given = top.join(inside);
 
-        let refused = refusal(&given, &User::none());
+        let refused = refusal(&given);
 
         assert_eq!(
             refused,
@@ -272,7 +262,7 @@ fn a_folder_whose_git_is_no_repository_is_refused_by_what_stands_above_it() {
 
 /// A folder and the top of the repository that it lies in are written as the tree writes a path: a backslash of a name as two, and a byte that is no UTF-8 as `\x` and its two hexadecimal digits.
 ///
-/// Scenario: the members are two repositories, each with one file recorded in its folder `pkg`: one whose folder is named `back\slash`, and one whose folder's name is the bytes of `odd` and then `0xff`, which no UTF-8 reads, made only where the disk takes such a name (macOS's refuses it). The folder `pkg` of each is opened as no user.
+/// Scenario: the members are two repositories, each with one file recorded in its folder `pkg`: one whose folder is named `back\slash`, and one whose folder's name is the bytes of `odd` and then `0xff`, which no UTF-8 reads, made only where the disk takes such a name (macOS's refuses it). The folder `pkg` of each is opened.
 ///
 /// Expected behavior:
 /// - each is refused as inside a repository, with the folder that was given and the top as the system gives it, the name written `back\\slash` and `odd\xff` in each.
@@ -297,7 +287,7 @@ fn a_folder_and_its_repository_s_top_are_written_as_the_tree_writes_a_path() {
         repository(home, &top);
         let _ = commit(home, &top, "one file");
 
-        let refused = refusal(&top.join("pkg"), &User::none());
+        let refused = refusal(&top.join("pkg"));
 
         assert_eq!(
             refused,
@@ -313,7 +303,7 @@ fn a_folder_and_its_repository_s_top_are_written_as_the_tree_writes_a_path() {
 
 /// A folder above whose `.git` cannot be read is named as the tree writes a path, a backslash of its name as two.
 ///
-/// Scenario: in a folder named `back\slash`, one file is recorded in a repository, whose own folder, `.git`, is then set to the mode `000`. The working tree at its folder `pkg`, beneath the top, is asked as no user.
+/// Scenario: in a folder named `back\slash`, one file is recorded in a repository, whose own folder, `.git`, is then set to the mode `000`. The working tree at its folder `pkg`, beneath the top, is asked.
 ///
 /// Expected behavior:
 /// - the repository's own folder is one that the test's user cannot list;
@@ -330,7 +320,7 @@ fn a_folder_above_whose_git_cannot_be_read_is_named_as_the_tree_writes_a_path() 
     let own = top.join(".git");
     let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
 
-    let refused = refusal(&top.join("pkg"), &User::none());
+    let refused = refusal(&top.join("pkg"));
 
     assert!(std::fs::read_dir(&own).is_err());
     let named = format!("The repository `{}/back\\\\slash`", room.path().display());
@@ -367,7 +357,7 @@ fn a_repository_of_another_object_format_is_refused_by_the_name_of_its_format() 
     let _ = git(home, folder.path(), &words);
 
     for given in [folder.path(), linked.path()] {
-        let refused = refusal(given, &User::none());
+        let refused = refusal(given);
 
         assert_eq!(
             refused,
@@ -402,7 +392,7 @@ fn a_folder_that_is_not_absolute_is_read_from_where_the_process_stood_when_it_wa
         .path()
         .strip_prefix("/")
         .expect("the room's path is absolute");
-    let tree = Repository::open(climb.join(from_the_root), &User::at(folder.home()))
+    let tree = Repository::open(climb.join(from_the_root))
         .expect("the folder is a repository")
         .working_tree()
         .expect("the repository has a working tree");

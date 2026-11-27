@@ -22,7 +22,8 @@
 //! from. A lint id resolves when the tool's table of lints holds it
 //! ([`lints`]), and a word of no family of the fixed list there is no lint
 //! id. A hub is reached by a link that renders, and never by a definition
-//! that no link uses.
+//! that no link uses. What a guide names as holding a rule, after the
+//! words `held by`, is read by [`held`].
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -35,6 +36,8 @@ use crate::stages::guides::roster::{Guide, Kind};
 use crate::stages::guides::tree::{Tree, hub_folder, hub_path};
 use crate::stages::guides::{Scope, markdown};
 use crate::system::System;
+
+pub mod held;
 
 /// The lint's id.
 pub const LINT: &str = "GUIDE-001";
@@ -85,6 +88,7 @@ pub fn findings(
     for guide in hubs.chain(others.iter().cloned()) {
         found.extend(named(tree, context, system, &guide, &mut sources));
     }
+    found.extend(held::findings(tree, scope, others, context, system));
     found.extend(
         unreached(tree)
             .into_iter()

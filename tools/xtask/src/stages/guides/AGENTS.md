@@ -8,6 +8,7 @@ A folder of `xtask`: the stage `guides`, what `cargo xtask gen` writes into a hu
 - **A hub is Markdown, and a file of its own:** `markdown.rs` reads it through a CommonMark parser, as it renders, and raw HTML or a symbolic link is a finding of `GUIDE-003`. Held by `markdown/tests.rs`.
 - **A lint id resolves in the tool's one table, `../../lints.rs`, and nowhere else,** so that no guide cites a lint that the tool does not report. A word of a family of `FAMILIES` there is a lint id; a change that brings a lint adds its row, and its family when new. Held by `GUIDE-001`, and by `../../../tests/verify/table/census.rs`: a row has a case that must fail, and names a hub that states its id.
 - **Every hub holds its class's allowance, its form and its generated lines, what it names resolves among the files that git holds, as what the files of `TOP_FILES` in `roster.rs` name does, and no `CLAUDE.md` sits beside it,** so that what an agent reads stays short and true. `mod.rs` states each id, and `gen` writes a hub's first line and its map. Held by `GUIDE-001` to `GUIDE-003` and `GUIDE-009`, in `../../../tests/verify/guides/`.
+- **What a guide names as holding a rule is there:** a name in small letters with a `_`, after `held by` on their line or in a column that those words head, is one that a line of code holds, outside `upstream/`, a lint of `[workspace.lints]`, or a key before `of` and its file, so that no rule names a holder that is gone. `claims/held.rs` states the form. Held by `GUIDE-001`, in `claims/held/tests/`.
 
 ## Map
 

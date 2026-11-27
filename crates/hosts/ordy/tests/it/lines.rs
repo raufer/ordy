@@ -14,7 +14,7 @@ use std::sync::Arc;
 use formats::{Outcome, Reason};
 
 use crate::profile::{Made, fresh, placed, ran};
-use crate::projects::{ROOTLESS, repository};
+use crate::projects::repository;
 
 /// The reasons that no tree gives, each a fault of the program and none of the files (section 5 of `docs/spec/output.md`): the line that a leaf states for one is proven over the stand-in of `cli`'s census alone.
 const NO_TREE_GIVES: [Reason; 1] = [Reason::UnbuiltGraph];
@@ -33,7 +33,7 @@ impl Closed {
 impl Drop for Closed {
     fn drop(&mut self) {
         // A mode that cannot be given back leaves the folder for the next
-        // run's `fresh` to fail on, by name.
+        // run's `opened_up`, which gives it back or fails on it by name.
         let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
     }
 }
@@ -60,19 +60,16 @@ fn opened_up(folder: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories: `room` is a repository whose project holds `app.py`, and whose own files ignore `locked/` and `shop.git/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `locked` is a folder, `rootless` is a repository whose project states the root `lib`, which holds no file, and `broken` is one whose `pyproject.toml` is no TOML. Nothing stands at `nope`.
+/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories: `room` is a repository whose project holds `app.py`, and whose own files ignore `locked/` and `shop.git/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, and `locked` is a folder. Nothing stands at `nope`.
 fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
     let top = [
         ("pyproject.toml", "[project]\nname = \"room\"\n"),
         ("app.py", "x = 1\n"),
         (".gitignore", "locked/\nshop.git/\n"),
     ];
-    let broken = [("pyproject.toml", "[project\n"), ("app.py", "")];
     let made = vec![
         repository(room, home, &top)?,
         repository(&room.join("shop"), home, &[("billing/ledger.py", "")])?,
-        repository(&room.join("rootless"), home, &ROOTLESS)?,
-        repository(&room.join("broken"), home, &broken)?,
         ran(
             "git",
             &["init", "--quiet", "--bare", "shop.git"],
@@ -112,7 +109,23 @@ fn as_written(line: &str, folder: &Path, home: &Path) -> Output {
         .unwrap_or_else(|error| panic!("`bash` does not run `{line}`: {error}"))
 }
 
-/// Asserts that `/tmp`, which the line that a leaf states for `no_repository` names, is a folder that `git` finds in no repository on this machine, so that a refusal of that line for another reason is told from one that the machine causes.
+/// Returns each `.git` that stands at `/tmp` or at a folder above it, as written and with its links resolved, or that cannot be told absent: a `.git` that the test's user cannot read stands there, though `git` then finds no repository.
+fn dot_gits_at_or_above_tmp() -> Vec<PathBuf> {
+    let tmp = Path::new("/tmp");
+    let resolved = std::fs::canonicalize(tmp).unwrap_or_else(|_| tmp.to_path_buf());
+    tmp.ancestors()
+        .chain(resolved.ancestors())
+        .map(|folder| folder.join(".git"))
+        .filter(|dot_git| {
+            !matches!(
+                std::fs::symlink_metadata(dot_git),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound
+            )
+        })
+        .collect()
+}
+
+/// Asserts that `/tmp`, which the line that a leaf states for `no_repository` names, is a folder in no repository on this machine as the program finds one: no `.git` stands at it or at a folder above it, readable or not, and `git` finds none; so that a refusal of that line for another reason is told from one that the machine causes.
 fn assert_tmp_is_in_no_repository(home: &Path) {
     let asked = ran(
         "git",
@@ -120,9 +133,10 @@ fn assert_tmp_is_in_no_repository(home: &Path) {
         Path::new("/tmp"),
         &[("HOME", home)],
     );
+    let standing = dot_gits_at_or_above_tmp();
     assert!(
-        asked.as_ref().is_ok_and(|asked| !asked.status.success()),
-        "`/tmp` is not a folder in no repository on this machine, so the line for `no_repository` cannot be proven here: {asked:?}"
+        standing.is_empty() && asked.as_ref().is_ok_and(|asked| !asked.status.success()),
+        "`/tmp` is not a folder in no repository on this machine, so the line for `no_repository` cannot be proven here: a `.git` stands at {standing:?}, and `git` answers {asked:?}"
     );
 }
 
@@ -138,11 +152,11 @@ fn answered(printed: &Output) -> (Result<Option<String>, String>, Option<i32>) {
 
 /// Every example of a leaf is answered with a result, and every command line that a leaf states for a refusal is refused with that reason, when the program runs each as written over a tree that `git` made.
 ///
-/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py`, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, a folder `locked` at the mode `000`, a repository `rootless` whose project states the root `lib`, which holds no file, and a repository `broken` whose `pyproject.toml` is no TOML. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
+/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py`, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, and a folder `locked` at the mode `000`. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
 ///
 /// Expected behavior:
 /// - the repositories are made, and `locked` is a folder that the test's user cannot list;
-/// - `/tmp`, which the line for `no_repository` names, is a folder that `git` finds in no repository on this machine;
+/// - `/tmp`, which the line for `no_repository` names, is in no repository on this machine: no `.git` stands at it or above it, and `git` finds none;
 /// - each example exits `0` with a result;
 /// - each refusing line exits with its reason's class, and is refused with that reason;
 /// - the one line set apart is `ordy profile odd`, for `unbuilt_graph`.
@@ -185,10 +199,50 @@ fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_pre
         }
     }
 
-    assert_eq!(made, [true; 5]);
+    assert_eq!(made, [true; 3]);
     assert!(std::fs::read_dir(&locked).is_err());
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(examples, Vec::<String>::new());
     assert_eq!(refusals, Vec::<String>::new());
     assert_eq!(set_apart, ["ordy profile odd"]);
+}
+
+/// What a killed run left, folders at the mode `000` among them, is given its owner's mode back, so that it can be removed; a link beneath it is not followed, and nothing standing is nothing to mend.
+///
+/// Scenario: under the test's own folder, `mend` holds `outer/inner/kept.py`, with `inner` and then `outer` set to the mode `000`, as a killed run leaves `locked`, and the link `away`, to the folder `elsewhere` beside `mend`, at the mode `500`. What is left is mended, and then removed; then a path where nothing stands is mended.
+///
+/// Expected behavior:
+/// - the mending succeeds, `outer/inner` can be listed again, and `mend` is removed whole;
+/// - `elsewhere`, which the link names, keeps the mode `500`;
+/// - a path where nothing stands is mended with nothing to do.
+#[test]
+fn what_a_killed_run_left_is_given_its_mode_back_and_removed() {
+    let room = Path::new(env!("CARGO_TARGET_TMPDIR")).join("mend");
+    let (left, elsewhere) = (room.join("mend"), room.join("elsewhere"));
+    let _ = opened_up(&room);
+    let _ = std::fs::remove_dir_all(&room);
+    let _made = Made(vec![room.clone()]);
+    let inner = left.join("outer/inner");
+    placed(&inner, "kept.py", "").unwrap();
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, left.join("away")).unwrap();
+    let mode = |folder: &Path, mode: u32| {
+        std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode))
+    };
+    mode(&elsewhere, 0o500).unwrap();
+    mode(&inner, 0o000).unwrap();
+    mode(&left.join("outer"), 0o000).unwrap();
+
+    let mended = opened_up(&left);
+    let listed = std::fs::read_dir(&inner).map(Iterator::count);
+    let removed = std::fs::remove_dir_all(&left);
+    let kept = std::fs::metadata(&elsewhere).map(|stands| stands.permissions().mode() & 0o777);
+    let nothing = opened_up(&room.join("nowhere"));
+
+    mode(&elsewhere, 0o755).unwrap();
+    assert!(mended.is_ok(), "{mended:?}");
+    assert_eq!(listed.ok(), Some(1));
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(kept.ok(), Some(0o500));
+    assert!(nothing.is_ok(), "{nothing:?}");
 }

@@ -7,8 +7,22 @@ use ports::{Entry, Parser, Projects, Reading, Stands, Tree, TreeError};
 
 use crate::profile::LeftOut;
 
-/// How the name of a codebase's file ends.
+/// How the name of a codebase's file ends, after one character at least.
 const ENDING: &[u8] = b".py";
+
+/// The names of setuptools' own files, which a build reads beside a project's file whether each stands as a file or as a link (1.31 of `docs/spec/graph.md`).
+const SETUPTOOLS_OWN: [&[u8]; 2] = [b"setup.py", b"setup.cfg"];
+
+/// Returns the name of the entry at `path`, its last part.
+fn name(path: &[u8]) -> &[u8] {
+    path.rsplit(|byte| *byte == b'/').next().unwrap_or(path)
+}
+
+/// Returns whether the entry at `path` is named as a codebase's file is: its name ends in `.py` and holds one character at least before it (1.13 of `docs/spec/graph.md`).
+fn python(path: &[u8]) -> bool {
+    let name = name(path);
+    name.len() > ENDING.len() && name.ends_with(ENDING)
+}
 
 /// The name of the file that makes its folder a project.
 const PYPROJECT: &str = "pyproject.toml";
@@ -36,7 +50,7 @@ pub(crate) struct Stated {
 }
 
 impl AsRead {
-    /// Returns the paths of the files that the grammar does not admit: their bytes are not UTF-8, they declare an encoding other than UTF-8, or the grammar refuses them at one place or more.
+    /// Returns the paths of the files that are not admitted: their bytes are not UTF-8, they declare an encoding other than UTF-8, or the grammar refuses them at one place or more.
     pub(crate) fn not_admitted(&self) -> Vec<String> {
         self.files
             .iter()
@@ -45,21 +59,12 @@ impl AsRead {
             .collect()
     }
 
-    /// Returns the paths of the files with a statement left out at a cap, the rest of each read.
+    /// Returns the paths of the capped files, each read but for its part past a cap.
     pub(crate) fn capped(&self) -> Vec<String> {
         self.files
             .iter()
             .filter(|(_, facts)| !facts.header.caps.is_empty())
             .map(|(path, _)| path.clone())
-            .collect()
-    }
-
-    /// Returns the path of the `pyproject.toml` of each project whose file states its layout in a form that this version does not read, in the order of the paths.
-    pub(crate) fn not_read(&self) -> Vec<String> {
-        self.projects
-            .iter()
-            .filter(|project| project.reading == Reading::NotRead)
-            .map(|project| project.file.clone())
             .collect()
     }
 }
@@ -76,13 +81,15 @@ fn project(path: &str) -> Option<String> {
 /// Returns the codebase that `tree` holds, each of its files read by `parser` and each project's file by `projects`.
 ///
 /// The codebase's files are the tree's files whose name ends in `.py` and
-/// whose path is text. A link, a nested tree, and a file whose name ends in
-/// `.py` and whose path is no text are left out, each by its path as the
-/// tree writes a path; every other file is no file of the codebase, and is
-/// neither read nor left out (`docs/spec/graph.md`, 1.12 to 1.14). A
-/// folder that holds a `pyproject.toml` whose path is text is a project
-/// (1.15), and its file is read for what it states of its roots, with the
-/// paths of every file of the tree that are text beside it (1.23 to 1.31).
+/// holds one character at least before it, and whose path is text. A
+/// link, a nested tree, and such a file whose path is no text are left
+/// out, each by its path as the tree writes a path; every other file is no
+/// file of the codebase, and is neither read nor left out
+/// (`docs/spec/graph.md`, 1.12 to 1.14). A folder that holds a
+/// `pyproject.toml` whose path is text is a project (1.15), and its file is
+/// read for what it states of its roots, with the paths that are text of
+/// every file of the tree, and of each link named `setup.py` or
+/// `setup.cfg`, beside it (1.23 to 1.31).
 ///
 /// # Errors
 ///
@@ -96,7 +103,11 @@ pub(crate) fn read(
     let entries = tree.entries()?;
     let paths: Vec<String> = entries
         .iter()
-        .filter(|entry| entry.stands == Stands::File)
+        .filter(|entry| match entry.stands {
+            Stands::File => true,
+            Stands::Link(_) => SETUPTOOLS_OWN.contains(&name(entry.path.as_bytes())),
+            Stands::Nested => false,
+        })
         .filter_map(|entry| entry.path.text().map(str::to_owned))
         .collect();
     let mut files = Vec::new();
@@ -106,7 +117,7 @@ pub(crate) fn read(
         match stands {
             Stands::Link(_) => links.push(path.to_string()),
             Stands::Nested => nested.push(path.to_string()),
-            Stands::File if path.as_bytes().ends_with(ENDING) => match path.text() {
+            Stands::File if python(path.as_bytes()) => match path.text() {
                 Some(text) => files.push((text.to_owned(), parser.facts(&tree.bytes(&path)?))),
                 None => not_text.push(path.to_string()),
             },

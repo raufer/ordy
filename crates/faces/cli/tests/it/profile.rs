@@ -11,7 +11,10 @@ use std::sync::Arc;
 
 use formats::{OUTPUT_SCHEMA, Outcome};
 use ordy_cli::{Form, Stream, Tree, answer, tree};
-use run::{Cycle, Files, InMemory, LeftOut, Profile, Unanswered, Unread};
+use run::{
+    Cycle, Dropped, Files, Imports, InMemory, LeftOut, Passed, Profile, Root, Roots, Source,
+    Unanswered, Unread, Why,
+};
 use serde_json::Value;
 
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
@@ -27,27 +30,53 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the profile of the current folder: 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports, the link `venv` left out and the statement of roots of `pyproject.toml` not read.
+/// Returns the profile of the current folder: 6 source files and 1 test file; the root `src`, which the top's `pyproject.toml` states beside `plugins`, which holds no file and is dropped, and `tools`, inferred for the project `tools`, passed over for a form that is not read; 3 statements into `requests` and `yaml`, and 2 statements writing 2 missing imports; a cycle of three files and one of two, each under `src`; one file under `src` that the grammar does not admit; and the link `venv` left out.
 fn here() -> Profile {
     let cycles: Vec<Cycle> = [
-        Cycle::of(paths(&["w.py", "x.py"])),
+        Cycle::of(paths(&["src/w.py", "src/x.py"])),
         Cycle::of(paths(&[
-            "billing/totals.py",
-            "billing/invoice.py",
-            "billing/ledger.py",
+            "src/billing/totals.py",
+            "src/billing/invoice.py",
+            "src/billing/ledger.py",
         ])),
     ]
     .into_iter()
     .flatten()
     .collect();
     let left_out = LeftOut::new(paths(&["venv"]), Vec::new(), Vec::new());
-    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2)
-        .with_left_out(left_out)
-        .with_stated_roots(paths(&["pyproject.toml"]));
+    let unread = Unread::new(paths(&["src/legacy/old.py"]), Vec::new()).with_left_out(left_out);
+    let roots = Roots::new(
+        vec![
+            Root {
+                folder: "src".to_owned(),
+                source: Source::Stated("pyproject.toml".to_owned()),
+            },
+            Root {
+                folder: "tools".to_owned(),
+                source: Source::Inferred,
+            },
+        ],
+        [Passed {
+            file: "tools/pyproject.toml".to_owned(),
+            why: Why::Form,
+        }],
+    )
+    .with_dropped([Dropped {
+        folder: "plugins".to_owned(),
+        file: "pyproject.toml".to_owned(),
+    }]);
+    let imports = Imports::new(
+        3,
+        [("requests".to_owned(), 2), ("yaml".to_owned(), 1)],
+        2,
+        2,
+    );
     Profile::working(Files { source: 6, test: 1 }, cycles, unread)
+        .with_roots(roots)
+        .with_imports(imports)
 }
 
-/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and the folder `/work/shop` that the next action after `inside_repository` names, with nothing in it; it holds no folder that the real engine refuses on the tree that the host's tests prepare, where the leaf's examples and its refusing lines run as written. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, `rootless` states a root that holds no file, `broken` holds a project's file that cannot be read, and `odd` gives no graph.
+/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and `/work/shop`, with nothing in it. The leaf's examples name the current folder alone, and its refusing lines none of the two, so that each runs as written over the real engine on the tree that the host's tests prepare; `/work/shop` is named by the next action after `inside_repository` alone, which the census runs over this stand-in, and the real engine refuses it on that tree, which holds no such folder. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph.
 pub(crate) fn program() -> Tree {
     let folder = |folder: &str| folder.to_owned();
     let engine = InMemory::new()
@@ -81,22 +110,6 @@ pub(crate) fn program() -> Tree {
             Unanswered::Unreadable {
                 folder: folder("/work/locked"),
                 why: folder("permission denied"),
-            },
-        )
-        .with_unanswered(
-            "rootless",
-            Unanswered::UnknownRoot {
-                folder: folder("/work/rootless"),
-                root: folder("lib"),
-                source: folder("pyproject.toml"),
-            },
-        )
-        .with_unanswered(
-            "broken",
-            Unanswered::UnreadableProject {
-                folder: folder("/work/broken"),
-                project: folder("pyproject.toml"),
-                why: folder("the file is no TOML: unclosed table"),
             },
         )
         .with_unanswered(
@@ -210,24 +223,16 @@ fn every_answer_of_the_leaf_is_its_golden_in_both_forms() {
 
 /// Each refusal of the leaf that an engine gives for a working tree exits with its code's class.
 ///
-/// Scenario: on the program's tree, `profile` is answered for `/tmp`, in no repository; `shop/billing`, inside a repository; `shop.git`, with no working tree; `locked`, which cannot be read; `rootless`, whose project states a root that holds no file; `broken`, whose project's file cannot be read; and `odd`, which gives no graph.
+/// Scenario: on the program's tree, `profile` is answered for `/tmp`, in no repository; `shop/billing`, inside a repository; `shop.git`, with no working tree; `locked`, which cannot be read; and `odd`, which gives no graph.
 ///
 /// Expected behavior:
-/// - they are refused `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project` and `unbuilt_graph`, in that order;
-/// - they exit `3`, `6`, `6`, `1`, `3`, `6` and `1`: each its code's class.
+/// - they are refused `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder` and `unbuilt_graph`, in that order;
+/// - they exit `3`, `6`, `6`, `1` and `1`: each its code's class.
 #[test]
 fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
     let tree = program();
 
-    let folders = [
-        "/tmp",
-        "shop/billing",
-        "shop.git",
-        "locked",
-        "rootless",
-        "broken",
-        "odd",
-    ];
+    let folders = ["/tmp", "shop/billing", "shop.git", "locked", "odd"];
     let refused: Vec<(String, u8)> = folders
         .into_iter()
         .map(|folder| {
@@ -240,7 +245,7 @@ fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
         })
         .collect();
 
-    let reasons = |pairs: [(&str, u8); 7]| pairs.map(|(reason, exit)| (reason.to_owned(), exit));
+    let reasons = |pairs: [(&str, u8); 5]| pairs.map(|(reason, exit)| (reason.to_owned(), exit));
     assert_eq!(
         refused,
         reasons([
@@ -248,8 +253,6 @@ fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
             ("inside_repository", 6),
             ("bare_repository", 6),
             ("unreadable_folder", 1),
-            ("unknown_root", 3),
-            ("unreadable_project", 6),
             ("unbuilt_graph", 1),
         ])
     );
@@ -262,7 +265,8 @@ fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
 /// Expected behavior:
 /// - each golden is one line, ended by its line feed;
 /// - the page holds the golden line of `counted`, whole;
-/// - the page holds the golden line of `unknown-folder`, whole.
+/// - the page holds the golden line of `unknown-folder`, whole;
+/// - the result of `counted` is read back by the format's reader, so that the page's example is a profile that holds together.
 #[test]
 fn the_two_example_lines_of_the_profile_s_page_are_the_goldens_of_their_cases() {
     for case in ["counted", "unknown-folder"] {
@@ -274,6 +278,11 @@ fn the_two_example_lines_of_the_profile_s_page_are_the_goldens_of_their_cases() 
             "the page does not hold the line of `{case}`"
         );
     }
+    let counted: Value =
+        serde_json::from_str(&std::fs::read_to_string(golden("counted", Form::Json)).unwrap())
+            .unwrap();
+    let read = formats::Profile::read(&counted["result"]);
+    assert!(read.is_ok(), "{read:?}");
 }
 
 /// The refusal of a folder holds at most 4,096 bytes whatever the caller gives, and no next action carries a word of the caller's.

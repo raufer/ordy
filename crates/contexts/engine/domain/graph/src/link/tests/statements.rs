@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What each form of statement names: a file, the files on the way, an external package or a missing import (2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`).
+//! What each form of statement names: a file, the files on the way, an external package or a missing import, and what statements name outside the codebase counted by statement (2.18, 2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`).
 
-use facts::{Body, Guard, Within};
+use std::num::NonZeroU32;
 
-use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
-use super::{from, linked, loaded, module, says, standing, star};
+use facts::{Body, Guard, Import, Place, Within};
+
+use super::super::{IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP};
+use super::{Placed, from, linked, loaded, module, says, standing, star};
 use crate::{BuildError, Certainty, Codebase, Graph, Head, Kind, Loads, Written, link};
 
 /// What a file keeps of the outside, of one sort: each by its name and
@@ -83,7 +85,7 @@ fn each_import_gives_its_edges_an_edge_into_an_external_package_or_a_missing_imp
     assert_eq!(missing, names);
 }
 
-/// A statement with a level is read from the package of its file, and one that names nothing is a missing import kept as it is written.
+/// A statement with a level is read from the package of its file, and one that names nothing writes a missing import kept as it is written.
 ///
 /// Scenario: under the top, `pkg/__init__.py` and `pkg/core.py` say nothing. `pkg/sub/deep.py`, whose package is `pkg.sub`, holds `from . import deep`, its own file; `from .. import core`; `from ... import x`, whose level leaves no part of the package; `from .gone import x`; and `from ..core import *`. `pkg/sub/__init__.py`, whose package is `pkg.sub` too, holds `from . import deep` and `from .. import core`. The codebase is linked, frozen and opened.
 ///
@@ -166,4 +168,103 @@ fn a_name_that_is_empty_is_refused_at_the_freeze_with_its_file() {
         name: String::new(),
     };
     assert_eq!(refused, Some(none));
+}
+
+/// Returns `import` as written at `line` of its file, at its first column.
+fn at_line(mut import: Placed<Import>, line: u32) -> Placed<Import> {
+    import.item.place = Place {
+        line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
+        column: NonZeroU32::MIN,
+    };
+    import
+}
+
+/// What statements name outside the codebase is counted by statement, a statement known by its file and where it starts, however many names it imports.
+///
+/// Scenario: under the top, the package `a` holds no module `x`. `q.py`, which has no package, holds five statements, at lines 1 to 5: `import zz, yy`, two imports at one place, of no file; `import zz.sub`; `from a.x import nothing, other`, two imports at one place; `import a.x.nothing`; and `from .gone import x`, a relative name that names nothing. `r.py` holds `import zz` at line 1.
+///
+/// Expected behavior:
+/// - three statements name an external package, the first two of `q.py` and the one of `r.py`: all three name `zz`, and the first names `yy`;
+/// - three statements write missing imports, the third, the fourth and the fifth of `q.py`, the third writing two.
+#[test]
+fn what_statements_name_outside_the_codebase_is_counted_by_statement() {
+    let q = says(
+        vec![
+            at_line(module("zz"), 1),
+            at_line(module("yy"), 1),
+            at_line(module("zz.sub"), 2),
+            at_line(from("a.x", "nothing"), 3),
+            at_line(from("a.x", "other"), 3),
+            at_line(module("a.x.nothing"), 4),
+            at_line(from(".gone", "x"), 5),
+        ],
+        Vec::new(),
+    );
+    let r = says(vec![at_line(module("zz"), 1)], Vec::new());
+    let blank = says(Vec::new(), Vec::new());
+    let written = [("a/__init__.py", &blank), ("q.py", &q), ("r.py", &r)];
+    let codebase = Codebase {
+        files: written
+            .iter()
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .collect(),
+        roots: vec![TOP],
+        lazy: LazyMode::Normal,
+    };
+
+    let counted = link(&codebase).unwrap().statements();
+
+    assert_eq!(counted.external, 3);
+    assert_eq!(
+        counted.packages.into_iter().collect::<Vec<_>>(),
+        [("yy".to_owned(), 1), ("zz".to_owned(), 3)]
+    );
+    assert_eq!(counted.missing, 3);
+}
+
+/// One name that a file writes at two hop words is two missing imports, one for each hop word, and the two statements that write it are two statements.
+///
+/// Scenario: under the top, the package `a` holds no module `x`. `q.py` holds `import a.x` at line 1, at its top level, and again at line 4, in the body of a function `load`.
+///
+/// Expected behavior:
+/// - the file keeps two missing imports of the name `a.x`: one at import and one later;
+/// - two statements write missing imports.
+#[test]
+fn one_name_written_at_two_hop_words_is_two_missing_imports() {
+    let function = Within::Body(Body::Function {
+        name: "load".into(),
+    });
+    let q = says(
+        vec![
+            at_line(module("a.x"), 1),
+            at_line(standing(module("a.x"), &[function]), 4),
+        ],
+        Vec::new(),
+    );
+    let files = [("a/__init__.py", says(Vec::new(), Vec::new())), ("q.py", q)];
+
+    let snapshot = linked(&files, &[TOP]);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let counted = link(&Codebase {
+        files: files
+            .iter()
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .collect(),
+        roots: vec![TOP],
+        lazy: LazyMode::Normal,
+    })
+    .unwrap()
+    .statements();
+
+    let (_, missing) = outside(&graph, "q.py");
+    assert_eq!(missing, [("a.x", Loads::AtImport), ("a.x", Loads::Later)]);
+    assert_eq!(counted.missing, 2);
 }

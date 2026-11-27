@@ -14,7 +14,7 @@ impl Projects for ProjectFiles {
     fn reading(&self, folder: &str, file: &[u8], paths: &[String]) -> Reading {
         match read(file) {
             Ok(table) => stated(folder, &table, paths),
-            Err(why) => Reading::Unread(why),
+            Err(why) => Reading::Invalid(why),
         }
     }
 }

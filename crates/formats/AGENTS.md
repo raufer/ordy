@@ -47,10 +47,11 @@ Owns:
 - **hop**: one edge of a finding's chain: the file, its line, the file it loads, and whether the edge is certain.
 - **echo**: a text that the caller gave as an output carries it, `echo`: whole up to `ECHO`, 128 characters, and else cut there with `…`.
 - **listed**: the files that a part of a profile names, `Listed`: how many there are in all, and the first `LISTED`, 100, of them.
+- **bounded**: the items other than files that a part of a profile names, `Bounded`: how many there are in all, and the first `LISTED` of them, in the order that whoever made it gave.
 
 Reads from below: nothing.
 
-Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, project and stated root, each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
+Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, project, stated root, invalid, passed over, dropped and missing import, each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
 
 Never says: a word of the engine's own that no page states, such as door, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
 

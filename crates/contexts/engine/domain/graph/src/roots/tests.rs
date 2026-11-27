@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots of a codebase by hand: given, inferred and stated, the order of the projects, a folder found twice, and each refusal with its text.
+//! The roots of a codebase by hand: given, inferred and stated, the order of the projects, a folder found twice, each project passed over, each stated root dropped, and each refusal with its text.
 
-use super::{Project, Root, Source, States, Unfound, roots};
+use super::{Dropped, Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
 
 /// Returns the root `folder`, of the source `source`.
 fn root(folder: &str, source: Source) -> Root {
@@ -19,6 +19,15 @@ const fn project(folder: &str) -> Project<'_> {
     }
 }
 
+/// Returns what finding roots gives where no project is passed over: `roots`, and nothing passed.
+fn alone(roots: Vec<Root>) -> Found {
+    Found {
+        roots,
+        dropped: Vec::new(),
+        passed: Vec::new(),
+    }
+}
+
 /// Returns the source of a root that the project at `folder` states.
 fn stated(folder: &str) -> Source {
     Source::Stated(format!("{folder}/pyproject.toml"))
@@ -26,26 +35,26 @@ fn stated(folder: &str) -> Source {
 
 /// Where roots are given, they are the codebase's roots, in the order given, each once, and no project is read.
 ///
-/// Scenario: a codebase holds `app.py`, `src/kit/tool.py` and `lib/x.py`. The roots `src`, the top and `src` again are given, with the project `lib` given twice, its roots unread. Then a codebase whose two files both stand at the top, so that no folder holds a file, is read with the top given.
+/// Scenario: a codebase holds `app.py`, `src/kit/tool.py` and `lib/x.py`. The roots `src`, the top and `src` again are given, with the project `lib` given twice, its file invalid. Then a codebase whose two files both stand at the top, so that no folder holds a file, is read with the top given.
 ///
 /// Expected behavior:
 /// - the roots are `src` and then the top, each given, and `src` once;
-/// - the project is not read: nothing is refused, and no root is inferred;
+/// - the project is not read: nothing is refused or passed over, and no root is inferred;
 /// - the one root of the second codebase is the top, given.
 #[test]
 fn where_roots_are_given_they_are_the_roots_in_the_order_given_each_once() {
     let files = ["app.py", "src/kit/tool.py", "lib/x.py"];
-    let unread = Project {
+    let invalid = Project {
         folder: "lib",
-        states: States::Unread,
+        states: States::Invalid,
     };
 
-    let found = roots(&files, &["src", ".", "src"], &[unread.clone(), unread]);
+    let found = roots(&files, &["src", ".", "src"], &[invalid.clone(), invalid]);
     let at_the_top = roots(&["a.py", "b.py"], &["."], &[]);
 
     let expected = vec![root("src", Source::Given), root(".", Source::Given)];
-    assert_eq!(found, Ok(expected));
-    assert_eq!(at_the_top, Ok(vec![root(".", Source::Given)]));
+    assert_eq!(found, Ok(alone(expected)));
+    assert_eq!(at_the_top, Ok(alone(vec![root(".", Source::Given)])));
 }
 
 /// A given root under which no file of the codebase stands is refused, the first of them in the order given.
@@ -73,7 +82,7 @@ fn a_given_root_under_which_no_file_stands_is_refused_with_the_first() {
     }
     assert_eq!(
         given(&["src/kit"]),
-        Ok(vec![root("src/kit", Source::Given)])
+        Ok(alone(vec![root("src/kit", Source::Given)]))
     );
     assert_eq!(roots(&[], &["."], &[]), refused("."));
 }
@@ -104,8 +113,8 @@ fn a_project_s_inferred_root_is_its_src_where_a_file_of_its_own_stands_under_it(
 
     let inferred = |folder| root(folder, Source::Inferred);
     let expected = [".", "lib/src", "out", "out/src/in", "svc"].map(inferred);
-    assert_eq!(found, Ok(expected.to_vec()));
-    assert_eq!(roots(&[], &[], &[]), Ok(vec![inferred(".")]));
+    assert_eq!(found, Ok(alone(expected.to_vec())));
+    assert_eq!(roots(&[], &[], &[]), Ok(alone(vec![inferred(".")])));
 }
 
 /// The top gives its root first, before a project whose path comes before the top's own name.
@@ -121,7 +130,7 @@ fn the_top_gives_its_root_first_before_a_project_whose_path_comes_before_its_nam
     let found = roots(&files, &[], &[project("-old")]);
 
     let inferred = |folder| root(folder, Source::Inferred);
-    assert_eq!(found, Ok(vec![inferred("."), inferred("-old")]));
+    assert_eq!(found, Ok(alone(vec![inferred("."), inferred("-old")])));
 }
 
 /// The top's own root is its `src` where a file of the top stands under it, and a file beside that folder stands under no root.
@@ -133,7 +142,7 @@ fn the_top_gives_its_root_first_before_a_project_whose_path_comes_before_its_nam
 #[test]
 fn the_top_s_root_is_its_src_where_a_file_of_the_top_stands_under_it() {
     let files = ["src/kit/tool.py", "tests/test_tool.py"];
-    let expected = Ok(vec![root("src", Source::Inferred)]);
+    let expected = Ok(alone(vec![root("src", Source::Inferred)]));
 
     assert_eq!(roots(&files, &[], &[]), expected);
     assert_eq!(roots(&files, &[], &[project(".")]), expected);
@@ -164,53 +173,131 @@ fn a_project_states_its_roots_and_a_folder_found_twice_is_one_root_at_its_first_
         root("shared", stated("a")),
         root("b/src", stated("b")),
     ];
-    assert_eq!(found, Ok(expected));
+    assert_eq!(found, Ok(alone(expected)));
     let by_the_top = Source::Stated("pyproject.toml".to_owned());
-    assert_eq!(of_the_top, Ok(vec![root("shared", by_the_top)]));
+    assert_eq!(of_the_top, Ok(alone(vec![root("shared", by_the_top)])));
 }
 
-/// A stated root that holds no file, and a project whose roots cannot be read, are refused, the first in the order of the projects.
+/// Each root that a project states is judged alone, a root that holds no file dropped and kept with its project; a project none of whose stated roots holds a file is rooted where inferred, and a project whose file is invalid or of a form not read is passed over with why.
 ///
-/// Scenario: a codebase holds `a/x.py` and `b/y.py`, and no root is given. The members are 3 lists of projects: `a` states the roots `a` and `gone`; `b` states what cannot be read; and `b` states what cannot be read while `a` states `gone`.
+/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The members are 4 lists of projects: `a` states the roots `a` and `gone`; `a` states `gone` alone; `b` is invalid; and `b` is of a form not read while `a` states `gone` and `none`.
 ///
 /// Expected behavior:
-/// - the first is refused as a stated root that holds no file, with the project `a` and the root `gone`;
-/// - the second is refused as a project whose roots cannot be read, with `b`;
-/// - the third is refused for `a`, which comes first in the order of the paths, and not for `b`.
+/// - the first roots `a` where it states, after the top, inferred, drops `gone`, and passes nothing over;
+/// - the second drops `gone` and roots `a` at `a/src`, inferred, passing nothing over;
+/// - the third passes `b` over for its invalid file, and roots it at `b`, inferred;
+/// - the fourth drops `gone` and `none` from `a`, roots `a` at `a/src`, inferred, and passes `b` over for a form not read.
 #[test]
-fn a_stated_root_that_holds_no_file_and_roots_that_cannot_be_read_are_refused() {
-    let files = ["a/x.py", "b/y.py"];
-    let states = |roots: &[&'static str]| Project {
+fn each_stated_root_is_judged_alone_and_a_project_is_passed_over_only_for_its_file() {
+    let files = ["a/src/y.py", "a/x.py", "b/y.py"];
+    let a = |roots: &[&'static str]| Project {
         folder: "a",
         states: States::Roots(roots.to_vec()),
     };
-    let unread = Project {
+    let b = |states: States<'static>| Project {
         folder: "b",
-        states: States::Unread,
+        states,
     };
-    let gone = Unfound::Stated {
+    let inferred = |folder: &str| root(folder, Source::Inferred);
+    let passed = |project: &str, why: Why| Passed {
+        project: project.to_owned(),
+        why,
+    };
+    let dropping = |roots: &[&str]| -> Vec<Dropped> {
+        roots
+            .iter()
+            .map(|root| Dropped {
+                project: "a".to_owned(),
+                root: (*root).to_owned(),
+            })
+            .collect()
+    };
+
+    let first = roots(&files, &[], &[a(&["a", "gone"])]);
+    let second = roots(&files, &[], &[a(&["gone"])]);
+    let third = roots(&files, &[], &[b(States::Invalid)]);
+    let fourth = roots(&files, &[], &[b(States::NotRead), a(&["gone", "none"])]);
+
+    let finding = |roots: Vec<Root>, dropped: Vec<Dropped>, passed: Vec<Passed>| {
+        Ok(Found {
+            roots,
+            dropped,
+            passed,
+        })
+    };
+    assert_eq!(
+        first,
+        finding(
+            vec![inferred("."), root("a", stated("a"))],
+            dropping(&["gone"]),
+            Vec::new()
+        )
+    );
+    assert_eq!(
+        second,
+        finding(
+            vec![inferred("."), inferred("a/src")],
+            dropping(&["gone"]),
+            Vec::new()
+        )
+    );
+    assert_eq!(
+        third,
+        finding(
+            vec![inferred("."), inferred("b")],
+            Vec::new(),
+            vec![passed("b", Why::Invalid)]
+        )
+    );
+    assert_eq!(
+        fourth,
+        finding(
+            vec![inferred("."), inferred("a/src"), inferred("b")],
+            dropping(&["gone", "none"]),
+            vec![passed("b", Why::NotRead)]
+        )
+    );
+}
+
+/// A project that drops two of its stated roots keeps both, with the project, in the order stated, and the root that it states and that holds a file.
+///
+/// Scenario: a codebase holds `a/x.py`, `a/src/y.py` and `b/y.py`, and no root is given. The project `a` states `none`, `a` and `gone`, in that order; `none` and `gone` hold none.
+///
+/// Expected behavior:
+/// - the roots are the top, inferred, and `a`, stated by `a/pyproject.toml`;
+/// - `none` and then `gone` are dropped, each kept with `a`, and no project is passed over.
+#[test]
+fn a_project_that_drops_two_roots_keeps_both_in_the_order_stated() {
+    let files = ["a/src/y.py", "a/x.py", "b/y.py"];
+    let a = Project {
+        folder: "a",
+        states: States::Roots(vec!["none", "a", "gone"]),
+    };
+
+    let found = roots(&files, &[], &[a]);
+
+    let dropping = |root: &str| Dropped {
         project: "a".to_owned(),
-        root: "gone".to_owned(),
+        root: root.to_owned(),
     };
-
-    let first = roots(&files, &[], &[states(&["a", "gone"])]);
-    let second = roots(&files, &[], std::slice::from_ref(&unread));
-    let third = roots(&files, &[], &[unread, states(&["gone"])]);
-
-    assert_eq!(first, Err(gone.clone()));
-    let project = "b".to_owned();
-    assert_eq!(second, Err(Unfound::Unread { project }));
-    assert_eq!(third, Err(gone));
+    assert_eq!(
+        found,
+        Ok(Found {
+            roots: vec![root(".", Source::Inferred), root("a", stated("a"))],
+            dropped: vec![dropping("none"), dropping("gone")],
+            passed: Vec::new(),
+        })
+    );
 }
 
 /// A project's folder given twice is refused, the first in the order of the projects, whatever each states and in whichever order they are given.
 ///
-/// Scenario: a codebase holds `lib/x/a.py` and `svc/b.py`, and no root is given. The members are 4 lists of projects: `lib` stating the root `lib/x` and then `lib` stating nothing; the same two in the other order; the top given twice, with `svc` and `lib` each twice after it; and `svc` twice with `lib` once, `lib` stating what cannot be read.
+/// Scenario: a codebase holds `lib/x/a.py` and `svc/b.py`, and no root is given. The members are 4 lists of projects: `lib` stating the root `lib/x` and then `lib` stating nothing; the same two in the other order; the top given twice, with `svc` and `lib` each twice after it; and `svc` twice with `lib` once, `lib` invalid.
 ///
 /// Expected behavior:
 /// - the first two are refused as a project given twice, with `lib`, in both orders;
 /// - the third is refused with the top, which comes first in the order;
-/// - the fourth is refused with `svc`, given twice, and not for `lib`, whose roots cannot be read and which comes before it: a project given twice is looked for before any project is read.
+/// - the fourth is refused with `svc`, given twice, and `lib`, which is invalid and comes before it, is not passed over: a project given twice is looked for before any project is read.
 #[test]
 fn a_project_s_folder_given_twice_is_refused_with_the_first_in_order() {
     let files = ["lib/x/a.py", "svc/b.py"];
@@ -218,9 +305,9 @@ fn a_project_s_folder_given_twice_is_refused_with_the_first_in_order() {
         folder: "lib",
         states: States::Roots(vec!["lib/x"]),
     };
-    let unread = Project {
+    let invalid = Project {
         folder: "lib",
-        states: States::Unread,
+        states: States::Invalid,
     };
     let twice = |project: &str| {
         Err(Unfound::Twice {
@@ -235,30 +322,20 @@ fn a_project_s_folder_given_twice_is_refused_with_the_first_in_order() {
     );
     assert_eq!(roots(&files, &[], &[project("lib"), states]), twice("lib"));
     assert_eq!(roots(&files, &[], &all), twice("."));
-    let later = [project("svc"), unread, project("svc")];
+    let later = [project("svc"), invalid, project("svc")];
     assert_eq!(roots(&files, &[], &later), twice("svc"));
 }
 
 /// Each reason why a codebase has no roots says what happened and what to do.
 ///
-/// Scenario: each of the four reasons is written as text, with a project and a root that differ from one another.
+/// Scenario: each of the two reasons is written as text, with a project and a root that differ from one another.
 ///
 /// Expected behavior:
 /// - each text is exactly the one below, the project and the root each in its own place, and its last sentence saying what to give or to mend.
 #[test]
 fn each_reason_why_a_codebase_has_no_roots_says_what_happened_and_what_to_do() {
     let (project, root) = ("svc".to_owned(), "svc/lib".to_owned());
-    let reasons = [
-        Unfound::Given { root: root.clone() },
-        Unfound::Stated {
-            project: project.clone(),
-            root,
-        },
-        Unfound::Unread {
-            project: project.clone(),
-        },
-        Unfound::Twice { project },
-    ];
+    let reasons = [Unfound::Given { root }, Unfound::Twice { project }];
 
     let texts = reasons.map(|reason| reason.to_string());
 
@@ -266,8 +343,6 @@ fn each_reason_why_a_codebase_has_no_roots_says_what_happened_and_what_to_do() {
         texts,
         [
             "The root `svc/lib` was given, and no file of the codebase stands under it. Give a folder that holds a file that ends in `.py`, or give no root.",
-            "The project `svc` states the root `svc/lib`, and no file of the codebase stands under it. Mend the project's `pyproject.toml`, or give the roots.",
-            "What the project `svc` states of its roots cannot be read from its `pyproject.toml`. Give the roots.",
             "The project `svc` is given twice. Give each project of the tree once.",
         ]
     );

@@ -130,7 +130,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
                         },
                         {
                             "path": "profile",
-                            "description": "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."
+                            "description": "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole."
                         }
                     ],
                     "options": [

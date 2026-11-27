@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering for a person: the fields it shows, and the characters it never sends; `stated.rs`, the line of the statements of roots that were not read.
+//! The rendering for a person: the fields it shows, and the characters it never sends; `passed.rs`, the list of the projects passed over; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
 
 use formats::{NextAction, Outcome, Output, Refusal};
 use serde_json::{Map, json};
 
 use crate::render;
 
-mod stated;
+mod made;
+mod passed;
+mod rare;
+
+use made::{package, profile, singular, two_roots, unread};
 
 /// The rendering shows each field of the line under its own name, in the line's order, and nothing else.
 ///
@@ -176,40 +180,6 @@ fn profiled(profile: &formats::Profile) -> Output {
     )
 }
 
-/// Returns a profile that `ordy 1.2.3` wrote of the files as they stand: `source` source files and `test` test files, with `cycles` cycles whose largest holds `largest`, and what is `unread`.
-fn profile(
-    (source, test): (u64, u64),
-    cycles: u64,
-    largest: &[String],
-    unread: formats::Unread,
-) -> formats::Profile {
-    formats::Profile {
-        producer: "ordy 1.2.3".to_owned(),
-        revision: formats::Revision::Working,
-        files: formats::Files { source, test },
-        cycles: formats::Cycles {
-            count: cycles,
-            largest: (cycles > 0).then(|| formats::Listed::of(largest)),
-        },
-        unread,
-    }
-}
-
-/// Returns what was not read: the files at `not_admitted` and at `capped`, and `imports` missing imports; nothing left out, and no statement of roots unread.
-fn unread(not_admitted: &[String], capped: &[String], imports: u64) -> formats::Unread {
-    formats::Unread {
-        not_admitted: formats::Listed::of(not_admitted),
-        capped: formats::Listed::of(capped),
-        missing_imports: imports,
-        left_out: formats::LeftOut {
-            links: formats::Listed::of(&[]),
-            nested: formats::Listed::of(&[]),
-            not_text: formats::Listed::of(&[]),
-        },
-        stated_roots: formats::Listed::of(&[]),
-    }
-}
-
 /// Returns the paths `<stem>00.py` to the one numbered `count` less one.
 fn numbered(stem: &str, count: usize) -> Vec<String> {
     (0..count)
@@ -217,25 +187,36 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
         .collect()
 }
 
-/// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, what was not read, what was left out, the statements of roots not read, and the commands that may follow.
+/// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, the cycles that only possible edges close, the roots and the projects passed over, what the statements name outside the graph, what was not read whole, what was left out, and the commands that may follow.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files, 12 files that the grammar does not admit, one file with a statement left out at a cap, 2,057 missing imports, 3 links left out, and the statements of roots of `pyproject.toml` and `lib/pyproject.toml` not read, is rendered with its two next actions.
+/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files and none that only possible edges close, read under `src`, stated by `pyproject.toml`, and `lib`, inferred, with `plugins`, stated by `pyproject.toml`, dropped, and `lib/pyproject.toml` passed over for its invalid file, `no TOML`; 300 statements into `requests` by 200 and `yaml` by 100, and 2,057 statements writing 2,500 missing imports; 12 files not admitted, one file capped, and 3 links left out, is rendered with its two next actions.
 ///
 /// Expected behavior:
 /// - the rendering is exactly the text below;
 /// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
 /// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
+/// - the roots stand in their order, each with how it was found, then the root dropped, with the file that states it and why, and the project passed over with why;
+/// - the imports' line counts the statements, the packages and the names, and the packages stand the most named first;
 /// - the line of what was left out counts 3 links, no nested tree and no file whose path is no text, and names none;
-/// - the line of the statements of roots not read counts 2 files, and names both in the order of their paths;
 /// - the line before the next actions says that the files were read as they stand, and that `ordy 1.2.3` wrote the profile;
 /// - the next actions stand last, the first after `try`.
 #[test]
 fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
-    let mut unread = unread(&numbered("n", 12), &numbered("k", 1), 2_057);
+    let mut unread = unread(&numbered("n", 12), &numbered("k", 1));
     unread.left_out.links = formats::Listed::of(&numbered("l", 3));
-    unread.stated_roots =
-        formats::Listed::of(&["pyproject.toml".to_owned(), "lib/pyproject.toml".to_owned()]);
-    let output = profiled(&profile((1_100, 104), 3, &numbered("c", 41), unread));
+    let mut held = profile((1_100, 104), 3, &numbered("c", 41), unread);
+    held.roots = two_roots();
+    held.imports = formats::Imports {
+        external: formats::External {
+            statements: 300,
+            packages: formats::Bounded::of(vec![package("requests", 200), package("yaml", 100)]),
+        },
+        missing: formats::Missing {
+            statements: 2_057,
+            names: 2_500,
+        },
+    };
+    let output = profiled(&held);
 
     assert_eq!(
         render(&output),
@@ -253,7 +234,19 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     c08.py
     c09.py
     … and 31 more
-  not read: 12 files that the grammar does not admit, 1 file with a statement left out at a cap, 2,057 missing imports
+  no cycle that only possible edges close
+  roots:
+    src, stated by pyproject.toml
+    lib, inferred
+  dropped:
+    plugins, stated by pyproject.toml, holds no file of the codebase
+  passed over:
+    lib/pyproject.toml, invalid: no TOML
+  imports: 300 statements into 2 external packages, 2,057 statements writing 2,500 missing imports
+  external packages:
+    requests, 200 statements
+    yaml, 100 statements
+  not read whole: 12 files not admitted, 1 file capped
   not admitted:
     n00.py
     n01.py
@@ -266,12 +259,9 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     n08.py
     n09.py
     … and 2 more
-  with a statement left out at a cap:
+  capped:
     k00.py
   left out: 3 links, 0 nested trees, 0 files whose path is no text
-  stated roots not read, in 2 files:
-    lib/pyproject.toml
-    pyproject.toml
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe
@@ -281,15 +271,14 @@ try   ordy describe profile
 
 /// A profile with no cycle, with one cycle and with one file of each kind says each in the singular, and names no list that is empty.
 ///
-/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, nothing unread but one missing import and the statement of roots of `pyproject.toml`, and one link, one nested tree and one file whose path is no text left out; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing unread.
+/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, the top's project passed over for a form that is not read, one statement into the one package `requests` and one statement writing one missing import, and one link, one nested tree and one file whose path is no text left out; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing else.
 ///
 /// Expected behavior:
-/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, `1 missing import`, `1 link, 1 nested tree, 1 file whose path is no text`, the statements of roots not read `in 1 file` with its path, and no other list;
-/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, the statements of roots not read `in 0 files` and named by no list, read from the revision `3f3e5f9`.
+/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, the project passed over, `1 statement into 1 external package, 1 statement writing 1 missing import` with the package, `1 link, 1 nested tree, 1 file whose path is no text`, and no other list;
+/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, no project passed over and no package named, read from the revision `3f3e5f9`.
 #[test]
 fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
-    let mut one_of_each = unread(&[], &[], 1);
-    one_of_each.stated_roots = formats::Listed::of(&["pyproject.toml".to_owned()]);
+    let mut one_of_each = unread(&[], &[]);
     one_of_each.left_out = formats::LeftOut {
         links: formats::Listed::of(&["venv".to_owned()]),
         nested: formats::Listed::of(&["vendor".to_owned()]),
@@ -299,11 +288,11 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
         "ordy profile",
         Outcome::Result {
             args: Map::new(),
-            result: profile((1, 1), 0, &[], one_of_each).value(),
+            result: singular(profile((1, 1), 0, &[], one_of_each)).value(),
         },
         Vec::new(),
     );
-    let mut fixed = profile((2, 0), 1, &numbered("c", 2), unread(&[], &[], 0));
+    let mut fixed = profile((2, 0), 1, &numbered("c", 2), unread(&[], &[]));
     fixed.revision = formats::Revision::Fixed {
         id: "3f3e5f9".to_owned(),
     };
@@ -320,10 +309,16 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
         render(&none),
         "2 files, no cycle at import
   1 source file, 1 test file
-  not read: 0 files that the grammar does not admit, 0 files with a statement left out at a cap, 1 missing import
+  no cycle that only possible edges close
+  roots:
+    ., inferred
+  passed over:
+    pyproject.toml, a form that is not read
+  imports: 1 statement into 1 external package, 1 statement writing 1 missing import
+  external packages:
+    requests, 1 statement
+  not read whole: 0 files not admitted, 0 files capped
   left out: 1 link, 1 nested tree, 1 file whose path is no text
-  stated roots not read, in 1 file:
-    pyproject.toml
   read from the files as they stand, by ordy 1.2.3
 "
     );
@@ -334,9 +329,12 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   the largest cycle:
     c00.py
     c01.py
-  not read: 0 files that the grammar does not admit, 0 files with a statement left out at a cap, 0 missing imports
+  no cycle that only possible edges close
+  roots:
+    ., inferred
+  imports: 0 statements into 0 external packages, 0 statements writing 0 missing imports
+  not read whole: 0 files not admitted, 0 files capped
   left out: 0 links, 0 nested trees, 0 files whose path is no text
-  stated roots not read, in 0 files
   read from the revision 3f3e5f9, by ordy 1.2.3
 "
     );
@@ -353,7 +351,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
 #[test]
 fn the_rendering_of_a_profile_writes_a_path_s_control_characters_as_their_escapes() {
     let hostile = ["a\u{1b}[2J\u{202e}b.py".to_owned()];
-    let mut steering = profile((1, 0), 0, &[], unread(&hostile, &[], 0));
+    let mut steering = profile((1, 0), 0, &[], unread(&hostile, &[]));
     steering.revision = formats::Revision::Fixed {
         id: "r\u{1b}1".to_owned(),
     };
@@ -383,7 +381,7 @@ fn the_rendering_of_a_profile_writes_a_path_s_control_characters_as_their_escape
 /// - the refusal is rendered as its fields too.
 #[test]
 fn a_result_that_does_not_read_as_a_profile_is_rendered_field_by_field() {
-    let mut later = profile((1, 0), 0, &[], unread(&[], &[], 0)).value();
+    let mut later = profile((1, 0), 0, &[], unread(&[], &[])).value();
     later["format_version"] = json!(1);
     let result = Output::new(
         "ordy profile",
@@ -423,7 +421,7 @@ fn the_files_that_the_rendering_leaves_out_are_counted_from_the_list_s_size() {
         (1_150, 0),
         1,
         &numbered("c", 1_150),
-        unread(&[], &[], 0),
+        unread(&[], &[]),
     ));
 
     let rendering = render(&output);
@@ -433,33 +431,30 @@ fn the_files_that_the_rendering_leaves_out_are_counted_from_the_list_s_size() {
         "{rendering}"
     );
     assert!(
-        rendering.contains("    c09.py\n    … and 1,140 more\n  not read:"),
+        rendering.contains(
+            "    c09.py\n    … and 1,140 more\n  no cycle that only possible edges close\n"
+        ),
         "{rendering}"
     );
 }
 
 /// What was not read is counted from each list's total, and the cycles from their count, whatever the line names.
 ///
-/// Scenario: two results of `ordy profile` are rendered: a graph of 200 source files with 150 files that the grammar does not admit, of which the line names the first 100; and a graph of 10 source files with 5 cycles whose largest holds 2 files.
+/// Scenario: two results of `ordy profile` are rendered: a graph of 200 source files with 150 files not admitted, of which the line names the first 100; and a graph of 10 source files with 5 cycles whose largest holds 2 files.
 ///
 /// Expected behavior:
-/// - the first says `150 files that the grammar does not admit`, shows the first 10 and then `… and 140 more`;
+/// - the first says `150 files not admitted`, shows the first 10 and then `… and 140 more`;
 /// - the second says `5 cycles at import, the largest of 2 files`: more cycles than the largest holds files.
 #[test]
 fn what_was_not_read_is_counted_from_each_list_s_total_and_the_cycles_from_their_count() {
-    let unread_many = profiled(&profile(
-        (200, 0),
-        0,
-        &[],
-        unread(&numbered("n", 150), &[], 0),
-    ));
-    let cycles_many = profiled(&profile((10, 0), 5, &numbered("c", 2), unread(&[], &[], 0)));
+    let unread_many = profiled(&profile((200, 0), 0, &[], unread(&numbered("n", 150), &[])));
+    let cycles_many = profiled(&profile((10, 0), 5, &numbered("c", 2), unread(&[], &[])));
 
     let first = render(&unread_many);
     let second = render(&cycles_many);
 
     assert!(
-        first.contains("  not read: 150 files that the grammar does not admit, 0 files with a statement left out at a cap, 0 missing imports\n"),
+        first.contains("  not read whole: 150 files not admitted, 0 files capped\n"),
         "{first}"
     );
     assert!(

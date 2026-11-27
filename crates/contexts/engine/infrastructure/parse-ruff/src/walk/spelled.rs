@@ -28,7 +28,7 @@
 //! was, and holds from where it is written in that function, or in that
 //! class's own body.
 //!
-//! A statement at the top that the reading left out, past the bound on
+//! A statement at the top that is not read, past the bound on
 //! nesting, may bind any name: every spelling ends there, in the module's
 //! scope.
 //!
@@ -170,7 +170,7 @@ impl Spelled {
         }
     }
 
-    /// Takes a statement at the top that the reading left out, which may
+    /// Takes a statement at the top that is not read, which may
     /// bind any name: every spelling ends in the module's scope, as if it
     /// bound `TYPE_CHECKING`, `typing` and `typing_extensions` otherwise.
     pub(super) fn left_out(&mut self) {

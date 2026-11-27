@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states of its roots (1.23 to 1.31): the layouts that a build of a project in place puts on Python's path, as measured on the backends' versions that section 5 names, each held as the reading and as the roots found from it. This file holds setuptools and hatchling's packages; `stated/hatchling.rs` hatchling's `dev-mode-dirs` and a project of hatchling away from the top; `stated/others.rs` the four other backends, and a folder read from a project's folder; `stated/forms.rs` each form that is not read; `stated/unread.rs` each file that cannot be read.
+//! What a project's file states of its roots (1.23 to 1.31): the layouts that a build of a project in place puts on Python's path, as measured on the backends' versions that section 5 names, each held as the reading and as the roots found from it. This file holds setuptools and hatchling's packages; `stated/hatchling.rs` hatchling's `dev-mode-dirs` and a project of hatchling away from the top; `stated/others.rs` the four other backends, and a folder read from a project's folder; `stated/forms.rs` each form that is not read; `stated/unread.rs` each invalid file.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::super::{Project, Reading, TOP, Unfound, Value, roots, stated};
+use super::super::{Project, Reading, TOP, Unfound, Value, Why, roots, stated};
 
 mod forms;
 mod hatchling;
@@ -68,8 +68,8 @@ fn file(backend: Option<&str>, keyed: Vec<Keyed<'_>>) -> Value {
     Value::Table(fields)
 }
 
-/// What a case gives: the reading of the project's file, and the roots found from it, or why there are none.
-type Held = (Reading, Result<Vec<String>, Unfound>);
+/// What a case gives: the reading of the project's file; the roots found from it, or why there are none; and why the project is passed over, where it is.
+type Held = (Reading, Result<Vec<String>, Unfound>, Option<Why>);
 
 /// Returns what a tree whose top is the one project gives, with `file` as its `pyproject.toml` and `files` beside it.
 fn held(file: &Value, files: &[&str]) -> Held {
@@ -89,9 +89,14 @@ fn held(file: &Value, files: &[&str]) -> Held {
         folder: TOP.to_owned(),
         states: reading.states(),
     };
-    let found = roots(&codebase, &[], &[project])
-        .map(|found| found.into_iter().map(|root| root.folder).collect());
-    (reading, found)
+    let found = roots(&codebase, &[], &[project]);
+    let why = found
+        .as_ref()
+        .ok()
+        .and_then(|found| found.passed.first())
+        .map(|passed| passed.why.clone());
+    let folders = found.map(|found| found.roots.into_iter().map(|root| root.folder).collect());
+    (reading, folders, why)
 }
 
 /// Returns what each of `cases`, a file with the files beside it, gives.
@@ -109,12 +114,12 @@ fn found(folders: &[&str]) -> Vec<String> {
 
 /// Returns what a file that states `folders` gives: the reading, and those folders as the roots.
 fn states(folders: &[&str]) -> Held {
-    (Reading::Roots(found(folders)), Ok(found(folders)))
+    (Reading::Roots(found(folders)), Ok(found(folders)), None)
 }
 
 /// Returns what a file that states nothing gives: the reading, and `inferred` as the root.
 fn nothing(inferred: &str) -> Held {
-    (Reading::Nothing, Ok(found(&[inferred])))
+    (Reading::Nothing, Ok(found(&[inferred])), None)
 }
 
 /// The package `demo_pkg` under `src`.
@@ -322,32 +327,24 @@ fn a_project_of_hatchling_is_rooted_above_its_packages() {
 
     let got = each_held(&cases);
 
+    let stated: [&[&str]; 16] = [
+        &["lib"],
+        &[TOP],
+        &["a", "b", "c"],
+        &["src-extra", "src"],
+        &["lib"],
+        &["lib"],
+        &["src"],
+        &[TOP],
+        &["lib"],
+        &["a/b"],
+        &[TOP],
+        &["src"],
+        &["src", "src-extra/ns"],
+        &["z", "a/b"],
+        &[TOP],
+        &[TOP],
+    ];
     assert_eq!(got[0..2], [nothing("src"), nothing(TOP)]);
-    assert_eq!(
-        got[2..5],
-        [states(&["lib"]), states(&[TOP]), states(&["a", "b", "c"])]
-    );
-    assert_eq!(
-        got[5..8],
-        [
-            states(&["src-extra", "src"]),
-            states(&["lib"]),
-            states(&["lib"]),
-        ]
-    );
-    assert_eq!(
-        got[8..12],
-        [
-            states(&["src"]),
-            states(&[TOP]),
-            states(&["lib"]),
-            states(&["a/b"]),
-        ]
-    );
-    assert_eq!(got[12..14], [states(&[TOP]), states(&["src"])]);
-    assert_eq!(
-        got[14..16],
-        [states(&["src", "src-extra/ns"]), states(&["z", "a/b"])]
-    );
-    assert_eq!(got[16..18], [states(&[TOP]), states(&[TOP])]);
+    assert_eq!(got[2..], stated.map(states));
 }

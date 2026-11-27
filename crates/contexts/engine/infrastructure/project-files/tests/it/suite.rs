@@ -12,7 +12,7 @@ use ports_suite::project::assert_reads_by_content;
 /// - two files of different bytes are given;
 /// - each file asked twice gives the same reading, and a reader that has read nothing gives the same;
 /// - the file of no bytes states nothing;
-/// - the file that is not UTF-8 cannot be read.
+/// - the file that is not UTF-8 is invalid.
 #[test]
 fn the_reader_reads_each_file_by_its_content_alone() {
     let files: [&[u8]; 3] = [

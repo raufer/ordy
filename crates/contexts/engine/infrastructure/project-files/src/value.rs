@@ -44,7 +44,7 @@ fn valued(value: &DeValue<'_>) -> Value {
 ///
 /// # Errors
 ///
-/// Why the file cannot be read, as a text: its bytes are not UTF-8, or
+/// Why the file is invalid, as a text: its bytes are not UTF-8, or
 /// they are no TOML, in the words of the reader of TOML.
 pub(crate) fn read(file: &[u8]) -> Result<BTreeMap<String, Value>, String> {
     let text = std::str::from_utf8(file).map_err(|refused| {

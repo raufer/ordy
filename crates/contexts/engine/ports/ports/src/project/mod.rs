@@ -3,7 +3,7 @@
 //!
 //! `port.rs` holds the trait, `reading.rs` what it answers, and
 //! `memory.rs` its in-memory form. A reading refuses nothing, so the folder
-//! holds no error: a file that cannot be read is said in the reading.
+//! holds no error: an invalid file is said in the reading.
 
 mod memory;
 mod port;

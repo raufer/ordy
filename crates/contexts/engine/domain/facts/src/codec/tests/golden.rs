@@ -209,7 +209,7 @@ fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its
 
 /// Each parse status and a cap are written as their index and their fields.
 ///
-/// Scenario: the facts of four files are built by hand and encoded: one that is not UTF-8 from its eleventh byte, one that the grammar refuses on its first line, one whose import an extractor bounded at one guard left out on line 3, and one that declares the encoding Latin-1.
+/// Scenario: the facts of four files are built by hand and encoded: one that is not UTF-8 from its eleventh byte, one that the grammar refuses on its first line, one whose import an extractor bounded at one guard did not read, with a cap on line 3, and one that declares the encoding Latin-1.
 ///
 /// Expected behavior:
 /// - the first is `NotUtf8`, index 1, with offset 10, and holds nothing else;

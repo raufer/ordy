@@ -12,7 +12,7 @@ What every command of `ordy` prints, and what a program that reads it may rely o
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."},{"path":"profile","description":"Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."},{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."}]}
+{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."},{"path":"profile","description":"Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."},{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."}]}
 ```
 
 A refusal:
@@ -106,9 +106,7 @@ The reasons:
 | `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
 | `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one | `folder` |
 | `unreadable_folder` | `generic` | the folder that `profile` is asked about, or what it holds, cannot be read | `folder`, `why` |
-| `unknown_root` | `not_found` | a project's file states a root under which no file of the codebase stands (1.19 of [`graph.md`](graph.md)) | `folder`, `root`, `source` |
-| `unreadable_project` | `invalid_input` | a project's file cannot be read (1.30 of [`graph.md`](graph.md)) | `folder`, `project`, `why` |
-| `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, or their roots cannot be found for a reason that no project's file gives (1.19 of [`graph.md`](graph.md)), a fault of the program and none of the files | `folder`, `why` |
+| `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, or their roots cannot be found (1.19 of [`graph.md`](graph.md)), a fault of the program and none of the files | `folder`, `why` |
 
 How a command line's words are read, which decides the reason:
 
@@ -124,7 +122,7 @@ The next actions of each refusal:
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
+| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
 | `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the system resolved the top (8.5) and it is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
 | `invalid_word` | the list of every leaf |

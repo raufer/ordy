@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::example::{Plant, example, planted, refused_at, refused_in};
-use crate::{Cycles, Listed, Profile, ProfileError, Revision};
+use crate::{Cycles, Listed, Possible, Profile, ProfileError, Revision};
 
 /// Returns the paths `<stem>000.py` to the one numbered `count` less one, in order.
 fn numbered(stem: &str, count: usize) -> Vec<String> {
@@ -34,6 +34,10 @@ fn a_reader_reads_back_the_profile_that_was_written_and_ignores_a_field_it_does_
     other.cycles = Cycles {
         count: 0,
         largest: None,
+        possible: Possible {
+            count: 0,
+            largest: None,
+        },
     };
     other.unread.capped = Listed::of(&numbered("f", 150));
     other.revision = Revision::Fixed {
@@ -137,7 +141,7 @@ fn a_reader_refuses_a_profile_whose_producer_or_revision_does_not_hold_what_the_
 
 /// A reader refuses a profile at the first field that is missing or does not hold what the page gives it.
 ///
-/// Scenario: the example's profile is read with one field changed at a time: `files` a number; `files.source` negative; `files.test` missing; `cycles` missing; `cycles.when` another point; `cycles.count` text; `unread` a list; `unread.not_admitted` missing; `unread.capped` a number; `unread.capped` missing; `unread.missing_imports` a fraction; `unread.missing_imports` missing; `unread.left_out` missing; `unread.left_out.nested` a number; `unread.stated_roots` missing; `unread.stated_roots` a list that says it names 2 files and names 1.
+/// Scenario: the example's profile is read with one field changed at a time: `files` a number; `files.source` negative; `files.test` missing; `cycles` missing; `cycles.when` another point; `cycles.count` text; `unread` a list; `unread.not_admitted` missing; `unread.capped` a number; `unread.capped` missing; `unread.left_out` missing; and `unread.left_out.nested` a number.
 ///
 /// Expected behavior:
 /// - each is refused at the field that was changed, named by its path in the profile;
@@ -190,14 +194,6 @@ fn a_reader_refuses_a_profile_at_the_first_field_that_does_not_hold_what_the_pag
         Some("unread.capped")
     );
     assert_eq!(
-        refused_at(|profile| profile["unread"]["missing_imports"] = json!(2.5)),
-        Some("unread.missing_imports")
-    );
-    assert_eq!(
-        refused_at(lacking("unread", "missing_imports")),
-        Some("unread.missing_imports")
-    );
-    assert_eq!(
         refused_at(lacking("unread", "left_out")),
         Some("unread.left_out")
     );
@@ -205,14 +201,7 @@ fn a_reader_refuses_a_profile_at_the_first_field_that_does_not_hold_what_the_pag
         refused_at(|profile| profile["unread"]["left_out"]["nested"] = json!(0)),
         Some("unread.left_out.nested")
     );
-    assert_eq!(
-        refused_at(lacking("unread", "stated_roots")),
-        Some("unread.stated_roots")
-    );
-    assert_eq!(
-        refused_at(|profile| profile["unread"]["stated_roots"]["count"] = json!(2)),
-        Some("unread.stated_roots")
-    );
+
     let text = Profile::read(&planted(|profile| profile["files"] = json!(7)))
         .unwrap_err()
         .to_string();
@@ -359,11 +348,11 @@ fn a_reader_refuses_a_list_of_unread_files_that_counts_more_than_the_graph_holds
     let not_admitted = planted(|profile| profile["unread"]["not_admitted"] = listing(8));
     let capped = planted(|profile| profile["unread"]["capped"] = listing(8));
     let whole = planted(|profile| {
-        profile["cycles"] = json!({ "when": "at-import", "count": 0 });
+        profile["cycles"] = json!({ "when": "at-import", "count": 0, "possible": { "count": 0 } });
         profile["unread"]["not_admitted"] = listing(7);
     });
     let whole_capped = planted(|profile| {
-        profile["cycles"] = json!({ "when": "at-import", "count": 0 });
+        profile["cycles"] = json!({ "when": "at-import", "count": 0, "possible": { "count": 0 } });
         profile["unread"]["not_admitted"] = listing(0);
         profile["unread"]["capped"] = listing(7);
     });
@@ -418,11 +407,11 @@ fn a_reader_refuses_lists_that_name_more_paths_than_the_graph_holds_files() {
 
 /// A reader refuses the first of two fields that do not hold what the page gives them, in the page's order, and a field before what does not hold across fields.
 ///
-/// Scenario: the example's profile is read with two things broken at once: `producer` empty and `revision` naming no state; `revision` naming no state and `files` a number; `files.source` negative and `unread` a list; `files.test` missing and `cycles.count` text; `cycles.when` another point and `unread` a list; `unread.not_admitted` a number and `unread.missing_imports` a fraction; `unread.not_admitted` and `unread.capped` each a number; and 4 source files, which the cycles do not fit, with `unread.missing_imports` a fraction.
+/// Scenario: the example's profile is read with two things broken at once: `producer` empty and `revision` naming no state; `revision` naming no state and `files` a number; `files.source` negative and `unread` a list; `files.test` missing and `cycles.count` text; `cycles.when` another point and `unread` a list; `imports` a list and `unread.not_admitted` a number; `unread.not_admitted` and `unread.capped` each a number; and 4 source files, which the cycles do not fit, with `unread.capped` a number.
 ///
 /// Expected behavior:
-/// - each is refused at the first of its two in the page's order: `producer`, `revision`, `files.source`, `files.test`, `cycles.when`, `unread.not_admitted` and `unread.not_admitted`;
-/// - the profile whose cycles do not fit is refused at `unread.missing_imports`.
+/// - each is refused at the first of its two in the page's order: `producer`, `revision`, `files.source`, `files.test`, `cycles.when`, `imports` and `unread.not_admitted`;
+/// - the profile whose cycles do not fit is refused at `unread.capped`.
 #[test]
 fn a_reader_refuses_the_first_of_two_broken_fields_in_the_pages_order() {
     let plants: [(Plant, &str); 8] = [
@@ -463,10 +452,10 @@ fn a_reader_refuses_the_first_of_two_broken_fields_in_the_pages_order() {
         ),
         (
             |profile| {
+                profile["imports"] = json!([]);
                 profile["unread"]["not_admitted"] = json!(7);
-                profile["unread"]["missing_imports"] = json!(2.5);
             },
-            "unread.not_admitted",
+            "imports",
         ),
         (
             |profile| {
@@ -478,9 +467,9 @@ fn a_reader_refuses_the_first_of_two_broken_fields_in_the_pages_order() {
         (
             |profile| {
                 profile["files"]["source"] = json!(4);
-                profile["unread"]["missing_imports"] = json!(2.5);
+                profile["unread"]["capped"] = json!(7);
             },
-            "unread.missing_imports",
+            "unread.capped",
         ),
     ];
 

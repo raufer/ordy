@@ -2,6 +2,15 @@
 //! The table that tells Claude Code which hook to call when, and the one
 //! variable that it starts a session with: `.claude/settings.json`, as the
 //! repository holds it.
+//!
+//! The variable is the harness's own, `CLAUDE_CODE_DISABLE_SHIP`. Set to
+//! `1`, it turns the harness's commands `/ship` and `/steward` off, from
+//! Claude Code 2.1.331 on: typed while it is set, either says that it is
+//! turned off and starts nothing. Two things stand between the file and
+//! that, which the file cannot give. A project's `env` applies only once
+//! the person who starts the session has trusted the folder; and a change
+//! of it takes effect when the session is started again. Until both are so,
+//! and under an older harness, the commands start as they do anywhere.
 
 use serde_json::Value;
 

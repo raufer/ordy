@@ -2,16 +2,19 @@
 # A stand-in workspace of the program, its face and the published language, recorded from a real run:
 # what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its guides, and each crate's source cut to its first doc line.
 # Beside the skill, the pattern and the rule card of the control, each in its form, it holds a skill whose folder is named `ship`;
-# a skill named `Synced` in the folder that a harness reads its skills from, `.claude/skills/`; and three command files of the harness:
-# `steward.md`, `pdf.md` in a folder `anthropic-skills`, and `ship.md` in a folder `team`.
+# in a folder of its own that a harness reads its skills from, `.claude/skills/`, a skill named `Synced` and a skill `sending` whose index states the name `ship-local`;
+# four command files of the harness at the top, `steward.md`, `synced.md`, `pdf.md` in a folder `anthropic-skills` and `ship.md` in a folder `team`;
+# and one in the `.claude/commands/` of the folder `tools`, `ship.md`.
 # Two sources of the tool are cut to the lines that the guides name.
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"ordy-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"ordy-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"ordy_cli","kind":["lib"]}]},{"name":"ordy-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_formats","kind":["lib"]}]},{"name":"ordy","manifest_path":"/r/crates/hosts/ordy/Cargo.toml","dependencies":[{"name":"ordy-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"ordy","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
-[GUIDE-004] .agents/skills/ship/SKILL.md:1: The skill's folder is named `ship`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one. — fix: Rename the folder, and the `name` of its front matter with it. The harness keeps `anthropic-skills`, `ship`, `ship-local`, `steward` and `synced`, and every name that opens with `anthropic-skills:`, in any case of letters.
-[GUIDE-004] .claude/commands/anthropic-skills/pdf.md:1: The command file gives the command `anthropic-skills:pdf`, a name that the harness keeps for itself, so the harness loads no command of that name. — fix: Rename the file, or the folder of `.claude/commands/` that it lies in. The harness keeps `anthropic-skills`, `ship`, `ship-local`, `steward` and `synced`, and every name that opens with `anthropic-skills:`, in any case of letters.
-[GUIDE-004] .claude/commands/steward.md:1: The command file gives the command `steward`, a name that the harness keeps for itself, so the harness loads no command of that name. — fix: Rename the file, or the folder of `.claude/commands/` that it lies in. The harness keeps `anthropic-skills`, `ship`, `ship-local`, `steward` and `synced`, and every name that opens with `anthropic-skills:`, in any case of letters.
-[GUIDE-004] .claude/skills/Synced/SKILL.md:1: The skill's folder is named `Synced`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one. — fix: Rename the folder, and the `name` of its front matter with it. The harness keeps `anthropic-skills`, `ship`, `ship-local`, `steward` and `synced`, and every name that opens with `anthropic-skills:`, in any case of letters.
+[GUIDE-004] .agents/skills/ship/SKILL.md:1: The skill's folder is named `ship`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one. — fix: Rename the folder, and the `name` of its front matter with it. The harness keeps `anthropic-skills`, `ship`, `ship-local` and `steward`, every name that opens with `anthropic-skills:`, and `synced` for a skill's folder, in any case of letters.
+[GUIDE-004] .claude/commands/anthropic-skills/pdf.md:1: The command file gives the command `anthropic-skills:pdf`, a name that the harness keeps for itself, so the harness loads no command of that name. — fix: Rename the file, or the folder that it lies in. The harness keeps `anthropic-skills`, `ship`, `ship-local` and `steward`, every name that opens with `anthropic-skills:`, and `synced` for a skill's folder, in any case of letters.
+[GUIDE-004] .claude/commands/steward.md:1: The command file gives the command `steward`, a name that the harness keeps for itself, so the harness loads no command of that name. — fix: Rename the file, or the folder that it lies in. The harness keeps `anthropic-skills`, `ship`, `ship-local` and `steward`, every name that opens with `anthropic-skills:`, and `synced` for a skill's folder, in any case of letters.
+[GUIDE-004] .claude/skills/Synced/SKILL.md:1: The skill's folder is named `Synced`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one. — fix: Rename the folder, and the `name` of its front matter with it. The harness keeps `anthropic-skills`, `ship`, `ship-local` and `steward`, every name that opens with `anthropic-skills:`, and `synced` for a skill's folder, in any case of letters.
+[GUIDE-004] .claude/skills/sending/SKILL.md:1: The skill's front matter names it `ship-local`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one. — fix: Give the skill another `name`. The harness keeps `anthropic-skills`, `ship`, `ship-local` and `steward`, every name that opens with `anthropic-skills:`, and `synced` for a skill's folder, in any case of letters.
+[GUIDE-004] tools/.claude/commands/ship.md:1: The command file gives the command `ship`, a name that the harness keeps for itself, so the harness loads no command of that name. — fix: Rename the file, or the folder that it lies in. The harness keeps `anthropic-skills`, `ship`, `ship-local` and `steward`, every name that opens with `anthropic-skills:`, and `synced` for a skill's folder, in any case of letters.
 === .agents/skills/placing/SKILL.md
 ---
 name: placing
@@ -306,6 +309,8 @@ The steps, in their order.
 Read the file that is named, and say what it holds.
 === .claude/commands/steward.md
 Look after the pull request of this branch.
+=== .claude/commands/synced.md
+Say what was brought from elsewhere.
 === .claude/commands/team/ship.md
 Send the team's change.
 === .claude/skills/Synced/SKILL.md
@@ -317,3 +322,14 @@ description: "What a harness brings from elsewhere. Use when you take a change t
 # Synced
 
 The steps, in their order.
+=== .claude/skills/sending/SKILL.md
+---
+name: ship-local
+description: "How a change is sent from here. Use when you take a change to its end."
+---
+
+# Ship-local
+
+The steps, in their order.
+=== tools/.claude/commands/ship.md
+Send the tools' change.

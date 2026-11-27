@@ -78,7 +78,9 @@ impl Stage for Guides {
         outcome
             .findings
             .extend(skills::form::findings(&tree, &others));
-        outcome.findings.extend(skills::reserved::findings(&tree));
+        outcome
+            .findings
+            .extend(skills::reserved::findings(&tree, context, system));
         outcome.findings.extend(skills::loaded::findings(&others));
         outcome.findings.extend(said(&tree, &scope, &others));
         match moved::findings(&tree, context, system) {

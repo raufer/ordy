@@ -88,13 +88,13 @@ fn guide_004_each_fault_of_a_skill_and_of_a_card_is_a_finding() {
 
 /// GUIDE-004: a skill and a command file under a name that a harness keeps for itself are findings, wherever the harness reads them.
 ///
-/// Scenario: the same stand-in, which holds beside its own skill a skill whose folder is named `ship`; a skill named `Synced` in the folder that a harness reads its skills from; and three command files of the harness: `steward.md`, `pdf.md` in a folder `anthropic-skills`, and `ship.md` in a folder `team`.
+/// Scenario: the same stand-in, which holds beside its own skill a skill whose folder is named `ship`; in a folder of its own that a harness reads its skills from, a skill named `Synced` and a skill `sending` whose index states the name `ship-local`; four command files of the harness at the top, `steward.md`, `synced.md`, `pdf.md` in a folder `anthropic-skills` and `ship.md` in a folder `team`; and `ship.md` among the command files of the folder `tools`.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
-/// - four findings, in the order of their places: the skill `ship` at its index, the command file whose folder makes its command `anthropic-skills:pdf`, the command file `steward.md`, and the skill `Synced` at its index under `.claude/skills/`;
-/// - the skill's finding says that the harness loads no skill of that name, and the command file's that its command is `anthropic-skills:pdf`;
-/// - the stand-in's own skill and `ship.md` in the folder `team` give none.
+/// - six findings, in the order of their places: the skill `ship` at its index, the command file whose folder makes its command `anthropic-skills:pdf`, the command file `steward.md`, the skill `Synced` at its index under `.claude/skills/`, the skill `sending` there, and the command file `ship.md` under `tools`;
+/// - the first says that the harness loads no skill of the folder's name, the second that the file's command is `anthropic-skills:pdf`, and the fifth that the front matter names the skill `ship-local`;
+/// - the stand-in's own skill, `synced.md` and `ship.md` in the folder `team` give none.
 #[test]
 fn guide_004_a_skill_and_a_command_file_under_a_kept_name_are_findings() {
     let (run, printed) = replayed(include_str!("../cases/guides/reserved.txt"));
@@ -108,6 +108,8 @@ fn guide_004_a_skill_and_a_command_file_under_a_kept_name_are_findings() {
             "[GUIDE-004] .claude/commands/anthropic-skills/pdf.md:1",
             "[GUIDE-004] .claude/commands/steward.md:1",
             "[GUIDE-004] .claude/skills/Synced/SKILL.md:1",
+            "[GUIDE-004] .claude/skills/sending/SKILL.md:1",
+            "[GUIDE-004] tools/.claude/commands/ship.md:1",
         ]
     );
     assert_eq!(
@@ -120,6 +122,10 @@ fn guide_004_a_skill_and_a_command_file_under_a_kept_name_are_findings() {
             "[GUIDE-004] .claude/commands/anthropic-skills/pdf.md:1"
         ),
         "The command file gives the command `anthropic-skills:pdf`, a name that the harness keeps for itself, so the harness loads no command of that name."
+    );
+    assert_eq!(
+        said(&run.out, "[GUIDE-004] .claude/skills/sending/SKILL.md:1"),
+        "The skill's front matter names it `ship-local`, a name that the harness keeps for itself, so the harness loads no skill of that name and no session is given this one."
     );
 }
 

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots of a codebase by hand: given, inferred and stated, the order of the projects, a folder found twice, each project passed over, each stated root dropped, and each refusal with its text.
+//! The roots of a codebase by hand, as the three lists read from what is found: given, inferred and stated, the order of the projects, a folder found twice, each project passed over, each stated root dropped, and each refusal with its text; `by_project.rs` holds what is found itself.
 
-use super::{Dropped, Found, Passed, Project, Root, Source, States, Unfound, Why, roots};
+use super::{Dropped, Passed, Project, Root, Source, States, Unfound, Why, roots};
+
+mod by_project;
 
 /// Returns the root `folder`, of the source `source`.
 fn root(folder: &str, source: Source) -> Root {
@@ -19,9 +21,29 @@ const fn project(folder: &str) -> Project<'_> {
     }
 }
 
-/// Returns what finding roots gives where no project is passed over: `roots`, and nothing passed.
-fn alone(roots: Vec<Root>) -> Found {
-    Found {
+/// The three lists that are read from what finding roots gives: the codebase's roots in their order, the stated roots dropped, and the projects passed over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Lists {
+    /// The roots, in their order.
+    roots: Vec<Root>,
+    /// The stated roots dropped.
+    dropped: Vec<Dropped>,
+    /// The projects passed over.
+    passed: Vec<Passed>,
+}
+
+/// Returns the three lists read from what `roots` finds for `files`, `given` and `projects`, or why it finds none.
+fn lists(files: &[&str], given: &[&str], projects: &[Project<'_>]) -> Result<Lists, Unfound> {
+    roots(files, given, projects).map(|found| Lists {
+        roots: found.roots(),
+        dropped: found.dropped(),
+        passed: found.passed(),
+    })
+}
+
+/// Returns the lists where no project is passed over and no root dropped: `roots`, and nothing beside them.
+fn alone(roots: Vec<Root>) -> Lists {
+    Lists {
         roots,
         dropped: Vec::new(),
         passed: Vec::new(),
@@ -49,8 +71,8 @@ fn where_roots_are_given_they_are_the_roots_in_the_order_given_each_once() {
         states: States::Invalid,
     };
 
-    let found = roots(&files, &["src", ".", "src"], &[invalid.clone(), invalid]);
-    let at_the_top = roots(&["a.py", "b.py"], &["."], &[]);
+    let found = lists(&files, &["src", ".", "src"], &[invalid.clone(), invalid]);
+    let at_the_top = lists(&["a.py", "b.py"], &["."], &[]);
 
     let expected = vec![root("src", Source::Given), root(".", Source::Given)];
     assert_eq!(found, Ok(alone(expected)));
@@ -69,7 +91,7 @@ fn where_roots_are_given_they_are_the_roots_in_the_order_given_each_once() {
 #[test]
 fn a_given_root_under_which_no_file_stands_is_refused_with_the_first() {
     let files = ["src/kit/tool.py"];
-    let given = |given: &[&str]| roots(&files, given, &[]);
+    let given = |given: &[&str]| lists(&files, given, &[]);
     let refused = |root: &str| {
         Err(Unfound::Given {
             root: root.to_owned(),
@@ -84,7 +106,7 @@ fn a_given_root_under_which_no_file_stands_is_refused_with_the_first() {
         given(&["src/kit"]),
         Ok(alone(vec![root("src/kit", Source::Given)]))
     );
-    assert_eq!(roots(&[], &["."], &[]), refused("."));
+    assert_eq!(lists(&[], &["."], &[]), refused("."));
 }
 
 /// Where no root is given, each project's root is inferred: its `src` where a file of its own stands under it, and its own folder otherwise.
@@ -109,12 +131,12 @@ fn a_project_s_inferred_root_is_its_src_where_a_file_of_its_own_stands_under_it(
     ];
     let projects = ["svc", "out/src/in", "lib", "out"].map(project);
 
-    let found = roots(&files, &[], &projects);
+    let found = lists(&files, &[], &projects);
 
     let inferred = |folder| root(folder, Source::Inferred);
     let expected = [".", "lib/src", "out", "out/src/in", "svc"].map(inferred);
     assert_eq!(found, Ok(alone(expected.to_vec())));
-    assert_eq!(roots(&[], &[], &[]), Ok(alone(vec![inferred(".")])));
+    assert_eq!(lists(&[], &[], &[]), Ok(alone(vec![inferred(".")])));
 }
 
 /// The top gives its root first, before a project whose path comes before the top's own name.
@@ -127,7 +149,7 @@ fn a_project_s_inferred_root_is_its_src_where_a_file_of_its_own_stands_under_it(
 fn the_top_gives_its_root_first_before_a_project_whose_path_comes_before_its_name() {
     let files = ["app.py", "-old/a.py"];
 
-    let found = roots(&files, &[], &[project("-old")]);
+    let found = lists(&files, &[], &[project("-old")]);
 
     let inferred = |folder| root(folder, Source::Inferred);
     assert_eq!(found, Ok(alone(vec![inferred("."), inferred("-old")])));
@@ -144,8 +166,8 @@ fn the_top_s_root_is_its_src_where_a_file_of_the_top_stands_under_it() {
     let files = ["src/kit/tool.py", "tests/test_tool.py"];
     let expected = Ok(alone(vec![root("src", Source::Inferred)]));
 
-    assert_eq!(roots(&files, &[], &[]), expected);
-    assert_eq!(roots(&files, &[], &[project(".")]), expected);
+    assert_eq!(lists(&files, &[], &[]), expected);
+    assert_eq!(lists(&files, &[], &[project(".")]), expected);
 }
 
 /// A project states its roots, each kept with the file that states it, and a folder that is found twice is one root at its first place.
@@ -165,8 +187,8 @@ fn a_project_states_its_roots_and_a_folder_found_twice_is_one_root_at_its_first_
     };
     let projects = [states("b", &["shared", "b/src"]), states("a", &["shared"])];
 
-    let found = roots(&files, &[], &projects);
-    let of_the_top = roots(&files, &[], &[states(".", &["shared"])]);
+    let found = lists(&files, &[], &projects);
+    let of_the_top = lists(&files, &[], &[states(".", &["shared"])]);
 
     let expected = vec![
         root(".", Source::Inferred),
@@ -213,13 +235,13 @@ fn each_stated_root_is_judged_alone_and_a_project_is_passed_over_only_for_its_fi
             .collect()
     };
 
-    let first = roots(&files, &[], &[a(&["a", "gone"])]);
-    let second = roots(&files, &[], &[a(&["gone"])]);
-    let third = roots(&files, &[], &[b(States::Invalid)]);
-    let fourth = roots(&files, &[], &[b(States::NotRead), a(&["gone", "none"])]);
+    let first = lists(&files, &[], &[a(&["a", "gone"])]);
+    let second = lists(&files, &[], &[a(&["gone"])]);
+    let third = lists(&files, &[], &[b(States::Invalid)]);
+    let fourth = lists(&files, &[], &[b(States::NotRead), a(&["gone", "none"])]);
 
     let finding = |roots: Vec<Root>, dropped: Vec<Dropped>, passed: Vec<Passed>| {
-        Ok(Found {
+        Ok(Lists {
             roots,
             dropped,
             passed,
@@ -274,7 +296,7 @@ fn a_project_that_drops_two_roots_keeps_both_in_the_order_stated() {
         states: States::Roots(vec!["none", "a", "gone"]),
     };
 
-    let found = roots(&files, &[], &[a]);
+    let found = lists(&files, &[], &[a]);
 
     let dropping = |root: &str| Dropped {
         project: "a".to_owned(),
@@ -282,7 +304,7 @@ fn a_project_that_drops_two_roots_keeps_both_in_the_order_stated() {
     };
     assert_eq!(
         found,
-        Ok(Found {
+        Ok(Lists {
             roots: vec![root(".", Source::Inferred), root("a", stated("a"))],
             dropped: vec![dropping("none"), dropping("gone")],
             passed: Vec::new(),
@@ -317,13 +339,13 @@ fn a_project_s_folder_given_twice_is_refused_with_the_first_in_order() {
     let all = ["svc", "lib", ".", "lib", ".", "svc"].map(project);
 
     assert_eq!(
-        roots(&files, &[], &[states.clone(), project("lib")]),
+        lists(&files, &[], &[states.clone(), project("lib")]),
         twice("lib")
     );
-    assert_eq!(roots(&files, &[], &[project("lib"), states]), twice("lib"));
-    assert_eq!(roots(&files, &[], &all), twice("."));
+    assert_eq!(lists(&files, &[], &[project("lib"), states]), twice("lib"));
+    assert_eq!(lists(&files, &[], &all), twice("."));
     let later = [project("svc"), invalid, project("svc")];
-    assert_eq!(roots(&files, &[], &later), twice("svc"));
+    assert_eq!(lists(&files, &[], &later), twice("svc"));
 }
 
 /// Each reason why a codebase has no roots says what happened and what to do.

@@ -173,7 +173,7 @@ fn reading_with(files: &[(&[u8], &str)], projects: &impl Projects) -> super::rea
 fn profile_of(read: &super::read::AsRead, given: &[&str]) -> Result<Profile, graph::Unfound> {
     let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
     let found = rooted(read, &given)?;
-    let builder = linked(read, &found.roots).unwrap();
+    let builder = linked(read, &found.roots()).unwrap();
     let statements = builder.statements();
     let snapshot = builder.freeze().unwrap();
     let linked = Linked { found, statements };

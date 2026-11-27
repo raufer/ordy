@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/found.rs` those of a tree's files and of the roots, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
+//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of the roots as they are kept by project, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
 
-use super::{Codebase, Given, KEYWORDS, look_up, module_name, package, writable};
+use super::{
+    Codebase, Dropped, Given, KEYWORDS, Passed, Project, Root, Unfound, look_up, module_name,
+    package, roots, writable,
+};
 
+mod by_project;
 mod found;
 mod kinds;
 mod possible;
@@ -12,6 +16,26 @@ mod stated;
 /// Returns the list of `texts`, each owned.
 fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|&text| text.to_owned()).collect()
+}
+
+/// The three lists that are read from what finding roots gives: the codebase's roots in their order, the stated roots dropped, and the projects passed over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Lists {
+    /// The roots, in their order.
+    roots: Vec<Root>,
+    /// The stated roots dropped.
+    dropped: Vec<Dropped>,
+    /// The projects passed over.
+    passed: Vec<Passed>,
+}
+
+/// Returns the three lists read from what `roots` finds for `files`, `given` and `projects`, or why it finds none.
+fn lists(files: &[String], given: &[String], projects: &[Project]) -> Result<Lists, Unfound> {
+    roots(files, given, projects).map(|found| Lists {
+        roots: found.roots(),
+        dropped: found.dropped(),
+        passed: found.passed(),
+    })
 }
 
 /// Returns the codebase of `files` under `roots`, with no import.

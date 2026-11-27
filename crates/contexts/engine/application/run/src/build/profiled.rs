@@ -29,7 +29,7 @@ fn cycles(graph: &Graph<'_, Head>, certainty: Certainty) -> Vec<Cycle> {
 fn roots(read: &AsRead, linked: &Linked) -> Roots {
     let used = linked
         .found
-        .roots
+        .roots()
         .iter()
         .map(|root| Root {
             folder: root.folder.clone(),
@@ -40,7 +40,7 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
             },
         })
         .collect();
-    let passed = linked.found.passed.iter().filter_map(|passed| {
+    let passed = linked.found.passed().into_iter().filter_map(|passed| {
         let stated = read
             .projects
             .iter()
@@ -61,7 +61,7 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
             .find(|stated| stated.folder == project)
             .map(|stated| stated.file.clone())
     };
-    let dropped = linked.found.dropped.iter().filter_map(|dropped| {
+    let dropped = linked.found.dropped().into_iter().filter_map(|dropped| {
         Some(Dropped {
             folder: dropped.root.clone(),
             file: file(&dropped.project)?,

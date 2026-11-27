@@ -91,7 +91,7 @@ pub(super) fn answered(
     revision: Revision,
 ) -> Result<Profile, Unanswered> {
     let found = build::rooted(read, given).map_err(|unfound| unbuilt(folder, &unfound))?;
-    let builder = build::linked(read, &found.roots).map_err(|twice| unbuilt(folder, &twice))?;
+    let builder = build::linked(read, &found.roots()).map_err(|twice| unbuilt(folder, &twice))?;
     let statements = builder.statements();
     let snapshot = builder
         .freeze()

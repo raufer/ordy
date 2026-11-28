@@ -52,8 +52,8 @@ pub use output::{
 };
 pub use profile::{
     Bounded, Cycles, DroppedRoot, External, Files, Imports, LISTED, LeftOut, Listed, Missing,
-    PROFILE_SCHEMA, PROFILE_VERSION, Package, PassedOver, Possible, Profile, ProfileError,
-    Revision, RootSource, Roots, Unread, UsedRoot, WHEN, Why, profile_schema,
+    PROFILE_SCHEMA, PROFILE_VERSION, Package, PassedOver, Possible, Profile, ProfileError, Project,
+    Revision, RootSource, Roots, StandardLibrary, Unread, UsedRoot, WHEN, Why, profile_schema,
 };
 pub use record::{
     Edge, Finding, Hop, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, Span,

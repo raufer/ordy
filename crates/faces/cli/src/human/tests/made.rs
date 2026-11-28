@@ -13,16 +13,15 @@ pub(super) fn profile(
         revision: formats::Revision::Working,
         files: formats::Files { source, test },
         roots: formats::Roots {
-            used: formats::Bounded::of(vec![formats::UsedRoot {
-                folder: ".".to_owned(),
-                source: formats::RootSource::Inferred,
-            }]),
+            used: formats::Bounded::of(vec![top()]),
             dropped: formats::Bounded::of(Vec::new()),
             passed_over: formats::Bounded::of(Vec::new()),
+            by_project: formats::Bounded::of(vec![project(None, vec![top()], Vec::new(), None)]),
         },
         imports: formats::Imports {
             external: formats::External {
                 statements: 0,
+                standard_library: none_of_the_library(),
                 packages: formats::Bounded::of(Vec::new()),
             },
             missing: formats::Missing {
@@ -39,6 +38,52 @@ pub(super) fn profile(
             },
         },
         unread,
+    }
+}
+
+/// Returns the top as a root inferred.
+pub(super) fn top() -> formats::UsedRoot {
+    formats::UsedRoot {
+        folder: ".".to_owned(),
+        source: formats::RootSource::Inferred,
+    }
+}
+
+/// Returns the project of the list by project whose file is `file`, none for the top that holds none, which gave `used`, dropped `dropped` and was passed over for `why`.
+pub(super) fn project(
+    file: Option<&str>,
+    used: Vec<formats::UsedRoot>,
+    dropped: Vec<formats::DroppedRoot>,
+    why: Option<formats::Why>,
+) -> formats::Project {
+    formats::Project {
+        file: file.map(str::to_owned),
+        used: formats::Bounded::of(used),
+        dropped: formats::Bounded::of(dropped),
+        why,
+    }
+}
+
+/// Returns `profile`, rooted at the top, inferred, with `dropped` as its roots dropped, each stated by the top's `pyproject.toml`, whose project the list by project names with them.
+pub(super) fn dropping(
+    mut profile: formats::Profile,
+    dropped: Vec<formats::DroppedRoot>,
+) -> formats::Profile {
+    profile.roots.by_project = formats::Bounded::of(vec![project(
+        Some("pyproject.toml"),
+        vec![top()],
+        dropped.clone(),
+        None,
+    )]);
+    profile.roots.dropped = formats::Bounded::of(dropped);
+    profile
+}
+
+/// Returns the two totals of the standard library where no package is of it.
+pub(super) const fn none_of_the_library() -> formats::StandardLibrary {
+    formats::StandardLibrary {
+        packages: 0,
+        statements: 0,
     }
 }
 
@@ -66,42 +111,62 @@ pub(super) fn package(name: &str, statements: u64) -> formats::Package {
 
 /// Returns the roots `src`, stated by `pyproject.toml`, and `lib`, inferred, with `plugins`, stated by `pyproject.toml`, dropped, and `lib/pyproject.toml` passed over for its invalid file, `no TOML`.
 pub(super) fn two_roots() -> formats::Roots {
-    formats::Roots {
-        used: formats::Bounded::of(vec![
-            formats::UsedRoot {
-                folder: "src".to_owned(),
-                source: formats::RootSource::Stated {
-                    file: "pyproject.toml".to_owned(),
-                },
-            },
-            formats::UsedRoot {
-                folder: "lib".to_owned(),
-                source: formats::RootSource::Inferred,
-            },
-        ]),
-        dropped: formats::Bounded::of(vec![formats::DroppedRoot {
-            folder: "plugins".to_owned(),
+    let src = formats::UsedRoot {
+        folder: "src".to_owned(),
+        source: formats::RootSource::Stated {
             file: "pyproject.toml".to_owned(),
-            judged: None,
-        }]),
+        },
+    };
+    let lib = formats::UsedRoot {
+        folder: "lib".to_owned(),
+        source: formats::RootSource::Inferred,
+    };
+    let plugins = formats::DroppedRoot {
+        folder: "plugins".to_owned(),
+        file: "pyproject.toml".to_owned(),
+        judged: None,
+    };
+    let invalid = formats::Why::Invalid {
+        detail: "no TOML".to_owned(),
+    };
+    formats::Roots {
+        used: formats::Bounded::of(vec![src.clone(), lib.clone()]),
+        dropped: formats::Bounded::of(vec![plugins.clone()]),
         passed_over: formats::Bounded::of(vec![formats::PassedOver {
             file: "lib/pyproject.toml".to_owned(),
-            why: formats::Why::Invalid {
-                detail: "no TOML".to_owned(),
-            },
+            why: invalid.clone(),
         }]),
+        by_project: formats::Bounded::of(vec![
+            project(Some("pyproject.toml"), vec![src], vec![plugins], None),
+            project(
+                Some("lib/pyproject.toml"),
+                vec![lib],
+                Vec::new(),
+                Some(invalid),
+            ),
+        ]),
     }
 }
 
 /// Returns `profile` with its top's project passed over for a form that is not read, one statement into the one package `requests`, and one statement writing one missing import.
 pub(super) fn singular(mut profile: formats::Profile) -> formats::Profile {
+    let form = formats::Why::Form {
+        detail: "`setup.py` stands beside the file".to_owned(),
+    };
     profile.roots.passed_over = formats::Bounded::of(vec![formats::PassedOver {
         file: "pyproject.toml".to_owned(),
-        why: formats::Why::Form,
+        why: form.clone(),
     }]);
+    profile.roots.by_project = formats::Bounded::of(vec![project(
+        Some("pyproject.toml"),
+        vec![top()],
+        Vec::new(),
+        Some(form),
+    )]);
     profile.imports = formats::Imports {
         external: formats::External {
             statements: 1,
+            standard_library: none_of_the_library(),
             packages: formats::Bounded::of(vec![package("requests", 1)]),
         },
         missing: formats::Missing {

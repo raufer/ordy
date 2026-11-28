@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots that a graph was read under with the stated roots dropped and the projects passed over, and what its import statements name outside it, each in its own order.
+//! The roots that a graph was read under with the stated roots dropped, the projects passed over and each project with what it gave, and what its import statements name outside it, each in its own order.
 
 use std::collections::BTreeMap;
 
@@ -28,8 +28,8 @@ pub struct Root {
 /// Why a project was passed over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// Its file is of a form that this version does not read.
-    Form,
+    /// Its file is of a form that this version does not read, and this says which thing makes it one, in the words of what read it.
+    Form(String),
     /// Its file is invalid, and this says why, in the words of what read it.
     Invalid(String),
 }
@@ -54,12 +54,34 @@ pub struct Dropped {
     pub judged: Option<String>,
 }
 
-/// Holds the roots that a graph was read under, in their order; the stated roots dropped, in the order of their files' paths and then in the order stated; and the projects passed over, in the order of their files' paths, each once.
+/// A project with what it gave as the roots were found: the roots that it gave, each with the source by which this project found it, the roots that its file states and that are dropped, and why it was passed over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Project {
+    /// The path of the project's `pyproject.toml`; none for the top that holds none.
+    pub file: Option<String>,
+    /// The roots that the project gave, in its order: those that its file states and that are not dropped, or the one inferred.
+    pub used: Vec<Root>,
+    /// The roots that its file states and that are dropped, in the order stated.
+    pub dropped: Vec<Dropped>,
+    /// Why it was passed over; none where it was not.
+    pub why: Option<Why>,
+}
+
+impl Project {
+    /// Returns the project's folder as the projects are ordered by it: none for the top, whether it holds a file or not, and else the path of its file less the file's name.
+    fn folder(&self) -> Option<&str> {
+        let file = self.file.as_deref()?;
+        file.rsplit_once('/').map(|(folder, _)| folder)
+    }
+}
+
+/// Holds the roots that a graph was read under, in their order; the stated roots dropped, in the order of their files' paths and then in the order stated; the projects passed over, in the order of their files' paths, each once; and each project with what it gave, the top first and then in the order of the projects' folders.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roots {
     used: Vec<Root>,
     dropped: Vec<Dropped>,
     passed: Vec<Passed>,
+    by_project: Vec<Project>,
 }
 
 impl Roots {
@@ -74,6 +96,7 @@ impl Roots {
             used,
             dropped: Vec::new(),
             passed: passed.into_values().collect(),
+            by_project: Vec::new(),
         }
     }
 
@@ -83,6 +106,20 @@ impl Roots {
         let mut dropped: Vec<Dropped> = dropped.into_iter().collect();
         dropped.sort_by(|before, after| before.file.cmp(&after.file));
         Self { dropped, ..self }
+    }
+
+    /// Returns these roots with `projects`, each project with what it gave, the top first and then in the order of the projects' folders, whatever order they are given in: the order in which the projects give their roots.
+    #[must_use]
+    pub fn with_by_project(self, projects: impl IntoIterator<Item = Project>) -> Self {
+        let mut by_project: Vec<Project> = projects.into_iter().collect();
+        by_project.sort_by(|before, after| before.folder().cmp(&after.folder()));
+        Self { by_project, ..self }
+    }
+
+    /// Returns each project with what it gave, the top first and then in the order of the projects' folders.
+    #[must_use]
+    pub fn by_project(&self) -> &[Project] {
+        &self.by_project
     }
 
     /// Returns the stated roots dropped, in their order.
@@ -115,11 +152,12 @@ pub struct Package {
     pub standard_library: bool,
 }
 
-/// Holds what the import statements of a graph name outside it, counted by statement: the statements that name external packages and each package with its own count and its mark, the most named first, and the missing imports, by statement and by name.
+/// Holds what the import statements of a graph name outside it, counted by statement: the statements that name external packages and each package with its own count and its mark, the most named first, how many of the packages are of the standard library and how many statements name one, and the missing imports, by statement and by name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Imports {
     external: u64,
     packages: Vec<Package>,
+    library_statements: u64,
     missing_statements: u64,
     missing_names: u64,
 }
@@ -150,9 +188,35 @@ impl Imports {
         Self {
             external,
             packages,
+            library_statements: 0,
             missing_statements,
             missing_names,
         }
+    }
+
+    /// Returns these imports with `statements` as how many statements name an external package of the standard library, a statement that names several of them counted once.
+    #[must_use]
+    pub fn with_standard_library(self, statements: u64) -> Self {
+        Self {
+            library_statements: statements,
+            ..self
+        }
+    }
+
+    /// Returns how many of the external packages are of the standard library: of every package, by its import root.
+    #[must_use]
+    pub fn standard_library_packages(&self) -> u64 {
+        let marked = self
+            .packages
+            .iter()
+            .filter(|package| package.standard_library);
+        u64::try_from(marked.count()).unwrap_or(u64::MAX)
+    }
+
+    /// Returns how many statements name an external package of the standard library.
+    #[must_use]
+    pub const fn standard_library_statements(&self) -> u64 {
+        self.library_statements
     }
 
     /// Returns how many statements name an external package.

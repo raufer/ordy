@@ -3,59 +3,75 @@
 
 use formats::{
     Bounded, Cycles, DroppedRoot, External, Imports, Listed, Missing, PROGRAM, Package, PassedOver,
-    Possible, Refusal, RootSource, Roots, UsedRoot, echo,
+    Possible, Project, Refusal, RootSource, Roots, StandardLibrary, UsedRoot, echo,
 };
 
 use ports::Revision;
 
 use crate::engine::{Asked, Engine, Unanswered};
-use crate::profile::{Profile, Source, Why, counted};
+use crate::profile::{Dropped, Profile, Root, Source, Why, counted};
 
 use super::refused::Refused;
 
-/// Returns the roots of `profile` in the published language: each root used with how it was found, each stated root dropped with the file that states it, and each project passed over with why, the words of an invalid file cut as an output cuts a text.
+/// Returns `root` in the published language, with how it was found.
+fn used_root(root: &Root) -> UsedRoot {
+    UsedRoot {
+        folder: root.folder.clone(),
+        source: match &root.source {
+            Source::Given => RootSource::Given,
+            Source::Stated(file) => RootSource::Stated { file: file.clone() },
+            Source::Inferred => RootSource::Inferred,
+        },
+    }
+}
+
+/// Returns the root `dropped` in the published language, with the file that states it and the path judged for it where it has one.
+fn dropped_root(dropped: &Dropped) -> DroppedRoot {
+    DroppedRoot {
+        folder: dropped.folder.clone(),
+        file: dropped.file.clone(),
+        judged: dropped.judged.clone(),
+    }
+}
+
+/// Returns `why` in the published language, the words of what read the file cut as an output cuts a text.
+fn why(why: &Why) -> formats::Why {
+    match why {
+        Why::Form(detail) => formats::Why::Form {
+            detail: echo(detail),
+        },
+        Why::Invalid(detail) => formats::Why::Invalid {
+            detail: echo(detail),
+        },
+    }
+}
+
+/// Returns the roots of `profile` in the published language: each root used with how it was found, each stated root dropped with the file that states it, each project passed over with why, and each project with the roots that it gave and those that it dropped, each of its two lists bounded as every list is.
 fn roots(profile: &Profile) -> Roots {
-    let used = profile
-        .roots()
-        .used()
-        .iter()
-        .map(|root| UsedRoot {
-            folder: root.folder.clone(),
-            source: match &root.source {
-                Source::Given => RootSource::Given,
-                Source::Stated(file) => RootSource::Stated { file: file.clone() },
-                Source::Inferred => RootSource::Inferred,
-            },
-        })
-        .collect();
-    let passed = profile
-        .roots()
+    let roots = profile.roots();
+    let passed = roots
         .passed()
         .iter()
         .map(|passed| PassedOver {
             file: passed.file.clone(),
-            why: match &passed.why {
-                Why::Form => formats::Why::Form,
-                Why::Invalid(detail) => formats::Why::Invalid {
-                    detail: echo(detail),
-                },
-            },
+            why: why(&passed.why),
         })
         .collect();
-    let dropped = profile
-        .roots()
-        .dropped()
+    let by_project = roots
+        .by_project()
         .iter()
-        .map(|dropped| DroppedRoot {
-            folder: dropped.folder.clone(),
-            file: dropped.file.clone(),
-            judged: dropped.judged.clone(),
+        .map(|project| Project {
+            file: project.file.clone(),
+            used: Bounded::of(project.used.iter().map(used_root).collect()),
+            dropped: Bounded::of(project.dropped.iter().map(dropped_root).collect()),
+            why: project.why.as_ref().map(why),
         })
         .collect();
     Roots {
-        used: Bounded::of(used),
-        dropped: Bounded::of(dropped),
+        used: Bounded::of(roots.used().iter().map(used_root).collect()),
+        dropped: Bounded::of(roots.dropped().iter().map(dropped_root).collect()),
         passed_over: Bounded::of(passed),
+        by_project: Bounded::of(by_project),
     }
 }
 
@@ -74,6 +90,10 @@ fn imports(profile: &Profile) -> Imports {
     Imports {
         external: External {
             statements: imports.external(),
+            standard_library: StandardLibrary {
+                packages: imports.standard_library_packages(),
+                statements: imports.standard_library_statements(),
+            },
             packages: Bounded::of(packages),
         },
         missing: Missing {

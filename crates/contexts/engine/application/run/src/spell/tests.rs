@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal.
+//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal; `projects.rs`, the list by project and the two totals of the standard library.
 
 use formats::{Code, Reason};
 
@@ -8,6 +8,8 @@ use crate::engine::{Asked, Engine, InMemory, Unanswered};
 use crate::profile::{
     Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why,
 };
+
+mod projects;
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -26,10 +28,10 @@ fn cycle(files: Vec<String>) -> Cycle {
 
 /// A profile is spelled with what wrote it, the revision that it read, its counts, its roots and the projects passed over, what its statements name outside it, how many cycles it holds with the files of the largest, the same of those that only possible edges close, what was not read whole and what was left out.
 ///
-/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file; the roots `src`, stated by `pyproject.toml`, and `tools`, inferred, with `tools/pyproject.toml` passed over for its invalid file, `no TOML`, and `lib/pyproject.toml` for a form not read, and `lib/gone`, stated by `pyproject.toml`, dropped, and `lib`, stated by it too and judged by `lib/pkg`, dropped; 5 statements into `os` by 2 and `requests` by 3, and one statement missing 2 names; a cycle of two files and a cycle of three, and one cycle of three that only possible edges close; one file that is not admitted; and left out the link `venv`, the nested tree `vendor/lib` and the file whose path is no text written `odd\xff.py`. The profile of the current folder is asked for a program at `1.2.3`.
+/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file; the roots `src`, stated by `pyproject.toml`, and `tools`, inferred, with `tools/pyproject.toml` passed over for its invalid file, `no TOML`, and `lib/pyproject.toml` for a form not read, and `lib/gone`, stated by `pyproject.toml`, dropped, and `lib`, stated by it too and judged by `lib/pkg`, dropped; 5 statements into `os` by 2 and `requests` by 3, 2 of them naming a package of the standard library, and one statement missing 2 names; a cycle of two files and a cycle of three, and one cycle of three that only possible edges close; one file that is not admitted; and left out the link `venv`, the nested tree `vendor/lib` and the file whose path is no text written `odd\xff.py`. The profile of the current folder is asked for a program at `1.2.3`.
 ///
 /// Expected behavior:
-/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the two roots in their order, the two roots dropped, each with its file and the second with the path judged for it, the two projects passed over in the order of their files' paths, each with why, the 5 statements and the two packages, `requests` first, which is not of the standard library, and then `os`, which is, the missing imports by statement and by name, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, one cycle that only possible edges close, of 3 files, the file not admitted, no file at a cap, and the three lists of what was left out, each of one path, written as given.
+/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the two roots in their order, the two roots dropped, each with its file and the second with the path judged for it, the two projects passed over in the order of their files' paths, each with why and its words, an empty list by project, the 5 statements and the two packages, `requests` first, which is not of the standard library, and then `os`, which is, one package of the standard library named by 2 statements, the missing imports by statement and by name, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, one cycle that only possible edges close, of 3 files, the file not admitted, no file at a cap, and the three lists of what was left out, each of one path, written as given.
 #[test]
 fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_read() {
     let cycles = vec![
@@ -64,7 +66,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
             },
             Passed {
                 file: "lib/pyproject.toml".to_owned(),
-                why: Why::Form,
+                why: Why::Form("the build backend `maturin` is not read".to_owned()),
             },
         ],
     )
@@ -80,7 +82,8 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
             judged: Some("lib/pkg".to_owned()),
         },
     ]);
-    let imports = Imports::new(5, [("os".to_owned(), 2), ("requests".to_owned(), 3)], 1, 2);
+    let imports = Imports::new(5, [("os".to_owned(), 2), ("requests".to_owned(), 3)], 1, 2)
+        .with_standard_library(2);
     let possible = vec![cycle(vec![
         "y.py".to_owned(),
         "w.py".to_owned(),
@@ -96,7 +99,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"src","source":"stated","file":"pyproject.toml"},{"folder":"tools","source":"inferred"}]},"dropped":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"lib/gone","file":"pyproject.toml"},{"folder":"lib","file":"pyproject.toml","judged":"lib/pkg"}]},"passed_over":{"count":2,"total":2,"truncated":false,"projects":[{"file":"lib/pyproject.toml","why":"form"},{"file":"tools/pyproject.toml","why":"invalid","detail":"no TOML"}]}},"imports":{"external":{"statements":5,"packages":{"count":2,"total":2,"truncated":false,"names":[{"name":"requests","statements":3,"standard_library":false},{"name":"os","statements":2,"standard_library":true}]}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":1,"largest":{"count":3,"total":3,"truncated":false,"files":["w.py","y.py","z.py"]}}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":1,"total":1,"truncated":false,"files":["vendor/lib"]},"not_text":{"count":1,"total":1,"truncated":false,"files":["odd\\xff.py"]}}}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"src","source":"stated","file":"pyproject.toml"},{"folder":"tools","source":"inferred"}]},"dropped":{"count":2,"total":2,"truncated":false,"roots":[{"folder":"lib/gone","file":"pyproject.toml"},{"folder":"lib","file":"pyproject.toml","judged":"lib/pkg"}]},"passed_over":{"count":2,"total":2,"truncated":false,"projects":[{"file":"lib/pyproject.toml","why":"form","detail":"the build backend `maturin` is not read"},{"file":"tools/pyproject.toml","why":"invalid","detail":"no TOML"}]},"by_project":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":5,"packages":{"count":2,"total":2,"truncated":false,"names":[{"name":"requests","statements":3,"standard_library":false},{"name":"os","statements":2,"standard_library":true}]},"standard_library":{"packages":1,"statements":2}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":1,"largest":{"count":3,"total":3,"truncated":false,"files":["w.py","y.py","z.py"]}}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":1,"total":1,"truncated":false,"files":["vendor/lib"]},"not_text":{"count":1,"total":1,"truncated":false,"files":["odd\\xff.py"]}}}}"#
     );
 }
 
@@ -105,7 +108,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
 /// Scenario: an engine in memory holds, for `src`, a profile of 2 source files with no cycle and nothing unread; the profile of `src` is asked.
 ///
 /// Expected behavior:
-/// - the published profile is exactly the value below: no root and no project passed over, each count of the imports present as 0, 0 cycles of either kind, no `largest`, each list of what was not read whole present and empty, and each list of what was left out present and empty.
+/// - the published profile is exactly the value below: no root, no project passed over and no project listed, each count of the imports present as 0, the two of the standard library among them, 0 cycles of either kind, no `largest`, each list of what was not read whole present and empty, and each list of what was left out present and empty.
 #[test]
 fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
     let held = Profile::working(Files { source: 2, test: 0 }, Vec::new(), Unread::default());
@@ -115,7 +118,7 @@ fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
     );
 }
 

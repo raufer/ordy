@@ -8,6 +8,7 @@ use super::intern::Interner;
 use crate::edge::{Certainty, Loads};
 use crate::kind::Kind;
 use crate::name::first_part;
+use crate::stdlib::standard_library;
 
 /// What was given of the kind of a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +71,10 @@ pub struct Statements {
     pub packages: BTreeMap<String, u64>,
     /// How many statements write a missing import.
     pub missing: u64,
+    /// How many statements name an external package whose import root is
+    /// of the standard library: a statement that names several of them is
+    /// counted once, as it is in `external`.
+    pub standard_library: u64,
 }
 
 /// How several files come to bear one name (2.39 of
@@ -320,6 +325,12 @@ impl Builder {
             let root = first_part(package);
             packages.entry(root).or_default().insert((*path, *at));
         }
+        let library: BTreeSet<Statement> = self
+            .entered
+            .iter()
+            .filter(|(_, _, package)| standard_library(first_part(package)))
+            .map(|(path, at, _)| (*path, *at))
+            .collect();
         let missed: BTreeSet<&Statement> = self.missed.iter().collect();
         let count = |set: usize| u64::try_from(set).unwrap_or(u64::MAX);
         Statements {
@@ -329,6 +340,7 @@ impl Builder {
                 .map(|(package, statements)| (package.to_owned(), count(statements.len())))
                 .collect(),
             missing: count(missed.len()),
+            standard_library: count(library.len()),
         }
     }
 

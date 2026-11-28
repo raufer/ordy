@@ -42,7 +42,7 @@ pub(crate) fn roots_found(read: &AsRead, given: &[String]) -> Result<Found, Unfo
                     States::Roots(stated.iter().filter_map(judged).collect())
                 }
                 Reading::Nothing => States::Nothing,
-                Reading::NotRead => States::NotRead,
+                Reading::NotRead(_) => States::NotRead,
                 Reading::Invalid(_) => States::Invalid,
             },
         })

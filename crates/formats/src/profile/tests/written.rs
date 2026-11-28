@@ -53,7 +53,7 @@ fn a_profile_is_written_with_its_fields_in_the_page_s_order_and_meets_its_schema
 /// - the version is `0`, the point `at-import`, and the bound of a list 100;
 /// - the schema names the dialect of 2020-12 and states `profile.v0` as its `$id`;
 /// - it holds `format_version` to the constant `0` and `cycles.when` to the constant `at-import`;
-/// - the files of the largest cycle, of each list of what was not read and of each list of what was left out are 100 paths at most, as are the roots, the projects passed over and the external packages, each `count` 100 at most, and the largest cycle's `total` is 2 at least.
+/// - the files of the largest cycle, of each list of what was not read and of each list of what was left out are 100 paths at most, as are the roots, the projects passed over, the projects of the list by project, the roots that a project gave and those that it dropped, and the external packages, each `count` 100 at most, and the largest cycle's `total` is 2 at least.
 #[test]
 fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
     let schema = profile_schema();
@@ -76,9 +76,13 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
     }
     let roots = &schema["$defs"]["Roots"]["properties"];
     let packages = &schema["$defs"]["Imports"]["properties"]["external"]["properties"]["packages"];
+    let project = &roots["by_project"]["properties"]["projects"]["items"]["properties"];
     for (list, items) in [
         (&roots["used"], "roots"),
         (&roots["passed_over"], "projects"),
+        (&roots["by_project"], "projects"),
+        (&project["used"], "roots"),
+        (&project["dropped"], "roots"),
         (packages, "names"),
     ] {
         assert_eq!(list["properties"][items]["maxItems"], 100, "{items}");
@@ -91,7 +95,7 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
 }
 
 /// Each field of the example's profile that the committed schema must require, by the place of the object that holds it and its key: every field that the page has always present, save the cycles' `count`, which the test takes out with the largest cycle; a list's fields are taken out of one list of each kind that the schema defines.
-const LACKING: [(&[&str], &str); 65] = [
+const LACKING: [(&[&str], &str); 81] = [
     (&[], "format_version"),
     (&[], "producer"),
     (&[], "revision"),
@@ -163,15 +167,34 @@ const LACKING: [(&[&str], &str); 65] = [
     (&["unread", "left_out", "links"], "total"),
     (&["unread", "left_out", "links"], "truncated"),
     (&["unread", "left_out", "links"], "files"),
+    (&["roots"], "by_project"),
+    (&["roots", "by_project"], "count"),
+    (&["roots", "by_project"], "total"),
+    (&["roots", "by_project"], "truncated"),
+    (&["roots", "by_project"], "projects"),
+    (&["roots", "by_project", "projects", "0"], "used"),
+    (&["roots", "by_project", "projects", "0"], "dropped"),
+    (&["roots", "by_project", "projects", "0", "used"], "count"),
+    (&["roots", "by_project", "projects", "0", "used"], "total"),
+    (
+        &["roots", "by_project", "projects", "0", "used"],
+        "truncated",
+    ),
+    (&["roots", "by_project", "projects", "0", "used"], "roots"),
+    (&["roots", "passed_over", "projects", "0"], "detail"),
+    (&["roots", "by_project", "projects", "1"], "detail"),
+    (&["imports", "external"], "standard_library"),
+    (&["imports", "external", "standard_library"], "packages"),
+    (&["imports", "external", "standard_library"], "statements"),
 ];
 
 /// The committed schema refuses a profile that lacks a field of the page.
 ///
-/// Scenario: the example's profile loses one field at a time: `format_version`; `producer`; `revision`; `files` and each of its two counts; `roots`, each of its three parts, each of the four fields of each of their lists, both fields of a root, of a root dropped and of a project passed over; `imports`, each of its parts and their fields, each of the four fields of its list of packages, and the three fields of a package; `cycles`, its `when`, its `possible` and the `count` of that, and its own `count` with its largest cycle; and `unread`, and, of the largest cycle, of a list of what was not read, of `unread`, of `left_out` and of its list of links, each field in turn.
+/// Scenario: the example's profile loses one field at a time: `format_version`; `producer`; `revision`; `files` and each of its two counts; `roots`, each of its three parts, each of the four fields of each of their lists, both fields of a root, of a root dropped and of a project passed over; `imports`, each of its parts and their fields, each of the four fields of its list of packages, and the three fields of a package; `cycles`, its `when`, its `possible` and the `count` of that, and its own `count` with its largest cycle; and `unread`, and, of the largest cycle, of a list of what was not read, of `unread`, of `left_out` and of its list of links, each field in turn; and then the list by project, each of its four fields, the two lists of its first project and each field of the first of them, the `detail` of the project passed over and of the second project of the list by project, which carries `why`, and the two totals of the standard library with each of their counts.
 ///
 /// Expected behavior:
 /// - the example as it is meets the schema;
-/// - each of the sixty-five profiles that lack a field does not, nor does the profile that lacks the cycles' `count` and their largest cycle, which the schema would otherwise refuse for its largest alone.
+/// - each of the eighty-one profiles that lack a field does not, nor does the profile that lacks the cycles' `count` and their largest cycle, which the schema would otherwise refuse for its largest alone.
 #[test]
 fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
     assert!(meets(&planted(|_| {})));

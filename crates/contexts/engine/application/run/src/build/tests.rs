@@ -19,6 +19,7 @@ mod beside;
 mod dropped;
 mod judged;
 mod links;
+mod projects;
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
 fn at(bytes: &[u8]) -> TreePath {
@@ -288,7 +289,10 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
                 b"[lib]\n",
                 Reading::Roots(vec![StatedRoot::itself("lib/src")]),
             )
-            .with(b"[top]\n", Reading::NotRead),
+            .with(
+                b"[top]\n",
+                Reading::NotRead("`setup.py` stands beside the file".to_owned()),
+            ),
     );
     let project = reading_with(
         &[
@@ -327,7 +331,11 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
                 "lib/pyproject.toml",
                 Reading::Roots(vec![StatedRoot::itself("lib/src")])
             ),
-            stated(".", "pyproject.toml", Reading::NotRead),
+            stated(
+                ".",
+                "pyproject.toml",
+                Reading::NotRead("`setup.py` stands beside the file".to_owned())
+            ),
         ]
     );
     assert_eq!(

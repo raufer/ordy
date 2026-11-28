@@ -59,10 +59,12 @@ fn the_cycles_that_only_possible_edges_close_are_rendered_with_their_largest_s_f
 
 /// A root given is rendered as given, though no command of this version gives a root: the rendering renders any profile that reads, whoever wrote it.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 2 source files, read under `lib`, given, is rendered with no next action.
+/// Scenario: the result of `ordy profile` for a graph of 2 source files, read under `lib`, given, with no project listed, is rendered with no next action.
 ///
 /// Expected behavior:
-/// - the roots' lines are `roots:` and `lib, given`, and no project is passed over.
+/// - the roots' lines are `roots:` and `lib, given`;
+/// - no project is passed over;
+/// - no project is listed.
 #[test]
 fn a_root_given_is_rendered_as_given() {
     let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
@@ -70,9 +72,11 @@ fn a_root_given_is_rendered_as_given() {
         folder: "lib".to_owned(),
         source: RootSource::Given,
     }]);
+    held.roots.by_project = Bounded::of(Vec::new());
 
     let text = rendered(&held);
 
     assert!(text.contains("  roots:\n    lib, given\n"), "{text}");
     assert!(!text.contains("passed over"), "{text}");
+    assert!(!text.contains("projects:"), "{text}");
 }

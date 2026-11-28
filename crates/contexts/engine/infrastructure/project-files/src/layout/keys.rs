@@ -11,6 +11,37 @@ pub(super) type Table = BTreeMap<String, Value>;
 /// Why a project's file is invalid (1.30).
 pub(super) type Why = String;
 
+/// How many characters the words of a form that is not read carry of a name that they quote, at most.
+const QUOTED: usize = 48;
+
+/// Returns `name` as the words of a form that is not read (1.31) quote it between their backticks: each backtick of it written as `\x60`, so that no name ends the words' own backticks, and no more than the first [`QUOTED`] characters of what is so written, never a part of one `\x60`, with `…` after them where the name is longer.
+///
+/// The longest words around a name hold 68 characters, so the words
+/// with their name hold 117 at most, fewer than the 128 at which an
+/// output cuts a text: the words that say what is wrong stand whole, and
+/// the name is what is cut. Held by
+/// `a_long_name_is_cut_inside_the_words_of_a_form_that_is_not_read` and
+/// `a_backtick_in_a_name_is_written_so_that_it_ends_no_backticks_of_the_words`,
+/// in `src/tests/form.rs`.
+pub(super) fn quoted(name: &str) -> String {
+    let mut written = String::new();
+    let mut held = 0_usize;
+    for character in name.chars() {
+        let size = if character == '`' { 4 } else { 1 };
+        if held + size > QUOTED {
+            written.push('…');
+            return written;
+        }
+        if character == '`' {
+            written.push_str("\\x60");
+        } else {
+            written.push(character);
+        }
+        held += size;
+    }
+    written
+}
+
 /// Returns why a file is invalid where `keys` holds a value of another kind than is read.
 pub(super) fn misread(keys: &[&str]) -> Why {
     format!(

@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::example::{planted, refused_in};
+use super::example::{DETAIL, planted, refused_in, whole};
 use crate::Profile;
 
 /// Returns the paths `<stem>000.py` to `<stem>099.py`, the first 100 of a list, in order.
@@ -73,16 +73,34 @@ fn a_reader_holds_no_list_of_what_was_left_out_to_the_files() {
 
 /// A reader holds no list of the projects passed over to the graph's files.
 ///
-/// Scenario: the example's profile, of 7 files, is read with 150 projects passed over for a form that is not read, the first 100 named, `s000/pyproject.toml` to `s099/pyproject.toml`.
+/// Scenario: the example's profile, of 7 files, is read with 150 projects passed over for a form that is not read, the first 100 named, `s000/pyproject.toml` to `s099/pyproject.toml`, and with a list by project of 152 that names the top's project and the first 99 of them, each with its inferred root.
 ///
 /// Expected behavior:
 /// - the profile is read, its list counting 150.
 #[test]
 fn a_reader_holds_no_list_of_projects_passed_over_to_the_files() {
     let projects: Vec<serde_json::Value> = (0..100)
-        .map(|at| json!({ "file": format!("s{at:03}/pyproject.toml"), "why": "form" }))
+        .map(|at| json!({ "file": format!("s{at:03}/pyproject.toml"), "why": "form", "detail": DETAIL }))
         .collect();
     let passed = planted(|profile| {
+        let top = profile["roots"]["by_project"]["projects"][0].clone();
+        let listed = projects.iter().take(99).map(|passed| {
+            let folder = passed["file"]
+                .as_str()
+                .unwrap()
+                .trim_end_matches("/pyproject.toml");
+            let inferred = json!([{ "folder": folder, "source": "inferred" }]);
+            json!({
+                "file": passed["file"],
+                "used": whole("roots", &inferred),
+                "dropped": whole("roots", &json!([])),
+                "why": "form",
+                "detail": DETAIL
+            })
+        });
+        let by_project: Vec<serde_json::Value> = std::iter::once(top).chain(listed).collect();
+        profile["roots"]["by_project"] =
+            json!({ "count": 100, "total": 152, "truncated": true, "projects": by_project });
         profile["roots"]["passed_over"] =
             json!({ "count": 100, "total": 150, "truncated": true, "projects": projects });
     });

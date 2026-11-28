@@ -1,36 +1,59 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What one import names: the dotted name that it is looked up by, the file that it names, the files loaded on the way, an external package or a missing import (2.21 to 2.23, 2.26 and 2.27 of `docs/spec/graph.md`).
+//! What one import names: the dotted name that it is looked up by, in each of its readings, with what that gives, and when (2.21 to 2.23, 2.26, 2.27 and 2.39 of `docs/spec/graph.md`).
+
+use std::rc::Rc;
 
 use facts::{Facts, Import, Imported, Origin, Within};
 
 use super::codebase::LazyMode;
 use super::hop::{Made, hop_word};
 use super::lazy::LazyModules;
-use super::lookup::{Given, Looked, Lookup};
 use super::names::Named;
+use super::walk::{Given, Looked, Lookups};
 use crate::edge::Loads;
+
+/// One reading of an import: the name that it is looked up by, and what
+/// that gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Reading {
+    /// The dotted name looked up.
+    pub(super) name: Rc<str>,
+    /// What it gives.
+    pub(super) looked: Looked,
+    /// For `from a.b import c` whose `a.b.c` gives nothing where `a.b` is
+    /// a namespace package that lacks `c`: the name `a.b` and what it
+    /// gives, which the statement names where one of those files may make
+    /// the name `c` (2.21).
+    pub(super) package: Option<(Rc<str>, Looked)>,
+}
+
+/// What `from a.b import c` is read with beside its readings.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct From<'given> {
+    /// The name imported, `c`.
+    pub(super) name: &'given str,
+    /// Each file that `a.b` gives, in any of its readings.
+    pub(super) binders: Vec<usize>,
+    /// Each file that `a.b.c` gives as its one file, in any of its
+    /// readings.
+    pub(super) modules: Vec<usize>,
+}
 
 /// One import of a file, read: what its statement names, and when.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Statement<'given> {
     /// The hop word of where the statement stands.
     pub(super) loads: Loads,
-    /// The file that the statement names: the one that its name gives,
-    /// or, for a missing import, the last file that its name gives on the
-    /// way; none where it names no file.
-    pub(super) names: Option<usize>,
-    /// The files that are loaded on the way to what the statement names:
-    /// the file of each shorter prefix that gives one.
-    pub(super) on_the_way: Vec<usize>,
-    /// The import root of the external package that the statement names,
-    /// where its name's first part gives nothing.
-    pub(super) external: Option<String>,
-    /// The name that a missing import is kept by: the dotted name looked
-    /// up, or the name as it is written where none was.
-    pub(super) missing: Option<String>,
-    /// For `from a.b import c` that names the file of `a.b.c`: the file
-    /// that `a.b` gives, where it gives one, and the name `c`.
-    pub(super) from: Option<(usize, &'given str)>,
+    /// Each reading of the import: one, or one for each project that
+    /// holds a regular package or a module of a part of which the file's
+    /// own project holds none (2.39); none for a relative name that names
+    /// nothing.
+    pub(super) readings: Vec<Reading>,
+    /// A relative name that names nothing, as it is written: what its
+    /// missing import is kept by (2.23, 2.27).
+    pub(super) written: Option<String>,
+    /// What `from a.b import c` is read with.
+    pub(super) from: Option<From<'given>>,
     /// The name that the statement binds in its file, where it binds one.
     pub(super) binds: Option<&'given str>,
     /// Whether the import is a star import.
@@ -76,63 +99,36 @@ fn dot(written: &str) -> &'static str {
     if written.ends_with('.') { "" } else { "." }
 }
 
-/// What an import is looked up by: the dotted name, what it gives, and,
-/// for `from a.b import c` that names the file of `a.b.c`, the file of
-/// `a.b` and the name `c`.
-type Target<'given> = (String, Looked, Option<(usize, &'given str)>);
-
-/// Returns the name that `imported`, written in a file whose module name
-/// is `named`, is looked up by, and what it gives: the whole name of
-/// `import a.b.c`; for `from a.b import c`, `a.b.c`, or `a.b` where
-/// `a.b.c` gives nothing and `a.b` gives a file (2.17, 2.21); for a star,
-/// `a.b`. `Err` holds a relative name that names nothing, as it is
-/// written (2.23, 2.27).
-fn target<'given>(
-    imported: &'given Imported,
-    named: Option<&Named<'_>>,
-    lookup: &Lookup<'_>,
-) -> Result<Target<'given>, String> {
-    match imported {
-        Imported::Module { module, .. } => Ok((module.clone(), lookup.look_up(module), None)),
-        Imported::Star { origin } => {
-            let name = from_the_top(origin, named)?;
-            let looked = lookup.look_up(&name);
-            Ok((name, looked, None))
-        }
-        Imported::Name { origin, name, .. } => {
-            let module = from_the_top(origin, named)
-                .map_err(|written| format!("{written}{}{name}", dot(&written)))?;
-            let whole = format!("{module}.{name}");
-            let looked = lookup.look_up(&whole);
-            let of_module = lookup.look_up(&module);
-            match (looked.gives, of_module.gives) {
-                (Given::Nothing, Given::File(_)) => Ok((module, of_module, None)),
-                (Given::File(_), Given::File(binder)) => {
-                    Ok((whole, looked, Some((binder, name.as_str()))))
-                }
-                _ => Ok((whole, looked, None)),
-            }
-        }
-    }
+/// Returns each reading of the dotted `name`, looked up whole in the search
+/// order `order`.
+fn plain(name: &str, order: usize, lookups: &mut Lookups<'_, '_>) -> Vec<Reading> {
+    let looked = lookups.look_up(order, name);
+    let name: Rc<str> = Rc::from(name);
+    let reading = |looked| Reading {
+        name: Rc::clone(&name),
+        looked,
+        package: None,
+    };
+    looked.into_iter().map(reading).collect()
 }
 
 /// What the imports of one file are read with: the file's facts, its
-/// module name, the modules that it lists as lazy, and the codebase's
-/// lookup and lazy mode.
-pub(super) struct Reading<'file, 'given> {
+/// module name, its search order, the modules that it lists as lazy, and
+/// the codebase's lazy mode.
+pub(super) struct Reader<'file, 'given> {
     /// The file's facts, which hold what each statement stands in.
     pub(super) facts: &'given Facts,
     /// The file's module name, where it has one.
     pub(super) named: Option<&'file Named<'file>>,
+    /// The file's search order.
+    pub(super) order: usize,
     /// The modules that the file lists as lazy.
     pub(super) lazy: &'file LazyModules<'given>,
-    /// What a dotted name gives in the codebase.
-    pub(super) lookup: &'file Lookup<'given>,
     /// The lazy mode of the codebase's runs.
     pub(super) mode: LazyMode,
 }
 
-impl Reading<'_, '_> {
+impl Reader<'_, '_> {
     /// Returns whether the run's lazy mode, or the file's list of lazy
     /// modules, makes `import` lazy: the list holds the module that the
     /// statement names, `a.b.c` for `import a.b.c` and `a.b` for `from
@@ -151,22 +147,85 @@ impl Reading<'_, '_> {
             Made::AsWritten
         }
     }
+
+    /// Returns each reading of `from a.b import c`, where `module` is
+    /// `a.b` and `name` is `c`, and what the statement is read with: the
+    /// name `a.b.c` and what it gives; or `a.b`, where `a.b.c` gives
+    /// nothing at its last part, looked up in a regular package or a
+    /// module, and `a.b` gives a file (2.17, 2.21); and, where `a.b` is a
+    /// namespace package that lacks `c`, `a.b.c` with what `a.b` gives
+    /// beside it.
+    fn of_a_name<'given>(
+        &self,
+        module: &str,
+        name: &'given str,
+        lookups: &mut Lookups<'_, '_>,
+    ) -> (Vec<Reading>, From<'given>) {
+        let whole: Rc<str> = Rc::from(format!("{module}.{name}"));
+        let module: Rc<str> = Rc::from(module);
+        let of_whole = lookups.look_up(self.order, &whole);
+        let of_module = lookups.look_up(self.order, &module);
+        let alike = of_module.len() == of_whole.len();
+        let files = |looked: &[Looked], one: bool| -> Vec<usize> {
+            let given = |looked: &Looked| match (one, looked.given()) {
+                (true, [_, _, ..]) => Vec::new(),
+                (_, given) => given.to_vec(),
+            };
+            looked.iter().flat_map(given).collect()
+        };
+        let from = From {
+            name,
+            binders: files(&of_module, false),
+            modules: files(&of_whole, true),
+        };
+        let reading = |(at, looked): (usize, Looked)| {
+            let package = if alike {
+                of_module.get(at)
+            } else {
+                of_module.first()
+            };
+            let package = package.filter(|package| !package.given().is_empty());
+            let nothing = looked.gives == Given::Nothing;
+            match (package, &looked.outside) {
+                (Some(package), None) if nothing => Reading {
+                    name: Rc::clone(&module),
+                    looked: package.clone(),
+                    package: None,
+                },
+                (Some(package), Some(lacking)) if *lacking == whole => Reading {
+                    name: Rc::clone(&whole),
+                    looked,
+                    package: Some((Rc::clone(&module), package.clone())),
+                },
+                _ => Reading {
+                    name: Rc::clone(&whole),
+                    looked,
+                    package: None,
+                },
+            }
+        };
+        (
+            of_whole.iter().cloned().enumerate().map(reading).collect(),
+            from,
+        )
+    }
 }
 
 impl<'given> Statement<'given> {
-    /// Returns `import` read, written in the file of `reading`: an import
-    /// gives a file, a package with no file, an external package where
-    /// its first part gives nothing (2.26), or a missing import where a
-    /// later part does, which names the last file on the way (2.27).
-    pub(super) fn read(import: &'given Import, reading: &Reading<'_, '_>) -> Self {
-        let (named, lookup) = (reading.named, reading.lookup);
-        let within = reading.facts.within(import.within);
+    /// Returns `import` read, written in the file of `reader`: each
+    /// reading of the name that it is looked up by, the whole name of
+    /// `import a.b.c`, and of a star the module after `from`; or the
+    /// relative name as it is written, where it names nothing (2.23).
+    pub(super) fn read(
+        import: &'given Import,
+        reader: &Reader<'_, 'given>,
+        lookups: &mut Lookups<'_, '_>,
+    ) -> Self {
+        let within = reader.facts.within(import.within);
         let mut read = Self {
-            loads: hop_word(import, &within, reading.makes_lazy(import)),
-            names: None,
-            on_the_way: Vec::new(),
-            external: None,
-            missing: None,
+            loads: hop_word(import, &within, reader.makes_lazy(import)),
+            readings: Vec::new(),
+            written: None,
             from: None,
             binds: import.binds(),
             star: matches!(import.imported, Imported::Star { .. }),
@@ -175,34 +234,43 @@ impl<'given> Statement<'given> {
                 .iter()
                 .any(|around| matches!(around, Within::Body(_))),
         };
-        let (name, looked, from) = match target(&import.imported, named, lookup) {
-            Ok(found) => found,
-            Err(written) => {
-                read.missing = Some(written);
-                return read;
-            }
-        };
-        read.on_the_way = looked.on_the_way;
-        match looked.gives {
-            Given::File(file) => {
-                read.names = Some(file);
-                read.from = from;
-            }
-            Given::Package => {}
-            Given::Nothing if looked.first => {
-                read.names = read.on_the_way.pop();
-                read.missing = Some(name);
-            }
-            Given::Nothing => {
-                read.external = name.split('.').next().map(str::to_owned);
-            }
+        match &import.imported {
+            Imported::Module { module, .. } => read.readings = plain(module, reader.order, lookups),
+            Imported::Star { origin } => match from_the_top(origin, reader.named) {
+                Ok(name) => read.readings = plain(&name, reader.order, lookups),
+                Err(written) => read.written = Some(written),
+            },
+            Imported::Name { origin, name, .. } => match from_the_top(origin, reader.named) {
+                Ok(module) => {
+                    let (readings, from) = reader.of_a_name(&module, name, lookups);
+                    read.readings = readings;
+                    read.from = Some(from);
+                }
+                Err(written) => {
+                    read.written = Some(format!("{written}{}{name}", dot(&written)));
+                }
+            },
         }
         read
     }
 
-    /// Returns each file that the statement loads: the file that it
-    /// names, and each file on the way.
-    pub(super) fn loaded(&self) -> impl Iterator<Item = usize> + '_ {
-        self.on_the_way.iter().copied().chain(self.names)
+    /// Returns each reading of the statement as it is read at last: the
+    /// name looked up and what it gives. Where `from a.b import c` asks a
+    /// namespace package for a `c` that it lacks, that is `a.b` and what
+    /// it gives where `makes` holds that one of its files may make `c`,
+    /// and `a.b.c`, an external package's name, otherwise (2.21, 2.26).
+    pub(super) fn read_at_last(&self, makes: &dyn Fn(usize, &str) -> bool) -> Vec<(&str, &Looked)> {
+        let name = self.from.as_ref().map(|from| from.name);
+        let made = |package: &Looked| {
+            name.is_some_and(|name| package.given().iter().any(|file| makes(*file, name)))
+        };
+        let mut read: Vec<(&str, &Looked)> = Vec::with_capacity(self.readings.len());
+        for reading in &self.readings {
+            read.push(match &reading.package {
+                Some((module, package)) if made(package) => (module, package),
+                _ => (&reading.name, &reading.looked),
+            });
+        }
+        read
     }
 }

@@ -6,9 +6,10 @@ use super::error::BuildError;
 use super::freeze::{rank, twice};
 use crate::name::{is_dotted, parent};
 
-/// The dotted names that give something, in order, each with the file that
-/// it gives, or none for a package with no file; and for each file, in the
-/// order of the paths, the place of its module name among them, or none.
+/// The dotted names that give something, in order, each once for each file
+/// that it gives, in the files' order, or once with none for a package
+/// with no file; and for each file, in the order of the paths, the place
+/// among them of its module name with the file itself, or none.
 pub(super) type Names<'given> = (Vec<(&'given str, Option<u32>)>, Vec<Option<u32>>);
 
 impl Builder {
@@ -41,11 +42,14 @@ impl Builder {
         let mut given: Vec<(&str, Option<u32>)> = said.chain(own).collect();
         given.sort_unstable();
         given.dedup();
-        if let Some(((module, _), _)) = twice(&given, |first, second| first.0 == second.0) {
-            return Err(BuildError::TwiceGiven {
-                module: module.to_owned(),
-            });
-        }
+        // A name with a file stands after the same name with none, and
+        // gives no package with no file.
+        let files: Vec<bool> = (0..given.len())
+            .map(|at| given.get(at + 1).zip(given.get(at)))
+            .map(|pair| pair.is_some_and(|(next, here)| here.1.is_none() && next.0 == here.0))
+            .collect();
+        let mut files = files.into_iter();
+        given.retain(|_| !files.next().unwrap_or_default());
         let held = |name: &str| given.binary_search_by(|(held, _)| (*held).cmp(name));
         let orphan = given
             .iter()
@@ -58,7 +62,7 @@ impl Builder {
         }
         let mut places = vec![None; paths.len()];
         for (file, name) in by_file {
-            let place = given.binary_search_by(|(held, _)| held.cmp(&name)).ok();
+            let place = given.binary_search(&(name, Some(file))).ok();
             let slot = usize::try_from(file).ok().and_then(|at| places.get_mut(at));
             if let Some(slot) = slot {
                 *slot = place.and_then(|place| u32::try_from(place).ok());

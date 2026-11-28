@@ -17,5 +17,5 @@ mod outside;
 #[cfg(test)]
 mod tests;
 
-pub use builder::{Builder, Statements};
+pub use builder::{Borne, Builder, Statements, Way};
 pub use error::BuildError;

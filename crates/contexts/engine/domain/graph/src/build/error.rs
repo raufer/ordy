@@ -66,13 +66,6 @@ pub enum BuildError {
         /// The path.
         path: String,
     },
-    /// A dotted name is said to give two things: two files, as where two
-    /// files are given one module name, or a file and a package with no
-    /// file.
-    TwiceGiven {
-        /// The dotted name.
-        module: String,
-    },
     /// A dotted name of more than one part gives something, and its
     /// parent, the name less its last part, gives nothing: a statement
     /// that names the parent would name nothing, and one that names the
@@ -87,10 +80,11 @@ pub enum BuildError {
         /// The path.
         path: String,
     },
-    /// An external package is named by what is no import root: the empty
-    /// text, a text with a dot, or a dotted name that gives something.
+    /// An external package is named by what names none: a text that is
+    /// empty or has an empty part; one part that gives something; or
+    /// several parts whose first, its import root, gives nothing.
     ImportRoot {
-        /// The text given as the import root.
+        /// The text given as the package's name.
         package: String,
     },
     /// A missing import is given for a path that is no file of the graph.
@@ -99,9 +93,9 @@ pub enum BuildError {
         path: String,
     },
     /// A missing import's name is none: after its leading dots it has an
-    /// empty part; or it is written from the top and is empty, gives
-    /// something, or has a first part that gives nothing, which makes it
-    /// the name of an external package.
+    /// empty part; or it is written from the top and is empty, or has a
+    /// first part that gives nothing, which makes it the name of an
+    /// external package.
     MissingName {
         /// The path of the file whose missing import it is.
         path: String,
@@ -155,10 +149,6 @@ impl fmt::Display for BuildError {
                 formatter,
                 "The dotted name `{module}` is said to give `{path}`, which is no file of the graph. Give the file, or leave out what the name gives."
             ),
-            Self::TwiceGiven { module } => write!(
-                formatter,
-                "The dotted name `{module}` is said to give two things. Say once what each dotted name gives: one file, or a package with no file."
-            ),
             Self::Unparented { module } => write!(
                 formatter,
                 "The dotted name `{module}` gives something, and the name less its last part gives nothing. Say what each prefix of a name gives: a file, or a package with no file."
@@ -169,7 +159,7 @@ impl fmt::Display for BuildError {
             ),
             Self::ImportRoot { package } => write!(
                 formatter,
-                "The external package `{package}` is no import root: it is empty, holds a dot, or is a dotted name that gives something. Name an external package by the first part of a name, where that part gives nothing."
+                "The external package `{package}` is named by what names none: it is empty or has an empty part, it is one part that gives something, or its first part gives nothing. Name an external package by the first part of a name, where that part gives nothing, or by the dotted name down to the part that a namespace package lacks."
             ),
             Self::Missing { path } => write!(
                 formatter,
@@ -177,7 +167,7 @@ impl fmt::Display for BuildError {
             ),
             Self::MissingName { path, name } => write!(
                 formatter,
-                "The missing import `{name}` of `{path}` is no missing import: it has an empty part; or it is written from the top and is empty, gives something, or has a first part that gives nothing. Give the dotted name that was looked up, whose first part gives something, or the name as it is written, with its dots."
+                "The missing import `{name}` of `{path}` is no missing import: it has an empty part; or it is written from the top and is empty, or has a first part that gives nothing. Give the dotted name that was looked up, whose first part gives something, or the name as it is written, with its dots."
             ),
             Self::TooLarge => write!(
                 formatter,

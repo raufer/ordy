@@ -157,8 +157,8 @@ fn a_name_that_is_empty_is_refused_at_the_freeze_with_its_file() {
                 facts,
             })
             .collect(),
-        roots: vec!["."],
-        ..Codebase::default()
+        found: &super::given(&["."]),
+        lazy: LazyMode::Normal,
     };
 
     let refused = link(&codebase).unwrap().freeze().err();
@@ -212,7 +212,7 @@ fn what_statements_name_outside_the_codebase_is_counted_by_statement() {
                 facts,
             })
             .collect(),
-        roots: vec![TOP],
+        found: &super::given(&[TOP]),
         lazy: LazyMode::Normal,
     };
 
@@ -258,7 +258,7 @@ fn one_name_written_at_two_hop_words_is_two_missing_imports() {
                 facts,
             })
             .collect(),
-        roots: vec![TOP],
+        found: &super::given(&[TOP]),
         lazy: LazyMode::Normal,
     })
     .unwrap()

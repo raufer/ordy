@@ -1,16 +1,34 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The names of a frozen graph: what each dotted name gives, and each file's module name among them.
+//! The names of a frozen graph: every file that each dotted name gives, and each file's module name among them.
+
+use std::marker::PhantomData;
+use std::ops::Range;
 
 use super::view::Graph;
 use crate::id::{FileId, Role};
 use crate::name::is_dotted;
 use crate::snapshot::{NONE, Section, place};
 
+/// The several files that one dotted name gives, by where they stand in
+/// the graph's table of names: [`Graph::several`] gives the files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Several<R: Role> {
+    /// Where the name first stands in the table.
+    start: u32,
+    /// Where the name after it stands.
+    end: u32,
+    /// The role of the graph.
+    role: PhantomData<R>,
+}
+
 /// What a dotted name gives, as the graph was told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Given<R: Role> {
-    /// A file: the one that an import statement of the name names.
+    /// One file: the one that an import statement of the name names.
     File(FileId<R>),
+    /// Several files, each of which an import statement of the name may
+    /// name: those that bear the name among them.
+    Several(Several<R>),
     /// A package with no file: modules are named through it, and no edge
     /// goes to it.
     Package,
@@ -31,7 +49,8 @@ pub struct Resolved<'bytes, R: Role> {
     module: &'bytes str,
     /// How many parts of the name asked were dropped from its end.
     dropped: usize,
-    /// What the name matched gives: a file, or a package with no file.
+    /// What the name matched gives: a file, several, or a package with no
+    /// file.
     given: Given<R>,
 }
 
@@ -50,8 +69,8 @@ impl<'bytes, R: Role> Resolved<'bytes, R> {
         self.dropped
     }
 
-    /// Returns what the name matched gives: a file, or a package with no
-    /// file, and never nothing.
+    /// Returns what the name matched gives: a file, several, or a package
+    /// with no file, and never nothing.
     #[must_use]
     pub const fn given(&self) -> Given<R> {
         self.given
@@ -73,37 +92,84 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             .text(place(module))
     }
 
-    /// Returns every dotted name that gives something, in order, with what
-    /// it gives: a file, or a package with no file.
-    pub fn given(&self) -> impl ExactSizeIterator<Item = (&'bytes str, Given<R>)> + use<'bytes, R> {
+    /// Returns what the name that first stands at `start` of the table of
+    /// names gives, and where the name after it stands.
+    fn given_at(&self, start: usize) -> (Given<R>, usize) {
         let names = self
             .sections
             .texts(Section::ModuleNameOffsets, Section::ModuleNameText);
         let files = self.sections.numbers(Section::ModuleFiles);
-        (0..names.len()).map(move |at| {
-            let given = match files.get(at).map(|file| file.get()) {
-                Some(NONE) | None => Given::Package,
-                Some(file) => Given::File(FileId::new(file)),
-            };
-            (names.text(at).unwrap_or_default(), given)
+        let name = names.bytes(start);
+        let mut end = start + 1;
+        while name.is_some() && names.bytes(end) == name {
+            end += 1;
+        }
+        let given = match files.get(start).map(|file| file.get()) {
+            Some(NONE) | None => Given::Package,
+            Some(file) if end == start + 1 => Given::File(FileId::new(file)),
+            Some(_) => Given::Several(Several {
+                start: u32::try_from(start).unwrap_or(u32::MAX),
+                end: u32::try_from(end).unwrap_or(u32::MAX),
+                role: PhantomData,
+            }),
+        };
+        (given, end)
+    }
+
+    /// Returns the files of `several`, the several files that one dotted
+    /// name gives, in the order of their paths; none where the graph
+    /// holds no such place.
+    pub fn several(
+        &self,
+        several: Several<R>,
+    ) -> impl ExactSizeIterator<Item = FileId<R>> + use<'bytes, R> {
+        let range: Range<usize> = place(several.start)..place(several.end);
+        let files = self.sections.numbers(Section::ModuleFiles);
+        let files = files.get(range).unwrap_or_default();
+        files.iter().map(|file| FileId::new(file.get()))
+    }
+
+    /// Returns every file that `given` holds, in the order of their
+    /// paths: one, several, or none for a package with no file and for
+    /// nothing.
+    #[must_use]
+    pub fn files_of(&self, given: Given<R>) -> Vec<FileId<R>> {
+        match given {
+            Given::File(file) => vec![file],
+            Given::Several(several) => self.several(several).collect(),
+            Given::Package | Given::Nothing => Vec::new(),
+        }
+    }
+
+    /// Returns every dotted name that gives something, in order, each
+    /// once, with what it gives: a file, several, or a package with no
+    /// file.
+    pub fn given(&self) -> impl Iterator<Item = (&'bytes str, Given<R>)> + use<'bytes, R> {
+        let graph = *self;
+        let names = self
+            .sections
+            .texts(Section::ModuleNameOffsets, Section::ModuleNameText);
+        let mut at = 0;
+        std::iter::from_fn(move || {
+            let name = names.text(at)?;
+            let (given, end) = graph.given_at(at);
+            at = end;
+            Some((name, given))
         })
     }
 
     /// Returns what the dotted `name` gives, as the graph was told: a
-    /// file, a package with no file, or nothing. Nothing is looked up part
-    /// by part here: whoever built the graph said what each name gives.
+    /// file, several files, a package with no file, or nothing. Nothing
+    /// is looked up part by part here: whoever built the graph said what
+    /// each name gives.
     #[must_use]
     pub fn gives(&self, name: &str) -> Given<R> {
         let names = self
             .sections
             .texts(Section::ModuleNameOffsets, Section::ModuleNameText);
-        let files = self.sections.numbers(Section::ModuleFiles);
-        let given = names.find(name).and_then(|at| files.get(at));
-        match given.map(|file| file.get()) {
-            Some(NONE) => Given::Package,
-            Some(file) => Given::File(FileId::new(file)),
-            None => Given::Nothing,
-        }
+        names
+            .find(name)
+            .map_or(Given::Nothing, |at| self.given_at(at).0)
     }
 
     /// Returns what the dotted `name` resolves to: the longest of the name
@@ -129,18 +195,13 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         let names = self
             .sections
             .texts(Section::ModuleNameOffsets, Section::ModuleNameText);
-        let files = self.sections.numbers(Section::ModuleFiles);
         let (mut prefix, mut dropped) = (name, 0);
         loop {
             if let Some(at) = names.find(prefix) {
-                let given = match files.get(at)?.get() {
-                    NONE => Given::Package,
-                    file => Given::File(FileId::new(file)),
-                };
                 return Some(Resolved {
                     module: names.text(at)?,
                     dropped,
-                    given,
+                    given: self.given_at(at).0,
                 });
             }
             prefix = prefix.rsplit_once('.')?.0;

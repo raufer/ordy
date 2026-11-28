@@ -455,7 +455,7 @@ fn an_edge_given_with_no_statement_beside_a_linked_codebase_s_edges_keeps_no_lin
                 facts,
             })
             .to_vec(),
-        roots: vec![TOP],
+        found: &super::given(&[TOP]),
         lazy: LazyMode::Normal,
     };
     let (certain_one, at_import) = (Certainty::Certain, Loads::AtImport);

@@ -36,7 +36,8 @@ pub enum Statement {
 pub struct External {
     /// The file whose statement names the package.
     pub file: File,
-    /// The package's import root: the first part of the name.
+    /// The package's name: one part, its import root, or the dotted name
+    /// down to the part that a namespace package lacks.
     pub package: String,
     /// The hop word of where the statement stands.
     pub loads: Loads,
@@ -49,7 +50,7 @@ pub struct External {
 pub struct Entering {
     /// The file whose statement names the package.
     pub file: File,
-    /// The package's import root.
+    /// The package's name, as [`External`] keeps it.
     pub package: String,
     /// The statement's number in its file, where the caller gives one
     /// (2.18).
@@ -306,8 +307,8 @@ impl AsRead {
         self.external.insert(external);
     }
 
-    /// Returns the external packages of the reading, each a node named by
-    /// its import root (2.26).
+    /// Returns the external packages of the reading, each a node, by its
+    /// name (2.26).
     #[must_use]
     pub fn packages(&self) -> BTreeSet<String> {
         self.external

@@ -108,18 +108,21 @@ pub enum Section {
     UnitFiles,
     /// For each file, its unit, or the number that stands for none.
     FileUnits,
-    /// For each dotted name that gives something, in order, where it
-    /// starts in [`Section::ModuleNameText`], and where the last one ends.
+    /// For each dotted name that gives something, in order, once for each
+    /// file that it gives, where it starts in
+    /// [`Section::ModuleNameText`], and where the last one ends.
     ModuleNameOffsets,
-    /// For each dotted name in order, the file that it gives, or the
-    /// number that stands for none where it gives a package with no file.
+    /// For each dotted name in the order of
+    /// [`Section::ModuleNameOffsets`], a file that it gives, the files of
+    /// one name in their order, or the number that stands for none where
+    /// it gives a package with no file.
     ModuleFiles,
     /// For each file, its module name, one of the dotted names that give
     /// it, or the number that stands for none.
     FileModules,
-    /// For each external package in the order of the import roots, where
-    /// its import root starts in [`Section::ExternalNameText`], and where
-    /// the last one ends.
+    /// For each external package in the order of the names, where its
+    /// name starts in [`Section::ExternalNameText`], and where the last
+    /// one ends.
     ExternalNameOffsets,
     /// For each file, where its edges into external packages start in
     /// [`Section::ExternalTargets`] and [`Section::ExternalLoads`], and
@@ -157,10 +160,10 @@ pub enum Section {
     /// The units' names, one after the other in order, in UTF-8.
     UnitNameText,
     /// The dotted names that give something, one after the other in
-    /// order, in UTF-8.
+    /// order, each written once for each file that it gives, in UTF-8.
     ModuleNameText,
-    /// The external packages' import roots, one after the other in order,
-    /// in UTF-8.
+    /// The external packages' names, one after the other in order, in
+    /// UTF-8.
     ExternalNameText,
     /// The missing imports' names, one after the other in their order, in
     /// UTF-8.

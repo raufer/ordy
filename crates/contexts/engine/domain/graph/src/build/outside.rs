@@ -7,7 +7,7 @@ use super::builder::Builder;
 use super::error::BuildError;
 use super::freeze::rank;
 use crate::line;
-use crate::name::{after_dots, first_part, is_missing_name, is_one_part};
+use crate::name::{after_dots, first_part, is_dotted, is_missing_name, is_one_part};
 use crate::snapshot::EXTERNALS;
 
 /// Returns whether the dotted `name` is one of `given`, the names that
@@ -18,7 +18,7 @@ fn gives(given: &[(&str, Option<u32>)], name: &str) -> bool {
         .is_ok()
 }
 
-/// The external packages' import roots in order, and the edges into them:
+/// The external packages' names in order, and the edges into them:
 /// each by its file, its package and the byte of its hop word, in order,
 /// with the number that keeps its line.
 type Entering<'given> = (Vec<&'given str>, Vec<(u32, u32, u8, u32)>);
@@ -28,11 +28,12 @@ type Entering<'given> = (Vec<&'given str>, Vec<(u32, u32, u8, u32)>);
 type Missed<'given> = Vec<(u32, &'given str, u8, u32)>;
 
 impl Builder {
-    /// Returns the external packages' import roots in order, and the edges
-    /// into them in theirs, each once, with the least line that it was
-    /// given with, a line before none; none where the packages are more
-    /// than a snapshot holds. An import root is one part that is none of
-    /// `given`, the names that give something.
+    /// Returns the external packages' names in order, and the edges into
+    /// them in theirs, each once, with the least line that it was given
+    /// with, a line before none; none where the packages are more than a
+    /// snapshot holds. A package's name is one part that is none of
+    /// `given`, the names that give something, or several parts of which
+    /// the first is one of them.
     pub(super) fn entering(
         &self,
         files: &[Option<u32>],
@@ -51,9 +52,9 @@ impl Builder {
         }
         let roots: BTreeSet<&str> = self.entering.iter().map(|edge| &*edge.name).collect();
         let roots: Vec<&str> = roots.into_iter().collect();
-        let no_root = roots
-            .iter()
-            .find(|root| !is_one_part(root) || gives(given, root));
+        let named =
+            |name: &str| is_dotted(name) && (is_one_part(name) != gives(given, first_part(name)));
+        let no_root = roots.iter().find(|name| !named(name));
         if let Some(package) = no_root {
             return Err(BuildError::ImportRoot {
                 package: (*package).to_owned(),
@@ -84,9 +85,8 @@ impl Builder {
 
     /// Returns the missing imports in order, each once: by their file,
     /// their name and the byte of their hop word, with the least line that
-    /// each was given with, a line before none. A name from the top is
-    /// none of `given`, the names that give something, and its first part
-    /// is one of them.
+    /// each was given with, a line before none. The first part of a name
+    /// from the top is one of `given`, the names that give something.
     pub(super) fn missed(
         &self,
         files: &[Option<u32>],
@@ -121,8 +121,7 @@ impl Builder {
         });
         let fits = |name: &str| {
             let from_the_top = !after_dots(name).1;
-            is_missing_name(name)
-                && !(from_the_top && (gives(given, name) || !gives(given, first_part(name))))
+            is_missing_name(name) && (!from_the_top || gives(given, first_part(name)))
         };
         if let Some((file, name, _, _)) = missing.iter().find(|(_, name, _, _)| !fits(name)) {
             let path = usize::try_from(*file).ok().and_then(|at| paths.get(at));

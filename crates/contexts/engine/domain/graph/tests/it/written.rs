@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Codebases as written, drawn from seeds; `written/modelled.rs` gives each to `link` as files with their facts, and to the reference model as its own codebase, with the hop word of each statement and the names that each file binds stated by its own table.
+//! Codebases as written, drawn from seeds, under roots that are given or under the roots of several projects; `written/modelled.rs` gives each to `link` as files with their facts, and to the reference model as its own codebase, with the hop word of each statement and the names that each file binds stated by its own table.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -10,7 +10,7 @@ use model::written::writable;
 use model::{Imported, Origin};
 use ordy_graph::LazyMode;
 
-mod modelled;
+pub(crate) mod modelled;
 
 /// Where a drawn statement stands in its file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,12 +108,34 @@ pub(crate) struct Statement {
     pub(super) made_lazy: bool,
 }
 
+/// How the roots of a drawn codebase are found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Layout {
+    /// They are given, in this order.
+    Given(&'static [&'static str]),
+    /// Each project gives its own: the projects' folders, the top first
+    /// and then in the order of their paths, each with its roots in its
+    /// order.
+    Projects(&'static [(&'static str, &'static [&'static str])]),
+}
+
+/// Under what a codebase is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Under {
+    /// Roots that are given.
+    Given,
+    /// The roots of several projects.
+    Projects,
+}
+
 /// A drawn codebase as written.
 #[derive(Clone, Debug)]
 pub(crate) struct Written {
     /// The files' paths, each once.
     pub(crate) paths: Vec<String>,
-    /// The roots, in their order.
+    /// How the roots are found.
+    pub(crate) layout: Layout,
+    /// The roots, in the codebase's order, each once.
     pub(crate) roots: Vec<&'static str>,
     /// Each file's imports.
     pub(crate) imports: Vec<Vec<Statement>>,
@@ -138,6 +160,25 @@ const ROOTS: [&[&str]; 8] = [
     &["src", "src/ns", "."],
 ];
 
+/// The projects that a codebase is drawn with: three that each give their
+/// own folder; a project inside a project; a root that the top and a
+/// project under it both give; one project of two roots; a root that two
+/// projects give, the second after its own; and a project inside a
+/// project whose root the outer one gives too.
+const PROJECTS: [&[(&str, &[&str])]; 6] = [
+    &[(".", &["."]), ("lib", &["lib"]), ("src", &["src"])],
+    &[(".", &["."]), ("src", &["src"]), ("src/a", &["src/a"])],
+    &[(".", &[".", "lib"]), ("lib", &["lib"]), ("src", &["src"])],
+    &[(".", &["src", "lib"])],
+    &[(".", &["."]), ("lib", &["lib", "src"]), ("src", &["src"])],
+    &[
+        (".", &["."]),
+        ("lib", &["lib"]),
+        ("src", &["src", "src/ns"]),
+        ("src/ns", &["src/ns"]),
+    ],
+];
+
 /// Returns a text drawn from `texts`; the empty text where there is none.
 fn one(rng: &mut Rng, texts: &[&'static str]) -> &'static str {
     rng.choice(texts).copied().unwrap_or_default()
@@ -150,11 +191,22 @@ fn dotted(rng: &mut Rng, parts: &[&'static str], most: usize) -> String {
 }
 
 /// Returns a drawn folder: the top, `src` or `lib`, or up to two folders
-/// under one of them; the empty path for the top.
-fn folder(rng: &mut Rng) -> String {
-    let mut parts = vec![one(rng, &["", "", "", "src", "lib"])];
+/// under one of them; the empty path for the top. Where the codebase is
+/// drawn under several projects, the folders are drawn from fewer names, and
+/// more often under `src` and `lib`, so that two projects often hold a
+/// folder of one name.
+fn folder(rng: &mut Rng, under: Under) -> String {
+    let (firsts, laters): (&[&str], &[&str]) = if under == Under::Projects {
+        (&["", "src", "src", "lib", "lib"], &["a", "ns", "ns", "ns"])
+    } else {
+        (
+            &["", "", "", "src", "lib"],
+            &["a", "a", "b", "b", "ns", "ns", "my-pkg"],
+        )
+    };
+    let mut parts = vec![one(rng, firsts)];
     for _ in 0..rng.usize(0..=2) {
-        parts.push(one(rng, &["a", "a", "b", "b", "ns", "ns", "my-pkg"]));
+        parts.push(one(rng, laters));
     }
     parts.retain(|part| !part.is_empty());
     parts.join("/")
@@ -319,21 +371,119 @@ fn as_a_module(imports: &[Statement]) -> Option<Statement> {
         })
 }
 
-/// Returns a codebase drawn from `rng`: up to 14 files in 1 to 4 folders,
-/// under one of eight lists of roots, each file with up to 5 imports, one
-/// file in two with one of them written once more on a drawn line, one in
-/// three with its first `from a import b` written as `import a.b` on the
-/// line below, and up to 3 definitions.
+/// Returns a codebase drawn from `rng` under roots that are given: up to
+/// 14 files in 1 to 4 folders, under one of eight lists of roots, each
+/// file with up to 5 imports, one file in two with one of them written
+/// once more on a drawn line, one in three with its first `from a import
+/// b` written as `import a.b` on the line below, and up to 3 definitions,
+/// `__getattr__` and `__path__` among their names.
 pub(crate) fn written(rng: &mut Rng) -> Written {
-    let folders: Vec<String> = (0..rng.usize(1..=4)).map(|_| folder(rng)).collect();
+    drawn(rng, Under::Given)
+}
+
+/// Returns a codebase drawn from `rng` as [`written`] draws one, under
+/// the roots of one of six lists of projects, its folders drawn so that
+/// two projects often hold a folder of one name.
+pub(crate) fn in_projects(rng: &mut Rng) -> Written {
+    drawn(rng, Under::Projects)
+}
+
+/// Returns the roots that `projects` give, in the codebase's order, each
+/// once.
+fn roots_of(projects: &[(&'static str, &'static [&'static str])]) -> Vec<&'static str> {
+    let mut roots = Vec::new();
+    for root in projects.iter().flat_map(|(_, roots)| roots.iter()) {
+        if !roots.contains(root) {
+            roots.push(*root);
+        }
+    }
+    roots
+}
+
+/// Returns `paths` and, for one in two of them, drawn from `rng`, the same
+/// path under the other of `src` and `lib`, or under `src` for a path
+/// under neither: so that two projects hold a package, a module or a
+/// folder of one name.
+fn mirrored(rng: &mut Rng, paths: &BTreeSet<String>) -> Vec<String> {
+    let mut all = paths.clone();
+    for path in paths {
+        if rng.bool() {
+            continue;
+        }
+        let other = match path.split_once('/') {
+            Some(("src", rest)) => format!("lib/{rest}"),
+            Some(("lib", rest)) => format!("src/{rest}"),
+            _ => format!("src/{path}"),
+        };
+        all.insert(other);
+    }
+    all.into_iter().collect()
+}
+
+/// Returns up to 3 definitions for each of `paths`, drawn from `rng`:
+/// the name and where its statement stands; with `__path__` among those
+/// of an `__init__.py`, in place of each `x` that one defines, and,
+/// where the codebase is drawn under several projects, at the top level
+/// of one in two more.
+fn definitions(rng: &mut Rng, paths: &[String], under: Under) -> Vec<Vec<(&'static str, Stands)>> {
+    let mut definitions: Vec<Vec<(&'static str, Stands)>> = paths
+        .iter()
+        .map(|_| {
+            (0..rng.usize(0..=3))
+                .map(|_| {
+                    let name = one(rng, &["a", "b", "c", "a", "b", "c", "x", "__getattr__"]);
+                    let stands = [Stands::Top, Stands::Top, Stands::If, Stands::With];
+                    let stands = if rng.bool() {
+                        &stands
+                    } else {
+                        STANDS.as_slice()
+                    };
+                    (name, rng.choice(stands).copied().unwrap_or(Stands::Top))
+                })
+                .collect()
+        })
+        .collect();
+    for (path, definitions) in paths.iter().zip(&mut definitions) {
+        if !path.ends_with("__init__.py") {
+            continue;
+        }
+        for definition in definitions
+            .iter_mut()
+            .filter(|definition| definition.0 == "x")
+        {
+            definition.0 = "__path__";
+        }
+        if under == Under::Projects && rng.bool() {
+            definitions.push(("__path__", Stands::Top));
+        }
+    }
+    definitions
+}
+
+/// Returns a codebase drawn from `rng`, under given roots or under the
+/// roots of several projects.
+fn drawn(rng: &mut Rng, under: Under) -> Written {
+    let folders: Vec<String> = (0..rng.usize(1..=4)).map(|_| folder(rng, under)).collect();
     let paths: BTreeSet<String> = (0..rng.usize(3..=14))
         .map(|_| {
             let folder = rng.choice(&folders).cloned().unwrap_or_default();
             path(rng, &folder)
         })
         .collect();
-    let paths: Vec<String> = paths.into_iter().collect();
-    let roots = rng.choice(ROOTS).unwrap_or_default().to_vec();
+    let paths: Vec<String> = if under == Under::Projects {
+        mirrored(rng, &paths)
+    } else {
+        paths.into_iter().collect()
+    };
+    let layout = if under == Under::Projects {
+        Layout::Projects(rng.choice(PROJECTS).unwrap_or_default())
+    } else {
+        Layout::Given(rng.choice(ROOTS).unwrap_or_default())
+    };
+    let roots = match layout {
+        Layout::Given(roots) => roots.to_vec(),
+        Layout::Projects(projects) => roots_of(projects),
+    };
     let spelled = spelled(&paths, &roots);
     let imports = paths
         .iter()
@@ -351,23 +501,7 @@ pub(crate) fn written(rng: &mut Rng) -> Written {
             imports
         })
         .collect();
-    let definitions = paths
-        .iter()
-        .map(|_| {
-            (0..rng.usize(0..=3))
-                .map(|_| {
-                    let name = one(rng, &["a", "b", "c", "a", "b", "c", "x", "__getattr__"]);
-                    let stands = [Stands::Top, Stands::Top, Stands::If, Stands::With];
-                    let stands = if rng.bool() {
-                        &stands
-                    } else {
-                        STANDS.as_slice()
-                    };
-                    (name, rng.choice(stands).copied().unwrap_or(Stands::Top))
-                })
-                .collect()
-        })
-        .collect();
+    let definitions = definitions(rng, &paths, under);
     let listed: Vec<Option<Vec<String>>> = paths
         .iter()
         .map(|_| {
@@ -382,6 +516,7 @@ pub(crate) fn written(rng: &mut Rng) -> Written {
     };
     let mut written = Written {
         paths,
+        layout,
         roots,
         imports,
         definitions,

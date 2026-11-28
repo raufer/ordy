@@ -95,18 +95,17 @@ impl<'bytes> Texts<'bytes> {
         std::str::from_utf8(self.bytes(at)?).ok()
     }
 
-    /// Returns the place of `text` in the list, which is in the order of
-    /// its texts' bytes; none where the list holds no such text.
+    /// Returns the first place of `text` in the list, which is in the
+    /// order of its texts' bytes; none where the list holds no such text.
     pub(crate) fn find(self, text: &str) -> Option<usize> {
         let (mut low, mut high) = (0, self.len());
         while low < high {
             let middle = low + (high - low) / 2;
             match self.bytes(middle)?.cmp(text.as_bytes()) {
                 Ordering::Less => low = middle + 1,
-                Ordering::Greater => high = middle,
-                Ordering::Equal => return Some(middle),
+                Ordering::Greater | Ordering::Equal => high = middle,
             }
         }
-        None
+        (self.bytes(low)? == text.as_bytes()).then_some(low)
     }
 }

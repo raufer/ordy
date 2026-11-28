@@ -47,12 +47,11 @@ impl Builder {
     /// path that is no file; [`BuildError::EmptyPart`], a dotted name that
     /// is empty or has an empty part; [`BuildError::Modules`], a file
     /// given two module names; [`BuildError::Gives`], a dotted name said
-    /// to give a path that is no file; [`BuildError::TwiceGiven`], a
-    /// dotted name said to give two things; [`BuildError::Unparented`], a
+    /// to give a path that is no file; [`BuildError::Unparented`], a
     /// dotted name whose parent gives nothing; [`BuildError::External`],
     /// an edge into an external package from a path that is no file;
-    /// [`BuildError::ImportRoot`], an external package that is no import
-    /// root; [`BuildError::Missing`], a missing import of a path that is
+    /// [`BuildError::ImportRoot`], an external package named by what
+    /// names none; [`BuildError::Missing`], a missing import of a path that is
     /// no file; [`BuildError::MissingName`], a missing import whose name
     /// is none; and [`BuildError::TooLarge`], more than a snapshot counts.
     pub fn freeze(self) -> Result<Snapshot, BuildError> {

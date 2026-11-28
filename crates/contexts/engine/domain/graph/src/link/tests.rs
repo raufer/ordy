@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `names.rs` the module names and what the dotted names give under several roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
+//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `names.rs` the module names and what the dotted names give under several roots; `kinds.rs` a regular package, a namespace package and its portions under roots that are given; `projects.rs` each file's search order and the names that several files bear where projects give the roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
 
 use std::num::NonZeroU32;
 
@@ -9,13 +9,16 @@ use facts::{
 };
 
 use super::{Codebase, LazyMode, TOP, Twice, Written, link};
+use crate::Found;
 use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
 mod hop;
+mod kinds;
 mod lazy;
 mod lines;
 mod names;
 mod possible;
+mod projects;
 mod statements;
 
 /// The place of every statement that a test gives no line of its own: the
@@ -166,8 +169,14 @@ fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> F
     }
 }
 
+/// Returns the roots `roots` as they are found where they are given, in
+/// the order given.
+fn given(roots: &[&str]) -> Found {
+    Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
+}
+
 /// Returns the snapshot of the codebase of `files`, each a path and its
-/// facts, every one a source file, under `roots`.
+/// facts, every one a source file, under the roots `roots`, given.
 fn linked(files: &[(&str, Facts)], roots: &[&str]) -> Snapshot {
     linked_under(files, roots, LazyMode::Normal)
 }
@@ -175,6 +184,7 @@ fn linked(files: &[(&str, Facts)], roots: &[&str]) -> Snapshot {
 /// Returns the snapshot of the codebase of `files` under `roots`, whose
 /// runs are of the lazy mode `lazy`.
 fn linked_under(files: &[(&str, Facts)], roots: &[&str], lazy: LazyMode) -> Snapshot {
+    let found = given(roots);
     let codebase = Codebase {
         files: files
             .iter()
@@ -184,10 +194,29 @@ fn linked_under(files: &[(&str, Facts)], roots: &[&str], lazy: LazyMode) -> Snap
                 facts,
             })
             .collect(),
-        roots: roots.to_vec(),
+        found: &found,
         lazy,
     };
     link(&codebase).unwrap().freeze().unwrap()
+}
+
+/// Returns what `link` gives for the codebase of `files`, each a path and
+/// its facts, every one a source file, with `found` of its roots.
+fn built(files: &[(&str, Facts)], found: &Found) -> crate::Builder {
+    let written = |(path, facts)| Written {
+        path,
+        kind: Kind::Source,
+        facts,
+    };
+    let codebase = Codebase {
+        files: files
+            .iter()
+            .map(|(path, facts)| written((*path, facts)))
+            .collect(),
+        found,
+        lazy: LazyMode::Normal,
+    };
+    link(&codebase).unwrap()
 }
 
 /// Returns the edges that go from the file at `path` in `graph`, each as
@@ -229,6 +258,7 @@ fn a_path_given_twice_is_one_file_where_both_say_the_same_and_is_refused_otherwi
     );
     let empty = says(vec![], vec![]);
     let file = |path, facts, kind| Written { path, kind, facts };
+    let top = given(&[TOP]);
     let given = |files: Vec<Written<'_>>, swapped: Option<()>| {
         let mut files = files;
         if swapped.is_some() {
@@ -238,7 +268,7 @@ fn a_path_given_twice_is_one_file_where_both_say_the_same_and_is_refused_otherwi
         files.extend(rest.map(|path| file(path, &empty, Kind::Source)));
         let codebase = Codebase {
             files,
-            roots: vec![TOP],
+            found: &top,
             lazy: LazyMode::Normal,
         };
         link(&codebase).map(|builder| builder.freeze().unwrap())

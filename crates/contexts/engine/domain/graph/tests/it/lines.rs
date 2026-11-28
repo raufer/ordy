@@ -27,7 +27,7 @@ fn asked(graph: &Graph<'_, Head>) -> (Lines<Edge>, Lines<External>, Lines<Missin
             edges.insert(as_modelled(graph, edge), graph.line(edge));
         }
         for edge in graph.externals_from(from) {
-            let package = graph.import_root(edge.package).unwrap_or_default();
+            let package = graph.external_name(edge.package).unwrap_or_default();
             let entering = External {
                 file: file.clone(),
                 package: package.to_owned(),
@@ -140,7 +140,7 @@ fn counted(census: &mut [usize; 9], drawn: &Written, bare: &model::Codebase, as_
 /// Expected behavior:
 /// - each edge between files keeps the line that the model keeps for it, and none is without a line;
 /// - each edge into an external package, and each missing import, keeps the line that the model keeps for it;
-/// - the draws hold at least 800 edges that statements on two lines or more give, and 20 certain edges that keep a later line than that of their earliest statement, which gives them as possible; 1,000 edges at import, 1,000 later and 800 for types only; 2,000 edges into external packages, 500 of them given on two lines or more; and 2,000 missing imports, 300 of them written on two lines or more.
+/// - the draws hold at least 800 edges that statements on two lines or more give, and 20 certain edges that keep a later line than that of their earliest statement, which gives them as possible; 1,000 edges at import, 1,000 later and 800 for types only; 2,000 edges into external packages, 500 of them given on two lines or more; and 1,700 missing imports, 230 of them written on two lines or more.
 #[test]
 fn linking_keeps_for_each_edge_external_edge_and_missing_import_the_line_that_the_model_keeps() {
     let mut census = [0_usize; 9];
@@ -168,7 +168,7 @@ fn linking_keeps_for_each_edge_external_edge_and_missing_import_the_line_that_th
         codebase.imports.clear();
         counted(&mut census, &drawn, &codebase, &as_read);
     }
-    let floors = [800, 20, 1_000, 1_000, 800, 2_000, 500, 2_000, 300];
+    let floors = [800, 20, 1_000, 1_000, 800, 2_000, 500, 1_700, 230];
     for (count, floor) in census.iter().zip(floors) {
         assert!(*count >= floor, "{census:?}");
     }

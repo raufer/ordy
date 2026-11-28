@@ -227,3 +227,57 @@ fn a_file_and_an_external_package_of_a_larger_graph_have_nothing_of_the_outside_
     assert_eq!(smaller.missing_from(file).count(), 0);
     assert_eq!(smaller.import_root(package), None);
 }
+
+/// A dotted name that several files bear answers with each of them, in the order of their paths, and a name said to give a file gives no package with no file.
+///
+/// Scenario: a builder is given the files `one/ns/__init__.py`, `two/ns/__init__.py` and `two/ns/m.py`; the two `__init__.py` are each given the module name `ns`, the second first; `two/ns/m.py` is given `ns.m`, which is also said to give a package with no file; and the name `ns` is said to be a namespace package's. The builder is asked the names that several files bear, frozen, and its bytes opened.
+///
+/// Expected behavior:
+/// - the builder freezes, and its bytes open;
+/// - `ns` gives several files, the two `__init__.py` in the order of their paths, and each of them has `ns` as its module name;
+/// - `ns.m` gives its one file, and `ns.m.Entry` resolves to it with one part dropped;
+/// - the names that give something are `ns` and `ns.m`, each once;
+/// - the builder's names that several files bear are `ns` alone, a namespace package's, with its two files.
+#[test]
+fn a_name_that_several_files_bear_answers_with_each_in_the_order_of_their_paths() {
+    let (first, second, module) = ("one/ns/__init__.py", "two/ns/__init__.py", "two/ns/m.py");
+    let mut builder = Builder::default();
+    for path in [module, second, first] {
+        builder.file(path, Kind::Source);
+    }
+    builder.module(second, "ns");
+    builder.module(first, "ns");
+    builder.module(module, "ns.m");
+    builder.package("ns.m");
+    builder.namespace("ns");
+
+    let borne = builder.borne();
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::open(snapshot.as_bytes()).unwrap();
+
+    let paths = |given| -> Vec<&str> {
+        let files = graph.files_of(given).into_iter();
+        files.filter_map(|file| graph.path(file)).collect()
+    };
+    assert!(matches!(graph.gives("ns"), Given::Several(_)));
+    assert_eq!(paths(graph.gives("ns")), [first, second]);
+    let named = |path: &str| graph.file(path).and_then(|file| graph.module(file));
+    assert_eq!((named(first), named(second)), (Some("ns"), Some("ns")));
+    assert_eq!(
+        Some(graph.gives("ns.m")),
+        graph.file(module).map(Given::File)
+    );
+    let resolved = graph.resolve("ns.m.Entry").unwrap();
+    assert_eq!((resolved.module(), resolved.dropped()), ("ns.m", 1));
+    assert_eq!(paths(resolved.given()), [module]);
+    let names: Vec<&str> = graph.given().map(|(name, _)| name).collect();
+    assert_eq!(names, ["ns", "ns.m"]);
+    let namespace = crate::Borne {
+        way: crate::Way::NamespacePackage,
+        files: vec![first.to_owned(), second.to_owned()],
+    };
+    assert_eq!(
+        borne.into_iter().collect::<Vec<_>>(),
+        [("ns".to_owned(), namespace)]
+    );
+}

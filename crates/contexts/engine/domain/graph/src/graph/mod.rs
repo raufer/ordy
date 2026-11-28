@@ -17,6 +17,6 @@ mod view;
 mod tests;
 
 pub use edges::Edges;
-pub use modules::{Given, Resolved};
+pub use modules::{Given, Resolved, Several};
 pub use outside::{External, Missing};
 pub use view::Graph;

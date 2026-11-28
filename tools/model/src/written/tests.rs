@@ -3,8 +3,7 @@
 
 use super::{
     Codebase, Dropped, Found, Given, KEYWORDS, Passed, Project, Root, Source, StatedRoot, States,
-    Unfound,
-    look_up, module_name, package, roots, writable,
+    Unfound, look_up, module_name, package, roots, writable,
 };
 
 mod by_project;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The content of a graph as it is given: files, edges, units, module names, what dotted names give, edges into external packages and missing imports, in any order.
+//! The content of a graph as it is given: files, edges, units, module names, what dotted names give, edges into external packages and missing imports, in any order; and what is counted beside it, the statements that name the outside and the names that several files bear.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -7,6 +7,7 @@ use std::num::NonZeroU32;
 use super::intern::Interner;
 use crate::edge::{Certainty, Loads};
 use crate::kind::Kind;
+use crate::name::first_part;
 
 /// What was given of the kind of a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +44,7 @@ pub(super) struct Drawn {
 pub(super) struct Outside {
     /// The path of the file that it is of.
     pub(super) path: u32,
-    /// The package's import root, or the missing import's name.
+    /// The package's dotted name, or the missing import's name.
     pub(super) name: Box<str>,
     /// The hop word of where its statement stands.
     pub(super) loads: Loads,
@@ -69,6 +70,27 @@ pub struct Statements {
     pub packages: BTreeMap<String, u64>,
     /// How many statements write a missing import.
     pub missing: u64,
+}
+
+/// How several files come to bear one name (2.39 of
+/// `docs/spec/graph.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Way {
+    /// They are the `__init__.py` files of one namespace package.
+    NamespacePackage,
+    /// They are a regular package or a module that several projects each
+    /// hold.
+    SeveralProjects,
+}
+
+/// A dotted name that several files bear, as a builder was given it
+/// (2.40 of `docs/spec/graph.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Borne {
+    /// Which of the two ways it is.
+    pub way: Way,
+    /// The paths of the files that bear the name, in their order.
+    pub files: Vec<String>,
 }
 
 /// Takes the content of a graph in any order, and freezes it.
@@ -126,12 +148,14 @@ pub struct Builder {
     /// The missing imports.
     pub(super) missing: Vec<Outside>,
     /// Each statement that names an external package: its path, where it
-    /// starts, and the package's import root. It is counted, and not
-    /// frozen.
+    /// starts, and the package's name. It is counted, and not frozen.
     pub(super) entered: Vec<(u32, (u32, u32), Box<str>)>,
     /// Each statement that writes a missing import: its path and where it
     /// starts. It is counted, and not frozen.
     pub(super) missed: Vec<Statement>,
+    /// Each dotted name that was said to be a namespace package's. It is
+    /// kept beside the content, and not frozen.
+    pub(super) namespaces: BTreeSet<Box<str>>,
     /// Whether more texts were given than a number of 4 bytes counts.
     pub(super) full: bool,
 }
@@ -151,24 +175,25 @@ impl Builder {
         }
     }
 
-    /// Gives the file at `path` its module name, `name`: one or more parts
-    /// joined by dots, none of them empty; and says with it that the name
-    /// gives the file, since a file's module name is one of the names that
-    /// give it. A file has one module name at most, and a module name is
-    /// one file's. The name is kept as it is given, and nothing is read
-    /// from the path.
+    /// Gives the file at `path` its module name, `name`, which the file
+    /// bears: one or more parts joined by dots, none of them empty; and
+    /// says with it that the name gives the file, since a file's module
+    /// name is one of the names that give it. A file has one module name
+    /// at most, and several files may bear one name. The name is kept as
+    /// it is given, and nothing is read from the path.
     pub fn module(&mut self, path: &str, name: &str) {
         if let Some(path) = self.path(path) {
             self.modules.push((path, name.into()));
         }
     }
 
-    /// Says that the dotted name `name` gives the file at `path`: the file
-    /// that an import statement of that name names. A name gives one thing
-    /// at most, its parent, the name less its last part, gives something
-    /// too, and several names may give one file, as its names under
-    /// several roots do. Nothing is looked up here: whoever knows the
-    /// codebase's roots and their order says what each name gives.
+    /// Says that the dotted name `name` gives the file at `path`: a file
+    /// that an import statement of that name names. A name may give
+    /// several files, each said once; its parent, the name less its last
+    /// part, gives something too; and several names may give one file, as
+    /// its names under several roots do. Nothing is looked up here:
+    /// whoever knows the codebase's roots and each file's search order
+    /// says what each name gives.
     pub fn gives(&mut self, name: &str, path: &str) {
         if let Some(path) = self.path(path) {
             self.given.push((name.into(), Some(path)));
@@ -177,17 +202,55 @@ impl Builder {
 
     /// Says that the dotted name `name` gives a package with no file:
     /// folders through which modules are named, and to which no edge goes.
+    /// A name that is also said to give a file gives that file, and no
+    /// package with no file.
     pub fn package(&mut self, name: &str) {
         self.given.push((name.into(), None));
     }
 
+    /// Says that the files that bear the dotted name `name` are the
+    /// `__init__.py` files of one namespace package (2.39 of
+    /// `docs/spec/graph.md`). It is kept for [`Builder::borne`], and not
+    /// frozen.
+    pub fn namespace(&mut self, name: &str) {
+        self.namespaces.insert(name.into());
+    }
+
+    /// Returns each dotted name that several files were given as their
+    /// module name, with the paths of those files in their order and with
+    /// which way it is: a namespace package's where the name was said to
+    /// be one, and a regular package or a module of several projects
+    /// otherwise (2.40 of `docs/spec/graph.md`). A file given the name
+    /// twice bears it once.
+    #[must_use]
+    pub fn borne(&self) -> BTreeMap<String, Borne> {
+        let mut bearers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for (path, name) in &self.modules {
+            let files = bearers.entry(name).or_default();
+            files.insert(self.paths.text(*path));
+        }
+        let borne = |(name, files): (&str, BTreeSet<&str>)| {
+            let way = if self.namespaces.contains(name) {
+                Way::NamespacePackage
+            } else {
+                Way::SeveralProjects
+            };
+            let files = files.into_iter().map(str::to_owned).collect();
+            (name.to_owned(), Borne { way, files })
+        };
+        let several = bearers.into_iter().filter(|(_, files)| files.len() > 1);
+        several.map(borne).collect()
+    }
+
     /// Gives an edge from the file at `path` into the external package
-    /// whose import root is `package`, a node that is no file, with the hop
-    /// word `loads` of where its statement stands, and the `line` on which
-    /// that statement starts, or none where no statement gives the edge.
-    /// An import root is one part, and no dotted name that gives
-    /// something. An edge given twice is one edge, and keeps the least
-    /// line that it was given with.
+    /// named `package`, a node that is no file, with the hop word `loads`
+    /// of where its statement stands, and the `line` on which that
+    /// statement starts, or none where no statement gives the edge. A
+    /// package is named by one part that gives nothing, its import root;
+    /// or by a dotted name of several parts, whose first part, its import
+    /// root, gives something: a part that a namespace package lacks
+    /// (2.26 of `docs/spec/graph.md`). An edge given twice is one edge,
+    /// and keeps the least line that it was given with.
     pub fn external(&mut self, path: &str, package: &str, loads: Loads, line: Option<NonZeroU32>) {
         if let Some(path) = self.path(path) {
             self.entering.push(Outside {
@@ -205,10 +268,10 @@ impl Builder {
     /// which that statement starts, or none where no statement writes it.
     /// `name` is the dotted name that was looked up, or the name as it is
     /// written, with its dots, where none was, and is kept as it is given.
-    /// A name from the top gives nothing, and its first part gives
-    /// something: where that part gives nothing, the statement names an
-    /// external package. One given twice is one missing import, and keeps
-    /// the least line that it was given with.
+    /// The first part of a name from the top gives something: where that
+    /// part gives nothing, the statement names an external package. One
+    /// given twice is one missing import, and keeps the least line that
+    /// it was given with.
     pub fn missing(&mut self, path: &str, name: &str, loads: Loads, line: Option<NonZeroU32>) {
         if let Some(path) = self.path(path) {
             self.missing.push(Outside {
@@ -221,9 +284,10 @@ impl Builder {
     }
 
     /// Gives a statement of the file at `path`, which starts at `at`, its
-    /// line and its column, and which names the external package whose
-    /// import root is `package`. A statement given twice for one package
-    /// is counted once (2.26 of `docs/spec/graph.md`).
+    /// line and its column, and which names the external package named
+    /// `package`. A statement is counted once for each import root that
+    /// it names, however often it is given (2.26 of
+    /// `docs/spec/graph.md`).
     pub fn statement_entering(&mut self, path: &str, package: &str, at: (u32, u32)) {
         if let Some(path) = self.path(path) {
             self.entered.push((path, at, package.into()));
@@ -241,7 +305,9 @@ impl Builder {
 
     /// Returns what the statements given name outside the codebase,
     /// counted by statement, a statement known by its file and where it
-    /// starts.
+    /// starts, and a package by its import root, the first part of its
+    /// name: the external packages of one import root are counted
+    /// together.
     #[must_use]
     pub fn statements(&self) -> Statements {
         let external: BTreeSet<Statement> = self
@@ -251,7 +317,8 @@ impl Builder {
             .collect();
         let mut packages: BTreeMap<&str, BTreeSet<Statement>> = BTreeMap::new();
         for (path, at, package) in &self.entered {
-            packages.entry(package).or_default().insert((*path, *at));
+            let root = first_part(package);
+            packages.entry(root).or_default().insert((*path, *at));
         }
         let missed: BTreeSet<&Statement> = self.missed.iter().collect();
         let count = |set: usize| u64::try_from(set).unwrap_or(u64::MAX);

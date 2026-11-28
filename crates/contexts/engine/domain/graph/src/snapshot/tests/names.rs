@@ -331,8 +331,8 @@ fn a_snapshot_of_65_536_external_packages_opens_and_one_of_65_537_is_refused() {
 /// Expected behavior:
 /// - the small graph opens as it is;
 /// - `pkh.b`, whose parent is not held, is refused as `Unparented`, at the dotted names;
-/// - the empty import root is refused as `EmptyPart`, `py.est` as `Dotted` and `a` as `Given`, each at the import roots;
-/// - the empty missing import, `pkg..one` and `.kg..one` are refused as `EmptyPart`, `a` as `Given` and `pxg.gone` as `Rootless`, each at the missing imports' names;
+/// - the empty name of an external package is refused as `EmptyPart`, `py.est`, whose first part gives nothing, as `Rootless` and `a` as `Given`, each at the external packages' names;
+/// - the empty missing import, `pkg..one` and `.kg..one` are refused as `EmptyPart` and `pxg.gone` as `Rootless`, each at the missing imports' names;
 /// - each of the two snapshots whose missing import is kept as it is written opens.
 #[test]
 fn a_name_of_the_names_or_of_the_outside_that_is_not_well_made_is_refused() {
@@ -371,33 +371,23 @@ fn a_name_of_the_names_or_of_the_outside_that_is_not_well_made_is_refused() {
         ],
     );
     refused(
-        Fault::Dotted,
+        Fault::Rootless,
         &[(
-            "`py.est`",
+            "the external package `py.est`",
             &[Byte(ExternalNameText, 7, b'.')],
             ExternalNameText,
         )],
     );
     refused(
         Fault::Given,
-        &[
-            (
-                "the import root `a`",
-                &[
-                    Byte(ExternalNameText, 0, b'a'),
-                    Set(ExternalNameOffsets, 1, 1),
-                ],
-                ExternalNameText,
-            ),
-            (
-                "the missing import `a`",
-                &[
-                    Byte(MissingNameText, 0, b'a'),
-                    Set(MissingNameOffsets, 1, 1),
-                ],
-                MissingNameText,
-            ),
-        ],
+        &[(
+            "the import root `a`",
+            &[
+                Byte(ExternalNameText, 0, b'a'),
+                Set(ExternalNameOffsets, 1, 1),
+            ],
+            ExternalNameText,
+        )],
     );
     refused(
         Fault::Rootless,

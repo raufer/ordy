@@ -8,7 +8,7 @@ use ports::{TreeError, TreePath};
 use written::Written;
 
 /// Returns the refusal of a read of `what` that failed for `why`, which is
-/// the library's or the system's own text.
+/// the system's own text or this crate's, and never the library's.
 pub(super) fn unreadable(what: &str, why: &dyn std::fmt::Display) -> TreeError {
     TreeError::Unreadable {
         what: what.to_owned(),
@@ -22,10 +22,16 @@ pub(super) fn absent(error: &std::io::Error) -> bool {
     matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
 }
 
-/// Returns the library's failure `error` as text, with each cause that it
-/// names after it, the system's own text among them.
-pub(super) fn said(error: &gix::Error) -> String {
-    format!("{error:#}")
+/// Returns why the library failed with `error`, in words that hold
+/// nothing of a file of the repository's: the system's own, where the
+/// system refused the library something; and otherwise no more than
+/// `otherwise`, words of this crate's, since the library's own words may
+/// hold a piece of what it read.
+pub(super) fn in_no_words_of_a_file(error: &gix::Error, otherwise: &str) -> String {
+    match error.downcast_any_ref::<std::io::Error>() {
+        Some(system) if system.raw_os_error().is_some() => system.to_string(),
+        Some(_) | None => otherwise.to_owned(),
+    }
 }
 
 /// Returns the refusal of a read of the file at `path` of the working tree

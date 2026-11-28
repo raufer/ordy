@@ -13,6 +13,8 @@
 //! where a folder lists `.git` or `.gitignore` in another case alone, the
 //! name of exactly those bytes, which git opens, is asked of the system,
 //! to tell whether the disk folds case and so gives git the entry there.
+//! `tests/it/nested.rs` and `tests/it/rules.rs` hold the two, each by a
+//! test named for where the disk folds case.
 //!
 //! A tree is one reading of the disk's names: which names a folder lists
 //! is remembered from the first look at it, with whether the folder was
@@ -36,6 +38,7 @@ use ports::{TreeError, TreePath};
 
 use super::failure;
 use super::fold::{Fold, OWN};
+use super::nested::holds_a_repository;
 
 /// The name by which git opens the file of a folder's own exclude rules,
 /// whatever the repository states of case: the file of these bytes, or
@@ -82,8 +85,8 @@ enum Spelled {
 pub(super) struct Listed {
     /// The names that the folder lists.
     pub(super) names: BTreeSet<Vec<u8>>,
-    /// Whether the folder held, at that look, a `.git` that git takes for
-    /// a repository: its own folder, or a file that names one.
+    /// Whether the folder held, at that look, a `.git` that makes it a
+    /// repository of its own, as `nested.rs` tells one.
     repository: bool,
     /// The one of its names that git opens, at that look, as the file of
     /// its own exclude rules, where it lists one.
@@ -254,7 +257,7 @@ impl Disk {
     pub(super) fn listing(&mut self, folder: &[u8], place: &Path) -> Result<&Listed, TreeError> {
         match self.listed.entry(folder.to_vec()) {
             Entry::Occupied(kept) => Ok(kept.into_mut()),
-            Entry::Vacant(room) => Ok(room.insert(listed(folder, place)?)),
+            Entry::Vacant(room) => Ok(room.insert(listed(&self.top, folder, place)?)),
         }
     }
 
@@ -294,8 +297,9 @@ impl Disk {
     }
 }
 
-/// Returns what the folder at `place`, whose path is `folder`, lists.
-fn listed(folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
+/// Returns what the folder at `place`, whose path is `folder`, lists, in
+/// the working tree whose top is `top`.
+fn listed(top: &Path, folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
     let refused = |error: std::io::Error| failure::folder(folder, &error);
     let mut names = BTreeSet::new();
     for entry in std::fs::read_dir(place).map_err(refused)? {
@@ -305,7 +309,7 @@ fn listed(folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
         }
     }
     let own = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
-    let repository = own && gix::discover::is_git(&place.join(".git")).is_ok();
+    let repository = own && holds_a_repository(top, place);
     let rules = rules_among(&names, folder, place)?;
     Ok(Listed {
         names,

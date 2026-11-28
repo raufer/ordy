@@ -26,7 +26,7 @@ fn no_such_file(path: &str) -> Result<Vec<u8>, TreeError> {
 
 /// A folder whose `.git` is no repository is a folder of the tree.
 ///
-/// Scenario: on a clean checkout of the suite's head stand, unrecorded, `stray/a.py` beside an empty folder `stray/.git`, and `other/b.py` beside a file `other/.git` that names a folder which is not there: git takes neither `.git` for a repository.
+/// Scenario: on a clean checkout of the suite's head stand, unrecorded, `stray/a.py` beside an empty folder `stray/.git`, and `other/b.py` beside a file `other/.git` that names, from its own folder, a folder of the tree which is not there: git takes neither `.git` for a repository.
 ///
 /// Expected behavior:
 /// - the tree holds the head's entries, `stray/a.py` and `other/b.py`, and their bytes and tokens;
@@ -38,7 +38,7 @@ fn a_folder_whose_git_is_no_repository_is_a_folder_of_the_tree() {
     let unrecorded = Prepared::new()
         .file("stray/a.py", "a = 1\n")
         .file("other/b.py", "b = 1\n")
-        .file("other/.git", "gitdir: /no/such/folder\n");
+        .file("other/.git", "gitdir: ../no-such-folder\n");
     add(home, &unrecorded, top);
     std::fs::create_dir(top.join("stray/.git")).expect("the empty folder is made");
 

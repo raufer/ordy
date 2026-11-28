@@ -14,6 +14,11 @@
 //! folder listed, and are held under the folder's path as the repository
 //! holds it: the library only parses the rules and matches a path against
 //! them, and reads no file of the working tree itself.
+//!
+//! One file of rules holds [`MOST`] bytes at most. A larger one is not
+//! read: it refuses the working tree by its name, where it stands
+//! outside the folders, and fails the listing, where it is a folder's
+//! own, each as a file that cannot be read does.
 
 use std::path::Path;
 
@@ -25,10 +30,15 @@ use gix::index::entry::Flags;
 use ports::TreeError;
 
 use super::disk::What;
-use super::failure::{said, unreadable};
+use super::failure::{in_no_words_of_a_file, unreadable};
 use super::fold::Fold;
 use super::place;
 use super::walk::Rules;
+
+/// How many bytes one file of rules holds at most: 4 MiB. The one home of
+/// the number: the two files outside the folders, a folder's own and the
+/// rules that the index holds for a folder are each held to it.
+pub(super) const MOST: usize = 4 * 1024 * 1024;
 
 /// How a file of rules is parsed: as git parses one.
 const AS_GIT: Ignore = Ignore {
@@ -48,8 +58,9 @@ const AS_GIT: Ignore = Ignore {
 /// # Errors
 ///
 /// [`TreeError::Unreadable`], when the system will not say what stands on
-/// the way to one of the two, and when what a way ends at cannot be
-/// opened or read, a folder among it, on which git stops.
+/// the way to one of the two; when what a way ends at cannot be opened or
+/// read, a folder among it, on which git stops; and when it holds more
+/// than [`MOST`] bytes.
 pub(super) fn outside(
     repository: &gix::Repository,
     top: &Path,
@@ -67,7 +78,7 @@ pub(super) fn outside(
     let mut lists = Search::default();
     for (start, along, what) in stated.into_iter().chain([kept]) {
         let refused = |error: &std::io::Error| unreadable(what, error);
-        if let Some(bytes) = place::read(start, along).map_err(|error| refused(&error))? {
+        if let Some(bytes) = place::read(start, along, MOST).map_err(|error| refused(&error))? {
             lists
                 .add_patterns_buffer(&bytes, start.join(along), None, AS_GIT)
                 .map_err(|error| refused(&error))?;
@@ -84,6 +95,14 @@ pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeEr
 /// `.gitignore`, where a sparse checkout left that file off the disk, as
 /// git reads them there, with a full index. A sparse index holds such a
 /// folder as one entry, and gives no rules of it here.
+///
+/// # Errors
+///
+/// [`TreeError::Unreadable`], when the library does not give the object
+/// that holds the rules, in the system's own words or in this crate's and
+/// never in the library's, which may hold a piece of what it read; and
+/// when the object holds more than [`MOST`] bytes, which is asked before
+/// it is read.
 pub(super) fn left_off(
     repository: &gix::Repository,
     index: &gix::index::State,
@@ -95,12 +114,28 @@ pub(super) fn left_off(
     let Some(entry) = skipped else {
         return Ok(None);
     };
+    let refused = |why: &dyn std::fmt::Display| {
+        let what = "The rules of a folder that a sparse checkout left off the disk";
+        unreadable(what, why)
+    };
+    let ungiven = |error: &gix::Error| {
+        refused(&in_no_words_of_a_file(
+            error,
+            "the git library does not give them",
+        ))
+    };
+    let size = repository
+        .find_header(entry.id)
+        .map_err(|error| ungiven(&error))?
+        .size();
+    if usize::try_from(size).map_or(true, |size| size > MOST) {
+        return Err(refused(&format!(
+            "they hold more than {MOST} bytes, the most that is read of one file"
+        )));
+    }
     match repository.find_object(entry.id) {
         Ok(object) => Ok(Some(object.data.clone())),
-        Err(error) => Err(unreadable(
-            "The rules of a folder that a sparse checkout left off the disk",
-            &said(&error),
-        )),
+        Err(error) => Err(ungiven(&error)),
     }
 }
 

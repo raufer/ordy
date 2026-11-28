@@ -31,9 +31,9 @@ impl Builder {
     /// Returns the external packages' names in order, and the edges into
     /// them in theirs, each once, with the least line that it was given
     /// with, a line before none; none where the packages are more than a
-    /// snapshot holds. A package's name is one part that is none of
-    /// `given`, the names that give something, or several parts of which
-    /// the first is one of them.
+    /// snapshot holds. A package's name is none of `given`, the names
+    /// that give something: one part, or several parts of which the first
+    /// is one of them.
     pub(super) fn entering(
         &self,
         files: &[Option<u32>],
@@ -52,8 +52,10 @@ impl Builder {
         }
         let roots: BTreeSet<&str> = self.entering.iter().map(|edge| &*edge.name).collect();
         let roots: Vec<&str> = roots.into_iter().collect();
-        let named =
-            |name: &str| is_dotted(name) && (is_one_part(name) != gives(given, first_part(name)));
+        let named = |name: &str| {
+            let rooted = is_one_part(name) || gives(given, first_part(name));
+            is_dotted(name) && rooted && !gives(given, name)
+        };
         let no_root = roots.iter().find(|name| !named(name));
         if let Some(package) = no_root {
             return Err(BuildError::ImportRoot {

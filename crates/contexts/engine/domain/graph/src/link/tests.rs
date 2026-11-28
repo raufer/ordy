@@ -12,13 +12,16 @@ use super::{Codebase, LazyMode, TOP, Twice, Written, link};
 use crate::Found;
 use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
+mod bounds;
 mod hop;
 mod kinds;
 mod lazy;
 mod lines;
 mod names;
+mod portions;
 mod possible;
 mod projects;
+mod shared;
 mod statements;
 
 /// The place of every statement that a test gives no line of its own: the
@@ -173,6 +176,50 @@ fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> F
 /// the order given.
 fn given(roots: &[&str]) -> Found {
     Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
+}
+
+/// Returns what is found of the roots where each of `projects`, a folder,
+/// states the roots beside it, one at least, in their order.
+fn stated(projects: &[(&str, &[&str])]) -> Found {
+    let rooted = |(folder, roots): &(&str, &[&str])| {
+        let mut roots = roots.iter().map(|root| (*root).to_owned());
+        let rooted = crate::Rooted::Stated {
+            root: roots.next().unwrap_or_default(),
+            more: roots.collect(),
+            dropped: Vec::new(),
+        };
+        ((*folder).to_owned(), rooted)
+    };
+    Found::Projects(projects.iter().map(rooted).collect())
+}
+
+/// The edge that a statement at the top level gives to `to`, as certain,
+/// by the label `label`.
+fn sure<'given>(to: &'given str, label: &'given str) -> Loaded<'given> {
+    (to, Certainty::Certain, Loads::AtImport, label)
+}
+
+/// The edge that a statement at the top level gives to `to`, as possible,
+/// by the label `label`.
+fn may<'given>(to: &'given str, label: &'given str) -> Loaded<'given> {
+    (to, Certainty::Possible, Loads::AtImport, label)
+}
+
+/// An edge as `loaded` gives it: the path that it goes to, its certainty,
+/// its hop word and its label.
+type Loaded<'given> = (&'given str, Certainty, Loads, &'given str);
+
+/// Returns the names of the missing imports of the file at `path` in
+/// `graph`, in the graph's order.
+fn lacks<'bytes>(graph: &Graph<'bytes, Head>, path: &str) -> Vec<&'bytes str> {
+    let file = graph.file(path).unwrap();
+    graph.missing_from(file).map(|import| import.name).collect()
+}
+
+/// Returns the names of the external packages of `graph`, in its order.
+fn outside<'bytes>(graph: &Graph<'bytes, Head>) -> Vec<&'bytes str> {
+    let named = |id| graph.external_name(id);
+    graph.externals().filter_map(named).collect()
 }
 
 /// Returns the snapshot of the codebase of `files`, each a path and its

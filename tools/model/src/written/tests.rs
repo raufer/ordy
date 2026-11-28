@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/namespace.rs` those of a namespace package, `tests/several.rs` those of a file's search order and of a name that several projects hold, `tests/statements.rs` that of the statements of one file told apart, `tests/lines.rs` those of the line that each edge keeps, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/judged.rs` those of the path judged for a stated root, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
+//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/namespace.rs` those of a namespace package, `tests/several.rs` those of a file's search order and of a name that several projects hold, `tests/portions.rs` those of a part that several portions of a namespace package hold, `tests/lacking.rs` those of a part that a package lacks, `tests/orders.rs` those of what is read in whose search order, `tests/statements.rs` that of the statements of one file told apart, `tests/lines.rs` those of the line that each edge keeps, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/judged.rs` those of the path judged for a stated root, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
 
 use super::{
     Codebase, Dropped, Found, Given, KEYWORDS, Passed, Project, Root, Source, StatedRoot, States,
@@ -10,8 +10,11 @@ mod by_project;
 mod found;
 mod judged;
 mod kinds;
+mod lacking;
 mod lines;
 mod namespace;
+mod orders;
+mod portions;
 mod possible;
 mod reading;
 mod several;

@@ -70,6 +70,34 @@ fn an_external_package_named_by_what_is_no_import_root_is_refused() {
     }
 }
 
+/// An external package named by a dotted name of several parts that gives something is refused, and one named by a name that only begins with such a name is not.
+///
+/// Scenario: the members are 4 graphs of one file `a.py`, whose module name is `a`, with the packages with no file `ns` and `ns.held` and the dotted name `ns.held.file`, which gives the file, each with one edge from the file into an external package named: `ns.held`, which gives a package with no file; `ns.held.file`, which gives the file; `ns.held.gone`, which gives nothing under a name that gives something; and `ns.heldover`.
+///
+/// Expected behavior:
+/// - each of the first two is refused as `ImportRoot`, with the name given;
+/// - the other two freeze.
+#[test]
+fn an_external_package_named_by_several_parts_that_give_something_is_refused() {
+    let entering = |package: &str| {
+        let mut builder = named();
+        builder.package("ns.held");
+        builder.gives("ns.held.file", "a.py");
+        builder.external("a.py", package, Loads::AtImport, None);
+        builder.freeze().err()
+    };
+
+    for package in ["ns.held", "ns.held.file"] {
+        let refused = BuildError::ImportRoot {
+            package: package.to_owned(),
+        };
+        assert_eq!(entering(package), Some(refused), "{package}");
+    }
+    for package in ["ns.held.gone", "ns.heldover"] {
+        assert_eq!(entering(package), None, "{package}");
+    }
+}
+
 /// A missing import whose name is none is refused, and a name from the top under a part that gives something, or a name as it is written, is not.
 ///
 /// Scenario: the members are 13 graphs of one file `a.py`, whose module name is `a`, with the package with no file `ns`, each with one missing import of the file. Five names are none: the empty name; `ns..x` and `.ns..x`, with an empty part; `ns.`, which ends with a dot; and `requests.get`, whose first part gives nothing. Eight are missing imports: `a.gone` and `ns.gone.deep`, from the top; `a` and `ns`, which give something, as a name does that another file's own project holds and this file's does not; and `.`, `...`, `.x` and `..ns.x`, each as it is written.

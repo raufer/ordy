@@ -101,15 +101,17 @@ fn a_graph_given_by_its_projects_is_read_in_each_file_s_search_order() {
     );
 }
 
-/// A list of projects that cannot be read, and one given beside `roots`, are each refused at their line.
+/// A list of projects that cannot be read, one given beside `roots`, a project whose folder holds no file and a file under no project are each refused at their line.
 ///
-/// Scenario: the members are four changes of the case, one at a time: `roots` given beside `projects`, on a line of its own before it; the first project given a key `src`; the second given no root; and the third given no `folder`.
+/// Scenario: the members are six changes of the case, one at a time: `roots` given beside `projects`, on a line of its own before it; the first project given a key `src`; the second given no root; the third given no `folder`; the first project's folder misspelt `aa`, which holds no file of the graph; and the third project left out of the list, so that `c/main.py` stands under none.
 ///
 /// Expected behavior:
 /// - `roots` beside `projects` fails at the line of `roots`, 6, as a graph that gives both;
 /// - the stray key fails at its project's line, 7, as no key of the table;
 /// - the project with no root fails at its line, 8, as giving none;
-/// - the project with no folder fails at its line, 9, as lacking the key.
+/// - the project with no folder fails at its line, 9, as lacking the key;
+/// - the misspelt folder fails at its project's line, 7, as one that holds no file of the graph;
+/// - the file under no project fails at the line of `projects`, 6, named.
 #[test]
 fn projects_that_cannot_be_read_or_that_stand_beside_roots_are_refused_at_their_line() {
     let members = [
@@ -133,6 +135,16 @@ fn projects_that_cannot_be_read_or_that_stand_beside_roots_are_refused_at_their_
             "{ roots = [\"c\"] }",
             "projects.md:9: The table lacks the key `folder`.",
         ),
+        (
+            "{ folder = \"a\", roots = [\"a\"] }",
+            "{ folder = \"aa\", roots = [\"a\"] }",
+            "projects.md:7: The project `aa` holds no file of the graph.",
+        ),
+        (
+            "  { folder = \"c\", roots = [\"c\"] },\n",
+            "",
+            "projects.md:6: The file `c/main.py` stands under no project of `projects`. List the top, `.`, as a project where a file stands outside the others.",
+        ),
     ];
 
     let failures = members.map(|(from, to, _)| {
@@ -142,4 +154,116 @@ fn projects_that_cannot_be_read_or_that_stand_beside_roots_are_refused_at_their_
     for ((_, to, expected), failure) in members.iter().zip(failures) {
         assert_eq!(failure, Err(vec![(*expected).to_owned()]), "{to}");
     }
+}
+
+/// A project's second root is tried after its first, in the order given.
+///
+/// Scenario: the case is changed in one place: the project `a` gives two roots, `a/first`, which holds no file, and then `a`, which holds its two files.
+///
+/// Expected behavior:
+/// - the case holds as before, two judgments and one set: `a/main.py` still names its own project's `utils.py`, which only the second root gives.
+#[test]
+fn a_project_s_second_root_is_tried_after_its_first() {
+    let later = changed(
+        "{ folder = \"a\", roots = [\"a\"] }",
+        "{ folder = \"a\", roots = [\"a/first\", \"a\"] }",
+    );
+
+    let checked = checked("projects.md", &later, &Model, &pages());
+
+    assert_eq!(
+        checked.map(|(held, _)| held),
+        Ok(Held {
+            judged: 2,
+            selected: 1
+        })
+    );
+}
+
+/// The case of [`ORDERED`] with its projects in the order `first` and then `second`, and the verdict and the certainty that the order gives.
+fn ordered(first: &str, second: &str, verdict: &str, certainty: &str) -> String {
+    let project = |folder: &str| format!("{{ folder = \"{folder}\", roots = [\"{folder}\"] }}");
+    ORDERED
+        .replace("FIRST", &project(first))
+        .replace("SECOND", &project(second))
+        .replace("VERDICT", verdict)
+        .replace("CERTAINTY", certainty)
+}
+
+/// A case whose reading turns on the order of its projects: `a` holds a
+/// regular package `pkg` with the module `m`, `b` holds a package `pkg`
+/// whose `__init__.py` binds `__path__`, and `c/main.py`, of a project
+/// that holds neither, imports `pkg.m`. Four words stand for the two
+/// projects, the verdict and the certainty.
+const ORDERED: &str = r#"# A graph whose projects stand in an order
+
+```toml layer-1
+[graphs.tree]
+files = ["a/pkg/__init__.py", "a/pkg/m.py", "b/pkg/__init__.py", "c/main.py"]
+projects = [
+  FIRST,
+  SECOND,
+  { folder = "c", roots = ["c"] },
+]
+written = [
+  { in = "c/main.py", import = "pkg.m" },
+]
+binds = [["b/pkg/__init__.py", "__path__"]]
+
+[[rules]]
+id = "c-reaches-no-module"
+form = "forbid"
+subject = ["c/main.py"]
+grain = "files"
+to = ["a/pkg/m.py"]
+
+[[judged]]
+rule = "c-reaches-no-module"
+on = "tree"
+verdict = "VERDICT"
+breaches = [
+  { member = "c/main.py", reached = "a/pkg/m.py", chain = ["c/main.py", "a/pkg/m.py"], certainty = "CERTAINTY" },
+]
+```
+
+```toml layer-2
+waits_for = ["graph.md 2.6"]
+tree = { "c/main.py" = "import pkg.m\n" }
+
+[[commands]]
+line = 'ordy check'
+words = ["check"]
+exit = 4
+answer = "a sketch"
+```
+
+- **Sketch, [`graph.md`](graph.md) 2.6:** what the answer waits for.
+"#;
+
+/// The projects of a case are taken in the order given, which is the codebase's: the first of two projects that hold a name decides what it is for a file of a third.
+///
+/// Scenario: the members are two cases of one graph: `a` holds a regular package `pkg` with the module `m`, `b` holds a package `pkg` whose `__init__.py` binds `__path__`, and `c/main.py`, whose own project holds neither, imports `pkg.m`. In the first the projects stand as `a`, `b`, `c`, and the case states that its forbid from `c/main.py` to `a/pkg/m.py` is possibly broken, by a possible breach; in the second they stand as `b`, `a`, `c`, and it states the forbid broken, by a certain breach.
+///
+/// Expected behavior:
+/// - the first holds: the regular package of `a` comes first, the statement is read once in each project, and its edge to the module is possible;
+/// - the second holds: the package of `b` comes first, the name is one namespace package over both folders, and the edge to its module is certain;
+/// - each case fails with the other's verdict.
+#[test]
+fn the_projects_of_a_case_are_taken_in_the_order_given() {
+    let held = Ok(Held {
+        judged: 1,
+        selected: 0,
+    });
+    let judged = |case: String| {
+        let checked = checked("ordered.md", &case, &Model, &pages());
+        checked.map(|(held, _)| held)
+    };
+
+    assert_eq!(
+        judged(ordered("a", "b", "possibly broken", "possible")),
+        held
+    );
+    assert_eq!(judged(ordered("b", "a", "broken", "certain")), held);
+    assert!(judged(ordered("a", "b", "broken", "certain")).is_err());
+    assert!(judged(ordered("b", "a", "possibly broken", "possible")).is_err());
 }

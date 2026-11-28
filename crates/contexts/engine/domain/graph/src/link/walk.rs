@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use super::lookup::{Lookup, Part};
+use super::order::{Order, Place};
 
 /// The files of each part of a name that gives any, from the first part
 /// on.
@@ -40,8 +41,10 @@ pub(super) struct Looked {
     /// empty, which no statement writes, is no package's.
     pub(super) first: bool,
     /// The external package that the name is of, where it gives nothing
-    /// at a later part that is looked up in a namespace package: the
-    /// dotted name down to that part (2.26).
+    /// at a later part and each package above that part is a namespace
+    /// package: the dotted name down to that part (2.26).
+    /// `a_part_lacking_under_a_regular_package_is_a_missing_import` of
+    /// `tests/bounds.rs` holds that a regular package above ends it.
     pub(super) outside: Option<Rc<str>>,
 }
 
@@ -55,9 +58,10 @@ impl Looked {
         }
     }
 
-    /// Returns whether the name gives nothing at a later part that is
-    /// looked up in a regular package or in a module: what a missing
-    /// import is written for (2.27).
+    /// Returns whether the name gives nothing at a later part that no
+    /// portion outside the codebase may hold, a part looked up in a
+    /// module or under a regular package: what a missing import is
+    /// written for (2.27).
     pub(super) fn lacks(&self) -> bool {
         self.gives == Given::Nothing && self.first && self.outside.is_none()
     }
@@ -100,12 +104,8 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// Returns the names of `index`, none looked up.
     pub(super) fn new(index: &'index Lookup<'given>) -> Self {
         let none: Met = Rc::from([]);
-        let start = |(order, searched): (usize, &super::lookup::Order)| {
-            let roots = Part {
-                places: Rc::clone(searched.places()),
-                files: Rc::from([]),
-                namespace: false,
-            };
+        let start = |(order, searched): (usize, &Order)| {
+            let roots = Part::roots(Rc::clone(searched.places()));
             State {
                 order,
                 parts: 0,
@@ -160,9 +160,9 @@ impl<'index, 'given> Lookups<'index, 'given> {
                 let files = std::iter::once(Rc::clone(&last.files));
                 before.iter().cloned().chain(files).collect()
             };
-            let taken = self.index.part_in(order, &last.places, part);
+            let taken = self.index.part_in(order, last, part);
             if taken.is_empty() {
-                let lacking = state.parts > 0 && last.namespace;
+                let lacking = state.parts > 0 && last.reaches_outside;
                 walks.push(Walk::Ended(Looked {
                     on_the_way: Rc::clone(&met),
                     gives: Given::Nothing,
@@ -192,9 +192,16 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// roots, in that order, and each later part in the package that the
     /// part before it gave; a part looked up in a module, or after a part
     /// that gave nothing, gives nothing (2.19, 2.20). There is one
-    /// reading, save where the file's own project holds none of a part
-    /// and several projects each hold a regular package or a module of
-    /// it: then one for each, in the codebase's order (2.39).
+    /// reading, save where several places hold a module or a regular
+    /// package of a part and it is not known which Python takes: where
+    /// the file's own project holds none and several projects do, and
+    /// where several portions do of a namespace package whose first
+    /// portion is not known; then one for each (2.39). Each such reading
+    /// takes a module or a regular package there, so none names an
+    /// external package: a part lacking further on stands under a
+    /// regular package, which
+    /// `no_reading_of_a_statement_read_in_several_projects_names_an_external_package`
+    /// of `tests/bounds.rs` holds.
     pub(super) fn look_up(&mut self, order: usize, name: &str) -> Vec<Looked> {
         let mut state = order;
         let mut end = 0;
@@ -228,7 +235,7 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// alone is the same in every order, and is walked once.
     pub(super) fn names(&mut self) -> BTreeMap<String, BTreeSet<usize>> {
         let mut names: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
-        let mut walked: BTreeSet<(String, Vec<super::lookup::Place>)> = BTreeSet::new();
+        let mut walked: BTreeSet<(String, Vec<Place>)> = BTreeSet::new();
         let orders = self.index.orders().len();
         let mut packages: Vec<(String, usize)> =
             (0..orders).map(|at| (String::new(), at)).collect();

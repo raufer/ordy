@@ -99,8 +99,8 @@ fn paired(
 }
 
 /// Holds the external packages and the edges into them: the packages'
-/// names stand in order, none twice, each one part that no dotted name of
-/// the snapshot is, or several parts of which the first is one; each
+/// names stand in order, none twice, each no dotted name of the snapshot,
+/// of one part, or of several parts of which the first is one; each
 /// file's edges go into packages of the snapshot, by
 /// their package and then their hop word, none twice, with a line or none
 /// for each; and each package has an edge into it.
@@ -135,7 +135,7 @@ fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
     if any(&|name| !is_one_part(name) && given.find(first_part(name)).is_none()) {
         return Err(refused(text, Fault::Rootless));
     }
-    if any(&|name| is_one_part(name) && given.find(name).is_some()) {
+    if any(&|name| given.find(name).is_some()) {
         return Err(refused(text, Fault::Given));
     }
     let offsets = sections.numbers(Section::ExternalOffsets);

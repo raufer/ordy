@@ -84,7 +84,7 @@ fn keyed(key: &str, required: &[&str]) -> Value {
 /// Returns the schema of the roots that a profile was read under, and of the projects passed over.
 fn roots() -> Value {
     json!({
-        "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; and each project passed over, with why.",
+        "description": "The roots that the graph was read under, in the codebase's order, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; and each project passed over, with why.",
         "type": "object",
         "properties": {
             "used": bounded(

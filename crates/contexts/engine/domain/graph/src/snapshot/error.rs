@@ -36,8 +36,7 @@ pub enum Fault {
     /// A dotted name of the section has more than one part, and the
     /// section does not hold its parent, the name less its last part.
     Unparented,
-    /// An external package's name of one part is a dotted name that gives
-    /// something.
+    /// An external package's name is a dotted name that gives something.
     Given,
     /// The first part of a missing import's name, written from the top,
     /// gives nothing: the name is an external package's; or the first

@@ -3,9 +3,15 @@
 //!
 //! `roots` is the ordered list of the roots as they are given, `.` for the
 //! top; or, in its place, `projects` is the list of the projects, each a
-//! table of `folder`, its folder, and `roots`, the roots that it gives, one
-//! at least, in their order, so that each file is read in its own search
-//! order. `written` is a
+//! table of `folder`, its folder, `.` for the top, and `roots`, the roots
+//! that it gives, one at least, in their order, so that each file is read
+//! in its own search order. The list is taken as it is given: the projects
+//! in its order, which is the codebase's, and no project beside them, so a
+//! case that does not list the top reads its graph under no root of the
+//! top. Each project's folder holds a file of the graph, and each file
+//! stands under the folder of one of the projects: a folder that holds
+//! none, as a misspelt one does, is refused at its project's line, and a
+//! file under none at the list's. `written` is a
 //! list of statements, each a table of `in`, the file that holds it; either
 //! `import`, a dotted name, or `from`, a dotted name or dots and then a
 //! dotted name or none, with `names`, the names that it imports, one at
@@ -244,17 +250,32 @@ fn binds(
     Ok((bound, Some(given.span().start)))
 }
 
-/// Returns what the list `projects` finds of a graph's roots: each project
-/// a table of `folder`, its folder, and `roots`, the roots that it gives,
-/// one at least, in their order, the projects in the order given; or a
-/// fault at an item that is no such table.
-fn by_project(at: At<'_>, projects: &Value<'_>) -> Result<Found, String> {
-    let mut found = Vec::new();
+/// Returns whether the file at `path` stands under `folder`, the top, `.`,
+/// holding every file.
+fn holds(folder: &str, path: &str) -> bool {
+    let inside = |rest: &str| rest.starts_with('/');
+    folder == "." || path.strip_prefix(folder).is_some_and(inside)
+}
+
+/// Returns what the list `projects` finds of the roots of a graph of
+/// `files`: each project a table of `folder`, its folder, and `roots`, the
+/// roots that it gives, one at least, in their order, the projects in the
+/// order given; or a fault at an item that is no such table, at a project
+/// whose folder holds no file of the graph, or at the list where a file
+/// stands under no project's folder.
+fn by_project(at: At<'_>, projects: &Value<'_>, files: &[String]) -> Result<Found, String> {
+    let mut found: Vec<(String, Rooted)> = Vec::new();
     for item in list(at, projects)? {
         let mut fields = Fields::new(at, table(at, item)?, item.span().start);
         let folder = text(at, fields.required("folder")?)?;
         let roots = fields.required("roots")?;
         fields.done()?;
+        if !files.iter().any(|file| holds(&folder, file)) {
+            return Err(at.fault(
+                item.span().start,
+                &format!("The project `{folder}` holds no file of the graph."),
+            ));
+        }
         let mut given = texts(at, roots)?.into_iter();
         let Some(root) = given.next() else {
             return Err(at.fault(
@@ -268,6 +289,13 @@ fn by_project(at: At<'_>, projects: &Value<'_>) -> Result<Found, String> {
             dropped: Vec::new(),
         };
         found.push((folder, rooted));
+    }
+    let placed = |file: &&String| found.iter().any(|(folder, _)| holds(folder, file));
+    if let Some(file) = files.iter().find(|file| !placed(file)) {
+        return Err(at.fault(
+            projects.span().start,
+            &format!("The file `{file}` stands under no project of `projects`. List the top, `.`, as a project where a file stands outside the others."),
+        ));
     }
     Ok(Found::Projects(found))
 }
@@ -292,7 +320,7 @@ pub(crate) fn written(
     let (missing, missing_at) = kept(at, fields, "missing")?;
     let (found, statements) = match (roots, projects, statements) {
         (Some(roots), None, Some(statements)) => (Found::Given(texts(at, roots)?), statements),
-        (None, Some(projects), Some(statements)) => (by_project(at, projects)?, statements),
+        (None, Some(projects), Some(statements)) => (by_project(at, projects, files)?, statements),
         (roots, projects, other) => {
             let alone = roots.or(projects).or(other).map(|value| value.span().start);
             let Some(start) = alone.or(bound_at).or(external_at).or(missing_at) else {

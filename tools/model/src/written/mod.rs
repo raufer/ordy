@@ -9,8 +9,9 @@
 //! `kind.rs` reads a file's kind, source or test, from its path;
 //! `codebase.rs` holds a [`Codebase`]: its files, what is found of its roots,
 //! and each [`Import`] as its statement writes it; `names.rs` a file's
-//! module name and its package; `lookup.rs` what a dotted name gives a file, part
-//! by part, in the file's search order and by the kind of each part; `certainty.rs`
+//! module name and its package; `order.rs` a file's search order; `lookup.rs`
+//! what a dotted name gives a file, part by part, in that order and by what
+//! each part is there; `certainty.rs`
 //! whether an edge to a module that a package's file may make is certain;
 //! `borne.rs` the names that several files bear; `read.rs` the codebase as read, [`AsRead`]: the edges between files, the edges
 //! into external packages, and each file's missing imports, each with the line that it keeps. Nothing here reads a file's text: an
@@ -24,6 +25,7 @@ mod codebase;
 mod kind;
 mod lookup;
 mod names;
+mod order;
 mod read;
 mod roots;
 mod stated;

@@ -1,105 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Linking held equal to the reference model's reading where several projects give the roots and several files bear one name, on codebases drawn from seeds (2.36 to 2.40 of `docs/spec/graph.md`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use fastrand::Rng;
-use model::Imported;
-use model::graph::Certainty;
-use model::written::{AsRead, Given, Way, look_up, module_name, read};
+use model::written::{Way, module_name, read};
 use ordy_graph::{Graph, Head};
 
 use crate::link::{Outside, built, edges, given_to_some_file, outside};
-use crate::written::modelled::asked;
-use crate::written::{Layout, Written, in_projects};
+use crate::written::in_projects;
 
-/// Returns how many files of `drawn` are of a project that stands inside
-/// another project than the top, and how many are of a project that
-/// gives a root that an earlier project gives too.
-fn placed(drawn: &Written) -> (usize, usize) {
-    let Layout::Projects(projects) = drawn.layout else {
-        return (0, 0);
-    };
-    let holds = |folder: &str, path: &str| {
-        folder == "."
-            || path
-                .strip_prefix(folder)
-                .is_some_and(|rest| rest.starts_with('/'))
-    };
-    let mut counts = (0, 0);
-    for path in &drawn.paths {
-        let own = projects
-            .iter()
-            .enumerate()
-            .filter(|(_, (folder, _))| holds(folder, path))
-            .max_by_key(|(_, (folder, _))| if *folder == "." { 0 } else { folder.len() });
-        let Some((at, (folder, roots))) = own else {
-            continue;
-        };
-        let inside = projects
-            .iter()
-            .any(|(outer, _)| *outer != "." && outer != folder && holds(outer, folder));
-        let earlier = projects.iter().take(at).flat_map(|(_, roots)| roots.iter());
-        let shared = earlier.into_iter().any(|root| roots.contains(root));
-        counts.0 += usize::from(inside);
-        counts.1 += usize::from(shared);
-    }
-    counts
-}
+mod census;
 
-/// Adds to `census` what `drawn`, read by the model as `as_read` from
-/// `codebase`, holds of what the rule of kinds exists for.
-fn counted(census: &mut [usize; 9], drawn: &Written, codebase: &model::Codebase, as_read: &AsRead) {
-    let of = |way: Way| as_read.borne.values().filter(move |borne| borne.way == way);
-    let inits: BTreeSet<&String> = of(Way::NamespacePackage)
-        .flat_map(|borne| borne.files.iter())
-        .collect();
-    census[0] += of(Way::NamespacePackage).count();
-    census[1] += of(Way::SeveralProjects).count();
-    let possible = |edge: &&model::graph::Edge| edge.certainty == Certainty::Possible;
-    census[2] += as_read
-        .edges
-        .iter()
-        .filter(possible)
-        .filter(|edge| inits.contains(&edge.to))
-        .count();
-    for (path, import) in &codebase.imports {
-        let Some(module) = asked(&import.imported, path, codebase) else {
-            continue;
-        };
-        let name = match &import.imported {
-            Imported::Name { name, .. } => format!("{module}.{name}"),
-            Imported::Module { .. } | Imported::Star { .. } => module,
-        };
-        let looked = look_up(&name, path, codebase);
-        census[3] += usize::from(looked.len() > 1);
-        let among = |files: &Vec<String>| files.len() > 1 && files.contains(path);
-        let own = looked.iter().any(|looked| {
-            let given = matches!(&looked.gives, Given::Several(files) if among(files));
-            given || looked.on_the_way.iter().any(among)
-        });
-        census[4] += usize::from(own);
-    }
-    census[5] += as_read
-        .external
-        .iter()
-        .filter(|edge| edge.package.contains('.'))
-        .count();
-    let (inside, shared) = placed(drawn);
-    census[6] += inside;
-    census[7] += shared;
-    census[8] += drawn
-        .paths
-        .iter()
-        .filter(|path| path.ends_with("__init__.py"))
-        .filter(|path| {
-            codebase
-                .binds
-                .contains(&((*path).clone(), "__path__".to_owned()))
-        })
-        .filter(|path| module_name(path, codebase).is_some())
-        .count();
-}
+use census::{COUNTS, FLOORS, counted};
 
 /// Linking reads a codebase of several projects, and each name that several files bear, as the reference model reads them.
 ///
@@ -111,10 +24,10 @@ fn counted(census: &mut [usize; 9], drawn: &Written, codebase: &model::Codebase,
 /// - each file has the module name that the model gives it, or none;
 /// - the dotted names that give something are those that the model gives some file something for, each with every file that it gives one of them;
 /// - the names that several files bear are the model's, each with its files in the order of their paths and with its way;
-/// - the draws hold at least 100 names that the `__init__.py` files of a namespace package bear and 400 that a regular package or a module of several projects bears; 600 possible edges to an `__init__.py` of a namespace package; 60 imports read once in each of several projects; 130 imports of an `__init__.py` that meet the several `__init__.py` of its own package; 600 edges into external packages named by a dotted name; 150 files of a project inside a project, and 700 of a project that gives a root that an earlier one gives too; and 350 `__init__.py` that bind `__path__` and bear a name.
+/// - the draws hold at least the floor of each count of `several/census.rs`, in its order: 100 names that the `__init__.py` files of a namespace package bear and 400 that a regular package or a module of several places bears; 600 possible edges to an `__init__.py` of a namespace package; 230 imports read once in each of several places; 130 imports of an `__init__.py` that meet the several of its own package; 600 edges into an external package of a dotted name; 50 imports whose reading turns on their file's project standing inside another; 75 read in a copy under a root that two projects give; 30 that reach a portion with none of the package's `__init__.py`; 20 missing imports of a part that a namespace package lacks under a regular package; 120 imports that take the first portion's file over their own project's; 160 read once in each of several portions of a package that several `__init__.py` bear; 45 `from` statements that name a namespace package's files since one of them makes the name; and 125 that name a module of a package that several `__init__.py` bear.
 #[test]
 fn linking_reads_several_projects_and_each_name_that_several_files_bear_as_the_model_reads_them() {
-    let mut census = [0_usize; 9];
+    let mut census = [0_usize; COUNTS];
     for seed in 0..600 {
         let mut rng = Rng::with_seed(seed);
         let drawn = in_projects(&mut rng);
@@ -178,8 +91,7 @@ fn linking_reads_several_projects_and_each_name_that_several_files_bear_as_the_m
         assert_eq!(borne, expected, "seed {seed}: {drawn:?}");
         counted(&mut census, &drawn, &codebase, &as_read);
     }
-    let floors = [100, 400, 600, 60, 130, 600, 150, 700, 350];
-    for (count, floor) in census.iter().zip(floors) {
+    for (count, floor) in census.iter().zip(FLOORS) {
         assert!(*count >= floor, "{census:?}");
     }
 }

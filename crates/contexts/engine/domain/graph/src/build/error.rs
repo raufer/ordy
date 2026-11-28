@@ -81,7 +81,7 @@ pub enum BuildError {
         path: String,
     },
     /// An external package is named by what names none: a text that is
-    /// empty or has an empty part; one part that gives something; or
+    /// empty or has an empty part; a dotted name that gives something; or
     /// several parts whose first, its import root, gives nothing.
     ImportRoot {
         /// The text given as the package's name.
@@ -159,7 +159,7 @@ impl fmt::Display for BuildError {
             ),
             Self::ImportRoot { package } => write!(
                 formatter,
-                "The external package `{package}` is named by what names none: it is empty or has an empty part, it is one part that gives something, or its first part gives nothing. Name an external package by the first part of a name, where that part gives nothing, or by the dotted name down to the part that a namespace package lacks."
+                "The external package `{package}` is named by what names none: it is empty or has an empty part, it is a dotted name that gives something, or it has several parts and its first part gives nothing. Name an external package by the first part of a name, where that part gives nothing, or by the dotted name down to the part that a namespace package lacks."
             ),
             Self::Missing { path } => write!(
                 formatter,

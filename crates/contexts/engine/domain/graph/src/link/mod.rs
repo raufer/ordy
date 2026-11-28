@@ -4,8 +4,9 @@
 //! `codebase.rs` holds what is linked, a [`Codebase`]: its files, each
 //! with its kind and its facts, and what is found of its roots;
 //! `names.rs` a file's name under a root, its module name and its
-//! package; `lookup.rs` what each folder holds, each file's search order
-//! and what a part is in its places, by its kind; `walk.rs` what a
+//! package; `order.rs` each file's search order; `lookup.rs` what each
+//! folder holds and what a part is in the places where it is looked up;
+//! `walk.rs` what a
 //! dotted name gives a file, part by part, and every name that gives
 //! something; `hop.rs` the hop word of where a statement stands, and
 //! `lazy.rs` the modules that a file lists as lazy; `statement.rs` what
@@ -22,6 +23,7 @@ mod lazy;
 mod lookup;
 mod makes;
 mod names;
+mod order;
 mod read;
 mod statement;
 mod walk;

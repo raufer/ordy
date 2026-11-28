@@ -9,7 +9,10 @@
 //! shell expands. A variable stays as its text, `$NAME`. A redirection is no
 //! word, and neither is the file it names. What a command is fed on standard
 //! input by a here-document or a here-string is kept beside its words
-//! ([`Simple::fed`]), since a shell runs it.
+//! ([`Simple::fed`]), since a shell runs it; and every such text of a line
+//! is kept for the line as well ([`Line::fed`]), whichever command it
+//! feeds and whether or not that command holds a word, since what a
+//! group or a subshell is fed is read by a command inside it.
 
 /// How deep `$(…)`, backticks and subshells may nest before the line is
 /// given up as unread.
@@ -97,6 +100,19 @@ struct Reader {
     begun: usize,
     done: Vec<(usize, Simple)>,
     pending: Vec<Heredoc>,
+    /// Every text that the line feeds a command, in the order each is read.
+    fed: Vec<String>,
+}
+
+/// Holds a command line as it is read: its simple commands, and every text
+/// that it feeds on standard input.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Line {
+    /// Its simple commands, in the order each one ends.
+    pub commands: Vec<Simple>,
+    /// Each body of a here-document and each word of a here-string, in the
+    /// order each is read, whichever command it feeds.
+    pub fed: Vec<String>,
 }
 
 /// Returns every simple command of `text`, in the order each one ends.
@@ -105,15 +121,29 @@ struct Reader {
 ///
 /// Returns [`TooDeep`] when the line nests deeper than 32 levels.
 pub fn commands(text: &str) -> Result<Vec<Simple>, TooDeep> {
+    read(text).map(|line| line.commands)
+}
+
+/// Returns `text` read as a line: its simple commands, and every text that
+/// it feeds on standard input.
+///
+/// # Errors
+///
+/// Returns [`TooDeep`] when the line nests deeper than 32 levels.
+pub fn read(text: &str) -> Result<Line, TooDeep> {
     let mut reader = Reader {
         characters: text.chars().collect(),
         at: 0,
         begun: 0,
         done: Vec::new(),
         pending: Vec::new(),
+        fed: Vec::new(),
     };
     reader.list(Until::End, 0)?;
-    Ok(reader.done.into_iter().map(|(_, simple)| simple).collect())
+    Ok(Line {
+        commands: reader.done.into_iter().map(|(_, simple)| simple).collect(),
+        fed: reader.fed,
+    })
 }
 
 impl Reader {
@@ -149,6 +179,7 @@ impl Reader {
     fn end_command(&mut self, command: &mut Command) {
         command.end_word();
         let ended = std::mem::replace(command, self.begin());
+        self.fed.extend(ended.simple.fed.iter().cloned());
         if !ended.simple.words.is_empty() {
             self.done.push((ended.number, ended.simple));
         }
@@ -394,6 +425,7 @@ impl Reader {
             if !heredoc.quoted {
                 self.expanded(&body, depth)?;
             }
+            self.fed.push(body.clone());
             if let Some((_, owner)) = self
                 .done
                 .iter_mut()

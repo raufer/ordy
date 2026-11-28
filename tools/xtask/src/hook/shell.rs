@@ -13,6 +13,7 @@
 //! | a push to `main` | `git push` or `git send-pack` whose destination is `main`, by name, by a pattern that holds it, by `--all`, `--branches` or `--mirror`, or by naming no branch while `main` is checked out |
 //! | a forced push | `git push` or `git send-pack` with `-f`, `--force`, `--force-with-lease`, `--force-if-includes`, `--mirror` or a `+` before a branch |
 //! | a merge, an approval or a dismissal by hand | `gh pr merge`, but where it turns an armed merge off or prints its help; `gh pr review` with `--approve` or `-a`; `gh api` with a write to a path, or a query that names a mutation, that merges a pull request, approves one or dismisses a review, as `shell/gh.rs` lists them |
+//! | a call of `gh` that the guard cannot read | `gh pr merge`, `gh pr review` or `gh api` with an option that the guard cannot place, a word beside the one pull request or path, or a query, a body or a review's event that the line does not hold, where the call could be one of the three acts |
 //!
 //! A long option of git is read by any prefix that git would take for it,
 //! `--no-verif` as `--no-verify`. A command is judged when its text holds
@@ -25,11 +26,14 @@
 //! with `-c`, or fed to it by a here-document or a here-string, is judged as
 //! a line of its own. The words after a script that the line runs are
 //! judged as a command of their own, since a script may run its arguments:
-//! after a shell, `.` or `source` ([`wrap::given`]), and after a file that
-//! is run by its own name and ends in `.` and a shell's name
-//! ([`wrap::past_scripts`]). A shell that is given a script which is
-//! given a shell is read eight deep, as a script that holds one is, and
-//! refused unread beyond.
+//! after a shell, `.` or `source`, from each of the first three places
+//! where a command may start ([`wrap::given`]), and after a file that is
+//! run by its own name and ends in `.` and a shell's name, from the first
+//! word that is no option ([`wrap::past_scripts`]). A call of `gh` is
+//! looked for at every later place after such a script, and read from the
+//! first word that names `gh`. A shell that is given a
+//! script which is given a shell is read eight deep, as a script that
+//! holds one is, and refused unread beyond.
 //!
 //! Not judged: a word that the shell builds when it runs (a variable, an
 //! alias, a function's later call, `eval`, `xargs`, a brace or an escape
@@ -41,11 +45,15 @@
 //! `cargo-llvm-cov llvm-cov`; a run of tests from a folder below the top
 //! that names its own manifest, `Cargo.toml`, which is refused as naming
 //! none; a script piped into a shell; a script file that a line writes
-//! and then runs; a command of `gh` under an alias or in an extension; a
-//! query or a body that `gh api` takes from a file or a pipe; another
-//! client of GitHub's API; and a write to `main` through that API that
-//! is no merge of a pull request, which is for the rules of `main` to
-//! refuse, as `.github/rules.toml` states them.
+//! and then runs; a file that a shell command writes; a `git config` that
+//! writes `include.path` or removes the section `core`; a command of `gh`
+//! under an alias or in an extension; what `gh` builds from a placeholder
+//! in a value or a query, or in a path where its filling holds a slash;
+//! another client of GitHub's API; and a write to `main` through that API
+//! that is no merge of a pull request, which is for the rules of `main` to
+//! refuse, as `.github/rules.toml` states them. A query or a body that
+//! `gh api` takes from a file or a pipe is refused as unread where the
+//! call could merge, approve or dismiss, and passed where it could not.
 
 mod cargo;
 mod gh;
@@ -53,7 +61,7 @@ mod git;
 pub mod plain;
 pub mod wrap;
 
-use crate::hook::words::{Simple, TooDeep, commands};
+use crate::hook::words::{TooDeep, read};
 
 pub use plain::judged;
 use wrap::WRAPPERS;
@@ -106,6 +114,13 @@ pub enum Refusal {
     ApprovedByHand,
     /// A review dismissed by hand.
     DismissedByHand,
+    /// A call of `gh` with an option that the guard cannot place.
+    UnreadOption,
+    /// A call of `gh` with a word where its command takes none.
+    UnreadWord,
+    /// A call of `gh` whose query or body the line does not hold, and
+    /// which could merge, approve or dismiss.
+    UnreadBody,
 }
 
 impl Refusal {
@@ -144,6 +159,9 @@ impl Refusal {
             Self::MergedByHand => "The command merges a pull request by hand, or arms its merge, and a change reaches `main` by `cargo xtask land` alone.".to_owned(),
             Self::ApprovedByHand => "The command approves a pull request, and an agent approves nothing.".to_owned(),
             Self::DismissedByHand => "The command dismisses a review, and an agent dismisses nothing.".to_owned(),
+            Self::UnreadOption => "The call of `gh` holds an option that the guard cannot place: one that it does not know for the call's command, one that lacks its value, or one that is given a value and takes none.".to_owned(),
+            Self::UnreadWord => "The call of `gh` holds a word where its command takes none, so the guard cannot tell what the call does.".to_owned(),
+            Self::UnreadBody => "The call of `gh` takes a query, a body or a review's event from where the line does not show it, and it could merge a pull request, approve one or dismiss a review.".to_owned(),
         }
     }
 
@@ -169,6 +187,9 @@ impl Refusal {
             Self::MergedByHand => "Run `cargo xtask land <n>`, which judges the pull request and merges what nothing holds, as the skill `shipping` says.".to_owned(),
             Self::ApprovedByHand => "Leave an approval to a person, who gives it in GitHub; a change lands by `cargo xtask land <n>`, on its recorded reads.".to_owned(),
             Self::DismissedByHand => "Answer the review, and leave its dismissal to a person, who makes it in GitHub.".to_owned(),
+            Self::UnreadOption => "Write each option by its whole name as the manual of `gh` gives it, with its value, and leave out what the manual does not give.".to_owned(),
+            Self::UnreadWord => "Give the command its options and one pull request, or one path, and no other word.".to_owned(),
+            Self::UnreadBody => "Give it on the line itself: in a field, as in `-f query='…'` or `-f event=COMMENT`, or in a here-document that the call reads with `--input -`.".to_owned(),
         }
     }
 }
@@ -180,19 +201,43 @@ pub fn judge(command: &str, branch: Option<&str>) -> Option<Refusal> {
     if !judged(command) {
         return None;
     }
-    line(command, branch, 0)
+    line(command, branch, 0, &[])
 }
 
-/// Judges one line: the command's own, or a script given to a shell.
-fn line(text: &str, branch: Option<&str>, depth: usize) -> Option<Refusal> {
+/// Holds what a command may read on standard input.
+#[derive(Clone, Copy)]
+struct Fed<'a> {
+    /// What the command itself is fed, which a shell runs as its script.
+    own: &'a [String],
+    /// Every text that the line feeds, whichever command it feeds, and
+    /// those of each line that holds this one as a script.
+    line: &'a [&'a str],
+    /// Whether a call of `gh` was already looked for among the words in
+    /// hand, by a script that they are handed to: it is judged once.
+    sought: bool,
+}
+
+/// Judges one line: the command's own, or a script given to a shell, with
+/// `outer` as every text that the lines around it feed.
+fn line(text: &str, branch: Option<&str>, depth: usize, outer: &[&str]) -> Option<Refusal> {
     if depth > SCRIPTS {
         return Some(Refusal::Unread);
     }
-    let read = match commands(text) {
+    let read = match read(text) {
         Ok(read) => read,
         Err(TooDeep) => return Some(Refusal::Unread),
     };
-    read.iter().find_map(|simple| one(simple, branch, depth))
+    let own = read.fed.iter().map(String::as_str);
+    let fed: Vec<&str> = outer.iter().copied().chain(own).collect();
+    read.commands.iter().find_map(|simple| {
+        let words: Vec<&str> = simple.words.iter().map(String::as_str).collect();
+        let fed = Fed {
+            own: &simple.fed,
+            line: &fed,
+            sought: false,
+        };
+        run(&words, fed, branch, depth)
+    })
 }
 
 /// Names the programs that the guard judges.
@@ -221,16 +266,10 @@ fn named(name: &str) -> Option<Program> {
     }
 }
 
-/// Judges one simple command.
-fn one(simple: &Simple, branch: Option<&str>, depth: usize) -> Option<Refusal> {
-    let words: Vec<&str> = simple.words.iter().map(String::as_str).collect();
-    run(&words, &simple.fed, branch, depth)
-}
-
 /// Judges the words of one command: the variables set for it, then its
 /// program, behind any script that is run by its own name, or what a
 /// wrapping word runs.
-fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Option<Refusal> {
+fn run(words: &[&str], fed: Fed, branch: Option<&str>, depth: usize) -> Option<Refusal> {
     if depth > SCRIPTS {
         return Some(Refusal::Unread);
     }
@@ -239,7 +278,17 @@ fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Op
     if let Some(refusal) = before.iter().find_map(|word| configures(word)) {
         return Some(refusal);
     }
-    let (first, rest) = wrap::past_scripts(after).split_first()?;
+    let behind = wrap::past_scripts(after);
+    let by_name = behind.len() < after.len();
+    let handed = (by_name && !fed.sought).then(|| handed_gh(behind, fed.line));
+    if let Some(refusal) = handed.flatten() {
+        return Some(refusal);
+    }
+    let fed = Fed {
+        sought: fed.sought || by_name,
+        ..fed
+    };
+    let (first, rest) = behind.split_first()?;
     let written = first.rsplit('/').next().unwrap_or(first);
     if EXPORTS.contains(&written) {
         return rest.iter().find_map(|word| configures(word));
@@ -251,7 +300,7 @@ fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Op
         return runs
             .lines
             .iter()
-            .find_map(|text| line(text, branch, depth + 1))
+            .find_map(|text| line(text, branch, depth + 1, fed.line))
             .or_else(|| {
                 runs.commands
                     .iter()
@@ -266,17 +315,53 @@ fn run(words: &[&str], fed: &[String], branch: Option<&str>, depth: usize) -> Op
         }
         Program::Cargo => cargo::judge(rest),
         Program::Xtask => cargo::whole_verify(rest),
-        Program::Gh => gh::judge(rest, fed),
-        Program::Shell => match script(rest) {
-            Some(text) => line(text, branch, depth + 1),
-            None => fed.iter().find_map(|text| line(text, branch, depth + 1)),
-        }
-        .or_else(|| {
-            wrap::given(rest)
-                .into_iter()
-                .find_map(|command| run(command, fed, branch, depth + 1))
-        }),
+        Program::Gh if fed.sought => None,
+        Program::Gh => gh::judge(rest, fed.line),
+        Program::Shell => scripted(rest, fed, branch, depth),
     }
+}
+
+/// Judges what a shell runs, given the words after it: the script that it
+/// is given with `-c` or is fed, as a line of its own; a call of `gh`
+/// among the words that its script is given; and, for every other
+/// refusal, those words from each of the first places where a command may
+/// start. What the shell is fed is its script and is read once: the
+/// commands found among its words are fed nothing of their own, and a call
+/// of `gh` among them is looked for once, by the first shell that is given
+/// them.
+fn scripted(rest: &[&str], fed: Fed, branch: Option<&str>, depth: usize) -> Option<Refusal> {
+    let given = Fed {
+        own: &[],
+        line: fed.line,
+        sought: true,
+    };
+    match script(rest) {
+        Some(text) => line(text, branch, depth + 1, fed.line),
+        None => fed
+            .own
+            .iter()
+            .find_map(|text| line(text, branch, depth + 1, fed.line)),
+    }
+    .or_else(|| (!fed.sought).then(|| handed_gh(wrap::operands(rest), fed.line))?)
+    .or_else(|| {
+        wrap::given(rest)
+            .into_iter()
+            .find_map(|command| run(command, given, branch, depth + 1))
+    })
+}
+
+/// Judges the call of `gh` that a script is handed among its `words`: the
+/// words after the first of them that names `gh`, alone or as the last
+/// part of a path, in any case of letters. A script may take words of its
+/// own before the command that it runs, so the call is looked for at every
+/// place, and the first is read: a second `gh` among the words is a word
+/// of the first call.
+fn handed_gh(words: &[&str], fed: &[&str]) -> Option<Refusal> {
+    let at = words.iter().position(|word| {
+        let name = word.rsplit('/').next().unwrap_or(word);
+        name.eq_ignore_ascii_case("gh")
+    })?;
+    gh::judge(words.get(at + 1..).unwrap_or_default(), fed)
 }
 
 /// Whether the word sets a variable for the command: `NAME=value`.

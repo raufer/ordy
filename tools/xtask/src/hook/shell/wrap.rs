@@ -14,7 +14,9 @@
 //! [`given`]. A script that is run by its own name is known by its name's
 //! ending, a `.` and the name of a shell, and the command is what follows
 //! its own leading options ([`past_scripts`]); a value of such an option
-//! is taken for the program, so the command behind it is not found.
+//! is taken for the program, so a command of git or of cargo behind it is
+//! not found. A call of `gh` is looked for at every later place, as the
+//! head of the guard says.
 
 /// Says where the command stands after a wrapping word's options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -209,6 +211,18 @@ const PLACES: usize = 3;
 /// the third, where the arguments of that text start.
 #[must_use]
 pub fn given<'a>(rest: &'a [&'a str]) -> Vec<&'a [&'a str]> {
+    let words = operands(rest);
+    (0..PLACES)
+        .filter_map(|at| words.get(at..))
+        .filter(|command| !command.is_empty())
+        .collect()
+}
+
+/// Returns the words after a shell from the first that is no option of the
+/// shell and no option's value: its script, or the text after `-c`, and
+/// what that is given.
+#[must_use]
+pub fn operands<'a>(rest: &'a [&'a str]) -> &'a [&'a str] {
     let mut words = rest.iter().enumerate();
     let mut first = rest.len();
     while let Some((at, word)) = words.next() {
@@ -219,10 +233,7 @@ pub fn given<'a>(rest: &'a [&'a str]) -> Vec<&'a [&'a str]> {
             break;
         }
     }
-    (first..first + PLACES)
-        .filter_map(|at| rest.get(at..))
-        .filter(|command| !command.is_empty())
-        .collect()
+    rest.get(first..).unwrap_or_default()
 }
 
 /// Returns `words` from the first word that is no script run by its own

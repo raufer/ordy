@@ -117,8 +117,8 @@ fn the_shim_starts_no_program_for_the_lines_of_gh_that_ship_a_change() {
 ///
 /// Expected behavior:
 /// - the tool's own test judges each of the six;
-/// - a reader of JSON reads each of the two calls as a command that the
-///   tool's own test judges;
+/// - each of the two calls holds an escape of JSON, and a reader of JSON
+///   reads it as a command that the tool's own test judges;
 /// - each of the eight runs exits 0, and the stand-in for the tool was
 ///   started.
 #[test]
@@ -133,10 +133,11 @@ fn a_quote_a_backslash_or_an_escape_does_not_hide_a_line_of_gh() {
     ];
     assert!(lines.iter().all(|line| judged(line)));
     let escaped = [
-        r#"{"tool_name":"Bash","tool_input":{"command":"gh pr merge 41","description":"Ship"}}"#,
-        r#"{"tool_name":"Bash","tool_input":{"command":"gh pr merge 41","description":"Ship"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"gh pr \u006derge 41","description":"Ship"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"\u0067h pr merge 41","description":"Ship"}}"#,
     ];
     for input in escaped {
+        assert!(input.contains("\\u00"), "{input}");
         let call: serde_json::Value = serde_json::from_str(input).expect("the input is JSON");
         assert!(judged(
             call["tool_input"]["command"].as_str().unwrap_or_default()

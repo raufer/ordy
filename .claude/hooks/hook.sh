@@ -26,9 +26,10 @@
 # `| tail -n 20`, `sh .claude/hooks/hook.sh build` and a commit start no
 # program and pass, with the program there or not. With the program missing
 # only a judged line is refused, and its refusal says which lines are judged
-# and which go ahead. A commit whose message holds `push` is judged: with the
-# program missing it passes with its message in a file,
-# `git commit -F <file>`, and the refusal says so. Of a shell call
+# and which go ahead. A commit whose message holds `push`, or `gh` with
+# `merge`, `review` or `api`, is judged: with the program missing it passes
+# with its message in a file, `git commit -F <file>`, and the refusal says
+# so. Of a shell call
 # the command alone is tested, as `called` below finds it: its description
 # decides nothing. A call in which the script finds no one command, or whose
 # command holds an escape that it does not read, is handed to the program

@@ -25,6 +25,8 @@ Follow these steps, and never a harness's own command to ship in their place: su
    | another account | a contributor | steps 1 to 7, then the report: open the pull request, run no `land`, and report that the maintainer reads and merges it |
    | no answer | nobody | stop before the push, and report what `gh auth status` printed |
 
+   The guard judges every line of `gh api`, so while its program is missing or still building this line is refused, and the refusal says so: run `sh .claude/hooks/hook.sh build`, which builds the program and waits, and ask again.
+
    Ask it this way: a token of the bot answers this question, and not `gh api user`. Such a token lasts an hour, so a step that GitHub refuses after a long wait needs another, from whoever gave the first. Never write a token into a file or into a command line.
 
 ## The steps
@@ -49,7 +51,7 @@ Follow these steps, and never a harness's own command to ship in their place: su
    gh pr create --base main --head <branch> --title '<type>(<scope>): <summary>' --body-file <file>  # the six sections, filled
    ```
 
-   - **The title** becomes the squashed commit's first line: conventional, with one scope.
+   - **The title** becomes the squashed commit's first line: conventional, with one scope. A title that holds `merge`, `review` or `api` as a word makes the guard judge the line, which goes ahead; while the guard's program is missing or still building it is refused, and `sh .claude/hooks/hook.sh build` is the way on.
    - **`## Task`** becomes that commit's body. Write what holds on `main` once the change lands, and why, in the present tense: no history, no other pull request, no list of files, and no line of the form `Key: value` at its end.
    - **`## Review`** holds one record line for each read, in the form that [`REVIEW.md`](../../../REVIEW.md) gives, and nothing that names who read.
    - **`## Trailers`**, **`## Scope`**, **`## Guides`** and **`## Verification`** as the template asks: under the last, each command with what it printed, and each break that you made on purpose with the test that failed.
@@ -115,12 +117,12 @@ Each reason that holds a pull request is one line that opens `[land]` and ends w
 |---|---|
 | push to `main`, or force a push | the hooks' guard, as [its hub](../../../tools/xtask/src/hook/AGENTS.md) says |
 | skip a hook of git, or run a whole tier in place of `verify` | the same guard |
-| merge by hand, by `gh pr merge` or by GitHub's API | the same guard, for a command of a shell, as [the guard's hub](../../../tools/xtask/src/hook/shell/AGENTS.md) says: `land` is the one way |
-| approve a pull request, or dismiss a review | the same guard, for a command of a shell: [`GOVERNANCE.md`](../../../GOVERNANCE.md) says whose each is |
+| merge by hand, by `gh pr merge` or by GitHub's API | the same guard, for the plain act, as [the guard's hub](../../../tools/xtask/src/hook/shell/AGENTS.md) says: `land` is the one way |
+| approve a pull request, or dismiss a review | the same guard, for the plain act: [`GOVERNANCE.md`](../../../GOVERNANCE.md) says whose each is |
 | mark ready a draft that another made | nothing yet: [`GOVERNANCE.md`](../../../GOVERNANCE.md) says whose it is |
 | change `REVIEW.md` in a change that it judges | nothing yet |
 
-The guard reads the command that a shell is about to run. What is left is a merge of a pull request, an approval or a dismissal that the line does not spell as a command where the guard reads one: written in a file or a pipe that the line runs or feeds to `gh`, built by the shell as it runs, or given to a word that the guard does not know runs it, such as a program that runs its arguments, an alias or an extension of `gh`, or another client of GitHub's API. Nothing holds that, nor a merge that a tool other than a shell makes.
+The guard stops the plain act and is no wall against a hidden one. It reads the command that the harness's `Bash` tool is about to run, and no other tool that takes a command line, such as `Monitor` or `PowerShell`. It does not read a file or a pipe that the line runs or feeds, another client of GitHub's API, an alias or an extension of `gh`, or a guide's command that runs over several lines. A line written to hide the act passes where `gh` fills a placeholder in a value or a query, or in a path with a text that holds a slash, where the shell builds a word as it runs, and where the reader of the shell parts from the shell: a script after an option that ends a shell's options, an assignment of a form it does not know, a wrapping word's joined or unlisted value, arithmetic brackets that are a subshell, a comment sign inside a parameter's braces, a here-document's delimiter read otherwise, backticks nested by a backslash, one shell's short forms. Nothing holds what the guard does not read.
 
 ## The report
 
@@ -134,4 +136,4 @@ End the task with these, one line each:
 
 ## What holds this
 
-The stop asks a branch other than `main` to commit what no commit holds, and then to ship what no remote branch holds, once for each state of the tree: [`landing.rs`](../../../tools/xtask/src/hook/landing.rs) says which checkout is asked. A branch that is pushed is asked nothing, and these steps take it on. `cargo xtask land` holds its ten reasons, with their tests in [`tests/verify/land/`](../../../tools/xtask/tests/verify/land/); the guard holds a push to `main` and a forced one, and a merge, an approval and a dismissal that a command of a shell makes by hand. Nothing holds the order of these steps, the question of who you are, or the wait: each is held by the one who follows it.
+The stop asks a branch other than `main` to commit what no commit holds, and then to ship what no remote branch holds, once for each state of the tree: [`landing.rs`](../../../tools/xtask/src/hook/landing.rs) says which checkout is asked. A branch that is pushed is asked nothing, and these steps take it on. `cargo xtask land` holds its ten reasons, with their tests in [`tests/verify/land/`](../../../tools/xtask/tests/verify/land/); the guard holds a push to `main` and a forced one, and the plain act of a merge, an approval and a dismissal by hand. Nothing holds the order of these steps, the question of who you are, or the wait: each is held by the one who follows it.

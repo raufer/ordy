@@ -5,48 +5,69 @@
 //!
 //! | Refused | The command lines |
 //! |---|---|
-//! | a merge | `gh pr merge`, at once or armed with `--auto`, in every form but the two below; `gh api` with a write to a path that ends in `pulls/<n>/merge` or `pulls/<n>/merge-async`; `gh api graphql` with a query that names `mergePullRequest`, `enablePullRequestAutoMerge` or `enqueuePullRequest` |
-//! | an approval | `gh pr review` with `--approve` or `-a`; `gh api` with a write to a path that ends in `pulls/<n>/reviews` or `pulls/<n>/reviews/<id>/events` and an `event` of `APPROVE`; `gh api graphql` with a query that names `addPullRequestReview` or `submitPullRequestReview` and holds the word `APPROVE` |
+//! | a merge | `gh pr merge`, at once or armed with `--auto`, unless it turns an armed merge off or prints its help; `gh api` with a write to a path that ends in `pulls/<n>/merge` or `pulls/<n>/merge-async`; `gh api graphql` with a query that names `mergePullRequest`, `enablePullRequestAutoMerge` or `enqueuePullRequest` |
+//! | an approval | `gh pr review` with `--approve` or `-a`; `gh api` with a write to a path that ends in `pulls/<n>/reviews` or `pulls/<n>/reviews/<id>/events` and an `event` of `APPROVE`; `gh api graphql` with a query that names `addPullRequestReview` or `submitPullRequestReview` and gives the event `APPROVE` |
 //! | a dismissal | `gh api` with a write to a path that ends in `pulls/<n>/reviews/<id>/dismissals`; `gh api graphql` with a query that names `dismissPullRequestReview` |
+//! | a call that the guard cannot read | one of these three commands with an option that the guard cannot place, with a word beside the one pull request or the one path, or with a query or a body that the line names and does not hold, where the call could be one of the three above |
+//!
+//! The guard reads a call of `gh` that names one of three commands, `pr
+//! merge`, `pr review` and `api`, and of such a call it refuses what it
+//! cannot read: within those words it is no reader that passes what it
+//! does not know. Every other command of `gh` goes ahead unread.
 //!
 //! `gh pr merge` goes ahead in two forms alone: with `--disable-auto`, which
-//! turns an armed merge off, and with `--help` or `-h`; beside one of them
-//! it may hold `--repo` or `-R` with a value and one word that names the
-//! pull request, and nothing else ([`stands_down`]). Every other form is
-//! refused, so that no option of the command needs a reading to be safe.
+//! the manual of `gh` says disables auto-merge, and with `--help` or `-h`;
+//! beside one of them it may hold `--repo` or `-R` with a value and one
+//! word that names the pull request ([`merge`]).
 //!
 //! The words of a command may stand anywhere after `gh`, between options,
 //! and the guard cannot tell whether the word after an option is that
 //! option's value before it knows the command. So it looks for a command
 //! wherever its words may stand ([`names`]), and refuses a line that way
 //! even where `gh` itself would not run it. An option is then read by its
-//! name, long or short, as the help of `gh` gives it, with its value after
-//! `=`, as the next word, or as the rest of a cluster of short options
-//! ([`read`]).
+//! name, long or short, as the manual of `gh` gives it, with its value
+//! after `=`, as the next word, or as the rest of a cluster of short
+//! options ([`read`]).
 //!
-//! What goes ahead: a review that comments or asks for changes, every
-//! read, and each other command of `gh`. [`api`] says what of `gh api` is
-//! not read.
+//! [`api`] says how a path, a query and a body are read.
 
 mod api;
 
 use crate::hook::shell::Refusal;
 
-/// The options of `gh pr merge` that take the next word as their value,
-/// among those that the two forms that go ahead may hold.
-const NAMED_REPOSITORY: [&str; 2] = ["-R", "--repo"];
+/// Holds the options that the guard knows for one command of `gh`: those
+/// that the manual of `gh` gives for it, and `-h`, which the guard reads
+/// as `--help`.
+pub(super) struct Options {
+    /// Those that take no value.
+    pub(super) flags: &'static [&'static str],
+    /// Those that take one: after `=`, as the rest of a cluster of short
+    /// options, or as the next word.
+    pub(super) valued: &'static [&'static str],
+}
 
-/// The options with which `gh pr merge` only prints its help.
-const HELP: [&str; 2] = ["--help", "-h"];
+/// The options with which `gh pr merge` merges nothing: `--disable-auto`,
+/// which turns an armed merge off, the help, and the repository.
+const STANDS_DOWN: Options = Options {
+    flags: &["--disable-auto", "--help", "-h"],
+    valued: &["-R", "--repo"],
+};
 
-/// The option with which `gh pr merge` turns an armed merge off.
-const DISARMS: &str = "--disable-auto";
+/// The options of `gh pr merge` with one of which it merges nothing.
+const STANDS: [&str; 3] = ["--disable-auto", "--help", "-h"];
 
-/// The options of `gh pr review` that take the next word as their value.
-const REVIEW_VALUED: [&str; 6] = ["-b", "--body", "-F", "--body-file", "-R", "--repo"];
+/// The options of `gh pr review`, beside the two that approve.
+const REVIEW: Options = Options {
+    flags: &["-c", "--comment", "-r", "--request-changes", "--help", "-h"],
+    valued: &["-b", "--body", "-F", "--body-file", "-R", "--repo"],
+};
 
 /// The options of `gh pr review` that approve.
 const APPROVES: [&str; 2] = ["--approve", "-a"];
+
+/// How many words that are no option a command of two words holds at most:
+/// its own two, and the pull request.
+const WORDS: usize = 3;
 
 /// Holds the words of a command of `gh`, read as its options and the rest.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -57,6 +78,10 @@ pub(super) struct Read<'a> {
     /// The words that are no option and no option's value, the words of
     /// the command itself among them.
     pub(super) rest: Vec<&'a str>,
+    /// Whether an option stands among the words that the guard cannot
+    /// place: one that the table does not hold, one that takes a value and
+    /// has none, or one that takes none and is given one.
+    pub(super) unplaced: bool,
 }
 
 impl<'a> Read<'a> {
@@ -77,19 +102,15 @@ impl<'a> Read<'a> {
     }
 }
 
-/// Judges a command of `gh`: the words after `gh`, and what the command is
-/// fed on standard input.
-pub(super) fn judge(rest: &[&str], fed: &[String]) -> Option<Refusal> {
-    if names(rest, &["pr", "merge"]) && !stands_down(rest) {
-        return Some(Refusal::MergedByHand);
-    }
-    if names(rest, &["pr", "review"]) && read(rest, &REVIEW_VALUED).holds(&APPROVES) {
-        return Some(Refusal::ApprovedByHand);
-    }
-    if names(rest, &["api"]) {
-        return api::judge(rest, fed);
-    }
-    None
+/// Judges a call of `gh`: the words after `gh`, and every text that the
+/// line feeds on standard input.
+pub(super) fn judge(rest: &[&str], fed: &[&str]) -> Option<Refusal> {
+    let merged = names(rest, &["pr", "merge"]).then(|| merge(rest));
+    let reviewed = names(rest, &["pr", "review"]).then(|| review(rest));
+    merged
+        .flatten()
+        .or(reviewed.flatten())
+        .or_else(|| names(rest, &["api"]).then(|| api::judge(rest, fed))?)
 }
 
 /// Whether the word is an option: it opens with a dash.
@@ -100,7 +121,9 @@ fn is_option(word: &str) -> bool {
 /// Whether `words` may name the command `path`, word after word: each word
 /// of the path stands where the next word of a command may, which is the
 /// first word that is no option, or, where that word follows an option
-/// and so may be its value, a later one on the same terms.
+/// and so may be its value, a later one on the same terms. A word that is
+/// empty is passed over, as it is by the program that `gh` finds its
+/// command with.
 ///
 /// The rest of the path is looked for after the first place that holds the
 /// path's word, and after the last place where a command's word may stand,
@@ -114,6 +137,9 @@ fn names(words: &[&str], path: &[&str]) -> bool {
     let mut value = false;
     let mut tried = false;
     for (at, word) in words.iter().enumerate() {
+        if word.is_empty() {
+            continue;
+        }
         if is_option(word) {
             value = true;
             continue;
@@ -133,10 +159,9 @@ fn names(words: &[&str], path: &[&str]) -> bool {
     false
 }
 
-/// Returns `words` read as options and the rest, `valued` being the options
-/// that take the next word as their value. An option that `valued` does
-/// not list takes none. After `--`, every word is of the rest.
-pub(super) fn read<'a>(words: &[&'a str], valued: &[&str]) -> Read<'a> {
+/// Returns `words` read as the options of `known` and the rest. After
+/// `--`, every word is of the rest.
+pub(super) fn read<'a>(words: &[&'a str], known: &Options) -> Read<'a> {
     let mut found = Read::default();
     let mut words = words.iter().copied();
     while let Some(word) = words.next() {
@@ -147,27 +172,34 @@ pub(super) fn read<'a>(words: &[&'a str], valued: &[&str]) -> Read<'a> {
                 Some((name, given)) => (format!("--{name}"), Some(given)),
                 None => (word.to_owned(), None),
             };
-            let value = match given {
-                None if valued.contains(&name.as_str()) => words.next(),
-                given => given,
+            let takes = known.valued.contains(&name.as_str());
+            let value = if takes {
+                given.or_else(|| words.next())
+            } else {
+                given
             };
+            let flag = known.flags.contains(&name.as_str()) && given.is_none();
+            found.unplaced |= !(flag || takes && value.is_some());
             found.options.push((name, value));
         } else if is_option(word) {
             for (at, letter) in word.char_indices().skip(1) {
                 let name = format!("-{letter}");
                 let after = word.get(at + letter.len_utf8()..).unwrap_or_default();
-                let takes = valued.contains(&name.as_str());
-                let value = match after.strip_prefix('=') {
-                    Some(given) => Some(given),
+                let takes = known.valued.contains(&name.as_str());
+                let given = after.strip_prefix('=');
+                let value = match given {
                     None if takes && after.is_empty() => words.next(),
                     None if takes => Some(after),
-                    None => None,
+                    given => given,
                 };
+                let flag = known.flags.contains(&name.as_str()) && given.is_none();
+                found.unplaced |= !(flag || takes && value.is_some());
                 found.options.push((name, value));
-                if takes || after.starts_with('=') {
+                if takes || given.is_some() {
                     break;
                 }
             }
+            found.unplaced |= word.len() == 1;
         } else {
             found.rest.push(word);
         }
@@ -175,19 +207,35 @@ pub(super) fn read<'a>(words: &[&'a str], valued: &[&str]) -> Read<'a> {
     found
 }
 
-/// Whether the words after `gh`, which name `pr merge`, merge nothing: they
-/// turn an armed merge off or print the command's help, and hold nothing
-/// beside that but `--repo` or `-R` with a value and one word more than
-/// the command's own two.
-fn stands_down(words: &[&str]) -> bool {
-    let read = read(words, &NAMED_REPOSITORY);
-    let known = read.options.iter().all(|(name, value)| {
-        if NAMED_REPOSITORY.contains(&name.as_str()) {
-            value.is_some()
-        } else {
-            value.is_none() && (name == DISARMS || HELP.contains(&name.as_str()))
-        }
-    });
-    let stands = read.holds(&[DISARMS]) || read.holds(&HELP);
-    known && stands && read.rest.len() <= 3
+/// Judges the words after `gh` that name `pr merge`: a merge by hand,
+/// unless they turn an armed merge off or print the command's help and
+/// hold nothing beside that but the repository and one pull request; with
+/// anything else beside it, the call is unread.
+fn merge(words: &[&str]) -> Option<Refusal> {
+    let read = read(words, &STANDS_DOWN);
+    let stands = read
+        .options
+        .iter()
+        .any(|(name, value)| value.is_none() && STANDS.contains(&name.as_str()));
+    if !stands {
+        Some(Refusal::MergedByHand)
+    } else if read.unplaced {
+        Some(Refusal::UnreadOption)
+    } else {
+        (read.rest.len() > WORDS).then_some(Refusal::UnreadWord)
+    }
+}
+
+/// Judges the words after `gh` that name `pr review`: an approval by hand
+/// where an approving option stands among them, and an unread call where
+/// an option cannot be placed or a word stands beside the pull request.
+fn review(words: &[&str]) -> Option<Refusal> {
+    let read = read(words, &REVIEW);
+    if read.holds(&APPROVES) {
+        Some(Refusal::ApprovedByHand)
+    } else if read.unplaced {
+        Some(Refusal::UnreadOption)
+    } else {
+        (read.rest.len() > WORDS).then_some(Refusal::UnreadWord)
+    }
 }

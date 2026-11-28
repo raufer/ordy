@@ -345,8 +345,8 @@ fn the_words_after_a_script_are_read_as_a_command() {
 ///
 /// Scenario: behind a script given to `sh`, a push of a named branch and
 /// the opening of a pull request; a forced push as one quoted word; the
-/// push four words after the shell's options, where no command is looked
-/// for; behind a file that is run by its own name and has no shell's
+/// push at the fourth place after the shell's options, one past the last
+/// place where a command is looked for; behind a file that is run by its own name and has no shell's
 /// ending, one of them a name that ends in `sh` with no `.` before it;
 /// behind such a file run by another program; and behind a
 /// script's own option and that option's value.
@@ -359,11 +359,67 @@ fn what_a_script_is_given_goes_ahead_where_it_is_no_refused_command() {
         "sh act.sh git push origin topic",
         "sh act.sh gh pr create --base main --head topic --title x --body-file b.md",
         "sh act.sh 'git push -f'",
-        "sh act.sh one two three git push -f",
+        "sh act.sh one two git push -f",
         "./act git push -f",
         "./refresh git push -f",
         "python3 act.py git push -f",
         "./act.sh --as bot git push -f",
+    ] {
+        assert_eq!(on_topic(line), None, "{line}");
+    }
+}
+
+/// A call of `gh` that a script is handed is found at any later place
+/// among the script's words, where `gh` stands as a word of its own.
+///
+/// Scenario: a merge by `gh pr merge`, an approving review and a
+/// dismissal by the API as the arguments of a script, behind one, two and
+/// five words of the script's own, an option with its value among them:
+/// the script given to `sh`, run by its own name, run by `.`, and as the
+/// text after `-c`; `gh` behind a path and in capitals; and a body of JSON
+/// that merges, fed to a shell whose script is handed `gh api graphql`.
+/// Then lines that a script is handed and that are no refused act: a pull
+/// request viewed and opened and an armed merge turned off, behind words of
+/// the script's own; the three words with no `gh`; `gh` as a piece of a
+/// longer word and as a folder of a path; and a refused command of `gh` as
+/// one quoted word.
+///
+/// Expected behavior:
+/// - each line of the first kind is refused, as a merge, an approval or a
+///   dismissal;
+/// - each line of the second kind goes ahead.
+#[test]
+fn a_call_of_gh_is_found_at_any_place_after_a_script() {
+    let merged = [
+        "sh act.sh --as helper gh pr merge 41 --squash",
+        "sh act.sh one two three four five gh pr merge 41",
+        "./act.sh helper gh pr merge 41",
+        "./act.sh --as helper --quiet gh pr merge 41 --auto",
+        ". ./act.sh helper now gh pr merge 41",
+        "sh -c 'shift; \"$@\"' act helper gh pr merge 41",
+        "sh act.sh one two three /opt/homebrew/bin/gh pr merge 41",
+        "sh act.sh one two three GH pr merge 41",
+        "sh act.sh helper gh api graphql --input - <<'EOF'\n{\"query\": \"mutation { enqueuePullRequest(input: {}) { clientMutationId } }\"}\nEOF",
+    ];
+    for line in merged {
+        assert_eq!(on_topic(line), Some(Refusal::MergedByHand), "{line}");
+    }
+    assert_eq!(
+        on_topic("sh act.sh --as helper gh pr review 41 --approve"),
+        Some(Refusal::ApprovedByHand)
+    );
+    assert_eq!(
+        on_topic("./act.sh helper now gh api -X PUT repos/o/r/pulls/41/reviews/7/dismissals"),
+        Some(Refusal::DismissedByHand)
+    );
+    for line in [
+        "sh act.sh --as helper gh pr view 41 --json mergeable",
+        "./act.sh helper gh pr create --base main --head topic --title 'docs(api): merge and review' --body-file b.md",
+        "sh act.sh helper now gh pr merge 41 --disable-auto",
+        "sh act.sh merge review api",
+        "sh act.sh helper ghost pr merge 41",
+        "sh act.sh helper tools/gh/notes pr merge 41",
+        "sh act.sh helper 'gh pr merge 41'",
     ] {
         assert_eq!(on_topic(line), None, "{line}");
     }

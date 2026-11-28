@@ -10,7 +10,12 @@
 # and behind a script; and twenty that go ahead: an armed merge turned off,
 # a review that comments or asks for changes, reads, the commands that open,
 # change and land a pull request, two of them behind a script, and a commit
-# whose message quotes a refused command.
+# whose message quotes a refused command. The last ten: a merge with an
+# empty word among the command's words, one behind a script that takes
+# words of its own, and one whose body a here-document feeds to a subshell
+# around the call; four calls that the guard cannot read; and three that go
+# ahead, two whose text only names a mutation or the approving word, and a
+# comment from a file.
 === call
 {"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cargo xtask verify --all --base origin/main","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
 === reply
@@ -193,4 +198,41 @@
 === reply
 === call
 {"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m 'fix(hooks): the guard refuses gh pr merge'","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh pr '' merge 53 --squash","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The command merges a pull request by hand, or arms its merge, and a change reaches `main` by `cargo xtask land` alone. Run `cargo xtask land <n>`, which judges the pull request and merges what nothing holds, as the skill `shipping` says."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"sh ../scratch/act.sh --as helper gh pr merge 53 --squash","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The command merges a pull request by hand, or arms its merge, and a change reaches `main` by `cargo xtask land` alone. Run `cargo xtask land <n>`, which judges the pull request and merges what nothing holds, as the skill `shipping` says."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"(gh api graphql --input -) <<'EOF'\n{\"query\": \"mutation { mergePullRequest(input: {pullRequestId: \\\"PR_kw\\\"}) { clientMutationId } }\"}\nEOF","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The command merges a pull request by hand, or arms its merge, and a change reaches `main` by `cargo xtask land` alone. Run `cargo xtask land <n>`, which judges the pull request and merges what nothing holds, as the skill `shipping` says."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh api --frobnicate repos/{owner}/{repo}/pulls/53","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The call of `gh` holds an option that the guard cannot place: one that it does not know for the call's command, one that lacks its value, or one that is given a value and takes none. Write each option by its whole name as the manual of `gh` gives it, with its value, and leave out what the manual does not give."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh pr review 53 54 --comment --body \"two notes\"","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The call of `gh` holds a word where its command takes none, so the guard cannot tell what the call does. Give the command its options and one pull request, or one path, and no other word."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh api graphql -F query=@threads.graphql -F pr=53","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The call of `gh` takes a query, a body or a review's event from where the line does not show it, and it could merge a pull request, approve one or dismiss a review. Give it on the line itself: in a field, as in `-f query='…'` or `-f event=COMMENT`, or in a here-document that the call reads with `--input -`."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh api repos/{owner}/{repo}/pulls/53/reviews --input review.json","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The call of `gh` takes a query, a body or a review's event from where the line does not show it, and it could merge a pull request, approve one or dismiss a review. Give it on the line itself: in a field, as in `-f query='…'` or `-f event=COMMENT`, or in a here-document that the call reads with `--input -`."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh api graphql -f query='mutation($t:ID!, $b:String!) { addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$t, body:$b}) { comment { id } } }' -f t=PRRT_kw -f b='Fixed: mergePullRequest is refused, and I do not APPROVE by hand'","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh api graphql -f query='mutation { addPullRequestReview(input: {pullRequestId: \"PR_kw\", event: COMMENT, body: \"I would APPROVE; a person must\"}) { clientMutationId } }'","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh api repos/{owner}/{repo}/issues/53/comments --input comment.json","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
 === reply

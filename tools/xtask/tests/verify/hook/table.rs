@@ -322,6 +322,53 @@ fn a_key_added_or_taken_out_reads_as_another_table() {
     }
 }
 
+/// A value changed, of any key that the table states, reads as another
+/// table.
+///
+/// Scenario: the committed file written on one line, then changed in one
+/// value at a time, seven times: a guard's matcher widened, and the other's
+/// narrowed; a hook's word after the shim changed; `onFailure` set to
+/// `continue`; a guard's time limit raised, and the stop's lowered; and a
+/// hook's type changed.
+///
+/// Expected behavior:
+/// - each of the seven changes takes: the text differs from the file's, and
+///   is JSON;
+/// - each reads as another table than the stated one.
+#[test]
+fn a_value_changed_reads_as_another_table() {
+    let (_, line) = on_one_line();
+    let changed = [
+        ("\"matcher\":\"Bash\"", "\"matcher\":\"Bash|Read\""),
+        (
+            "\"matcher\":\"Edit|Write|NotebookEdit\"",
+            "\"matcher\":\"Edit|Write\"",
+        ),
+        ("hook.sh edit\"", "hook.sh start\""),
+        (
+            "hook.sh shell\",\"timeout\":10,\"onFailure\":\"block\"",
+            "hook.sh shell\",\"timeout\":10,\"onFailure\":\"continue\"",
+        ),
+        (
+            "hook.sh edit\",\"timeout\":10",
+            "hook.sh edit\",\"timeout\":600",
+        ),
+        (
+            "hook.sh stop\",\"timeout\":120",
+            "hook.sh stop\",\"timeout\":90",
+        ),
+        (
+            "{\"type\":\"command\",\"command\":\"\\\"$CLAUDE_PROJECT_DIR\\\"/.claude/hooks/hook.sh stop",
+            "{\"type\":\"prompt\",\"command\":\"\\\"$CLAUDE_PROJECT_DIR\\\"/.claude/hooks/hook.sh stop",
+        ),
+    ];
+
+    for (from, to) in changed {
+        let (text, _) = planted(&line, from, to).expect("the change takes");
+        assert_ne!(read(&text), stated(), "{to}");
+    }
+}
+
 /// A key stated twice reads as another table, which a reader of JSON alone
 /// does not tell from the file.
 ///

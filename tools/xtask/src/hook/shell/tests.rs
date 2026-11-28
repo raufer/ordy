@@ -24,7 +24,7 @@ use super::{Refusal, judge, judged, line};
 /// that line, and where the guard as a whole answers otherwise than the
 /// reader behind the plain test.
 fn on(command: &str, branch: Option<&str>) -> Option<Refusal> {
-    let found = line(command, branch, 0);
+    let found = line(command, branch, 0, &[]);
     let behind = found.clone().filter(|_| judged(command));
     assert_eq!(judge(command, branch), behind, "{command}");
     assert!(
@@ -62,15 +62,17 @@ fn refused() -> Vec<&'static str> {
     lines.extend(push::FORCED.iter().map(|(line, _)| *line));
     lines.extend(gh::MERGED);
     lines.extend(gh::APPROVED);
+    lines.extend(gh::UNREAD.iter().map(|(line, _)| *line));
     lines.extend(api::MERGED);
     lines.extend(api::APPROVED);
     lines.extend(api::DISMISSED);
+    lines.extend(api::UNREAD.iter().map(|(line, _)| *line));
     lines
 }
 
 /// Each refusal says what happened and what to run instead.
 ///
-/// Scenario: each of the thirteen refusals.
+/// Scenario: each of the sixteen refusals.
 ///
 /// Expected behavior:
 /// - a whole `verify` names `cargo xtask verify`;
@@ -86,7 +88,13 @@ fn refused() -> Vec<&'static str> {
 ///   it;
 /// - a merge by hand names `cargo xtask land` and the skill `shipping`;
 /// - an approval by hand is left to a person, and names `cargo xtask land`;
-/// - a dismissal by hand is left to a person, once the review is answered.
+/// - a dismissal by hand is left to a person, once the review is answered;
+/// - a call of `gh` with an option that the guard cannot place says to
+///   write each option as the manual gives it;
+/// - one with a word where its command takes none says to give one pull
+///   request or one path;
+/// - one whose query or body the line does not hold says to give it on
+///   the line, in a field or a here-document.
 #[test]
 fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
@@ -140,5 +148,17 @@ fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
         Refusal::DismissedByHand.says(),
         "The command dismisses a review, and an agent dismisses nothing. Answer the review, and leave its dismissal to a person, who makes it in GitHub."
+    );
+    assert_eq!(
+        Refusal::UnreadOption.says(),
+        "The call of `gh` holds an option that the guard cannot place: one that it does not know for the call's command, one that lacks its value, or one that is given a value and takes none. Write each option by its whole name as the manual of `gh` gives it, with its value, and leave out what the manual does not give."
+    );
+    assert_eq!(
+        Refusal::UnreadWord.says(),
+        "The call of `gh` holds a word where its command takes none, so the guard cannot tell what the call does. Give the command its options and one pull request, or one path, and no other word."
+    );
+    assert_eq!(
+        Refusal::UnreadBody.says(),
+        "The call of `gh` takes a query, a body or a review's event from where the line does not show it, and it could merge a pull request, approve one or dismiss a review. Give it on the line itself: in a field, as in `-f query='…'` or `-f event=COMMENT`, or in a here-document that the call reads with `--input -`."
     );
 }

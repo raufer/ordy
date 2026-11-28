@@ -18,6 +18,7 @@
 //! - `git` and a word that holds `alias.`, `include.` or `includeif.`;
 //! - `cargo` and one of `test`, `t`, `nextest` and `llvm-cov`;
 //! - `cargo` or `xtask`, with `verify` and `--all`;
+//! - `gh` and one of `merge`, `review` and `api`;
 //!
 //! or when a word holds `hookspath`, in any case of letters, or
 //! `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`. So a line that holds `-n` for
@@ -33,7 +34,7 @@ pub const BREAKS: [char; 13] = [
 ];
 
 /// The programs that a judged line names.
-pub const PROGRAMS: [&str; 3] = ["git", "cargo", "xtask"];
+pub const PROGRAMS: [&str; 4] = ["git", "cargo", "xtask", "gh"];
 
 /// Whether `word` is a short option with an `n` among its letters, as `-n`
 /// and `-an` are.
@@ -91,7 +92,7 @@ pub fn judged(text: &str) -> bool {
     {
         return true;
     }
-    let [git, cargo, xtask] = PROGRAMS.map(names);
+    let [git, cargo, xtask, gh] = PROGRAMS.map(names);
     let git = git || lasts.iter().any(|last| last.starts_with("git-"));
     let cargo = cargo || names("cargo-nextest");
     let pushes = holds("push") || holds("send-pack") || owns("push") || owns("send-pack");
@@ -102,4 +103,5 @@ pub fn judged(text: &str) -> bool {
     (git && (pushes || skips || configured))
         || (cargo && (holds("test") || holds("t") || holds("nextest") || holds("llvm-cov")))
         || ((cargo || xtask) && holds("verify") && holds("--all"))
+        || (gh && (holds("merge") || holds("review") || holds("api")))
 }

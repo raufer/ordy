@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The wrapping words as the tests state them, apart from the tool's own
+//! table.
+
+/// The wrapping words with their shapes, as the test of `found.rs` states
+/// them: the
+/// name, the options that take a value, the options whose value is a
+/// command line, and the words of its own that stand before the command.
+pub(super) const SHAPES: [(&str, &[&str], &[&str], &str); 37] = [
+    ("!", &[], &[], ""),
+    ("arch", &["-arch", "-d", "-e"], &[], ""),
+    ("builtin", &[], &[], ""),
+    ("caffeinate", &["-t", "-w"], &[], ""),
+    ("chrt", &["-T", "-P", "-D"], &[], "10"),
+    ("command", &[], &[], ""),
+    ("direnv", &[], &[], "exec ."),
+    ("do", &[], &[], ""),
+    ("doas", &["-u", "-C"], &[], ""),
+    ("elif", &[], &[], ""),
+    ("else", &[], &[], ""),
+    (
+        "env",
+        &["-u", "--unset", "-C", "--chdir", "-P"],
+        &["-S", "--split-string"],
+        "",
+    ),
+    ("exec", &["-a"], &[], ""),
+    ("find", &[], &[], ". -name x -exec"),
+    (
+        "flock",
+        &["-w", "--wait", "--timeout", "-E", "--conflict-exit-code"],
+        &["-c", "--command"],
+        "/tmp/lock",
+    ),
+    ("function", &[], &[], "f {"),
+    (
+        "gtimeout",
+        &["-s", "--signal", "-k", "--kill-after"],
+        &[],
+        "600",
+    ),
+    ("if", &[], &[], ""),
+    (
+        "ionice",
+        &["-c", "--class", "-n", "--classdata", "-p", "--pid"],
+        &[],
+        "",
+    ),
+    ("nice", &["-n", "--adjustment"], &[], ""),
+    ("nohup", &[], &[], ""),
+    ("rustup", &[], &[], "run stable"),
+    ("script", &["-t", "-T"], &["-c", "--command"], "/dev/null"),
+    ("setsid", &[], &[], ""),
+    (
+        "stdbuf",
+        &["-i", "--input", "-o", "--output", "-e", "--error"],
+        &[],
+        "",
+    ),
+    (
+        "sudo",
+        &[
+            "-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "-D",
+            "--chdir", "-R", "--chroot", "-T", "-r", "--role", "-t", "--type", "-U",
+        ],
+        &[],
+        "",
+    ),
+    ("taskset", &[], &[], "0x3"),
+    ("then", &[], &[], ""),
+    ("time", &["-o", "--output", "-f", "--format"], &[], ""),
+    (
+        "timeout",
+        &["-s", "--signal", "-k", "--kill-after"],
+        &[],
+        "600",
+    ),
+    ("unbuffer", &[], &[], ""),
+    ("until", &[], &[], ""),
+    ("watch", &["-n", "--interval"], &[], ""),
+    ("while", &[], &[], ""),
+    (
+        "xargs",
+        &[
+            "-a",
+            "--arg-file",
+            "-d",
+            "--delimiter",
+            "-E",
+            "-I",
+            "-J",
+            "-L",
+            "-n",
+            "--max-args",
+            "-P",
+            "--max-procs",
+            "-R",
+            "-S",
+            "-s",
+            "--max-chars",
+            "--process-slot-var",
+        ],
+        &[],
+        "",
+    ),
+    (
+        "xcrun",
+        &["--sdk", "-sdk", "--toolchain", "-toolchain"],
+        &[],
+        "",
+    ),
+    ("{", &[], &[], ""),
+];

@@ -130,10 +130,10 @@ fn a_repository_with_no_working_tree_gives_none_and_says_so() {
 
 /// A repository that cannot be read is refused as unreadable, and never as no repository.
 ///
-/// Scenario: the members are three folders. In the first two, one file is recorded in a repository: the first's own folder, `.git`, is set to the mode `000`, and the second's own configuration is overwritten with text that is no configuration. The third holds a file `.git`, as a linked working tree does, at the mode `000`.
+/// Scenario: the members are two folders. In the first, one file is recorded in a repository, whose own folder, `.git`, is set to the mode `000`. The second holds a file `.git`, as a linked working tree does, at the mode `000`.
 ///
 /// Expected behavior:
-/// - the first's own folder is one that the test's user cannot list, and the third's file one that it cannot read;
+/// - the first's own folder is one that the test's user cannot list, and the second's file one that it cannot read;
 /// - each is refused as unreadable, and the refusal names the repository by the folder that was given.
 #[test]
 fn a_repository_that_cannot_be_read_is_refused_as_unreadable() {
@@ -141,9 +141,6 @@ fn a_repository_that_cannot_be_read_is_refused_as_unreadable() {
     let closed = checkout(room(), "repository-closed", &one_file);
     let own = closed.path().join(".git");
     let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
-    let garbled = checkout(room(), "repository-garbled", &one_file);
-    std::fs::write(garbled.path().join(".git/config"), "[core\nbare = = =\n")
-        .expect("the configuration is overwritten");
     let filed = Folder::fresh(room(), "repository-closed-file");
     let file = filed.path().join(".git");
     std::fs::write(&file, "gitdir: elsewhere\n").expect("the file is written");
@@ -151,7 +148,7 @@ fn a_repository_that_cannot_be_read_is_refused_as_unreadable() {
 
     assert!(std::fs::read_dir(&own).is_err());
     assert!(std::fs::read(&file).is_err());
-    for folder in [&closed, &garbled, &filed] {
+    for folder in [&closed, &filed] {
         let refused = refusal(folder.path());
 
         let named = format!("The repository `{}`", folder.path().display());

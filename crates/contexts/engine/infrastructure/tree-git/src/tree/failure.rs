@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The library's and the system's failures, said in the trait's words.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use ports::{TreeError, TreePath};
@@ -13,6 +14,12 @@ pub(super) fn unreadable(what: &str, why: &dyn std::fmt::Display) -> TreeError {
         what: what.to_owned(),
         why: why.to_string(),
     }
+}
+
+/// Returns whether `error` says that nothing stands at a place: no entry
+/// of that name, or a part of the path that is no folder.
+pub(super) fn absent(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
 }
 
 /// Returns the library's failure `error` as text, with each cause that it

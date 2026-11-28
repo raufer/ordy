@@ -9,7 +9,7 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use ordy_tree_git::Repository;
-use ports::{Stands, Tree, TreeError};
+use ports::{Stands, TreeError};
 use ports_suite::tree::{Folder, Prepared};
 
 use crate::git::{commit, git, listed_by_git};
@@ -19,14 +19,11 @@ use crate::room::{holding, room};
 
 /// Returns what the working tree whose top is asked as `top` holds: each
 /// path as text, and whether a nested tree stands there.
-fn held(top: &Path) -> Result<Vec<(String, bool)>, TreeError> {
-    let entries = Repository::open(top)?.working_tree()?.entries()?;
+pub(super) fn held(top: &Path) -> Result<Vec<(String, bool)>, TreeError> {
+    let entries = crate::home::held(top)?;
     Ok(entries
         .into_iter()
-        .map(|entry| {
-            let path = String::from_utf8_lossy(entry.path.as_bytes()).into_owned();
-            (path, entry.stands == Stands::Nested)
-        })
+        .map(|(path, stands)| (path, stands == Stands::Nested))
         .collect())
 }
 

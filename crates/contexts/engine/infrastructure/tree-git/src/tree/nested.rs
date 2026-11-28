@@ -12,22 +12,37 @@
 //! says: the `.git`, the folder that a `.git` file names and the folder
 //! that a `commondir` names by a way from the working tree's top; and the
 //! `HEAD`, the `commondir`, the `objects` and the `refs` by a way from
-//! the folder that holds them.
+//! the folder that holds them. A path that a `.git` file states is taken
+//! from the folder that holds the `.git`, whatever links lead from that
+//! name to the file, as git takes it.
+//!
+//! A folder whose `.git` ends, by that way, at the repository's own
+//! folder is a folder of the tree, as for git, which compares where the
+//! two resolve (`treat_directory` of its `dir.c`): the way from the top
+//! by its `.git` is compared, and nothing outside the tree is asked, so
+//! a top whose own `.git` is a file, or leaves the tree, has no such
+//! folder.
 //!
 //! Where the library cannot be asked so, the folder is taken for a
 //! repository of its own, named and not entered, and nothing more is
-//! read or asked: where the way to one of these leaves its start; and
-//! where a `.git` that is a folder holds a `commondir`, beside which the
-//! library reads a `gitdir` that git does not. A path that a file states
-//! from the system's root leaves at its first step, wherever it leads:
-//! the path that the `.git` file of a linked working tree states is one,
-//! though the folder that it names stands in the tree, so that one tree
-//! gives one answer however its top is spelled. So a `.git` that leads
-//! out of the tree to no repository hides its folder, which git lists.
-//! Where the system will not say what stands on a way, or a way ends
-//! nowhere, the folder is none, as where the library finds none.
+//! read or asked: where the way to one of these leaves its start; where
+//! a `.git` that is a folder holds a `commondir`, beside which the
+//! library reads a `gitdir` that git does not; and where a `.git` that is
+//! a file cannot be opened or read, as git names a repository there. A
+//! path that a file states from the system's root leaves at its first
+//! step, wherever it leads: the path that the `.git` file of a linked
+//! working tree states is one, though the folder that it names stands in
+//! the tree, so that one tree gives one answer however its top is
+//! spelled. So a `.git` that leads out of the tree to no repository hides
+//! its folder, which git lists. Where the system will not say what stands
+//! on a way, or a way ends nowhere, the folder is none, as where the
+//! library finds none; so is one whose `.git` file holds more than is
+//! read of one, and one whose `commondir` holds no path or cannot be
+//! read, at which git stops.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use gix::discover::DOT_GIT_DIR as DOT_GIT;
 
 use super::place::{Stood, at_most, stood};
 
@@ -35,12 +50,25 @@ use super::place::{Stood, at_most, stood};
 /// library reads of one.
 const NAMING: usize = 64 * 1024;
 
+/// Returns the repository's own folder, as the names under `top`, its
+/// working tree's top, give it: the folder at which the way from the top
+/// by its `.git` ends. None where that way ends at a file, nowhere or
+/// outside, or where the top is itself named `.git`, which the library
+/// opens as a repository's own folder and looks into for none.
+pub(super) fn own(top: &Path) -> Option<PathBuf> {
+    match stood(top, Path::new(DOT_GIT)) {
+        Ok(Stood::Inside(stands)) if !top.ends_with(DOT_GIT) && stands.is_dir() => Some(stands),
+        Ok(_) | Err(_) => None,
+    }
+}
+
 /// Returns whether the folder at `place`, a folder of the working tree
 /// whose top is `top`, reached from it by plain names, holds a `.git`
-/// that makes it a repository of its own.
-pub(super) fn holds_a_repository(top: &Path, place: &Path) -> bool {
-    match from(top, place, Path::new(".git")) {
-        Ok(Stood::Inside(stands)) => told(top, &stands),
+/// that makes it a repository of its own: one whose way ends at `own`,
+/// the folder of the repository that is read, makes none.
+pub(super) fn holds_a_repository(top: &Path, own: Option<&Path>, place: &Path) -> bool {
+    match from(top, place, Path::new(DOT_GIT)) {
+        Ok(Stood::Inside(stands)) => own != Some(stands.as_path()) && told(top, place, &stands),
         Ok(Stood::Outside) => true,
         Ok(Stood::Nowhere) | Err(_) => false,
     }
@@ -59,17 +87,20 @@ fn from(top: &Path, holder: &Path, written: &Path) -> std::io::Result<Stood> {
 }
 
 /// Returns whether what stands at `stands`, the place under `top` at
-/// which the way to a folder's `.git` ends, makes a repository: as the
-/// library tells it, where each file that it reads for it is inside; and
-/// as the first paragraphs of this file say, where one is not.
-fn told(top: &Path, stands: &Path) -> bool {
+/// which the way to the `.git` of the folder `holder` ends, makes a
+/// repository: as the library tells it, where each file that it reads
+/// for it is inside; and as the first paragraphs of this file say, where
+/// one is not.
+fn told(top: &Path, holder: &Path, stands: &Path) -> bool {
     let a_file = stands.is_file();
     let own = if a_file {
-        let Some(holder) = stands.parent() else {
-            return false;
+        let named = match at_most(stands, NAMING) {
+            Ok(text) => gix::discover::parse::gitdir(&text),
+            // The system refused the file's bytes: git names a
+            // repository there, and so does this.
+            Err(error) => return error.raw_os_error().is_some(),
         };
-        let stated = at_most(stands, NAMING).map(|text| gix::discover::parse::gitdir(&text));
-        let Ok(Ok(named)) = stated else {
+        let Ok(named) = named else {
             return false;
         };
         match from(top, holder, &named) {
@@ -106,5 +137,5 @@ fn told(top: &Path, stands: &Path) -> bool {
             Ok(Stood::Nowhere) | Err(_) => return false,
         }
     }
-    gix::discover::is_git(stands).is_ok()
+    gix::discover::is_git(&holder.join(DOT_GIT)).is_ok()
 }

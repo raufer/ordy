@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
 
-use super::disk::Disk;
+use super::disk::{Disk, Links};
 use super::failure::unreadable;
 use super::fold::Fold;
 use super::index;
@@ -66,16 +66,18 @@ impl GitTree {
     /// Returns the working tree of `repository`, which stands in the
     /// folder `top`, folds names as `fold` says, and ignores what the file
     /// `stated` names, a path from the top, where the way to it stays
-    /// under the top, beside what its own files name.
+    /// under the top, beside what its own files name, and in which a
+    /// link stands as `links` says.
     pub(super) fn working(
         repository: gix::Repository,
         top: PathBuf,
         fold: Fold,
         stated: Option<&Path>,
+        links: Links,
     ) -> Result<Self, TreeError> {
         let index = index::judged(&repository)?;
         let rules = rules::outside(&repository, &top, stated)?;
-        let disk = RefCell::new(Disk::under(top, fold, &index));
+        let disk = RefCell::new(Disk::under(top, fold, &index, links));
         Ok(Self {
             repository,
             index,

@@ -30,6 +30,9 @@ pub(super) const UNREAD: &str = "the git library does not read it";
 /// Why a file that holds no index refuses.
 pub(super) const NO_INDEX: &str = "what it holds is no index in git's form";
 
+/// How the refusal of a working tree that a file states elsewhere ends.
+pub(super) const ELSEWHERE: &str = "states a working tree elsewhere, and a repository is read at the top of its working tree alone";
+
 /// What a configuration states for git to keep a split index.
 pub(super) const SPLIT: &str = "[core]\n\tsplitIndex = true\n";
 

@@ -42,10 +42,46 @@ pub(super) struct Taken {
     /// configuration stands: its own folder, unless a `commondir` there
     /// names another.
     pub(super) shared: PathBuf,
-    /// Whether the folder is the own folder of a linked working tree,
-    /// whose `gitdir` names the tree: the library takes the working tree
-    /// from that file then, and from the folders otherwise.
-    pub(super) names_its_tree: bool,
+    /// Where the folder stands from whose `gitdir` file the library
+    /// takes the working tree, and not from the folders: where what it
+    /// opens is a folder that holds a `commondir` and a `gitdir`, as
+    /// the own folder of a linked working tree does.
+    pub(super) names_its_tree: Option<Linked>,
+}
+
+/// Says where a folder stands that holds a `commondir` and a `gitdir`:
+/// the own folder of a linked working tree, by what it holds. It is told
+/// by the last name of the folder as the system resolves it, so that one
+/// folder has one answer however it is asked: through a link that stands
+/// elsewhere, by another case of its name where the disk folds case, or
+/// by a path that climbs. `a_git_that_holds_what_a_linked_tree_s_own_folder_holds_is_told_however_it_is_spelled`
+/// holds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Linked {
+    /// Under another name than `.git`, as a repository keeps the own
+    /// folder of each working tree that is linked to it.
+    Kept,
+    /// As a `.git`, where the own folder of a working tree stands.
+    AsAGit,
+}
+
+impl Linked {
+    /// Returns where `own` stands, a repository's own folder that the
+    /// library tells as `kind`, where it is such a folder: by its name as
+    /// the system resolves it, and as it is spelled only where the system
+    /// does not resolve it.
+    pub(super) fn of(own: &Path, kind: &Kind) -> Option<Self> {
+        if !matches!(kind, Kind::WorkTreeGitDir { .. }) {
+            return None;
+        }
+        let resolved = std::fs::canonicalize(own).ok();
+        let stands = resolved.as_deref().unwrap_or(own);
+        Some(if stands.ends_with(gix::discover::DOT_GIT_DIR) {
+            Self::AsAGit
+        } else {
+            Self::Kept
+        })
+    }
 }
 
 /// Returns the folders that the library takes as the repository's where
@@ -64,7 +100,7 @@ pub(super) fn taken(folder: &Path) -> Option<Taken> {
             let kind = gix::discover::is_git(&candidate).ok()?;
             Some((candidate, kind))
         })?;
-    let names_its_tree = matches!(kind, Kind::WorkTreeGitDir { .. });
+    let names_its_tree = Linked::of(&taken, &kind);
     let (own, _) = gix::discover::repository::Path::from_dot_git_dir(taken, kind, folder)?
         .into_repository_and_work_tree_directories();
     let shared = match gix::discover::path::from_plain_file(&own.join("commondir")) {
@@ -86,7 +122,8 @@ pub(super) fn taken(folder: &Path) -> Option<Taken> {
 /// library reads then alone. Each is looked for by a way that starts at
 /// the folder that holds it, and no folder that a file of the repository
 /// merely names, as its working tree, is a place where a way may start
-/// or stay.
+/// or stay. Returns the folders that the library takes, where it would
+/// open one.
 ///
 /// # Errors
 ///
@@ -95,14 +132,14 @@ pub(super) fn taken(folder: &Path) -> Option<Taken> {
 /// holds it; the system will not say what stands on the way, or will not
 /// give the file's bytes, in the system's own words; or what the file
 /// holds is no configuration.
-pub(super) fn judged(folder: &Path) -> Result<(), TreeError> {
+pub(super) fn judged(folder: &Path) -> Result<Option<Taken>, TreeError> {
     let Some(taken) = taken(folder) else {
-        return Ok(());
+        return Ok(None);
     };
     if read(&taken.shared, "config")? == Some(true) {
         let _ = read(&taken.own, "config.worktree")?;
     }
-    Ok(())
+    Ok(Some(taken))
 }
 
 /// Returns whether the configuration named `name` in the folder `holder`

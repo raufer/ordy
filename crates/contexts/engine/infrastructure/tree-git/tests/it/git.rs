@@ -15,8 +15,9 @@
 //! starts no program.
 
 use std::ffi::OsStr;
+use std::io::Write as _;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use ports_suite::tree::{Folder, Prepared};
 
@@ -113,6 +114,41 @@ fn ran<W: AsRef<OsStr>>(variables: &[(&str, &OsStr)], folder: &Path, words: &[W]
         .env("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
         .output()
         .expect(WHY)
+}
+
+/// Runs `git` with `words` in `folder`, as the user whose home is `home`,
+/// with `fed` on its standard input, and returns what it wrote to
+/// standard output.
+///
+/// # Panics
+///
+/// Where `git` cannot be started, cannot be fed, or exits with a failure.
+#[expect(
+    clippy::expect_used,
+    reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
+)]
+pub(crate) fn git_fed(home: &Path, folder: &Path, words: &[&str], fed: &str) -> Vec<u8> {
+    let mut command = Command::new("git");
+    command.current_dir(folder).args(words).env_clear();
+    if let Some(path) = std::env::var_os("PATH") {
+        command.env("PATH", path);
+    }
+    let mut started = command
+        .env("HOME", home)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect(WHY);
+    started
+        .stdin
+        .take()
+        .expect(WHY)
+        .write_all(fed.as_bytes())
+        .expect(WHY);
+    let ran = started.wait_with_output().expect(WHY);
+    assert!(ran.status.success(), "git {words:?} failed");
+    ran.stdout
 }
 
 /// The settings that each repository made here states itself: its

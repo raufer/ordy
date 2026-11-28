@@ -3,6 +3,13 @@
 //! the way to it: a way starts at a folder of the repository's and never
 //! leaves it.
 //!
+//! Every file of a repository's own folders that is opened for a tree is
+//! judged so, by the file that asks: its `config`, by `configuration.rs`;
+//! its index and a split one's shared index, by `index.rs`; its two
+//! exclude files, by `rules.rs`; and what tells a nested repository, by
+//! `nested.rs`. The tests of `tests/it/place/`, `tests/it/own/`,
+//! `tests/it/stated.rs` and `tests/it/configuration.rs` hold each.
+//!
 //! The rules come from three files: the exclude file that the
 //! repository's own configuration states, its `info/exclude` and its
 //! `config`. Each is looked for by a way that starts at a folder of the

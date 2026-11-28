@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The external packages of a working tree, each marked where its import root is of the standard library.
 
-use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
+use ports::{
+    MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, StatedRoot,
+    TreePath,
+};
 
 use super::importing;
 use crate::engine::{Asked, Building, Engine, Outside};
@@ -40,8 +43,10 @@ fn the_engine_marks_each_external_package_of_the_standard_library_and_keeps_thei
     let outside = Outside {
         trees: MemoryFolders::new().with("shop", tree),
         parser,
-        projects: MemoryProjects::new()
-            .with(b"[project]\n", Reading::Roots(vec!["src".to_owned()])),
+        projects: MemoryProjects::new().with(
+            b"[project]\n",
+            Reading::Roots(vec![StatedRoot::itself("src")]),
+        ),
     };
 
     let profile = Building::new(outside).profile(&Asked::at("shop")).unwrap();

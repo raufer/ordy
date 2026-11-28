@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stated root that is a link: read as a root that holds no file of the codebase, though a build reads through it (1.32 and section 5 of `docs/spec/graph.md`).
 
-use ports::{MemoryParser, MemoryProjects, MemoryTree, Reading, Revision};
+use ports::{MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, StatedRoot};
 
 use super::{at, blank, profile_of};
 use crate::build::read;
@@ -23,7 +23,10 @@ fn a_stated_root_that_is_a_link_is_dropped_as_one_that_holds_no_file() {
         .and_then(|tree| tree.with_file(at(b"vendor/plugins/extra/__init__.py"), "y = 2\n"))
         .and_then(|tree| tree.with_link(at(b"plugins"), "vendor/plugins"))
         .unwrap();
-    let stated = Reading::Roots(vec!["lib".to_owned(), "plugins".to_owned()]);
+    let stated = Reading::Roots(vec![
+        StatedRoot::itself("lib"),
+        StatedRoot::itself("plugins"),
+    ]);
     let projects = MemoryProjects::new().with(b"[project]\n", stated);
 
     let read = read(&tree, &MemoryParser::new(blank()), &projects).unwrap();
@@ -42,6 +45,7 @@ fn a_stated_root_that_is_a_link_is_dropped_as_one_that_holds_no_file() {
         [Dropped {
             folder: "plugins".to_owned(),
             file: file(),
+            judged: None,
         }]
     );
     assert_eq!(profile.roots().passed(), []);

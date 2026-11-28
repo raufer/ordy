@@ -125,7 +125,7 @@ pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice, Written, link};
 pub use roots::{
-    Dropped, Found, Passed, Project, Root, Rooted, Source, States, Unfound, Why, roots,
+    Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use stdlib::standard_library;

@@ -13,7 +13,8 @@
 //! ([`Parser`]), which reads one file's bytes into its facts, with the
 //! encoding that a file declares ([`declared_encoding`]), and the
 //! trait of what reads a project's file ([`Projects`]) into what it states
-//! of its roots, a [`Reading`].
+//! of its roots, a [`Reading`], each root a [`StatedRoot`], given what
+//! stands beside the file, each a [`Beside`].
 //!
 //! # Examples
 //!
@@ -42,7 +43,7 @@ mod project;
 mod tree;
 
 pub use parser::{MemoryParser, Parser, declared_encoding};
-pub use project::{MemoryProjects, Projects, Reading};
+pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot};
 
 pub use tree::{
     Carried, Changes, Entry, MemoryFolders, MemoryRevisions, MemoryTree, Moved, Revision,

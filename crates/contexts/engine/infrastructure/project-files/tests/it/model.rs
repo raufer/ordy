@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use model::written::{Reading, Value, stated};
+use model::written::{Beside, Reading, StatedRoot, Value, stated};
 use ordy_project_files::ProjectFiles;
 use ports::Projects;
 
@@ -113,31 +113,33 @@ pub(crate) fn values() -> Vec<Value> {
     ]
 }
 
-/// The paths that the tree holds beside a project's file: none; a `setup.py`; a `setup.cfg`; modules named `lib` and `pkg.sub` under `src` and in the project's folder; a package `pkg` and a module `pkg` under `lib`, beside a folder `data` that holds no module; and packages under `src` and `lib`, beside a module under `-x`.
-pub(crate) fn beside(folder: &str) -> Vec<Vec<String>> {
-    let at = |path: &str| {
-        if folder == "." {
-            path.to_owned()
-        } else {
-            format!("{folder}/{path}")
-        }
+/// The tree around a project's file, as a reading is given it: the paths of the tree's files, and each file and each link that stands beside the project's file.
+pub(crate) type Around = (Vec<String>, Vec<Beside>);
+
+/// The trees around the file of the project at `folder`: one of no file; a `setup.py`, a file; a `setup.cfg`, a link, which is no path of the tree; modules named `lib` and `pkg.sub` under `src` and in the project's folder; a package `pkg` and a module `pkg` under `lib`, beside a folder `data` that holds no module; and packages under `src` and `lib`, beside a module under `-x`. Each file that stands in the project's folder itself stands beside its file.
+pub(crate) fn around(folder: &str) -> Vec<Around> {
+    let files = |paths: &[&str]| -> Around {
+        let at = |path: &&str| {
+            if folder == "." {
+                (*path).to_owned()
+            } else {
+                format!("{folder}/{path}")
+            }
+        };
+        let beside = paths
+            .iter()
+            .filter(|path| !path.contains('/'))
+            .map(|name| Beside::File((*name).to_owned()));
+        (paths.iter().map(at).collect(), beside.collect())
     };
     vec![
-        Vec::new(),
-        vec![at("setup.py")],
-        vec![at("setup.cfg")],
-        vec![at("src/lib/__init__.py"), at("pkg/sub.py")],
-        vec![at("lib.py"), at("src/lib/__init__.py")],
-        vec![
-            at("lib/pkg/__init__.py"),
-            at("lib/pkg.py"),
-            at("data/x.json"),
-        ],
-        vec![
-            at("src/lib/__init__.py"),
-            at("lib/pkg/__init__.py"),
-            at("-x/y.py"),
-        ],
+        files(&[]),
+        files(&["setup.py"]),
+        (Vec::new(), vec![Beside::Link("setup.cfg".to_owned())]),
+        files(&["src/lib/__init__.py", "pkg/sub.py"]),
+        files(&["lib.py", "src/lib/__init__.py"]),
+        files(&["lib/pkg/__init__.py", "lib/pkg.py", "data/x.json"]),
+        files(&["src/lib/__init__.py", "lib/pkg/__init__.py", "-x/y.py"]),
     ]
 }
 
@@ -228,30 +230,48 @@ pub(crate) fn file(
 /// Returns the reading of the adapter in the model's words.
 fn modelled(reading: ports::Reading) -> Reading {
     match reading {
-        ports::Reading::Roots(folders) => Reading::Roots(folders),
+        ports::Reading::Roots(stated) => {
+            // The model makes a stated root by the port's own rule, so a root that it would not make is lost here and the reading differs from the model's.
+            let modelled =
+                |one: &ports::StatedRoot| StatedRoot::judged_by(one.root(), one.judged());
+            Reading::Roots(stated.iter().filter_map(modelled).collect())
+        }
         ports::Reading::Nothing => Reading::Nothing,
         ports::Reading::NotRead => Reading::NotRead,
         ports::Reading::Invalid(_) => Reading::Invalid,
     }
 }
 
-/// Returns each file, with its folder and paths, on which the adapter's reading differs from the model's, written as TOML.
-pub(crate) fn differing(files: &[(String, BTreeMap<String, Value>, Vec<String>)]) -> Vec<String> {
+/// Returns what stands beside a project's file in the port's words, as the model's `beside` gives it.
+fn ported(beside: &[Beside]) -> Vec<ports::Beside> {
+    beside
+        .iter()
+        .map(|entry| match entry {
+            Beside::File(name) => ports::Beside::File(name.clone()),
+            Beside::Link(name) => ports::Beside::Link(name.clone()),
+        })
+        .collect()
+}
+
+/// Returns each file, with its folder and the tree around it, on which the adapter's reading differs from the model's, written as TOML.
+pub(crate) fn differing(files: &[(String, BTreeMap<String, Value>, Around)]) -> Vec<String> {
     files
         .iter()
-        .filter_map(|(folder, fields, paths)| {
+        .filter_map(|(folder, fields, (paths, beside))| {
             let toml = document(fields);
-            let theirs = stated(folder, Some(&Value::Table(fields.clone())), paths);
-            let ours = modelled(ProjectFiles.reading(folder, toml.as_bytes(), paths));
-            (ours != theirs)
-                .then(|| format!("{folder} {paths:?}\n{toml}{ours:?} against {theirs:?}"))
+            let theirs = stated(folder, Some(&Value::Table(fields.clone())), paths, beside);
+            let ours =
+                modelled(ProjectFiles.reading(folder, toml.as_bytes(), paths, &ported(beside)));
+            (ours != theirs).then(|| {
+                format!("{folder} {paths:?} {beside:?}\n{toml}{ours:?} against {theirs:?}")
+            })
         })
         .collect()
 }
 
 /// The reader gives the model's reading of every file that two keys make, and of a file that is no TOML.
 ///
-/// Scenario: for a project at `p`, every file that names one of the ten backends, or none, and gives two of the nineteen keys each one of three values, a folder `lib`, a list of two folders and a value of another kind, is written as TOML and read by the reader and by the model, with no path beside it; then the bytes `[project` are read by the reader, and no file by the model.
+/// Scenario: for a project at `p`, every file that names one of the ten backends, or none, and gives two of the nineteen keys each one of three values, a folder `lib`, a list of two folders and a value of another kind, is written as TOML and read by the reader and by the model, in a tree of no file, with nothing beside it; then the bytes `[project` are read by the reader, and no file by the model.
 ///
 /// Expected behavior:
 /// - 16,929 files are read, and the reader's reading of each is the model's;
@@ -266,18 +286,18 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
                 for one in &few {
                     for other in &few[..3] {
                         let fields = file(backend.as_ref(), &[(first, one), (second, other)]);
-                        files.push(("p".to_owned(), fields, Vec::new()));
+                        files.push(("p".to_owned(), fields, (Vec::new(), Vec::new())));
                     }
                 }
             }
         }
     }
 
-    let broken = ProjectFiles.reading("p", b"[project", &[]);
+    let broken = ProjectFiles.reading("p", b"[project", &[], &[]);
 
     assert_eq!(files.len(), 16_929);
     assert_eq!(differing(&files), Vec::<String>::new());
-    assert_eq!(stated("p", None, &[]), Reading::Invalid);
+    assert_eq!(stated("p", None, &[], &[]), Reading::Invalid);
     assert!(
         matches!(&broken, ports::Reading::Invalid(why) if why.starts_with("the file is no TOML: ")),
         "{broken:?}"
@@ -354,7 +374,7 @@ fn statements() -> Vec<Statement> {
 
 /// The reader gives the model's reading of every file that two statements make, where one key's reading turns on another's.
 ///
-/// Scenario: for a project at the top, every file that names one of the ten backends, or none, and gives two of the twenty-seven statements of setuptools' and hatchling's keys, the second put after the first, is written as TOML, with each of seven sets of paths beside it, and is read by the reader and by the model.
+/// Scenario: for a project at the top, every file that names one of the ten backends, or none, and gives two of the twenty-seven statements of setuptools' and hatchling's keys, the second put after the first, is written as TOML, with each of seven trees around it, a file and a link of setuptools' own among them, and is read by the reader and by the model.
 ///
 /// Expected behavior:
 /// - 27,027 files are read, and the reader's reading of each is the model's.
@@ -365,9 +385,9 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_statements() {
     for backend in backends() {
         for (at, (first, one)) in statements.iter().enumerate() {
             for (second, other) in statements.iter().skip(at + 1) {
-                for paths in beside(".") {
+                for around in around(".") {
                     let fields = file(backend.as_ref(), &[(first, one), (second, other)]);
-                    files.push((".".to_owned(), fields, paths));
+                    files.push((".".to_owned(), fields, around));
                 }
             }
         }

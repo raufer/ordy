@@ -59,7 +59,7 @@ fn items<T>(text: &mut String, margin: &str, bounded: &Bounded<T>, item: impl Fn
     }
 }
 
-/// Writes the roots that `profile` was read under, each with how it was found; the stated roots dropped, each with the file that states it and why; and the projects passed over, each with why.
+/// Writes the roots that `profile` was read under, each with how it was found; the stated roots dropped, each with the file that states it, the path judged for it where that is not the root itself, and why; and the projects passed over, each with why.
 fn roots(text: &mut String, profile: &Profile) {
     let roots = &profile.roots;
     if roots.used.total() == 0 {
@@ -76,16 +76,16 @@ fn roots(text: &mut String, profile: &Profile) {
         format!("{}, {source}", plain(&root.folder))
     });
     if roots.dropped.total() > 0 {
-        text.push_str(
-            "  dropped:
-",
-        );
+        text.push_str("  dropped:\n");
         items(text, "    ", &roots.dropped, |dropped| {
-            format!(
-                "{}, stated by {}, holds no file of the codebase",
-                plain(&dropped.folder),
-                plain(&dropped.file)
-            )
+            let (folder, file) = (plain(&dropped.folder), plain(&dropped.file));
+            match &dropped.judged {
+                None => format!("{folder}, stated by {file}, holds no file of the codebase"),
+                Some(judged) => format!(
+                    "{folder}, stated by {file} through {}, which holds no file of the codebase",
+                    plain(judged)
+                ),
+            }
         });
     }
     if roots.passed_over.total() > 0 {

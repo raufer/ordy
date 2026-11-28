@@ -191,3 +191,32 @@ fn a_link_named_as_flit_core_s_module_is_no_file_of_it() {
     assert_eq!(as_link, Reading::NotRead);
     assert_eq!(under_src, Reading::Roots(vec![StatedRoot::itself("src")]));
 }
+
+/// One of setuptools' own two files is found wherever it stands among what is beside a project's file (1.31).
+///
+/// Scenario: a project of `setuptools.build_meta` at the tree's top that states no key is read four times, with beside its file: a file `setup.cfg` and then a file `LICENSE`; a file `LICENSE`, a link `setup.py` and a file `conftest.py`; a link `docs`, a file `LICENSE` and a file `setup.cfg`; and a file `setup.cfg.orig`, a link `presetup.py` and a file `LICENSE`.
+///
+/// Expected behavior:
+/// - the first three are read as not read: the file stands first, in the middle and last among the entries;
+/// - the fourth states nothing, a name that only holds one of the two being neither.
+#[test]
+fn setuptools_own_file_is_found_wherever_it_stands_among_what_is_beside() {
+    let file = st(Vec::new());
+    let a_file = |name: &str| Beside::File(name.to_owned());
+    let a_link = |name: &str| Beside::Link(name.to_owned());
+    let around = [
+        vec![a_file("setup.cfg"), a_file("LICENSE")],
+        vec![a_file("LICENSE"), a_link("setup.py"), a_file("conftest.py")],
+        vec![a_link("docs"), a_file("LICENSE"), a_file("setup.cfg")],
+        vec![
+            a_file("setup.cfg.orig"),
+            a_link("presetup.py"),
+            a_file("LICENSE"),
+        ],
+    ];
+
+    let readings = around.map(|beside| stated(TOP, Some(&file), &[], &beside));
+
+    assert_eq!(readings[0..3], vec![Reading::NotRead; 3]);
+    assert_eq!(readings[3], Reading::Nothing);
+}

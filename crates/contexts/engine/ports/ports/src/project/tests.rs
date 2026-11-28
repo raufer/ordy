@@ -30,3 +30,43 @@ fn the_form_in_memory_gives_the_reading_given_for_a_file_s_bytes() {
         Reading::Invalid("the file is not UTF-8 from its byte at offset 1".to_owned())
     );
 }
+
+/// A stated root is made only with a path judged that is the root itself or a path under it.
+///
+/// Scenario: a stated root is asked for with the root `pkgs/kit` and, in turn, the path judged `pkgs/kit`, `pkgs/kit/core/api`, `pkgs`, `pkgs/kitchen`, `pkgs/kit/../other`, `pkgs/kit/` and `pkgs/kit/./core`; and with the top `.` as the root and, in turn, `.`, `core/api.py`, `../core`, `/core` and the empty text.
+///
+/// Expected behavior:
+/// - under `pkgs/kit`, the value is made for `pkgs/kit` and for `pkgs/kit/core/api`, each giving back its root and its path judged, and the first is the root judged by itself;
+/// - under `pkgs/kit`, none is made for the folder above it, for a folder beside it whose name begins with its own, for a path that climbs, for a path that ends in `/` or for one with a part `.`;
+/// - under the top, the value is made for `.` and for `core/api.py`, and none for `../core`, for `/core` or for the empty text.
+#[test]
+fn a_stated_root_is_made_only_with_a_path_judged_at_or_under_it() {
+    let made = |root: &str, judged: &str| StatedRoot::judged_by(root, judged);
+
+    let own = made("pkgs/kit", "pkgs/kit").expect("the root itself");
+    let deep = made("pkgs/kit", "pkgs/kit/core/api").expect("a path under the root");
+    assert_eq!(own, StatedRoot::itself("pkgs/kit"));
+    assert_eq!((own.root(), own.judged()), ("pkgs/kit", "pkgs/kit"));
+    assert_eq!(
+        (deep.root(), deep.judged()),
+        ("pkgs/kit", "pkgs/kit/core/api")
+    );
+
+    let outside = [
+        "pkgs",
+        "pkgs/kitchen",
+        "pkgs/kit/../other",
+        "pkgs/kit/",
+        "pkgs/kit/./core",
+    ];
+    for judged in outside {
+        assert_eq!(made("pkgs/kit", judged), None, "{judged}");
+    }
+
+    assert_eq!(made(".", "."), Some(StatedRoot::itself(".")));
+    let file = made(".", "core/api.py").expect("a path under the top");
+    assert_eq!((file.root(), file.judged()), (".", "core/api.py"));
+    for judged in ["../core", "/core", ""] {
+        assert_eq!(made(".", judged), None, "{judged:?}");
+    }
+}

@@ -66,7 +66,7 @@ pub struct DroppedRoot {
     pub folder: String,
     /// The path of the `pyproject.toml` that states it.
     pub file: String,
-    /// The path judged for the root, where it is not the root itself: a package that the file names.
+    /// The path judged for the root, where it is not the root itself: a path under the root.
     pub judged: Option<String>,
 }
 
@@ -238,16 +238,31 @@ fn text(fields: &Map<String, Value>, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Returns the root dropped that `fields` state, with the path judged for it where they give one: none where they lack a folder or a file, or give a path judged that is no text, is empty or is the folder itself.
+/// Returns whether `judged` is a path under `folder`, both from the folder's top, `.` for the top: each part after the folder's is a name, none empty and none `.` or `..`.
+fn under(folder: &str, judged: &str) -> bool {
+    let rest = if folder == "." {
+        Some(judged)
+    } else {
+        judged
+            .strip_prefix(folder)
+            .and_then(|rest| rest.strip_prefix('/'))
+    };
+    rest.is_some_and(|rest| rest.split('/').all(|part| !matches!(part, "" | "." | "..")))
+}
+
+/// Returns the root dropped that `fields` state, with the path judged for it where they give one: none where they lack a folder or a file, or give a path judged that is no text, is empty or is no path under the folder, the folder itself among them.
 fn dropped_root(fields: &Map<String, Value>) -> Option<DroppedRoot> {
     let folder = text(fields, "folder")?;
     let judged = optional(fields, "judged").ok()?;
     let file = text(fields, "file")?;
-    (judged.as_ref() != Some(&folder)).then_some(DroppedRoot {
-        folder,
-        file,
-        judged,
-    })
+    judged
+        .as_ref()
+        .is_none_or(|judged| under(&folder, judged))
+        .then_some(DroppedRoot {
+            folder,
+            file,
+            judged,
+        })
 }
 
 /// Returns the roots that `fields` state: those used, each a folder once with its source; the stated roots dropped, each with its file; and the projects passed over, each with why, in the order of their files' paths, each once.

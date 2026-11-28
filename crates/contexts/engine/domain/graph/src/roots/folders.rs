@@ -21,6 +21,21 @@ pub(super) struct Folders<'given> {
     with_src: BTreeMap<&'given str, bool>,
 }
 
+/// Returns whether `judged` is `root` or a path under it, both from the
+/// tree's top: under it, each part after the root's is a name, none
+/// empty and none `.` or `..`.
+pub(super) fn at_or_under(root: &str, judged: &str) -> bool {
+    let rest = if root == TOP {
+        Some(judged)
+    } else {
+        judged
+            .strip_prefix(root)
+            .and_then(|rest| rest.strip_prefix('/'))
+    };
+    judged == root
+        || rest.is_some_and(|rest| rest.split('/').all(|part| !matches!(part, "" | "." | "..")))
+}
+
 impl<'given> Folders<'given> {
     /// Returns the folders of the codebase of `files`, with `projects`
     /// and the top as its projects. A file is of the deepest project that
@@ -89,10 +104,11 @@ impl<'given> Folders<'given> {
     /// Returns how `project` is rooted: each root that it states is
     /// judged alone, by the path judged for it, a root of its own, once,
     /// where the codebase holds a file there by any of the paths that it
-    /// is stated with, and dropped otherwise, once for each; where each
-    /// root that it states is dropped, its root is the one inferred from
-    /// its own files; and it is passed over where its file is of a form
-    /// not read or invalid.
+    /// is stated with, and dropped otherwise, once for each path judged,
+    /// however often it is stated with that path; where each root that it
+    /// states is dropped, its root is the one inferred from its own
+    /// files; and it is passed over where its file is of a form not read
+    /// or invalid.
     pub(super) fn rooted(&self, project: &Project<'_>) -> Rooted {
         let root = self.inferred(project.folder);
         let stated = match &project.states {
@@ -119,7 +135,9 @@ impl<'given> Folders<'given> {
         let (mut held, mut dropped): (Vec<String>, Vec<StatedRoot>) = (Vec::new(), Vec::new());
         for one in stated {
             if !is_root(&one.root) {
-                dropped.push(one.clone());
+                if !dropped.contains(one) {
+                    dropped.push(one.clone());
+                }
             } else if !held.contains(&one.root) {
                 held.push(one.root.clone());
             }

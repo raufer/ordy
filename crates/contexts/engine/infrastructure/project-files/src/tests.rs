@@ -132,10 +132,7 @@ fn a_package_of_hatchling_states_the_folder_above_it_whatever_it_holds() {
         ProjectFiles.reading(".", file, &paths, &[])
     });
 
-    let by = |root: &str, judged: &str| StatedRoot {
-        root: root.to_owned(),
-        judged: judged.to_owned(),
-    };
+    let by = |root: &str, judged: &str| StatedRoot::judged_by(root, judged).unwrap();
     let stated = Reading::Roots(vec![by(".", "pkg"), by("data", "data/assets")]);
     assert_eq!(
         readings,
@@ -176,10 +173,7 @@ fn setuptools_own_files_beside_a_project_s_file_change_its_reading_alone() {
 
     let stating = |folder: &str| Reading::Roots(vec![StatedRoot::itself(folder)]);
     let through = |root: &str, judged: &str| {
-        Reading::Roots(vec![StatedRoot {
-            root: root.to_owned(),
-            judged: judged.to_owned(),
-        }])
+        Reading::Roots(vec![StatedRoot::judged_by(root, judged).unwrap()])
     };
     let not_read = || Reading::NotRead;
     assert_eq!(
@@ -197,4 +191,96 @@ fn setuptools_own_files_beside_a_project_s_file_change_its_reading_alone() {
         by_flit,
         [not_read(), stating("."), not_read(), not_read(), not_read()]
     );
+}
+
+/// A package of hatchling whose path, once each part `..` is taken with the part before it, still begins with `..` leaves its project's folder and makes the file invalid, and the reader says so; a path that climbs and comes back into the folder is read.
+///
+/// Scenario: the file of a project of hatchling at `apps/web` is read five times, its wheel's `packages` naming in turn `../shared`, `core/../../shared`, `./../web2`, `core/..` and `core/../views`.
+///
+/// Expected behavior:
+/// - each of the first three is invalid, the package, named as it is written, being outside the project's folder;
+/// - `core/..` states the project's folder, judged by itself, and `core/../views` states it judged by `apps/web/views`.
+#[test]
+fn a_package_of_hatchling_that_leaves_its_project_s_folder_makes_the_file_invalid() {
+    let read = |package: &str| {
+        let file = format!(
+            "[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"{package}\"]\n"
+        );
+        ProjectFiles.reading("apps/web", file.as_bytes(), &[], &[])
+    };
+
+    let above = ["../shared", "core/../../shared", "./../web2"].map(read);
+    let (back, inside) = (read("core/.."), read("core/../views"));
+
+    let invalid = |package: &str| {
+        Reading::Invalid(format!(
+            "the package `{package}` is outside the project's folder"
+        ))
+    };
+    assert_eq!(
+        above,
+        ["../shared", "core/../../shared", "./../web2"].map(invalid)
+    );
+    assert_eq!(back, Reading::Roots(vec![StatedRoot::itself("apps/web")]));
+    assert_eq!(
+        inside,
+        Reading::Roots(vec![
+            StatedRoot::judged_by("apps/web", "apps/web/views").unwrap()
+        ])
+    );
+}
+
+/// A package of hatchling whose path has three parts or more states the folder of every part but its last.
+///
+/// Scenario: the file of a project of hatchling at `svc` is read, its wheel's `packages` naming `src/acme/billing` and `vendor/third/party/lib`.
+///
+/// Expected behavior:
+/// - it states `svc/src/acme`, judged by `svc/src/acme/billing`, and then `svc/vendor/third/party`, judged by `svc/vendor/third/party/lib`.
+#[test]
+fn a_package_of_hatchling_of_several_parts_states_the_folder_of_all_but_its_last() {
+    let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"vendor/third/party/lib\", \"src/acme/billing\"]\n";
+
+    let reading = ProjectFiles.reading("svc", file, &[], &[]);
+
+    let by = |root: &str, judged: &str| StatedRoot::judged_by(root, judged).unwrap();
+    assert_eq!(
+        reading,
+        Reading::Roots(vec![
+            by("svc/src/acme", "svc/src/acme/billing"),
+            by("svc/vendor/third/party", "svc/vendor/third/party/lib"),
+        ])
+    );
+}
+
+/// One of setuptools' own two files is found wherever it stands among what is beside a project's file, and a name that only holds one of theirs is none.
+///
+/// Scenario: a file of setuptools at the tree's top whose `where` is `src` is read four times, with beside it: the files `setup.py` and `tox.ini`; the files `README.md` and `setup.cfg` and the link `Makefile`; the file `noxfile.py`, the file `MANIFEST.in` and the link `setup.py`; and the file `setup.pyc`, the file `old_setup.py` and the link `setup.cfg.bak`.
+///
+/// Expected behavior:
+/// - the first three are of a form that is not read: the file stands first, in the middle and last among the entries;
+/// - the fourth states `src`, judged by itself.
+#[test]
+fn setuptools_own_file_is_found_wherever_it_stands_among_what_is_beside() {
+    let file = b"[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[tool.setuptools.packages.find]\nwhere = [\"src\"]\n";
+    let a_file = |name: &str| Beside::File(name.to_owned());
+    let a_link = |name: &str| Beside::Link(name.to_owned());
+    let around = [
+        vec![a_file("setup.py"), a_file("tox.ini")],
+        vec![a_file("README.md"), a_file("setup.cfg"), a_link("Makefile")],
+        vec![
+            a_file("noxfile.py"),
+            a_file("MANIFEST.in"),
+            a_link("setup.py"),
+        ],
+        vec![
+            a_file("setup.pyc"),
+            a_file("old_setup.py"),
+            a_link("setup.cfg.bak"),
+        ],
+    ];
+
+    let readings = around.map(|beside| ProjectFiles.reading(".", file, &[], &beside));
+
+    assert_eq!(readings[0..3], vec![Reading::NotRead; 3]);
+    assert_eq!(readings[3], Reading::Roots(vec![StatedRoot::itself("src")]));
 }

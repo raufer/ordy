@@ -26,14 +26,29 @@ pub struct Root {
 }
 
 /// A root that a project's file states, with the path judged for it
-/// (1.29, 1.32).
+/// (1.29, 1.32). The path judged is the root itself or a path under it:
+/// no value is made of any other pair.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct StatedRoot {
     /// The root: the path of a folder from the tree's top, or [`TOP`].
-    pub root: String,
+    root: String,
     /// The path judged for it, from the tree's top: the root itself, or a
-    /// package that the file names, a folder or one file.
-    pub judged: String,
+    /// path under it, a folder or one file.
+    judged: String,
+}
+
+/// Returns whether `judged` is `root` or a path under it, both from the
+/// tree's top: under it, each part after the root's is a name, none
+/// empty and none `.` or `..` (1.32).
+fn at_or_under(root: &str, judged: &str) -> bool {
+    let named = |rest: &str| rest.split('/').all(|part| !matches!(part, "" | "." | ".."));
+    if judged == root {
+        true
+    } else if root == TOP {
+        named(judged)
+    } else {
+        under(root, judged) && judged.get(root.len() + 1..).is_some_and(named)
+    }
 }
 
 impl StatedRoot {
@@ -45,6 +60,31 @@ impl StatedRoot {
             root: root.to_owned(),
             judged: root.to_owned(),
         }
+    }
+
+    /// Returns the root `root` as a file states it with `judged` as the
+    /// path judged for it; none where `judged` is neither the root nor a
+    /// path under it (1.32).
+    #[must_use]
+    pub fn judged_by(root: &str, judged: &str) -> Option<Self> {
+        at_or_under(root, judged).then(|| Self {
+            root: root.to_owned(),
+            judged: judged.to_owned(),
+        })
+    }
+
+    /// Returns the root: the path of a folder from the tree's top, or
+    /// [`TOP`].
+    #[must_use]
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    /// Returns the path judged for the root, from the tree's top: the
+    /// root itself, or a path under it.
+    #[must_use]
+    pub fn judged(&self) -> &str {
+        &self.judged
     }
 }
 
@@ -71,7 +111,7 @@ pub struct Dropped {
     pub project: String,
     /// The root dropped: the path of a folder from the top.
     pub root: String,
-    /// The path judged for it: the root itself, or a package.
+    /// The path judged for it: the root itself, or a path under it.
     pub judged: String,
 }
 
@@ -107,8 +147,8 @@ pub enum Rooted {
         /// the order stated, each once.
         more: Vec<String>,
         /// The roots that it states and that are dropped, each with the
-        /// path judged for it, in the order stated, one stated twice
-        /// dropped twice (1.32).
+        /// path judged for it, in the order stated, once for each path
+        /// judged, however often it is stated with that path (1.32).
         dropped: Vec<StatedRoot>,
     },
     /// At the one root inferred from its own files (1.18): its file
@@ -117,8 +157,8 @@ pub enum Rooted {
         /// The root inferred.
         root: String,
         /// The roots that its file states, each dropped, with the path
-        /// judged for it, in the order stated; none where it states
-        /// nothing.
+        /// judged for it, in the order stated, once for each path judged;
+        /// none where it states nothing.
         dropped: Vec<StatedRoot>,
     },
     /// At the one root inferred from its own files, the project passed
@@ -310,7 +350,7 @@ fn own_files<'f>(files: &'f [File], ordered: &[&Project], project: &Project) -> 
         .collect()
 }
 
-/// Returns how `project` is rooted (1.17 to 1.19, 1.32), where `inferred` is the root inferred from its own files and `holds` says whether the codebase holds a file at the path judged for a stated root: passed over where its file is of a form not read or invalid; at the roots that it states and that hold a file by one of the paths judged for them, each once, the others dropped; and at the inferred root where it states nothing, or each root that it states is dropped.
+/// Returns how `project` is rooted (1.17 to 1.19, 1.32), where `inferred` is the root inferred from its own files and `holds` says whether the codebase holds a file at the path judged for a stated root: passed over where its file is of a form not read or invalid; at the roots that it states and that hold a file by one of the paths judged for them, each once, the others dropped, once for each path judged; and at the inferred root where it states nothing, or each root that it states is dropped.
 fn rooted(project: &Project, inferred: String, holds: &impl Fn(&StatedRoot) -> bool) -> Rooted {
     let stated = match &project.states {
         States::NotRead => {
@@ -329,8 +369,14 @@ fn rooted(project: &Project, inferred: String, holds: &impl Fn(&StatedRoot) -> b
         States::Roots(stated) => stated.clone(),
     };
     let is_root = |root: &str| stated.iter().any(|one| one.root == root && holds(one));
-    let (held, dropped): (Vec<StatedRoot>, Vec<StatedRoot>) =
+    let (held, given): (Vec<StatedRoot>, Vec<StatedRoot>) =
         stated.iter().cloned().partition(|one| is_root(&one.root));
+    let mut dropped: Vec<StatedRoot> = Vec::new();
+    for one in given {
+        if !dropped.contains(&one) {
+            dropped.push(one);
+        }
+    }
     let mut once: Vec<String> = Vec::new();
     for StatedRoot { root, .. } in held {
         if !once.contains(&root) {
@@ -359,7 +405,7 @@ fn rooted(project: &Project, inferred: String, holds: &impl Fn(&StatedRoot) -> b
 /// judged for it: it is a root of the project where a file stands under
 /// that path, or, where the path is not the root itself, is that path,
 /// and where it is one by any of several paths; otherwise it is dropped,
-/// kept with its project (1.32). A project's root is inferred where each
+/// once for each path judged, kept with its project (1.32). A project's root is inferred where each
 /// root that it states is dropped, and where its file is of a form not
 /// read or invalid, which passes it over and keeps it with why (1.19). The codebase's roots in their order are
 /// [`Found::roots`], where a folder that is found twice is one root, at

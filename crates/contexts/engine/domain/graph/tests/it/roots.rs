@@ -183,12 +183,9 @@ fn judge(drawn: &mut Drawn, rng: &mut Rng) {
     }
 }
 
-/// Returns `stated`, the roots that a drawn project states, as this crate holds a stated root.
-fn stated_here(stated: &[(String, String)]) -> Vec<StatedRoot> {
-    let here = |(root, judged): &(String, String)| StatedRoot {
-        root: root.clone(),
-        judged: judged.clone(),
-    };
+/// Returns `stated`, the roots that a drawn project states, as this crate holds a stated root: none where it makes no value of one of them, which no draw gives.
+fn stated_here(stated: &[(String, String)]) -> Option<Vec<StatedRoot>> {
+    let here = |(root, judged): &(String, String)| StatedRoot::judged_by(root, judged);
     stated.iter().map(here).collect()
 }
 
@@ -201,11 +198,10 @@ fn modelled(drawn: &Drawn) -> Vec<written::Project> {
             Says::Invalid => written::States::Invalid,
             Says::NotRead => written::States::NotRead,
             Says::Roots(stated) => {
-                let modelled = |(root, judged): &(String, String)| written::StatedRoot {
-                    root: root.clone(),
-                    judged: judged.clone(),
+                let modelled = |(root, judged): &(String, String)| {
+                    written::StatedRoot::judged_by(root, judged)
                 };
-                written::States::Roots(stated.iter().map(modelled).collect())
+                written::States::Roots(stated.iter().filter_map(modelled).collect())
             }
         },
     };
@@ -235,11 +231,9 @@ const fn why_here(why: &written::Why) -> Why {
 /// Returns what the model finds, the roots as given or each project with how it is rooted, as this crate holds it.
 fn as_here(found: Result<written::Found, written::Unfound>) -> Result<Found, Unfound> {
     let lost = |dropped: Vec<written::StatedRoot>| -> Vec<StatedRoot> {
-        let here = |stated: written::StatedRoot| StatedRoot {
-            root: stated.root,
-            judged: stated.judged,
-        };
-        dropped.into_iter().map(here).collect()
+        let here =
+            |stated: &written::StatedRoot| StatedRoot::judged_by(stated.root(), stated.judged());
+        dropped.iter().filter_map(here).collect()
     };
     let here = |(project, rooted): (String, written::Rooted)| {
         let rooted = match rooted {
@@ -302,24 +296,26 @@ fn lists_here(found: &written::Found) -> (Vec<Root>, Vec<Dropped>, Vec<Passed>) 
     )
 }
 
-/// Returns, for one reading, whether it holds each of five things of the paths judged, as 1 or 0: a stated root whose path judged is not the root itself and holds a file; a root dropped though a file of the codebase stands under it; a path judged that is not its root and is itself a file of the codebase; a project that states one root with two paths judged, of which one holds a file and the other none; and a stated root that is the path of a file. `dropped` are the roots dropped of the reading.
-fn of_the_paths_judged(drawn: &Drawn, dropped: &[Dropped]) -> [usize; 5] {
+/// Returns, for one reading whose projects are read, whether it holds each of seven things of the paths judged, as 1 or 0: a stated root whose path judged is not the root itself and holds a file; a root dropped though a file of the codebase stands under it; a path judged that is not its root and is itself a file of the codebase; a project that states one root with two paths judged, of which one holds a file and the other none; a stated root that is the path of a file; a path judged that is a folder under its root, and no file, under which a file stands; and a project that states one root twice with one path judged, and drops it. `dropped` are the roots dropped of the reading.
+fn of_the_paths_judged(drawn: &Drawn, dropped: &[Dropped]) -> [usize; 7] {
     let files = &drawn.files;
+    let under = |folder: &str| files.iter().any(|file| inside(folder, file));
     let held = |(root, judged): &(String, String)| {
-        files.iter().any(|file| inside(judged, file)) || (root != judged && files.contains(judged))
+        under(judged) || (root != judged && files.contains(judged))
     };
-    let stating = |(_, says): &(&str, Says)| match says {
-        Says::Roots(stated) => Some(stated.clone()),
+    let stating = |(folder, says): &(&'static str, Says)| match says {
+        Says::Roots(stated) => Some((*folder, stated.clone())),
         Says::Nothing | Says::Invalid | Says::NotRead => None,
     };
-    let stated: Vec<Vec<(String, String)>> = drawn.projects.iter().filter_map(stating).collect();
-    let pairs = || stated.iter().flatten();
+    let stated: Vec<(&str, Vec<(String, String)>)> =
+        drawn.projects.iter().filter_map(stating).collect();
+    let pairs = || stated.iter().flat_map(|(_, stated)| stated);
     let by_another = pairs().any(|pair| pair.0 != pair.1 && held(pair));
     let under_dropped = dropped
         .iter()
-        .any(|one| one.judged != one.root && files.iter().any(|file| inside(&one.root, file)));
+        .any(|one| one.judged != one.root && under(&one.root));
     let one_file = pairs().any(|pair| pair.0 != pair.1 && files.contains(&pair.1));
-    let any_of_two = stated.iter().any(|stated| {
+    let any_of_two = stated.iter().any(|(_, stated)| {
         let other = |one: &(String, String)| {
             stated
                 .iter()
@@ -328,7 +324,34 @@ fn of_the_paths_judged(drawn: &Drawn, dropped: &[Dropped]) -> [usize; 5] {
         stated.iter().any(other)
     });
     let a_file = pairs().any(|pair| files.contains(&pair.0));
-    [by_another, under_dropped, one_file, any_of_two, a_file].map(usize::from)
+    let by_a_folder =
+        pairs().any(|pair| pair.0 != pair.1 && !files.contains(&pair.1) && under(&pair.1));
+    let twice = stated.iter().any(|(project, stated)| {
+        let lost = |one: &(String, String)| {
+            stated.iter().filter(|two| *two == one).count() >= 2
+                && dropped
+                    .iter()
+                    .any(|gone| gone.project == *project && gone.root == one.0)
+        };
+        stated.iter().any(lost)
+    });
+    [
+        by_another,
+        under_dropped,
+        one_file,
+        any_of_two,
+        a_file,
+        by_a_folder,
+        twice,
+    ]
+    .map(usize::from)
+}
+
+/// Returns how many different pairs of a root and its path judged `stated` holds.
+fn different(stated: &[(String, String)]) -> usize {
+    let first =
+        |(at, one): &(usize, &(String, String))| !stated.iter().take(*at).any(|two| two == *one);
+    stated.iter().enumerate().filter(first).count()
 }
 
 /// The roots of a codebase, the stated roots dropped, the projects passed over, or why it has none, are the reference model's.
@@ -336,12 +359,12 @@ fn of_the_paths_judged(drawn: &Drawn, dropped: &[Dropped]) -> [usize; 5] {
 /// Scenario: 3,000 readings are drawn from the seeds 0 to 2,999 by `drawn`: up to 10 files in eleven folders to three deep, `src` among them at each depth; one time in three, 1 to 3 given roots, four in five of them folders that hold a file; and up to 4 projects, the top among them and each of a folder of its own, each of which states nothing, states 1 to 3 roots, one time in two any of the twelve folders and so often one that holds no file, is invalid, or is of a form not read. Each stated root is then given a path judged by `judge`, from a generator of its own: two times in three the root itself, and else a folder under it, the path of a file under it, or a path at which nothing stands; one project in three states one of its roots once more, with another path judged; and one in fifteen states the path of a file as a root. Each is given to the model and to `roots`.
 ///
 /// Expected behavior:
-/// - what is found is the model's: the roots given, in the same order; or the same projects in the same order, each rooted in the same of the three ways, at the same roots in its order, with the same stated roots dropped, each with the same path judged, or the same why; and a refusal is the model's, with the same root;
+/// - what is found is the model's: the roots given, in the same order; or the same projects in the same order, each rooted in the same of the three ways, at the same roots in its order, with the same stated roots dropped, each with the same path judged and once for each, or the same why; and a refusal is the model's, with the same root;
 /// - the three lists read from what is found are those that the model reads from its own: the codebase's roots, in the same order, each with the same source; the stated roots dropped, each with its project and its path judged; and the projects passed over, each with the same why;
-/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 80 readings with a project none of whose stated roots holds a file, 150 with a project passed over for an invalid file, 240 with a stated root dropped, 80 with a project that drops two, 130 with a project passed over for a form not read, 60 with a root dropped beside a project passed over, 40 with two projects passed over or more, and 150 with a project that gives a root that an earlier project gives; and, of the paths judged, 300 readings with a stated root whose path judged is not the root itself and holds a file, 120 with a root dropped though a file stands under it, 220 with a path judged that is itself a file of the codebase, 110 with a project that states one root with two paths judged of which one alone holds a file, and 80 with a stated root that is the path of a file.
+/// - the draws hold at least 500 readings of given roots, 300 with a stated root, 1,000 inferred roots that are a folder `src`, 100 refusals of a given root, 80 readings with a project none of whose stated roots holds a file, 150 with a project passed over for an invalid file, 240 with a stated root dropped, 80 with a project that drops two, 130 with a project passed over for a form not read, 60 with a root dropped beside a project passed over, 40 with two projects passed over or more, and 150 with a project that gives a root that an earlier project gives; and, of the paths judged, each counted among the readings whose projects are read, where the rule judges them and no root is given, 250 readings with a stated root whose path judged is not the root itself and holds a file, 120 with a root dropped though a file stands under it, 190 with a path judged that is itself a file of the codebase, 90 with a project that states one root with two paths judged of which one alone holds a file, 60 with a stated root that is the path of a file, 80 with a path judged that is a folder under its root, and no file, under which a file stands, and 80 with a project that states one root twice with one path judged and drops it.
 #[test]
 fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
-    let mut census = [0_usize; 17];
+    let mut census = [0_usize; 19];
     for seed in 0..3_000 {
         let mut drawn = drawn(&mut Rng::with_seed(seed));
         judge(&mut drawn, &mut Rng::with_seed(seed + 3_000));
@@ -355,7 +378,7 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
                     Says::Nothing => States::Nothing,
                     Says::Invalid => States::Invalid,
                     Says::NotRead => States::NotRead,
-                    Says::Roots(stated) => States::Roots(stated_here(stated)),
+                    Says::Roots(stated) => States::Roots(stated_here(stated).unwrap()),
                 },
             })
             .collect();
@@ -386,7 +409,7 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
         census[3] += usize::from(matches!(found, Err(Unfound::Given { .. })));
         let dropped: Vec<Dropped> = found.iter().flat_map(Found::dropped).collect();
         census[4] += usize::from(drawn.projects.iter().any(|(folder, says)| {
-            matches!(says, Says::Roots(roots) if dropped.iter().filter(|one| one.project == *folder).count() == roots.len())
+            matches!(says, Says::Roots(roots) if dropped.iter().filter(|one| one.project == *folder).count() == different(roots))
         }));
         census[5] += usize::from(passing.iter().any(|passed| passed.why == Why::Invalid));
         census[6] += usize::from(!dropped.is_empty());
@@ -402,15 +425,17 @@ fn the_roots_of_a_codebase_or_why_it_has_none_are_the_model_s() {
         census[10] += usize::from(passing.len() >= 2);
         let by_projects = found.as_ref().map_or(0, given_by_projects);
         census[11] += usize::from(by_projects > listed.len());
-        for (at, held) in of_the_paths_judged(&drawn, &dropped)
-            .into_iter()
-            .enumerate()
-        {
-            census[12 + at] += held;
+        if matches!(found, Ok(Found::Projects(_))) {
+            for (at, held) in of_the_paths_judged(&drawn, &dropped)
+                .into_iter()
+                .enumerate()
+            {
+                census[12 + at] += held;
+            }
         }
     }
     let floors = [
-        500, 300, 1_000, 100, 80, 150, 240, 80, 130, 60, 40, 150, 300, 120, 220, 110, 80,
+        500, 300, 1_000, 100, 80, 150, 240, 80, 130, 60, 40, 150, 250, 120, 190, 90, 60, 80, 80,
     ];
     for (count, floor) in census.iter().zip(floors) {
         assert!(*count >= floor, "{census:?}");

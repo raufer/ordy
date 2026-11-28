@@ -231,11 +231,10 @@ pub(crate) fn file(
 fn modelled(reading: ports::Reading) -> Reading {
     match reading {
         ports::Reading::Roots(stated) => {
-            let modelled = |one: ports::StatedRoot| StatedRoot {
-                root: one.root,
-                judged: one.judged,
-            };
-            Reading::Roots(stated.into_iter().map(modelled).collect())
+            // The model makes a stated root by the port's own rule, so a root that it would not make is lost here and the reading differs from the model's.
+            let modelled =
+                |one: &ports::StatedRoot| StatedRoot::judged_by(one.root(), one.judged());
+            Reading::Roots(stated.iter().filter_map(modelled).collect())
         }
         ports::Reading::Nothing => Reading::Nothing,
         ports::Reading::NotRead => Reading::NotRead,

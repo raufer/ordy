@@ -2,14 +2,11 @@
 //! The path judged for a stated root, by hand: a root judged by a path under it, by the path of one file, by several paths, and a project each of whose roots is dropped so.
 
 use super::root;
-use crate::{Dropped, Found, Project, Root, Rooted, Source, StatedRoot, States, roots};
+use crate::{Dropped, Found, Project, Root, Rooted, Source, StatedRoot, States, TOP, roots};
 
 /// Returns the root `root` as a file states it, with `judged` as the path judged for it.
 fn by(root: &str, judged: &str) -> StatedRoot {
-    StatedRoot {
-        root: root.to_owned(),
-        judged: judged.to_owned(),
-    }
+    StatedRoot::judged_by(root, judged).expect("a path judged at or under its root")
 }
 
 /// What the top's project gives where it is the one project: how it is rooted, the roots dropped, and the codebase's roots.
@@ -171,4 +168,79 @@ fn a_project_whose_one_root_is_dropped_by_its_path_judged_is_rooted_where_inferr
     );
     assert_eq!(lost, [dropped("src", "src/gone")]);
     assert_eq!(listed, [root("src", Source::Inferred)]);
+}
+
+/// A path judged holds a file only where a file stands under that very path: a folder beside it whose name begins with the path's own last name gives it none, and neither does a file so named.
+///
+/// Scenario: a codebase holds `pkgs/core_ext/plugin.py`, `pkgs/core.pyi.py` and `apps/web/main.py`. The top's file states `pkgs`, judged by `pkgs/core`, at which nothing stands; `apps`, judged by `apps/web`; and `pkg`, judged by itself, beside which `pkgs` stands.
+///
+/// Expected behavior:
+/// - the project is rooted at `apps`, stated, and drops `pkgs` with `pkgs/core` as the path judged, and then `pkg`;
+/// - the roots are `apps` alone, stated by `pyproject.toml`: neither `pkgs/core_ext`, nor `pkgs/core.pyi.py`, nor `pkgs` counts for the paths that their names begin with.
+#[test]
+fn a_path_judged_holds_no_file_by_a_folder_whose_name_only_begins_with_its_own() {
+    let files = [
+        "pkgs/core_ext/plugin.py",
+        "pkgs/core.pyi.py",
+        "apps/web/main.py",
+    ];
+    let states = vec![
+        by("pkgs", "pkgs/core"),
+        by("apps", "apps/web"),
+        StatedRoot::itself("pkg"),
+    ];
+
+    let (rooted, _, listed) = top_of(&files, states);
+
+    assert_eq!(
+        rooted,
+        Rooted::Stated {
+            root: "apps".to_owned(),
+            more: Vec::new(),
+            dropped: vec![by("pkgs", "pkgs/core"), StatedRoot::itself("pkg")],
+        }
+    );
+    assert_eq!(listed, [stated("apps")]);
+}
+
+/// A stated root is made only with a path judged that is the root itself or a path under it.
+///
+/// Scenario: a stated root is asked for with the root `apps/web` and, in turn, the path judged `apps/web`, `apps/web/site/views.py`, `apps`, `apps/website`, `apps/web/../api`, `apps/web//site` and `other/web`; and with the top as the root and, in turn, the top, `site`, `..` and `./site`.
+///
+/// Expected behavior:
+/// - under `apps/web`, the value is made for the root itself, equal to the root judged by itself, and for `apps/web/site/views.py`, each giving back its root and its path judged;
+/// - under `apps/web`, none is made for the folder above it, for a folder beside it whose name begins with its own, for a path that climbs, for a path with an empty part or for a path under another folder;
+/// - under the top, the value is made for the top and for `site`, and none for `..` or for `./site`.
+#[test]
+fn a_stated_root_is_made_only_with_a_path_judged_at_or_under_it() {
+    let made = StatedRoot::judged_by;
+
+    let own = made("apps/web", "apps/web").unwrap();
+    let file = made("apps/web", "apps/web/site/views.py").unwrap();
+    assert_eq!(own, StatedRoot::itself("apps/web"));
+    assert_eq!((own.root(), own.judged()), ("apps/web", "apps/web"));
+    assert_eq!(
+        (file.root(), file.judged()),
+        ("apps/web", "apps/web/site/views.py")
+    );
+
+    let outside = [
+        "apps",
+        "apps/website",
+        "apps/web/../api",
+        "apps/web//site",
+        "other/web",
+    ];
+    for judged in outside {
+        assert_eq!(made("apps/web", judged), None, "{judged}");
+    }
+
+    assert_eq!(made(TOP, TOP), Some(StatedRoot::itself(TOP)));
+    assert_eq!(
+        made(TOP, "site").map(|top| top.judged().to_owned()),
+        Some("site".to_owned())
+    );
+    for judged in ["..", "./site"] {
+        assert_eq!(made(TOP, judged), None, "{judged}");
+    }
 }

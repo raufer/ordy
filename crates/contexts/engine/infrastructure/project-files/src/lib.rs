@@ -23,11 +23,8 @@
 //!
 //! let reading = ProjectFiles.reading("members/product", file, &paths, &[]);
 //!
-//! let stated = StatedRoot {
-//!     root: "members/product".to_owned(),
-//!     judged: "members/product/src".to_owned(),
-//! };
-//! assert_eq!(reading, Reading::Roots(vec![stated]));
+//! let stated = StatedRoot::judged_by("members/product", "members/product/src");
+//! assert_eq!(Some(reading), stated.map(|stated| Reading::Roots(vec![stated])));
 //! ```
 
 mod files;

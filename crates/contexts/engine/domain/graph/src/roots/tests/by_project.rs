@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What finding roots gives, by hand: the roots as given, each project with how it is rooted, a root that a project drops twice, a root that two projects give, the three lists read from it, and a folder written twice.
+//! What finding roots gives, by hand: the roots as given, each project with how it is rooted, a root that a project states more than once and drops, a root that two projects give, the three lists read from it, and a folder written twice.
 
 use super::{itself, root};
-use crate::{Dropped, Found, Passed, Project, Rooted, Source, States, Why, roots};
+use crate::{Dropped, Found, Passed, Project, Rooted, Source, StatedRoot, States, Why, roots};
 
 /// Returns the texts `texts`, each owned.
 fn owned(texts: &[&str]) -> Vec<String> {
@@ -116,46 +116,56 @@ fn each_project_is_kept_in_the_order_of_its_path_with_how_it_is_rooted() {
     assert_eq!(found, Ok(Found::Projects(expected)));
 }
 
-/// A root that a project states twice and that holds no file is dropped twice, in the order stated, whether or not another of its roots holds a file.
+/// A root that a project states more than once with one path judged, and that holds no file there, is dropped once for that path, at its first place in the order stated.
 ///
-/// Scenario: a codebase holds `a/x.py` and `b/src/y.py`. The project `a` states `gone`, `a`, `lost`, `gone` again and `none`; the project `b` states `gone` twice.
+/// Scenario: a codebase holds `svc/api.py` and `kit/src/tool.py`. The project `svc` states `old`, `svc`, `old` again, `ext` judged by `ext/one`, `ext` judged by `ext/two`, and `ext` judged by `ext/one` again; the project `kit` states `spare` three times.
 ///
 /// Expected behavior:
-/// - `a` is rooted at `a`, stated, and drops `gone`, `lost`, `gone` and `none`;
-/// - `b` is rooted at `b/src`, inferred, and drops `gone` and `gone`;
-/// - the stated roots dropped, read from it, are those six, `a`'s and then `b`'s, each with its project.
+/// - `kit` is rooted at `kit/src`, inferred, and drops `spare` once;
+/// - `svc` is rooted at `svc`, stated, and drops `old` once, then `ext` for `ext/one` and `ext` for `ext/two`, each once;
+/// - the stated roots dropped, read from it, are those four, `kit`'s and then `svc`'s, each with its project and its path judged.
 #[test]
-fn a_root_that_a_project_drops_twice_is_kept_twice_in_the_order_stated() {
-    let files = ["a/x.py", "b/src/y.py"];
-    let says = |folder, stated: &[&str]| Project {
+fn a_root_stated_more_than_once_with_one_path_judged_is_dropped_once_for_it() {
+    let files = ["svc/api.py", "kit/src/tool.py"];
+    let by = |root: &str, judged: &str| StatedRoot::judged_by(root, judged).unwrap();
+    let own = StatedRoot::itself;
+    let says = |folder, stated: Vec<StatedRoot>| Project {
         folder,
-        states: States::Roots(itself(stated)),
+        states: States::Roots(stated),
     };
-    let projects = [
-        says("a", &["gone", "a", "lost", "gone", "none"]),
-        says("b", &["gone", "gone"]),
+    let twice = vec![
+        own("old"),
+        own("svc"),
+        own("old"),
+        by("ext", "ext/one"),
+        by("ext", "ext/two"),
+        by("ext", "ext/one"),
     ];
+    let projects = [says("svc", twice), says("kit", itself(&["spare"; 3]))];
 
     let found = roots(&files, &[], &projects).unwrap();
 
+    let once = Rooted::Stated {
+        root: "svc".to_owned(),
+        more: Vec::new(),
+        dropped: vec![own("old"), by("ext", "ext/one"), by("ext", "ext/two")],
+    };
     let expected = vec![
         at(".", inferring(".", &[])),
-        at("a", stating("a", &[], &["gone", "lost", "gone", "none"])),
-        at("b", inferring("b/src", &["gone", "gone"])),
+        at("kit", inferring("kit/src", &["spare"])),
+        at("svc", once),
     ];
     assert_eq!(found, Found::Projects(expected));
-    let of = |project: &str, root: &str| Dropped {
+    let of = |project: &str, root: &str, judged: &str| Dropped {
         project: project.to_owned(),
         root: root.to_owned(),
-        judged: root.to_owned(),
+        judged: judged.to_owned(),
     };
     let dropped = [
-        of("a", "gone"),
-        of("a", "lost"),
-        of("a", "gone"),
-        of("a", "none"),
-        of("b", "gone"),
-        of("b", "gone"),
+        of("kit", "spare", "spare"),
+        of("svc", "old", "old"),
+        of("svc", "ext", "ext/one"),
+        of("svc", "ext", "ext/two"),
     ];
     assert_eq!(found.dropped(), dropped);
 }

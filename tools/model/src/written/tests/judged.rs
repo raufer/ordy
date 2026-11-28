@@ -7,10 +7,7 @@ use super::{owned, project, stated};
 
 /// Returns the root `root` as a file states it, with `judged` as the path judged for it.
 fn by(root: &str, judged: &str) -> StatedRoot {
-    StatedRoot {
-        root: root.to_owned(),
-        judged: judged.to_owned(),
-    }
+    StatedRoot::judged_by(root, judged).expect("a path judged at or under its root")
 }
 
 /// What the top's project gives where it is the one project: how it is rooted, the roots dropped, and the codebase's roots.
@@ -176,4 +173,46 @@ fn a_project_whose_one_root_is_dropped_by_its_path_judged_is_rooted_where_inferr
         source: Source::Inferred,
     };
     assert_eq!(listed, [inferred]);
+}
+
+/// A stated root is made only with a path judged that is the root itself or a path under it (1.32).
+///
+/// Scenario: a stated root is asked for with the root `libs/auth` and, in turn, the path judged `libs/auth`, `libs/auth/tokens`, `libs`, `libs/authz`, `libs/auth/../crypto`, `libs/auth/.` and `auth`; and with the top as the root and, in turn, the top, `tokens/jwt.py`, `../tokens` and `tokens/`.
+///
+/// Expected behavior:
+/// - under `libs/auth`, the value is made for the root itself, equal to the root judged by itself, and for `libs/auth/tokens`, each giving back its root and its path judged;
+/// - under `libs/auth`, none is made for the folder above it, for a folder beside it whose name begins with its own, for a path that climbs, for a path with a part `.` or for a path that leaves out the root's first part;
+/// - under the top, the value is made for the top and for `tokens/jwt.py`, and none for `../tokens` or for `tokens/`.
+#[test]
+fn a_stated_root_is_made_only_with_a_path_judged_at_or_under_it() {
+    let made = StatedRoot::judged_by;
+
+    let own = made("libs/auth", "libs/auth").unwrap();
+    let folder = made("libs/auth", "libs/auth/tokens").unwrap();
+    assert_eq!(own, StatedRoot::itself("libs/auth"));
+    assert_eq!((own.root(), own.judged()), ("libs/auth", "libs/auth"));
+    assert_eq!(
+        (folder.root(), folder.judged()),
+        ("libs/auth", "libs/auth/tokens")
+    );
+
+    let outside = [
+        "libs",
+        "libs/authz",
+        "libs/auth/../crypto",
+        "libs/auth/.",
+        "auth",
+    ];
+    for judged in outside {
+        assert_eq!(made("libs/auth", judged), None, "{judged}");
+    }
+
+    assert_eq!(made(TOP, TOP), Some(StatedRoot::itself(TOP)));
+    assert_eq!(
+        made(TOP, "tokens/jwt.py").map(|top| top.judged().to_owned()),
+        Some("tokens/jwt.py".to_owned())
+    );
+    for judged in ["../tokens", "tokens/"] {
+        assert_eq!(made(TOP, judged), None, "{judged}");
+    }
 }

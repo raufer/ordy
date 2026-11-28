@@ -81,3 +81,50 @@ fn a_reader_refuses_a_path_judged_that_is_no_text_is_empty_or_is_the_root_itself
     assert_eq!([&number, &empty, &itself].map(meets), [false, false, true]);
     assert_eq!(read, Ok(vec![Some("plugins/extra".to_owned())]));
 }
+
+/// A reader refuses a root dropped whose path judged is no path under the root's folder, which the committed schema cannot refuse.
+///
+/// Scenario: the example's profile is read with its one root dropped, of `pyproject.toml`, given a folder and a `judged` one pair at a time: under the folder `svc/api`, the paths `svc`, `svc/apiary/core`, `web/core`, `svc/api/../core`, `svc/api/` and `svc/api/core/handlers`; and under the folder `.`, the paths `../core`, `./core` and `core`.
+///
+/// Expected behavior:
+/// - under `svc/api`, the folder above it, a path under a folder whose name begins with its own, a path under another folder, a path that climbs and a path that ends in `/` are each refused at `roots.dropped`, and each meets the committed schema;
+/// - under `.`, `../core` and `./core` are refused at `roots.dropped`;
+/// - `svc/api/core/handlers` under `svc/api` and `core` under `.` are read, each with its path judged.
+#[test]
+fn a_reader_refuses_a_path_judged_that_is_no_path_under_the_root_s_folder() {
+    let with = |folder: &str, judged: &str| {
+        dropping(&json!([{ "folder": folder, "file": "pyproject.toml", "judged": judged }]))
+    };
+    let outside = [
+        "svc",
+        "svc/apiary/core",
+        "web/core",
+        "svc/api/../core",
+        "svc/api/",
+    ]
+    .map(|judged| with("svc/api", judged));
+    let above_the_top = ["../core", "./core"].map(|judged| with(".", judged));
+    let judged = |value: &Value| {
+        Profile::read(value).map(|profile| {
+            let judged = |root: &DroppedRoot| root.judged.clone();
+            profile
+                .roots
+                .dropped
+                .items()
+                .iter()
+                .map(judged)
+                .collect::<Vec<_>>()
+        })
+    };
+
+    let refused = outside.each_ref().map(refused_in);
+    let refused_at_the_top = above_the_top.each_ref().map(refused_in);
+    let deep = judged(&with("svc/api", "svc/api/core/handlers"));
+    let top = judged(&with(".", "core"));
+
+    assert_eq!(refused, [Some("roots.dropped"); 5]);
+    assert_eq!(outside.each_ref().map(meets), [true; 5]);
+    assert_eq!(refused_at_the_top, [Some("roots.dropped"); 2]);
+    assert_eq!(deep, Ok(vec![Some("svc/api/core/handlers".to_owned())]));
+    assert_eq!(top, Ok(vec![Some("core".to_owned())]));
+}

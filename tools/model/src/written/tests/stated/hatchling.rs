@@ -132,10 +132,7 @@ fn a_project_of_hatchling_away_from_the_top_is_rooted_from_its_folder() {
     ];
 
     let stating = |root: &str, judged: &str| {
-        Reading::Roots(vec![StatedRoot {
-            root: root.to_owned(),
-            judged: judged.to_owned(),
-        }])
+        Reading::Roots(vec![StatedRoot::judged_by(root, judged).unwrap()])
     };
     assert_eq!(
         readings,
@@ -237,5 +234,29 @@ fn a_folder_above_several_packages_of_hatchling_is_a_root_where_any_of_them_hold
             through(&both, &["lib"], &[]),
             through(&both, &[TOP], &["lib", "lib"]),
         ]
+    );
+}
+
+/// A package whose path, once each part `..` is taken with the part before it, still begins with `..` leaves its project's folder and makes the file invalid (1.30); a path that climbs and comes back into the folder is read (1.26).
+///
+/// Scenario: a project of `hatchling.build` at `team/api` is read six times, its wheel's `packages` naming in turn `..`, `../common`, `handlers/../../common`, `./../api2`, `handlers/..` and `handlers/../models`.
+///
+/// Expected behavior:
+/// - each of the first four is invalid;
+/// - `handlers/..` states `team/api`, judged by itself, and `handlers/../models` states it judged by `team/api/models`.
+#[test]
+fn a_package_of_hatchling_that_leaves_its_project_s_folder_makes_the_file_invalid() {
+    let reading = |name: &str| stated("team/api", Some(&wheel(&[name])), &[], &[]);
+
+    let above = ["..", "../common", "handlers/../../common", "./../api2"].map(reading);
+    let (back, inside) = (reading("handlers/.."), reading("handlers/../models"));
+
+    assert_eq!(above.to_vec(), vec![Reading::Invalid; 4]);
+    assert_eq!(back, Reading::Roots(vec![StatedRoot::itself("team/api")]));
+    assert_eq!(
+        inside,
+        Reading::Roots(vec![
+            StatedRoot::judged_by("team/api", "team/api/models").unwrap()
+        ])
     );
 }

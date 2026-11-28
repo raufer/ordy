@@ -337,17 +337,19 @@ fn normalised(path: &str) -> String {
 ///
 /// # Errors
 ///
-/// Where a package is written from the system's root or is above the tree's top (1.30).
+/// Where a package is written from the system's root, is above the tree's top, or, as normalised, begins with a part `..` and so leaves the project's folder (1.30).
 fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<StatedRoot>, Invalid> {
     let mut written = packages
         .iter()
         .map(|package| {
             let normal = normalised(package);
             let above = normal.rsplit_once('/').map_or("", |(above, _)| above);
-            let stated = StatedRoot {
-                judged: placed(folder, package).ok_or(Invalid)?,
-                root: placed(folder, above).ok_or(Invalid)?,
-            };
+            let judged = placed(folder, package).ok_or(Invalid)?;
+            let root = placed(folder, above).ok_or(Invalid)?;
+            let climbs = normal.split('/').next() == Some("..");
+            let stated = StatedRoot::judged_by(&root, &judged)
+                .filter(|_| !climbs)
+                .ok_or(Invalid)?;
             Ok((normal.matches('/').count(), normal, stated))
         })
         .collect::<Result<Vec<_>, Invalid>>()?;

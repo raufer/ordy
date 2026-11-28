@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What stands beside a project's file where projects stand in one another's folders and beside folders whose names begin with theirs.
+
+use ports::{Beside, MemoryParser, MemoryProjects, MemoryTree, Revision};
+
+use super::{Recording, at, blank, read};
+
+/// What stands beside a project's file is what stands in that project's own folder: nothing of a project nested in it, of the folder that holds it, or of a folder whose name only begins with its own.
+///
+/// Scenario: a tree holds three projects, `app`, `apps` and, inside it, `apps/web`, each with its `pyproject.toml`, and no project at its top: `app/main.py`; `apps/setup.cfg`; `apps/web/setup.py` and `apps/web/static/setup.cfg`; and, in folders that are no project, `apps-old/setup.py` and `ap/tox.ini`. It is read with a reader that keeps what it is asked.
+///
+/// Expected behavior:
+/// - the reader is asked of the three projects and of no other folder;
+/// - beside the file of `app` stands `main.py` alone, though the paths of `apps` and of `apps-old` begin with `app`;
+/// - beside the file of `apps` stands `setup.cfg` alone: nothing of the project `apps/web` inside it, and nothing of `apps-old`;
+/// - beside the file of `apps/web` stands `setup.py` alone: nothing of its folder `static`, and nothing of `apps`, which holds it.
+#[test]
+fn what_stands_beside_a_project_s_file_is_of_its_own_folder_alone() {
+    let files: [&[u8]; 9] = [
+        b"ap/tox.ini",
+        b"app/main.py",
+        b"app/pyproject.toml",
+        b"apps-old/setup.py",
+        b"apps/pyproject.toml",
+        b"apps/setup.cfg",
+        b"apps/web/pyproject.toml",
+        b"apps/web/setup.py",
+        b"apps/web/static/setup.cfg",
+    ];
+    let mut tree = MemoryTree::new(Revision::Working);
+    for path in files {
+        tree = tree.with_file(at(path), "x = 1\n").unwrap();
+    }
+    let recording = Recording::of(MemoryProjects::new());
+
+    read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
+
+    let mut beside = recording.beside.into_inner();
+    beside.sort_by(|one, other| one.0.cmp(&other.0));
+    let alone = |folder: &str, name: &str| (folder.to_owned(), vec![Beside::File(name.to_owned())]);
+    assert_eq!(
+        beside
+            .iter()
+            .map(|(folder, _)| folder.as_str())
+            .collect::<Vec<_>>(),
+        ["app", "apps", "apps/web"]
+    );
+    assert_eq!(beside.first(), Some(&alone("app", "main.py")));
+    assert_eq!(beside.get(1), Some(&alone("apps", "setup.cfg")));
+    assert_eq!(beside.get(2), Some(&alone("apps/web", "setup.py")));
+}

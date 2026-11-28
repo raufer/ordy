@@ -36,11 +36,10 @@ pub(crate) fn roots_found(read: &AsRead, given: &[String]) -> Result<Found, Unfo
             folder: &project.folder,
             states: match &project.reading {
                 Reading::Roots(stated) => {
-                    let judged = |one: &ports::StatedRoot| StatedRoot {
-                        root: one.root.clone(),
-                        judged: one.judged.clone(),
-                    };
-                    States::Roots(stated.iter().map(judged).collect())
+                    // The port's value and the graph's hold one rule, a path judged at or under its root, so each of a reading's roots is made here.
+                    let judged =
+                        |one: &ports::StatedRoot| StatedRoot::judged_by(one.root(), one.judged());
+                    States::Roots(stated.iter().filter_map(judged).collect())
                 }
                 Reading::Nothing => States::Nothing,
                 Reading::NotRead => States::NotRead,

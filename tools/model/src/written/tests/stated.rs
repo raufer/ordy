@@ -154,9 +154,8 @@ fn dropping(folders: &[&str], roots: &[&str], dropped: &[&str]) -> Held {
 
 /// Returns what a file gives that states each root of `stated` as the folder above a package, the pair's second, which is the path judged for it: the reading; `roots` as the roots found; and `dropped`, the roots dropped, in the order stated.
 fn through(stated: &[(&str, &str)], roots: &[&str], dropped: &[&str]) -> Held {
-    let stated = stated.iter().map(|(root, judged)| StatedRoot {
-        root: (*root).to_owned(),
-        judged: (*judged).to_owned(),
+    let stated = stated.iter().map(|(root, judged)| {
+        StatedRoot::judged_by(root, judged).expect("a path judged at or under its root")
     });
     (
         Reading::Roots(stated.collect()),

@@ -40,15 +40,16 @@ pub struct Root {
 }
 
 /// A root that a project's file states, with the path judged for it, as
-/// whoever read the file gives both (1.29, 1.32).
+/// whoever read the file gives both (1.29, 1.32). The path judged is the
+/// root itself or a path under it: no value is made of any other pair.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct StatedRoot {
     /// The root: the path of a folder from the tree's top, or [`TOP`].
-    pub root: String,
+    root: String,
     /// The path judged for it, from the tree's top: the root itself, or a
     /// path under it at which the codebase must hold a file for the root
     /// to be one, a folder or one file.
-    pub judged: String,
+    judged: String,
 }
 
 impl StatedRoot {
@@ -60,6 +61,31 @@ impl StatedRoot {
             root: root.to_owned(),
             judged: root.to_owned(),
         }
+    }
+
+    /// Returns the root `root` as a file states it with `judged` as the
+    /// path judged for it; none where `judged` is neither the root nor a
+    /// path under it.
+    #[must_use]
+    pub fn judged_by(root: &str, judged: &str) -> Option<Self> {
+        folders::at_or_under(root, judged).then(|| Self {
+            root: root.to_owned(),
+            judged: judged.to_owned(),
+        })
+    }
+
+    /// Returns the root: the path of a folder from the tree's top, or
+    /// [`TOP`].
+    #[must_use]
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    /// Returns the path judged for the root, from the tree's top: the
+    /// root itself, or a path under it.
+    #[must_use]
+    pub fn judged(&self) -> &str {
+        &self.judged
     }
 }
 
@@ -126,8 +152,8 @@ pub enum Rooted {
         /// the order stated, each once.
         more: Vec<String>,
         /// The roots that it states and that are dropped, each with the
-        /// path judged for it, in the order stated: a root stated twice
-        /// is dropped twice.
+        /// path judged for it, in the order stated, once for each path
+        /// judged, however often it is stated with that path.
         dropped: Vec<StatedRoot>,
     },
     /// At the one root inferred from its own files: its file states
@@ -136,8 +162,8 @@ pub enum Rooted {
         /// The root inferred.
         root: String,
         /// The roots that its file states, each dropped, with the path
-        /// judged for it, in the order stated; none where it states
-        /// nothing.
+        /// judged for it, in the order stated, once for each path judged;
+        /// none where it states nothing.
         dropped: Vec<StatedRoot>,
     },
     /// At the one root inferred from its own files, the project passed
@@ -322,8 +348,9 @@ pub(super) fn joined(folder: &str, part: &str) -> String {
 /// folder otherwise. Each root that a project states is judged alone, by
 /// the path judged for it: it is a root where a file stands under that
 /// path, or, where the path is not the root itself, is that path, and
-/// where it is one by any of several paths; otherwise it is dropped and
-/// kept with its project, and changes nothing else. A project's root is
+/// where it is one by any of several paths; otherwise it is dropped,
+/// once for each path judged, and kept with its project, and changes
+/// nothing else. A project's root is
 /// inferred where each root that it states is dropped, and where its
 /// file is of a form not read or invalid, which passes it over and keeps
 /// it with why. The codebase's roots in

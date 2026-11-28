@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots of a codebase by hand, as the three lists read from what is found: given, inferred and stated, the order of the projects, a folder found twice, each project passed over, each stated root dropped, and each refusal with its text; `by_project.rs` holds what is found itself.
+//! The roots of a codebase by hand, as the three lists read from what is found: given, inferred and stated, the order of the projects, a folder found twice, each project passed over, each stated root dropped, and each refusal with its text; `by_project.rs` holds what is found itself, and `judged.rs` the path judged for a stated root.
 
-use super::{Dropped, Passed, Project, Root, Source, States, Unfound, Why, roots};
+use super::{Dropped, Passed, Project, Root, Source, StatedRoot, States, Unfound, Why, roots};
 
 mod by_project;
+mod judged;
 
 /// Returns the root `folder`, of the source `source`.
 fn root(folder: &str, source: Source) -> Root {
@@ -11,6 +12,11 @@ fn root(folder: &str, source: Source) -> Root {
         folder: folder.to_owned(),
         source,
     }
+}
+
+/// Returns `roots` as a file states them where the path judged for each is the root itself.
+fn itself(roots: &[&str]) -> Vec<StatedRoot> {
+    roots.iter().map(|root| StatedRoot::itself(root)).collect()
 }
 
 /// Returns the project at `folder`, whose file says nothing of its roots.
@@ -184,7 +190,7 @@ fn a_project_states_its_roots_and_a_folder_found_twice_is_one_root_at_its_first_
     let files = ["shared/x.py", "a/y.py", "b/src/z.py"];
     let states = |folder, roots: &[&'static str]| Project {
         folder,
-        states: States::Roots(roots.to_vec()),
+        states: States::Roots(itself(roots)),
     };
     let projects = [states("b", &["shared", "b/src"]), states("a", &["shared"])];
 
@@ -215,9 +221,9 @@ fn each_stated_root_is_judged_alone_and_a_project_is_passed_over_only_for_its_fi
     let files = ["a/src/y.py", "a/x.py", "b/y.py"];
     let a = |roots: &[&'static str]| Project {
         folder: "a",
-        states: States::Roots(roots.to_vec()),
+        states: States::Roots(itself(roots)),
     };
-    let b = |states: States<'static>| Project {
+    let b = |states: States| Project {
         folder: "b",
         states,
     };
@@ -232,6 +238,7 @@ fn each_stated_root_is_judged_alone_and_a_project_is_passed_over_only_for_its_fi
             .map(|root| Dropped {
                 project: "a".to_owned(),
                 root: (*root).to_owned(),
+                judged: (*root).to_owned(),
             })
             .collect()
     };
@@ -294,7 +301,7 @@ fn a_project_that_drops_two_roots_keeps_both_in_the_order_stated() {
     let files = ["a/src/y.py", "a/x.py", "b/y.py"];
     let a = Project {
         folder: "a",
-        states: States::Roots(vec!["none", "a", "gone"]),
+        states: States::Roots(itself(&["none", "a", "gone"])),
     };
 
     let found = lists(&files, &[], &[a]);
@@ -302,6 +309,7 @@ fn a_project_that_drops_two_roots_keeps_both_in_the_order_stated() {
     let dropping = |root: &str| Dropped {
         project: "a".to_owned(),
         root: root.to_owned(),
+        judged: root.to_owned(),
     };
     assert_eq!(
         found,
@@ -326,7 +334,7 @@ fn a_project_s_folder_given_twice_is_refused_with_the_first_in_order() {
     let files = ["lib/x/a.py", "svc/b.py"];
     let states = Project {
         folder: "lib",
-        states: States::Roots(vec!["lib/x"]),
+        states: States::Roots(itself(&["lib/x"])),
     };
     let invalid = Project {
         folder: "lib",

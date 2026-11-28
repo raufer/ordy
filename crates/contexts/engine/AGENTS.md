@@ -1,6 +1,10 @@
 The core context: it answers questions about one graph.
 Its layers stand from `application` down to `domain`, and what each may depend on is stated in [`crates/map.toml`](../../map.toml).
 
+## Rules
+
+- **What a build tool's keys and files mean is said in the adapter that reads a project's file, and nowhere else in the context: no trait of `ports`, nothing of `domain` and nothing of `application` names a build tool or a file of one,** so that a tool is read otherwise, or another tool is read, in one crate, and each root that a file states is judged in one place, by the graph. Held by nothing yet.
+
 ## Map
 
 <!-- begin generated map -->
@@ -25,7 +29,8 @@ Owns:
 - **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
 - **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser` and `MemoryProjects`.
 - **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
-- **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree beside it, into a reading, `Projects`; `ProjectFiles` of `project-files` implements it.
-- **reading**: what a project's file states of its roots, as the reader of projects' files gives it, `Reading`: the folders that it states (`Roots`), each judged by the graph and none by the reader, nothing that is read (`Nothing`), a form that is not read (`NotRead`), or an invalid file, with why (`Invalid`).
+- **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree's files and what stands beside the file, into a reading, `Projects`; `ProjectFiles` of `project-files` implements it.
+- **beside**: said of a file or a link that stands in a project's own folder with its `pyproject.toml`, by its name, `Beside`: a link is given as a link, and never read through.
+- **reading**: what a project's file states of its roots, as the reader of projects' files gives it, `Reading`: the roots that it states (`Roots`), each with the path judged for it (`StatedRoot`), which the graph judges and the reader never does, nothing that is read (`Nothing`), a form that is not read (`NotRead`), or an invalid file, with why (`Invalid`).
 
 Never says: commit, blob or rename, which are git's and stay inside its adapter.

@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a project's `pyproject.toml` states of its roots, read from its tables as text (1.23 to 1.31 of `docs/spec/graph.md`).
 //!
-//! The model reads no file: the file's tables are given as [`Value`]s, and
-//! the paths that the tree holds beside them.
+//! The model reads no file: the file's tables are given as [`Value`]s, with
+//! the paths of the tree's files and what stands beside the project's file.
+//! It says what each backend's keys state, each root with the path judged
+//! for it, and never whether the codebase holds a file there, which the
+//! roots judge (1.32).
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
+use super::beside::Beside;
 use super::codebase::TOP;
-use super::roots::{States, joined, under};
+use super::roots::{StatedRoot, States, joined};
 use super::value::Value;
 
 /// What a project's file states of its roots, as this version reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reading {
-    /// These folders, each a path from the tree's top, in their order
+    /// These roots, each with the path judged for it, in their order
     /// (1.29).
-    Roots(Vec<String>),
+    Roots(Vec<StatedRoot>),
     /// Nothing that 1.25 to 1.28 read: the root is inferred (1.18).
     Nothing,
     /// A form that this version does not read: the project is passed over
@@ -135,15 +138,21 @@ fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Invalid> {
         .collect()
 }
 
-/// Returns the reading of `folders`: each once at its first place.
-fn stating(folders: Vec<String>) -> Reading {
-    let mut kept: Vec<String> = Vec::new();
-    for folder in folders {
-        if !kept.contains(&folder) {
-            kept.push(folder);
+/// Returns the reading of `stated`: each root with its path judged, once at its first place.
+fn judging(stated: Vec<StatedRoot>) -> Reading {
+    let mut kept: Vec<StatedRoot> = Vec::new();
+    for one in stated {
+        if !kept.contains(&one) {
+            kept.push(one);
         }
     }
     Reading::Roots(kept)
+}
+
+/// Returns the reading of `folders`, each a root whose path judged is itself, once at its first place.
+fn stating(folders: Vec<String>) -> Reading {
+    let itself = |root: String| StatedRoot::itself(&root);
+    judging(folders.into_iter().map(itself).collect())
 }
 
 /// Returns `folders` in the order of their paths as the system would write them from one folder above the tree: the top first, and a folder before what it holds (1.26, 1.28).
@@ -232,8 +241,8 @@ fn package_dirs<'v>(
         .map(Some)
 }
 
-/// Returns what a project of setuptools states (1.25, 1.30, 1.31): every key is judged before any is stated.
-fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Invalid> {
+/// Returns what a project of setuptools states (1.25, 1.30, 1.31): every key is judged before any is stated, and a `setup.py` or a `setup.cfg` among `beside`, a file or a link, makes the file of a form that is not read.
+fn setuptools(folder: &str, file: &Table, beside: &[Beside]) -> Result<Reading, Invalid> {
     let dirs = package_dirs(folder, file)?.unwrap_or_default();
     let packages = packages(folder, file)?;
     let modules = listed(file, &["tool", "setuptools", "py-modules"])?;
@@ -241,9 +250,13 @@ fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, I
         .iter()
         .find(|(name, _)| name.is_empty())
         .map(|(_, dir)| dir.clone());
-    let beside = |name: &str| paths.contains(&joined(folder, name));
-    let not_read = beside("setup.py")
-        || beside("setup.cfg")
+    let stands = |name: &str| {
+        beside.iter().any(|entry| match entry {
+            Beside::File(found) | Beside::Link(found) => found == name,
+        })
+    };
+    let not_read = stands("setup.py")
+        || stands("setup.cfg")
         || dirs.iter().any(|(name, _)| !name.is_empty())
         || modules.as_ref().is_some_and(Vec::is_empty)
         || match &packages {
@@ -320,47 +333,32 @@ fn normalised(path: &str) -> String {
     }
 }
 
-/// Returns the folder that a build of hatchling in place puts on the path for each of `packages` that is a file ending in `.py` or under which such a file stands, of `paths`: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26).
+/// Returns the root that each of `packages` states, with the package as the path judged for it: the folder above the package as its path is normalised, which is the project's `folder` for a package of one part or for the project's folder itself. The packages are taken by the number of their parts and then by their paths, as normalised (1.26).
 ///
 /// # Errors
 ///
-/// Where a package is written from the system's root or is above the tree's top (1.30).
-fn above_packages(
-    folder: &str,
-    packages: &[&str],
-    paths: &[String],
-) -> Result<Vec<String>, Invalid> {
-    let holds_python = |package: &str| {
-        paths.iter().any(|path| {
-            let python = Path::new(path)
-                .extension()
-                .is_some_and(|ending| ending == "py");
-            python && (path == package || under(package, path))
-        })
-    };
+/// Where a package is written from the system's root, is above the tree's top, or, as normalised, begins with a part `..` and so leaves the project's folder (1.30).
+fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<StatedRoot>, Invalid> {
     let mut written = packages
         .iter()
         .map(|package| {
             let normal = normalised(package);
             let above = normal.rsplit_once('/').map_or("", |(above, _)| above);
-            Ok((
-                normal.matches('/').count(),
-                normal.clone(),
-                placed(folder, package).ok_or(Invalid)?,
-                placed(folder, above).ok_or(Invalid)?,
-            ))
+            let judged = placed(folder, package).ok_or(Invalid)?;
+            let root = placed(folder, above).ok_or(Invalid)?;
+            let climbs = normal.split('/').next() == Some("..");
+            let stated = StatedRoot::judged_by(&root, &judged)
+                .filter(|_| !climbs)
+                .ok_or(Invalid)?;
+            Ok((normal.matches('/').count(), normal, stated))
         })
         .collect::<Result<Vec<_>, Invalid>>()?;
     written.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
-    Ok(written
-        .into_iter()
-        .filter(|(_, _, package, _)| holds_python(package))
-        .map(|(_, _, _, above)| above)
-        .collect())
+    Ok(written.into_iter().map(|(_, _, stated)| stated).collect())
 }
 
-/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where it gives them; and else every key that it reads judged before any is stated.
-fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Invalid> {
+/// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where it gives them; and else the folder above every package that it names, with the package as the path judged for it, every key that it reads judged before any is stated.
+fn hatchling(folder: &str, file: &Table) -> Result<Reading, Invalid> {
     let dirs = hatch_texts(file, &["tool", "hatch", "build", "dev-mode-dirs"])?
         .map(|dirs| all_placed(folder, &dirs))
         .transpose()?;
@@ -378,7 +376,7 @@ fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, In
     let packages = wheel.or(build);
     let folders = packages
         .as_deref()
-        .map(|packages| above_packages(folder, packages, paths))
+        .map(|packages| above_packages(folder, packages))
         .transpose()?;
     let mut not_read = false;
     for keys in HATCH_NOT_READ {
@@ -387,15 +385,14 @@ fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, In
     if not_read {
         return Ok(Reading::NotRead);
     }
-    Ok(match (packages, folders) {
-        (None, _) => Reading::Nothing,
-        (Some(packages), _) if packages.is_empty() => stating(vec![folder.to_owned()]),
-        (Some(_), Some(folders)) if !folders.is_empty() => stating(folders),
-        (Some(_), _) => Reading::NotRead,
+    Ok(match folders {
+        None => Reading::Nothing,
+        Some(stated) if stated.is_empty() => stating(vec![folder.to_owned()]),
+        Some(stated) => judging(stated),
     })
 }
 
-/// Returns what a project of flit-core states (1.27, 1.31): the folder, `src` or the project's own, under which the module that it names stands, as a folder or as a file ending in `.py`.
+/// Returns what a project of flit-core states (1.27, 1.31): the folder, `src` or the project's own, under which the module that it names stands among `paths`, the tree's files, as a folder or as a file ending in `.py`.
 fn flit(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Invalid> {
     let name = match at(file, &["tool", "flit", "module", "name"])? {
         None => return Ok(Reading::Nothing),
@@ -448,15 +445,19 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Invalid> {
     Ok(stating(by_path(folders)))
 }
 
-/// Returns what the project at `folder` states of its roots, read from `file`, the table of its `pyproject.toml`, or none where the file is no TOML; `paths` are the paths of every file that the tree holds, from its top (1.23 to 1.31).
+/// Returns what the project at `folder` states of its roots, read from `file`, the table of its `pyproject.toml`, or none where the file is no TOML; `paths` are the paths of every file that the tree holds, from its top, and `beside` each file and each link that stands in the project's folder beside its file (1.23 to 1.31).
 ///
 /// The backend is the file's `build-system.build-backend`, setuptools'
 /// where it names none; the keys of that backend's own table are read and
 /// no others. Every key that a backend reads is judged before any is
-/// stated: one that is invalid makes the file invalid, whatever else it
-/// states, and one of a form that is not read makes it not read.
+/// stated: one that is invalid makes the file invalid, whatever its other
+/// keys give, and one of a form that is not read makes it not read. Of the
+/// tree, a reading asks only what tells it what the file states: setuptools',
+/// whether one of its own two files stands beside the project's; flit-core's,
+/// where the module that it names stands. No reading asks whether the
+/// codebase holds a file at the path judged for a root that it states.
 #[must_use]
-pub fn stated(folder: &str, file: Option<&Value>, paths: &[String]) -> Reading {
+pub fn stated(folder: &str, file: Option<&Value>, paths: &[String], beside: &[Beside]) -> Reading {
     let Some(Value::Table(file)) = file else {
         return Reading::Invalid;
     };
@@ -468,9 +469,9 @@ pub fn stated(folder: &str, file: Option<&Value>, paths: &[String]) -> Reading {
         };
         match backend {
             "setuptools.build_meta" | "setuptools.build_meta:__legacy__" => {
-                setuptools(folder, file, paths)
+                setuptools(folder, file, beside)
             }
-            "hatchling.build" => hatchling(folder, file, paths),
+            "hatchling.build" => hatchling(folder, file),
             "flit_core.buildapi" => flit(folder, file, paths),
             "uv_build" => one(
                 folder,

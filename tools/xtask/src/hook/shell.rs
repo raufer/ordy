@@ -13,7 +13,7 @@
 //! | a push to `main` | `git push` or `git send-pack` whose destination is `main`, by name, by a pattern that holds it, by `--all`, `--branches` or `--mirror`, or by naming no branch while `main` is checked out |
 //! | a forced push | `git push` or `git send-pack` with `-f`, `--force`, `--force-with-lease`, `--force-if-includes`, `--mirror` or a `+` before a branch |
 //! | a merge, an approval or a dismissal by hand | `gh pr merge`, but where it turns an armed merge off or prints its help; `gh pr review` with `--approve` or `-a`; `gh api` with a write to a path, or a query that names a mutation, that merges a pull request, approves one or dismisses a review, as `shell/gh.rs` lists them |
-//! | a call of `gh` that the guard cannot read | `gh pr merge`, `gh pr review` or `gh api` with an option that the guard cannot place, a word beside the one pull request or path, or a query, a body or a review's event that the line does not hold, where the call could be one of the three acts |
+//! | a call of `gh` that the guard cannot read | `gh pr merge`, `gh pr review` or `gh api` with an option that the guard cannot place, a word beside the one pull request or path, or a query, a body or a review's event that the line does not hold, or that is more than the calls of one line are given to read (`shell/feeds.rs`), where the call could be one of the three acts |
 //!
 //! A long option of git is read by any prefix that git would take for it,
 //! `--no-verif` as `--no-verify`. A command is judged when its text holds
@@ -35,10 +35,24 @@
 //! script which is given a shell is read eight deep, as a script that
 //! holds one is, and refused unread beyond.
 //!
-//! Not judged: a word that the shell builds when it runs (a variable, an
-//! alias, a function's later call, `eval`, `xargs`, a brace or an escape
-//! that it expands); a word that runs its arguments and is neither a
-//! wrapping word of the table nor a script that the line runs; a
+//! Not judged, by kind; where a kind is followed by instances they are
+//! those that are known, and no list of them is whole. A word that is
+//! built when the line runs: by the shell (a variable, an alias, a
+//! function's later call, `eval`, a brace or an escape that it expands), by
+//! `xargs`, which adds the words of its input to the command that the line
+//! gives it, and by `gh`, which fills a placeholder. A word that runs its
+//! arguments and is neither a wrapping word of the table nor a script that
+//! the line runs: a helper that is run by its own name and does not end in
+//! `.` and a shell's name, a program that runs a command it is given and
+//! is not in the table, a shell that is not one of [`SHELLS`]. A place
+//! where this reader of the shell parts from the shell's own reading: a
+//! shell's script that stands after an option which ends the shell's
+//! options, or two words after `-c` behind an option that ends none; one
+//! shell's long option for `-c`; an assignment of a form that the reader
+//! does not know; a wrapping word's joined or unlisted value; arithmetic
+//! brackets that are a subshell; a comment sign inside a parameter's
+//! braces; a here-document's delimiter read otherwise; backticks nested by
+//! a backslash; one shell's short forms. Also not judged: a
 //! subcommand of cargo that runs the tests and is not in the table of
 //! `shell/cargo.rs`, as `cargo watch -x test`, or that is started by its
 //! own program's name, as `cargo-hack hack test` and
@@ -48,7 +62,8 @@
 //! and then runs; a file that a shell command writes; a `git config` that
 //! writes `include.path` or removes the section `core`; a command of `gh`
 //! under an alias or in an extension; what `gh` builds from a placeholder
-//! in a value or a query, or in a path where its filling holds a slash;
+//! in a value or a query, or in a path where its filling moves the path's
+//! parts, as a filling that holds a slash does;
 //! another client of GitHub's API; and a write to `main` through that API
 //! that is no merge of a pull request, which is for the rules of `main` to
 //! refuse, as `.github/rules.toml` states them. A query or a body that
@@ -56,13 +71,17 @@
 //! call could merge, approve or dismiss, and passed where it could not.
 
 mod cargo;
+mod feeds;
 mod gh;
 mod git;
 pub mod plain;
 pub mod wrap;
 
+use std::cell::Cell;
+
 use crate::hook::words::{TooDeep, read};
 
+use feeds::Feeds;
 pub use plain::judged;
 use wrap::WRAPPERS;
 
@@ -201,7 +220,14 @@ pub fn judge(command: &str, branch: Option<&str>) -> Option<Refusal> {
     if !judged(command) {
         return None;
     }
-    line(command, branch, 0, &[])
+    whole(command, branch)
+}
+
+/// Judges the command's own line, whether or not the plain test judges
+/// it: no line feeds anything around it, and no call has read anything.
+fn whole(command: &str, branch: Option<&str>) -> Option<Refusal> {
+    let spent = Cell::new(0);
+    line(command, branch, 0, &Feeds::outermost(&spent))
 }
 
 /// Holds what a command may read on standard input.
@@ -211,7 +237,7 @@ struct Fed<'a> {
     own: &'a [String],
     /// Every text that the line feeds, whichever command it feeds, and
     /// those of each line that holds this one as a script.
-    line: &'a [&'a str],
+    line: &'a Feeds<'a>,
     /// Whether a call of `gh` was already looked for among the words in
     /// hand, by a script that they are handed to: it is judged once.
     sought: bool,
@@ -219,7 +245,7 @@ struct Fed<'a> {
 
 /// Judges one line: the command's own, or a script given to a shell, with
 /// `outer` as every text that the lines around it feed.
-fn line(text: &str, branch: Option<&str>, depth: usize, outer: &[&str]) -> Option<Refusal> {
+fn line(text: &str, branch: Option<&str>, depth: usize, outer: &Feeds) -> Option<Refusal> {
     if depth > SCRIPTS {
         return Some(Refusal::Unread);
     }
@@ -227,13 +253,12 @@ fn line(text: &str, branch: Option<&str>, depth: usize, outer: &[&str]) -> Optio
         Ok(read) => read,
         Err(TooDeep) => return Some(Refusal::Unread),
     };
-    let own = read.fed.iter().map(String::as_str);
-    let fed: Vec<&str> = outer.iter().copied().chain(own).collect();
+    let feeds = outer.around(&read.fed);
     read.commands.iter().find_map(|simple| {
         let words: Vec<&str> = simple.words.iter().map(String::as_str).collect();
         let fed = Fed {
             own: &simple.fed,
-            line: &fed,
+            line: &feeds,
             sought: false,
         };
         run(&words, fed, branch, depth)
@@ -356,7 +381,7 @@ fn scripted(rest: &[&str], fed: Fed, branch: Option<&str>, depth: usize) -> Opti
 /// own before the command that it runs, so the call is looked for at every
 /// place, and the first is read: a second `gh` among the words is a word
 /// of the first call.
-fn handed_gh(words: &[&str], fed: &[&str]) -> Option<Refusal> {
+fn handed_gh(words: &[&str], fed: &Feeds) -> Option<Refusal> {
     let at = words.iter().position(|word| {
         let name = word.rsplit('/').next().unwrap_or(word);
         name.eq_ignore_ascii_case("gh")

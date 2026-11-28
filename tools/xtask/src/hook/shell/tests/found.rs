@@ -2,107 +2,23 @@
 //! Where a line holds its command: after variables and wrapping words, in
 //! what the line substitutes, and in what it gives a shell.
 
+use super::shapes::SHAPES;
 use super::{forced, on_topic};
 use crate::hook::shell::wrap::WRAPPERS;
 use crate::hook::shell::{Refusal, SHELLS, judge};
 
-/// The wrapping words with their shapes, as this test states them: the
-/// name, the options that take a value, the options whose value is a
-/// command line, and the words of its own that stand before the command.
-const SHAPES: [(&str, &[&str], &[&str], &str); 36] = [
-    ("!", &[], &[], ""),
-    ("arch", &["-arch", "-d", "-e"], &[], ""),
-    ("builtin", &[], &[], ""),
-    ("caffeinate", &["-t", "-w"], &[], ""),
-    ("chrt", &["-T", "-P", "-D"], &[], "10"),
-    ("command", &[], &[], ""),
-    ("direnv", &[], &[], "exec ."),
-    ("do", &[], &[], ""),
-    ("doas", &["-u", "-C"], &[], ""),
-    ("elif", &[], &[], ""),
-    ("else", &[], &[], ""),
-    (
-        "env",
-        &["-u", "--unset", "-C", "--chdir", "-P"],
-        &["-S", "--split-string"],
-        "",
-    ),
-    ("exec", &["-a"], &[], ""),
-    ("find", &[], &[], ". -name x -exec"),
-    (
-        "flock",
-        &["-w", "--wait", "--timeout", "-E", "--conflict-exit-code"],
-        &["-c", "--command"],
-        "/tmp/lock",
-    ),
-    ("function", &[], &[], "f {"),
-    (
-        "gtimeout",
-        &["-s", "--signal", "-k", "--kill-after"],
-        &[],
-        "600",
-    ),
-    ("if", &[], &[], ""),
-    (
-        "ionice",
-        &["-c", "--class", "-n", "--classdata", "-p", "--pid"],
-        &[],
-        "",
-    ),
-    ("nice", &["-n", "--adjustment"], &[], ""),
-    ("nohup", &[], &[], ""),
-    ("rustup", &[], &[], "run stable"),
-    ("script", &["-t", "-T"], &["-c", "--command"], "/dev/null"),
-    ("setsid", &[], &[], ""),
-    (
-        "stdbuf",
-        &["-i", "--input", "-o", "--output", "-e", "--error"],
-        &[],
-        "",
-    ),
-    (
-        "sudo",
-        &[
-            "-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "-D",
-            "--chdir", "-R", "--chroot", "-T", "-r", "--role", "-t", "--type", "-U",
-        ],
-        &[],
-        "",
-    ),
-    ("taskset", &[], &[], "0x3"),
-    ("then", &[], &[], ""),
-    ("time", &["-o", "--output", "-f", "--format"], &[], ""),
-    (
-        "timeout",
-        &["-s", "--signal", "-k", "--kill-after"],
-        &[],
-        "600",
-    ),
-    ("unbuffer", &[], &[], ""),
-    ("until", &[], &[], ""),
-    ("watch", &["-n", "--interval"], &[], ""),
-    ("while", &[], &[], ""),
-    (
-        "xcrun",
-        &["--sdk", "-sdk", "--toolchain", "-toolchain"],
-        &[],
-        "",
-    ),
-    ("{", &[], &[], ""),
-];
-
 /// After a wrapping word the program is the first word that is neither its
 /// option, an option's value, nor one of its own words.
 ///
-/// Scenario: the members are the 36 wrapping words of `SHAPES`, written out
-/// in this file. For each: a forced push after the word, a flag `-x` and its
+/// Scenario: the members are the 37 wrapping words of `SHAPES`, written out
+/// in `shapes.rs`. For each: a forced push after the word, a flag `-x` and its
 /// own words; the same with `echo` before the push; the push after each of
 /// its options that take a value, with the value `v`; and the push as the
 /// one quoted word after each of its options whose value is a command line.
 ///
 /// Expected behavior:
-/// - the tool's table holds the 36 names, each with the options that this
-///   file gives it;
+/// - the tool's table holds the 37 names, each with the options that
+///   `SHAPES` gives it;
 /// - behind each word in its shape, the push is refused as forced;
 /// - with `echo` first, the line goes ahead: the program is `echo`;
 /// - after each option that takes a value, the value is no program, and the
@@ -256,7 +172,8 @@ fn what_a_shell_is_given_to_run_is_judged() {
 /// A line whose words the shell builds when it runs, or that hands its
 /// script to a shell by a pipe or a file, is not judged.
 ///
-/// Scenario: a forced push through a variable, an alias, `xargs`, `eval`, a
+/// Scenario: a forced push through a variable, an alias, the words that
+/// `xargs` adds from its input, `eval`, a
 /// pipe into a shell, and a script file written and then run; a refused
 /// command that is only the words of `echo`, or one quoted word; and a
 /// shell's long option before a word that is no `-c` script.
@@ -268,7 +185,7 @@ fn a_line_whose_words_the_shell_builds_is_not_judged() {
     for line in [
         "G=git; $G push -f",
         "alias gp='git push -f'; gp",
-        "echo origin | xargs git push -f",
+        "echo push -f origin | xargs git",
         "eval \"git push -f\"",
         "echo 'git push -f' | sh",
         "printf 'git push -f\\n' > x.sh && sh x.sh",

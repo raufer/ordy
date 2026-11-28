@@ -6,7 +6,10 @@
 //! After a wrapping word the program is the first word that is neither its
 //! option, an option's value, nor one of its own words: `echo`, in
 //! `time echo git push`. An option that the shape does not list is read as
-//! one that takes no value.
+//! one that takes no value. `xargs` is one of them by the command that the
+//! line writes after it: the words that it adds from its input when it
+//! runs are not on the line. The command that `find` runs ends where
+//! `find` ends it (`ended`).
 //!
 //! A script that the line runs wraps the words after it too, since a script
 //! may run its arguments, as a helper does that makes a command act under
@@ -26,7 +29,8 @@ pub enum Own {
     /// After the wrapper's own word and this many more, as in
     /// `run <toolchain>`; with another first word it runs nothing.
     After(&'static str, usize),
-    /// After each of these words, wherever it stands: `-exec`.
+    /// After each of these words, wherever it stands, up to the word that
+    /// ends its command (`ended`): `-exec`.
     Each(&'static [&'static str]),
     /// The rest, joined by blanks, is a command line that a shell is given.
     Line,
@@ -66,7 +70,7 @@ const fn shaped(
 }
 
 /// The wrapping words, by name.
-pub const WRAPPERS: [Wrapper; 36] = [
+pub const WRAPPERS: [Wrapper; 37] = [
     word("!", &[], 0),
     word("arch", &["-arch", "-d", "-e"], 0),
     word("builtin", &[], 0),
@@ -131,6 +135,29 @@ pub const WRAPPERS: [Wrapper; 36] = [
     word("until", &[], 0),
     shaped("watch", &["-n", "--interval"], &[], Own::Line),
     word("while", &[], 0),
+    word(
+        "xargs",
+        &[
+            "-a",
+            "--arg-file",
+            "-d",
+            "--delimiter",
+            "-E",
+            "-I",
+            "-J",
+            "-L",
+            "-n",
+            "--max-args",
+            "-P",
+            "--max-procs",
+            "-R",
+            "-S",
+            "-s",
+            "--max-chars",
+            "--process-slot-var",
+        ],
+        0,
+    ),
     word("xcrun", &["--sdk", "-sdk", "--toolchain", "-toolchain"], 0),
     word("{", &[], 0),
 ];
@@ -153,12 +180,13 @@ pub fn runs<'a>(wrapper: &Wrapper, rest: &'a [&'a str]) -> Runs<'a> {
         Own::After(first, more) => (more + 1, Some(first)),
         Own::Line => (0, None),
         Own::Each(marks) => {
-            for (at, _) in rest
+            for (at, mark) in rest
                 .iter()
                 .enumerate()
                 .filter(|(_, word)| marks.contains(word))
             {
-                runs.commands.extend(rest.get(at + 1..));
+                let after = rest.get(at + 1..).unwrap_or_default();
+                runs.commands.push(ended(mark, after));
             }
             return runs;
         }
@@ -193,6 +221,22 @@ pub fn runs<'a>(wrapper: &Wrapper, rest: &'a [&'a str]) -> Runs<'a> {
         runs.commands.push(command);
     }
     runs
+}
+
+/// Returns the words of the command that `mark`, one of `find`'s words
+/// that run a command, is given in `after`: those before the word `;`,
+/// which ends the command, or before a `+` that stands right after `{}`,
+/// which ends the command of `-exec` and of `-execdir` alone; and every
+/// word where neither stands.
+fn ended<'a>(mark: &str, after: &'a [&'a str]) -> &'a [&'a str] {
+    let gathers = mark.starts_with("-exec");
+    let mut before = "";
+    let end = after.iter().position(|word| {
+        let ends = *word == ";" || (gathers && *word == "+" && before == "{}");
+        before = word;
+        ends
+    });
+    after.get(..end.unwrap_or(after.len())).unwrap_or_default()
 }
 
 /// The options of a shell that take the next word as their value.

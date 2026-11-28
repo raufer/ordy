@@ -5,18 +5,18 @@
 //!
 //! The call is read once. Its options are those of [`TABLE`], and one that
 //! the table does not hold makes the call unread. It takes one path, and a
-//! second word that is no option makes it unread. What follows `?` or `#`
-//! is no part of a path; an escape of a character, `%6D`, is read as the
-//! character, capitals as small letters, `..` as a step back, and a part
-//! that holds one of [`PLACEHOLDERS`], which `gh` fills, as any part
-//! ([`targets`]). The call is a write unless every method that it names is
-//! `GET`, or it names none and gives no field and no `--input`: the manual
-//! of `gh api` says that its method is `GET`, and `POST` once a parameter
-//! is added, and a body from `--input` is read here as a write too.
+//! second word that is no option makes it unread; [`path`] says how the
+//! path is read, and that each parameter of its query part is read as a
+//! field of the call is. The call is a write unless every method that it
+//! names is `GET`, or it names none and gives no field and no `--input`:
+//! the manual of `gh api` says that its method is `GET`, and `POST` once a
+//! parameter is added, and a body from `--input` is read here as a write
+//! too. `graphql` is judged whatever the method. Of two `--input` the last
+//! is the body, as it is for `gh`.
 //!
-//! A query is read as a GraphQL document: what stands in its strings and
-//! its comments names nothing ([`bare`]), and a mutation is named by its
-//! whole name, so `addPullRequestReviewThreadReply` is no
+//! A query is read as a GraphQL document, by the grammar ([`bare`]): what
+//! stands in its strings and its comments names nothing, and a mutation is
+//! named by its whole name, so `addPullRequestReviewThreadReply` is no
 //! `addPullRequestReview`. The document is the field `query`; where the
 //! call reads its body from standard input, the `query` of each JSON
 //! object that the line feeds; and where the field reads standard input,
@@ -25,17 +25,23 @@
 //! line it stands, since a group, a subshell or a shell around the call
 //! hands it on. A review is an approval where a document gives the word
 //! `APPROVE` outside its strings, or a variable's whole value is that
-//! word.
+//! word with any blanks around it, and a dismissal where the word is
+//! `DISMISS`.
 //!
 //! Where the call takes a query, a body or a review's event from a file,
 //! or reads standard input and the line feeds it nothing that can be
 //! read, and the call could then be one of the three acts, it is unread
-//! ([`Refusal::UnreadBody`]). A call that cannot be one of them goes ahead
-//! with a body from anywhere.
+//! ([`Refusal::UnreadBody`]); so is a call that would read more of what
+//! the line feeds than the calls of one line are given
+//! ([`Feeds::read`]). A call that cannot be one of them goes ahead with a
+//! body from anywhere, and reads nothing of what the line feeds.
 
 use serde_json::Value;
 
 use crate::hook::shell::Refusal;
+use crate::hook::shell::feeds::Feeds;
+use crate::hook::shell::gh::document::{bare, strings};
+use crate::hook::shell::gh::path::{self, Target};
 use crate::hook::shell::gh::{Options, Read, read};
 use crate::stages::guides::words::names::holds;
 
@@ -89,9 +95,6 @@ const BODY: &str = "--input";
 /// The file's name that stands for standard input.
 const STANDARD_INPUT: &str = "-";
 
-/// What `gh` fills in a path from the repository of the folder at hand.
-const PLACEHOLDERS: [&str; 3] = ["{owner}", "{repo}", "{branch}"];
-
 /// The mutations that merge a pull request, arm its merge, or add it to a
 /// merge queue.
 const MERGES: [&str; 3] = [
@@ -100,7 +103,8 @@ const MERGES: [&str; 3] = [
     "enqueuePullRequest",
 ];
 
-/// The mutations that add or submit a review, which approves by its event.
+/// The mutations that add or submit a review, which approves or dismisses
+/// by its event.
 const REVIEWS: [&str; 2] = ["addPullRequestReview", "submitPullRequestReview"];
 
 /// The mutation that dismisses a review.
@@ -109,18 +113,9 @@ const DISMISSES: &str = "dismissPullRequestReview";
 /// The event of a review that approves.
 const APPROVE: &str = "APPROVE";
 
-/// Names what a path of the API leads to, where the guard judges it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Target {
-    /// The merge of a pull request, at once or in the background.
-    Merge,
-    /// The dismissals of one review.
-    Dismissals,
-    /// The reviews of a pull request, or the events of one review.
-    Reviews,
-    /// `graphql`: queries and mutations.
-    Graphql,
-}
+/// The event with which a mutation that adds or submits a review dismisses
+/// one.
+const DISMISS: &str = "DISMISS";
 
 /// Names where a value of the call comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,17 +132,18 @@ enum Source<'a> {
 struct Call<'a> {
     /// Whether the request is a write.
     writes: bool,
-    /// Each field, in order: its key, and where its value comes from.
+    /// Each field, in order: its key, and where its value comes from. The
+    /// parameters of the path's query part stand after the call's own.
     fields: Vec<(&'a str, Source<'a>)>,
     /// Where the body comes from, when `--input` gives one.
     body: Option<Source<'a>>,
-    /// Every text that the line feeds on standard input.
-    fed: &'a [&'a str],
+    /// What the lines in hand feed on standard input.
+    fed: &'a Feeds<'a>,
 }
 
-/// Judges `gh api`: the words after `gh`, and every text that the line
-/// feeds on standard input.
-pub(super) fn judge(words: &[&str], fed: &[&str]) -> Option<Refusal> {
+/// Judges `gh api`: the words after `gh`, and what the lines in hand feed
+/// on standard input.
+pub(super) fn judge(words: &[&str], fed: &Feeds) -> Option<Refusal> {
     let read = read(words, &TABLE);
     if read.unplaced {
         return Some(Refusal::UnreadOption);
@@ -161,17 +157,21 @@ pub(super) fn judge(words: &[&str], fed: &[&str]) -> Option<Refusal> {
     let [path] = paths.as_slice() else {
         return (paths.len() > 1).then_some(Refusal::UnreadWord);
     };
-    let call = call(&read, fed);
-    targets(path).into_iter().find_map(|target| match target {
-        Target::Merge => call.writes.then_some(Refusal::MergedByHand),
-        Target::Dismissals => call.writes.then_some(Refusal::DismissedByHand),
-        Target::Reviews => call.writes.then(|| reviewed(&call))?,
-        Target::Graphql => queried(&call),
-    })
+    let asked = path::asked(path);
+    let call = call(&read, &asked, fed);
+    path::targets(path)
+        .into_iter()
+        .find_map(|target| match target {
+            Target::Merge => call.writes.then_some(Refusal::MergedByHand),
+            Target::Dismissals => call.writes.then_some(Refusal::DismissedByHand),
+            Target::Reviews => call.writes.then(|| reviewed(&call))?,
+            Target::Graphql => queried(&call),
+        })
 }
 
-/// Returns what the words of a call give its request.
-fn call<'a>(read: &Read<'a>, fed: &'a [&'a str]) -> Call<'a> {
+/// Returns what the words of a call give its request, with `asked` as the
+/// parameters of its path's query part.
+fn call<'a>(read: &Read<'a>, asked: &'a [(String, String)], fed: &'a Feeds<'a>) -> Call<'a> {
     let source = |value: &'a str, typed: bool| match value.strip_prefix('@') {
         Some(STANDARD_INPUT) if typed => Source::Fed,
         Some(_) if typed => Source::File,
@@ -197,6 +197,8 @@ fn call<'a>(read: &Read<'a>, fed: &'a [&'a str]) -> Call<'a> {
             .iter()
             .any(|method| !method.eq_ignore_ascii_case("GET"))
     };
+    let parameters = asked.iter();
+    fields.extend(parameters.map(|(key, value)| (key.as_str(), Source::Line(value.as_str()))));
     Call {
         writes,
         fields,
@@ -205,106 +207,40 @@ fn call<'a>(read: &Read<'a>, fed: &'a [&'a str]) -> Call<'a> {
     }
 }
 
-/// Returns what the path `word` may lead to, by its last parts. A part `.`
-/// is passed over and a part `..` takes the part before it away; the last
-/// part is read up to its first `.`, since the guard cannot tell how the
-/// far side reads either; and a part that holds a placeholder may be any
-/// part. `graphql` is the whole path, or the last part of an address.
-fn targets(word: &str) -> Vec<Target> {
-    let path = word.split(['?', '#']).next().unwrap_or(word);
-    let plain = unescaped(path).to_ascii_lowercase();
-    let mut parts: Vec<&str> = Vec::new();
-    for part in plain.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => drop(parts.pop()),
-            part => parts.push(part),
-        }
-    }
-    if let Some(last) = parts.last_mut() {
-        *last = last.split('.').next().unwrap_or(last);
-    }
-    let from_end = |back: usize| parts.len().checked_sub(back).and_then(|at| parts.get(at));
-    let is = |back: usize, wanted: &str| {
-        from_end(back).is_some_and(|part| {
-            *part == wanted || PLACEHOLDERS.iter().any(|filled| part.contains(filled))
-        })
-    };
-    let review = is(5, "pulls") && is(3, "reviews");
-    let address = parts.first().is_some_and(|scheme| scheme.ends_with(':'));
-    let mut found = Vec::new();
-    if is(3, "pulls") && (is(1, "merge") || is(1, "merge-async")) {
-        found.push(Target::Merge);
-    }
-    if review && is(1, "dismissals") {
-        found.push(Target::Dismissals);
-    }
-    if (is(3, "pulls") && is(1, "reviews")) || (review && is(1, "events")) {
-        found.push(Target::Reviews);
-    }
-    if parts.last() == Some(&"graphql") && (parts.len() == 1 || address) {
-        found.push(Target::Graphql);
-    }
-    found
-}
-
-/// Returns `path` with each escape, `%` and two hexadecimal digits, read as
-/// the character of that number.
-fn unescaped(path: &str) -> String {
-    let mut plain = String::new();
-    let mut rest = path;
-    while let Some((before, after)) = rest.split_once('%') {
-        plain.push_str(before);
-        let escaped = after
-            .get(..2)
-            .and_then(|digits| u8::from_str_radix(digits, 16).ok());
-        if let Some(byte) = escaped {
-            plain.push(char::from(byte));
-            rest = after.get(2..).unwrap_or_default();
-        } else {
-            plain.push('%');
-            rest = after;
-        }
-    }
-    plain.push_str(rest);
-    plain
-}
-
 /// Whether the text is the approving event, with any white space around it.
 fn approving(event: &str) -> bool {
     event.trim().eq_ignore_ascii_case(APPROVE)
 }
 
 /// Judges a write to the reviews of a pull request by its event: an
-/// approval where the field `event`, the one text that it reads from
-/// standard input, or the JSON object that the call reads as its body says
-/// `APPROVE`; unread where the event comes from a file, or from standard
-/// input and the line feeds nothing that holds one.
+/// approval where a field `event`, a text that such a field reads from
+/// standard input, or a JSON object that the call reads as its body says
+/// `APPROVE`; unread where the event comes from a file, from standard
+/// input where the line feeds nothing that holds one, or from more than
+/// the calls of a line are given to read. Every field `event` is read,
+/// since the guard cannot tell which of them the far side takes.
 fn reviewed(call: &Call) -> Option<Refusal> {
-    let mut unread = false;
-    let events = call.fields.iter().filter(|(key, _)| *key == "event");
-    for (_, source) in events {
-        match source {
-            Source::Line(event) if approving(event) => return Some(Refusal::ApprovedByHand),
-            Source::Fed if call.fed.iter().any(|text| approving(text)) => {
-                return Some(Refusal::ApprovedByHand);
-            }
-            Source::Fed => unread |= call.fed.is_empty(),
-            Source::File => unread = true,
-            Source::Line(_) => {}
-        }
+    let fields = call.fields.iter().filter(|(key, _)| *key == "event");
+    let events: Vec<Source> = fields.map(|(_, source)| *source).collect();
+    let on_line = |source: &Source| matches!(source, Source::Line(event) if approving(event));
+    if events.iter().any(on_line) {
+        return Some(Refusal::ApprovedByHand);
     }
-    match call.body {
-        Some(Source::Fed) => {
-            let bodies: Vec<Value> = objects(call.fed).collect();
-            let event = |body: &Value| body.get("event").and_then(Value::as_str).map(approving);
-            if bodies.iter().any(|body| event(body) == Some(true)) {
-                return Some(Refusal::ApprovedByHand);
-            }
-            unread |= bodies.is_empty();
+    let field = events.contains(&Source::Fed);
+    let body = call.body == Some(Source::Fed);
+    let mut unread = events.contains(&Source::File) || call.body == Some(Source::File);
+    if field || body {
+        let Some(fed) = call.fed.read() else {
+            return Some(Refusal::UnreadBody);
+        };
+        let bodies: Vec<Value> = objects(&fed).collect();
+        let event = |body: &Value| body.get("event").and_then(Value::as_str).map(approving);
+        let by_field = field && fed.iter().any(|text| approving(text));
+        let by_body = body && bodies.iter().any(|body| event(body) == Some(true));
+        if by_field || by_body {
+            return Some(Refusal::ApprovedByHand);
         }
-        Some(Source::File) => unread = true,
-        Some(Source::Line(_)) | None => {}
+        unread |= (field && fed.is_empty()) || (body && bodies.is_empty());
     }
     unread.then_some(Refusal::UnreadBody)
 }
@@ -316,115 +252,126 @@ fn objects<'a>(fed: &'a [&'a str]) -> impl Iterator<Item = Value> + 'a {
         .filter(Value::is_object)
 }
 
+/// Holds what a call of `graphql` gives: its documents, bare, and the
+/// values of its variables, with what of each the line does not hold.
+#[derive(Default)]
+struct Asked {
+    /// Each document, its strings and comments taken out.
+    documents: Vec<String>,
+    /// Each value of a variable.
+    values: Vec<String>,
+    /// Whether a document comes from where the guard does not read it.
+    unread: bool,
+    /// Whether a variable's value does.
+    unread_value: bool,
+}
+
+impl Asked {
+    /// Whether a document names `name` as a whole word.
+    fn names(&self, name: &str) -> bool {
+        self.documents.iter().any(|document| holds(document, name))
+    }
+
+    /// Whether a review is given the event `event`: a document holds the
+    /// word, or it is a variable's whole value with any blanks around it.
+    fn gives(&self, event: &str) -> bool {
+        self.names(event) || self.values.iter().any(|value| value.trim() == event)
+    }
+
+    /// Whether a document names a mutation that adds or submits a review.
+    fn reviews(&self) -> bool {
+        REVIEWS.iter().any(|name| self.names(name))
+    }
+
+    /// Takes each text of `fed` as a document, where a field `query` reads
+    /// standard input.
+    fn documents_from(&mut self, fed: &[&str]) {
+        self.unread |= fed.is_empty();
+        self.documents.extend(fed.iter().map(|text| bare(text)));
+    }
+
+    /// Takes each text of `fed` as a variable's value, where a field that
+    /// is no `query` reads standard input.
+    fn values_from(&mut self, fed: &[&str]) {
+        self.unread_value |= fed.is_empty();
+        self.values
+            .extend(fed.iter().map(|text| (*text).to_owned()));
+    }
+
+    /// Takes the `query` and the variables of each text of `fed` that is a
+    /// JSON object, where the call reads its body from standard input.
+    fn bodies_from(&mut self, fed: &[&str]) {
+        let before = self.documents.len();
+        for body in objects(fed) {
+            if let Some(query) = body.get("query").and_then(Value::as_str) {
+                self.documents.push(bare(query));
+                let variables = body.get("variables").unwrap_or(&Value::Null);
+                strings(variables, &mut self.values);
+            }
+        }
+        self.unread |= self.documents.len() == before;
+    }
+
+    /// Returns the refusal that the call earns by what it gives: an act
+    /// that a document names first; then, where a document adds or submits
+    /// a review, the event that dismisses before the one that approves;
+    /// and unread where a document, or for a review a variable, comes from
+    /// where the guard does not read it.
+    fn judged(&self) -> Option<Refusal> {
+        if MERGES.iter().any(|name| self.names(name)) {
+            return Some(Refusal::MergedByHand);
+        }
+        if self.names(DISMISSES) {
+            return Some(Refusal::DismissedByHand);
+        }
+        let mut unread = self.unread;
+        if self.reviews() {
+            if self.gives(DISMISS) {
+                return Some(Refusal::DismissedByHand);
+            }
+            if self.gives(APPROVE) {
+                return Some(Refusal::ApprovedByHand);
+            }
+            unread |= self.unread_value;
+        }
+        unread.then_some(Refusal::UnreadBody)
+    }
+}
+
 /// Judges a call of `graphql` by the documents that the line holds for it,
-/// and by its variables where a document adds or submits a review.
+/// and by its variables where a document adds or submits a review. What
+/// the line feeds is read once for the call, and only where the call reads
+/// a document from standard input, or a variable while a document that the
+/// line holds adds or submits a review.
 fn queried(call: &Call) -> Option<Refusal> {
-    let mut documents: Vec<String> = Vec::new();
-    let mut values: Vec<String> = Vec::new();
-    let (mut unread, mut unread_value) = (false, false);
+    let mut asked = Asked::default();
+    let (mut fed_query, mut fed_value) = (false, false);
     for (key, source) in &call.fields {
-        let texts: Vec<&str> = match source {
-            Source::Line(text) => vec![text],
-            Source::Fed => call.fed.to_vec(),
-            Source::File => Vec::new(),
+        match (*key == "query", source) {
+            (true, Source::Line(text)) => asked.documents.push(bare(text)),
+            (false, Source::Line(text)) => asked.values.push((*text).to_owned()),
+            (true, Source::Fed) => fed_query = true,
+            (false, Source::Fed) => fed_value = true,
+            (true, Source::File) => asked.unread = true,
+            (false, Source::File) => asked.unread_value = true,
+        }
+    }
+    let body = call.body == Some(Source::Fed);
+    asked.unread |= call.body == Some(Source::File);
+    if fed_query || body || (fed_value && asked.reviews()) {
+        let Some(fed) = call.fed.read() else {
+            asked.unread = true;
+            return asked.judged();
         };
-        if *key == "query" {
-            unread |= texts.is_empty();
-            documents.extend(texts.into_iter().map(bare));
-        } else {
-            unread_value |= texts.is_empty();
-            values.extend(texts.into_iter().map(str::to_owned));
+        if fed_query {
+            asked.documents_from(&fed);
+        }
+        if fed_value {
+            asked.values_from(&fed);
+        }
+        if body {
+            asked.bodies_from(&fed);
         }
     }
-    match call.body {
-        Some(Source::Fed) => {
-            let before = documents.len();
-            for body in objects(call.fed) {
-                if let Some(query) = body.get("query").and_then(Value::as_str) {
-                    documents.push(bare(query));
-                    strings(body.get("variables").unwrap_or(&Value::Null), &mut values);
-                }
-            }
-            unread |= documents.len() == before;
-        }
-        Some(Source::File) => unread = true,
-        Some(Source::Line(_)) | None => {}
-    }
-    let names = |name: &str| documents.iter().any(|document| holds(document, name));
-    if MERGES.iter().any(|name| names(name)) {
-        return Some(Refusal::MergedByHand);
-    }
-    if names(DISMISSES) {
-        return Some(Refusal::DismissedByHand);
-    }
-    if REVIEWS.iter().any(|name| names(name)) {
-        if names(APPROVE) || values.iter().any(|value| value.trim() == APPROVE) {
-            return Some(Refusal::ApprovedByHand);
-        }
-        unread |= unread_value;
-    }
-    unread.then_some(Refusal::UnreadBody)
-}
-
-/// Returns a GraphQL document with a blank in the place of each of its
-/// strings and comments: a comment runs from `#` to the line's end, a
-/// string between two `"` on one line, and a block string between two
-/// `"""`; a backslash in a string takes the character after it.
-fn bare(document: &str) -> String {
-    let characters: Vec<char> = document.chars().collect();
-    let block = |at: usize| {
-        let three = characters.get(at..at + 3);
-        three.is_some_and(|three| three.iter().all(|quote| *quote == '"'))
-    };
-    let mut bare = String::new();
-    let mut at = 0;
-    while let Some(character) = characters.get(at).copied() {
-        match character {
-            '#' => {
-                while characters.get(at).is_some_and(|inside| *inside != '\n') {
-                    at += 1;
-                }
-                bare.push(' ');
-            }
-            '"' if block(at) => {
-                at += 3;
-                while at < characters.len() && !block(at) {
-                    at += if characters.get(at) == Some(&'\\') {
-                        2
-                    } else {
-                        1
-                    };
-                }
-                at += 3;
-                bare.push(' ');
-            }
-            '"' => {
-                at += 1;
-                while let Some(inside) = characters.get(at).copied() {
-                    if inside == '"' || inside == '\n' {
-                        break;
-                    }
-                    at += if inside == '\\' { 2 } else { 1 };
-                }
-                at += 1;
-                bare.push(' ');
-            }
-            other => {
-                bare.push(other);
-                at += 1;
-            }
-        }
-    }
-    bare
-}
-
-/// Adds every string that the JSON value holds to `found`, its keys left
-/// out.
-fn strings(value: &Value, found: &mut Vec<String>) {
-    match value {
-        Value::String(text) => found.push(text.clone()),
-        Value::Array(items) => items.iter().for_each(|item| strings(item, found)),
-        Value::Object(members) => members.values().for_each(|member| strings(member, found)),
-        Value::Null | Value::Bool(_) | Value::Number(_) => {}
-    }
+    asked.judged()
 }

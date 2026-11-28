@@ -6,9 +6,9 @@
 //! | Refused | The command lines |
 //! |---|---|
 //! | a merge | `gh pr merge`, at once or armed with `--auto`, unless it turns an armed merge off or prints its help; `gh api` with a write to a path that ends in `pulls/<n>/merge` or `pulls/<n>/merge-async`; `gh api graphql` with a query that names `mergePullRequest`, `enablePullRequestAutoMerge` or `enqueuePullRequest` |
-//! | an approval | `gh pr review` with `--approve` or `-a`; `gh api` with a write to a path that ends in `pulls/<n>/reviews` or `pulls/<n>/reviews/<id>/events` and an `event` of `APPROVE`; `gh api graphql` with a query that names `addPullRequestReview` or `submitPullRequestReview` and gives the event `APPROVE` |
-//! | a dismissal | `gh api` with a write to a path that ends in `pulls/<n>/reviews/<id>/dismissals`; `gh api graphql` with a query that names `dismissPullRequestReview` |
-//! | a call that the guard cannot read | one of these three commands with an option that the guard cannot place, with a word beside the one pull request or the one path, or with a query or a body that the line names and does not hold, where the call could be one of the three above |
+//! | an approval | `gh pr review` with `--approve` or `-a`; `gh api` with a write to a path that ends in `pulls/<n>/reviews` or `pulls/<n>/reviews/<id>/events` and an `event` of `APPROVE`, in a field, in the body or in the path's own query part; `gh api graphql` with a query that names `addPullRequestReview` or `submitPullRequestReview` and gives the event `APPROVE` |
+//! | a dismissal | `gh api` with a write to a path that ends in `pulls/<n>/reviews/<id>/dismissals`; `gh api graphql` with a query that names `dismissPullRequestReview`, or that names one of the two mutations of a review and gives the event `DISMISS` |
+//! | a call that the guard cannot read | one of these three commands with an option that the guard cannot place, with a word beside the one pull request or the one path, or with a query or a body that the line names and does not hold, or that is more than the calls of one line are given to read, where the call could be one of the three above |
 //!
 //! The guard reads a call of `gh` that names one of three commands, `pr
 //! merge`, `pr review` and `api`, and of such a call it refuses what it
@@ -32,8 +32,11 @@
 //! [`api`] says how a path, a query and a body are read.
 
 mod api;
+mod document;
+mod path;
 
 use crate::hook::shell::Refusal;
+use crate::hook::shell::feeds::Feeds;
 
 /// Holds the options that the guard knows for one command of `gh`: those
 /// that the manual of `gh` gives for it, and `-h`, which the guard reads
@@ -102,9 +105,9 @@ impl<'a> Read<'a> {
     }
 }
 
-/// Judges a call of `gh`: the words after `gh`, and every text that the
-/// line feeds on standard input.
-pub(super) fn judge(rest: &[&str], fed: &[&str]) -> Option<Refusal> {
+/// Judges a call of `gh`: the words after `gh`, and what the lines in hand
+/// feed on standard input.
+pub(super) fn judge(rest: &[&str], fed: &Feeds) -> Option<Refusal> {
     let merged = names(rest, &["pr", "merge"]).then(|| merge(rest));
     let reviewed = names(rest, &["pr", "review"]).then(|| review(rest));
     merged

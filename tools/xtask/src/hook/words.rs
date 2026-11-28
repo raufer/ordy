@@ -14,6 +14,8 @@
 //! feeds and whether or not that command holds a word, since what a
 //! group or a subshell is fed is read by a command inside it.
 
+use std::collections::BTreeMap;
+
 /// How deep `$(…)`, backticks and subshells may nest before the line is
 /// given up as unread.
 const DEPTH: usize = 32;
@@ -99,6 +101,9 @@ struct Reader {
     /// How many commands were begun, which numbers the next one.
     begun: usize,
     done: Vec<(usize, Simple)>,
+    /// Where in `done` each command stands, by its number, so that the
+    /// owner of a here-document is found without a search.
+    places: BTreeMap<usize, usize>,
     pending: Vec<Heredoc>,
     /// Every text that the line feeds a command, in the order each is read.
     fed: Vec<String>,
@@ -136,6 +141,7 @@ pub fn read(text: &str) -> Result<Line, TooDeep> {
         at: 0,
         begun: 0,
         done: Vec::new(),
+        places: BTreeMap::new(),
         pending: Vec::new(),
         fed: Vec::new(),
     };
@@ -181,6 +187,7 @@ impl Reader {
         let ended = std::mem::replace(command, self.begin());
         self.fed.extend(ended.simple.fed.iter().cloned());
         if !ended.simple.words.is_empty() {
+            self.places.insert(ended.number, self.done.len());
             self.done.push((ended.number, ended.simple));
         }
     }
@@ -426,11 +433,8 @@ impl Reader {
                 self.expanded(&body, depth)?;
             }
             self.fed.push(body.clone());
-            if let Some((_, owner)) = self
-                .done
-                .iter_mut()
-                .find(|(number, _)| *number == heredoc.owner)
-            {
+            let place = self.places.get(&heredoc.owner).copied();
+            if let Some((_, owner)) = place.and_then(|at| self.done.get_mut(at)) {
                 owner.fed.push(body);
             }
         }

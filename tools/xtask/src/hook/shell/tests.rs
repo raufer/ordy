@@ -3,19 +3,28 @@
 //! `cargo.rs` a whole tier, `nextest.rs` nextest's own options before its
 //! subcommand, `git.rs` git's hooks, `push.rs` a push, `gh.rs` a merge and
 //! an approving review by `gh`'s own commands, `api.rs` the same and a
-//! dismissal by `gh api`, `found.rs` where a line holds its command,
-//! `plain.rs` which lines are judged at all.
+//! dismissal by `gh api`, `reads.rs` how a call of `gh` is read where two
+//! readings would part, `document.rs` a query as a GraphQL document,
+//! `bound.rs` how much of what a line feeds its calls read, `found.rs`
+//! where a line holds its command, `behind.rs` a command behind `xargs`,
+//! `find` or a script, with the wrapping words of `shapes.rs`, `plain.rs`
+//! which lines are judged at all.
 
 mod api;
+mod behind;
+mod bound;
 mod cargo;
+mod document;
 mod found;
 mod gh;
 mod git;
 mod nextest;
 mod plain;
 mod push;
+mod reads;
+mod shapes;
 
-use super::{Refusal, judge, judged, line};
+use super::{Refusal, judge, judged, whole};
 
 /// What the guard's reader finds in `command` with `branch` checked out,
 /// whether or not the plain test judges the line, so that a line said to go
@@ -24,7 +33,7 @@ use super::{Refusal, judge, judged, line};
 /// that line, and where the guard as a whole answers otherwise than the
 /// reader behind the plain test.
 fn on(command: &str, branch: Option<&str>) -> Option<Refusal> {
-    let found = line(command, branch, 0, &[]);
+    let found = whole(command, branch);
     let behind = found.clone().filter(|_| judged(command));
     assert_eq!(judge(command, branch), behind, "{command}");
     assert!(

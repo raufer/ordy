@@ -157,7 +157,7 @@ fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_pro
 
     assert_eq!(
         here.output().line(),
-        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
     );
     assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
 }
@@ -283,7 +283,7 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
     billing/totals.py
   no cycle that only possible edges close
   roots: none
-  imports: 0 statements into 0 external packages, 0 statements writing 0 missing imports
+  imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports
   not read whole: 1 file not admitted, 0 files capped
   not admitted:
     legacy/old.py

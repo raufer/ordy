@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A profile in the engine's own words: the order that a cycle, the cycles of a profile, each list of what was not read and each list of what was left out hold.
+//! A profile in the engine's own words: the order that a cycle, the cycles of a profile, each list of what was not read and each list of what was left out hold, with the order of the list by project and the packages of the standard library counted over every package.
 
 use ports::Revision;
 
 use super::{
-    Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Root, Roots, Source, Unread, Why,
+    Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Project, Root, Roots, Source, Unread,
+    Why,
 };
 
 /// Returns the paths of `names` as owned texts, in the order given.
@@ -176,7 +177,7 @@ fn the_roots_and_the_imports_hold_their_own_order() {
     let roots = Roots::new(
         used.clone(),
         [
-            passed("pyproject.toml", Why::Form),
+            passed("pyproject.toml", Why::Form("its backend".to_owned())),
             passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
             passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
         ],
@@ -199,7 +200,7 @@ fn the_roots_and_the_imports_hold_their_own_order() {
         roots.passed(),
         [
             passed("lib/pyproject.toml", Why::Invalid("no TOML".to_owned())),
-            passed("pyproject.toml", Why::Form),
+            passed("pyproject.toml", Why::Form("its backend".to_owned())),
         ]
     );
     assert_eq!(
@@ -266,4 +267,102 @@ fn each_package_is_marked_where_its_import_root_is_of_the_standard_library_and_k
         ]
     );
     assert_eq!(imports.external(), 18);
+}
+
+/// The packages of the standard library are counted over every package, whichever a list would name, and the statements that name one are those given.
+///
+/// Scenario: imports are made of 203 statements into 103 packages, `p000` to `p099` by 2 statements each and `json`, `os` and `sys` by 1 each, so that the three of the standard library stand last; then they are given 3 as the statements that name a package of the standard library.
+///
+/// Expected behavior:
+/// - before any is given, three packages are of the standard library, and no statement is counted as naming one;
+/// - once given, 3 statements name one, and the packages and their order are as they were.
+#[test]
+fn the_packages_of_the_standard_library_are_counted_past_the_hundredth() {
+    let others = (0..100).map(|at| (format!("p{at:03}"), 2));
+    let library = ["json", "os", "sys"].map(|name| (name.to_owned(), 1));
+
+    let made = Imports::new(203, others.chain(library), 0, 0);
+    let given = made.clone().with_standard_library(3);
+
+    assert_eq!(
+        (
+            made.standard_library_packages(),
+            made.standard_library_statements()
+        ),
+        (3, 0)
+    );
+    assert_eq!(
+        (
+            given.standard_library_packages(),
+            given.standard_library_statements()
+        ),
+        (3, 3)
+    );
+    assert_eq!(packages(&given), packages(&made));
+    assert_eq!(
+        packages(&given)[100..],
+        [("json", 1, true), ("os", 1, true), ("sys", 1, true)]
+    );
+}
+
+/// The list by project holds the top first and then the projects in the order of their folders, whatever order they are given in.
+///
+/// Scenario: roots are given their projects out of order: those of `a/b/pyproject.toml`, `a-x/pyproject.toml`, `a/pyproject.toml` and the top's `pyproject.toml`, each with one inferred root; and, for a second value, the same less the top's, with a project that has no file.
+///
+/// Expected behavior:
+/// - the first holds the top's project, then `a`'s, `a-x`'s and `a/b`'s: a folder before the folders under it, and not the order of the files' paths;
+/// - the second holds the project with no file first.
+#[test]
+fn the_projects_hold_the_codebase_s_order_whatever_order_they_are_given_in() {
+    let of = |file: Option<&str>| Project {
+        file: file.map(str::to_owned),
+        used: vec![Root {
+            folder: ".".to_owned(),
+            source: Source::Inferred,
+        }],
+        dropped: Vec::new(),
+        why: None,
+    };
+    let nested = [
+        "a/b/pyproject.toml",
+        "a-x/pyproject.toml",
+        "a/pyproject.toml",
+    ];
+    let listed = |roots: &Roots| -> Vec<Option<String>> {
+        roots
+            .by_project()
+            .iter()
+            .map(|project| project.file.clone())
+            .collect()
+    };
+
+    let with_top = Roots::new(Vec::new(), Vec::new()).with_by_project(
+        nested
+            .iter()
+            .copied()
+            .chain(["pyproject.toml"])
+            .map(|file| of(Some(file))),
+    );
+    let without = Roots::new(Vec::new(), Vec::new())
+        .with_by_project(nested.iter().map(|file| of(Some(file))).chain([of(None)]));
+
+    let some = |file: &str| Some(file.to_owned());
+    assert_eq!(
+        listed(&with_top),
+        [
+            some("pyproject.toml"),
+            some("a/pyproject.toml"),
+            some("a-x/pyproject.toml"),
+            some("a/b/pyproject.toml"),
+        ]
+    );
+    assert_eq!(
+        listed(&without),
+        [
+            None,
+            some("a/pyproject.toml"),
+            some("a-x/pyproject.toml"),
+            some("a/b/pyproject.toml"),
+        ]
+    );
 }

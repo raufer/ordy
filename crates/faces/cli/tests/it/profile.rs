@@ -12,8 +12,8 @@ use std::sync::Arc;
 use formats::{OUTPUT_SCHEMA, Outcome};
 use ordy_cli::{Form, Stream, Tree, answer, tree};
 use run::{
-    Cycle, Dropped, Files, Imports, InMemory, LeftOut, Passed, Profile, Root, Roots, Source,
-    Unanswered, Unread, Why,
+    Cycle, Dropped, Files, Imports, InMemory, LeftOut, Passed, Profile, Project, Root, Roots,
+    Source, Unanswered, Unread, Why,
 };
 use serde_json::Value;
 
@@ -58,15 +58,42 @@ fn here() -> Profile {
         ],
         [Passed {
             file: "tools/pyproject.toml".to_owned(),
-            why: Why::Form,
+            why: Why::Form("the build backend `maturin` is not read".to_owned()),
         }],
     )
     .with_dropped([Dropped {
         folder: "plugins".to_owned(),
         file: "pyproject.toml".to_owned(),
         judged: None,
-    }]);
-    let imports = Imports::new(3, [("requests".to_owned(), 2), ("os".to_owned(), 1)], 2, 2);
+    }])
+    .with_by_project([
+        Project {
+            file: Some("pyproject.toml".to_owned()),
+            used: vec![Root {
+                folder: "src".to_owned(),
+                source: Source::Stated("pyproject.toml".to_owned()),
+            }],
+            dropped: vec![Dropped {
+                folder: "plugins".to_owned(),
+                file: "pyproject.toml".to_owned(),
+                judged: None,
+            }],
+            why: None,
+        },
+        Project {
+            file: Some("tools/pyproject.toml".to_owned()),
+            used: vec![Root {
+                folder: "tools".to_owned(),
+                source: Source::Inferred,
+            }],
+            dropped: Vec::new(),
+            why: Some(Why::Form(
+                "the build backend `maturin` is not read".to_owned(),
+            )),
+        },
+    ]);
+    let imports = Imports::new(3, [("requests".to_owned(), 2), ("os".to_owned(), 1)], 2, 2)
+        .with_standard_library(1);
     Profile::working(Files { source: 6, test: 1 }, cycles, unread)
         .with_roots(roots)
         .with_imports(imports)

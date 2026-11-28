@@ -73,14 +73,17 @@ fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<StatedRoot>, Wh
             let climbs = normal.split('/').next() == Some("..");
             let stated = StatedRoot::judged_by(&root, &judged)
                 .filter(|_| !climbs)
-                .ok_or_else(|| {
-                    format!("the package `{package}` is outside the project's folder")
-                })?;
+                .ok_or_else(|| format!("the package `{package}` leaves the project's folder"))?;
             Ok((normal.matches('/').count(), normal, stated))
         })
         .collect::<Result<Vec<_>, Why>>()?;
     written.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
     Ok(written.into_iter().map(|(_, _, stated)| stated).collect())
+}
+
+/// Returns the words for a form that is not read because the key `keys` is given (1.31).
+fn given(keys: &[&str]) -> String {
+    format!("`{}` is given", keys.join("."))
 }
 
 /// Returns what a project of hatchling states (1.26, 1.30, 1.31): its `dev-mode-dirs` alone, where they name a folder; and else the folder above every package that it names, with the package as the path judged for it, every key that it reads judged before any is stated.
@@ -93,7 +96,7 @@ pub(super) fn reading(folder: &str, file: &Table) -> Result<Reading, Why> {
         .map(|dirs| all_placed(folder, &dirs))
         .transpose()?;
     if at(file, WHEEL_DIRS)?.is_some() {
-        return Ok(Reading::NotRead);
+        return Ok(Reading::NotRead(given(WHEEL_DIRS)));
     }
     if let Some(dirs) = dirs.filter(|dirs| !dirs.is_empty()) {
         return Ok(stating(by_path(dirs)));
@@ -107,12 +110,14 @@ pub(super) fn reading(folder: &str, file: &Table) -> Result<Reading, Why> {
         .or(build)
         .map(|packages| above_packages(folder, &packages))
         .transpose()?;
-    let mut not_read = false;
+    let mut not_read = None;
     for keys in NOT_READ {
-        not_read |= at(file, keys)?.is_some();
+        if at(file, keys)?.is_some() && not_read.is_none() {
+            not_read = Some(given(keys));
+        }
     }
-    if not_read {
-        return Ok(Reading::NotRead);
+    if let Some(why) = not_read {
+        return Ok(Reading::NotRead(why));
     }
     Ok(match folders {
         None => Reading::Nothing,

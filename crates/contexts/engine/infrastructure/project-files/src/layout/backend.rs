@@ -36,7 +36,9 @@ fn read(folder: &str, file: &Table, paths: &[String], beside: &[Beside]) -> Resu
         ),
         "poetry.core.masonry.api" => poetry::reading(folder, file),
         "pdm.backend" => one(folder, file, &["tool", "pdm", "build", "package-dir"]),
-        _ => Ok(Reading::NotRead),
+        other => Ok(Reading::NotRead(format!(
+            "the build backend `{other}` is not read"
+        ))),
     }
 }
 

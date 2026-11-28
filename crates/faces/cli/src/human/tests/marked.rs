@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The rendering's list of the external packages, where the profile marks one as of the standard library.
 
-use formats::{Bounded, External, Imports, Missing, Outcome, Output, Package};
+use formats::{Bounded, External, Imports, Missing, Outcome, Output, Package, StandardLibrary};
 use serde_json::Map;
 
 use super::made::{package, profile, unread};
@@ -24,6 +24,10 @@ fn a_package_of_the_standard_library_is_rendered_with_those_words_after_its_coun
     held.imports = Imports {
         external: External {
             statements: 6,
+            standard_library: StandardLibrary {
+                packages: 2,
+                statements: 4,
+            },
             packages: Bounded::of(vec![
                 of_the_library("os", 3),
                 package("requests", 2),
@@ -48,7 +52,7 @@ fn a_package_of_the_standard_library_is_rendered_with_those_words_after_its_coun
 
     assert!(
         rendering.contains(
-            "  imports: 6 statements into 3 external packages, 0 statements writing 0 missing imports\n"
+            "  imports: 6 statements into 3 external packages, 2 of the standard library named by 4 statements, 0 statements writing 0 missing imports\n"
         ),
         "{rendering}"
     );

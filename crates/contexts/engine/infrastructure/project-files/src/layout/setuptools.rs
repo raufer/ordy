@@ -75,11 +75,50 @@ fn package_dirs<'v>(folder: &str, file: &'v Table) -> Result<Option<Vec<(&'v str
         .map(Some)
 }
 
-/// Returns whether one of setuptools' own two files stands among `beside`, as a file or as a link: a build reads it through a link as it reads a file (1.31).
-fn described_beside(beside: &[Beside]) -> bool {
-    beside.iter().any(|entry| match entry {
-        Beside::File(name) | Beside::Link(name) => OWN.contains(&name.as_str()),
+/// Returns the first of setuptools' own two files, in their order, that stands among `beside`, as a file or as a link: a build reads it through a link as it reads a file (1.31).
+fn own_beside(beside: &[Beside]) -> Option<&'static str> {
+    OWN.into_iter().find(|own| {
+        beside.iter().any(|entry| match entry {
+            Beside::File(name) | Beside::Link(name) => name.as_str() == *own,
+        })
     })
+}
+
+/// Returns which thing makes the form of a project of setuptools one that is not read (1.31), in this reader's words, and none where nothing does: the first, in this order, of one of its own two files `beside` the project's file; a folder that `dirs` give to a name that is not empty, the least such name; an empty list of `modules`; and what `packages` give, an empty list, an empty `where`, a `find` with no `where` beside a folder given to the empty name, `root`, or a table with no `find`.
+fn not_read(
+    beside: &[Beside],
+    dirs: &[(&str, String)],
+    modules: Option<&[&str]>,
+    packages: &Packages,
+    root: Option<&String>,
+) -> Option<String> {
+    if let Some(own) = own_beside(beside) {
+        return Some(format!("`{own}` stands beside the file"));
+    }
+    let named = dirs
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| !name.is_empty());
+    if let Some(name) = named.min() {
+        return Some(format!(
+            "`tool.setuptools.package-dir` gives a folder to the name `{name}`"
+        ));
+    }
+    if modules.is_some_and(<[&str]>::is_empty) {
+        return Some("`tool.setuptools.py-modules` is an empty list".to_owned());
+    }
+    let why = match packages {
+        Packages::Listed { empty: true } => "`tool.setuptools.packages` is an empty list",
+        Packages::Found(Some(wheres)) if wheres.is_empty() => {
+            "`tool.setuptools.packages.find.where` is an empty list"
+        }
+        Packages::Found(None) if root.is_some() => {
+            "`tool.setuptools.package-dir` gives the empty name a folder beside a `find` that gives no `where`"
+        }
+        Packages::Bare => "`tool.setuptools.packages` is a table that gives no `find`",
+        Packages::Listed { empty: false } | Packages::Found(_) | Packages::None => return None,
+    };
+    Some(why.to_owned())
 }
 
 /// Returns what a project of setuptools states (1.25, 1.30, 1.31): every key is judged before any is stated. `beside` is what stands beside the project's file.
@@ -95,18 +134,8 @@ pub(super) fn reading(folder: &str, file: &Table, beside: &[Beside]) -> Result<R
         .iter()
         .find(|(name, _)| name.is_empty())
         .map(|(_, dir)| dir.clone());
-    let not_read = described_beside(beside)
-        || dirs.iter().any(|(name, _)| !name.is_empty())
-        || modules.as_ref().is_some_and(Vec::is_empty)
-        || match &packages {
-            Packages::Listed { empty } => *empty,
-            Packages::Found(Some(wheres)) => wheres.is_empty(),
-            Packages::Found(None) => root.is_some(),
-            Packages::Bare => true,
-            Packages::None => false,
-        };
-    if not_read {
-        return Ok(Reading::NotRead);
+    if let Some(why) = not_read(beside, &dirs, modules.as_deref(), &packages, root.as_ref()) {
+        return Ok(Reading::NotRead(why));
     }
     let in_folder =
         matches!(packages, Packages::Found(None) | Packages::Listed { .. }) || modules.is_some();

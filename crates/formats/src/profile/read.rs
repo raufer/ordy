@@ -304,12 +304,41 @@ impl Profile {
     /// when `format_version` is not [`PROFILE_VERSION`] in its plain
     /// spelling. Then [`ProfileError::Field`], for the first field, in the
     /// page's order, that is missing or does not hold what the page gives
-    /// it: a count that is not written in its plain spelling, a list that
-    /// does not hold together by itself, a largest cycle that does not fit
-    /// the count of the cycles. And last, once each field is read, for
-    /// what does not hold across them: cycles that do not fit the source
-    /// files, a list that counts more files unread than the graph holds,
-    /// and a list whose `total`, with the paths that the other lists name
+    /// it:
+    ///
+    /// - a producer of another form, and a revision that names no state
+    ///   or both;
+    /// - a count that is not written in its plain spelling;
+    /// - a list that does not name exactly its first items, and a list of
+    ///   files whose paths do not stand each once and in their order;
+    /// - a root named twice, or whose `file` does not follow its source;
+    /// - roots dropped out of their files' order, with no folder or file,
+    ///   or judged by a path that is not under their folder;
+    /// - projects passed over out of the order of their files, or without
+    ///   the `detail` that their `why` calls for;
+    /// - a list by project that does not hold together: projects out of
+    ///   their order, a later one with no file, a project whose roots, roots
+    ///   dropped or `why` do not hold together with it;
+    /// - a list by project that contradicts the other lists of the roots:
+    ///   a root given beside a project, an item that names a listed
+    ///   project's file and that this project's own lists do not hold,
+    ///   totals that the projects do not add up to, and, where no list
+    ///   concerned is truncated, a root whose source is not the one that
+    ///   the first project that gives it gives it with;
+    /// - packages out of their order, named twice, named by no statement
+    ///   or by more statements than name any, or that do not say whether
+    ///   they are of the standard library;
+    /// - statements that name an external package where there is none, or
+    ///   the other way about, totals of the standard library that the
+    ///   packages cannot hold, and statements that write a missing import
+    ///   where there is none, or the other way about;
+    /// - a largest cycle of either kind that does not fit its count.
+    ///
+    /// And last, once each field is read, for what does not hold across
+    /// them: cycles of either kind that do not fit the source files, a
+    /// list that counts more files unread than the graph holds, and a list
+    /// of a largest cycle, of the files not admitted or of the capped
+    /// files whose `total`, with the paths that the other such lists name
     /// and that it provably lacks, is more than the graph holds files.
     pub fn read(result: &Value) -> Result<Self, ProfileError> {
         let fields = result.as_object().ok_or(ProfileError::NotAnObject)?;

@@ -36,6 +36,11 @@ pub(super) fn reading(folder: &str, file: &Table, paths: &[String]) -> Result<Re
     Ok(match (holds(&src), holds(folder)) {
         (true, false) => stating(vec![src]),
         (false, true) => stating(vec![folder.to_owned()]),
-        (true, true) | (false, false) => Reading::NotRead,
+        (true, true) => Reading::NotRead(format!(
+            "the module `{name}` stands under `src` and in the project's folder"
+        )),
+        (false, false) => Reading::NotRead(format!(
+            "the module `{name}` stands neither under `src` nor in the project's folder"
+        )),
     })
 }

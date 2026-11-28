@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering for a person: the fields it shows, and the characters it never sends; `marked.rs`, a package of the standard library; `passed.rs`, the list of the projects passed over; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
+//! The rendering for a person: the fields it shows, and the characters it never sends; `marked.rs`, a package of the standard library; `passed.rs`, the list of the projects passed over; `projects.rs`, the lines of the list by project; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
 
 use formats::{NextAction, Outcome, Output, Refusal};
 use serde_json::{Map, json};
@@ -10,6 +10,7 @@ mod dropped;
 mod made;
 mod marked;
 mod passed;
+mod projects;
 mod rare;
 
 use made::{package, profile, singular, two_roots, unread};
@@ -197,7 +198,7 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 /// - the rendering is exactly the text below;
 /// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
 /// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
-/// - the roots stand in their order, each with how it was found, then the root dropped, with the file that states it and why, and the project passed over with why;
+/// - the roots stand in their order, each with how it was found, then the root dropped, with the file that states it and why, the project passed over with why, and each of the two projects on a line with what it gave;
 /// - the imports' line counts the statements, the packages and the names, and the packages stand the most named first;
 /// - the line of what was left out counts 3 links, no nested tree and no file whose path is no text, and names none;
 /// - the line before the next actions says that the files were read as they stand, and that `ordy 1.2.3` wrote the profile;
@@ -211,6 +212,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     held.imports = formats::Imports {
         external: formats::External {
             statements: 300,
+            standard_library: made::none_of_the_library(),
             packages: formats::Bounded::of(vec![package("requests", 200), package("yaml", 100)]),
         },
         missing: formats::Missing {
@@ -244,7 +246,10 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     plugins, stated by pyproject.toml, holds no file of the codebase
   passed over:
     lib/pyproject.toml, invalid: no TOML
-  imports: 300 statements into 2 external packages, 2,057 statements writing 2,500 missing imports
+  projects: 2
+    pyproject.toml: src, stated; dropped plugins
+    lib/pyproject.toml: lib, inferred; passed over, invalid: no TOML
+  imports: 300 statements into 2 external packages, 0 of the standard library named by 0 statements, 2,057 statements writing 2,500 missing imports
   external packages:
     requests, 200 statements
     yaml, 100 statements
@@ -276,8 +281,8 @@ try   ordy describe profile
 /// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, the top's project passed over for a form that is not read, one statement into the one package `requests` and one statement writing one missing import, and one link, one nested tree and one file whose path is no text left out; and a graph of 2 source files, read at the revision `3f3e5f9`, with one cycle of 2 files and nothing else.
 ///
 /// Expected behavior:
-/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, the project passed over, `1 statement into 1 external package, 1 statement writing 1 missing import` with the package, `1 link, 1 nested tree, 1 file whose path is no text`, and no other list;
-/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, no project passed over and no package named, read from the revision `3f3e5f9`.
+/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, the project passed over, with its line by project, `1 statement into 1 external package, 0 of the standard library named by 0 statements, 1 statement writing 1 missing import` with the package, `1 link, 1 nested tree, 1 file whose path is no text`, and no other list;
+/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files, no project passed over, the top's project, which holds no file, on its line, and no package named, read from the revision `3f3e5f9`.
 #[test]
 fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     let mut one_of_each = unread(&[], &[]);
@@ -315,8 +320,10 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   roots:
     ., inferred
   passed over:
-    pyproject.toml, a form that is not read
-  imports: 1 statement into 1 external package, 1 statement writing 1 missing import
+    pyproject.toml, a form that is not read: `setup.py` stands beside the file
+  projects: 1
+    pyproject.toml: ., inferred; passed over, a form that is not read: `setup.py` stands beside the file
+  imports: 1 statement into 1 external package, 0 of the standard library named by 0 statements, 1 statement writing 1 missing import
   external packages:
     requests, 1 statement
   not read whole: 0 files not admitted, 0 files capped
@@ -334,7 +341,9 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   no cycle that only possible edges close
   roots:
     ., inferred
-  imports: 0 statements into 0 external packages, 0 statements writing 0 missing imports
+  projects: 1
+    (the top, no pyproject.toml): ., inferred
+  imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports
   not read whole: 0 files not admitted, 0 files capped
   left out: 0 links, 0 nested trees, 0 files whose path is no text
   read from the revision 3f3e5f9, by ordy 1.2.3

@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The profile of a frozen graph: its files of each kind, the roots it was read under with the stated roots dropped and the projects passed over, what its statements name outside it, its cycles at import of both certainties, and what the codebase as read did not read whole.
+//! The profile of a frozen graph: its files of each kind, the roots it was read under with the stated roots dropped, the projects passed over and each project with what it gave, what its statements name outside it, its cycles at import of both certainties, and what the codebase as read did not read whole.
 
-use graph::{Certainty, Followed, Graph, Head, IMPORT_STATEMENT, Kind, Point, Snapshot};
+use graph::{
+    Certainty, Followed, Found, Graph, Head, IMPORT_STATEMENT, Kind, Point, Rooted, Snapshot,
+    StatedRoot,
+};
 use ports::{Reading, Revision};
 
 use super::link::Linked;
-use super::read::AsRead;
+use super::read::{AsRead, Stated};
 use crate::profile::{
-    Cycle, Dropped, Files, Imports, Passed, Profile, Root, Roots, Source, Unread, Why, counted,
+    Cycle, Dropped, Files, Imports, Passed, Profile, Project, Root, Roots, Source, Unread, Why,
+    counted,
 };
 
 /// Returns the cycles of `graph` read at `certainty`: the components of the source files, followed up to `at-import` and of the edges by an import statement alone, of two files or more (4.1 of `docs/spec/profile.md`).
@@ -25,7 +29,90 @@ fn cycles(graph: &Graph<'_, Head>, certainty: Certainty) -> Vec<Cycle> {
         .collect()
 }
 
-/// Returns the roots that `linked` found, in the engine's words: each with how it was found, each stated root dropped with the path of the file that states it, and each project passed over by the path of its file, with why, the words that say why a file is invalid as `read` keeps them.
+/// Returns why the project whose file reads as `reading` is passed over, in the engine's words: the words of what read the file, which say why it is invalid or which thing makes its form one that is not read, and no word where the reading holds none for that why.
+fn why(passed: &graph::Why, reading: &Reading) -> Why {
+    match (passed, reading) {
+        (graph::Why::Invalid, Reading::Invalid(detail)) => Why::Invalid(detail.clone()),
+        (graph::Why::Invalid, _) => Why::Invalid(String::new()),
+        (graph::Why::NotRead, Reading::NotRead(detail)) => Why::Form(detail.clone()),
+        (graph::Why::NotRead, _) => Why::Form(String::new()),
+    }
+}
+
+/// Returns the roots dropped that `stated` hold, each named with `file`, the file that states them, and with the path judged for it where that is not the root itself.
+fn dropped_by(stated: &[StatedRoot], file: &str) -> Vec<Dropped> {
+    stated
+        .iter()
+        .map(|one| Dropped {
+            folder: one.root().to_owned(),
+            file: file.to_owned(),
+            judged: (one.judged() != one.root()).then(|| one.judged().to_owned()),
+        })
+        .collect()
+}
+
+/// Returns the project at `folder`, rooted as `rooted` says, with what it gave: the roots that its file states and that are not dropped, each stated by that file, or the one inferred; the roots that it drops; and why it is passed over. `stated` is the project as read, none for the top that holds no file. None where a project that states roots or is passed over was read with no file, which no reading gives.
+fn project(rooted: &Rooted, stated: Option<&Stated>) -> Option<Project> {
+    let file = stated.map(|stated| stated.file.clone());
+    let inferred = |root: &String| {
+        vec![Root {
+            folder: root.clone(),
+            source: Source::Inferred,
+        }]
+    };
+    let drops = |stated_roots: &[StatedRoot]| match (&file, stated_roots) {
+        (_, []) => Some(Vec::new()),
+        (Some(file), stated_roots) => Some(dropped_by(stated_roots, file)),
+        (None, _) => None,
+    };
+    Some(match rooted {
+        Rooted::Stated {
+            root,
+            more,
+            dropped,
+        } => {
+            let by = file.clone()?;
+            let used = std::iter::once(root).chain(more).map(|folder| Root {
+                folder: folder.clone(),
+                source: Source::Stated(by.clone()),
+            });
+            Project {
+                used: used.collect(),
+                dropped: drops(dropped)?,
+                why: None,
+                file,
+            }
+        }
+        Rooted::Inferred { root, dropped } => Project {
+            used: inferred(root),
+            dropped: drops(dropped)?,
+            why: None,
+            file,
+        },
+        Rooted::PassedOver { root, why: passed } => Project {
+            used: inferred(root),
+            dropped: Vec::new(),
+            why: Some(why(passed, &stated?.reading)),
+            file,
+        },
+    })
+}
+
+/// Returns each project of `found` with what it gave, in the engine's words, and none where the roots were given, since no project is read then (9.7 of `docs/spec/profile.md`).
+fn by_project(read: &AsRead, found: &Found) -> Vec<Project> {
+    match found {
+        Found::Given(_) => Vec::new(),
+        Found::Projects(projects) => projects
+            .iter()
+            .filter_map(|(folder, rooted)| {
+                let stated = read.projects.iter().find(|stated| stated.folder == *folder);
+                project(rooted, stated)
+            })
+            .collect(),
+    }
+}
+
+/// Returns the roots that `linked` found, in the engine's words: each with how it was found, each stated root dropped with the path of the file that states it, each project passed over by the path of its file, with why, the words that say why as `read` keeps them, and each project with what it gave.
 fn roots(read: &AsRead, linked: &Linked) -> Roots {
     let used = linked
         .found
@@ -45,14 +132,9 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
             .projects
             .iter()
             .find(|project| project.folder == passed.project)?;
-        let why = match (&passed.why, &stated.reading) {
-            (graph::Why::Invalid, Reading::Invalid(detail)) => Why::Invalid(detail.clone()),
-            (graph::Why::Invalid, _) => Why::Invalid(String::new()),
-            (graph::Why::NotRead, _) => Why::Form,
-        };
         Some(Passed {
             file: stated.file.clone(),
-            why,
+            why: why(&passed.why, &stated.reading),
         })
     });
     let file = |project: &str| {
@@ -68,7 +150,9 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
             folder: dropped.root,
         })
     });
-    Roots::new(used, passed).with_dropped(dropped)
+    Roots::new(used, passed)
+        .with_dropped(dropped)
+        .with_by_project(by_project(read, &linked.found))
 }
 
 /// Returns the profile of the graph that `snapshot` holds, read at `revision` from the codebase `read`, with what `linked` found while it was linked.
@@ -104,7 +188,8 @@ pub(crate) fn profiled(
         statements.packages.clone(),
         statements.missing,
         counted(graph.missing_count()),
-    );
+    )
+    .with_standard_library(statements.standard_library);
     let unread =
         Unread::new(read.not_admitted(), read.capped()).with_left_out(read.left_out.clone());
     Profile::of(revision, files, certain, unread)

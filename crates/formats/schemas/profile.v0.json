@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "profile.v0",
   "title": "Profile",
-  "description": "What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, the roots it was read under with the projects passed over, what its import statements name outside it, its cycles at import with the largest of them and those that only possible edges close, and what of the tree was not read whole. Version 0.",
+  "description": "What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, the roots it was read under with the projects passed over and each project with what it gave, what its import statements name outside it, its cycles at import with the largest of them and those that only possible edges close, and what of the tree was not read whole. Version 0.",
   "type": "object",
   "properties": {
     "format_version": {
@@ -105,7 +105,7 @@
       ]
     },
     "Roots": {
-      "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; and each project passed over, with why.",
+      "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; each project passed over, with why; and each project with the roots that it gave and those that it dropped.",
       "type": "object",
       "properties": {
         "used": {
@@ -247,8 +247,169 @@
                 },
                 "required": [
                   "file",
-                  "why"
+                  "why",
+                  "detail"
                 ]
+              },
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "count",
+            "total",
+            "truncated",
+            "projects"
+          ]
+        },
+        "by_project": {
+          "description": "The list by project: how many projects are named, how many there are, and the first of them, the top first and then in the order of their folders' paths, each with what it gave.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "projects": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "used": {
+                    "description": "The roots that the project gave: how many are named, how many there are, and the first of them in its order.",
+                    "type": "object",
+                    "properties": {
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "truncated": {
+                        "type": "boolean"
+                      },
+                      "roots": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "folder": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "source": {
+                              "enum": [
+                                "given",
+                                "stated",
+                                "inferred"
+                              ]
+                            },
+                            "file": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "folder",
+                            "source"
+                          ]
+                        },
+                        "maxItems": 100
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "total",
+                      "truncated",
+                      "roots"
+                    ]
+                  },
+                  "dropped": {
+                    "description": "The roots that the project's file states and that are dropped: how many are named, how many there are, and the first of them in the order stated.",
+                    "type": "object",
+                    "properties": {
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "truncated": {
+                        "type": "boolean"
+                      },
+                      "roots": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "folder": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "file": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "judged": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "folder",
+                            "file"
+                          ]
+                        },
+                        "maxItems": 100
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "total",
+                      "truncated",
+                      "roots"
+                    ]
+                  },
+                  "why": {
+                    "enum": [
+                      "form",
+                      "invalid"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "used",
+                  "dropped"
+                ],
+                "dependentRequired": {
+                  "why": [
+                    "detail"
+                  ],
+                  "detail": [
+                    "why"
+                  ]
+                }
               },
               "maxItems": 100
             }
@@ -264,11 +425,12 @@
       "required": [
         "used",
         "dropped",
-        "passed_over"
+        "passed_over",
+        "by_project"
       ]
     },
     "Imports": {
-      "description": "What the codebase's import statements name that is no file of it: the external packages that they name, and the missing imports that they write, each counted by statement.",
+      "description": "What the codebase's import statements name that is no file of it: the external packages that they name, with how many of them are of the standard library and how many statements name one, and the missing imports that they write, each counted by statement.",
       "type": "object",
       "properties": {
         "external": {
@@ -326,11 +488,30 @@
                 "truncated",
                 "names"
               ]
+            },
+            "standard_library": {
+              "description": "How many of the external packages are of the standard library, and how many statements name one, a statement that names several counted once.",
+              "type": "object",
+              "properties": {
+                "packages": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "statements": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "packages",
+                "statements"
+              ]
             }
           },
           "required": [
             "statements",
-            "packages"
+            "packages",
+            "standard_library"
           ]
         },
         "missing": {

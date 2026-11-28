@@ -120,7 +120,10 @@ fn a_folder_dropped_from_two_files_is_listed_for_each() {
 #[test]
 fn a_root_dropped_is_listed_where_another_project_is_passed_over() {
     let projects = MemoryProjects::new()
-        .with(b"[top]\n", Reading::NotRead)
+        .with(
+            b"[top]\n",
+            Reading::NotRead("`setup.py` stands beside the file".to_owned()),
+        )
         .with(b"[svc]\n", stating(&["svc/lib", "svc/gone"]));
     let read = reading_with(
         &[
@@ -138,7 +141,7 @@ fn a_root_dropped_is_listed_where_another_project_is_passed_over() {
         profile.roots().passed(),
         [Passed {
             file: "pyproject.toml".to_owned(),
-            why: Why::Form,
+            why: Why::Form("`setup.py` stands beside the file".to_owned()),
         }]
     );
     assert_eq!(

@@ -270,8 +270,8 @@ fn a_name_that_several_files_bear_answers_with_each_in_the_order_of_their_paths(
     let resolved = graph.resolve("ns.m.Entry").unwrap();
     assert_eq!((resolved.module(), resolved.dropped()), ("ns.m", 1));
     assert_eq!(paths(resolved.given()), [module]);
-    let names: Vec<&str> = graph.given().map(|(name, _)| name).collect();
-    assert_eq!(names, ["ns", "ns.m"]);
+    let listed: Vec<&str> = graph.given().map(|(name, _)| name).collect();
+    assert_eq!(listed, ["ns", "ns.m"]);
     let namespace = crate::Borne {
         way: crate::Way::NamespacePackage,
         files: vec![first.to_owned(), second.to_owned()],

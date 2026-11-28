@@ -377,3 +377,39 @@ fn an_error_of_opening_holds_no_memory_of_its_own() {
 
     assert_eq!(first, second);
 }
+
+/// A dotted name that stands twice in the table of names gives a file each time, the files in their order.
+///
+/// Scenario: a graph of the files `one.py` and `two.py`, each given the module name `ns`, is frozen: its table of names holds `ns` twice, with the first file and then the second. The members are its bytes as they are; with the two files of the name exchanged; and with the second of them replaced by the number that stands for none, as for a package with no file; each of the two sealed again.
+///
+/// Expected behavior:
+/// - the bytes as they are open;
+/// - each of the two others is refused as `Unsorted` at what the dotted names give.
+#[test]
+fn a_name_that_stands_twice_gives_a_file_each_time_and_its_files_in_their_order() {
+    let mut builder = Builder::default();
+    for path in ["one.py", "two.py"] {
+        builder.file(path, Kind::Source);
+        builder.module(path, "ns");
+    }
+    let frozen = builder.freeze().unwrap().into_bytes();
+    let entry = 28 + 16 * (Section::ModuleFiles as usize);
+    let start = u64::from_le_bytes(frozen[entry..entry + 8].try_into().unwrap());
+    let start = usize::try_from(start).unwrap();
+    let planted = |numbers: [u32; 2]| {
+        let mut bytes = frozen.clone();
+        for (at, number) in numbers.into_iter().enumerate() {
+            let place = start + 4 * at;
+            bytes[place..place + 4].copy_from_slice(&number.to_le_bytes());
+        }
+        opened(&resealed(bytes))
+    };
+    let refused = Err(OpenError::Malformed {
+        section: Section::ModuleFiles,
+        fault: Fault::Unsorted,
+    });
+
+    assert_eq!(planted([0, 1]), Ok(()));
+    assert_eq!(planted([1, 0]), refused);
+    assert_eq!(planted([0, u32::MAX]), refused);
+}

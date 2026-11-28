@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A name read as its module under a codebase's roots: the deepest root that gives a path a name, the names that no root names, the roots as they are given, and the reading held to the reference model's.
 
-use model::written::{Codebase, TOP, module_name, writable};
+use model::written::{Codebase, Found, TOP, module_name, writable};
 
 use super::super::module::{KEYWORDS, writable as own};
 use super::super::{Roots, module};
@@ -156,7 +156,7 @@ const FILES: [&str; 12] = [
 fn the_comparer_reads_a_path_as_the_reference_model_names_its_file() {
     let codebase = |files: &[&str]| Codebase {
         files: files.iter().map(|file| (*file).to_owned()).collect(),
-        roots: vec![TOP.to_owned(), "services/api".to_owned()],
+        found: Found::Given(vec![TOP.to_owned(), "services/api".to_owned()]),
         imports: Vec::new(),
         binds: Vec::new(),
     };

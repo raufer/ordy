@@ -8,7 +8,7 @@ use facts::{
     Names, ParseStatus, Place, Within,
 };
 use model::graph::{IMPORT_STATEMENT, Loads};
-use model::written::{Given, look_up, package, read};
+use model::written::{Found, Given, look_up, package, read};
 use model::{Imported, Origin};
 use ordy_graph::{Kind, LazyMode};
 
@@ -161,7 +161,7 @@ impl Written {
     pub(super) fn mark_lazy(&mut self) {
         let bare = model::Codebase {
             files: self.paths.clone(),
-            roots: self.roots.iter().map(|root| (*root).to_owned()).collect(),
+            found: Found::Given(self.roots.iter().map(|root| (*root).to_owned()).collect()),
             imports: Vec::new(),
             binds: Vec::new(),
         };
@@ -258,7 +258,7 @@ impl Written {
     pub(crate) fn modelled(&self) -> model::Codebase {
         let mut codebase = model::Codebase {
             files: self.paths.clone(),
-            roots: self.roots.iter().map(|root| (*root).to_owned()).collect(),
+            found: Found::Given(self.roots.iter().map(|root| (*root).to_owned()).collect()),
             imports: Vec::new(),
             binds: Vec::new(),
         };
@@ -274,7 +274,10 @@ impl Written {
             for import in imports {
                 let own = import.binds().filter(|bound| {
                     let module = package(path, &codebase)
-                        .map(|package| look_up(&format!("{package}.{bound}"), &codebase).gives);
+                        .and_then(|package| {
+                            look_up(&format!("{package}.{bound}"), path, &codebase).pop()
+                        })
+                        .map(|looked| looked.gives);
                     let named = named(&codebase, path, &import.as_modelled());
                     !matches!(module, Some(Given::File(file)) if Some(&file) == named.as_ref())
                 });

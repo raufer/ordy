@@ -213,10 +213,10 @@ fn linking_gives_each_file_the_module_name_and_each_dotted_name_what_the_model_g
         }
         let expected: BTreeMap<String, Option<String>> = spelled(&drawn)
             .into_iter()
-            .filter_map(|name| match look_up(&name, &codebase).gives {
+            .filter_map(|name| match look_up(&name, "", &codebase).pop()?.gives {
                 Looked::File(file) => Some((name, Some(file))),
                 Looked::Package => Some((name, None)),
-                Looked::Nothing => None,
+                Looked::Several(_) | Looked::Nothing => None,
             })
             .collect();
         let given: BTreeMap<String, Option<String>> = graph

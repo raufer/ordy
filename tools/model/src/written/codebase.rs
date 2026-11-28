@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written: its files, its roots in their order, and each file's imports as their statements write them, each with the line on which its statement starts (1.7, 2.18 and 2.30 of `docs/spec/graph.md`).
+//! A codebase as written: its files, what is found of its roots, and each file's imports as their statements write them, each with the line on which its statement starts (1.7, 1.16, 2.18 and 2.30 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
 use crate::graph::{File, Loads};
+
+use super::roots::Found;
 
 /// The root that is the codebase's top: every file stands under it.
 pub const TOP: &str = ".";
@@ -13,9 +15,11 @@ pub const TOP: &str = ".";
 pub struct Codebase {
     /// The files, each by its path from the top, in the order given.
     pub files: Vec<File>,
-    /// The roots, in the order in which Python searches them: each the
-    /// path of a folder from the top, or [`TOP`] for the top itself (1.7).
-    pub roots: Vec<String>,
+    /// What is found of its roots: those given, in the order given, or
+    /// each project with how it is rooted (1.16, 1.17). The codebase's
+    /// roots in their order are [`Codebase::roots`], and each file's search
+    /// order is read from it (2.36).
+    pub found: Found,
     /// Each import, with the file whose statement writes it, in the order
     /// given.
     pub imports: Vec<(File, Import)>,
@@ -39,7 +43,8 @@ pub struct Import {
     /// Which statement of its file writes it, by a number that the caller
     /// gives each statement of the file, as where it stands does, the
     /// imports of one statement sharing it (2.18); none where the caller
-    /// numbers no statement.
+    /// numbers no statement, and the import is then a statement of its
+    /// own.
     pub statement: Option<NonZeroU32>,
     /// The line of its file on which its statement starts, counted from 1,
     /// the imports of one statement sharing it wherever each name is
@@ -86,6 +91,20 @@ pub enum Origin {
         /// The dotted name written after the dots, if any: `a` for `.a`.
         module: Option<String>,
     },
+}
+
+impl Codebase {
+    /// Returns the codebase's roots, in their order, each the path of a
+    /// folder from the top, or [`TOP`] for the top itself (1.7): a folder
+    /// that is found twice is one root, at its first place (1.20).
+    #[must_use]
+    pub fn roots(&self) -> Vec<String> {
+        self.found
+            .roots()
+            .into_iter()
+            .map(|root| root.folder)
+            .collect()
+    }
 }
 
 impl Import {

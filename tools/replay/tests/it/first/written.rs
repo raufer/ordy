@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A graph given as a codebase is written: its roots and each file's import statements, read into edges by the reference model, with the external packages and the missing imports that the case states.
+//! A graph given as a codebase is written: its roots, given or by project, and each file's import statements, read into edges by the reference model, with the external packages and the missing imports that the case states.
 //!
-//! `roots` is the ordered list of the roots, `.` for the top. `written` is a
+//! `roots` is the ordered list of the roots as they are given, `.` for the
+//! top; or, in its place, `projects` is the list of the projects, each a
+//! table of `folder`, its folder, and `roots`, the roots that it gives, one
+//! at least, in their order, so that each file is read in its own search
+//! order. `written` is a
 //! list of statements, each a table of `in`, the file that holds it; either
 //! `import`, a dotted name, or `from`, a dotted name or dots and then a
 //! dotted name or none, with `names`, the names that it imports, one at
@@ -14,14 +18,15 @@
 //! them; a file's star imports are among its statements. `external` and `missing` are what the reading keeps, each a list
 //! of a file, an import root or a name, and a hop word: the reading must
 //! keep exactly those, and none where the key is not given. The three are
-//! given with `roots` and `written` alone. A case states no line and
+//! given with `written` and `roots` or `projects` alone. A case states no line and
 //! asserts none: each statement is read as standing on the line of its
-//! place in `written`, counted from 1, which `placed` gives it.
+//! place in `written`, counted from 1, and as the statement of that
+//! number, which `placed` gives it.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
-use model::written::{External, Missing, read, writable};
+use model::written::{External, Found, Missing, Rooted, read, writable};
 use model::{Codebase, Edge, Import, Imported, Loads, Origin};
 
 use super::fields::{At, Fields, Value, list, table, text, texts, truth, word};
@@ -70,8 +75,8 @@ fn origin(at: At<'_>, given: &Value<'_>) -> Result<Origin, String> {
     }
 }
 
-/// Returns the imports of the statement `value`, which stands on `line`,
-/// each with the file that holds it, one of `files`: one for `import`,
+/// Returns the imports of the statement `value`, which stands on `line`
+/// and is the statement of that number, each with the file that holds it, one of `files`: one for `import`,
 /// and one for each name of a `from`, or one for its star.
 fn statement(
     at: At<'_>,
@@ -150,7 +155,7 @@ fn statement(
                 Import {
                     imported,
                     loads,
-                    statement: None,
+                    statement: Some(line),
                     line,
                 },
             )
@@ -160,8 +165,9 @@ fn statement(
 
 /// Returns the imports of the list `statements`, in its order, each with
 /// the file that holds it, one of `files`: each statement is read as
-/// standing on the line of its place in the list, counted from 1, and
-/// every import of one statement stands on that statement's line; or a
+/// standing on the line of its place in the list, counted from 1, and as
+/// the statement of that number, and every import of one statement shares
+/// its statement's line and number; or a
 /// fault where a statement cannot be read.
 pub(crate) fn placed(
     at: At<'_>,
@@ -238,9 +244,38 @@ fn binds(
     Ok((bound, Some(given.span().start)))
 }
 
-/// Returns the edges that the graph's `roots` and `written` are read into,
-/// where the table gives them, or none where it gives neither; or a fault
-/// where it gives one without the other, or `binds`, `external` or
+/// Returns what the list `projects` finds of a graph's roots: each project
+/// a table of `folder`, its folder, and `roots`, the roots that it gives,
+/// one at least, in their order, the projects in the order given; or a
+/// fault at an item that is no such table.
+fn by_project(at: At<'_>, projects: &Value<'_>) -> Result<Found, String> {
+    let mut found = Vec::new();
+    for item in list(at, projects)? {
+        let mut fields = Fields::new(at, table(at, item)?, item.span().start);
+        let folder = text(at, fields.required("folder")?)?;
+        let roots = fields.required("roots")?;
+        fields.done()?;
+        let mut given = texts(at, roots)?.into_iter();
+        let Some(root) = given.next() else {
+            return Err(at.fault(
+                roots.span().start,
+                "A project gives one root at least, and `roots` holds none.",
+            ));
+        };
+        let rooted = Rooted::Stated {
+            root,
+            more: given.collect(),
+            dropped: Vec::new(),
+        };
+        found.push((folder, rooted));
+    }
+    Ok(Found::Projects(found))
+}
+
+/// Returns the edges that the graph's `written` is read into, under its
+/// `roots` or by its `projects`, where the table gives them, or none where
+/// it gives none of the three; or a fault where it gives `written` with
+/// neither or with both, either without `written`, or `binds`, `external` or
 /// `missing` without them, where a statement cannot be read, or where the
 /// reading keeps other external packages or missing imports than
 /// `external` and `missing` state.
@@ -250,27 +285,29 @@ pub(crate) fn written(
     files: &[String],
 ) -> Result<Vec<Edge>, String> {
     let roots = fields.optional("roots");
+    let projects = fields.optional("projects");
     let statements = fields.optional("written");
     let (bound, bound_at) = binds(at, fields, files)?;
     let (external, external_at) = kept(at, fields, "external")?;
     let (missing, missing_at) = kept(at, fields, "missing")?;
-    let (roots, statements) = match (roots, statements) {
-        (Some(roots), Some(statements)) => (roots, statements),
-        (given, other) => {
-            let alone = given.or(other).map(|value| value.span().start);
+    let (found, statements) = match (roots, projects, statements) {
+        (Some(roots), None, Some(statements)) => (Found::Given(texts(at, roots)?), statements),
+        (None, Some(projects), Some(statements)) => (by_project(at, projects)?, statements),
+        (roots, projects, other) => {
+            let alone = roots.or(projects).or(other).map(|value| value.span().start);
             let Some(start) = alone.or(bound_at).or(external_at).or(missing_at) else {
                 return Ok(Vec::new());
             };
             return Err(at.fault(
                 start,
-                "A graph that is read from its statements gives `roots` and `written`, each with the other, and `binds`, `external` and `missing` with them alone.",
+                "A graph that is read from its statements gives `written` with `roots` or with `projects`, one of the two, and `binds`, `external` and `missing` with them alone.",
             ));
         }
     };
     let imports = placed(at, statements, files)?;
     let reading = read(&Codebase {
         files: files.to_vec(),
-        roots: texts(at, roots)?,
+        found,
         imports,
         binds: bound,
     });

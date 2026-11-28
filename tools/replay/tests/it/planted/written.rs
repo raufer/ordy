@@ -2,6 +2,7 @@
 //! A graph given as its codebase is written: its roots and its statements read into edges by the reference model, the external packages and the missing imports that it states held to what the statements keep, each statement that cannot be read refused at its line, each statement placed on the line of its place in the list, and a name that a file binds read as a possible edge.
 
 use model::Model;
+use model::written::{Entering, Found, Statement, read};
 use toml::de::DeTable;
 
 use crate::case::checked;
@@ -133,12 +134,12 @@ fn a_statement_that_cannot_be_read_or_that_python_cannot_write_is_refused_at_its
 /// Scenario: the members are four changes of the case, one at a time: its `roots` left out; its `external` left empty; its `external` given one package more than the statements name; and its `missing` given the hop word `later`. Then the planted case, whose graph gives its edges, is given `external = []`, then `binds = []`, and then `missing = []`, after them.
 ///
 /// Expected behavior:
-/// - with no `roots`, the case fails at the statements' line, then 6, as a graph that gives one without the other;
+/// - with no `roots`, the case fails at the statements' line, then 6, as a graph that gives its statements with neither `roots` nor `projects`;
 /// - the empty `external`, the one with a package more, and the `missing` that stands otherwise, each fail at the statements' line, 7, naming what the statements keep and what the graph states;
 /// - the planted case fails at the line of the stray key, 7, for each of the three.
 #[test]
 fn a_graph_that_keeps_otherwise_than_it_states_or_gives_a_stray_key_is_refused_at_its_line() {
-    let alone = "A graph that is read from its statements gives `roots` and `written`, each with the other, and `binds`, `external` and `missing` with them alone.";
+    let alone = "A graph that is read from its statements gives `written` with `roots` or with `projects`, one of the two, and `binds`, `external` and `missing` with them alone.";
     let external = "external = [[\"app.py\", \"requests\", \"later\"]]";
     let kept = "(\"app.py\", \"requests\", Later)";
     let members = [
@@ -314,4 +315,51 @@ fn each_statement_of_a_graph_given_as_written_stands_on_the_line_of_its_place_in
             ("kit/__init__.py", 4),
         ]
     );
+}
+
+/// Each statement of a graph given as written is the statement of its place in the list, so that two statements of one file that name one external package are kept as two.
+///
+/// Scenario: the runner places a list of three statements of `app.py`: `import numpy`, `import numpy` once more, and `from numpy import array, zeros`, one statement that imports two names. The imports are read by the reference model under the top.
+///
+/// Expected behavior:
+/// - the four imports are numbered 1, 2, 3 and 3: the two names of the third statement share its number;
+/// - the reading keeps three statements as naming the external package `numpy`, the first, the second and the third, each once.
+#[test]
+fn each_statement_of_a_graph_given_as_written_is_the_statement_of_its_place_in_the_list() {
+    let text = r#"written = [
+  { in = "app.py", import = "numpy" },
+  { in = "app.py", import = "numpy" },
+  { in = "app.py", from = "numpy", names = ["array", "zeros"] },
+]
+"#;
+    let at = At {
+        case: "numbered.md",
+        text,
+        line: 1,
+    };
+    let document = DeTable::parse(text).unwrap();
+    let mut fields = Fields::new(at, document.get_ref(), 0);
+    let statements = fields.required("written").unwrap();
+    let files = ["app.py".to_owned()];
+
+    let imports = placed(at, statements, &files).unwrap();
+    let numbers: Vec<Option<u32>> = imports
+        .iter()
+        .map(|(_, import)| import.statement.map(std::num::NonZeroU32::get))
+        .collect();
+    let reading = read(&model::Codebase {
+        files: files.to_vec(),
+        found: Found::Given(vec![".".to_owned()]),
+        imports,
+        binds: Vec::new(),
+    });
+
+    assert_eq!(numbers, [Some(1), Some(2), Some(3), Some(3)]);
+    let kept: Vec<Statement> = reading
+        .entering
+        .iter()
+        .map(|Entering { statement, .. }| *statement)
+        .collect();
+    let numbered = |number: u32| Statement::Numbered(std::num::NonZeroU32::new(number).unwrap());
+    assert_eq!(kept, [numbered(1), numbered(2), numbered(3)]);
 }

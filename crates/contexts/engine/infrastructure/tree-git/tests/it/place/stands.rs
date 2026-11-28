@@ -289,3 +289,61 @@ fn a_repository_that_states_its_own_working_tree_is_opened_by_any_name_of_that_f
     assert_eq!(through_the_link, Ok(these(["main.py"])));
     assert_eq!(listed_by_git(home, top), these(["main.py"]));
 }
+
+/// A way written as a folder's reads no file, whether the path or a link at its end is written so; a link on the way that is written so, and a name that ends in a dot, change nothing.
+///
+/// Scenario: a repository holds `draft.bak`, `main.py` and `policy/hidden`, which names `*.bak`, with `policy/dotted.`, a file of the same rule whose name ends in a dot; a link `policy/plain` to `hidden`; and a link `gate` at the top to `policy/`, a target with a separator at its end. Its configuration states an exclude file by five paths in turn: `policy/hidden/.`, a file's path with a separator and a dot after it; `policy/plain/`, a link to a file with a separator after it; `policy/hidden`; `policy/dotted.`; and `gate/hidden`, through the link whose target is written as a folder's. After each the working tree is listed, and git lists it, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - the two links are made;
+/// - under each of the first two paths no rule is read, and `draft.bak` is listed;
+/// - under each of the last three the file is read, and `draft.bak` is not listed;
+/// - git lists the same under each of the five.
+#[test]
+fn a_way_written_as_a_folder_s_reads_no_file_and_a_link_on_the_way_written_so_changes_nothing() {
+    let folder = drafted("place-as-a-folder");
+    let (home, top) = (folder.home(), folder.path());
+    std::fs::write(top.join("policy/dotted."), "*.bak\n").expect("the file is written");
+    let links = [
+        symlink("hidden", top.join("policy/plain")),
+        symlink("policy/", top.join("gate")),
+    ];
+    let read = [
+        "gate",
+        "main.py",
+        "policy/dotted.",
+        "policy/hidden",
+        "policy/plain",
+    ];
+    let unread = [
+        "draft.bak",
+        "gate",
+        "main.py",
+        "policy/dotted.",
+        "policy/hidden",
+        "policy/plain",
+    ];
+
+    let stated = [
+        "policy/hidden/.",
+        "policy/plain/",
+        "policy/hidden",
+        "policy/dotted.",
+        "gate/hidden",
+    ];
+    let listings = stated.map(|path| {
+        state(home, top, path);
+        (listed(top), listed_by_git(home, top))
+    });
+
+    assert!(links.iter().all(Result::is_ok));
+    let [slash_dot, linked_slash, plain, dotted, through] = listings;
+    for (by_the_adapter, by_git) in [slash_dot, linked_slash] {
+        assert_eq!(by_the_adapter, Ok(these(unread)));
+        assert_eq!(by_git, these(unread));
+    }
+    for (by_the_adapter, by_git) in [plain, dotted, through] {
+        assert_eq!(by_the_adapter, Ok(these(read)));
+        assert_eq!(by_git, these(read));
+    }
+}

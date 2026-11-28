@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where the tests make their folders, how they make a repository that
 //! holds files and open one, how they make a folder that cannot be read,
-//! and the two bounds of the system that the tests build up to.
+//! and the bounds that the tests build up to: the system's two, and the
+//! most that one file of rules holds.
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
@@ -24,6 +25,9 @@ pub(crate) const LIMIT: usize = if cfg!(target_os = "macos") {
 /// How many links the system follows on one path: 32 on a Mac, and 40
 /// elsewhere.
 pub(crate) const FOLLOWED: usize = if cfg!(target_os = "macos") { 32 } else { 40 };
+
+/// How many bytes one file of rules holds at most: 4 MiB.
+pub(crate) const MOST: usize = 4_194_304;
 
 /// Returns cargo's folder for the files of this crate's tests, which
 /// stands under the build's own folder.

@@ -22,7 +22,9 @@
 //! does. The untracked paths are found by this crate's own walk of the
 //! names that the folders listed, as git walks a working tree, and each
 //! folder's `.gitignore` is read under the name that the folder listed:
-//! the library only parses the rules and says whether one ignores a path.
+//! the library only parses the rules and says whether one ignores a path,
+//! which the tests of `tests/it/working.rs` and `tests/it/rules.rs` hold
+//! against what git lists.
 //! So every path that the listing holds is one that the same tree reads,
 //! and a folder that cannot be listed is a refusal, and never an empty
 //! folder.

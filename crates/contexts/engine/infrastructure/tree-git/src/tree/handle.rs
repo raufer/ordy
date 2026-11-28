@@ -7,14 +7,16 @@ use std::path::{Path, PathBuf};
 use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
 
 use super::disk::Disk;
-use super::failure::{said, unreadable};
+use super::failure::unreadable;
 use super::fold::Fold;
+use super::index;
 use super::rules::{self, Excludes};
 use super::working;
 
 /// Is the working tree of a repository, read from its index and the disk.
 ///
-/// A tree is one reading. The index is read when the tree is made, with
+/// A tree is one reading. The index is read when the tree is made, from
+/// the place that `index.rs` judges, with
 /// the exclude rules that stand outside the working tree's folders, and
 /// which names a folder lists is remembered from the tree's first look at
 /// that folder, with whether it was then a nested repository, so that a
@@ -50,7 +52,7 @@ pub struct GitTree {
     /// The library's handle of the repository.
     repository: gix::Repository,
     /// The repository's index, as it stood when the tree was made.
-    index: gix::worktree::Index,
+    index: gix::index::File,
     /// The exclude rules that stand outside the working tree's folders,
     /// as they stood when the tree was made.
     rules: gix::ignore::Search,
@@ -71,9 +73,7 @@ impl GitTree {
         fold: Fold,
         stated: Option<&Path>,
     ) -> Result<Self, TreeError> {
-        let index = repository
-            .index_or_empty()
-            .map_err(|error| unreadable("The repository's index", &said(&error)))?;
+        let index = index::judged(&repository)?;
         let rules = rules::outside(&repository, &top, stated)?;
         let disk = RefCell::new(Disk::under(top, fold, &index));
         Ok(Self {

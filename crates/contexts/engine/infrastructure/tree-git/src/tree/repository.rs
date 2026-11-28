@@ -22,6 +22,30 @@ const EXCLUDES: &str = "core.excludesFile";
 /// folder of a git program.
 const BY_WHO_ASKS: [&str; 2] = ["~", "%(prefix)/"];
 
+/// Returns how every repository is opened, whoever owns it: with the
+/// repository's own configuration alone, and with the library's full
+/// trust, enforced. So what that configuration states is honoured for
+/// every asker, where the library would honour it for the owner alone
+/// and pass over, for anyone else, the working tree and the index that
+/// it names: one repository gives one answer whoever asks. The library
+/// then asks nothing of who owns the repository or its working tree.
+///
+/// Full trust starts no program and reads no file outside the
+/// repository in what this crate asks of the library. Opening a
+/// repository, reading its configuration and its index, giving an object
+/// and matching a rule start none under any trust; the library's parts
+/// that run a filter, an editor, a credential helper or a signing
+/// program are not built; and the one program that an opening can
+/// start, git itself, asked where the configuration of its installation
+/// stands, is behind a permission that is denied here. What full trust
+/// adds is what the configuration states: a working tree, for which the
+/// folder asked is refused where it is another, after the system is
+/// asked whether a folder stands there and where it resolves to; and an
+/// index, which `index.rs` judges by place before anything opens it.
+fn opening() -> gix::open::Options {
+    gix::open::Options::isolated().with_enforced_trust(gix::sec::Trust::Full)
+}
+
 /// Returns whether the two places are one: spelled alike, or resolved to
 /// one by the system, whatever link or spelling leads to each. Two
 /// spellings that the system cannot resolve, as where a resolved path
@@ -40,7 +64,8 @@ fn same(one: &Path, other: &Path) -> bool {
 /// no variable of the environment and no configuration of a user or of
 /// the machine is read, so that no exclude file, hook, filter, alias,
 /// credential or address of theirs takes part, and one repository gives
-/// one working tree whoever asks. Each of the two files is judged before
+/// one working tree whoever asks, and whoever owns it: every repository
+/// is opened in one way. Each of the two files is judged before
 /// the library opens anything, as `configuration.rs` says: one that is
 /// not the repository's own to read refuses the repository, and is not
 /// read.
@@ -102,7 +127,7 @@ impl Repository {
             return Err(TreeError::NoSuchFolder { folder: named });
         };
         judged(&folder)?;
-        let inner = gix::open_opts(folder.clone(), gix::open::Options::isolated())
+        let inner = gix::open_opts(folder.clone(), opening())
             .map_err(|error| refused(&folder, &named, &error))?;
         let top = match inner.workdir() {
             Some(stands) if same(stands, &folder) => Some(folder.clone()),
@@ -132,10 +157,12 @@ impl Repository {
     /// # Errors
     ///
     /// [`TreeError::NoWorkingTree`], when the repository has none, as a
-    /// bare one; [`TreeError::Unreadable`], when its index cannot be
-    /// read; and when the system will not say what stands on the way to
-    /// its own `info/exclude` or to the exclude file that it states, or
-    /// what such a way ends at cannot be read, as a folder cannot.
+    /// bare one; [`TreeError::Unreadable`], when its index is not its
+    /// own to read or cannot be read, as `index.rs` says; and when the
+    /// system will not say what stands on the way to its own
+    /// `info/exclude` or to the exclude file that it states, or what
+    /// such a way ends at cannot be read, as a folder cannot, or holds
+    /// more than a file of rules may.
     pub fn working_tree(&self) -> Result<GitTree, TreeError> {
         match &self.top {
             Some(top) => GitTree::working(

@@ -316,22 +316,28 @@ impl Profile {
     ///   or judged by a path that is not under their folder;
     /// - projects passed over out of the order of their files, or without
     ///   the `detail` that their `why` calls for;
-    /// - a list by project that does not hold together: projects out of
-    ///   their order, a later one with no file, a project whose roots, roots
-    ///   dropped or `why` do not hold together with it;
-    /// - a list by project that contradicts the other lists of the roots:
-    ///   a root given beside a project, an item that names a listed
-    ///   project's file and that this project's own lists do not hold,
-    ///   totals that the projects do not add up to, and, where no list
-    ///   concerned is truncated, a root whose source is not the one that
-    ///   the first project that gives it gives it with;
+    /// - a list by project that does not hold together in itself (2.9 of
+    ///   `docs/spec/profile.md`): a project that is not written as the
+    ///   page writes one, projects out of their order, a later one with
+    ///   no file, a project whose own roots, roots dropped or `why` do
+    ///   not hold together with it;
+    /// - a list by project that contradicts the other lists of the roots
+    ///   (2.10 there): a root given beside a project; a root of
+    ///   `roots.used`, the roots of `roots.dropped` or a project of
+    ///   `roots.passed_over` that name a listed project's file and that
+    ///   this project does not hold as they are written; a project with
+    ///   more roots than `roots.used` counts; totals that the projects do
+    ///   not add up to; where the list names every project, an item
+    ///   whose file is that of none; and, where neither that list nor
+    ///   `roots.used` is truncated, roots of `roots.used` that are not
+    ///   the projects' own, in the list's order;
     /// - packages out of their order, named twice, named by no statement
     ///   or by more statements than name any, or that do not say whether
     ///   they are of the standard library;
     /// - statements that name an external package where there is none, or
-    ///   the other way about, totals of the standard library that the
+    ///   the other way about, counts of the standard library that the
     ///   packages cannot hold, and statements that write a missing import
-    ///   where there is none, or the other way about;
+    ///   where there is none, or the other way about (2.11 there);
     /// - a largest cycle of either kind that does not fit its count.
     ///
     /// And last, once each field is read, for what does not hold across

@@ -4,7 +4,7 @@
 use ports::{Beside, Reading};
 
 use super::folders::{all_placed, placed, stating};
-use super::keys::{Table, Why, at, listed, misread, texts};
+use super::keys::{Table, Why, at, listed, misread, quoted, texts};
 use crate::value::Value;
 
 /// The names of setuptools' own two files: a project beside whose file one stands, as a file or as a link, is described by that file too, in a form that this version does not read (1.31).
@@ -101,7 +101,8 @@ fn not_read(
         .filter(|name| !name.is_empty());
     if let Some(name) = named.min() {
         return Some(format!(
-            "`tool.setuptools.package-dir` gives a folder to the name `{name}`"
+            "`tool.setuptools.package-dir` gives a folder to the name `{}`",
+            quoted(name)
         ));
     }
     if modules.is_some_and(<[&str]>::is_empty) {

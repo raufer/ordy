@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The two totals of the standard library, as they are written and as a reader reads them and refuses them, with the counts of the imports that go together (10.9 and 2.10 of `docs/spec/profile.md`).
+//! The two totals of the standard library, as they are written and as a reader reads them and refuses them, with the counts of the imports that go together (10.9 and 2.11 of `docs/spec/profile.md`).
 
 use serde_json::{Value, json};
 

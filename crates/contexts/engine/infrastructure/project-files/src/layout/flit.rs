@@ -4,7 +4,7 @@
 use ports::Reading;
 
 use super::folders::{joined, stating};
-use super::keys::{Table, Why, at, misread};
+use super::keys::{Table, Why, at, misread, quoted};
 use crate::value::Value;
 
 /// Returns what a project of flit-core states (1.27, 1.31): the folder, `src` or the project's own, under which the module that it names stands among `paths`, the tree's files, as a folder or as a file ending in `.py`. Where the module stands says which folder the file states, so the tree is asked here; whether that folder holds a file of the codebase is not.
@@ -37,10 +37,12 @@ pub(super) fn reading(folder: &str, file: &Table, paths: &[String]) -> Result<Re
         (true, false) => stating(vec![src]),
         (false, true) => stating(vec![folder.to_owned()]),
         (true, true) => Reading::NotRead(format!(
-            "the module `{name}` stands under `src` and in the project's folder"
+            "the module `{}` stands under `src` and in the project's folder",
+            quoted(name)
         )),
         (false, false) => Reading::NotRead(format!(
-            "the module `{name}` stands neither under `src` nor in the project's folder"
+            "the module `{}` stands neither under `src` nor in the project's folder",
+            quoted(name)
         )),
     })
 }

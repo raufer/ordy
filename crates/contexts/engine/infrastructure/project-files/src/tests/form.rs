@@ -220,3 +220,88 @@ fn a_package_that_leaves_its_project_s_folder_and_comes_back_by_its_name_is_inva
         Reading::Invalid("the package `../web/views` leaves the project's folder".to_owned())
     );
 }
+
+/// A long name is cut inside the words of a form that is not read, which stand whole around it.
+///
+/// Scenario: three files at `p` are read. One names a backend of 130 characters, `a_backend_` thirteen times. One, of setuptools, gives a folder in `package-dir` to a name of 60 characters, `n` and then 59 times `7`. One, of flit-core, names a module of 90 characters, `m` and then 89 times `o`, with no path of the tree.
+///
+/// Expected behavior:
+/// - the first is of a form that is not read, in the words below: the backend's first 48 characters, `…`, and then, whole, that it is not read;
+/// - the second names the key and the name's first 48 characters with `…`, between the words' backticks;
+/// - the third names the module's first 48 characters with `…`, and then, whole, that it stands neither under `src` nor in the project's folder;
+/// - the third's words, the longest that the reader writes around a name, hold 117 characters, fewer than the 128 at which an output cuts a text.
+#[test]
+fn a_long_name_is_cut_inside_the_words_of_a_form_that_is_not_read() {
+    let backend = "a_backend_".repeat(13);
+    let name = format!("n{}", "7".repeat(59));
+    let module = format!("m{}", "o".repeat(89));
+
+    let unread = read(&backend, "", &[], &[]);
+    let named = read(
+        "setuptools.build_meta",
+        &format!("[tool.setuptools.package-dir]\n{name} = \"lib\"\n"),
+        &[],
+        &[],
+    );
+    let placed = read(
+        "flit_core.buildapi",
+        &format!("[tool.flit.module]\nname = \"{module}\"\n"),
+        &[],
+        &[],
+    );
+
+    assert_eq!(
+        unread,
+        not_read(
+            "the build backend `a_backend_a_backend_a_backend_a_backend_a_backen…` is not read"
+        )
+    );
+    assert_eq!(
+        named,
+        not_read(&format!(
+            "`tool.setuptools.package-dir` gives a folder to the name `n{}…`",
+            "7".repeat(47)
+        ))
+    );
+    let longest = format!(
+        "the module `m{}…` stands neither under `src` nor in the project's folder",
+        "o".repeat(47)
+    );
+    assert_eq!(placed, not_read(&longest));
+    assert_eq!(longest.chars().count(), 117);
+}
+
+/// A backtick in a name is written as `\x60`, so that it ends no backticks of the words, and a name is never cut inside one.
+///
+/// Scenario: three files at `p` are read, each naming a backend that holds backticks: `` my`backend ``; 44 times `q`, a backtick and then `tail`, whose backtick as written ends at the 48th character; and 46 times `q`, a backtick and then `tail`, whose backtick as written would pass the 48th.
+///
+/// Expected behavior:
+/// - the first's words name the backend as `my\x60backend`, between their own two backticks, and hold no third backtick;
+/// - the second's name its 44 letters, `\x60` and then `…`;
+/// - the third's name its 46 letters and then `…`, with no part of a `\x60`.
+#[test]
+fn a_backtick_in_a_name_is_written_so_that_it_ends_no_backticks_of_the_words() {
+    let fits = format!("{}`tail", "q".repeat(44));
+    let passes = format!("{}`tail", "q".repeat(46));
+
+    let short = read("my`backend", "", &[], &[]);
+    let (fits, passes) = (read(&fits, "", &[], &[]), read(&passes, "", &[], &[]));
+
+    let words = "the build backend `my\\x60backend` is not read";
+    assert_eq!(short, not_read(words));
+    assert_eq!(words.matches('`').count(), 2);
+    assert_eq!(
+        fits,
+        not_read(&format!(
+            "the build backend `{}\\x60…` is not read",
+            "q".repeat(44)
+        ))
+    );
+    assert_eq!(
+        passes,
+        not_read(&format!(
+            "the build backend `{}…` is not read",
+            "q".repeat(46)
+        ))
+    );
+}

@@ -95,6 +95,48 @@ fn each_project_is_listed_with_the_roots_that_it_gave() {
     );
 }
 
+/// A project that states several roots is listed with each that holds a file, in the order stated, whatever the order of their paths, and the roots of the codebase keep that order.
+///
+/// Scenario: a tree holds `svc/pyproject.toml`, which the reader reads as stating `svc/web`, `svc/core`, `svc/none` and `svc/api`, in that order, with a file under each but `svc/none`: `svc/api/a.py`, `svc/core/c.py` and `svc/web/w.py`. It is read and linked with no root given.
+///
+/// Expected behavior:
+/// - `svc`'s project has `svc/web`, `svc/core` and `svc/api`, in the order stated, each stated by `svc/pyproject.toml`, and drops `svc/none`;
+/// - the roots of the codebase are the top, inferred for the top's project, and then those three, in the same order.
+#[test]
+fn a_project_that_states_several_roots_is_listed_with_each_in_the_order_stated() {
+    let by = "svc/pyproject.toml";
+    let stated_roots = stating(&["svc/web", "svc/core", "svc/none", "svc/api"]);
+    let projects = MemoryProjects::new().with(b"[svc]\n", stated_roots);
+    let read = reading_with(
+        &[
+            (b"svc/api/a.py", "a = 1\n"),
+            (b"svc/core/c.py", "c = 1\n"),
+            (b"svc/pyproject.toml", "[svc]\n"),
+            (b"svc/web/w.py", "w = 1\n"),
+        ],
+        &projects,
+    );
+
+    let profile = profile_of(&read, &[]).unwrap();
+
+    let three = vec![
+        stated("svc/web", by),
+        stated("svc/core", by),
+        stated("svc/api", by),
+    ];
+    assert_eq!(
+        profile.roots().by_project().get(1),
+        Some(&project(
+            Some(by),
+            three.clone(),
+            vec![dropped("svc/none", by, None)]
+        ))
+    );
+    let mut all = vec![inferred(".")];
+    all.extend(three);
+    assert_eq!(profile.roots().used(), all);
+}
+
 /// A project each of whose stated roots is dropped is listed with its inferred root and with every root that it drops, in the order stated, its own inferred root among them where its file states that folder.
 ///
 /// Scenario: a tree holds `app.py`; `svc/src/svc/x.py`, with `svc/pyproject.toml`, which the reader reads as stating `svc/lib` and `svc/gen`, under neither of which a file stands; and `kit/pyproject.toml`, read as stating `kit` through the package `kit/core`, where no file stands, beside `kit/tool.py`. It is read and linked with no root given.

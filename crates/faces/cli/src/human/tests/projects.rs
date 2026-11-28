@@ -215,3 +215,77 @@ fn the_list_by_project_and_a_project_s_roots_show_their_first_ten_and_count_the_
         "{long}"
     );
 }
+
+/// The words of a form that is not read are rendered as an invalid file's are: a character that would move the terminal is escaped, among the projects passed over and in the project's own line.
+///
+/// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with no next action, with, after the top, the project of `lib/pyproject.toml`, which has `lib`, inferred, and is passed over for a form that is not read, in words that hold an escape character and a line feed: that the build backend `ab\u{1b}[31mc\nd` is not read.
+///
+/// Expected behavior:
+/// - the line of the projects passed over writes the escape character as `\u001b` and the line feed as `\u000a`;
+/// - the project's own line writes them so too;
+/// - the text holds no escape character, and no line feed inside the words.
+#[test]
+fn the_words_of_a_form_that_is_not_read_are_rendered_with_their_steering_characters_escaped() {
+    let file = "lib/pyproject.toml";
+    let form = Why::Form {
+        detail: "the build backend `ab\u{1b}[31mc\nd` is not read".to_owned(),
+    };
+    let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
+    held.roots.used = Bounded::of(vec![top(), inferred("lib")]);
+    held.roots.passed_over = Bounded::of(vec![PassedOver {
+        file: file.to_owned(),
+        why: form.clone(),
+    }]);
+    held.roots.by_project = Bounded::of(vec![
+        project(None, vec![top()], Vec::new(), None),
+        project(Some(file), vec![inferred("lib")], Vec::new(), Some(form)),
+    ]);
+
+    let text = rendered(&held);
+
+    let words = "a form that is not read: the build backend `ab\\u001b[31mc\\u000ad` is not read";
+    assert!(
+        text.contains(&format!("    lib/pyproject.toml, {words}\n")),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "    lib/pyproject.toml: lib, inferred; passed over, {words}\n"
+        )),
+        "{text}"
+    );
+    assert!(
+        !text.contains('\u{1b}') && !text.contains("c\nd"),
+        "{text:?}"
+    );
+}
+
+/// A project's line counts the roots that it does not show from the list's total, not from the roots that the list names.
+///
+/// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with no next action, with one project, of `pyproject.toml`, that states 150 roots, `s000` to `s149`, of which its list names 100, as `roots.used` does.
+///
+/// Expected behavior:
+/// - the project's line shows `s000` to `s009`, says that 140 more are in the list, and then `stated`.
+#[test]
+fn a_project_s_line_counts_the_roots_that_it_does_not_show_from_the_list_s_total() {
+    let roots: Vec<UsedRoot> = (0..150)
+        .map(|at| stated(&format!("s{at:03}"), "pyproject.toml"))
+        .collect();
+    let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
+    held.roots.used = Bounded::of(roots.clone());
+    held.roots.by_project = Bounded::of(vec![project(
+        Some("pyproject.toml"),
+        roots,
+        Vec::new(),
+        None,
+    )]);
+
+    let text = rendered(&held);
+
+    assert!(
+        text.contains(
+            "    pyproject.toml: s000, s001, s002, s003, s004, s005, s006, s007, s008, s009 … and 140 more, stated\n"
+        ),
+        "{text}"
+    );
+}

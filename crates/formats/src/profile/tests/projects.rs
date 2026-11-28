@@ -1,57 +1,52 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The list by project, as it is written and as a reader reads it and refuses it: what holds within the list, and what holds between it and the other lists of the roots (9.7 to 9.9 and 2.9 of `docs/spec/profile.md`).
+//! The list by project, as it is written and as a reader reads it and refuses it: what holds within the list, and what holds between it and the other lists of the roots (9.7 to 9.9, 2.9 and 2.10 of `docs/spec/profile.md`); `entry.rs` and `flat.rs` beside it hold more of each.
 
 use serde_json::{Value, json};
 
 use super::example::{DETAIL, example, expected_at, meets, planted, whole};
+use super::flat::{ADDS, FIRST, HELD_DROPPED, HELD_PASSED, HELD_USED};
 use crate::Profile;
 
 /// The list by project, by its path in a profile.
 const FIELD: &str = "roots.by_project";
 
 /// What the reader says that it expected where the projects do not stand in their order, each once.
-const ORDER: &str = "projects each once, the top first and then in the order of their folders' paths, only the first without a `file`";
+pub(super) const ORDER: &str = "projects each once, the top first and then in the order of their folders' paths, only the first without a `file`";
 /// What it says where a project's roots do not hold together.
-const GIVES: &str = "projects that each give one root or more, each once, none `given`, each `stated` by the project's own `file`, and an `inferred` one alone";
+pub(super) const GIVES: &str = "projects that each give one root or more, each once, none `given`, each `stated` by the project's own `file`, and an `inferred` one alone";
 /// What it says where a project's roots dropped are not its own.
-const DROPS: &str = "projects whose roots dropped are each stated by the project's own `file`, none of a folder that the project gives as `stated`";
+pub(super) const DROPS: &str = "projects whose roots dropped are each stated by the project's own `file`, none of a folder that the project gives as `stated`";
 /// What it says where a project passed over does not hold together.
 const PASSED: &str =
     "projects that carry `why` only with a `file`, their one `inferred` root and no root dropped";
 /// What it says where a project, or one of its two lists, is not written as the page writes it.
-const LIST: &str = "`count`, how many items it names, the lesser of `total` and 100; `total`, how many there are; `truncated`, whether `total` is more than `count`; and the items";
-/// What it says where a flat list names a listed project's file and that project's own lists do not hold the item.
-const HOLDS: &str = "projects whose own lists hold each root of `roots.used`, each root dropped and each project passed over that names their `file`";
-/// What it says where the projects do not add up to the other lists' totals.
-const ADDS: &str = "projects that drop together as many roots as `roots.dropped` counts, of which as many carry `why` as `roots.passed_over` counts, and that give together as many roots as `roots.used` counts or more";
-/// What it says where the roots of the codebase are not those that the projects give, each with its first project's source.
-const FIRST: &str = "projects that give each root of `roots.used` and no other, each root there with the source that the first project that gives it gives it with";
+pub(super) const LIST: &str = "`count`, how many items it names, the lesser of `total` and 100; `total`, how many there are; `truncated`, whether `total` is more than `count`; and the items";
 /// What it says, at `roots`, where something stands beside a root given.
 const GIVEN: &str =
     "no project, no root dropped and no project passed over beside a root that is `given`";
 
 /// Returns what the reader says that it expected where it refuses the example's profile changed by `plant` at `roots.by_project`, or `None` when it reads it or refuses it elsewhere.
-fn said(plant: impl FnOnce(&mut Value)) -> Option<&'static str> {
+pub(super) fn said(plant: impl FnOnce(&mut Value)) -> Option<&'static str> {
     expected_at(FIELD, plant)
 }
 
 /// Returns the projects of the example's profile, the top's and then `tools`', to change.
-fn projects(profile: &mut Value) -> &mut Value {
+pub(super) fn projects(profile: &mut Value) -> &mut Value {
     &mut profile["roots"]["by_project"]["projects"]
 }
 
 /// Returns a project of the list by project as a line writes one that was not passed over: `file`, with the roots `used` and the roots dropped `dropped`.
-fn project(file: &str, used: &Value, dropped: &Value) -> Value {
+pub(super) fn project(file: &str, used: &Value, dropped: &Value) -> Value {
     json!({ "file": file, "used": whole("roots", used), "dropped": whole("roots", dropped) })
 }
 
 /// Returns the root `folder`, inferred, as a line writes one.
-fn inferred(folder: &str) -> Value {
+pub(super) fn inferred(folder: &str) -> Value {
     json!({ "folder": folder, "source": "inferred" })
 }
 
 /// Returns the root `folder`, stated by `file`, as a line writes one.
-fn stated(folder: &str, file: &str) -> Value {
+pub(super) fn stated(folder: &str, file: &str) -> Value {
     json!({ "folder": folder, "source": "stated", "file": file })
 }
 
@@ -307,7 +302,9 @@ fn a_reader_refuses_a_root_given_beside_a_project() {
 /// Scenario: the example's profile is read with a flat list changed one way at a time, its list by project left as it is: a second root dropped, `gone`, stated by `pyproject.toml`, which the top's project does not drop; its one root dropped given `plugins/extra` as the path judged, which the project's own has not; a second root, `lib`, stated by `pyproject.toml`, which the top's project does not give; and its project passed over given the `why` `invalid`, where the list by project says `form`.
 ///
 /// Expected behavior:
-/// - each of the four is refused at `roots.by_project`, for an item that its project's own lists do not hold.
+/// - the first two are refused at `roots.by_project`, for roots dropped that are not the first of their project's;
+/// - the third is refused there for a root that its file's project does not hold;
+/// - the fourth is refused there for a project passed over that its project does not carry so.
 #[test]
 fn a_reader_refuses_an_item_that_its_project_s_own_lists_do_not_hold() {
     let more = said(|profile| {
@@ -332,7 +329,8 @@ fn a_reader_refuses_an_item_that_its_project_s_own_lists_do_not_hold() {
         profile["roots"]["passed_over"]["projects"][0]["why"] = json!("invalid");
     });
 
-    assert_eq!([more, judged, root, why], [Some(HOLDS); 4]);
+    assert_eq!([more, judged], [Some(HELD_DROPPED); 2]);
+    assert_eq!([root, why], [Some(HELD_USED), Some(HELD_PASSED)]);
 }
 
 /// A reader refuses totals that the projects do not add up to, where the list by project names every project.
@@ -383,7 +381,8 @@ fn a_reader_refuses_totals_that_the_projects_do_not_add_up_to() {
 /// Expected behavior:
 /// - the folder that two projects give is read where the roots hold it with the first project's source;
 /// - it is refused at `roots.by_project`, for the roots that the projects give, where they hold it with the later project's;
-/// - so are the root that no project gives, the project's root that the roots lack, and the root whose source its first project does not give.
+/// - so are the root that no project gives and the project's root that the roots lack;
+/// - the root that its own file's project infers is refused there for a root that its file's project does not hold.
 #[test]
 fn a_reader_refuses_a_root_whose_source_is_not_its_first_project_s() {
     let shared = |file: &'static str| {
@@ -420,7 +419,8 @@ fn a_reader_refuses_a_root_whose_source_is_not_its_first_project_s() {
     });
 
     assert!(first.is_ok(), "{first:?}");
-    assert_eq!([later, unowned, lacked, restated], [Some(FIRST); 4]);
+    assert_eq!([later, unowned, lacked], [Some(FIRST); 3]);
+    assert_eq!(restated, Some(HELD_USED));
 }
 
 /// Where the list by project is truncated, a reader holds it to the other lists' totals from below alone, and still to each item that names a project that it lists.

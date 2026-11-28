@@ -116,6 +116,44 @@ fn a_list_by_project_of_101_names_its_first_100_and_so_does_a_project_s_own_list
     assert_eq!(named[0]["used"]["truncated"], false);
 }
 
+/// A project's own roots are spelled each in the order that the project has them, and past 100 the list names the first 100 and counts them all.
+///
+/// Scenario: an engine in memory holds a profile whose one project, of `pyproject.toml`, has 130 roots, each stated by its file: `zeta`, `alpha` and `mid`, in that order, and then `k000` to `k126`. The profile of the current folder is asked.
+///
+/// Expected behavior:
+/// - the project's `used` states the total 130, names 100 roots and is truncated;
+/// - its first three roots are `zeta`, `alpha` and `mid`, in that order, each `stated` with the file `pyproject.toml`;
+/// - its last root named is `k096`.
+#[test]
+fn a_project_s_own_roots_are_spelled_in_their_order_and_named_to_the_hundredth() {
+    let stated = |folder: String| Root {
+        folder,
+        source: Source::Stated("pyproject.toml".to_owned()),
+    };
+    let first = ["zeta", "alpha", "mid"].map(str::to_owned);
+    let rest = (0..127).map(|at| format!("k{at:03}"));
+    let project = Project {
+        file: Some("pyproject.toml".to_owned()),
+        used: first.into_iter().chain(rest).map(stated).collect(),
+        dropped: Vec::new(),
+        why: None,
+    };
+
+    let spelled = published(Roots::new(Vec::new(), Vec::new()).with_by_project([project])).value();
+
+    let used = &spelled["roots"]["by_project"]["projects"][0]["used"];
+    assert_eq!(used["total"], 130);
+    assert_eq!(used["count"], 100);
+    assert_eq!(used["roots"].as_array().map(Vec::len), Some(100));
+    assert_eq!(used["truncated"], true);
+    let root = |folder: &str| {
+        format!(r#"{{"folder":"{folder}","source":"stated","file":"pyproject.toml"}}"#)
+    };
+    let first: Vec<String> = (0..3).map(|at| used["roots"][at].to_string()).collect();
+    assert_eq!(first, [root("zeta"), root("alpha"), root("mid")]);
+    assert_eq!(used["roots"][99].to_string(), root("k096"));
+}
+
 /// The words of a form that is not read are carried no longer than their first 128 characters, among the projects passed over and in the list by project alike.
 ///
 /// Scenario: an engine in memory holds a profile whose one project, `lib/pyproject.toml`, is passed over for a form that is not read, with words of 200 letters `y`, both among the projects passed over and in the list by project. The profile of the current folder is asked.

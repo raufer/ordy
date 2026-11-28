@@ -107,14 +107,14 @@ fn dropped_root() -> Value {
     })
 }
 
-/// Returns the schema of a project of the list by project: its file, the roots that it gave, those that it dropped, and why it was passed over, with the words that every `why` calls for.
+/// Returns the schema of a project of the list by project: its file, its own roots, those that it dropped, and why it was passed over, with the words that every `why` calls for.
 fn project() -> Value {
     json!({
         "type": "object",
         "properties": {
             "file": text(),
             "used": bounded(
-                "The roots that the project gave: how many are named, how many there are, and the first of them in its order.",
+                "The project's own roots, those that its file states and that are not dropped, or the one inferred for it: how many are named, how many there are, and the first of them in its order.",
                 "roots",
                 &used_root()
             ),
@@ -131,10 +131,10 @@ fn project() -> Value {
     })
 }
 
-/// Returns the schema of the roots that a profile was read under, of the projects passed over, and of each project with what it gave.
+/// Returns the schema of the roots that a profile was read under, of the projects passed over, and of each project with its own roots.
 fn roots() -> Value {
     json!({
-        "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; each project passed over, with why; and each project with the roots that it gave and those that it dropped.",
+        "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; each project passed over, with why; and each project with its own roots and those that it dropped.",
         "type": "object",
         "properties": {
             "used": bounded(
@@ -161,7 +161,7 @@ fn roots() -> Value {
                 })
             ),
             "by_project": bounded(
-                "The list by project: how many projects are named, how many there are, and the first of them, the top first and then in the order of their folders' paths, each with what it gave.",
+                "The list by project: how many projects are named, how many there are, and the first of them, the top first and then in the order of their folders' paths, each with its own roots, the roots that it dropped and why it was passed over.",
                 "projects",
                 &project()
             )
@@ -249,7 +249,7 @@ pub fn profile_schema() -> Value {
         "$schema": DIALECT,
         "$id": format!("profile.v{PROFILE_VERSION}"),
         "title": "Profile",
-        "description": "What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, the roots it was read under with the projects passed over and each project with what it gave, what its import statements name outside it, its cycles at import with the largest of them and those that only possible edges close, and what of the tree was not read whole. Version 0.",
+        "description": "What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, the roots it was read under with the projects passed over and each project with its own roots, what its import statements name outside it, its cycles at import with the largest of them and those that only possible edges close, and what of the tree was not read whole. Version 0.",
         "type": "object",
         "properties": {
             "format_version": { "const": PROFILE_VERSION },

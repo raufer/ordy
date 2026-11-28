@@ -14,6 +14,13 @@ pub(crate) const fn of(word: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(word)
 }
 
+/// Returns the line `number` of a file, as a builder takes one from a
+/// test that writes its lines as numbers; none for 0.
+#[cfg(test)]
+pub(crate) const fn numbered(number: u32) -> Option<NonZeroU32> {
+    NonZeroU32::new(number)
+}
+
 /// Returns the place of the line that `word` keeps among the lines given
 /// for one thing: a line before every later one, and each before none.
 pub(crate) const fn rank(word: u32) -> u32 {

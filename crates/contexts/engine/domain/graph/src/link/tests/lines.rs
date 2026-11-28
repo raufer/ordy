@@ -7,8 +7,11 @@ use facts::{Body, Facts, Guard, Import, Place, Within};
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statements::at_line;
-use super::{Placed, defines, from, linked, loaded, module, says, standing, star};
-use crate::{Certainty, Graph, Head, Loads, Snapshot};
+use super::{
+    Codebase, LazyMode, Placed, TOP, Written, defines, from, link, linked, loaded, module, says,
+    standing, star,
+};
+use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
 /// An edge as these tests read it: the path that it goes to, its
 /// certainty, its hop word and its label, and the line that it keeps.
@@ -374,6 +377,106 @@ fn the_imports_of_one_statement_share_its_line_and_two_statements_on_one_line_gi
         [
             (certain("pkg/__init__.py", at_import, PARENT_PACKAGE), 12),
             (certain("pkg/tool.py", at_import, IMPORT_STATEMENT), 12),
+        ]
+    );
+}
+
+/// A statement on the first line of its file, and one on a far line, each give that line to everything that is read from them.
+///
+/// Scenario: in the store, which holds no `numpy` and no `store.gone`, `app.py` holds one statement three times, `import store.prices, numpy, store.gone`, whose three imports its facts place together: on line 1 at the top level; on line 65,536, one past what two bytes count, in the body of an `if TYPE_CHECKING:`; and on line 4,294,967,295, the last that four bytes count, in a function.
+///
+/// Expected behavior:
+/// - each of the three edges that the statement gives keeps line 1 at import, line 4,294,967,295 later and line 65,536 for types only: the edge by an import statement to `store/__init__.py`, the last file on the way to `store.gone`, the edge by a parent package to that file, and the edge by an import statement to `store/prices.py`;
+/// - the edge into `numpy` keeps the same three lines at the three hop words;
+/// - the missing import `store.gone` keeps the same three lines at the three hop words.
+#[test]
+fn a_statement_on_the_first_line_and_one_on_a_far_line_each_give_their_own_line() {
+    let function = [Within::Body(Body::Function { name: "f".into() })];
+    let checking = [Within::Guard(Guard::TypeChecking)];
+    let statement = |line: u32, within: &[Within]| {
+        ["store.prices", "numpy", "store.gone"]
+            .map(|name| at_line(standing(module(name), within), line))
+    };
+    let imports = [
+        statement(u32::MAX, &function),
+        statement(1, &[]),
+        statement(65_536, &checking),
+    ]
+    .concat();
+
+    let snapshot = store(imports);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let hops = [
+        (Loads::AtImport, 1),
+        (Loads::Later, 4_294_967_295),
+        (Loads::ForTypes, 65_536),
+    ];
+    let edges = |to, label| hops.map(|(loads, line)| (certain(to, loads, label), line));
+    let expected = [
+        edges("store/__init__.py", IMPORT_STATEMENT),
+        edges("store/__init__.py", PARENT_PACKAGE),
+        edges("store/prices.py", IMPORT_STATEMENT),
+    ]
+    .concat();
+    assert_eq!(kept(&graph, "app.py"), expected);
+    let (external, missing) = outside(&graph, "app.py");
+    assert_eq!(external, hops.map(|(loads, line)| ("numpy", loads, line)));
+    assert_eq!(
+        missing,
+        hops.map(|(loads, line)| ("store.gone", loads, line))
+    );
+}
+
+/// An edge that the builder of a linked codebase is given with no statement keeps no line, beside the edges that the codebase's statements give.
+///
+/// Scenario: `kit/__init__.py` defines the name `saw`, and `shop.py` holds `from kit import saw` on line 6, which gives its edge to `kit/saw.py` as possible and the edge by a parent package to `kit/__init__.py` as certain. The codebase is linked, and its builder is then given three edges from `shop.py` at import with no line: to `kit/saw.py` by an import statement, as certain; to `kit/__init__.py` by a parent package, as certain; and to `kit/drill.py`, which no statement names, by the label `plugin`.
+///
+/// Expected behavior:
+/// - the edge by a parent package to `kit/__init__.py` keeps line 6: the giving with no line takes none away;
+/// - the edge to `kit/drill.py` keeps no line, in a graph that is read from a codebase;
+/// - the edge to `kit/saw.py` is certain and keeps no line: no statement gives it as certain, and line 6, where one gives it as possible, is not taken.
+#[test]
+fn an_edge_given_with_no_statement_beside_a_linked_codebase_s_edges_keeps_no_line() {
+    let defines_saw = says(Vec::new(), vec![defines("saw", &[])]);
+    let shop = says(vec![at_line(from("kit", "saw"), 6)], Vec::new());
+    let nothing = blank();
+    let files = [
+        ("kit/__init__.py", &defines_saw),
+        ("kit/drill.py", &nothing),
+        ("kit/saw.py", &nothing),
+        ("shop.py", &shop),
+    ];
+    let codebase = Codebase {
+        files: files
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .to_vec(),
+        roots: vec![TOP],
+        lazy: LazyMode::Normal,
+    };
+    let (certain_one, at_import) = (Certainty::Certain, Loads::AtImport);
+
+    let mut builder = link(&codebase).unwrap();
+    for (to, label) in [
+        ("kit/saw.py", IMPORT_STATEMENT),
+        ("kit/__init__.py", PARENT_PACKAGE),
+        ("kit/drill.py", "plugin"),
+    ] {
+        builder.edge("shop.py", to, certain_one, at_import, label, None);
+    }
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    assert_eq!(
+        kept(&graph, "shop.py"),
+        [
+            (certain("kit/__init__.py", at_import, PARENT_PACKAGE), 6),
+            (certain("kit/drill.py", at_import, "plugin"), 0),
+            (certain("kit/saw.py", at_import, IMPORT_STATEMENT), 0),
         ]
     );
 }

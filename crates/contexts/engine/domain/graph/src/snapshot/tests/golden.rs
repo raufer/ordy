@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The bytes of one small graph, written out by hand from the layout: the header, each entry of the table and each section. The seal is what another implementation of SHA-256, Python's `hashlib`, gives for the bytes written out here.
 
-use super::sample::{frozen, line, parts};
+use super::sample::{frozen, parts};
+use crate::line::numbered as line;
 use crate::{Certainty, Edge, Given, Graph, Head, Kind, Loads, Section};
 
 /// The seal of the small graph's snapshot.

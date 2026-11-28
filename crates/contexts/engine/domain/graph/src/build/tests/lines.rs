@@ -4,6 +4,7 @@
 use std::num::NonZeroU32;
 
 use super::given::STATEMENT;
+use crate::line::numbered as line;
 use crate::{Builder, Certainty, Graph, Head, Kind, Loads, Snapshot};
 
 /// The label of the second mechanism that these tests give their edges.
@@ -11,11 +12,6 @@ const PACKAGE: &str = "parent package";
 
 /// The three hop words.
 const HOP_WORDS: [Loads; 3] = [Loads::AtImport, Loads::Later, Loads::ForTypes];
-
-/// Returns the line `number` of a file, as a builder takes one.
-fn line(number: u32) -> Option<NonZeroU32> {
-    NonZeroU32::new(number)
-}
 
 /// Returns a builder that holds the source files at `paths`.
 fn files(paths: &[&str]) -> Builder {
@@ -250,4 +246,68 @@ fn an_external_edge_and_a_missing_import_keep_their_least_line_or_none_at_each_h
         );
         assert_eq!(snapshot.as_bytes(), turned.as_bytes(), "{loads:?}");
     }
+}
+
+/// What a file keeps of one external package and of one missing name stands by its hop word, whatever lines it keeps, and the bytes so written open.
+///
+/// Scenario: `a.py` is given edges into `numpy` on lines that fall as the hop words rise: at import on the lines 61 and 40, later on line 17, and for types only on the lines 50 and 2; and the missing import `pkg.gone` at import on line 33, later on line 8 and for types only on line 5. The name `pkg` gives a package with no file. The snapshot's bytes are then opened as any bytes are.
+///
+/// Expected behavior:
+/// - the bytes open;
+/// - the edges into `numpy` are three, at import, later and for types only in that order, and keep the lines 40, 17 and 2;
+/// - the missing imports of `pkg.gone` are three, in the same order of hop words, and keep the lines 33, 8 and 5.
+#[test]
+fn what_a_file_keeps_of_one_package_and_of_one_missing_name_stands_by_hop_word_whatever_its_lines()
+{
+    let (at_import, later, for_types) = (Loads::AtImport, Loads::Later, Loads::ForTypes);
+    let entering = [
+        (for_types, 50),
+        (at_import, 61),
+        (later, 17),
+        (for_types, 2),
+        (at_import, 40),
+    ];
+    let missing = [(later, 8), (for_types, 5), (at_import, 33)];
+    let mut builder = files(&["a.py"]);
+    builder.package("pkg");
+    for (loads, number) in entering {
+        builder.external("a.py", "numpy", loads, line(number));
+    }
+    for (loads, number) in missing {
+        builder.missing("a.py", "pkg.gone", loads, line(number));
+    }
+
+    let snapshot = builder.freeze().unwrap();
+    let opened = Graph::<Head>::open(snapshot.as_bytes()).map(|_| ());
+
+    assert_eq!(opened, Ok(()));
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let from = graph.file("a.py").unwrap();
+    let entered: Vec<_> = graph
+        .externals_from(from)
+        .map(|edge| {
+            let root = graph.import_root(edge.package).unwrap();
+            (root, edge.loads, graph.external_line(edge))
+        })
+        .collect();
+    let written: Vec<_> = graph
+        .missing_from(from)
+        .map(|import| (import.name, import.loads, graph.missing_line(import)))
+        .collect();
+    assert_eq!(
+        entered,
+        [
+            ("numpy", at_import, line(40)),
+            ("numpy", later, line(17)),
+            ("numpy", for_types, line(2)),
+        ]
+    );
+    assert_eq!(
+        written,
+        [
+            ("pkg.gone", at_import, line(33)),
+            ("pkg.gone", later, line(8)),
+            ("pkg.gone", for_types, line(5)),
+        ]
+    );
 }

@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the line that a frozen graph is asked for: an edge known by what tells two edges apart, an edge into an external package, a missing import, and what the graph does not hold (2.29 of `docs/spec/graph.md`).
 
-use std::num::NonZeroU32;
-
 use super::{PACKAGE, STATEMENT};
+use crate::line::numbered as line;
 use crate::{
     Builder, Certainty, Edge, External, ExternalId, FileId, Graph, Head, Kind, Loads, MechanismId,
     Missing, Snapshot,
 };
-
-/// Returns the line `number` of a file, as a builder takes one.
-fn line(number: u32) -> Option<NonZeroU32> {
-    NonZeroU32::new(number)
-}
 
 /// Returns a graph of `app.py`, `lib.py` and `util.py`, frozen, whose
 /// statements stand `down` lines below where the tests place them:
@@ -248,4 +242,48 @@ fn an_edge_whose_statement_moves_is_the_same_edge_and_keeps_the_other_line() {
     };
     assert_eq!(lines, on(0));
     assert_eq!(further, on(30));
+}
+
+/// An edge into an external package and a missing import are found by the whole of what names them: a package that stands before the one held, and a name that the one held only opens with or only opens, have no line.
+///
+/// Scenario: `cli.py` is given an edge into `click` at import on line 3; `web.py` one into `requests` at import on line 14, and the missing import `pkg.gone` at import on line 27, where `pkg` gives a package with no file. `web.py` is asked the line of its edge into `requests` and of an edge into `click`, the package before `requests` in the graph's order, which it does not hold; then the line of its missing import `pkg.gone`, and of four names that it does not hold: `pkg.go` and `pkg.`, with which `pkg.gone` opens, the empty name, with which every name opens, and `pkg.gone.deep`, which opens with `pkg.gone`.
+///
+/// Expected behavior:
+/// - the edge into `requests` keeps line 14, and the missing import `pkg.gone` line 27;
+/// - the edge from `web.py` into `click` has no line;
+/// - each of the four names that `web.py` does not hold has no line.
+#[test]
+fn a_package_before_the_one_held_and_a_name_that_only_opens_the_one_held_have_no_line() {
+    let at_import = Loads::AtImport;
+    let mut builder = Builder::default();
+    for path in ["cli.py", "web.py"] {
+        builder.file(path, Kind::Source);
+    }
+    builder.package("pkg");
+    builder.external("cli.py", "click", at_import, line(3));
+    builder.external("web.py", "requests", at_import, line(14));
+    builder.missing("web.py", "pkg.gone", at_import, line(27));
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let web = graph.file("web.py").unwrap();
+    let into = |root: &str| External {
+        from: web,
+        package: graph.external(root).unwrap(),
+        loads: at_import,
+    };
+    let named = |name| Missing {
+        from: web,
+        name,
+        loads: at_import,
+    };
+
+    let held = graph.external_line(into("requests"));
+    let before = graph.external_line(into("click"));
+    let written = graph.missing_line(named("pkg.gone"));
+    let others =
+        ["pkg.go", "pkg.", "", "pkg.gone.deep"].map(|name| graph.missing_line(named(name)));
+
+    assert_eq!((held, written), (line(14), line(27)));
+    assert_eq!(before, None);
+    assert_eq!(others, [None; 4]);
 }

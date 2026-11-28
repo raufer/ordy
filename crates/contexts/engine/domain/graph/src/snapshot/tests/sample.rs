@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 32 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
 
-use std::num::NonZeroU32;
-
+use crate::line::numbered as line;
 use crate::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Section, Snapshot};
 
 /// The number that stands for "none" in a section, written out.
 pub(super) const NONE: u32 = 0xFFFF_FFFF;
-
-/// Returns the line `number` of a file, as a builder takes one.
-pub(super) fn line(number: u32) -> Option<NonZeroU32> {
-    NonZeroU32::new(number)
-}
 
 /// Returns the small graph, frozen: three files, `a.py` and `b.py` source
 /// files and `t.py` a test file; four edges of two mechanisms, every hop

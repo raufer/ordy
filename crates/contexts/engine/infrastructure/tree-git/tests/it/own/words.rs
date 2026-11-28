@@ -11,10 +11,8 @@ use ports::TreeError;
 use ports_suite::tree::Prepared;
 
 use crate::git::{commit, git, states};
+use crate::own::made::ELSEWHERE;
 use crate::room::{Locked, holding};
-
-/// How the refusal of a working tree that a file states ends.
-const ELSEWHERE: &str = "states a working tree elsewhere, and a repository is read at the top of its working tree alone";
 
 /// A working tree that a file states elsewhere is refused by the place of that file, and the path that it states is never said.
 ///

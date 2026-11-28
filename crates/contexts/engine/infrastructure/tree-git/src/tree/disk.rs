@@ -33,12 +33,12 @@ use std::fs::Metadata;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use gix::index::entry::Mode;
+use gix::index::entry::{Mode, Stage};
 use ports::{TreeError, TreePath};
 
 use super::failure;
 use super::fold::{Fold, OWN};
-use super::nested::holds_a_repository;
+use super::nested::{self, holds_a_repository};
 
 /// The name by which git opens the file of a folder's own exclude rules,
 /// whatever the repository states of case: the file of these bytes, or
@@ -53,12 +53,26 @@ pub(super) enum What {
     File,
     /// A symbolic link.
     Link,
+    /// A file that holds a link's text: what stands for a link of the
+    /// index where the repository states that its system has none.
+    LinkText,
     /// A folder that is the top of a nested repository.
     Nested,
     /// A folder of the working tree itself.
     Folder,
     /// Anything else, such as a socket or a pipe.
     Other,
+}
+
+/// Says how a link of the index stands in the working tree, as the
+/// repository's own `core.symlinks` states it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Links {
+    /// As a link: what git holds where the setting states nothing.
+    AsLinks,
+    /// As a plain file that holds the link's text, on a system that has
+    /// no links.
+    AsText,
 }
 
 /// Is a path as it was found on disk.
@@ -112,6 +126,13 @@ pub(super) struct Disk {
     /// repository's among them: what the walk of the untracked paths
     /// leaves to the index, as git does.
     pub(super) files: BTreeSet<Vec<u8>>,
+    /// The paths that the index holds as links, each by what it folds
+    /// to, where the repository states that its system has no links: a
+    /// plain file at one holds the link's text, as git takes it. Empty
+    /// where the system has links.
+    links: BTreeSet<Vec<u8>>,
+    /// The repository's own folder, as the names under the top give it.
+    own: Option<PathBuf>,
     /// What each folder listed, by the folder's path from the top, the
     /// top's own under no bytes.
     listed: BTreeMap<Vec<u8>, Listed>,
@@ -121,13 +142,29 @@ pub(super) struct Disk {
 
 impl Disk {
     /// Returns the memory of no folder under `top`, for a repository that
-    /// folds names as `fold` says and whose index is `index`.
-    pub(super) fn under(top: PathBuf, fold: Fold, index: &gix::index::State) -> Self {
+    /// folds names as `fold` says, whose index is `index` and in whose
+    /// working tree a link stands as `links` says.
+    ///
+    /// Where a link stands as text, a path is a link's by the entry of
+    /// the index whose mode git gives a file that is added there
+    /// (`ce_mode_from_stat` and `index_name_pos_also_unmerged` of its
+    /// `read-cache`): the path's one entry; or, where the path is not
+    /// merged, its second stage, and else the first stage that it has.
+    pub(super) fn under(top: PathBuf, fold: Fold, index: &gix::index::State, links: Links) -> Self {
         let mut tracked = BTreeSet::new();
         let mut pinned = BTreeSet::new();
         let mut files = BTreeSet::new();
+        let mut as_text = BTreeSet::new();
         for entry in index.entries() {
             let key = fold.path_key(entry.path(index)).into_owned();
+            let decides = !files.contains(&key) || entry.stage() == Stage::Ours;
+            if links == Links::AsText && decides {
+                if entry.mode == Mode::SYMLINK {
+                    as_text.insert(key.clone());
+                } else {
+                    as_text.remove(&key);
+                }
+            }
             let ends = key.iter().enumerate().filter(|(_, byte)| **byte == b'/');
             for folder in ends.filter_map(|(at, _)| key.get(..at)) {
                 if !tracked.contains(folder) {
@@ -140,11 +177,13 @@ impl Disk {
             files.insert(key);
         }
         Self {
+            own: nested::own(&top),
             top,
             fold,
             tracked,
             pinned,
             files,
+            links: as_text,
             listed: BTreeMap::new(),
             passed: BTreeSet::new(),
         }
@@ -202,7 +241,7 @@ impl Disk {
                     return Ok(None);
                 };
                 let what = if metadata.is_file() {
-                    What::File
+                    self.a_file(&on_disk)
                 } else if metadata.is_symlink() {
                     What::Link
                 } else if !metadata.is_dir() {
@@ -220,6 +259,18 @@ impl Disk {
             }
         }
         Ok(None)
+    }
+
+    /// Returns what a plain file at `path` is: the text of a link, where
+    /// the repository states that its system has no links and the index
+    /// holds the path as a link, as git takes such a file; and a file
+    /// otherwise, as every file is that the index does not hold.
+    pub(super) fn a_file(&self, path: &[u8]) -> What {
+        if self.links.contains(self.fold.path_key(path).as_ref()) {
+            What::LinkText
+        } else {
+            What::File
+        }
     }
 
     /// Returns the name under which the folder at `place`, whose path is
@@ -257,7 +308,10 @@ impl Disk {
     pub(super) fn listing(&mut self, folder: &[u8], place: &Path) -> Result<&Listed, TreeError> {
         match self.listed.entry(folder.to_vec()) {
             Entry::Occupied(kept) => Ok(kept.into_mut()),
-            Entry::Vacant(room) => Ok(room.insert(listed(&self.top, folder, place)?)),
+            Entry::Vacant(room) => {
+                let listed = listed(&self.top, self.own.as_deref(), folder, place)?;
+                Ok(room.insert(listed))
+            }
         }
     }
 
@@ -283,7 +337,8 @@ impl Disk {
     /// holds; a folder that the index holds paths beneath is none,
     /// whatever it holds; and any other folder is one where it held, when
     /// the tree first looked at it, a `.git` that is a repository's own
-    /// folder, or a file that names one. So one tree gives one answer for
+    /// folder, or a file that names one, and not the own folder of the
+    /// repository that is read. So one tree gives one answer for
     /// a folder, whatever is made or emptied in it later.
     pub(super) fn nested(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
         let key = self.fold.path_key(folder);
@@ -298,8 +353,14 @@ impl Disk {
 }
 
 /// Returns what the folder at `place`, whose path is `folder`, lists, in
-/// the working tree whose top is `top`.
-fn listed(top: &Path, folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
+/// the working tree whose top is `top` and whose repository's own folder
+/// is `own`.
+fn listed(
+    top: &Path,
+    own: Option<&Path>,
+    folder: &[u8],
+    place: &Path,
+) -> Result<Listed, TreeError> {
     let refused = |error: std::io::Error| failure::folder(folder, &error);
     let mut names = BTreeSet::new();
     for entry in std::fs::read_dir(place).map_err(refused)? {
@@ -308,8 +369,8 @@ fn listed(top: &Path, folder: &[u8], place: &Path) -> Result<Listed, TreeError> 
             names.insert(Vec::from(name));
         }
     }
-    let own = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
-    let repository = own && holds_a_repository(top, place);
+    let has_a_git = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
+    let repository = has_a_git && holds_a_repository(top, own, place);
     let rules = rules_among(&names, folder, place)?;
     Ok(Listed {
         names,

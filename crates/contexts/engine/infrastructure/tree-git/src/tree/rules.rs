@@ -18,7 +18,9 @@
 //! One file of rules holds [`MOST`] bytes at most. A larger one is not
 //! read: it refuses the working tree by its name, where it stands
 //! outside the folders, and fails the listing, where it is a folder's
-//! own, each as a file that cannot be read does.
+//! own, each as a file that cannot be read does, where git warns and
+//! goes on: `tests/it/rules.rs` and `tests/it/place/bound.rs` hold the
+//! two.
 
 use std::path::Path;
 

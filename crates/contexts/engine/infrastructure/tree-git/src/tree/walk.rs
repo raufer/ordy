@@ -98,7 +98,7 @@ impl Disk {
             let listed = self.listing(&folder.path, &folder.place)?;
             let held: Vec<Vec<u8>> = listed.names.iter().cloned().collect();
             let named = listed.rules.clone();
-            let stated = Self::stated(&folder, named.as_deref())?;
+            let stated = self.stated(&folder, named.as_deref())?;
             let as_held = self.fold.path_held(&folder.path);
             rules.enter(folder.depth, &as_held, stated.as_deref())?;
             for name in held {
@@ -131,9 +131,13 @@ impl Disk {
     /// Returns the bytes of the rules that `folder` states of itself: of
     /// the file `named`, the one of the names that it listed that git
     /// opens as its `.gitignore`. A link or a folder of that name states
-    /// nothing, as git reads none; a file that cannot be read, or that
-    /// holds more than a file of rules may, fails the listing.
-    fn stated(folder: &Walked, named: Option<&[u8]>) -> Result<Option<Vec<u8>>, TreeError> {
+    /// nothing, as git reads none; and so does a file that holds a link's
+    /// text, which is the link for the rules as it is for the listing,
+    /// where git, on a system without links, reads the text as rules:
+    /// `a_rules_file_that_is_a_link_s_text_states_no_rules` holds it. A
+    /// file that cannot be read, or that holds more than a file of rules
+    /// may, fails the listing.
+    fn stated(&self, folder: &Walked, named: Option<&[u8]>) -> Result<Option<Vec<u8>>, TreeError> {
         let Some(name) = named else {
             return Ok(None);
         };
@@ -142,15 +146,18 @@ impl Disk {
         };
         let (path, place) = (joined(&folder.path, name), folder.place.join(on_disk));
         match looked(&place, &path)? {
-            Some(metadata) if metadata.is_file() => at_most(&place, MOST)
-                .map(Some)
-                .map_err(|error| failure::place(&path, &error)),
+            Some(metadata) if metadata.is_file() && self.a_file(&path) == What::File => {
+                at_most(&place, MOST)
+                    .map(Some)
+                    .map_err(|error| failure::place(&path, &error))
+            }
             Some(_) | None => Ok(None),
         }
     }
 
     /// Returns what the walk of the untracked paths met at `at`, where it
-    /// is the walk's to hold or to go down into: a file, a link or a
+    /// is the walk's to hold or to go down into: a file, which is never
+    /// a link's text since the index does not hold it, a link or a
     /// nested repository, or a folder; and nothing where the index holds
     /// the path, a rule ignores it, or neither of those stands there.
     fn met(

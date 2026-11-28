@@ -12,13 +12,12 @@ use std::ffi::OsStr;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use ordy_tree_git::Repository;
 use ports::TreeError;
 use ports_suite::tree::{Folder, Prepared};
 
-use crate::git::{add, commit, git, listed_by_git, states};
+use crate::git::{commit, git, listed_by_git, states};
 use crate::home::{at_home, listed, these};
-use crate::room::{FOLLOWED, Locked, holding, room};
+use crate::room::{FOLLOWED, Locked, apart, asked, holding, of_one_file, room};
 
 /// Why a configuration whose way leaves the folder that holds it refuses.
 const LEAVES: &str =
@@ -30,12 +29,6 @@ const NONE: &str = "what it holds is no configuration in git's form";
 /// What a configuration states that gives a working tree one of its own.
 const OF_ITS_OWN: &str = "[extensions]\n\tworktreeConfig = true\n";
 
-/// Returns a repository named `name`, with a home beside it, that holds
-/// `main.py`, not recorded.
-fn of_one_file(name: &str) -> Folder {
-    holding(name, &Prepared::new().file("main.py", "main = 1\n"))
-}
-
 /// Returns the refusal of a repository whose file `name` is not its own
 /// to read, for `why`.
 fn refusal(name: &str, why: &str) -> Result<(), TreeError> {
@@ -43,25 +36,6 @@ fn refusal(name: &str, why: &str) -> Result<(), TreeError> {
         what: format!("The repository's own `{name}`"),
         why: why.to_owned(),
     })
-}
-
-/// Returns how the repository at `folder` is opened: as it is, or how it
-/// is refused.
-fn asked(folder: &Path) -> Result<(), TreeError> {
-    Repository::open(folder).map(|_| ())
-}
-
-/// Returns a repository named `name` whose own folder stands apart from
-/// its working tree, in the folder `own` of its home, and which holds
-/// `files`, none recorded.
-fn apart(name: &str, files: &Prepared) -> Folder {
-    let folder = Folder::fresh(room(), name);
-    let own = folder.home().join("own");
-    let made = ["init", "--quiet", "--separate-git-dir"].map(OsStr::new);
-    let words = [&made[..], &[own.as_os_str()]].concat();
-    let _ = git(folder.home(), folder.path(), &words);
-    add(folder.home(), files, folder.path());
-    folder
 }
 
 /// Returns a linked working tree named `name` of the repository `of`, in

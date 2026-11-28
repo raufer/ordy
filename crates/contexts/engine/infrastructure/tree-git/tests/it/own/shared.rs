@@ -5,7 +5,7 @@
 
 use std::os::unix::fs::symlink;
 
-use crate::git::{git, listed_by_git, states};
+use crate::git::{git, listed_by_git, states, stopped_as};
 use crate::home::{listed, these};
 use crate::own::made::{
     LEAVES, NO_INDEX, SHARED, SPLIT, UNREAD, led_out, linked, refusal_at, refused, split, tracking,
@@ -188,4 +188,31 @@ fn the_shared_index_of_a_linked_working_tree_is_looked_for_in_its_own_folder() {
         Ok(these([".gitignore", "a.py", "seen.log"]))
     );
     assert_eq!(by_the_adapter, Ok(listed_by_git(folder.home(), &tree)));
+}
+
+/// A shared index that states no checksum cannot be held to the id by which the index names it, and refuses the working tree by its name, as git stops there.
+///
+/// Scenario: a repository as above has its index split by git, and the checksum at the end of its shared index, twenty bytes, is then overwritten with zeros, which is how an index states that it has none. The working tree is asked for, and git is asked for the paths that its index holds, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - the working tree is refused as unreadable, by the shared index that the index names, which states no checksum;
+/// - git stops too.
+#[test]
+fn a_shared_index_that_states_no_checksum_refuses_the_working_tree_by_its_name() {
+    let (folder, shared) = split_at("own-index-split-unsealed");
+    let (home, top) = (folder.home(), folder.path());
+    let mut bytes = std::fs::read(&shared).expect("the shared index is read");
+    let sealed = bytes.len().saturating_sub(20);
+    bytes.truncate(sealed);
+    bytes.extend_from_slice(&[0; 20]);
+    std::fs::remove_file(&shared).expect("the shared index is removed");
+    std::fs::write(&shared, bytes).expect("the shared index is written");
+
+    let by_the_adapter = refusal_at(top);
+    let git_stops = stopped_as(&[("HOME", home.as_os_str())], top, &["ls-files"]).is_some();
+
+    let no_checksum =
+        "it states no checksum, and a shared index is held to the id by which the index names it";
+    assert_eq!(by_the_adapter, Some(refused(SHARED, no_checksum)));
+    assert!(git_stops);
 }

@@ -15,8 +15,8 @@
 //! every repository is opened, `user.rs` that no
 //! file of a user's and no variable of git's own takes part, `names.rs`
 //! the names that it lists, `nested.rs` which folders are nested
-//! repositories, and `reading.rs` what one tree remembers and what it
-//! looks at again;
+//! repositories, `links/` a checkout on a system without links, and
+//! `reading.rs` what one tree remembers and what it looks at again;
 //! `home.rs` writes a user's files and lists a working tree, `git.rs`
 //! runs the program, and `room.rs` says where the folders are made. The
 //! prepared trees hold links, which the tests make on Unix.
@@ -29,6 +29,8 @@ mod dot_git;
 mod git;
 #[cfg(unix)]
 mod home;
+#[cfg(unix)]
+mod links;
 #[cfg(unix)]
 mod names;
 #[cfg(unix)]

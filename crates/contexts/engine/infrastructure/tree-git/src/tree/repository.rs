@@ -5,13 +5,15 @@
 use std::path::{Path, PathBuf};
 
 use gix::bstr::BString;
+use gix::config::Source;
+use gix::discover::DOT_GIT_DIR as DOT_GIT;
 use ports::{TreeError, WorkingTrees};
 
-use super::configuration::judged;
+use super::configuration::{judged, taken};
 use super::failure::written;
 use super::fold::Fold;
 use super::handle::GitTree;
-use super::refused::{inside, refused};
+use super::refused::{elsewhere, inside, refused};
 
 /// The setting of git's that names an exclude file.
 const EXCLUDES: &str = "core.excludesFile";
@@ -21,6 +23,41 @@ const EXCLUDES: &str = "core.excludesFile";
 /// repository: a home, the asker's own or a user's by name, and the
 /// folder of a git program.
 const BY_WHO_ASKS: [&str; 2] = ["~", "%(prefix)/"];
+
+/// The library's own key that names another file as a working tree's
+/// index, stated here as naming the index's own name: git has no such
+/// key, and reads the index where it stands.
+const INDEX_WHERE_GIT_READS_IT: &str = "gitoxide.core.indexFile=index";
+
+/// Returns how every repository is opened, whoever owns it: with the
+/// repository's own configuration alone, and with the library's full
+/// trust, enforced. So what that configuration states is honoured for
+/// every asker, where the library would honour it for the owner alone
+/// and pass over, for anyone else, the working tree that it names: one
+/// repository gives one answer whoever asks. The library then asks
+/// nothing of who owns the repository or its working tree.
+///
+/// Full trust starts no program and reads no file outside the
+/// repository in what this crate asks of the library. Opening a
+/// repository, reading its configuration and its index, giving an object
+/// and matching a rule start none under any trust; the library's parts
+/// that run a filter, an editor, a credential helper or a signing
+/// program are not built; and the one program that an opening can
+/// start, git itself, asked where the configuration of its installation
+/// stands, is behind a permission that is denied here. What full trust
+/// adds is what the configuration states: a working tree, for which the
+/// folder asked is refused where it is another, after the system is
+/// asked whether a folder stands there and where it resolves to; and, by
+/// the library's own key, an index. That key is stated here after the
+/// repository's own configuration, with the index's own name, so that
+/// whatever a repository states under it changes nothing: neither
+/// whether the repository opens, which an empty value would refuse, nor
+/// which index is read, which `index.rs` reads where git does.
+fn opening() -> gix::open::Options {
+    gix::open::Options::isolated()
+        .with_enforced_trust(gix::sec::Trust::Full)
+        .config_overrides([INDEX_WHERE_GIT_READS_IT])
+}
 
 /// Returns whether the two places are one: spelled alike, or resolved to
 /// one by the system, whatever link or spelling leads to each. Two
@@ -40,7 +77,8 @@ fn same(one: &Path, other: &Path) -> bool {
 /// no variable of the environment and no configuration of a user or of
 /// the machine is read, so that no exclude file, hook, filter, alias,
 /// credential or address of theirs takes part, and one repository gives
-/// one working tree whoever asks. Each of the two files is judged before
+/// one working tree whoever asks, and whoever owns it: every repository
+/// is opened in one way. Each of the two files is judged before
 /// the library opens anything, as `configuration.rs` says: one that is
 /// not the repository's own to read refuses the repository, and is not
 /// read.
@@ -79,7 +117,9 @@ impl Repository {
     /// [`TreeError::InsideRepository`], with the top as the system gives it,
     /// its links resolved, or as it was found where the system cannot
     /// resolve it, when it is a folder inside a repository and not its top:
-    /// a folder beneath the top, or the repository's own folder;
+    /// a folder beneath the top, or the repository's own folder. The top
+    /// is one that the folders give, a folder above the one asked, and
+    /// never a path that a file states;
     /// [`TreeError::NoWorkingTree`], when it lies inside a repository that
     /// has no working tree;
     /// [`TreeError::NoRepository`], when it can be read and neither it nor
@@ -95,18 +135,28 @@ impl Repository {
     /// and never read wrongly; and when its `config`, or a
     /// `config.worktree` that it reads, is reached from outside the
     /// repository, cannot be placed or read, or holds no configuration,
-    /// by the name of that file and with nothing of what it holds.
+    /// by the name of that file and with nothing of what it holds; and
+    /// when a file of the repository states its working tree elsewhere
+    /// than the folders give, by the place of that file, its `config`,
+    /// its `config.worktree` or the `gitdir` of a linked working tree's
+    /// own folder, and never with the path that it states.
     pub fn open(folder: impl AsRef<Path>) -> Result<Self, TreeError> {
         let named = written(folder.as_ref());
         let Ok(folder) = std::path::absolute(folder.as_ref()) else {
             return Err(TreeError::NoSuchFolder { folder: named });
         };
         judged(&folder)?;
-        let inner = gix::open_opts(folder.clone(), gix::open::Options::isolated())
+        let inner = gix::open_opts(folder.clone(), opening())
             .map_err(|error| refused(&folder, &named, &error))?;
         let top = match inner.workdir() {
             Some(stands) if same(stands, &folder) => Some(folder.clone()),
-            Some(stands) => return Err(inside(named, stands)),
+            Some(stands) if above_its_own(&folder, stands) => {
+                return Err(inside(named, stands));
+            }
+            Some(_) => {
+                let what = format!("The repository `{named}`");
+                return Err(elsewhere(&what, stating(&inner, &folder)));
+            }
             None => None,
         };
         let (fold, stated) = {
@@ -132,10 +182,12 @@ impl Repository {
     /// # Errors
     ///
     /// [`TreeError::NoWorkingTree`], when the repository has none, as a
-    /// bare one; [`TreeError::Unreadable`], when its index cannot be
-    /// read; and when the system will not say what stands on the way to
-    /// its own `info/exclude` or to the exclude file that it states, or
-    /// what such a way ends at cannot be read, as a folder cannot.
+    /// bare one; [`TreeError::Unreadable`], when its index is not its
+    /// own to read or cannot be read, as `index.rs` says; and when the
+    /// system will not say what stands on the way to its own
+    /// `info/exclude` or to the exclude file that it states, or what
+    /// such a way ends at cannot be read, as a folder cannot, or holds
+    /// more than a file of rules may.
     pub fn working_tree(&self) -> Result<GitTree, TreeError> {
         match &self.top {
             Some(top) => GitTree::working(
@@ -148,6 +200,33 @@ impl Repository {
                 folder: self.named.clone(),
             }),
         }
+    }
+}
+
+/// Returns whether `stands`, the working tree of the repository that was
+/// opened at `folder`, is the folder above it, as the folders give the
+/// working tree of a repository's own folder that is named `.git`.
+fn above_its_own(folder: &Path, stands: &Path) -> bool {
+    folder.ends_with(DOT_GIT) && folder.parent().is_some_and(|above| same(stands, above))
+}
+
+/// Returns the file that states the working tree of `repository`, which
+/// the library opened at `folder` and whose working tree is another
+/// folder than the folders give: the `gitdir` of its own folder, where
+/// the folder asked is the own folder of a linked working tree, which
+/// names its tree there; else its configuration, the `config.worktree`
+/// where the last statement of a working tree stands in that file, and
+/// the `config` otherwise.
+fn stating(repository: &gix::Repository, folder: &Path) -> &'static str {
+    if taken(folder).is_some_and(|taken| taken.names_its_tree) {
+        return "the `gitdir` of its own folder";
+    }
+    let own = repository.config_snapshot();
+    match own.plumbing().raw_value_with_section("core.worktree") {
+        Ok((_, section)) if section.meta().source == Source::Worktree => {
+            "its own `config.worktree`"
+        }
+        Ok(_) | Err(_) => "its own `config`",
     }
 }
 

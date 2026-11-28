@@ -9,6 +9,8 @@ use ports::TreeError;
 
 use super::disk::{Disk, Found, What, looked};
 use super::failure;
+use super::place::at_most;
+use super::rules::MOST;
 
 /// Is what the walk of the untracked paths asks of a working tree's
 /// exclude rules: it hands over each folder's own rules as it comes to the
@@ -129,7 +131,8 @@ impl Disk {
     /// Returns the bytes of the rules that `folder` states of itself: of
     /// the file `named`, the one of the names that it listed that git
     /// opens as its `.gitignore`. A link or a folder of that name states
-    /// nothing, as git reads none.
+    /// nothing, as git reads none; a file that cannot be read, or that
+    /// holds more than a file of rules may, fails the listing.
     fn stated(folder: &Walked, named: Option<&[u8]>) -> Result<Option<Vec<u8>>, TreeError> {
         let Some(name) = named else {
             return Ok(None);
@@ -139,7 +142,7 @@ impl Disk {
         };
         let (path, place) = (joined(&folder.path, name), folder.place.join(on_disk));
         match looked(&place, &path)? {
-            Some(metadata) if metadata.is_file() => std::fs::read(&place)
+            Some(metadata) if metadata.is_file() => at_most(&place, MOST)
                 .map(Some)
                 .map_err(|error| failure::place(&path, &error)),
             Some(_) | None => Ok(None),

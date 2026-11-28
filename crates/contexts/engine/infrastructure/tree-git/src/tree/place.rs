@@ -32,10 +32,14 @@
 //! steps. So no path asked is longer than the path of the place itself.
 //!
 //! The links on one way are counted, up to [`LINKS`], as many as the
-//! system follows on one path; one more, and the system will not say.
+//! system follows on one path; one more, and the system will not say. A
+//! link whose target is empty, which some systems let one make, leads
+//! nowhere, as the system answers a path through one.
 //!
 //! What a way ends at is opened once, by the plain path that was judged,
-//! and read from that opening. The way is judged and the file opened in
+//! and read from that opening, up to a bound that the caller gives and
+//! by no size asked beforehand: a file that holds more is not read, and
+//! is an error, however it grew. The way is judged and the file opened in
 //! one step, when a tree is made; a writer that changes the folders
 //! between the two is not guarded against, and nothing that a path can
 //! be asked would guard against one. A hard link is a file of each
@@ -135,6 +139,9 @@ pub(super) fn stood(start: &Path, along: &Path) -> std::io::Result<Stood> {
                 )));
             }
             let target = std::fs::read_link(&place)?;
+            if target.as_os_str().is_empty() {
+                return Ok(Stood::Nowhere);
+            }
             as_a_folder = if to_go.is_empty() {
                 as_a_folder || written_as_a_folder(&target)
             } else {
@@ -163,18 +170,39 @@ fn written_as_a_folder(path: &Path) -> bool {
 }
 
 /// Returns the bytes of the file at which the way `along` ends, from the
-/// folder `start`; and nothing where it ends nowhere, or outside.
+/// folder `start`, where it holds `most` bytes or fewer; and nothing
+/// where the way ends nowhere, or outside.
 ///
 /// # Errors
 ///
-/// As [`stood`]; and the system's own, where what stands at the end
-/// cannot be opened or read, a folder among it, which is no file of
-/// rules.
-pub(super) fn read(start: &Path, along: &Path) -> std::io::Result<Option<Vec<u8>>> {
+/// As [`stood`] and as [`at_most`].
+pub(super) fn read(start: &Path, along: &Path, most: usize) -> std::io::Result<Option<Vec<u8>>> {
     let Stood::Inside(place) = stood(start, along)? else {
         return Ok(None);
     };
+    at_most(&place, most).map(Some)
+}
+
+/// Returns the bytes of the file at `place`, which holds `most` bytes or
+/// fewer. One byte more than that is asked of the opening, and no size
+/// beforehand, so that a file which grows while it is read is held to
+/// the bound too.
+///
+/// # Errors
+///
+/// The system's own, where what stands there cannot be opened or read, a
+/// folder among it; and this function's own, where the file holds more
+/// than `most` bytes.
+pub(super) fn at_most(place: &Path, most: usize) -> std::io::Result<Vec<u8>> {
+    let one_more = u64::try_from(most).map_or(u64::MAX, |most| most.saturating_add(1));
     let mut bytes = Vec::new();
-    std::fs::File::open(place)?.read_to_end(&mut bytes)?;
-    Ok(Some(bytes))
+    let _ = std::fs::File::open(place)?
+        .take(one_more)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > most {
+        return Err(std::io::Error::other(format!(
+            "it holds more than {most} bytes, the most that is read of one file"
+        )));
+    }
+    Ok(bytes)
 }

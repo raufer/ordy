@@ -10,7 +10,9 @@
 //! repository's own configuration states, `place/` where a file of
 //! exclude rules stands, by what the folders are, and what the way to
 //! one may pass, `configuration.rs`
-//! where the repository's own configuration stands, `user.rs` that no
+//! where the repository's own configuration stands, `own/` the other
+//! files of a repository's own folders that the library opens and how
+//! every repository is opened, `user.rs` that no
 //! file of a user's and no variable of git's own takes part, `names.rs`
 //! the names that it lists, `nested.rs` which folders are nested
 //! repositories, and `reading.rs` what one tree remembers and what it
@@ -31,6 +33,8 @@ mod home;
 mod names;
 #[cfg(unix)]
 mod nested;
+#[cfg(unix)]
+mod own;
 #[cfg(unix)]
 mod place;
 #[cfg(unix)]

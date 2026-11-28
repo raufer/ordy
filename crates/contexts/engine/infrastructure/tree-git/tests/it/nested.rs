@@ -9,16 +9,8 @@ use ports::{Stands, Tree, TreeError, TreePath};
 use ports_suite::tree::{Folder, Prepared, assert_holds, assert_refuses};
 
 use crate::git::{add, checkout, git, listed_by_git, nested, repository, states};
+use crate::home::paths;
 use crate::room::{room, working};
-
-/// Returns the paths of the entries of `tree`, in their order.
-fn paths(tree: &impl Tree) -> Result<Vec<Vec<u8>>, TreeError> {
-    Ok(tree
-        .entries()?
-        .into_iter()
-        .map(|entry| entry.path.as_bytes().to_vec())
-        .collect())
-}
 
 /// Returns how `tree` refuses the bytes of `path`.
 fn refused(tree: &impl Tree, path: &str) -> Result<Vec<u8>, TreeError> {

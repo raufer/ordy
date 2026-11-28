@@ -10,16 +10,8 @@ use ports::{Tree, TreeError};
 use ports_suite::tree::{Folder, Prepared, assert_holds};
 
 use crate::git::{add, checkout, commit, git, listed_by_git, states};
+use crate::home::paths;
 use crate::room::{Locked, room, working};
-
-/// Returns the paths of the entries of `tree`, in their order.
-fn paths(tree: &impl Tree) -> Result<Vec<Vec<u8>>, TreeError> {
-    Ok(tree
-        .entries()?
-        .into_iter()
-        .map(|entry| entry.path.as_bytes().to_vec())
-        .collect())
-}
 
 /// The exclude rules are read in git's order, of files and of folders.
 ///

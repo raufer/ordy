@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a part that several portions of a namespace package hold, looked up in the portions' order as far as it is known, at one level and at two, and of the `__init__.py` files of one project that bear one name, each against a statement of `docs/spec/graph.md` (1.11, 2.38 and 2.39). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files under each order of its path.
+//! The tests of a part that several portions of a namespace package hold, looked up in the portions' order as far as it is known, at one level and at two, and of the `__init__.py` files of one project that bear one name, each against a statement of `docs/spec/graph.md` (1.11, 2.38, 2.41 to 2.46 and 2.50). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files under each order of its path.
 
 use crate::graph::IMPORT_STATEMENT;
 use crate::written::{Given, PARENT_PACKAGE, module_name, read};
@@ -233,4 +233,147 @@ fn two_inits_of_one_project_are_each_possible_and_the_first_of_two_modules_is_ta
         ])
     );
     assert_eq!(module_name("p/two/tool.py", &codebase), None);
+}
+
+/// Where each of two roots of one project holds an `__init__.py` of a namespace package and a module of one name in it, the module of each root gets a possible edge, and the first root's is not taken alone.
+///
+/// Scenario: the project `app` states the roots `app/core` and `app/plug`, in that order. Each holds a package `suite` whose `__init__.py` binds `__path__`, and `suite/gear.py`. `app/core/run.py` holds `import suite.gear`. Python loads the `__init__.py` and the `gear.py` of whichever of the two roots its path gives first.
+///
+/// Expected behavior:
+/// - `app/core/run.py` has a possible edge to each `gear.py` and, on the way, to each `__init__.py`, and no certain edge;
+/// - each `gear.py` bears the module name `suite.gear`.
+#[test]
+fn a_module_in_the_portions_of_two_roots_of_one_project_is_each_one_s_where_each_holds_an_init() {
+    let run = "app/core/run.py";
+    let (first, second) = ("app/core/suite/__init__.py", "app/plug/suite/__init__.py");
+    let (near, far) = ("app/core/suite/gear.py", "app/plug/suite/gear.py");
+    let projects: [(&str, &[&str]); 1] = [("app", &["app/core", "app/plug"])];
+    let binds = [(first, "__path__"), (second, "__path__")];
+    let imports = [(run, module("suite.gear"))];
+    let codebase = by_project(
+        &[run, first, near, second, far],
+        &projects,
+        &imports,
+        &binds,
+    );
+
+    let read = read(&codebase);
+
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            possible(run, first, PARENT_PACKAGE),
+            possible(run, near, IMPORT_STATEMENT),
+            possible(run, second, PARENT_PACKAGE),
+            possible(run, far, IMPORT_STATEMENT),
+        ])
+    );
+    let name = Some("suite.gear".to_owned());
+    assert_eq!(module_name(near, &codebase), name);
+    assert_eq!(module_name(far, &codebase), name);
+}
+
+/// A regular package that one portion alone holds is taken over a folder with no `__init__.py` of its name, also where that folder stands in the portion of the one `__init__.py`.
+///
+/// Scenario: of three projects, `pa` alone holds an `__init__.py` of `suite`, which binds `__path__`, and under it `suite/gear/cog.py`, in a folder with no `__init__.py`; `pb` holds a regular package `suite/gear` with `cog.py`. `pc/run.py` holds `import suite.gear.cog`. On every order of its path Python loads `pa/suite/__init__.py`, `pb/suite/gear/__init__.py` and `pb/suite/gear/cog.py`.
+///
+/// Expected behavior:
+/// - `pc/run.py` names `pb/suite/gear/cog.py` for certain, with `pa/suite/__init__.py` and `pb/suite/gear/__init__.py` on the way, each for certain, and has no other edge;
+/// - `pa/suite/gear/cog.py` bears no module name.
+#[test]
+fn a_regular_package_of_one_portion_is_taken_over_a_folder_of_the_one_init_s_portion() {
+    let (run, init) = ("pc/run.py", "pa/suite/__init__.py");
+    let (hidden, package, taken) = (
+        "pa/suite/gear/cog.py",
+        "pb/suite/gear/__init__.py",
+        "pb/suite/gear/cog.py",
+    );
+    let projects: [(&str, &[&str]); 3] = [("pa", &["pa"]), ("pb", &["pb"]), ("pc", &["pc"])];
+    let imports = [(run, module("suite.gear.cog"))];
+    let files = [init, hidden, package, taken, run];
+    let codebase = by_project(&files, &projects, &imports, &[(init, "__path__")]);
+
+    let read = read(&codebase);
+
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            certain(run, init, PARENT_PACKAGE),
+            certain(run, package, PARENT_PACKAGE),
+            certain(run, taken, IMPORT_STATEMENT),
+        ])
+    );
+    assert_eq!(module_name(hidden, &codebase), None);
+}
+
+/// A folder with no `__init__.py` that the portion of the one `__init__.py` lacks has no first portion that is known: a module that two of its portions hold is the own project's for a file of a project that holds one, and each one's, as possible, for a file of a project that holds none.
+///
+/// Scenario: of four projects, `pa` alone holds an `__init__.py` of `suite`, which binds `__path__`, and nothing else of it; `pb` and `pc` each hold `suite/gear/cog.py`, in a folder with no `__init__.py`. `pb/run.py` and `pd/run.py` each hold `import suite.gear.cog`. Python loads `pa/suite/__init__.py` and the `cog.py` of whichever of `pb` and `pc` its path gives first.
+///
+/// Expected behavior:
+/// - `pb/run.py` names its own project's `cog.py` for certain, with `pa/suite/__init__.py` on the way for certain, and has no edge to the one of `pc`;
+/// - `pd/run.py` has a possible edge to each `cog.py`, and a possible one to `pa/suite/__init__.py` on the way, though each time it is read gives that edge.
+#[test]
+fn a_folder_that_the_one_init_s_portion_lacks_has_no_known_first_portion() {
+    let (mine, theirs, init) = ("pb/run.py", "pd/run.py", "pa/suite/__init__.py");
+    let (own, other) = ("pb/suite/gear/cog.py", "pc/suite/gear/cog.py");
+    let projects: [(&str, &[&str]); 4] = [
+        ("pa", &["pa"]),
+        ("pb", &["pb"]),
+        ("pc", &["pc"]),
+        ("pd", &["pd"]),
+    ];
+    let imports = [mine, theirs].map(|run| (run, module("suite.gear.cog")));
+    let files = [init, mine, own, other, theirs];
+    let codebase = by_project(&files, &projects, &imports, &[(init, "__path__")]);
+
+    let read = read(&codebase);
+
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            certain(mine, init, PARENT_PACKAGE),
+            certain(mine, own, IMPORT_STATEMENT),
+            possible(theirs, init, PARENT_PACKAGE),
+            possible(theirs, own, IMPORT_STATEMENT),
+            possible(theirs, other, IMPORT_STATEMENT),
+        ])
+    );
+}
+
+/// A package that extends its path, in the portion of the one `__init__.py` of the package above it, gives its own `__init__.py` alone, though another portion holds an `__init__.py` of it, and its modules are found in each of its portions.
+///
+/// Scenario: of three projects, `pa` alone holds an `__init__.py` of `suite`, which binds `__path__`. `pa` and `pb` each hold `suite/kit/__init__.py`, each of which binds `__path__`, and `pb` alone holds `suite/kit/bolt.py`. `pc/first.py` holds `import suite.kit`, and `pc/second.py` holds `import suite.kit.bolt`. On every order of its path Python runs `pa/suite/kit/__init__.py`, never the one of `pb`, and loads `pb/suite/kit/bolt.py`.
+///
+/// Expected behavior:
+/// - `pc/first.py` names `pa/suite/kit/__init__.py` for certain, with `pa/suite/__init__.py` on the way, and has no edge to the `__init__.py` of `pb`;
+/// - `pc/second.py` names `pb/suite/kit/bolt.py` for certain, with the two `__init__.py` of `pa` on the way, each for certain;
+/// - `pb/suite/kit/__init__.py` bears no module name.
+#[test]
+fn a_nested_extending_package_in_the_one_init_s_portion_gives_its_own_init_alone() {
+    let (first, second) = ("pc/first.py", "pc/second.py");
+    let (outer, inner) = ("pa/suite/__init__.py", "pa/suite/kit/__init__.py");
+    let (unrun, bolt) = ("pb/suite/kit/__init__.py", "pb/suite/kit/bolt.py");
+    let projects: [(&str, &[&str]); 3] = [("pa", &["pa"]), ("pb", &["pb"]), ("pc", &["pc"])];
+    let binds = [outer, inner, unrun].map(|init| (init, "__path__"));
+    let imports = [
+        (first, module("suite.kit")),
+        (second, module("suite.kit.bolt")),
+    ];
+    let files = [outer, inner, unrun, bolt, first, second];
+    let codebase = by_project(&files, &projects, &imports, &binds);
+
+    let read = read(&codebase);
+
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            certain(first, outer, PARENT_PACKAGE),
+            certain(first, inner, IMPORT_STATEMENT),
+            certain(second, outer, PARENT_PACKAGE),
+            certain(second, inner, PARENT_PACKAGE),
+            certain(second, bolt, IMPORT_STATEMENT),
+        ])
+    );
+    assert_eq!(module_name(unrun, &codebase), None);
 }

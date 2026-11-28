@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's search order and of a regular package or a module that several projects hold: the own project's, whole and certain, each possible for a file whose own project holds none, and what the reading keeps of the names that several files bear, each against a statement of `docs/spec/graph.md` (1.10, 1.11, 2.36, 2.39, 2.40).
+//! The tests of a file's search order and of a regular package or a module that several projects hold: the own project's, whole and certain, each possible for a file whose own project holds none, and what the reading keeps of the names that several files bear, each against a statement of `docs/spec/graph.md` (1.10, 1.11, 2.36, 2.39, 2.40, 2.47 to 2.49 and 2.53).
 
 use std::collections::BTreeMap;
 
@@ -256,7 +256,7 @@ fn an_enclosing_project_is_another_project() {
     );
 }
 
-/// The kind of a name is the kind of the importing file's own project's: a namespace package over another project's regular package, and a regular package that closes the name before another project's namespace package.
+/// What a name is, is what the importing file's own project holds of it: a namespace package over another project's regular package, and a regular package that closes the name before another project's namespace package.
 ///
 /// Scenario: the projects `a` and `b`, each rooted at its own folder, each hold the package `pkg`: the `__init__.py` of `a` binds `__path__`, with the module `m`, and the one of `b` binds none, with the module `n`. `a/pkg/own.py` holds `import pkg.n`, and `b/pkg/own.py` holds `import pkg.m`.
 ///
@@ -264,7 +264,7 @@ fn an_enclosing_project_is_another_project() {
 /// - for the file of `a`, `pkg` is a namespace package: a certain edge to `b/pkg/n.py`, and a possible edge by a parent package to each of the two `__init__.py`;
 /// - for the file of `b`, `pkg` is its own regular package: `pkg.m` is a missing import, which names its own `__init__.py`, and no edge goes to a file of `a`.
 #[test]
-fn the_own_project_s_kind_decides_over_another_project_s() {
+fn what_the_own_project_holds_decides_what_a_name_is_over_another_project_s() {
     let (extends, regular) = ("a/pkg/__init__.py", "b/pkg/__init__.py");
     let (over, closed) = ("a/pkg/own.py", "b/pkg/own.py");
     let files = [extends, "a/pkg/m.py", over, regular, "b/pkg/n.py", closed];
@@ -290,7 +290,7 @@ fn the_own_project_s_kind_decides_over_another_project_s() {
     assert_eq!(missing(&read), ["pkg.m"]);
 }
 
-/// Where the importing file's own project holds none of a name, the first of the other projects, in the codebase's order, decides its kind.
+/// Where the importing file's own project holds none of a name, the first of the other projects, in the codebase's order, decides what the name is.
 ///
 /// Scenario: the projects `a`, `b` and `c`, each rooted at its own folder: `a` and `b` each hold the package `pkg`, `b` with the module `n`, and `c/main.py` holds `import pkg.n`. The codebase is read twice: where the `__init__.py` of `a`, the first, binds `__path__`, and where the one of `b` does.
 ///
@@ -299,7 +299,7 @@ fn the_own_project_s_kind_decides_over_another_project_s() {
 /// - where the first is a regular package, the name is read once in each project, each closed in its own folder: a possible edge to the `__init__.py` of `a`, where the name is held no further, a possible edge to `b/pkg/n.py`, and a possible edge by a parent package to the `__init__.py` of `b`;
 /// - neither reading writes a missing import.
 #[test]
-fn the_first_of_the_others_decides_the_kind_where_the_own_project_holds_none() {
+fn the_first_of_the_others_decides_what_a_name_is_where_the_own_project_holds_none() {
     let (first, second, main) = ("a/pkg/__init__.py", "b/pkg/__init__.py", "c/main.py");
     let files = [first, second, "b/pkg/n.py", main];
     let imports = [(main, module("pkg.n"))];

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a part that a package lacks: an external package's where every package above the part is a namespace package, and a missing import's under a regular package, whatever folder with no `__init__.py` it is looked up in, each against a statement of `docs/spec/graph.md` (2.21, 2.26, 2.27 and 2.39). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
+//! The tests of a part that a package lacks: an external package's where every package above the part is a namespace package, and a missing import's under a regular package, whatever folder with no `__init__.py` it is looked up in, each against a statement of `docs/spec/graph.md` (2.21, 2.26, 2.27, 2.49 and 2.51). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use crate::graph::{IMPORT_STATEMENT, Loads};
 use crate::written::{External, Missing, PARENT_PACKAGE, read};

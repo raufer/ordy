@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What one import names: the dotted name that it is looked up by, in each of its readings, with what that gives, and when (2.21 to 2.23, 2.26, 2.27 and 2.39 of `docs/spec/graph.md`).
+//! What one import names: the dotted name that it is looked up by, in each of its readings, with what that gives, and when (2.21 to 2.23, 2.26, 2.27 and 2.49 of `docs/spec/graph.md`).
 
 use std::rc::Rc;
 
@@ -21,7 +21,8 @@ pub(super) struct Reading {
     /// What it gives.
     pub(super) looked: Looked,
     /// For `from a.b import c` whose `a.b.c` gives nothing where `a.b` is
-    /// a namespace package that lacks `c`: the name `a.b` and what it
+    /// a namespace package that lacks `c`, as is every package above it:
+    /// the name `a.b` and what it
     /// gives, which the statement names where one of those files may make
     /// the name `c` (2.21).
     pub(super) package: Option<(Rc<str>, Looked)>,
@@ -46,7 +47,7 @@ pub(super) struct Statement<'given> {
     pub(super) loads: Loads,
     /// Each reading of the import: one, or one for each project that
     /// holds a regular package or a module of a part of which the file's
-    /// own project holds none (2.39); none for a relative name that names
+    /// own project holds none (2.44, 2.45, 2.48); none for a relative name that names
     /// nothing.
     pub(super) readings: Vec<Reading>,
     /// A relative name that names nothing, as it is written: what its
@@ -153,8 +154,8 @@ impl Reader<'_, '_> {
     /// name `a.b.c` and what it gives; or `a.b`, where `a.b.c` gives
     /// nothing at its last part, looked up in a regular package or a
     /// module, and `a.b` gives a file (2.17, 2.21); and, where `a.b` is a
-    /// namespace package that lacks `c`, `a.b.c` with what `a.b` gives
-    /// beside it.
+    /// namespace package that lacks `c`, as is every package above it,
+    /// `a.b.c` with what `a.b` gives beside it.
     fn of_a_name<'given>(
         &self,
         module: &str,

@@ -77,7 +77,7 @@ pub struct Statements {
     pub standard_library: u64,
 }
 
-/// How several files come to bear one name (2.39 of
+/// How several files come to bear one name (2.53 of
 /// `docs/spec/graph.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Way {
@@ -89,7 +89,7 @@ pub enum Way {
 }
 
 /// A dotted name that several files bear, as a builder was given it
-/// (2.40 of `docs/spec/graph.md`).
+/// (2.53 of `docs/spec/graph.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Borne {
     /// Which of the two ways it is.
@@ -214,7 +214,7 @@ impl Builder {
     }
 
     /// Says that the files that bear the dotted name `name` are the
-    /// `__init__.py` files of one namespace package (2.39 of
+    /// `__init__.py` files of one namespace package (2.41 of
     /// `docs/spec/graph.md`). It is kept for [`Builder::borne`], and not
     /// frozen.
     pub fn namespace(&mut self, name: &str) {
@@ -225,7 +225,7 @@ impl Builder {
     /// module name, with the paths of those files in their order and with
     /// which way it is: a namespace package's where the name was said to
     /// be one, and a regular package or a module of several projects
-    /// otherwise (2.40 of `docs/spec/graph.md`). A file given the name
+    /// otherwise (2.53 of `docs/spec/graph.md`). A file given the name
     /// twice bears it once.
     #[must_use]
     pub fn borne(&self) -> BTreeMap<String, Borne> {

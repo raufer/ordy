@@ -53,7 +53,7 @@ fn name_at(path: &str) -> Option<(Vec<&str>, bool)> {
 }
 
 /// Returns whether `looked` gives `file`, alone or among the several
-/// that bear one name (1.10, 2.39).
+/// that bear one name (1.10, 2.41, 2.49).
 fn gives(looked: &Looked, file: &str) -> bool {
     match &looked.gives {
         Given::File(given) => given == file,
@@ -79,7 +79,7 @@ fn parts<'f>(file: &'f str, codebase: &Codebase) -> Option<(Vec<&'f str>, bool)>
 
 /// Returns the module name of `file` in `codebase` (1.10): its name under
 /// the deepest root by which the lookup, in the file's own search order,
-/// gives that file, alone or among several (2.39), a name under a
+/// gives that file, alone or among several (2.41, 2.49), a name under a
 /// root being the file's path from it, its ending `.py` dropped, its parts
 /// joined by dots, an `__init__.py` naming its folder (1.8); and `None`
 /// where no root's name gives the file: where no root holds it, where its

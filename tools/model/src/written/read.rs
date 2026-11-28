@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, and the names that several files bear (2.21 to 2.27, 2.29 to 2.35, 2.39 and 2.40 of `docs/spec/graph.md`).
+//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, and the names that several files bear (2.21 to 2.27, 2.29 to 2.35, 2.41, 2.49 and 2.53 of `docs/spec/graph.md`).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -94,7 +94,7 @@ pub struct Writing {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AsRead {
     /// The edges between files, each once, in their order: each certain,
-    /// save the one that 2.24 gives as possible and those that 2.39 reads
+    /// save the one that 2.24 gives as possible and those that 2.41 and 2.49 read
     /// as possible.
     pub edges: Vec<Edge>,
     /// The edges into external packages.
@@ -117,7 +117,7 @@ pub struct AsRead {
     /// statements that write it (2.35).
     pub missing_lines: BTreeMap<Missing, NonZeroU32>,
     /// Each dotted name that several files bear, with those files and
-    /// with which way it is (2.40).
+    /// with which way it is (2.53).
     pub borne: BTreeMap<String, Borne>,
 }
 
@@ -192,7 +192,8 @@ pub(super) fn given(looked: &Looked) -> &[File] {
 /// Returns whether `from a.b import c`, whose name `whole` is looked up
 /// into `looked`, names what `package`, the lookup of `a.b`, gives (2.17,
 /// 2.21): where `whole` gives nothing and `a.b` gives a file or several,
-/// save where `a.b` is a namespace package that lacks `c` and none of its
+/// save where `a.b` is a namespace package that lacks `c`, as is every
+/// package above it, and none of its
 /// `__init__.py` may make the name, which is then an external package's
 /// (2.26).
 fn names_its_package(
@@ -218,7 +219,7 @@ fn names_its_package(
 /// nothing and the statement names what `a.b` gives (2.17, 2.21); for a
 /// star, `a.b`. There is one reading, or one for each project that holds
 /// a regular package or a module of a part of which the file's own
-/// project holds none (2.39). `Err` holds a relative name that names
+/// project holds none (2.44, 2.45, 2.48). `Err` holds a relative name that names
 /// nothing, by its dots, the module named after them and the name
 /// imported (2.23, 2.27).
 pub(super) fn targets(
@@ -378,7 +379,7 @@ fn statements(codebase: &Codebase) -> Vec<Statement> {
 /// Returns `codebase` read into its edges (2.21 to 2.25), the edges into
 /// its external packages (2.26) and each file's missing imports (2.27),
 /// each with the line that it keeps (2.29 to 2.35), and the names that
-/// several files bear (2.40).
+/// several files bear (2.53).
 /// Each import gives an edge by an import statement to each file that it
 /// names, and an edge by a parent package to each file on the way; a
 /// missing import names the last file that its name gives on the way; no
@@ -387,7 +388,7 @@ fn statements(codebase: &Codebase) -> Vec<Statement> {
 /// read once as certain and once as possible is certain (2.3). An edge to
 /// one of several files that bear one name is possible, and so is every
 /// edge of an import that is read once in each of several projects, which
-/// writes a missing import only where each reading writes one (2.39).
+/// writes a missing import only where each reading writes one (2.49).
 /// Each edge keeps the line of the first statement that gives it as it is
 /// kept (2.32), and every import has a line, so every edge read keeps one
 /// (2.33).

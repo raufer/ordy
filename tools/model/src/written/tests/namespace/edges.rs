@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the edges that a namespace package gives: to each of the several `__init__.py` that bear its name, to its modules, between its own `__init__.py` files, and into the external package of a part that it lacks, each against a statement of `docs/spec/graph.md` (2.21 to 2.26 and 2.39).
+//! The tests of the edges that a namespace package gives: to each of the several `__init__.py` that bear its name, to its modules, between its own `__init__.py` files, and into the external package of a part that it lacks, each against a statement of `docs/spec/graph.md` (2.21 to 2.26, 2.39, 2.41, 2.42, 2.45 and 2.52).
 
 use crate::graph::{IMPORT_STATEMENT, Loads};
 use crate::written::{External, Given, Import, Imported, Origin, PARENT_PACKAGE, read};

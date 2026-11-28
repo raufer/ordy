@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking held equal to the reference model's reading where several projects give the roots and several files bear one name, on codebases drawn from seeds (2.36 to 2.40 of `docs/spec/graph.md`).
+//! Linking held equal to the reference model's reading where several projects give the roots and several files bear one name, on codebases drawn from seeds (2.36 to 2.53 of `docs/spec/graph.md`).
 
 use std::collections::BTreeMap;
 

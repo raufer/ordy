@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The dotted names that several files of a codebase bear, each with its files and with which of the two ways it is (2.39 and 2.40 of `docs/spec/graph.md`).
+//! The dotted names that several files of a codebase bear, each with its files and with which of the two ways it is (2.53 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,7 +9,7 @@ use super::codebase::Codebase;
 use super::lookup::{Given, look_up};
 use super::names::module_name;
 
-/// How several files come to bear one name (2.39).
+/// How several files come to bear one name (2.53).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Way {
     /// They are the `__init__.py` files of one namespace package.
@@ -19,10 +19,10 @@ pub enum Way {
     SeveralProjects,
 }
 
-/// A dotted name that several files bear (2.40).
+/// A dotted name that several files bear (2.53).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Borne {
-    /// Which of the two ways of 2.39 it is.
+    /// Which of the two ways of 2.53 it is.
     pub way: Way,
     /// The files that bear the name, in the order of their paths.
     pub files: Vec<File>,
@@ -30,7 +30,7 @@ pub struct Borne {
 
 /// Returns each dotted name that several files of `codebase` bear, with
 /// those files in the order of their paths and with which way it is
-/// (2.39, 2.40): a file bears its module name (1.10, 1.11), and the files
+/// (2.53): a file bears its module name (1.10, 1.11), and the files
 /// of one name are the `__init__.py` files of a namespace package where
 /// the lookup gives them together, and a regular package or a module of
 /// several projects otherwise.

@@ -4,9 +4,9 @@
 
 ## Layer 1: each file's own project first
 
-Three projects, each rooted at its own folder: `orders` and `payments` each hold a regular package `helpers`, and `tools` holds a script. A file tries its own project's roots first (2.36 of [`graph.md`](../graph.md)), and a regular package closes its name where it is found (2.20 there). So `orders/app.py` names its own `helpers.audit`, for certain, and no edge goes from it to the package of `payments`. And `payments/app.py`, which writes the same statement, names nothing of `orders`: its own `helpers` holds no `audit`, and that is a missing import, as it is for Python, which never consults a second package (2.39 and 2.27 there).
+Three projects, each rooted at its own folder: `orders` and `payments` each hold a regular package `helpers`, and `tools` holds a script. A file tries its own project's roots first (2.36 of [`graph.md`](../graph.md)), and a regular package closes its name where it is found (2.20 there). So `orders/app.py` names its own `helpers.audit`, for certain, and no edge goes from it to the package of `payments`. And `payments/app.py`, which writes the same statement, names nothing of `orders`: its own `helpers` holds no `audit`, and that is a missing import, as it is for Python, which never consults a second package (2.47 and 2.27 there).
 
-`tools/report.py` is of a project that holds no `helpers`. Two projects hold one, and nothing written says which a run's path puts first: the statement is read once in each, and every edge so read is possible. The case gives its graph by its three projects alone: its layer 1 lists no project for the top, and reads the graph under no root of the top. In `orders` it names `audit.py`, with the `__init__.py` on the way; in `payments`, where the name is held no further, it names that `__init__.py`. It writes no missing import, since one of the two holds the name (2.39 there). So the forbid on the script is possibly broken, and the forbid between the two services is kept.
+`tools/report.py` is of a project that holds no `helpers`. Two projects hold one, and nothing written says which a run's path puts first: the statement is read once in each, and every edge so read is possible. The case gives its graph by its three projects alone: its layer 1 lists no project for the top, and reads the graph under no root of the top. In `orders` it names `audit.py`, with the `__init__.py` on the way; in `payments`, where the name is held no further, it names that `__init__.py`. It writes no missing import, since one of the two holds the name (2.48 and 2.49 there). So the forbid on the script is possibly broken, and the forbid between the two services is kept.
 
 ```toml layer-1
 [graphs.tree]
@@ -96,5 +96,5 @@ to = "orders/helpers/audit.py | payments/helpers/__init__.py"
 line = "ordy why tools/report.py --to orders/helpers/audit.py"
 words = ["why", "tools/report.py", "--to", "orders/helpers/audit.py"]
 exit = 0
-answer = "Sketch: the chain `tools/report.py`, `orders/helpers/audit.py`, its one edge possible, read in the project `orders`."
+answer = "Sketch: the chain `tools/report.py`, `orders/helpers/audit.py`, its one edge possible."
 ```

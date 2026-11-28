@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a namespace package: the `__init__.py` that extends its path, its portions, and the part that it lacks, as the lookup gives them, each against a statement of `docs/spec/graph.md` (2.20, 2.26, 2.37 and 2.38); `namespace/edges.rs` holds those of the edges that it gives, and the helpers here make a codebase under given roots or by project.
+//! The tests of a namespace package: the `__init__.py` that extends its path, its portions, and the part that it lacks, as the lookup gives them, each against a statement of `docs/spec/graph.md` (2.20, 2.26, 2.37, 2.38 and 2.40); `namespace/edges.rs` holds those of the edges that it gives, and the helpers here make a codebase under given roots or by project.
 
 use crate::graph::{Certainty, Edge, Loads};
 use crate::written::{Codebase, Found, Given, Import, Rooted, look_up};
@@ -236,4 +236,33 @@ fn a_module_beside_a_folder_with_no_init_gives_a_namespace_package_no_portion() 
     );
     assert_eq!(gives("pkg", "", &first), one("r2/pkg.py"));
     assert_eq!(lacking("pkg.a", &first), [(Given::Nothing, None)]);
+}
+
+/// Under given roots a namespace package's first portion is the one that Python searches first, so a module that two portions hold is the first portion's, for certain.
+///
+/// Scenario: under the given roots `pa` and `pb`, each root holds the package `suite`, whose `__init__.py` binds `__path__`, and `suite/gear.py`. `pb/run.py` holds `import suite.gear`. On that path Python runs `pa/suite/__init__.py` and loads `pa/suite/gear.py`.
+///
+/// Expected behavior:
+/// - `pb/run.py` names `pa/suite/gear.py` for certain, with `pa/suite/__init__.py` on the way, and has no edge to a file of `pb`;
+/// - `pb/suite/gear.py` bears no module name.
+#[test]
+fn under_given_roots_a_module_of_two_portions_is_the_first_portion_s() {
+    let run = "pb/run.py";
+    let (first, second) = ("pa/suite/__init__.py", "pb/suite/__init__.py");
+    let (taken, hidden) = ("pa/suite/gear.py", "pb/suite/gear.py");
+    let binds = [(first, "__path__"), (second, "__path__")];
+    let imports = [(run, Import::module("suite.gear", Loads::AtImport))];
+    let files = [first, taken, run, second, hidden];
+    let codebase = given(&files, &["pa", "pb"], &imports, &binds);
+
+    let read = crate::written::read(&codebase);
+
+    assert_eq!(
+        read.edges,
+        super::reading::sorted(&[
+            certain(run, first, crate::written::PARENT_PACKAGE),
+            certain(run, taken, crate::graph::IMPORT_STATEMENT),
+        ])
+    );
+    assert_eq!(crate::written::module_name(hidden, &codebase), None);
 }

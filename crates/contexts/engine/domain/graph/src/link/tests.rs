@@ -13,8 +13,8 @@ use crate::Found;
 use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
 mod bounds;
+mod given;
 mod hop;
-mod kinds;
 mod lazy;
 mod lines;
 mod names;

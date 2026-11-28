@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each file's search order and the names that several files bear, where projects give the roots: the `__init__.py` files of one namespace package, and a regular package or a module that several projects hold (2.25, 2.36, 2.39 and 2.40 of `docs/spec/graph.md`).
+//! Each file's search order and the names that several files bear, where projects give the roots: the `__init__.py` files of one namespace package, and a regular package or a module that several projects hold (2.25, 2.36, 2.41, 2.42, 2.47 to 2.49 and 2.53 of `docs/spec/graph.md`).
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{built, defines, from, loaded, module, says};
@@ -198,4 +198,28 @@ fn a_file_s_own_project_is_the_deepest_and_an_enclosing_project_is_another() {
     assert_eq!(loaded(&graph, "top.py"), both);
     let named = graph.file(inner).and_then(|file| graph.module(file));
     assert_eq!(named, Some("pkg"));
+}
+
+/// A file that stands under the top alone is of the top's project, so a module that the top holds is its own project's, taken for certain over another project's.
+///
+/// Scenario: the projects `.` and `pa` each give their own folder as their root, and each holds `tool.py`. `app.py`, which stands under no project but the top, holds `import tool`. On the path of the top's project, its root first, Python loads `tool.py` of the top.
+///
+/// Expected behavior:
+/// - `app.py` loads `tool.py` of the top, certain, and has no edge to `pa/tool.py`.
+#[test]
+fn a_file_under_the_top_alone_is_of_the_top_s_project() {
+    let files = [
+        ("app.py", says(vec![module("tool")], vec![])),
+        ("pa/tool.py", says(vec![], vec![])),
+        ("tool.py", says(vec![], vec![])),
+    ];
+
+    let builder = built(&files, &each_at_its_folder(&[".", "pa"]));
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    assert_eq!(
+        loaded(&graph, "app.py"),
+        [edge("tool.py", Certainty::Certain, IMPORT_STATEMENT)]
+    );
 }

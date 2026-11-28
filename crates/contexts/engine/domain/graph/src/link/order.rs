@@ -43,7 +43,7 @@ impl Order {
 /// For each root, by its place among those given at all, each project that
 /// gives it, by its place among the projects, with the root's place among
 /// the roots of that project: a root that two projects give is each one's
-/// own, at its own place in its own order (2.36, 2.39).
+/// own, at its own place in its own order (2.36, 2.48).
 pub(super) type Givers = Vec<Vec<(u32, u32)>>;
 
 /// The search orders of a codebase: one where roots are given, and else

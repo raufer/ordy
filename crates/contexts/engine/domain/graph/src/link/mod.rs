@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking: a codebase as written, read into the content of a graph (1.7 to 1.11 and 2.18 to 2.40 of `docs/spec/graph.md`).
+//! Linking: a codebase as written, read into the content of a graph (1.7 to 1.11 and 2.18 to 2.53 of `docs/spec/graph.md`).
 //!
 //! `codebase.rs` holds what is linked, a [`Codebase`]: its files, each
 //! with its kind and its facts, and what is found of its roots;

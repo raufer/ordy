@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a codebase holds in each folder, and what one part of a dotted name is in the places where it is looked up, by what it is in each (2.19, 2.20, 2.38 and 2.39 of `docs/spec/graph.md`).
+//! What a codebase holds in each folder, and what one part of a dotted name is in the places where it is looked up, by what it is in each (2.19, 2.20 and 2.38 to 2.50 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -41,8 +41,8 @@ enum Stands {
 /// What a part is in one place, with the place of its own folder.
 type Standing = (Place, Stands);
 
-/// How far the order of a namespace package's portions is known (2.38,
-/// 2.39).
+/// How far the order of a namespace package's portions is known (2.40,
+/// 2.43 to 2.46).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum First {
     /// Its first place stands first on every path: it is the portion of
@@ -58,7 +58,7 @@ pub(super) enum First {
     Searched,
 }
 
-/// One part of a dotted name, as one reading takes it (2.20, 2.38, 2.39).
+/// One part of a dotted name, as one reading takes it (2.20, 2.38, 2.41 to 2.48).
 #[derive(Clone, Debug)]
 pub(super) struct Part {
     /// Where the next part is looked up: a regular package's folder, a
@@ -291,8 +291,8 @@ impl<'given> Lookup<'given> {
     }
 
     /// Returns, for each project that gives the root of one of `holders`,
-    /// the one that the project's own search order gives first, each
-    /// once, in the projects' order (2.39): a root that two projects give
+    /// the one that the project's own roots give first, in their order, each
+    /// once, in the projects' order (2.48): a root that two projects give
     /// counts for each, at its own place in its own order.
     fn copies(&self, holders: &[Standing]) -> Vec<Standing> {
         let givers = |held: &Standing| {
@@ -320,7 +320,7 @@ impl<'given> Lookup<'given> {
     /// Returns the readings of a part that `holders` hold as a package or
     /// a module, none of them in a first portion that is known, `top`
     /// being the first of them in the order of the places and `within`
-    /// what is known of that order (2.20, 2.39). The own project's first
+    /// what is known of that order (2.20, 2.44 to 2.48). The own project's first
     /// holder decides what the part is, or `top` where it holds none, and
     /// a package that extends its path is a namespace package over
     /// `seen`. A module or a regular package is read once, closed there;
@@ -362,7 +362,7 @@ impl<'given> Lookup<'given> {
 
     /// Returns what `part` is in the places of `within`, the roots or the
     /// package that the part before it gave, one part for each reading
-    /// (2.19, 2.20, 2.38, 2.39). Where the first portion of `within` is
+    /// (2.19, 2.20, 2.38, 2.42 to 2.46). Where the first portion of `within` is
     /// known and holds a package or a module of the part, that one is
     /// taken, alone. Otherwise the readings are those of `among`; where
     /// no place holds a package or a module, the folders are one package
@@ -431,7 +431,7 @@ fn closed(held: Standing) -> Part {
 /// its path (2.38): its portion there first, and then its portion in each
 /// other place of `seen` where the part is a package or a folder with no
 /// `__init__.py`, in their order. It gives each `__init__.py` of its
-/// portions (2.39), and its own first portion is known where one
+/// portions (2.41), and its own first portion is known where one
 /// `__init__.py` bears its name.
 fn namespace(seen: &[Standing], decides: Standing) -> Part {
     let mut places = Vec::new();
@@ -461,7 +461,7 @@ fn namespace(seen: &[Standing], decides: Standing) -> Part {
 /// Returns the namespace package `package` as it is where the one
 /// `__init__.py` that decided it is known to run, as on a path that is
 /// given or in a first portion that is known: it gives that file alone,
-/// and its portion stands first (2.39).
+/// and its portion stands first (2.40, 2.43).
 fn alone(mut package: Part) -> Part {
     package.files = package.files.iter().copied().take(1).collect();
     package.first = First::Decided;

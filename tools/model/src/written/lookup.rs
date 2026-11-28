@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a dotted name gives a file, looked up part by part in the file's search order and then in each package, by what each part is there (2.19, 2.20 and 2.36 to 2.39 of `docs/spec/graph.md`).
+//! What a dotted name gives a file, looked up part by part in the file's search order and then in each package, by what each part is there (2.19, 2.20 and 2.36 to 2.50 of `docs/spec/graph.md`).
 
 use std::collections::BTreeSet;
 
@@ -12,14 +12,14 @@ use super::roots::joined;
 /// The name that an `__init__.py` binds where it extends its path (2.37).
 const PATH: &str = "__path__";
 
-/// What a dotted name gives (2.19, 2.20, 2.39).
+/// What a dotted name gives (2.19, 2.20, 2.41).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Given {
     /// One file: a package's `__init__.py`, or a module.
     File(File),
     /// The several `__init__.py` files that bear a namespace package's
     /// name, in the order of its portions: Python runs one of them, by the
-    /// order of its path, which this reading does not take (2.39).
+    /// order of its path, which this reading does not take (2.41).
     Several(Vec<File>),
     /// A package with no file: a namespace package that no `__init__.py`
     /// bears.
@@ -35,7 +35,7 @@ pub struct Looked {
     /// The files of each shorter prefix of the name that gives any, from
     /// the first part on: the packages that Python loads on the way
     /// (2.22). A prefix gives one file, or the several that bear a
-    /// namespace package's name (2.39).
+    /// namespace package's name (2.41).
     pub on_the_way: Vec<Vec<File>>,
     /// What the whole name gives.
     pub gives: Given,
@@ -68,7 +68,7 @@ enum Stands {
 }
 
 /// What is known of which portion of a namespace package stands first on
-/// its path (2.38, 2.39).
+/// its path (2.40, 2.43 to 2.46).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum First {
     /// The first of its places: the portion of the one `__init__.py` that
@@ -84,7 +84,7 @@ enum First {
     Searched,
 }
 
-/// One part of a dotted name, as one reading takes it (2.20, 2.38, 2.39).
+/// One part of a dotted name, as one reading takes it (2.20, 2.38, 2.41 to 2.48).
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Part {
     /// Where the next part is looked up: a regular package's folder, a
@@ -163,7 +163,7 @@ fn closed(held: &(Place, Stands)) -> Part {
 /// its path (2.38): its portion there first, and then its portion in each
 /// other place of `seen` where the part is a package or a folder with no
 /// `__init__.py`, in their order. It gives each `__init__.py` of its
-/// portions (2.39), and its first portion is known where one `__init__.py`
+/// portions (2.41), and its first portion is known where one `__init__.py`
 /// bears its name.
 fn namespace(decides: &(Place, Stands), seen: &[(Place, Stands)]) -> Part {
     let mut places = vec![decides.0.clone()];
@@ -195,7 +195,7 @@ fn namespace(decides: &(Place, Stands), seen: &[(Place, Stands)]) -> Part {
 /// Returns `package`, a namespace package, as Python reads it where the
 /// `__init__.py` that decided it is the one that runs, on a path that is
 /// given or in a portion that stands first: it gives that one file, and
-/// that file's portion is its first (2.39).
+/// that file's portion is its first (2.40, 2.43).
 fn decided(mut package: Part) -> Part {
     package.files.truncate(1);
     package.first = First::Decided;
@@ -216,8 +216,8 @@ fn folders(seen: &[(Place, Stands)], first: First) -> Part {
 }
 
 /// Returns, for each project that gives the root of one of `holders`, the
-/// one that the project's own search order gives first, each once, in the
-/// projects' order (2.39): a root that two projects give is each one's
+/// one that the project's own roots give first, in their order, each once, in the
+/// projects' order (2.48): a root that two projects give is each one's
 /// own, at its own place in its own order.
 fn copies<'held>(holders: &[&'held (Place, Stands)]) -> Vec<&'held (Place, Stands)> {
     let projects: BTreeSet<usize> = holders
@@ -241,7 +241,7 @@ fn copies<'held>(holders: &[&'held (Place, Stands)]) -> Vec<&'held (Place, Stand
 }
 
 /// Returns what `part` is in `places`, in their order, one part for each
-/// reading (2.19, 2.20, 2.38, 2.39); `within` says what is known of which
+/// reading (2.19, 2.20, 2.38, 2.42 to 2.48); `within` says what is known of which
 /// of the places stands first, where they are a namespace package's
 /// portions. Where no place holds a package or a module, the folders are
 /// one package with no file; and where no place holds anything, or the
@@ -365,7 +365,7 @@ fn whole(mut trail: Vec<Part>) -> Looked {
 /// of them Python takes is not known: where the file's own project holds
 /// none and several projects do, and where several portions do of a
 /// namespace package whose first portion is not known; then one for each
-/// (2.39). Each such reading takes a module or a regular package at that
+/// (2.44, 2.45, 2.48). Each such reading takes a package or a module at that
 /// part, so no reading of several is of an external package: a part that
 /// it lacks further on stands under a regular package, and is a missing
 /// import's (2.26, 2.27). A `from` that no project holds, the empty path

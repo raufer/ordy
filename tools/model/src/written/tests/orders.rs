@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of what is read in whose search order: a root that two projects give, each project's own copy of a name, a `from` statement read once in each of several projects, the certainty of 2.24, a file's module name, the way of a name that several files bear, and the names that extend a path, each against a statement of `docs/spec/graph.md` (1.10, 2.21, 2.24, 2.36, 2.37, 2.39 and 2.40).
+//! The tests of what is read in whose search order: a root that two projects give, each project's own copy of a name, a `from` statement read once in each of several projects, the certainty of 2.24, a file's module name, the way of a name that several files bear, and the names that extend a path, each against a statement of `docs/spec/graph.md` (1.10, 2.21, 2.24, 2.36, 2.37, 2.48, 2.49, 2.52 and 2.53).
 
 use crate::graph::IMPORT_STATEMENT;
 use crate::written::{Given, PARENT_PACKAGE, Way, module_name, read};
@@ -318,5 +318,78 @@ fn only_a_name_given_as_bound_at_the_top_level_extends_a_path() {
             file("r2/crate/two.py"),
             file("r3/crate/three.py"),
         ]
+    );
+}
+
+/// A package under a root that two projects give is taken once for a file of a third project: the name gives it alone, for certain.
+///
+/// Scenario: the projects `left` and `right` each give the one root `shared`, which holds a regular package `kit` with `bolt.py`; no other root holds a `kit`. `third/run.py`, of a third project, holds `import kit.bolt`. Python loads `shared/kit/__init__.py` and `shared/kit/bolt.py` on any path that holds `shared`.
+///
+/// Expected behavior:
+/// - `kit.bolt` has one reading for `third/run.py`, which gives `shared/kit/bolt.py`;
+/// - `third/run.py` names it for certain, with `shared/kit/__init__.py` on the way for certain.
+#[test]
+fn a_package_under_a_root_that_two_projects_give_is_taken_once_by_a_third() {
+    let (run, init, bolt) = (
+        "third/run.py",
+        "shared/kit/__init__.py",
+        "shared/kit/bolt.py",
+    );
+    let projects: [(&str, &[&str]); 3] = [
+        ("left", &["shared"]),
+        ("right", &["shared"]),
+        ("third", &["third"]),
+    ];
+    let imports = [(run, module("kit.bolt"))];
+    let codebase = by_project(&[init, bolt, run], &projects, &imports, &[]);
+
+    let readings = gives("kit.bolt", run, &codebase);
+    let read = read(&codebase);
+
+    assert_eq!(readings, [Given::File(bolt.to_owned())]);
+    assert_eq!(
+        read.edges,
+        sorted(&[
+            certain(run, init, PARENT_PACKAGE),
+            certain(run, bolt, IMPORT_STATEMENT),
+        ])
+    );
+}
+
+/// A module of one project beside a package of another whose `__init__.py` extends its path is kept as a name that several projects hold: each file is given to its own project's files alone, and no lookup gives the two together.
+///
+/// Scenario: the project `pa` holds the module `q.py`, and the project `pb` holds the package `q`, whose `__init__.py` binds `__path__`. No file imports anything.
+///
+/// Expected behavior:
+/// - each of the two files bears the module name `q`;
+/// - the reading keeps `q` with the two files, in the order of their paths, as a name that several projects hold.
+#[test]
+fn a_module_beside_an_extending_package_of_another_project_is_kept_as_several_projects() {
+    let (plain, extending) = ("pa/q.py", "pb/q/__init__.py");
+    let projects: [(&str, &[&str]); 2] = [("pa", &["pa"]), ("pb", &["pb"])];
+    let codebase = by_project(
+        &[plain, extending],
+        &projects,
+        &[],
+        &[(extending, "__path__")],
+    );
+
+    let read = read(&codebase);
+
+    let name = Some("q".to_owned());
+    assert_eq!(module_name(plain, &codebase), name);
+    assert_eq!(module_name(extending, &codebase), name);
+    let kept: Vec<_> = read
+        .borne
+        .iter()
+        .map(|(name, borne)| (name.as_str(), borne.way, borne.files.clone()))
+        .collect();
+    assert_eq!(
+        kept,
+        [(
+            "q",
+            Way::SeveralProjects,
+            vec![plain.to_owned(), extending.to_owned()]
+        )]
     );
 }

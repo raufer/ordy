@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A regular package, a module, a namespace package and its portions, under roots that are given, so that the search order is given whole and each name gives what Python takes first on that path (2.19, 2.20, 2.26, 2.27, 2.37 to 2.39 of `docs/spec/graph.md`).
+//! A regular package, a module, a namespace package and its portions, under roots that are given, so that the search order is given whole and each name gives what Python takes first on that path (2.19, 2.20, 2.26, 2.27, 2.37, 2.38 and 2.40 of `docs/spec/graph.md`).
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{built, defines, from, given, linked, loaded, module, says};
@@ -312,4 +312,34 @@ fn a_name_from_a_namespace_package_is_possible_where_its_init_may_make_it() {
     let sure = edge("r2/pkg/c.py", Certainty::Certain, IMPORT_STATEMENT);
     assert_eq!(read(&makes), [parent.clone(), possible]);
     assert_eq!(read(&plain), [parent, sure]);
+}
+
+/// Under given roots a namespace package's first portion is the one that Python searches first, so a module that two portions hold is the first portion's, for certain.
+///
+/// Scenario: under the given roots `pa` and `pb`, each root holds the package `suite`, whose `__init__.py` binds `__path__`, and `suite/gear.py`. `pb/run.py` holds `import suite.gear`. On that path Python runs `pa/suite/__init__.py` and loads `pa/suite/gear.py`.
+///
+/// Expected behavior:
+/// - `pb/run.py` names `pa/suite/gear.py` for certain, with `pa/suite/__init__.py` on the way, and has no edge to a file of `pb`;
+/// - `pb/suite/gear.py` has no module name.
+#[test]
+fn under_given_roots_a_module_of_two_portions_is_the_first_portion_s() {
+    let extending = || says(vec![], vec![defines("__path__", &[])]);
+    let files = [
+        ("pa/suite/__init__.py", extending()),
+        ("pa/suite/gear.py", says(vec![], vec![])),
+        ("pb/run.py", says(vec![module("suite.gear")], vec![])),
+        ("pb/suite/__init__.py", extending()),
+        ("pb/suite/gear.py", says(vec![], vec![])),
+    ];
+
+    let snapshot = built(&files, &given(&["pa", "pb"])).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let expected = [
+        certain("pa/suite/__init__.py", PARENT_PACKAGE),
+        certain("pa/suite/gear.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(loaded(&graph, "pb/run.py"), expected);
+    let hidden = graph.file("pb/suite/gear.py").unwrap();
+    assert_eq!(graph.module(hidden), None);
 }

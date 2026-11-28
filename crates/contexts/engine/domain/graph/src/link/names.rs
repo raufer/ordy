@@ -66,7 +66,7 @@ impl<'file> Named<'file> {
     /// Returns the module name of the file at `path`, the file `file` of
     /// the codebase of `lookups`: its name under the deepest root by which
     /// the lookup, in the file's own search order, gives that file, alone
-    /// or among several (1.10, 2.39); none where no root's name gives it
+    /// or among several (1.10, 2.41, 2.49); none where no root's name gives it
     /// (1.11).
     pub(super) fn of(path: &'file str, file: usize, lookups: &mut Lookups<'_, '_>) -> Option<Self> {
         let index = lookups.index();

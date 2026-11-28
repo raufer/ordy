@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Where a part that a package lacks is an external package's and where it is a missing import's: by whether each package above the part is a namespace package, and never an external package's for a statement that has several readings (2.21, 2.26, 2.27 and 2.39 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
+//! Where a part that a package lacks is an external package's and where it is a missing import's: by whether each package above the part is a namespace package, and never an external package's for a statement that has several readings (2.21, 2.26, 2.27, 2.49 and 2.51 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{

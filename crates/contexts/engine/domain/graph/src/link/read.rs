@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import as its edges, an edge into an external package or a missing import (2.21 to 2.27 and 2.36 to 2.40 of `docs/spec/graph.md`).
+//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import as its edges, an edge into an external package or a missing import (2.21 to 2.27 and 2.36 to 2.53 of `docs/spec/graph.md`).
 
 use std::fmt;
 use std::num::NonZeroU32;
@@ -297,7 +297,7 @@ fn makes<'given>(
 
 /// Says to `builder` which of the names that several files bear the
 /// `__init__.py` files of one namespace package bear: those that the
-/// lookup gives one of their files together (2.39, 2.40).
+/// lookup gives one of their files together (2.41, 2.53).
 fn borne(
     codebase: &Codebase<'_>,
     named: &[Option<Named<'_>>],
@@ -339,7 +339,7 @@ struct Gives {
 
 impl Gives {
     /// Returns what `statement`, written in the file at `place`, gives
-    /// (2.21 to 2.27, 2.39): for each of its readings, an edge by an
+    /// (2.21 to 2.27, 2.41, 2.49): for each of its readings, an edge by an
     /// import statement to each file that it names, and an edge by a
     /// parent package to each file on the way. An edge to one of several
     /// files that bear one name is possible, and so is every edge where

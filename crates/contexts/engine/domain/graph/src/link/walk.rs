@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a dotted name gives a file, looked up part by part in the file's search order, each prefix read once for each order; and every dotted name that gives some file of the codebase something (2.19, 2.20 and 2.39 of `docs/spec/graph.md`).
+//! What a dotted name gives a file, looked up part by part in the file's search order, each prefix read once for each order; and every dotted name that gives some file of the codebase something (2.19, 2.20 and 2.39 to 2.50 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -12,7 +12,7 @@ use super::order::{Order, Place};
 pub(super) type Met = Rc<[Rc<[usize]>]>;
 
 /// What a dotted name gives a file: a file, by its place in the codebase's
-/// list, several, a package with no file, or nothing (2.19, 2.20, 2.39).
+/// list, several, a package with no file, or nothing (2.19, 2.20, 2.41).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Given {
     /// One file: a package's `__init__.py`, or a module.
@@ -196,7 +196,7 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// package of a part and it is not known which Python takes: where
     /// the file's own project holds none and several projects do, and
     /// where several portions do of a namespace package whose first
-    /// portion is not known; then one for each (2.39). Each such reading
+    /// portion is not known; then one for each (2.44, 2.45, 2.48). Each such reading
     /// takes a module or a regular package there, so none names an
     /// external package: a part lacking further on stands under a
     /// regular package, which

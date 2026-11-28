@@ -97,8 +97,7 @@ pub struct Dropped {
 /// its root is inferred (1.19).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Why {
-    /// Its file states its layout in a form that this version does not
-    /// read.
+    /// Its file is of a form that this version does not read.
     NotRead,
     /// Its file is invalid.
     Invalid,

@@ -34,7 +34,7 @@ pub struct UsedRoot {
 /// Why a project was passed over (9.2 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// Its file states its layout in a form that this version does not read.
+    /// Its file is of a form that this version does not read.
     Form,
     /// Its file is invalid, as these words of what read it say.
     Invalid {

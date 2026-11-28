@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges of a frozen graph, in both directions: those that go from a file, those that go to it, and the labels of their mechanisms.
+//! The edges of a frozen graph, in both directions: those that go from a file, those that go to it, the line that each keeps, and the labels of their mechanisms.
 
+use std::cmp::Ordering;
 use std::iter::Zip;
+use std::num::NonZeroU32;
 use std::slice::Iter;
 
 use zerocopy::byteorder::little_endian::U32;
 
 use super::files::ids;
 use super::view::Graph;
-use crate::edge::{Edge, Manner};
+use crate::edge::{Edge, Manner, identity};
 use crate::id::{FileId, MechanismId, Role};
+use crate::line;
 use crate::snapshot::{Section, between, place};
 
 /// Which end of its edges a file is.
@@ -105,6 +108,43 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
                 .iter()
                 .zip(manner.unwrap_or_default()),
         }
+    }
+
+    /// Returns the line that `edge` keeps: the line, counted from 1, on
+    /// which the first statement of the file that it goes from that gives
+    /// it as it is kept starts (2.32 of `docs/spec/graph.md`); none where
+    /// no statement gives it so, and for an edge that the graph does not
+    /// hold. The edge is found by what tells two edges apart, its two
+    /// files, its mechanism and its hop word, whatever certainty it is
+    /// asked with; so an edge asked as it goes to a file has the line of
+    /// the file that it goes from.
+    #[must_use]
+    pub fn line(&self, edge: Edge<R>) -> Option<NonZeroU32> {
+        let offsets = self.sections.numbers(Section::OutOffsets);
+        let range = between(offsets, place(edge.from.index()))?;
+        let targets = self.sections.numbers(Section::OutTargets);
+        let manners = self.sections.numbers(Section::OutManners);
+        let lines = self.sections.numbers(Section::OutLines);
+        let asked = Manner {
+            certainty: edge.certainty,
+            loads: edge.loads,
+            mechanism: u16::try_from(edge.mechanism.index()).ok()?,
+        };
+        let asked = (edge.to.index(), identity(asked.word()));
+        let (mut low, mut high) = (range.start, range.end);
+        while low < high {
+            let middle = low + (high - low) / 2;
+            let held = (
+                targets.get(middle)?.get(),
+                identity(manners.get(middle)?.get()),
+            );
+            match held.cmp(&asked) {
+                Ordering::Less => low = middle + 1,
+                Ordering::Greater => high = middle,
+                Ordering::Equal => return line::of(lines.get(middle)?.get()),
+            }
+        }
+        None
     }
 
     /// Returns the graph's mechanisms, in the order of their labels.

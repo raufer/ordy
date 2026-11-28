@@ -12,7 +12,7 @@ use crate::written::{Written, written};
 
 /// Returns the snapshot that `drawn`, linked, freezes to,
 /// its files given in an order drawn from `rng`.
-fn linked(drawn: &Written, rng: &mut Rng) -> Option<Snapshot> {
+pub(crate) fn linked(drawn: &Written, rng: &mut Rng) -> Option<Snapshot> {
     let facts = drawn.facts();
     let mut files: Vec<ordy_graph::Written<'_>> = drawn
         .paths
@@ -34,12 +34,27 @@ fn linked(drawn: &Written, rng: &mut Rng) -> Option<Snapshot> {
 }
 
 /// Returns the model's hop word for `loads`.
-const fn hop_word(loads: Loads) -> graph::Loads {
+pub(crate) const fn hop_word(loads: Loads) -> graph::Loads {
     match loads {
         Loads::AtImport => graph::Loads::AtImport,
         Loads::Later => graph::Loads::Later,
         Loads::ForTypes => graph::Loads::ForTypes,
     }
+}
+
+/// Returns `edge`, an edge of `graph`, as the model holds an edge.
+pub(crate) fn as_modelled(graph: &Graph<'_, Head>, edge: ordy_graph::Edge<Head>) -> Edge {
+    let certainty = match edge.certainty {
+        Certainty::Certain => graph::Certainty::Certain,
+        Certainty::Possible => graph::Certainty::Possible,
+    };
+    Edge::known(
+        graph.path(edge.from).unwrap_or_default(),
+        graph.path(edge.to).unwrap_or_default(),
+        certainty,
+        hop_word(edge.loads),
+        graph.label(edge.mechanism).unwrap_or_default(),
+    )
 }
 
 /// Returns the edges between the files of `graph`, as the model holds
@@ -48,19 +63,7 @@ fn edges(graph: &Graph<'_, Head>) -> Vec<Edge> {
     let mut edges: Vec<Edge> = graph
         .files()
         .flat_map(|file| graph.edges_from(file))
-        .map(|edge| {
-            let certainty = match edge.certainty {
-                Certainty::Certain => graph::Certainty::Certain,
-                Certainty::Possible => graph::Certainty::Possible,
-            };
-            Edge::known(
-                graph.path(edge.from).unwrap_or_default(),
-                graph.path(edge.to).unwrap_or_default(),
-                certainty,
-                hop_word(edge.loads),
-                graph.label(edge.mechanism).unwrap_or_default(),
-            )
-        })
+        .map(|edge| as_modelled(graph, edge))
         .collect();
     edges.sort();
     edges
@@ -93,7 +96,7 @@ fn outside(graph: &Graph<'_, Head>) -> (Outside, Outside) {
 
 /// Linking reads the edges, the edges into external packages and the missing imports that the reference model reads.
 ///
-/// Scenario: 600 codebases are drawn from the seeds 0 to 599 by `written`: up to 14 files in 1 to 4 folders, under one of eight lists of roots, nested roots and a root that is a package among them, with packages with and without an `__init__.py`, modules beside packages, and files that no statement can name; each file with up to 5 imports, by `import`, by `from` and by a star, named from the top and by 1 to 3 dots, three in four of the names from the top among those that the paths spell, some written `lazy`, standing in eleven places, and up to 3 definitions, `__getattr__` among their names; one file in three lists up to 3 modules as lazy, and one codebase in five runs under the lazy mode `all`. Each is given to the model with the hop word of each statement and the names that each file binds, and to `link` as files with their facts, twice, each time in a shuffled order, and what it gives is frozen and opened.
+/// Scenario: 600 codebases are drawn from the seeds 0 to 599 by `written`: up to 14 files in 1 to 4 folders, under one of eight lists of roots, nested roots and a root that is a package among them, with packages with and without an `__init__.py`, modules beside packages, and files that no statement can name; each file with up to 5 imports, by `import`, by `from` and by a star, named from the top and by 1 to 3 dots, three in four of the names from the top among those that the paths spell, some written `lazy`, standing in eleven places, each on one of the lines 2 to 9, one file in two with one of its imports written once more on a drawn line and one in three with its first `from a import b` written as `import a.b` on the line below, and up to 3 definitions, `__getattr__` among their names; one file in three lists up to 3 modules as lazy, and one codebase in five runs under the lazy mode `all`. Each is given to the model with the hop word of each statement and the names that each file binds, and to `link` as files with their facts, twice, each time in a shuffled order, and what it gives is frozen and opened.
 ///
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;

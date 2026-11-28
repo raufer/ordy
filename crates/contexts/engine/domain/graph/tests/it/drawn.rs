@@ -312,7 +312,7 @@ impl Content {
                             Certainty::Possible
                         };
                         let loads = hop_word(edge.loads);
-                        builder.edge(&edge.from, &edge.to, certainty, loads, edge.label);
+                        builder.edge(&edge.from, &edge.to, certainty, loads, edge.label, None);
                     }
                 }
                 Given::Unit(at) => {
@@ -334,12 +334,12 @@ impl Content {
                 },
                 Given::External(at) => {
                     if let Some((path, root, loads)) = self.externals.get(at) {
-                        builder.external(path, root, hop_word(*loads));
+                        builder.external(path, root, hop_word(*loads), None);
                     }
                 }
                 Given::Missing(at) => {
                     if let Some((path, name, loads)) = self.missing.get(at) {
-                        builder.missing(path, name, hop_word(*loads));
+                        builder.missing(path, name, hop_word(*loads), None);
                     }
                 }
             }

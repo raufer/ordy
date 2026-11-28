@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A graph given as its codebase is written: its roots and its statements read into edges by the reference model, the external packages and the missing imports that it states held to what the statements keep, each statement that cannot be read refused at its line, and a name that a file binds read as a possible edge.
+//! A graph given as its codebase is written: its roots and its statements read into edges by the reference model, the external packages and the missing imports that it states held to what the statements keep, each statement that cannot be read refused at its line, each statement placed on the line of its place in the list, and a name that a file binds read as a possible edge.
 
 use model::Model;
+use toml::de::DeTable;
 
 use crate::case::checked;
-use crate::first::Held;
+use crate::first::fields::Fields;
+use crate::first::{At, Held, placed};
 
 use super::given::{pages, planted};
 
@@ -268,4 +270,48 @@ fn an_item_of_binds_that_names_no_file_of_the_graph_or_no_name_is_refused_at_its
     for (to, failure) in members.iter().zip(failures) {
         assert_eq!(failure, Err(vec![refused.to_owned()]), "{to}");
     }
+}
+
+/// Each statement of a graph given as written stands on the line of its place in the list, counted from 1, and every import of one statement on that statement's line.
+///
+/// Scenario: the runner places a list of four statements for the files `app.py` and `kit/__init__.py`: `import kit`; `from kit import saw, drill`, one statement that imports two names; `from kit import *`, written later; and, in `kit/__init__.py`, `import numpy`.
+///
+/// Expected behavior:
+/// - five imports are read, in the list's order: four of `app.py`, then one of `kit/__init__.py`;
+/// - they stand on the lines 1, 2, 2, 3 and 4: the two names of the second statement share its line, and the third statement stands on line 3, its place among the statements and not among the imports.
+#[test]
+fn each_statement_of_a_graph_given_as_written_stands_on_the_line_of_its_place_in_the_list() {
+    let text = r#"written = [
+  { in = "app.py", import = "kit" },
+  { in = "app.py", from = "kit", names = ["saw", "drill"] },
+  { in = "app.py", from = "kit", star = true, stands = "later" },
+  { in = "kit/__init__.py", import = "numpy" },
+]
+"#;
+    let at = At {
+        case: "placed.md",
+        text,
+        line: 1,
+    };
+    let document = DeTable::parse(text).unwrap();
+    let mut fields = Fields::new(at, document.get_ref(), 0);
+    let statements = fields.required("written").unwrap();
+    let files = ["app.py", "kit/__init__.py"].map(str::to_owned);
+
+    let imports = placed(at, statements, &files).unwrap();
+
+    let stood: Vec<(&str, u32)> = imports
+        .iter()
+        .map(|(file, import)| (file.as_str(), import.line.get()))
+        .collect();
+    assert_eq!(
+        stood,
+        [
+            ("app.py", 1),
+            ("app.py", 2),
+            ("app.py", 2),
+            ("app.py", 3),
+            ("kit/__init__.py", 4),
+        ]
+    );
 }

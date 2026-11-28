@@ -11,6 +11,7 @@ use super::builder::{Builder, Stated};
 use super::error::BuildError;
 use crate::edge::{Manner, identity};
 use crate::kind::Kind;
+use crate::line;
 use crate::snapshot::{Arc, Content, Snapshot, written};
 
 /// Returns the place of the text at `number` among the texts that `ranks`
@@ -31,8 +32,9 @@ pub(super) fn twice<T: Copy>(sorted: &[T], same: impl Fn(T, T) -> bool) -> Optio
 impl Builder {
     /// Returns the snapshot of the graph that was given: its files in the
     /// order of their paths, its edges, its units and its module names in
-    /// theirs, each edge that was given twice once, and certain where it
-    /// was given as certain.
+    /// theirs, each edge that was given twice once, certain where it was
+    /// given as certain, with the least line that it was given with as it
+    /// is kept, or none.
     ///
     /// # Errors
     ///
@@ -129,8 +131,9 @@ impl Builder {
 
     /// Returns the labels in order, and the edges by their source, their
     /// target and their manner, each once and certain where it was given as
-    /// certain; no edges where the labels are more than the two bytes of
-    /// an edge's mechanism tell apart.
+    /// certain, with the first line among those that it was given with as
+    /// it is kept, a line before none; no edges where the labels are more
+    /// than the two bytes of an edge's mechanism tell apart.
     fn arcs(&self, files: &[Option<u32>]) -> Result<(Vec<&str>, Option<Vec<Arc>>), BuildError> {
         let stranger = self
             .edges
@@ -166,11 +169,16 @@ impl Builder {
                     from: rank(files, edge.from)?,
                     to: rank(files, edge.to)?,
                     manner: manner.word(),
+                    line: line::word(edge.line),
                 })
             })
             .collect();
         let edges = edges.map(|mut edges| {
-            edges.sort_unstable();
+            // Of one edge, the certain giving stands before the possible
+            // one, and of one certainty the least line first.
+            edges.sort_unstable_by_key(|edge| {
+                (edge.from, edge.to, edge.manner, line::rank(edge.line))
+            });
             edges.dedup_by_key(|edge| (edge.from, edge.to, identity(edge.manner)));
             edges
         });

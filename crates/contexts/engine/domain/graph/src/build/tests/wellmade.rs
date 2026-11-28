@@ -55,7 +55,7 @@ fn a_dotted_name_whose_parent_gives_nothing_is_refused() {
 fn an_external_package_named_by_what_is_no_import_root_is_refused() {
     let entering = |package: &str| {
         let mut builder = named();
-        builder.external("a.py", package, Loads::AtImport);
+        builder.external("a.py", package, Loads::AtImport, None);
         builder.freeze().err()
     };
 
@@ -79,7 +79,7 @@ fn an_external_package_named_by_what_is_no_import_root_is_refused() {
 fn a_missing_import_whose_name_is_none_is_refused() {
     let missing = |name: &str| {
         let mut builder = named();
-        builder.missing("a.py", name, Loads::AtImport);
+        builder.missing("a.py", name, Loads::AtImport, None);
         builder.freeze().err()
     };
 

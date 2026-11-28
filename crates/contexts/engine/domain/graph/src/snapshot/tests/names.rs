@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The sections of the names and of the outside held to what a reader trusts: what dotted names give and each file's module name, the external packages with the edges into them, and the missing imports, each fault planted in the small graph's snapshot and sealed again.
 
-use super::planted::Change::{Byte, Clear, Cut, Pop, Set};
+use super::planted::Change::{Byte, Clear, Cut, Pop, Push, Set};
 use super::planted::{Planted, assert_each_is_refused, opened};
 use super::sample::{NONE, Parts};
 use crate::Section::{
-    ExternalLoads, ExternalNameOffsets, ExternalNameText, ExternalOffsets, ExternalTargets,
-    FileModules, MissingLoads, MissingNameOffsets, MissingNameText, MissingOffsets, ModuleFiles,
-    ModuleNameOffsets, ModuleNameText,
+    ExternalLines, ExternalLoads, ExternalNameOffsets, ExternalNameText, ExternalOffsets,
+    ExternalTargets, FileModules, MissingLines, MissingLoads, MissingNameOffsets, MissingNameText,
+    MissingOffsets, ModuleFiles, ModuleNameOffsets, ModuleNameText,
 };
 use crate::{Builder, Fault, Graph, Head, Kind, Loads, OpenError};
 
 /// A count of the names or of the outside that does not agree with those beside it is refused as miscounted.
 ///
-/// Scenario: the members are 9 changes of the small graph's sections, each sealed again: one number removed from the files' module names, from what the dotted names give, from the files' edges into external packages and from the files' missing imports; the offsets of the dotted names, of the import roots and of the missing imports' names left empty; and one hop word removed from the edges into external packages, and from the missing imports.
+/// Scenario: the members are 13 changes of the small graph's sections, each sealed again: one number removed from the files' module names, from what the dotted names give, from the files' edges into external packages and from the files' missing imports; the offsets of the dotted names, of the import roots and of the missing imports' names left empty; one hop word removed from the edges into external packages, and from the missing imports; and one line removed from the edges into external packages and from the missing imports, and one added to each.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `Miscounted`, at the section that it shortened.
+/// - each change is refused as `Miscounted`, at the section that it shortened or lengthened.
 #[test]
 fn a_count_of_the_names_or_of_the_outside_that_does_not_agree_is_refused_as_miscounted() {
-    let planted: [Planted; 9] = [
+    let planted: [Planted; 13] = [
         (
             "one file's module name fewer",
             &[Pop(FileModules)],
@@ -61,6 +61,22 @@ fn a_count_of_the_names_or_of_the_outside_that_does_not_agree_is_refused_as_misc
             "one missing hop word fewer",
             &[Cut(MissingLoads, 1)],
             MissingLoads,
+        ),
+        (
+            "one external line fewer",
+            &[Pop(ExternalLines)],
+            ExternalLines,
+        ),
+        ("one missing line fewer", &[Pop(MissingLines)], MissingLines),
+        (
+            "one external line more",
+            &[Push(ExternalLines, 8)],
+            ExternalLines,
+        ),
+        (
+            "one missing line more",
+            &[Push(MissingLines, 8)],
+            MissingLines,
         ),
     ];
 
@@ -288,7 +304,7 @@ fn a_snapshot_of_65_536_external_packages_opens_and_one_of_65_537_is_refused() {
     let mut builder = Builder::default();
     builder.file("a.py", Kind::Source);
     for package in 0..65_536 {
-        builder.external("a.py", &format!("{package:05}"), Loads::AtImport);
+        builder.external("a.py", &format!("{package:05}"), Loads::AtImport, None);
     }
     let whole = builder.freeze().unwrap().into_bytes();
     let mut parts = Parts::of_snapshot(&whole);

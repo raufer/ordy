@@ -31,7 +31,7 @@ fn star() -> Import {
         },
         loads: Loads::AtImport,
         statement: None,
-        line: None,
+        line: NonZeroU32::MIN,
     }
 }
 

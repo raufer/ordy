@@ -4,7 +4,9 @@
 
 use std::os::unix::fs::symlink;
 
-use crate::git::{git, listed_by_git};
+use ports_suite::tree::Folder;
+
+use crate::git::{git, listed_by_git, states};
 use crate::home::{listed, these};
 use crate::own::made::{
     INDEX, LEAVES, NO_INDEX, UNREAD, led_out, linked, refusal_at, refused, tracking,
@@ -131,7 +133,7 @@ fn the_library_s_key_for_another_index_changes_nothing() {
 fn an_index_that_cannot_be_read_refuses_the_working_tree_in_words_that_hold_nothing_of_it() {
     let [letter, a_folder, closed, changed] = ["letter", "folder", "closed", "changed"]
         .map(|name| tracking(&format!("own-index-{name}")));
-    let index = |of: &ports_suite::tree::Folder| of.path().join(".git/index");
+    let index = |of: &Folder| of.path().join(".git/index");
     std::fs::write(index(&letter), "Dear friend,\nthis is no index.\n").expect("it is written");
     std::fs::remove_file(index(&a_folder)).expect("the index is removed");
     std::fs::create_dir(index(&a_folder)).expect("the folder is made");
@@ -216,4 +218,45 @@ fn a_linked_working_tree_is_read_by_its_own_index() {
         Ok(these([".gitignore", "a.py", "new.py", "seen.log"]))
     );
     assert_eq!(by_the_adapter, Ok(listed_by_git(folder.home(), &tree)));
+}
+
+/// An index whose bytes are not those that its checksum was made of refuses the working tree, where git lists by it.
+///
+/// Scenario: the members are three repositories as above. The first's index is cut by its last byte. In the second's, one byte of the time that its first entry records is changed. The third's last byte, the end of the checksum that it states, is changed, and its own configuration switches the checksum of an index off. Git lists each, as a user whose own files ignore nothing, and each working tree is then asked for.
+///
+/// Expected behavior:
+/// - git lists `.gitignore`, `a.py`, `kept.log` and `new.py` in each;
+/// - each working tree is refused as unreadable, by the repository's index.
+#[test]
+fn an_index_whose_bytes_are_not_those_of_its_checksum_is_refused_where_git_lists_by_it() {
+    let [cut, within, unchecked] =
+        ["cut", "within", "unchecked"].map(|name| tracking(&format!("own-index-{name}")));
+    let index = |of: &Folder| of.path().join(".git/index");
+    let held = |of: &Folder| std::fs::read(index(of)).expect("the index is read");
+    let mut shorter = held(&cut);
+    let _ = shorter.pop();
+    let mut of_another_time = held(&within);
+    // The header holds twelve bytes, and an entry opens with its time.
+    if let Some(of_a_time) = of_another_time.get_mut(12) {
+        *of_a_time ^= 0x55;
+    }
+    let mut of_another_sum = held(&unchecked);
+    if let Some(last) = of_another_sum.last_mut() {
+        *last ^= 0x55;
+    }
+    let members = [&cut, &within, &unchecked];
+    for (member, bytes) in members
+        .into_iter()
+        .zip([shorter, of_another_time, of_another_sum])
+    {
+        std::fs::write(index(member), bytes).expect("the index is written");
+    }
+    states(unchecked.path(), "[index]\n\tskipHash = true\n");
+
+    let by_git = members.map(|member| listed_by_git(member.home(), member.path()));
+    let refused_by = members.map(|member| refusal_at(member.path()).map(|(what, _)| what));
+
+    let tracked = these([".gitignore", "a.py", "kept.log", "new.py"]);
+    assert_eq!(by_git, [tracked.clone(), tracked.clone(), tracked]);
+    assert_eq!(refused_by, [INDEX; 3].map(|what| Some(what.to_owned())));
 }

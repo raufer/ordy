@@ -4,6 +4,7 @@
 //! that the system does not let the library open, the system's own words.
 
 use std::ffi::OsStr;
+use std::os::unix::fs::symlink;
 
 use ordy_tree_git::Repository;
 use ports::TreeError;
@@ -21,7 +22,7 @@ const ELSEWHERE: &str = "states a working tree elsewhere, and a repository is re
 ///
 /// Expected behavior:
 /// - the first is refused as unreadable, by the repository at the folder asked, whose own `config.worktree` states a working tree elsewhere;
-/// - the second is refused so, by the repository above the folder asked, the `gitdir` of whose own folder states a working tree elsewhere;
+/// - the second is refused so, by the repository at or above the folder asked, the `gitdir` of whose own folder states a working tree elsewhere;
 /// - neither refusal holds the path of the folder that was stated.
 #[test]
 fn a_working_tree_that_a_file_states_elsewhere_is_refused_by_the_place_of_that_file() {
@@ -53,13 +54,41 @@ fn a_working_tree_that_a_file_states_elsewhere_is_refused_by_the_place_of_that_f
             why: format!("its own `config.worktree` {ELSEWHERE}"),
         },
         TreeError::Unreadable {
-            what: format!("The repository above `{}`", beneath.display()),
+            what: format!("The repository at or above `{}`", beneath.display()),
             why: format!("the `gitdir` of its own folder {ELSEWHERE}"),
         },
     ];
     assert_eq!(answers, refusals.clone().map(Err));
     let said = refusals.map(|refusal| refusal.to_string()).concat();
     assert!(!said.contains("stated-apart") && !said.contains("linked-apart/.git"));
+}
+
+/// A folder asked through a link that leads beneath a repository's top is refused with that top, which the folders give.
+///
+/// Scenario: a repository holds `pkg/mod.py`, and a link that stands outside the repository leads to its folder `pkg`. The link is asked as a repository.
+///
+/// Expected behavior:
+/// - the link is refused as a folder inside a repository, whose top is the repository's, as the system resolves it.
+#[test]
+fn a_folder_asked_through_a_link_that_leads_beneath_a_top_is_refused_with_that_top() {
+    let folder = holding(
+        "own-words-through",
+        &Prepared::new().file("pkg/mod.py", "mod = 1\n"),
+    );
+    let through = folder.home().join("to-the-package");
+    symlink(folder.path().join("pkg"), &through).expect("the link is made");
+
+    let asked = Repository::open(&through).map(|_| ());
+
+    let top = std::fs::canonicalize(folder.path()).expect("the folder resolves");
+    assert_eq!(
+        asked,
+        Err(TreeError::InsideRepository {
+            folder: through.display().to_string(),
+            top: top.display().to_string(),
+            resolved: true,
+        })
+    );
 }
 
 /// A repository that the system does not let the library open is refused in the system's own words.

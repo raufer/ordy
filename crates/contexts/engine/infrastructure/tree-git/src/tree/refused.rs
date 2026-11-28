@@ -139,9 +139,9 @@ fn above(folder: &Path, named: String) -> TreeError {
     };
     match gix::discover::upwards_opts(folder, options) {
         Ok((found, _)) => match found.into_repository_and_work_tree_directories() {
-            (_, Some(top)) if folder.starts_with(&top) => inside(named, &top),
+            (_, Some(top)) if within(folder, &top) => inside(named, &top),
             (_, Some(_)) => elsewhere(
-                &format!("The repository above `{named}`"),
+                &format!("The repository at or above `{named}`"),
                 "the `gitdir` of its own folder",
             ),
             (_, None) => TreeError::NoWorkingTree { folder: named },
@@ -154,13 +154,27 @@ fn above(folder: &Path, named: String) -> TreeError {
     }
 }
 
+/// Returns whether `folder` stands at or beneath `top`: by the two
+/// spellings, or as the system resolves the two, since the search goes
+/// up the folders as the system has them, and a folder asked through a
+/// link lies beneath a top that its spelling does not show.
+fn within(folder: &Path, top: &Path) -> bool {
+    let resolved = |path: &Path| std::fs::canonicalize(path).ok();
+    folder.starts_with(top)
+        || resolved(folder)
+            .zip(resolved(top))
+            .is_some_and(|(folder, top)| folder.starts_with(top))
+}
+
 /// Returns the refusal of a repository, said as `what`, whose working
 /// tree is another folder than the folders give, because `file` states
 /// it: the file is named by its place, and the path that it states is
 /// not said, since no refusal says what a file states. A top that the
-/// search above a folder finds is such a path where it is no folder
-/// above the one asked: the search reads no configuration, so only the
-/// `gitdir` of a linked working tree's own folder states one.
+/// search above a folder finds is such a path where the folder asked
+/// does not stand beneath it: the search reads no configuration, so only
+/// the `gitdir` of a linked working tree's own folder states one. So a
+/// top that a refusal gives is a folder above the one asked, as the
+/// system resolves it.
 pub(super) fn elsewhere(what: &str, file: &str) -> TreeError {
     let why = format!(
         "{file} states a working tree elsewhere, and a repository is read at the top of its working tree alone"

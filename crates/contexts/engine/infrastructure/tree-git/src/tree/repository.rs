@@ -150,7 +150,7 @@ impl Repository {
             .map_err(|error| refused(&folder, &named, &error))?;
         let top = match inner.workdir() {
             Some(stands) if same(stands, &folder) => Some(folder.clone()),
-            Some(stands) if folder.ends_with(DOT_GIT) && folder.parent() == Some(stands) => {
+            Some(stands) if above_its_own(&folder, stands) => {
                 return Err(inside(named, stands));
             }
             Some(_) => {
@@ -201,6 +201,13 @@ impl Repository {
             }),
         }
     }
+}
+
+/// Returns whether `stands`, the working tree of the repository that was
+/// opened at `folder`, is the folder above it, as the folders give the
+/// working tree of a repository's own folder that is named `.git`.
+fn above_its_own(folder: &Path, stands: &Path) -> bool {
+    folder.ends_with(DOT_GIT) && folder.parent().is_some_and(|above| same(stands, above))
 }
 
 /// Returns the file that states the working tree of `repository`, which

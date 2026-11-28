@@ -29,6 +29,22 @@
 //! and a folder that cannot be listed is a refusal, and never an empty
 //! folder.
 //!
+//! A checkout on a system without links is read as git reads it. Where
+//! the repository's own configuration states `core.symlinks = false`,
+//! git writes each link as a plain file that holds the link's text, and
+//! takes a plain file for the link wherever the index holds the path as
+//! a link (`ce_match_stat_basic` of its `read-cache.c`, and
+//! `ce_mode_from_stat`). So such a file is listed as a link, its target
+//! the file's bytes, and is no file whose bytes or token are given: the
+//! checkout lists what a checkout with links lists. An untracked file
+//! is a file; a link that stands at such a path is the link; and where
+//! the setting is true, or not stated in the repository's own
+//! configuration, a plain file at a link's path is a file, as for git.
+//! The bytes are held to [`TARGET`] by the read itself. A file past it
+//! fails the listing by its name: git takes a file of any size for the
+//! link, a target cut at the bound would be another target, and a file
+//! whose size decided its kind would be listed two ways.
+//!
 //! What is not read: nothing is read through a link, so a path with a link
 //! among the folders above it is not listed, and a link is named with its
 //! target; a submodule, and any nested repository, is named and not
@@ -48,7 +64,14 @@ use ports::{Entry, Stands, Token, TreeError, TreePath};
 
 use super::disk::{Disk, Found, What};
 use super::failure::file;
+use super::place::at_most;
 use super::walk::Rules;
+
+/// How many bytes a link's target holds at most, wherever the tree is
+/// read: one less than the longest path that Linux reads, 4,096 bytes
+/// with its end, which is the longest target that a link holds on the
+/// systems that this crate is tested on.
+const TARGET: usize = 4095;
 
 /// Returns every entry of the working tree, in the order of their paths:
 /// the paths of `index` that stand on disk, and the untracked paths that
@@ -94,6 +117,7 @@ fn hold(held: &mut BTreeMap<TreePath, Stands>, found: Found) -> Result<(), TreeE
     let stands = match found.what {
         What::File => Stands::File,
         What::Link => Stands::Link(target(&found.place, &path)?),
+        What::LinkText => Stands::Link(text(&found.place, &path)?),
         What::Nested => Stands::Nested,
         What::Folder | What::Other => return Ok(()),
     };
@@ -122,12 +146,15 @@ pub(super) fn tokens(
 /// Returns the bytes of the file at `path`, as they stand on disk, or why
 /// it is no file of the working tree: nothing stands there by that exact
 /// name, or a folder does, or a folder above it is no plain folder; or a
-/// link or a nested repository stands there.
+/// link, a file that holds a link's text or a nested repository stands
+/// there.
 pub(super) fn bytes(disk: &mut Disk, path: &TreePath) -> Result<Vec<u8>, TreeError> {
     let stands = disk.stands(path)?.map(|found| (found.place, found.what));
     match stands {
         Some((place, What::File)) => std::fs::read(&place).map_err(|error| file(path, &error)),
-        Some((_, What::Link | What::Nested)) => Err(TreeError::NotAFile { path: path.clone() }),
+        Some((_, What::Link | What::LinkText | What::Nested)) => {
+            Err(TreeError::NotAFile { path: path.clone() })
+        }
         Some((_, What::Folder | What::Other)) | None => {
             Err(TreeError::NoSuchFile { path: path.clone() })
         }
@@ -141,4 +168,11 @@ fn target(place: &Path, path: &TreePath) -> Result<Vec<u8>, TreeError> {
         Ok(target) => Ok(target.into_owned().into()),
         Err(error) => Err(file(path, &error)),
     }
+}
+
+/// Returns the target of the link whose text the file at `place` holds:
+/// the file's bytes, as git takes them, where they are [`TARGET`] or
+/// fewer.
+fn text(place: &Path, path: &TreePath) -> Result<Vec<u8>, TreeError> {
+    at_most(place, TARGET).map_err(|error| file(path, &error))
 }

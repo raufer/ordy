@@ -150,7 +150,8 @@ impl Disk {
     }
 
     /// Returns what the walk of the untracked paths met at `at`, where it
-    /// is the walk's to hold or to go down into: a file, a link or a
+    /// is the walk's to hold or to go down into: a file, which is never
+    /// a link's text since the index does not hold it, a link or a
     /// nested repository, or a folder; and nothing where the index holds
     /// the path, a rule ignores it, or neither of those stands there.
     fn met(

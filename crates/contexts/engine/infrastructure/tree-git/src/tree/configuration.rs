@@ -42,9 +42,10 @@ pub(super) struct Taken {
     /// configuration stands: its own folder, unless a `commondir` there
     /// names another.
     pub(super) shared: PathBuf,
-    /// Whether the folder is the own folder of a linked working tree,
-    /// whose `gitdir` names the tree: the library takes the working tree
-    /// from that file then, and from the folders otherwise.
+    /// Whether the library takes the working tree from a `gitdir` file
+    /// and not from the folders: where what it opens is a folder that
+    /// holds a `commondir` and a `gitdir`, as the own folder of a linked
+    /// working tree does.
     pub(super) names_its_tree: bool,
 }
 
@@ -86,7 +87,8 @@ pub(super) fn taken(folder: &Path) -> Option<Taken> {
 /// library reads then alone. Each is looked for by a way that starts at
 /// the folder that holds it, and no folder that a file of the repository
 /// merely names, as its working tree, is a place where a way may start
-/// or stay.
+/// or stay. Returns the folders that the library takes, where it would
+/// open one.
 ///
 /// # Errors
 ///
@@ -95,14 +97,14 @@ pub(super) fn taken(folder: &Path) -> Option<Taken> {
 /// holds it; the system will not say what stands on the way, or will not
 /// give the file's bytes, in the system's own words; or what the file
 /// holds is no configuration.
-pub(super) fn judged(folder: &Path) -> Result<(), TreeError> {
+pub(super) fn judged(folder: &Path) -> Result<Option<Taken>, TreeError> {
     let Some(taken) = taken(folder) else {
-        return Ok(());
+        return Ok(None);
     };
     if read(&taken.shared, "config")? == Some(true) {
         let _ = read(&taken.own, "config.worktree")?;
     }
-    Ok(())
+    Ok(Some(taken))
 }
 
 /// Returns whether the configuration named `name` in the folder `holder`

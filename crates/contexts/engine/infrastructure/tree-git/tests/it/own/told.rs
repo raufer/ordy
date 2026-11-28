@@ -19,7 +19,7 @@ use crate::room::{holding, room};
 
 /// Returns what the working tree whose top is asked as `top` holds: each
 /// path as text, and whether a nested tree stands there.
-fn held(top: &Path) -> Result<Vec<(String, bool)>, TreeError> {
+pub(super) fn held(top: &Path) -> Result<Vec<(String, bool)>, TreeError> {
     let entries = Repository::open(top)?.working_tree()?.entries()?;
     Ok(entries
         .into_iter()

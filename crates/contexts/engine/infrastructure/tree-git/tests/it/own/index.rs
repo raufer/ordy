@@ -260,3 +260,61 @@ fn an_index_whose_bytes_are_not_those_of_its_checksum_is_refused_where_git_lists
     assert_eq!(by_git, [tracked.clone(), tracked.clone(), tracked]);
     assert_eq!(refused_by, [INDEX; 3].map(|what| Some(what.to_owned())));
 }
+
+/// Returns the bytes of an index that names the null id as its shared
+/// index, made of `index`, the bytes of an index that names none: its
+/// entries and extensions, then the extension `link` with twenty zeros,
+/// then `sum`, the checksum that the index states of itself, or twenty
+/// zeros where `sum` is none.
+fn naming_no_shared_index(index: &[u8], sum: Option<&[u8]>) -> Vec<u8> {
+    let sealed = index.len().saturating_sub(20);
+    let mut bytes = index.get(..sealed).unwrap_or_default().to_vec();
+    bytes.extend_from_slice(b"link");
+    bytes.extend_from_slice(&20_u32.to_be_bytes());
+    bytes.extend_from_slice(&[0; 20]);
+    bytes.extend_from_slice(sum.unwrap_or(&[0; 20]));
+    bytes
+}
+
+/// An index that names the null id as its shared index is read by the index alone, as git reads it, and is held to the checksum that it states.
+///
+/// Scenario: the members are three repositories as above, each of whose index is given the extension that names a shared index, with the null id. The first's states no checksum of itself. The second's states the checksum of its bytes, which the test makes. The third's keeps the checksum that it stated before the extension was added, which is no longer that of its bytes. Git lists each, as a user whose own files ignore nothing, and each working tree is then listed.
+///
+/// Expected behavior:
+/// - git lists `.gitignore`, `a.py`, `kept.log` and `new.py` in each;
+/// - the first and the second working tree list the same;
+/// - the third is refused as unreadable, by the repository's index, which the library does not read.
+#[test]
+fn an_index_that_names_the_null_id_as_its_shared_index_is_read_by_the_index_alone() {
+    let [unsealed, sealed, stale] =
+        ["unsealed", "sealed", "stale"].map(|name| tracking(&format!("own-index-null-{name}")));
+    let index = |of: &Folder| of.path().join(".git/index");
+    let held = |of: &Folder| std::fs::read(index(of)).expect("the index is read");
+    let with_no_sum = naming_no_shared_index(&held(&unsealed), None);
+    let with_its_sum = {
+        let named = naming_no_shared_index(&held(&sealed), None);
+        let body = named.get(..named.len() - 20).unwrap_or_default();
+        let mut hasher = gix::hash::hasher(gix::hash::Kind::Sha1);
+        hasher.update(body);
+        let sum = hasher.try_finalize().expect("the checksum is made");
+        [body, sum.as_bytes()].concat()
+    };
+    let before = held(&stale);
+    let with_a_stale_sum = naming_no_shared_index(&before, before.get(before.len() - 20..));
+    let members = [&unsealed, &sealed, &stale];
+    for (member, bytes) in members
+        .into_iter()
+        .zip([with_no_sum, with_its_sum, with_a_stale_sum])
+    {
+        std::fs::write(index(member), bytes).expect("the index is written");
+    }
+
+    let by_git = members.map(|member| listed_by_git(member.home(), member.path()));
+    let by_the_adapter = [&unsealed, &sealed].map(|member| listed(member.path()));
+    let refused_by = refusal_at(stale.path());
+
+    let tracked = these([".gitignore", "a.py", "kept.log", "new.py"]);
+    assert_eq!(by_git, [tracked.clone(), tracked.clone(), tracked.clone()]);
+    assert_eq!(by_the_adapter, [Ok(tracked.clone()), Ok(tracked)]);
+    assert_eq!(refused_by, Some(refused(INDEX, UNREAD)));
+}

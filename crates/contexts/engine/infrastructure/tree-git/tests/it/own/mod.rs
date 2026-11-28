@@ -7,16 +7,24 @@
 //! the shared index of a split index; `words.rs` what a refusal says of a
 //! working tree that a file states and of what the system refused; `told.rs`
 //! how a folder that holds a repository of its own is told, and a
-//! repository with no working tree; `absent.rs` a configuration that is
+//! repository with no working tree; `told_from.rs` from which folder a
+//! `.git` file's path is taken, and what a `commondir`, an `objects`, a
+//! `refs` and a `.git` file that are not as git wants them make;
+//! `its_own.rs` a folder whose `.git` leads to the repository's own
+//! folder; `tops.rs` which top a refusal gives, and that none comes from
+//! a file's text; `absent.rs` a configuration that is
 //! not there and a folder that offers the library two; `left_off.rs` the
 //! rules that the index holds for a folder; and `made.rs` what they
 //! prepare.
 
 mod absent;
 mod index;
+mod its_own;
 mod left_off;
 pub(crate) mod made;
 mod shared;
 mod told;
+mod told_from;
+mod tops;
 mod trust;
 mod words;

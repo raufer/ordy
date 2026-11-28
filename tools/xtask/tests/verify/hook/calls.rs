@@ -35,21 +35,21 @@ fn shell_call(command: &str) -> String {
 /// Each recorded call of a shell command gets the reply under it.
 ///
 /// Scenario: the recorded calls of the `Bash` tool, replayed with `main`
-/// checked out: ten that the guard refuses, one for each kind of refusal and
-/// its variants, and five that go ahead.
+/// checked out: 34 that the guard refuses, one for each kind of refusal and
+/// its variants, and 28 that go ahead.
 ///
 /// Expected behavior:
-/// - the case holds fifteen calls, five of them with no reply;
+/// - the case holds 62 calls, 28 of them with no reply;
 /// - the program exits 0 for each;
 /// - each refused call is denied, in the one object the harness reads, with
 ///   what to run instead, and each call that goes ahead gets no output.
 #[test]
 fn each_recorded_shell_call_gets_its_reply() {
     let calls = calls(SHELL);
-    assert_eq!(calls.len(), 15);
+    assert_eq!(calls.len(), 62);
     assert_eq!(
         calls.iter().filter(|(_, reply)| reply.is_empty()).count(),
-        5
+        28
     );
 
     for (call, reply) in calls {

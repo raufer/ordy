@@ -11,12 +11,15 @@
 //! `shim.rs` runs the shim
 //! itself under `sh`, with stand-ins for git and for the program in a
 //! folder that each test makes and removes; `machine.rs` holds what the
-//! machine itself does for a hook; `table.rs` holds the harness's table.
+//! machine itself does for a hook; `table.rs` holds the harness's table;
+//! `prescribed.rs` gives the guard each command that the skill `shipping`
+//! prescribes.
 
 mod calls;
 mod case;
 mod landing;
 mod machine;
+mod prescribed;
 mod shim;
 mod stop;
 mod table;

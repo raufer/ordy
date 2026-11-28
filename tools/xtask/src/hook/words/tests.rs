@@ -273,6 +273,47 @@ fn what_a_command_is_fed_is_kept_beside_its_words() {
     );
 }
 
+/// Each here-document feeds the command that opened it, whichever of the
+/// line's commands that is.
+///
+/// Scenario: one line of three commands, of which the first and the second
+/// each open a here-document and the third opens none, with the two bodies
+/// on the lines after it; then a subshell whose inner command opens a
+/// here-document, with a command before the subshell and one after it.
+///
+/// Expected behavior:
+/// - the first command is fed the first body, the second the second, and
+///   the third nothing;
+/// - the command inside the subshell is fed its body, and the commands
+///   around it nothing.
+#[test]
+fn each_here_document_feeds_the_command_that_opened_it() {
+    let fed = |text: &str| -> Vec<(String, Vec<String>)> {
+        let commands = whole(text).into_iter();
+        commands
+            .map(|simple| (simple.words.join(" "), simple.fed))
+            .collect()
+    };
+    let none = Vec::new;
+
+    assert_eq!(
+        fed("cat <<A; tac <<B; wc -l\nfirst\nA\nsecond\nB\n"),
+        [
+            ("cat".to_owned(), vec!["first\n".to_owned()]),
+            ("tac".to_owned(), vec!["second\n".to_owned()]),
+            ("wc -l".to_owned(), none()),
+        ]
+    );
+    assert_eq!(
+        fed("date; (sort <<A); uname\nb\na\nA\n"),
+        [
+            ("date".to_owned(), none()),
+            ("sort".to_owned(), vec!["b\na\n".to_owned()]),
+            ("uname".to_owned(), none()),
+        ]
+    );
+}
+
 /// The body of a here-document is expanded by the shell unless its delimiter
 /// is quoted, and the commands it substitutes are read.
 ///

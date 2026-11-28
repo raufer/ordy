@@ -415,26 +415,26 @@ fn a_repository_whose_own_configuration_a_link_leads_to_under_its_folder_is_read
     assert_eq!(in_its_own, Ok(listed_by_git(apart.home(), apart.path())));
 }
 
-/// A folder whose files name a working tree elsewhere is answered with that tree as its top, and no way starts or stays in the folder that is named.
+/// A folder whose files state a working tree elsewhere is refused by the file that states it, and no way starts or stays in the folder that is stated.
 ///
-/// Scenario: the members are three folders, each asked as a repository. The first is the own folder of a linked working tree, under its repository's own folder, whose files name the linked tree as its working tree. The second is the same folder of another repository, whose shared `config` is replaced by a link, written from the system's root, to a letter that stands in the linked working tree. The third is a repository whose own configuration states another folder as its working tree.
+/// Scenario: the members are three folders, each asked as a repository. The first is the own folder of a linked working tree, under its repository's own folder, whose `gitdir` names the linked tree as its working tree. The second is the same folder of another repository, whose shared `config` is replaced by a link, written from the system's root, to a letter that stands in the linked working tree. The third is a repository whose own configuration states another folder as its working tree.
 ///
 /// Expected behavior:
-/// - the first is refused as inside a repository, and the top that the refusal gives is the linked working tree, as the system gives that folder;
+/// - the first is refused as unreadable, by the repository at the folder asked, the `gitdir` of whose own folder states a working tree elsewhere;
 /// - the second is refused as unreadable, by the repository's own `config`, whose way leaves the folder that holds it: the letter is not read, so nothing is said of whether it is a configuration;
-/// - the third is refused as inside a repository, with the folder that its configuration states as the top.
+/// - the third is refused as the first is, by its own `config`.
 #[test]
-fn a_folder_whose_files_name_a_working_tree_elsewhere_is_answered_with_that_tree_as_its_top() {
-    let inside = |folder: &Path, top: &Path| -> Result<(), TreeError> {
-        let top = std::fs::canonicalize(top).expect("the folder resolves");
-        Err(TreeError::InsideRepository {
-            folder: folder.display().to_string(),
-            top: top.display().to_string(),
-            resolved: true,
+fn a_folder_whose_files_state_a_working_tree_elsewhere_is_refused_by_the_file_that_states_it() {
+    let refused_by = |folder: &Path, file: &str| -> Result<(), TreeError> {
+        Err(TreeError::Unreadable {
+            what: format!("The repository `{}`", folder.display()),
+            why: format!(
+                "{file} states a working tree elsewhere, and a repository is read at the top of its working tree alone"
+            ),
         })
     };
     let plain = of_one_file("configuration-names");
-    let tree = linked(&plain, "configuration-names-linked");
+    let _tree = linked(&plain, "configuration-names-linked");
     let its_own = plain
         .path()
         .join(".git/worktrees/configuration-names-linked");
@@ -458,9 +458,9 @@ fn a_folder_whose_files_name_a_working_tree_elsewhere_is_answered_with_that_tree
     assert_eq!(
         answered,
         [
-            inside(&its_own, tree.path()),
+            refused_by(&its_own, "the `gitdir` of its own folder"),
             refusal("config", LEAVES),
-            inside(states.path(), &elsewhere),
+            refused_by(states.path(), "its own `config`"),
         ]
     );
 }

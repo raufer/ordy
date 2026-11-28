@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Why a folder was not opened as a repository's top, said in the way
 //! that tells a caller what to give.
+//!
+//! A folder is unreadable where a `.git` there or above, through a link,
+//! the folder that a `.git` file names, or the `HEAD` in either cannot be
+//! read, or where the library cannot open the repository there, as with
+//! `objects` that cannot be read; a `commondir` that cannot be read makes
+//! no repository, where git refuses. The table of `tests/it/dot_git.rs`
+//! holds each way, at the folder and beneath it, and
+//! `tests/it/repository.rs` the folder and the file that cannot be read.
 
 use std::path::Path;
 
@@ -8,7 +16,16 @@ use gix::discover::upwards::{Options, TrustPolicy};
 use ports::TreeError;
 
 use super::configuration::taken;
-use super::failure::{absent, said, unreadable, written};
+use super::failure::{absent, in_no_words_of_a_file, unreadable, written};
+
+/// Why a repository was not opened, where the system refused the library
+/// nothing: no more than that, since the library's own words may hold a
+/// piece of what it read.
+const UNOPENED: &str = "the git library does not open it";
+
+/// Why the folders above a folder were not searched, where the system
+/// refused the library nothing.
+const UNSEARCHED: &str = "the git library does not search them";
 
 /// Returns why `folder`, which was given as `named`, was not opened, where
 /// the library failed with `error`: nothing stands there; what stands
@@ -31,7 +48,7 @@ pub(super) fn refused(folder: &Path, named: &str, error: &gix::Error) -> TreeErr
         DotGit::NoRepository => above(folder, named),
         DotGit::Repository => {
             let why = other_format(folder).map_or_else(
-                || unopened(error),
+                || in_no_words_of_a_file(error, UNOPENED),
                 |format| {
                     format!(
                         "its objects are named by {format}, and a repository of `sha1` alone is read"
@@ -94,7 +111,9 @@ fn dot_git(place: &Path, said_as: &str) -> DotGit {
 /// Returns the refusal of `folder`, given as `named`, which is the top of
 /// no repository: the nearest folder above it whose `.git` cannot be read
 /// is refused as unreadable, by its own name, where no repository stands
-/// nearer; else the folder lies inside a repository, whose top is said; or
+/// nearer; else the folder lies inside a repository, whose top is said
+/// where it is a folder above this one, and is not said where a `gitdir`
+/// states it, as [`elsewhere`] says; or
 /// it is, or lies inside, a repository that has no working tree; or
 /// neither it nor a folder above it is a repository. The search goes up
 /// folder by folder on the folder's own disk, reads no variable of the
@@ -120,12 +139,47 @@ fn above(folder: &Path, named: String) -> TreeError {
     };
     match gix::discover::upwards_opts(folder, options) {
         Ok((found, _)) => match found.into_repository_and_work_tree_directories() {
-            (_, Some(top)) => inside(named, &top),
+            (_, Some(top)) if within(folder, &top) => inside(named, &top),
+            (_, Some(_)) => elsewhere(
+                &format!("The repository at or above `{named}`"),
+                "the `gitdir` of its own folder",
+            ),
             (_, None) => TreeError::NoWorkingTree { folder: named },
         },
         Err(error) if error.is_not_found() => TreeError::NoRepository { folder: named },
-        Err(error) => unreadable(&format!("The folders above `{named}`"), &said(&error)),
+        Err(error) => unreadable(
+            &format!("The folders above `{named}`"),
+            &in_no_words_of_a_file(&error, UNSEARCHED),
+        ),
     }
+}
+
+/// Returns whether `folder` stands at or beneath `top`: by the two
+/// spellings, or as the system resolves the two, since the search goes
+/// up the folders as the system has them, and a folder asked through a
+/// link lies beneath a top that its spelling does not show.
+fn within(folder: &Path, top: &Path) -> bool {
+    let resolved = |path: &Path| std::fs::canonicalize(path).ok();
+    folder.starts_with(top)
+        || resolved(folder)
+            .zip(resolved(top))
+            .is_some_and(|(folder, top)| folder.starts_with(top))
+}
+
+/// Returns the refusal of a repository, said as `what`, whose working
+/// tree is another folder than the folders give, because `file` states
+/// it: the file is named by its place, and the path that it states is
+/// not said, since no refusal says what a file states. A top that the
+/// search above a folder finds is such a path where the folder asked
+/// does not stand beneath it: the search reads no configuration, so only
+/// the `gitdir` of a linked working tree's own folder states one. So a
+/// top that a refusal gives is a folder above the one asked, as the
+/// system resolves it.
+pub(super) fn elsewhere(what: &str, file: &str) -> TreeError {
+    let why = format!(
+        "{file} states a working tree elsewhere, and a repository is read at the top of its working tree alone"
+    );
+    unreadable(what, &why)
 }
 
 /// Returns the refusal of a folder, given as `named`, that lies inside the
@@ -166,16 +220,4 @@ fn other_format(folder: &Path) -> Option<String> {
     } else {
         "a format whose name is no word".to_owned()
     })
-}
-
-/// Returns why the library did not open a repository, in words that hold
-/// nothing of a file of the repository's: the system's own, where the
-/// system refused the library something; and otherwise no more than
-/// that the library does not open it, since the library's own words may
-/// hold a piece of what it read.
-fn unopened(error: &gix::Error) -> String {
-    match error.downcast_any_ref::<std::io::Error>() {
-        Some(system) if system.raw_os_error().is_some() => system.to_string(),
-        Some(_) | None => "the git library does not open it".to_owned(),
-    }
 }

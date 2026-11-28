@@ -11,13 +11,13 @@ use crate::hook::shell::{Refusal, judge};
 /// each of them again as a JSON string inside the harness's input.
 ///
 /// Expected behavior:
-/// - the files list 144 lines;
+/// - the files list 268 lines;
 /// - each line is judged;
 /// - each is judged in its quoted form too, which is what the shim reads.
 #[test]
 fn every_refused_line_is_judged() {
     let lines = refused();
-    assert_eq!(lines.len(), 144);
+    assert_eq!(lines.len(), 268);
     for line in lines {
         assert!(judged(line), "{line}");
         let quoted = serde_json::json!({ "tool_input": { "command": line } }).to_string();
@@ -28,10 +28,10 @@ fn every_refused_line_is_judged() {
 /// A line that does not hold all that one refusal needs is not judged, and
 /// goes ahead.
 ///
-/// Scenario: lines with no program of the three; lines of git and of cargo
-/// with no needed word, the ones that mend a tree among them (staging, a
-/// commit, a commit with its message in a file, a stash, a build,
-/// `verify --fast`); lines that hold `xtask` only as part of a path; and
+/// Scenario: lines with no program of the four; lines of git, of cargo and
+/// of gh with no needed word, the ones that mend a tree among them
+/// (staging, a commit, a commit with its message in a file, a stash, a
+/// build, `verify --fast`); lines that hold `xtask` only as part of a path; and
 /// lines that hold a needed word for another program: `-n` for `tail`,
 /// `head`, `sed`, `grep` and `git grep`, `test` in the message of a
 /// commit, `push` beside cargo, and `--no-verify` with no git.
@@ -71,6 +71,10 @@ fn a_line_that_holds_less_than_one_refusal_needs_is_not_judged() {
         "ls tools/xtask/src",
         "sh .claude/hooks/hook.sh build",
         "push it; test it; -n",
+        "gh pr view 41",
+        "gh pr checks 41 --watch --interval 30",
+        "gh pr create --base main --head topic --title 'docs(skills): the wait' --body-file b.md",
+        "gh run view 9 --log-failed",
     ] {
         assert!(!judged(line), "{line}");
         assert_eq!(judge(line, None), None, "{line}");
@@ -161,22 +165,23 @@ fn the_text_is_cut_at_each_blank_and_each_other_character() {
 /// A program is named alone or as the last part of a path, in any case of
 /// letters, and never by a part of a path that is not the last.
 ///
-/// Scenario: each of the three programs, with the words that a refusal of
+/// Scenario: each of the four programs, with the words that a refusal of
 /// it needs after it (`push` for git, `test` for cargo, `verify --all` for
-/// xtask): alone, behind a path, in capitals, as a folder of a path, and as
-/// the start of a longer word.
+/// xtask, `pr merge` for gh): alone, behind a path, in capitals, as a
+/// folder of a path, and as the start of a longer word.
 ///
 /// Expected behavior:
-/// - the list holds the three written here;
+/// - the list holds the four written here;
 /// - the first three forms are judged, and the last two are not.
 #[test]
 fn a_program_is_named_alone_or_as_the_last_part_of_a_path() {
-    let programs = ["git", "cargo", "xtask"];
+    let programs = ["git", "cargo", "xtask", "gh"];
     assert_eq!(PROGRAMS, programs);
     for (program, rest) in [
         ("git", "push"),
         ("cargo", "test"),
         ("xtask", "verify --all"),
+        ("gh", "pr merge"),
     ] {
         assert!(judged(&format!("{program} {rest}")), "{program}");
         assert!(judged(&format!("/usr/bin/{program} {rest}")), "{program}");
@@ -290,6 +295,46 @@ fn a_line_is_judged_when_it_holds_all_that_one_refusal_needs() {
         "git alias",
         "cargo-nextests t",
         "echo git_config_global",
+    ] {
+        assert!(!judged(line), "{line}");
+    }
+}
+
+/// A line of `gh` is judged when it holds `merge`, `review` or `api` as a
+/// word of its own, and not when it holds one of them in a longer word.
+///
+/// Scenario: `gh` with each of the three words, after it and before it,
+/// behind a script, and with one of them in the title of a pull request;
+/// then `gh` with `merged`, `reviews`, `--merge` and `apis`, with a path
+/// that holds two of the three, and with a command that holds none; and
+/// git, cargo and `ghost` with one of the three.
+///
+/// Expected behavior:
+/// - each line of the first kind is judged;
+/// - no line of the second kind is.
+#[test]
+fn a_line_of_gh_is_judged_when_it_holds_merge_review_or_api() {
+    for line in [
+        "gh pr merge",
+        "merge gh",
+        "gh pr review",
+        "gh api user",
+        "sh act.sh gh pr merge",
+        "gh pr create --title 'fix(api): one reader'",
+    ] {
+        assert!(judged(line), "{line}");
+    }
+    for line in [
+        "gh pr view --json mergedAt",
+        "gh pr list --search merged",
+        "gh pr checks --watch",
+        "gh pr status --merge",
+        "gh run list --json reviews",
+        "gh repo view apis",
+        "gh pr diff docs/api/merge.md",
+        "git merge origin/main",
+        "cargo review",
+        "ghost api",
     ] {
         assert!(!judged(line), "{line}");
     }

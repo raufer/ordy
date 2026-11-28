@@ -62,14 +62,14 @@ Answering a thread never merges. [`GOVERNANCE.md`](../../../GOVERNANCE.md) says 
 Fetch them fresh each time you read them, all pages:
 
 ```bash
-gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -F pr=<n> -f query='
+gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -f query='
 query($owner:String!, $repo:String!, $pr:Int!, $endCursor:String) {
   repository(owner:$owner, name:$repo) { pullRequest(number:$pr) {
     reviewThreads(first:100, after:$endCursor) {
       pageInfo { hasNextPage endCursor }
       nodes { id isResolved isOutdated path line
         comments(first:50) { nodes { author { __typename login } body } } }
-    } } } }'
+    } } } }' -F pr=<n>
 ```
 
 Each thread has its `id`, which the reply and the resolve below take, its `path` and `line`, and its comments; the first comment's author is who opened it, and its `body` is the finding to judge. Every **unresolved** thread gets a verdict, the outdated ones included: an outdated thread only means that its line moved, not that the finding was fixed. Read the current code at that path before you decide.

@@ -173,7 +173,7 @@ pub const TABLE: &[Lint] = &[
     own(
         tiers::LINT,
         STANDING,
-        "No guide prescribes a command that the guard of the hooks refuses to an agent: a run of a whole tier, as `cargo xtask verify --all` or the tests of the whole workspace, a skipped or moved hook, a push to `main`, a forced push.",
+        "No guide prescribes a command that the guard of the hooks refuses to an agent: a run of a whole tier, as `cargo xtask verify --all` or the tests of the whole workspace, a skipped or moved hook, a push to `main`, a forced push, a pull request merged or approved by hand, a review dismissed by hand, a call of `gh` that the guard cannot read.",
         "Prescribe what the guard says to run instead, as the finding gives it: `cargo xtask verify`, or one crate's tests with `-p`, for a whole tier.",
     ),
     own(

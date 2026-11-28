@@ -1,17 +1,30 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The guard's decisions, each on a command line as an agent writes it:
 //! `cargo.rs` a whole tier, `nextest.rs` nextest's own options before its
-//! subcommand, `git.rs` git's hooks, `push.rs` a push, `found.rs` where a
-//! line holds its command, `plain.rs` which lines are judged at all.
+//! subcommand, `git.rs` git's hooks, `push.rs` a push, `gh.rs` a merge and
+//! an approving review by `gh`'s own commands, `api.rs` the same and a
+//! dismissal by `gh api`, `reads.rs` how a call of `gh` is read where two
+//! readings would part, `document.rs` a query as a GraphQL document,
+//! `bound.rs` how much of what a line feeds its calls read, `found.rs`
+//! where a line holds its command, `behind.rs` a command behind `xargs`,
+//! `find` or a script, with the wrapping words of `shapes.rs`, `plain.rs`
+//! which lines are judged at all.
 
+mod api;
+mod behind;
+mod bound;
 mod cargo;
+mod document;
 mod found;
+mod gh;
 mod git;
 mod nextest;
 mod plain;
 mod push;
+mod reads;
+mod shapes;
 
-use super::{Refusal, judge, judged, line};
+use super::{Refusal, judge, judged, whole};
 
 /// What the guard's reader finds in `command` with `branch` checked out,
 /// whether or not the plain test judges the line, so that a line said to go
@@ -20,7 +33,7 @@ use super::{Refusal, judge, judged, line};
 /// that line, and where the guard as a whole answers otherwise than the
 /// reader behind the plain test.
 fn on(command: &str, branch: Option<&str>) -> Option<Refusal> {
-    let found = line(command, branch, 0);
+    let found = whole(command, branch);
     let behind = found.clone().filter(|_| judged(command));
     assert_eq!(judge(command, branch), behind, "{command}");
     assert!(
@@ -56,12 +69,19 @@ fn refused() -> Vec<&'static str> {
     lines.extend(git::CONFIGURED.iter().map(|(line, _)| *line));
     lines.extend(push::TO_MAIN);
     lines.extend(push::FORCED.iter().map(|(line, _)| *line));
+    lines.extend(gh::MERGED);
+    lines.extend(gh::APPROVED);
+    lines.extend(gh::UNREAD.iter().map(|(line, _)| *line));
+    lines.extend(api::MERGED);
+    lines.extend(api::APPROVED);
+    lines.extend(api::DISMISSED);
+    lines.extend(api::UNREAD.iter().map(|(line, _)| *line));
     lines
 }
 
 /// Each refusal says what happened and what to run instead.
 ///
-/// Scenario: each of the ten refusals.
+/// Scenario: each of the sixteen refusals.
 ///
 /// Expected behavior:
 /// - a whole `verify` names `cargo xtask verify`;
@@ -74,7 +94,16 @@ fn refused() -> Vec<&'static str> {
 /// - a line that is not read says to run its commands one at a time;
 /// - an alias made on the line says to run the command by its own name;
 /// - a configuration that the guard does not read says to run git without
-///   it.
+///   it;
+/// - a merge by hand names `cargo xtask land` and the skill `shipping`;
+/// - an approval by hand is left to a person, and names `cargo xtask land`;
+/// - a dismissal by hand is left to a person, once the review is answered;
+/// - a call of `gh` with an option that the guard cannot place says to
+///   write each option as the manual gives it;
+/// - one with a word where its command takes none says to give one pull
+///   request or one path;
+/// - one whose query or body the line does not hold says to give it on
+///   the line, in a field or a here-document.
 #[test]
 fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
@@ -116,5 +145,29 @@ fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
         Refusal::OwnConfig("GIT_CONFIG_GLOBAL".to_owned()).says(),
         "`GIT_CONFIG_GLOBAL` gives git a configuration that the guard does not read, and it may move `core.hooksPath`. Run the git command without it."
+    );
+    assert_eq!(
+        Refusal::MergedByHand.says(),
+        "The command merges a pull request by hand, or arms its merge, and a change reaches `main` by `cargo xtask land` alone. Run `cargo xtask land <n>`, which judges the pull request and merges what nothing holds, as the skill `shipping` says."
+    );
+    assert_eq!(
+        Refusal::ApprovedByHand.says(),
+        "The command approves a pull request, and an agent approves nothing. Leave an approval to a person, who gives it in GitHub; a change lands by `cargo xtask land <n>`, on its recorded reads."
+    );
+    assert_eq!(
+        Refusal::DismissedByHand.says(),
+        "The command dismisses a review, and an agent dismisses nothing. Answer the review, and leave its dismissal to a person, who makes it in GitHub."
+    );
+    assert_eq!(
+        Refusal::UnreadOption.says(),
+        "The call of `gh` holds an option that the guard cannot place: one that it does not know for the call's command, one that lacks its value, or one that is given a value and takes none. Write each option by its whole name as the manual of `gh` gives it, with its value, and leave out what the manual does not give."
+    );
+    assert_eq!(
+        Refusal::UnreadWord.says(),
+        "The call of `gh` holds a word where its command takes none, so the guard cannot tell what the call does. Give the command its options and one pull request, or one path, and no other word."
+    );
+    assert_eq!(
+        Refusal::UnreadBody.says(),
+        "The call of `gh` takes a query, a body or a review's event from where the line does not show it, and it could merge a pull request, approve one or dismiss a review. Give it on the line itself: in a field, as in `-f query='…'` or `-f event=COMMENT`, or in a here-document that the call reads with `--input -`."
     );
 }

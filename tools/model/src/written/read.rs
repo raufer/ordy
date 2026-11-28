@@ -192,8 +192,8 @@ pub(super) fn given(looked: &Looked) -> &[File] {
 /// Returns whether `from a.b import c`, whose name `whole` is looked up
 /// into `looked`, names what `package`, the lookup of `a.b`, gives (2.17,
 /// 2.21): where `whole` gives nothing and `a.b` gives a file or several,
-/// save where `a.b` is a namespace package that lacks `c`, as is every
-/// package above it, and none of its
+/// save where `a.b` is a namespace package that lacks `c`, every package
+/// above it being a namespace package too, and none of its
 /// `__init__.py` may make the name, which is then an external package's
 /// (2.26).
 fn names_its_package(

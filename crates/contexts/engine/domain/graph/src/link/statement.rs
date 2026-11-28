@@ -21,8 +21,8 @@ pub(super) struct Reading {
     /// What it gives.
     pub(super) looked: Looked,
     /// For `from a.b import c` whose `a.b.c` gives nothing where `a.b` is
-    /// a namespace package that lacks `c`, as is every package above it:
-    /// the name `a.b` and what it
+    /// a namespace package that lacks `c`, every package above it being a
+    /// namespace package too: the name `a.b` and what it
     /// gives, which the statement names where one of those files may make
     /// the name `c` (2.21).
     pub(super) package: Option<(Rc<str>, Looked)>,
@@ -154,8 +154,8 @@ impl Reader<'_, '_> {
     /// name `a.b.c` and what it gives; or `a.b`, where `a.b.c` gives
     /// nothing at its last part, looked up in a regular package or a
     /// module, and `a.b` gives a file (2.17, 2.21); and, where `a.b` is a
-    /// namespace package that lacks `c`, as is every package above it,
-    /// `a.b.c` with what `a.b` gives beside it.
+    /// namespace package that lacks `c`, every package above it being a
+    /// namespace package too, `a.b.c` with what `a.b` gives beside it.
     fn of_a_name<'given>(
         &self,
         module: &str,

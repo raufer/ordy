@@ -2,17 +2,14 @@
 //! Where a working tree's index stands, judged before the library opens
 //! it, and what an index that is not there or cannot be read gives.
 
-use std::ffi::OsStr;
 use std::os::unix::fs::symlink;
-use std::path::PathBuf;
 
-use crate::git::{git, listed_by_git, states};
+use crate::git::{git, listed_by_git};
 use crate::home::{listed, these};
-use crate::own::made::{INDEX, LEAVES, led_out, refusal_at, refused, tracking};
-use crate::room::Locked;
-
-/// What opens the refusal of the shared index of a split index.
-const SHARED: &str = "The shared index that the repository's index names";
+use crate::own::made::{
+    INDEX, LEAVES, NO_INDEX, UNREAD, led_out, linked, refusal_at, refused, tracking,
+};
+use crate::room::{FOLLOWED, Locked};
 
 /// An index that is not there tracks nothing: every file of the working tree is then untracked, as for git.
 ///
@@ -91,47 +88,35 @@ fn an_index_that_a_link_leads_to_under_the_repository_s_own_folder_is_read() {
     );
 }
 
-/// The index that a repository's own configuration names is read only where the way to it stays under the repository's own folder.
+/// The library's own key that names another index changes nothing: the index is read where git reads it, whatever the key states.
 ///
-/// Scenario: a repository as above keeps, in the folder `kept` of its own folder and at its working tree's top, a copy of its index made before `kept.log` was tracked. Its configuration names an index by the library's key, in turn: the copy in its own folder, by a path from that folder; the same file by its whole path; and the copy at the top, by a climb from its own folder. After each the working tree is listed, or its refusal taken. Git, which has no such key, lists the tree under the first.
+/// Scenario: a repository as above keeps, in the folder `kept` of its own folder, a copy of its index made before `kept.log` was tracked. Its configuration states the library's key for a working tree's index, which git does not have, in turn: with the copy, by a path from the repository's own folder; with nothing, an empty value; and with the name of a file that is not there. After each the working tree is listed, and git lists it, as a user whose own files ignore nothing.
 ///
 /// Expected behavior:
-/// - under the path from its own folder, the tree lists `.gitignore`, `a.py` and `new.py`, as the named index tracks no `kept.log`;
-/// - git lists `kept.log` too there, by the index that it always reads;
-/// - under the whole path, and under the climb, the working tree is refused as unreadable, by the repository's index, whose way leaves the repository's own folder.
+/// - under each of the three the tree lists `.gitignore`, `a.py`, `kept.log` and `new.py`: what the file `index` of the repository's own folder tracks, and never what the copy does;
+/// - git lists the same under each.
 #[test]
-fn an_index_that_the_configuration_names_is_read_only_where_its_way_stays_under_the_own_folder() {
+fn the_library_s_key_for_another_index_changes_nothing() {
     let folder = tracking("own-index-stated");
     let (home, top) = (folder.home(), folder.path());
     let own = top.join(".git");
     let _ = git(home, top, &["rm", "--quiet", "--cached", "kept.log"]);
     std::fs::create_dir(own.join("kept")).expect("the folder is made");
     std::fs::copy(own.join("index"), own.join("kept/other")).expect("the index is copied");
-    std::fs::copy(own.join("index"), top.join("other")).expect("the index is copied");
     let _ = git(home, top, &["add", "--force", "kept.log"]);
-    let whole: PathBuf = own.join("kept/other");
-    let name = |path: &OsStr| {
-        let naming = ["config", "--local", "gitoxide.core.indexFile"].map(OsStr::new);
-        let _ = git(home, top, &[&naming[..], &[path]].concat());
+    let under = |stated: &str| {
+        let stating = ["config", "--local", "gitoxide.core.indexFile", stated];
+        let _ = git(home, top, &stating);
+        (listed(top), listed_by_git(home, top))
     };
 
-    name(OsStr::new("kept/other"));
-    let (from_its_folder, by_git) = (listed(top), listed_by_git(home, top));
-    name(whole.as_os_str());
-    let by_its_whole_path = refusal_at(top);
-    name(OsStr::new("../other"));
-    let by_a_climb = refusal_at(top);
+    let answers = ["kept/other", "", "no-such-file"].map(under);
 
-    assert_eq!(
-        from_its_folder,
-        Ok(these([".gitignore", "a.py", "new.py", "other"]))
-    );
-    assert_eq!(
-        by_git,
-        these([".gitignore", "a.py", "kept.log", "new.py", "other"])
-    );
-    assert_eq!(by_its_whole_path, Some(refused(INDEX, LEAVES)));
-    assert_eq!(by_a_climb, Some(refused(INDEX, LEAVES)));
+    let by_its_index = these([".gitignore", "a.py", "kept.log", "new.py"]);
+    for (by_the_adapter, by_git) in answers {
+        assert_eq!(by_the_adapter, Ok(by_its_index.clone()));
+        assert_eq!(by_git, by_its_index);
+    }
 }
 
 /// An index that cannot be read refuses the working tree in the system's words or in the adapter's, and never in words that hold a piece of it.
@@ -172,9 +157,9 @@ fn an_index_that_cannot_be_read_refuses_the_working_tree_in_words_that_hold_noth
     assert_eq!(
         refusals,
         [
-            Some(refused(INDEX, "what it holds is no index in git's form")),
+            Some(refused(INDEX, NO_INDEX)),
             Some(refused(INDEX, &of_a_folder.to_string())),
-            Some(refused(INDEX, "the git library does not read it")),
+            Some(refused(INDEX, UNREAD)),
         ]
     );
     assert_eq!(
@@ -183,43 +168,52 @@ fn an_index_that_cannot_be_read_refuses_the_working_tree_in_words_that_hold_noth
     );
 }
 
-/// The shared index of a split index is read where it stands beside the index, and refuses the working tree where a link leads out of the repository's own folder to it.
+/// An index whose way the system will not place refuses the working tree by the file's name, in the words of whatever would not place it, and not as one whose way leaves.
 ///
-/// Scenario: a repository as above has its index split by git, which writes a shared index beside it and names it in the index. Its working tree is listed, and git lists it, as a user whose own files ignore nothing. Then the shared index is moved outside the repository, with a link in its place that is written by its whole path, and the working tree is asked for again.
+/// Scenario: a repository as above has its index replaced by a link that names itself, so that the way to the index passes more links than the system follows on one path. Its working tree is asked for.
 ///
 /// Expected behavior:
-/// - git wrote one shared index;
-/// - the listing holds `.gitignore`, `a.py`, `kept.log` and `new.py`, as git's does;
-/// - with the link in place, the working tree is refused as unreadable, by the shared index that the index names, whose way leaves the repository's own folder.
+/// - the working tree is refused as unreadable, by the repository's index, as a way that passes more links than the system follows.
 #[test]
-fn the_shared_index_of_a_split_index_is_judged_as_the_index_is() {
-    let folder = tracking("own-index-split");
-    let (home, top) = (folder.home(), folder.path());
-    states(top, "[core]\n\tsplitIndex = true\n");
-    let _ = git(home, top, &["update-index", "--split-index"]);
-    let shared: Vec<PathBuf> = std::fs::read_dir(top.join(".git"))
-        .expect("the folder is listed")
-        .filter_map(Result::ok)
-        .filter(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with("sharedindex.")
-        })
-        .map(|entry| entry.path())
-        .collect();
+fn an_index_whose_way_the_system_will_not_place_refuses_in_the_words_of_what_refused() {
+    let folder = tracking("own-index-looped");
+    let index = folder.path().join(".git/index");
+    std::fs::remove_file(&index).expect("the index is removed");
+    symlink("index", &index).expect("the link is made");
 
-    let (by_the_adapter, by_git) = (listed(top), listed_by_git(home, top));
-    for file in &shared {
-        led_out(home, file, "shared").expect("the shared index is moved and linked");
+    let refusal = refusal_at(folder.path());
+
+    let too_many = format!(
+        "the way to it passes more than {FOLLOWED} links, and the system follows no more on one path"
+    );
+    assert_eq!(refusal, Some(refused(INDEX, &too_many)));
+}
+
+/// A linked working tree is read by its own index, and not by that of the repository's main working tree.
+///
+/// Scenario: a repository as above, whose main working tree tracks `kept.log`, is given a linked working tree outside it, which checks out `.gitignore` and `a.py`. In the linked tree, `seen.log` is written and tracked, though the rule names it, and `new.py` and `noise.log` are written and left untracked. The linked working tree is listed, and git lists it, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - the linked tree lists `.gitignore`, `a.py`, `new.py` and `seen.log`, which its own index alone keeps listed;
+/// - git lists the same.
+#[test]
+fn a_linked_working_tree_is_read_by_its_own_index() {
+    let folder = tracking("own-index-linked");
+    let (tree, _) = linked(&folder);
+    for (file, text) in [
+        ("seen.log", "seen\n"),
+        ("new.py", "new = 1\n"),
+        ("noise.log", "noise\n"),
+    ] {
+        std::fs::write(tree.join(file), text).expect("the file is written");
     }
-    let led_outside = refusal_at(top);
+    let _ = git(folder.home(), &tree, &["add", "--force", "seen.log"]);
 
-    assert_eq!(shared.len(), 1);
+    let by_the_adapter = listed(&tree);
+
     assert_eq!(
         by_the_adapter,
-        Ok(these([".gitignore", "a.py", "kept.log", "new.py"]))
+        Ok(these([".gitignore", "a.py", "new.py", "seen.log"]))
     );
-    assert_eq!(by_the_adapter, Ok(by_git));
-    assert_eq!(led_outside, Some(refused(SHARED, LEAVES)));
+    assert_eq!(by_the_adapter, Ok(listed_by_git(folder.home(), &tree)));
 }

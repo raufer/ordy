@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The exclude rules of a listing, as the walk hands them over and asks
-//! them, with no disk: what a disk that folds case cannot be made to
-//! show.
+//! What is held with no disk: the exclude rules of a listing, as the walk
+//! hands them over and asks them, which a disk that folds case cannot be
+//! made to show; and the words in which a failure of the library's is
+//! said.
 
+use gix::error::ResultExt as _;
 use gix::ignore::Search;
 
 use super::disk::What;
+use super::failure::in_no_words_of_a_file;
 use super::fold::Fold;
 use super::rules::Excludes;
 use super::walk::Rules;
@@ -39,4 +42,35 @@ fn the_rules_of_a_folder_that_the_walk_has_left_are_asked_no_longer() {
     );
     assert!(in_dir);
     assert!(!in_its_sibling);
+}
+
+/// A failure of the library's is said in the system's own words where the system refused the library something, and otherwise in the adapter's words alone.
+///
+/// Scenario: the members are three failures as the library gives them, each said with the adapter's words `the library does not read it` for where the system refused nothing. The first carries an error of the system's with its code, that of a permission denied. The second carries an input and output error that has no code of the system's and whose text is a line as a file might hold it. The third is the library's own, of a `.git` file whose text is no `gitdir:` line, and carries no error of the system's.
+///
+/// Expected behavior:
+/// - the first is said in the words that the system has for its code;
+/// - the second and the third are said in the adapter's words alone, with nothing of the line.
+#[test]
+fn a_failure_of_the_library_s_is_said_in_the_system_s_words_or_in_the_adapter_s_alone() {
+    let denied = || std::io::Error::from_raw_os_error(13);
+    let by_the_system = Err::<(), _>(denied()).or_error();
+    let with_no_code = Err::<(), _>(std::io::Error::other("token = a line of a file")).or_error();
+    let of_the_library = gix::discover::parse::gitdir(b"token = a line of a file").map(|_| ());
+    let otherwise = "the library does not read it";
+
+    let said = [by_the_system, with_no_code, of_the_library].map(|failed| {
+        failed
+            .err()
+            .map(|error| in_no_words_of_a_file(&error, otherwise))
+    });
+
+    assert_eq!(
+        said,
+        [
+            Some(denied().to_string()),
+            Some(otherwise.to_owned()),
+            Some(otherwise.to_owned()),
+        ]
+    );
 }

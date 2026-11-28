@@ -6,6 +6,7 @@
 
 use std::ffi::OsStr;
 use std::os::unix::fs::symlink;
+use std::path::Path;
 
 use ordy_tree_git::Repository;
 use ports::{Stands, Tree, TreeError};
@@ -14,12 +15,12 @@ use ports_suite::tree::{Folder, Prepared};
 use crate::git::{commit, git, listed_by_git};
 use crate::home::at_home;
 use crate::own::made::led_out;
-use crate::room::{holding, room, working};
+use crate::room::{holding, room};
 
-/// Returns what the working tree of `folder` holds: each path as text,
-/// and whether a nested tree stands there.
-fn held(folder: &Folder) -> Result<Vec<(String, bool)>, TreeError> {
-    let entries = working(folder)?.entries()?;
+/// Returns what the working tree whose top is asked as `top` holds: each
+/// path as text, and whether a nested tree stands there.
+fn held(top: &Path) -> Result<Vec<(String, bool)>, TreeError> {
+    let entries = Repository::open(top)?.working_tree()?.entries()?;
     Ok(entries
         .into_iter()
         .map(|entry| {
@@ -29,9 +30,9 @@ fn held(folder: &Folder) -> Result<Vec<(String, bool)>, TreeError> {
         .collect())
 }
 
-/// A folder whose `.git` leads out of the tree is named as a nested tree and not entered, whatever stands where it leads; one whose `.git` names a folder of the tree is told by what stands there.
+/// A folder whose `.git` leads out of the tree is named as a nested tree and not entered, whatever stands where it leads.
 ///
-/// Scenario: a repository records `main.py` and holds four folders, each with a file `inside.py`. `tree` is a working tree that git linked to the repository, so that its `.git` file names a folder of the repository's own by its whole path, which is written with the top's own path before it. `gone` holds a `.git` file that names, by its whole path, a folder outside the repository in which nothing stands. `led` holds a `.git` that is a link, written by its whole path, to an empty folder outside the repository. `headed` holds a `.git` folder with an `objects` and a `refs` whose `HEAD` is a link, written by its whole path, to a file outside the repository. The working tree is listed, and git lists it, as a user whose own files ignore nothing.
+/// Scenario: a repository records `main.py` and holds four folders, each with a file `inside.py`. `tree` is a working tree that git linked to the repository, so that its `.git` file names a folder of the repository's own by its whole path. `gone` holds a `.git` file that names, by its whole path, a folder outside the repository in which nothing stands. `led` holds a `.git` that is a link, written by its whole path, to an empty folder outside the repository. `headed` holds a `.git` folder with an `objects` and a `refs` whose `HEAD` is a link, written by its whole path, to a file outside the repository. The working tree is listed, and git lists it, as a user whose own files ignore nothing.
 ///
 /// Expected behavior:
 /// - the four folders are each one entry, a nested tree, and no file inside one is listed;
@@ -65,7 +66,7 @@ fn a_folder_whose_git_leads_out_of_the_tree_is_named_and_not_entered() {
     }
     symlink(apart.join("head"), top.join("headed/.git/HEAD")).expect("the link is made");
 
-    let by_the_adapter = held(&folder);
+    let by_the_adapter = held(folder.path());
     let by_git = listed_by_git(home, top);
 
     let nested = |name: &str| (name.to_owned(), true);
@@ -111,7 +112,7 @@ fn a_folder_whose_commondir_leads_out_of_the_tree_is_named_and_not_entered() {
     at_home(top, &files).expect("the files are written");
     let made = symlink(apart.join("common"), top.join("linked/own/commondir"));
 
-    let by_the_adapter = held(&folder);
+    let by_the_adapter = held(folder.path());
 
     assert!(made.is_ok());
     assert_eq!(
@@ -144,7 +145,7 @@ fn a_folder_whose_git_holds_a_commondir_is_named_as_a_nested_tree() {
     ];
     at_home(folder.path(), &files).expect("the files are written");
 
-    let by_the_adapter = held(&folder);
+    let by_the_adapter = held(folder.path());
 
     assert_eq!(
         by_the_adapter,
@@ -177,7 +178,7 @@ fn a_folder_whose_git_holds_a_head_and_no_objects_is_a_folder_of_the_tree() {
     ];
     at_home(folder.path(), &files).expect("the files are written");
 
-    let by_the_adapter = held(&folder);
+    let by_the_adapter = held(folder.path());
     let by_git = listed_by_git(folder.home(), folder.path());
 
     let listed = [
@@ -185,6 +186,128 @@ fn a_folder_whose_git_holds_a_head_and_no_objects_is_a_folder_of_the_tree() {
         "main.py",
         "named/inside.py",
         "named/own/HEAD",
+    ];
+    assert_eq!(
+        by_the_adapter,
+        Ok(listed.map(|path| (path.to_owned(), false)).to_vec())
+    );
+    assert_eq!(by_git, listed.map(|path| path.as_bytes().to_vec()).to_vec());
+}
+
+/// A folder whose `.git` file states a whole path is a nested tree, wherever that path leads and however the top is spelled.
+///
+/// Scenario: a repository records `main.py`, and git links a working tree to it in its folder `tree`, whose `.git` file then names the tree's record in the repository's own folder by its whole path. The record is removed, so that nothing stands where that path leads. The working tree is listed twice: asked by the top's own path, with which the stated path opens, and asked through a link to the top that stands outside the repository. Git lists it too, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - asked either way, the tree lists `main.py`, a file, and `tree`, a nested tree, and nothing inside it;
+/// - git, which finds no repository where the path leads, lists the file inside `tree`.
+#[test]
+fn a_folder_whose_git_states_a_whole_path_is_a_nested_tree_however_the_top_is_spelled() {
+    let folder = holding(
+        "own-told-spelled",
+        &Prepared::new().file("main.py", "main = 1\n"),
+    );
+    let (home, top) = (folder.home(), folder.path());
+    let _ = commit(home, top, "what the linked tree checks out");
+    let adding = ["worktree", "add", "--quiet", "--detach", "tree"];
+    let _ = git(home, top, &adding);
+    std::fs::remove_dir_all(top.join(".git/worktrees/tree")).expect("the record is removed");
+    let through = home.join("through-a-link");
+    symlink(top, &through).expect("the link is made");
+
+    let (by_its_own_path, through_the_link) = (held(top), held(&through));
+    let by_git = listed_by_git(home, top);
+
+    let named = vec![("main.py".to_owned(), false), ("tree".to_owned(), true)];
+    assert_eq!(by_its_own_path, Ok(named.clone()));
+    assert_eq!(through_the_link, Ok(named));
+    assert!(by_git.contains(&b"tree/main.py".to_vec()));
+}
+
+/// A folder whose `objects` or `refs` leads out of its `.git` is named as a nested tree and not entered, and nothing is asked of where the link leads.
+///
+/// Scenario: a repository holds `main.py` and two folders, each with a file `inside.py` and a `.git` folder that holds a `HEAD` on a branch. In `stored/.git` a `refs` folder stands, and `objects` is a link, written by its whole path, to a place outside the repository where nothing stands. In `reffed/.git` an `objects` folder stands, and `refs` is such a link. The working tree is listed, and git lists it, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - each of the two folders is one entry, a nested tree, though nothing stands where its link leads, and no file inside one is listed;
+/// - `main.py` is listed, a file;
+/// - git, which asks where the links lead and finds no repository, lists the file inside each.
+#[test]
+fn a_folder_whose_objects_or_refs_lead_out_is_named_and_not_entered() {
+    let folder = holding(
+        "own-told-stored",
+        &Prepared::new().file("main.py", "main = 1\n"),
+    );
+    let (apart, top) = (folder.home().join("apart"), folder.path());
+    let files = [
+        ("stored/inside.py", "inside = 1\n"),
+        ("stored/.git/HEAD", "ref: refs/heads/main\n"),
+        ("reffed/inside.py", "inside = 1\n"),
+        ("reffed/.git/HEAD", "ref: refs/heads/main\n"),
+    ];
+    at_home(top, &files).expect("the files are written");
+    for made in ["stored/.git/refs", "reffed/.git/objects"] {
+        std::fs::create_dir_all(top.join(made)).expect("the folder is made");
+    }
+    symlink(apart.join("objects"), top.join("stored/.git/objects")).expect("the link is made");
+    symlink(apart.join("refs"), top.join("reffed/.git/refs")).expect("the link is made");
+
+    let by_the_adapter = held(top);
+    let by_git = listed_by_git(folder.home(), top);
+
+    assert_eq!(
+        by_the_adapter,
+        Ok(vec![
+            ("main.py".to_owned(), false),
+            ("reffed".to_owned(), true),
+            ("stored".to_owned(), true),
+        ])
+    );
+    let listed = |path: &str| by_git.contains(&path.as_bytes().to_vec());
+    assert!(listed("reffed/inside.py") && listed("stored/inside.py"));
+}
+
+/// A folder whose `.git` stays in the tree and makes no repository, by the library's telling or because the system will not place it, is a folder of the tree, as for git.
+///
+/// Scenario: a repository holds `main.py` and three folders, each with a file `inside.py`. `missing/.git` is a file that names the folder `own` beside it, which holds a `HEAD` on a branch and a `commondir` that names a folder beside it in which nothing stands. `looped/.git` is a link to `loop` beside it, which is a link back to it, so that the way passes more links than the system follows. `filed/.git` is a folder that holds a `HEAD` on a branch, a `refs` folder, and an `objects` that is a file. The working tree is listed, and git lists it, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - no entry is a nested tree;
+/// - the tree lists the file inside each of the three folders, the two files of `missing/own`, the link `looped/loop` and `main.py`;
+/// - git lists the same paths.
+#[test]
+fn a_folder_whose_git_stays_in_the_tree_and_makes_no_repository_is_a_folder_of_the_tree() {
+    let folder = holding(
+        "own-told-none",
+        &Prepared::new().file("main.py", "main = 1\n"),
+    );
+    let top = folder.path();
+    let files = [
+        ("missing/inside.py", "inside = 1\n"),
+        ("missing/.git", "gitdir: own\n"),
+        ("missing/own/HEAD", "ref: refs/heads/main\n"),
+        ("missing/own/commondir", "nowhere\n"),
+        ("looped/inside.py", "inside = 1\n"),
+        ("filed/inside.py", "inside = 1\n"),
+        ("filed/.git/HEAD", "ref: refs/heads/main\n"),
+        ("filed/.git/objects", "no folder\n"),
+    ];
+    at_home(top, &files).expect("the files are written");
+    std::fs::create_dir(top.join("filed/.git/refs")).expect("the folder is made");
+    symlink("loop", top.join("looped/.git")).expect("the link is made");
+    symlink(".git", top.join("looped/loop")).expect("the link is made");
+
+    let by_the_adapter = held(top);
+    let by_git = listed_by_git(folder.home(), top);
+
+    let listed = [
+        "filed/inside.py",
+        "looped/inside.py",
+        "looped/loop",
+        "main.py",
+        "missing/inside.py",
+        "missing/own/HEAD",
+        "missing/own/commondir",
     ];
     assert_eq!(
         by_the_adapter,

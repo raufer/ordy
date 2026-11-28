@@ -14,14 +14,14 @@ use crate::git::{checkout, states};
 use crate::home::{at_home, paths, these};
 use crate::room::{holding, room};
 
-/// A repository that states a working tree which another user owns is refused with that tree as its top, as one that states any other folder is.
+/// A repository that states a working tree which another user owns is refused as one that states any other folder is, by the file that states it.
 ///
 /// Scenario: a repository that holds `main.py` states the system's root as its working tree, in its own configuration: a folder that the user who runs the tests does not own, unless the tests run as the system's own user. The library, left to decide by who owns what, passes such a statement over and opens the folder asked. The repository is opened by its top.
 ///
 /// Expected behavior:
-/// - the folder is refused as one inside a repository whose top is the system's root, resolved.
+/// - the folder is refused as unreadable, by the repository at the folder asked, whose own `config` states a working tree elsewhere, and the refusal does not give the folder stated as a top.
 #[test]
-fn a_repository_that_states_a_working_tree_of_another_user_s_is_refused_with_that_tree_as_its_top()
+fn a_repository_that_states_a_working_tree_of_another_user_s_is_refused_by_the_file_that_states_it()
 {
     let folder = holding(
         "own-trust-root",
@@ -33,10 +33,9 @@ fn a_repository_that_states_a_working_tree_of_another_user_s_is_refused_with_tha
 
     assert_eq!(
         opened,
-        Err(TreeError::InsideRepository {
-            folder: folder.path().display().to_string(),
-            top: "/".to_owned(),
-            resolved: true,
+        Err(TreeError::Unreadable {
+            what: format!("The repository `{}`", folder.path().display()),
+            why: "its own `config` states a working tree elsewhere, and a repository is read at the top of its working tree alone".to_owned(),
         })
     );
 }

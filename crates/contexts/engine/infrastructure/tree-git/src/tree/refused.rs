@@ -111,7 +111,9 @@ fn dot_git(place: &Path, said_as: &str) -> DotGit {
 /// Returns the refusal of `folder`, given as `named`, which is the top of
 /// no repository: the nearest folder above it whose `.git` cannot be read
 /// is refused as unreadable, by its own name, where no repository stands
-/// nearer; else the folder lies inside a repository, whose top is said; or
+/// nearer; else the folder lies inside a repository, whose top is said
+/// where it is a folder above this one, and is not said where a `gitdir`
+/// states it, as [`elsewhere`] says; or
 /// it is, or lies inside, a repository that has no working tree; or
 /// neither it nor a folder above it is a repository. The search goes up
 /// folder by folder on the folder's own disk, reads no variable of the
@@ -137,7 +139,11 @@ fn above(folder: &Path, named: String) -> TreeError {
     };
     match gix::discover::upwards_opts(folder, options) {
         Ok((found, _)) => match found.into_repository_and_work_tree_directories() {
-            (_, Some(top)) => inside(named, &top),
+            (_, Some(top)) if folder.starts_with(&top) => inside(named, &top),
+            (_, Some(_)) => elsewhere(
+                &format!("The repository above `{named}`"),
+                "the `gitdir` of its own folder",
+            ),
             (_, None) => TreeError::NoWorkingTree { folder: named },
         },
         Err(error) if error.is_not_found() => TreeError::NoRepository { folder: named },
@@ -146,6 +152,20 @@ fn above(folder: &Path, named: String) -> TreeError {
             &in_no_words_of_a_file(&error, UNSEARCHED),
         ),
     }
+}
+
+/// Returns the refusal of a repository, said as `what`, whose working
+/// tree is another folder than the folders give, because `file` states
+/// it: the file is named by its place, and the path that it states is
+/// not said, since no refusal says what a file states. A top that the
+/// search above a folder finds is such a path where it is no folder
+/// above the one asked: the search reads no configuration, so only the
+/// `gitdir` of a linked working tree's own folder states one.
+pub(super) fn elsewhere(what: &str, file: &str) -> TreeError {
+    let why = format!(
+        "{file} states a working tree elsewhere, and a repository is read at the top of its working tree alone"
+    );
+    unreadable(what, &why)
 }
 
 /// Returns the refusal of a folder, given as `named`, that lies inside the

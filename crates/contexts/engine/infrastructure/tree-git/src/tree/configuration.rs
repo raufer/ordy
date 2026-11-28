@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use gix::config::Source;
 use gix::config::file::Metadata;
 use gix::config::file::init::Options;
+use gix::discover::repository::Kind;
 use ports::TreeError;
 
 use super::failure::unreadable;
@@ -41,6 +42,10 @@ pub(super) struct Taken {
     /// configuration stands: its own folder, unless a `commondir` there
     /// names another.
     pub(super) shared: PathBuf,
+    /// Whether the folder is the own folder of a linked working tree,
+    /// whose `gitdir` names the tree: the library takes the working tree
+    /// from that file then, and from the folders otherwise.
+    pub(super) names_its_tree: bool,
 }
 
 /// Returns the folders that the library takes as the repository's where
@@ -59,13 +64,18 @@ pub(super) fn taken(folder: &Path) -> Option<Taken> {
             let kind = gix::discover::is_git(&candidate).ok()?;
             Some((candidate, kind))
         })?;
+    let names_its_tree = matches!(kind, Kind::WorkTreeGitDir { .. });
     let (own, _) = gix::discover::repository::Path::from_dot_git_dir(taken, kind, folder)?
         .into_repository_and_work_tree_directories();
     let shared = match gix::discover::path::from_plain_file(&own.join("commondir")) {
         Some(Ok(stated)) => own.join(stated),
         Some(Err(_)) | None => own.clone(),
     };
-    Some(Taken { own, shared })
+    Some(Taken {
+        own,
+        shared,
+        names_its_tree,
+    })
 }
 
 /// Refuses the repository that the library would open at `folder` where

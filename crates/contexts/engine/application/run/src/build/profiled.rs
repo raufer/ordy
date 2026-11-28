@@ -63,8 +63,9 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
     };
     let dropped = linked.found.dropped().into_iter().filter_map(|dropped| {
         Some(Dropped {
-            folder: dropped.root.clone(),
             file: file(&dropped.project)?,
+            judged: (dropped.judged != dropped.root).then_some(dropped.judged),
+            folder: dropped.root,
         })
     });
     Roots::new(used, passed).with_dropped(dropped)

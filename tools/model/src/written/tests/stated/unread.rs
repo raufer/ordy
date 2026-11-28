@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states where it is invalid (1.30): the project is passed over, and its root inferred (1.19), whatever else the file states.
+//! What a project's file states where it is invalid (1.30): no root, whatever its other keys give; the project is passed over, and its root inferred (1.19).
 
 use super::super::super::{Reading, TOP, Value, Why, stated};
 use super::{
@@ -13,10 +13,11 @@ fn invalid() -> Held {
         Reading::Invalid,
         Ok(vec![TOP.to_owned()]),
         Some(Why::Invalid),
+        Vec::new(),
     )
 }
 
-/// An invalid file of setuptools passes its project over, and its root is inferred, whatever else the file states.
+/// An invalid file of setuptools passes its project over, and its root is inferred, whatever its other keys give.
 ///
 /// Scenario: projects of `setuptools.build_meta` at the tree's top, each with its package in its folder, whose `tool` is a text; whose `tool.setuptools` is a list; whose `package-dir` is a list; gives the empty name a number, beside a `where` of `src`; gives the empty name `../x`, above the top; gives `demo_pkg` the folder `/x`, from the system's root; whose `package-dir` gives the empty name `lib` beside a `packages` that is a text; whose `where` is a text; whose `find` is a text; whose `where` is `../x`, beside a `setup.py`; whose `py-modules` lists a number; and whose `packages` is a number.
 ///
@@ -56,7 +57,7 @@ fn an_invalid_file_of_setuptools_passes_its_project_over_and_its_root_is_inferre
     assert_eq!(each_held(&cases), vec![invalid(); 12]);
 }
 
-/// A file of no TOML, or an invalid file of another backend, passes its project over, and its root is inferred, whatever else the file states.
+/// A file of no TOML, or an invalid file of another backend, passes its project over, and its root is inferred, whatever its other keys give.
 ///
 /// Scenario: projects at the tree's top, each with its package in its folder: one whose file is no TOML; whose `build-system` is a text; whose backend is a number; of hatchling, whose `tool.hatch` is a number; whose wheel's `packages` is a text; names `/demo_pkg`, from the system's root; names the empty text; names `..`, above the top; whose `dev-mode-dirs` name the empty text, alone and beside the wheel's `packages` naming `demo_pkg`; name `/x`, from the system's root, beside the wheel's own `dev-mode-dirs`; whose wheel's `sources` stand beside a `packages` that is a text; of `uv_build`, whose `module-root` is a list, `../x`, above the top, and `/x`, from the system's root; of poetry-core, which lists a `packages` item that is no table, and an item whose `from` is a list; of flit-core, which names the module `a..b`, and names it by a list; and of pdm-backend, whose `package-dir` is a list, and `../x`, above the top.
 ///
@@ -138,6 +139,6 @@ fn an_invalid_file_of_another_backend_passes_its_project_over_and_its_root_is_in
         "pyproject.toml".to_owned(),
     ];
 
-    assert_eq!(stated(TOP, None, &paths), Reading::Invalid);
+    assert_eq!(stated(TOP, None, &paths, &[]), Reading::Invalid);
     assert_eq!(each_held(&cases), vec![invalid(); 20]);
 }

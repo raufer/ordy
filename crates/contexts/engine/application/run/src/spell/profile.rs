@@ -49,6 +49,7 @@ fn roots(profile: &Profile) -> Roots {
         .map(|dropped| DroppedRoot {
             folder: dropped.folder.clone(),
             file: dropped.file.clone(),
+            judged: dropped.judged.clone(),
         })
         .collect();
     Roots {

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Why a file is invalid, as the reader says it.
 
-use ports::{Projects, Reading};
+use ports::{Beside, Projects, Reading, StatedRoot};
 
 use crate::ProjectFiles;
 
 /// Returns why the file of `text`, of the project at `p`, is invalid, or what it states otherwise.
 fn why(text: &[u8]) -> Result<String, Reading> {
-    match ProjectFiles.reading("p", text, &[]) {
+    match ProjectFiles.reading("p", text, &[], &[]) {
         Reading::Invalid(why) => Ok(why),
         reading @ (Reading::Roots(..) | Reading::Nothing | Reading::NotRead) => Err(reading),
     }
@@ -79,7 +79,7 @@ fn an_invalid_file_says_why() {
 #[test]
 fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
     let paths = vec!["x.py".to_owned()];
-    let why = |text: &str| match ProjectFiles.reading(".", text.as_bytes(), &paths) {
+    let why = |text: &str| match ProjectFiles.reading(".", text.as_bytes(), &paths, &[]) {
         Reading::Invalid(why) => Ok(why),
         reading @ (Reading::Roots(..) | Reading::Nothing | Reading::NotRead) => Err(reading),
     };
@@ -111,21 +111,176 @@ fn an_invalid_file_for_a_table_on_the_way_or_for_hatchling_says_why() {
     );
 }
 
-/// A package of hatchling is read by the files under it whose name ends in `.py` and holds at least one character before it: one that holds a file named `.py` alone states no folder.
+/// A package of hatchling states the folder above it, with the package as the path judged for it, whatever stands at its path: the reader asks nothing of the tree for it.
 ///
-/// Scenario: a project at the tree's top of hatchling whose wheel's `packages` names `pkg` is read twice: beside `pkg/.py` and `pyproject.toml` alone, and beside `pkg/a.py` and `pyproject.toml`.
+/// Scenario: a project at the tree's top of hatchling whose wheel's `packages` names `pkg` and `data/assets` is read four times: in a tree of no file; beside `pkg/.py`, a file named `.py` alone; beside `pkg/a.py` and `data/assets/x.json`; and beside `data/tool.py`.
 ///
 /// Expected behavior:
-/// - beside `pkg/.py` alone, the file is of a form that is not read: none of the packages that it names holds a file of the codebase;
-/// - beside `pkg/a.py`, it states the top.
+/// - each of the four states the top, judged by `pkg`, and then `data`, judged by `data/assets`: a package that holds no file of the codebase, and one that is not there, state the folder above them as a package that holds a module does, and the reader judges none.
 #[test]
-fn a_package_of_hatchling_that_holds_a_file_named_py_alone_states_no_folder() {
-    let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\"]\n";
-    let beside = |module: &str| vec![module.to_owned(), "pyproject.toml".to_owned()];
+fn a_package_of_hatchling_states_the_folder_above_it_whatever_it_holds() {
+    let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"pkg\", \"data/assets\"]\n";
+    let trees: [&[&str]; 4] = [
+        &[],
+        &["pkg/.py"],
+        &["pkg/a.py", "data/assets/x.json"],
+        &["data/tool.py"],
+    ];
 
-    let alone = ProjectFiles.reading(".", file, &beside("pkg/.py"));
-    let named = ProjectFiles.reading(".", file, &beside("pkg/a.py"));
+    let readings = trees.map(|files| {
+        let paths: Vec<String> = files.iter().map(|path| (*path).to_owned()).collect();
+        ProjectFiles.reading(".", file, &paths, &[])
+    });
 
-    assert_eq!(alone, Reading::NotRead);
-    assert_eq!(named, Reading::Roots(vec![".".to_owned()]));
+    let by = |root: &str, judged: &str| StatedRoot::judged_by(root, judged).unwrap();
+    let stated = Reading::Roots(vec![by(".", "pkg"), by("data", "data/assets")]);
+    assert_eq!(
+        readings,
+        [stated.clone(), stated.clone(), stated.clone(), stated]
+    );
+}
+
+/// One of setuptools' own two files beside a project's file, as a file or as a link, makes a file of setuptools of a form that is not read, and changes no other backend's reading: a link is no file to them.
+///
+/// Scenario: three files at the tree's top are each read five times, with, beside the file: nothing; the file `setup.py`, which is then a path of the tree too; the link `setup.py`; the file `setup.cfg`, a path of the tree too; and the link `setup.cfg`. The files are one of setuptools whose `where` is `src`; one of hatchling whose `packages` names `tools`; and one of flit-core whose module is `setup`.
+///
+/// Expected behavior:
+/// - setuptools' states `src`, judged by itself, with nothing beside it, and is of a form that is not read beside each of the four;
+/// - hatchling's states the top, judged by `tools`, beside each of the five;
+/// - flit-core's states the top beside the file `setup.py`, which is its module, and is of a form that is not read beside the four others, its module standing nowhere: the link `setup.py` is no file of the tree.
+#[test]
+fn setuptools_own_files_beside_a_project_s_file_change_its_reading_alone() {
+    let setuptools = "[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[tool.setuptools.packages.find]\nwhere = [\"src\"]\n";
+    let hatchling = "[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"tools\"]\n";
+    let flit = "[build-system]\nbuild-backend = \"flit_core.buildapi\"\n[tool.flit.module]\nname = \"setup\"\n";
+    let file = |name: &str| (vec![name.to_owned()], vec![Beside::File(name.to_owned())]);
+    let link = |name: &str| (Vec::new(), vec![Beside::Link(name.to_owned())]);
+    let around = [
+        (Vec::new(), Vec::new()),
+        file("setup.py"),
+        link("setup.py"),
+        file("setup.cfg"),
+        link("setup.cfg"),
+    ];
+    let read = |text: &str| -> Vec<Reading> {
+        around
+            .iter()
+            .map(|(paths, beside)| ProjectFiles.reading(".", text.as_bytes(), paths, beside))
+            .collect()
+    };
+
+    let (by_setuptools, by_hatchling, by_flit) = (read(setuptools), read(hatchling), read(flit));
+
+    let stating = |folder: &str| Reading::Roots(vec![StatedRoot::itself(folder)]);
+    let through = |root: &str, judged: &str| {
+        Reading::Roots(vec![StatedRoot::judged_by(root, judged).unwrap()])
+    };
+    let not_read = || Reading::NotRead;
+    assert_eq!(
+        by_setuptools,
+        [
+            stating("src"),
+            not_read(),
+            not_read(),
+            not_read(),
+            not_read()
+        ]
+    );
+    assert_eq!(by_hatchling, vec![through(".", "tools"); 5]);
+    assert_eq!(
+        by_flit,
+        [not_read(), stating("."), not_read(), not_read(), not_read()]
+    );
+}
+
+/// A package of hatchling whose path, once each part `..` is taken with the part before it, still begins with `..` leaves its project's folder and makes the file invalid, and the reader says so; a path that climbs and comes back into the folder is read.
+///
+/// Scenario: the file of a project of hatchling at `apps/web` is read five times, its wheel's `packages` naming in turn `../shared`, `core/../../shared`, `./../web2`, `core/..` and `core/../views`.
+///
+/// Expected behavior:
+/// - each of the first three is invalid, the package, named as it is written, being outside the project's folder;
+/// - `core/..` states the project's folder, judged by itself, and `core/../views` states it judged by `apps/web/views`.
+#[test]
+fn a_package_of_hatchling_that_leaves_its_project_s_folder_makes_the_file_invalid() {
+    let read = |package: &str| {
+        let file = format!(
+            "[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"{package}\"]\n"
+        );
+        ProjectFiles.reading("apps/web", file.as_bytes(), &[], &[])
+    };
+
+    let above = ["../shared", "core/../../shared", "./../web2"].map(read);
+    let (back, inside) = (read("core/.."), read("core/../views"));
+
+    let invalid = |package: &str| {
+        Reading::Invalid(format!(
+            "the package `{package}` is outside the project's folder"
+        ))
+    };
+    assert_eq!(
+        above,
+        ["../shared", "core/../../shared", "./../web2"].map(invalid)
+    );
+    assert_eq!(back, Reading::Roots(vec![StatedRoot::itself("apps/web")]));
+    assert_eq!(
+        inside,
+        Reading::Roots(vec![
+            StatedRoot::judged_by("apps/web", "apps/web/views").unwrap()
+        ])
+    );
+}
+
+/// A package of hatchling whose path has three parts or more states the folder of every part but its last.
+///
+/// Scenario: the file of a project of hatchling at `svc` is read, its wheel's `packages` naming `src/acme/billing` and `vendor/third/party/lib`.
+///
+/// Expected behavior:
+/// - it states `svc/src/acme`, judged by `svc/src/acme/billing`, and then `svc/vendor/third/party`, judged by `svc/vendor/third/party/lib`.
+#[test]
+fn a_package_of_hatchling_of_several_parts_states_the_folder_of_all_but_its_last() {
+    let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"vendor/third/party/lib\", \"src/acme/billing\"]\n";
+
+    let reading = ProjectFiles.reading("svc", file, &[], &[]);
+
+    let by = |root: &str, judged: &str| StatedRoot::judged_by(root, judged).unwrap();
+    assert_eq!(
+        reading,
+        Reading::Roots(vec![
+            by("svc/src/acme", "svc/src/acme/billing"),
+            by("svc/vendor/third/party", "svc/vendor/third/party/lib"),
+        ])
+    );
+}
+
+/// One of setuptools' own two files is found wherever it stands among what is beside a project's file, and a name that only holds one of theirs is none.
+///
+/// Scenario: a file of setuptools at the tree's top whose `where` is `src` is read four times, with beside it: the files `setup.py` and `tox.ini`; the files `README.md` and `setup.cfg` and the link `Makefile`; the file `noxfile.py`, the file `MANIFEST.in` and the link `setup.py`; and the file `setup.pyc`, the file `old_setup.py` and the link `setup.cfg.bak`.
+///
+/// Expected behavior:
+/// - the first three are of a form that is not read: the file stands first, in the middle and last among the entries;
+/// - the fourth states `src`, judged by itself.
+#[test]
+fn setuptools_own_file_is_found_wherever_it_stands_among_what_is_beside() {
+    let file = b"[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[tool.setuptools.packages.find]\nwhere = [\"src\"]\n";
+    let a_file = |name: &str| Beside::File(name.to_owned());
+    let a_link = |name: &str| Beside::Link(name.to_owned());
+    let around = [
+        vec![a_file("setup.py"), a_file("tox.ini")],
+        vec![a_file("README.md"), a_file("setup.cfg"), a_link("Makefile")],
+        vec![
+            a_file("noxfile.py"),
+            a_file("MANIFEST.in"),
+            a_link("setup.py"),
+        ],
+        vec![
+            a_file("setup.pyc"),
+            a_file("old_setup.py"),
+            a_link("setup.cfg.bak"),
+        ],
+    ];
+
+    let readings = around.map(|beside| ProjectFiles.reading(".", file, &[], &beside));
+
+    assert_eq!(readings[0..3], vec![Reading::NotRead; 3]);
+    assert_eq!(readings[3], Reading::Roots(vec![StatedRoot::itself("src")]));
 }

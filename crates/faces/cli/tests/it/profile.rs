@@ -64,6 +64,7 @@ fn here() -> Profile {
     .with_dropped([Dropped {
         folder: "plugins".to_owned(),
         file: "pyproject.toml".to_owned(),
+        judged: None,
     }]);
     let imports = Imports::new(3, [("requests".to_owned(), 2), ("os".to_owned(), 1)], 2, 2);
     Profile::working(Files { source: 6, test: 1 }, cycles, unread)

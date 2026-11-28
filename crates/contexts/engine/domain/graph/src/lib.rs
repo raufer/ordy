@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph.
+//! How code loads: files, module names and the edges between them, how a name resolves, the names of Python's standard library, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph.
 //!
 //! Of what that line names, the crate holds today the builder, the
-//! snapshot, the frozen graph, what the dotted names give, the external
-//! packages and the missing imports, the view of a graph as it is
-//! followed, the components of a view, linking, and the roots of a
-//! codebase. It holds no alignment of two graphs, and no reach,
+//! snapshot, the frozen graph, the line that each edge keeps, what the
+//! dotted names give, the external packages and the missing imports, the
+//! view of a graph as it is followed, the components of a view, linking,
+//! the roots of a codebase, a file's kind, and the names of Python's
+//! standard library. It holds no alignment of two graphs, and no reach,
 //! dependents or chain.
 //!
 //! [`roots`] gives what finding a codebase's roots gives, a [`Found`]:
@@ -20,17 +21,23 @@
 //! [`link`] reads a [`Codebase`] as written, its files with their facts,
 //! its roots in their order and its [`LazyMode`], into a [`Builder`]:
 //! each file's module name, what each dotted name gives, and each import
-//! as its edges, an edge into an external package or a missing import.
+//! as its edges, an edge into an external package or a missing import,
+//! each with the line on which its statement starts.
 //!
 //! A [`Builder`] takes a graph's content in any order: each file with its
 //! path and its [`Kind`]; each edge from a file to a file with its manner,
 //! which is its [`Certainty`], when its target [`Loads`] and the label of
 //! its mechanism; each unit with its files; each file's module name, and
 //! what each further dotted name gives, a file or a package with no file;
-//! each edge into an external package; and each missing import.
-//! [`Builder::freeze`] gives a [`Snapshot`]: one run of bytes, the same for
-//! the same content whatever order it was given in, or a [`BuildError`]
-//! for what makes no graph.
+//! each edge into an external package; and each missing import. An edge,
+//! an edge into an external package and a missing import are each given
+//! with the line of the statement that gives them, or with none, and
+//! each keeps the least line that it was given with as it is kept:
+//! [`Graph::line`], [`Graph::external_line`] and [`Graph::missing_line`]
+//! answer it, and an edge's line is no part of what tells two edges
+//! apart. [`Builder::freeze`] gives a [`Snapshot`]: one run of bytes, the
+//! same for the same content whatever order it was given in, or a
+//! [`BuildError`] for what makes no graph.
 //!
 //! [`kind`] reads a file's kind from its path alone: a test file by its
 //! name, or by a folder `tests` on its path.
@@ -78,6 +85,7 @@
 //!     Certainty::Certain,
 //!     Loads::AtImport,
 //!     "import statement",
+//!     None,
 //! );
 //! let snapshot = builder.freeze()?;
 //!
@@ -102,6 +110,7 @@ mod edge;
 mod graph;
 mod id;
 mod kind;
+mod line;
 mod link;
 mod name;
 mod roots;

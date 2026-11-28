@@ -53,6 +53,7 @@ fn an_edge_given_as_certain_and_as_possible_is_one_certain_edge() {
         Certainty::Possible,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
     builder.edge(
         "a.py",
@@ -60,6 +61,7 @@ fn an_edge_given_as_certain_and_as_possible_is_one_certain_edge() {
         Certainty::Certain,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
     builder.edge(
         "a.py",
@@ -67,14 +69,23 @@ fn an_edge_given_as_certain_and_as_possible_is_one_certain_edge() {
         Certainty::Possible,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
-    builder.edge("a.py", "b.py", Certainty::Possible, Loads::Later, STATEMENT);
+    builder.edge(
+        "a.py",
+        "b.py",
+        Certainty::Possible,
+        Loads::Later,
+        STATEMENT,
+        None,
+    );
     builder.edge(
         "a.py",
         "b.py",
         Certainty::Possible,
         Loads::AtImport,
         "parent package",
+        None,
     );
 
     let snapshot = builder.freeze().unwrap();

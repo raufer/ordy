@@ -121,19 +121,19 @@ fn a_file_s_module_name_is_one_of_the_names_that_give_it_and_a_file_that_no_name
 #[test]
 fn the_edges_into_external_packages_and_the_missing_imports_stand_in_their_order() {
     let mut builder = Builder::default();
-    builder.external("b.py", "requests", Loads::Later);
-    builder.missing("a.py", "pkg.zzz", Loads::Later);
+    builder.external("b.py", "requests", Loads::Later, None);
+    builder.missing("a.py", "pkg.zzz", Loads::Later, None);
     builder.package("pkg");
-    builder.external("a.py", "requests", Loads::Later);
+    builder.external("a.py", "requests", Loads::Later, None);
     builder.file("b.py", Kind::Source);
-    builder.missing("a.py", "pkg.aaa", Loads::Later);
-    builder.external("a.py", "attrs", Loads::ForTypes);
-    builder.missing("a.py", "..rel", Loads::AtImport);
-    builder.external("a.py", "requests", Loads::AtImport);
+    builder.missing("a.py", "pkg.aaa", Loads::Later, None);
+    builder.external("a.py", "attrs", Loads::ForTypes, None);
+    builder.missing("a.py", "..rel", Loads::AtImport, None);
+    builder.external("a.py", "requests", Loads::AtImport, None);
     builder.file("a.py", Kind::Source);
-    builder.missing("a.py", "pkg.aaa", Loads::AtImport);
-    builder.external("a.py", "requests", Loads::Later);
-    builder.missing("a.py", "pkg.zzz", Loads::Later);
+    builder.missing("a.py", "pkg.aaa", Loads::AtImport, None);
+    builder.external("a.py", "requests", Loads::Later, None);
+    builder.missing("a.py", "pkg.zzz", Loads::Later, None);
     let snapshot = builder.freeze().unwrap();
 
     let graph: Graph<'_, Head> = Graph::open(snapshot.as_bytes()).unwrap();
@@ -206,9 +206,9 @@ fn a_file_and_an_external_package_of_a_larger_graph_have_nothing_of_the_outside_
         let mut builder = Builder::default();
         for path in paths {
             builder.file(path, Kind::Source);
-            builder.missing(path, ".gone", Loads::AtImport);
+            builder.missing(path, ".gone", Loads::AtImport, None);
             for root in roots {
-                builder.external(path, root, Loads::AtImport);
+                builder.external(path, root, Loads::AtImport, None);
             }
         }
         builder.freeze().unwrap()

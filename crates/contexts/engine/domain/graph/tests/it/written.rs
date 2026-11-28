@@ -86,8 +86,8 @@ impl Stands {
 }
 
 /// One drawn import: what it names, the name that `as` binds it to, where
-/// it stands, and whether it is written `lazy` and its name used while its
-/// module loads.
+/// it stands, the line on which its statement starts, and whether it is
+/// written `lazy` and its name used while its module loads.
 #[derive(Clone, Debug)]
 pub(crate) struct Statement {
     /// What the import names, in the model's own form.
@@ -96,6 +96,9 @@ pub(crate) struct Statement {
     pub(super) alias: Option<&'static str>,
     /// Where the statement stands.
     pub(super) stands: Stands,
+    /// The line on which the statement starts: one of the lines 2 to 9,
+    /// after the first, on which a file's list of lazy modules stands.
+    pub(crate) line: NonZeroU32,
     /// Whether the statement is written `lazy`.
     pub(super) lazy: bool,
     /// Whether the bound name is used while the module loads.
@@ -271,15 +274,56 @@ fn statement(rng: &mut Rng, spelled: &[String]) -> Statement {
         imported,
         alias: (!star && rng.usize(0..5) == 0).then(|| one(rng, &["a", "b", "c"])),
         stands: rng.choice(STANDS).unwrap_or(Stands::Top),
+        line: NonZeroU32::new(rng.u32(2..=9)).unwrap_or(NonZeroU32::MIN),
         lazy: rng.usize(0..4) == 0,
         used: rng.bool(),
         made_lazy: false,
     }
 }
 
+/// Returns `statement` written once more in its file, where it stands and
+/// on a line drawn again.
+fn again(rng: &mut Rng, statement: &Statement) -> Statement {
+    Statement {
+        line: NonZeroU32::new(rng.u32(2..=9)).unwrap_or(NonZeroU32::MIN),
+        ..statement.clone()
+    }
+}
+
+/// Returns `import a.b` for the first `from a import b` of `imports` that
+/// names its module from the top, standing where that one stands and on
+/// a line below it, so that it gives the edges of that statement once
+/// more, and the edge to the file of `a.b` as certain; none where
+/// `imports` holds no such statement.
+fn as_a_module(imports: &[Statement]) -> Option<Statement> {
+    imports
+        .iter()
+        .find_map(|statement| match &statement.imported {
+            Imported::Name {
+                origin: Origin::Absolute { module },
+                name,
+            } => Some(Statement {
+                imported: Imported::Module {
+                    module: format!("{module}.{name}"),
+                },
+                alias: None,
+                line: statement.line.saturating_add(1),
+                ..statement.clone()
+            }),
+            Imported::Name {
+                origin: Origin::Relative { .. },
+                ..
+            }
+            | Imported::Module { .. }
+            | Imported::Star { .. } => None,
+        })
+}
+
 /// Returns a codebase drawn from `rng`: up to 14 files in 1 to 4 folders,
-/// under one of eight lists of roots, each file with up to 5 imports and
-/// up to 3 definitions.
+/// under one of eight lists of roots, each file with up to 5 imports, one
+/// file in two with one of them written once more on a drawn line, one in
+/// three with its first `from a import b` written as `import a.b` on the
+/// line below, and up to 3 definitions.
 pub(crate) fn written(rng: &mut Rng) -> Written {
     let folders: Vec<String> = (0..rng.usize(1..=4)).map(|_| folder(rng)).collect();
     let paths: BTreeSet<String> = (0..rng.usize(3..=14))
@@ -294,9 +338,17 @@ pub(crate) fn written(rng: &mut Rng) -> Written {
     let imports = paths
         .iter()
         .map(|_| {
-            (0..rng.usize(0..=5))
+            let mut imports: Vec<Statement> = (0..rng.usize(0..=5))
                 .map(|_| statement(rng, &spelled))
-                .collect()
+                .collect();
+            if rng.bool() {
+                let written = rng.choice(&imports).map(|first| again(rng, first));
+                imports.extend(written);
+            }
+            if rng.usize(0..3) == 0 {
+                imports.extend(as_a_module(&imports));
+            }
+            imports
         })
         .collect();
     let definitions = paths

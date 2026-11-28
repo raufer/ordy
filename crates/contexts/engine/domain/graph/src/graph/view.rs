@@ -46,7 +46,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     pub fn open(bytes: &'bytes [u8]) -> Result<Self, OpenError> {
         let layout = opened(bytes)?;
         Ok(Self {
-            sections: Sections::new(bytes, layout),
+            sections: Sections::new(bytes, &layout),
             role: PhantomData,
         })
     }

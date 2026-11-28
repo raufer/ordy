@@ -94,7 +94,14 @@ fn two_builders_of_one_content_print_the_same() {
         }
         for (from, pair) in paths.windows(2).enumerate() {
             let label = format!("label {from}");
-            builder.edge(&pair[0], &pair[1], Certainty::Certain, Loads::Later, &label);
+            builder.edge(
+                &pair[0],
+                &pair[1],
+                Certainty::Certain,
+                Loads::Later,
+                &label,
+                None,
+            );
         }
         edge(&mut builder, "p00.py", "p19.py");
         builder.unit("all", &["p00.py", "p19.py"]);

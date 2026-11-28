@@ -18,3 +18,4 @@ mod written;
 
 pub(crate) use fields::At;
 pub(crate) use judge::{Held, first_layer};
+pub(crate) use written::placed;

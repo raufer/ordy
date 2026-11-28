@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The layout of a snapshot: a header of 28 bytes, a table of 29 entries, then the 29 sections, one after the other in the table's order.
+//! The layout of a snapshot: a header of 28 bytes, a table of 32 entries, then the 32 sections, one after the other in the table's order.
 //!
 //! The header is the signature, 12 bytes; the version, its major and then
 //! its minor, a number of 4 bytes each; and the seal, 8 bytes: the seal of
@@ -24,12 +24,14 @@ pub(crate) const SIGNATURE: [u8; 12] = *b"frozen graph";
 /// A minor appends bytes after the last section of the minor before it,
 /// and changes nothing that an earlier minor wrote, so that a reader of an
 /// earlier minor reads a later one whole and ignores what it appends. Any
-/// other change, a section added among the 29 or a number of another
+/// other change, a section added among the 32 or a number of another
 /// width among them, is a new major, which a reader of another major
 /// refuses. A snapshot is kept to save a freeze, so a new major costs one
 /// freeze of each graph. Before the first release no snapshot has a
 /// reader, and no change raises either number, as `docs/versioning.md`
-/// says of a format's.
+/// says of a format's: bytes that a layout of another table wrote under
+/// these numbers hold their seal and do not open, since their first
+/// section does not start where this table ends.
 pub const VERSION: Version = Version { major: 1, minor: 0 };
 
 /// Where the major stands: after the signature.
@@ -49,7 +51,7 @@ pub(crate) const HEADER: usize = 28;
 pub(crate) const ENTRY: usize = 16;
 
 /// How many sections a snapshot holds.
-pub(crate) const SECTIONS: usize = 29;
+pub(crate) const SECTIONS: usize = 32;
 
 /// How many external packages a snapshot holds at most: 65,536, so that
 /// opening keeps the list of the packages in use on the stack.
@@ -80,6 +82,10 @@ pub enum Section {
     OutTargets,
     /// For each edge in the order of [`Section::OutTargets`], its manner.
     OutManners,
+    /// For each edge in the order of [`Section::OutTargets`], the line
+    /// that it keeps, or 0 where it keeps none. The edges by their target
+    /// keep no second copy.
+    OutLines,
     /// For each file, where the edges that go to it start in
     /// [`Section::InSources`] and [`Section::InManners`], and where the last
     /// file's end.
@@ -122,6 +128,9 @@ pub enum Section {
     /// For each edge into an external package, by its file, its package
     /// and its hop word in order, the package that it goes into.
     ExternalTargets,
+    /// For each edge in the order of [`Section::ExternalTargets`], the
+    /// line that it keeps, or 0 where it keeps none.
+    ExternalLines,
     /// For each file, where its missing imports start in
     /// [`Section::MissingNameOffsets`] and [`Section::MissingLoads`], and
     /// where the last file's end.
@@ -130,6 +139,10 @@ pub enum Section {
     /// order, where its name starts in [`Section::MissingNameText`], and
     /// where the last one ends.
     MissingNameOffsets,
+    /// For each missing import in the order of
+    /// [`Section::MissingNameOffsets`], the line that it keeps, or 0 where
+    /// it keeps none.
+    MissingLines,
     /// For each file, a byte for its kind.
     Kinds,
     /// For each edge in the order of [`Section::ExternalTargets`], a byte
@@ -161,6 +174,7 @@ impl Section {
         Self::OutOffsets,
         Self::OutTargets,
         Self::OutManners,
+        Self::OutLines,
         Self::InOffsets,
         Self::InSources,
         Self::InManners,
@@ -175,8 +189,10 @@ impl Section {
         Self::ExternalNameOffsets,
         Self::ExternalOffsets,
         Self::ExternalTargets,
+        Self::ExternalLines,
         Self::MissingOffsets,
         Self::MissingNameOffsets,
+        Self::MissingLines,
         Self::Kinds,
         Self::ExternalLoads,
         Self::MissingLoads,
@@ -195,6 +211,7 @@ impl Section {
             | Self::OutOffsets
             | Self::OutTargets
             | Self::OutManners
+            | Self::OutLines
             | Self::InOffsets
             | Self::InSources
             | Self::InManners
@@ -209,8 +226,10 @@ impl Section {
             | Self::ExternalNameOffsets
             | Self::ExternalOffsets
             | Self::ExternalTargets
+            | Self::ExternalLines
             | Self::MissingOffsets
-            | Self::MissingNameOffsets => true,
+            | Self::MissingNameOffsets
+            | Self::MissingLines => true,
             Self::Kinds
             | Self::ExternalLoads
             | Self::MissingLoads
@@ -235,7 +254,7 @@ pub(crate) struct Span {
 }
 
 /// Where each section of one snapshot lies: the sections stand one after
-/// the other in the order of the table, so 30 places bound the 29 of them.
+/// the other in the order of the table, so 33 places bound the 32 of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Layout {
     /// Where the first section starts, then where each section ends.
@@ -246,8 +265,8 @@ impl Layout {
     /// Returns the layout of sections that lie between `bounds`: the first
     /// from the first place to the second, and each next one from where the
     /// one before it ends.
-    pub(crate) const fn new(bounds: [usize; SECTIONS + 1]) -> Self {
-        Self { bounds }
+    pub(crate) const fn new(bounds: &[usize; SECTIONS + 1]) -> Self {
+        Self { bounds: *bounds }
     }
 
     /// Returns where `section` lies: between the two places at its place

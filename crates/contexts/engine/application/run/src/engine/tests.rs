@@ -225,7 +225,10 @@ fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
             .with_file("notes.txt")
             .with_unreadable("locked"),
         parser,
-        projects: MemoryProjects::new().with(b"[project]\n", Reading::NotRead),
+        projects: MemoryProjects::new().with(
+            b"[project]\n",
+            Reading::NotRead("`setup.py` stands beside the file".to_owned()),
+        ),
     }
 }
 
@@ -279,7 +282,7 @@ fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
         profile.roots().passed(),
         [Passed {
             file: "pyproject.toml".to_owned(),
-            why: Why::Form
+            why: Why::Form("`setup.py` stands beside the file".to_owned())
         }]
     );
 }

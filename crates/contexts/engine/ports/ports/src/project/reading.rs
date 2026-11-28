@@ -77,9 +77,10 @@ pub enum Reading {
     Roots(Vec<StatedRoot>),
     /// Nothing that is read: the project's root is inferred.
     Nothing,
-    /// A form that this version does not read: the project is passed
-    /// over, and its root inferred (1.19).
-    NotRead,
+    /// A form that this version does not read, with which thing makes it
+    /// one, in the words of what read it: the project is passed over, and
+    /// its root inferred (1.19, 1.31).
+    NotRead(String),
     /// The file is invalid, for this why, in the words of what read it:
     /// the project is passed over, and its root inferred (1.19, 1.30).
     Invalid(String),

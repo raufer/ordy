@@ -3,21 +3,17 @@
 
 use serde_json::{Value, json};
 
-use super::example::{example, meets, planted, refused_in};
-use crate::{Bounded, DroppedRoot, Profile};
+use super::example::{drop_at_the_top, example, meets, planted, refused_in};
+use crate::{Bounded, DroppedRoot, Profile, Project};
 
-/// Returns the example's profile as a value, with `roots` as its roots dropped, each written out.
+/// Returns the example's profile as a value, with `roots` as its roots dropped, each written out, in `roots.dropped` and under the top's project, whose file states each.
 fn dropping(roots: &Value) -> Value {
-    let count = roots.as_array().map_or(0, Vec::len);
-    planted(|profile| {
-        profile["roots"]["dropped"] =
-            json!({ "count": count, "total": count, "truncated": false, "roots": roots });
-    })
+    planted(|profile| drop_at_the_top(profile, roots))
 }
 
 /// A root dropped is written with the path judged for it where it has one, and without the field where it has none, and reads back as it was written.
 ///
-/// Scenario: the example's profile is given two roots dropped, each stated by `pyproject.toml`: `data`, with `data/assets` as the path judged for it, and `plugins`, with none. It is written as its value, held to the committed schema, and read.
+/// Scenario: the example's profile is given two roots dropped, each stated by `pyproject.toml`, in `roots.dropped` and under that file's project: `data`, with `data/assets` as the path judged for it, and `plugins`, with none. It is written as its value, held to the committed schema, and read.
 ///
 /// Expected behavior:
 /// - the first is written with `judged`, `data/assets`, and the second with its `folder` and its `file` alone;
@@ -30,11 +26,19 @@ fn a_root_dropped_is_written_with_the_path_judged_for_it_where_it_has_one() {
         file: "pyproject.toml".to_owned(),
         judged: judged.map(str::to_owned),
     };
+    let dropped = vec![root("data", Some("data/assets")), root("plugins", None)];
     let mut profile = example();
-    profile.roots.dropped = Bounded::of(vec![
-        root("data", Some("data/assets")),
-        root("plugins", None),
+    let [top, tools] = profile.roots.by_project.items() else {
+        panic!("the example lists two projects");
+    };
+    profile.roots.by_project = Bounded::of(vec![
+        Project {
+            dropped: Bounded::of(dropped.clone()),
+            ..top.clone()
+        },
+        tools.clone(),
     ]);
+    profile.roots.dropped = Bounded::of(dropped);
 
     let value = profile.value();
 

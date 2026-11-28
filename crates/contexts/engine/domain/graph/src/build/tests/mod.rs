@@ -6,10 +6,12 @@
 //! and what an import root and a missing import's name may be;
 //! `lines.rs`, the line that an edge, an edge into an external package
 //! and a missing import keep of those that they are given with; with the
-//! edge that they give.
+//! edge that they give; and `library.rs`, the statements that name a
+//! package of the standard library, counted by statement.
 
 mod freeze;
 mod given;
+mod library;
 mod lines;
 mod refusals;
 mod texts;

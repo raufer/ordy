@@ -304,12 +304,47 @@ impl Profile {
     /// when `format_version` is not [`PROFILE_VERSION`] in its plain
     /// spelling. Then [`ProfileError::Field`], for the first field, in the
     /// page's order, that is missing or does not hold what the page gives
-    /// it: a count that is not written in its plain spelling, a list that
-    /// does not hold together by itself, a largest cycle that does not fit
-    /// the count of the cycles. And last, once each field is read, for
-    /// what does not hold across them: cycles that do not fit the source
-    /// files, a list that counts more files unread than the graph holds,
-    /// and a list whose `total`, with the paths that the other lists name
+    /// it:
+    ///
+    /// - a producer of another form, and a revision that names no state
+    ///   or both;
+    /// - a count that is not written in its plain spelling;
+    /// - a list that does not name exactly its first items, and a list of
+    ///   files whose paths do not stand each once and in their order;
+    /// - a root named twice, or whose `file` does not follow its source;
+    /// - roots dropped out of their files' order, with no folder or file,
+    ///   or judged by a path that is not under their folder;
+    /// - projects passed over out of the order of their files, or without
+    ///   the `detail` that their `why` calls for;
+    /// - a list by project that does not hold together in itself (2.9 of
+    ///   `docs/spec/profile.md`): a project that is not written as the
+    ///   page writes one, projects out of their order, a later one with
+    ///   no file, a project whose own roots, roots dropped or `why` do
+    ///   not hold together with it;
+    /// - a list by project that contradicts the other lists of the roots
+    ///   (2.10 there): a root given beside a project; a root of
+    ///   `roots.used`, the roots of `roots.dropped` or a project of
+    ///   `roots.passed_over` that name a listed project's file and that
+    ///   this project does not hold as they are written; a project with
+    ///   more roots than `roots.used` counts; totals that the projects do
+    ///   not add up to; where the list names every project, an item
+    ///   whose file is that of none; and, where neither that list nor
+    ///   `roots.used` is truncated, roots of `roots.used` that are not
+    ///   the projects' own, in the list's order;
+    /// - packages out of their order, named twice, named by no statement
+    ///   or by more statements than name any, or that do not say whether
+    ///   they are of the standard library;
+    /// - statements that name an external package where there is none, or
+    ///   the other way about, counts of the standard library that the
+    ///   packages cannot hold, and statements that write a missing import
+    ///   where there is none, or the other way about (2.11 there);
+    /// - a largest cycle of either kind that does not fit its count.
+    ///
+    /// And last, once each field is read, for what does not hold across
+    /// them: cycles of either kind that do not fit the source files, a
+    /// list that counts more files unread than the graph holds, and a list
+    /// of a largest cycle, of the files not admitted or of the capped
+    /// files whose `total`, with the paths that the other such lists name
     /// and that it provably lacks, is more than the graph holds files.
     pub fn read(result: &Value) -> Result<Self, ProfileError> {
         let fields = result.as_object().ok_or(ProfileError::NotAnObject)?;

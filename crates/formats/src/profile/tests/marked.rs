@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::example::{example, meets, package, planted, refused_at};
-use crate::{Bounded, Package, Profile};
+use crate::{Bounded, Package, Profile, StandardLibrary};
 
 /// Returns a change of the example's profile that gives it `names` as its list of two packages.
 fn names(names: Value) -> impl FnOnce(&mut Value) {
@@ -22,7 +22,7 @@ fn marked(mark: Value) -> impl FnOnce(&mut Value) {
 
 /// A package is written with whether it is of the standard library after its count, and reads back as it was written.
 ///
-/// Scenario: the example's profile, of 5 statements into external packages, is given the two packages `os`, of the standard library, named by 3 statements, and `requests`, which is not, named by 2; it is written as its value, and the value is read.
+/// Scenario: the example's profile, of 5 statements into external packages, is given the two packages `os`, of the standard library, named by 3 statements, and `requests`, which is not, named by 2, with one package and 3 statements counted for the standard library; it is written as its value, and the value is read.
 ///
 /// Expected behavior:
 /// - the list of packages is exactly the value below: each package as `name`, `statements` and `standard_library`, `true` for `os` and `false` for `requests`;
@@ -43,6 +43,10 @@ fn a_package_is_written_with_its_mark_after_its_count_and_reads_back() {
             standard_library: false,
         },
     ]);
+    profile.imports.external.standard_library = StandardLibrary {
+        packages: 1,
+        statements: 3,
+    };
 
     let value = profile.value();
 
@@ -98,7 +102,7 @@ fn a_reader_refuses_a_package_that_does_not_say_whether_it_is_of_the_standard_li
 
 /// A reader holds the packages to the order of their counts and their names, whichever are of the standard library.
 ///
-/// Scenario: the example's profile, of 5 statements into external packages, is read with its two packages changed one way at a time, `os` always of the standard library and `requests` never: `os` by 3 before `requests` by 2; `requests` by 3 before `os` by 2; `os` by 2 before `requests` by 2, in the order of their names; `requests` by 2 before `os` by 2; and `requests` by 2 before `os` by 3.
+/// Scenario: the example's profile, of 5 statements into external packages, is read with its two packages changed one way at a time, `os` always of the standard library and `requests` never: `os` by 3 before `requests` by 2; `requests` by 3 before `os` by 2; `os` by 2 before `requests` by 2, in the order of their names; `requests` by 2 before `os` by 2; and `requests` by 2 before `os` by 3. Each of the first three counts one package of the standard library, named by as many statements as name `os`.
 ///
 /// Expected behavior:
 /// - the first three are read, the package of the standard library first or second as its count and its name put it;
@@ -113,17 +117,19 @@ fn a_reader_holds_the_packages_to_their_order_whichever_are_of_the_standard_libr
     let requests = |statements: u64| package("requests", statements);
 
     let ordered = [
-        json!([os(3), requests(2)]),
-        json!([requests(3), os(2)]),
-        json!([os(2), requests(2)]),
+        (json!([os(3), requests(2)]), 3),
+        (json!([requests(3), os(2)]), 2),
+        (json!([os(2), requests(2)]), 2),
     ];
     let disordered = [json!([requests(2), os(2)]), json!([requests(2), os(3)])];
 
-    for list in ordered {
-        assert!(
-            Profile::read(&planted(names(list.clone()))).is_ok(),
-            "{list}"
-        );
+    for (list, named) in ordered {
+        let read = Profile::read(&planted(|profile| {
+            names(list.clone())(profile);
+            profile["imports"]["external"]["standard_library"] =
+                json!({ "packages": 1, "statements": named });
+        }));
+        assert!(read.is_ok(), "{list}");
     }
     for list in disordered {
         assert_eq!(

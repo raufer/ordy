@@ -42,6 +42,7 @@ pub(super) fn example() -> Profile {
             dropped: Bounded::of(vec![DroppedRoot {
                 folder: "plugins".to_owned(),
                 file: "pyproject.toml".to_owned(),
+                judged: None,
             }]),
             passed_over: Bounded::of(vec![PassedOver {
                 file: "tools/pyproject.toml".to_owned(),

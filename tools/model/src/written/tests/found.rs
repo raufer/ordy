@@ -5,7 +5,7 @@ use crate::written::{
     Dropped, Entry, Left, Passed, Project, Root, Source, Stands, States, TOP, Unfound, Why, held,
 };
 
-use super::{Lists, lists, owned, project, stated};
+use super::{Lists, itself, lists, owned, project, stated};
 
 /// Returns the root `folder`, given.
 fn given(folder: &str) -> Root {
@@ -99,7 +99,7 @@ fn alone(roots: Vec<Root>) -> Lists {
 fn roots_that_are_given_are_the_roots_in_the_order_given_and_nothing_beside_them() {
     let files = owned(&["lib/a.py", "src/shop/__init__.py", "tools/gen.py"]);
     let projects = [
-        project(TOP, States::Roots(owned(&["src"]))),
+        project(TOP, States::Roots(itself(&["src"]))),
         project("lib", States::Invalid),
     ];
 
@@ -126,10 +126,10 @@ fn each_project_gives_the_roots_that_it_states_or_the_one_inferred_from_its_own_
         "tools/gen.py",
     ]);
     let projects = [
-        project("packages/beta", States::Roots(owned(&["packages/beta"]))),
+        project("packages/beta", States::Roots(itself(&["packages/beta"]))),
         project(
             "packages/alpha",
-            States::Roots(owned(&["packages/alpha/src"])),
+            States::Roots(itself(&["packages/alpha/src"])),
         ),
         project("-old", States::Nothing),
         project(TOP, States::Nothing),
@@ -158,7 +158,7 @@ fn each_project_gives_the_roots_that_it_states_or_the_one_inferred_from_its_own_
 #[test]
 fn a_top_that_states_its_roots_gives_those_alone() {
     let files = owned(&["lib/shop/__init__.py", "tools/gen.py"]);
-    let projects = [project(TOP, States::Roots(owned(&["lib"])))];
+    let projects = [project(TOP, States::Roots(itself(&["lib"])))];
 
     let found = lists(&files, &[], &projects);
 
@@ -249,6 +249,7 @@ fn dropped(folder: &str, root: &str) -> Dropped {
     Dropped {
         project: folder.to_owned(),
         root: root.to_owned(),
+        judged: root.to_owned(),
     }
 }
 
@@ -277,7 +278,7 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
         &files,
         &[],
         &[
-            project(TOP, States::Roots(owned(&["src"]))),
+            project(TOP, States::Roots(itself(&["src"]))),
             project("lib", States::Invalid),
         ],
     );
@@ -307,7 +308,7 @@ fn a_project_passed_over_is_rooted_where_its_root_is_inferred_and_kept_with_why(
 fn each_stated_root_is_judged_alone_and_one_that_holds_no_file_is_dropped() {
     let files = owned(&["lib/x.py", "src/shop/__init__.py"]);
     let stating =
-        |folders: &[&str]| lists(&files, &[], &[project(TOP, States::Roots(owned(folders)))]);
+        |folders: &[&str]| lists(&files, &[], &[project(TOP, States::Roots(itself(folders)))]);
 
     let last = stating(&["lib", "nowhere"]);
     let first = stating(&["nowhere", "lib"]);
@@ -335,7 +336,7 @@ fn each_stated_root_is_judged_alone_and_one_that_holds_no_file_is_dropped() {
 #[test]
 fn a_project_none_of_whose_stated_roots_holds_a_file_drops_each_and_is_rooted_where_inferred() {
     let files = owned(&["src/shop/__init__.py"]);
-    let projects = [project(TOP, States::Roots(owned(&["plugins", "nowhere"])))];
+    let projects = [project(TOP, States::Roots(itself(&["plugins", "nowhere"])))];
 
     let found = lists(&files, &[], &projects);
 
@@ -362,7 +363,7 @@ fn the_projects_passed_over_in_one_codebase_are_each_kept_with_why_in_the_order_
     let files = owned(&["app.py", "b/src/b/__init__.py", "a/a.py", "c/c.py"]);
     let projects = [
         project("b", States::Invalid),
-        project(TOP, States::Roots(owned(&["nowhere"]))),
+        project(TOP, States::Roots(itself(&["nowhere"]))),
         project("a", States::NotRead),
         project("c", States::Invalid),
     ];
@@ -394,10 +395,10 @@ fn the_projects_passed_over_in_one_codebase_are_each_kept_with_why_in_the_order_
 fn a_dropped_folder_may_also_stand_among_the_roots_as_an_inferred_one() {
     let files = owned(&["a/x.py"]);
     let other = [
-        project(TOP, States::Roots(owned(&["a", "b"]))),
+        project(TOP, States::Roots(itself(&["a", "b"]))),
         project("b", States::Nothing),
     ];
-    let own = [project("p", States::Roots(owned(&["p"])))];
+    let own = [project("p", States::Roots(itself(&["p"])))];
 
     let across = lists(&files, &[], &other);
     let itself = lists(&files, &[], &own);
@@ -460,7 +461,7 @@ fn a_project_passed_over_with_a_project_in_its_src_is_rooted_at_its_own_folder()
 fn a_project_passed_over_whose_root_an_earlier_project_gave_lists_no_inferred_root() {
     let files = owned(&["lib/a.py"]);
     let projects = [
-        project(TOP, States::Roots(owned(&["lib"]))),
+        project(TOP, States::Roots(itself(&["lib"]))),
         project("lib", States::Invalid),
     ];
 

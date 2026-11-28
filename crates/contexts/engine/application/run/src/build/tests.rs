@@ -8,12 +8,16 @@ use facts::{
     Cap, ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed,
 };
 use ports::{
-    MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision, TreePath,
+    Beside, MemoryParser, MemoryProjects, MemoryTree, Parser, Projects, Reading, Revision,
+    StatedRoot, TreePath,
 };
 
 use super::{Linked, Stated, linked, profiled, read, roots_found};
 use crate::profile::Profile;
 
+mod beside;
+mod dropped;
+mod judged;
 mod links;
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
@@ -229,20 +233,36 @@ fn the_codebase_is_linked_under_the_roots_given_or_inferred() {
     assert_eq!(cycles(&read, &["pk"]), Err(given("pk")));
 }
 
-/// Reads each project's file as a test says, and keeps what it was asked: each project's folder and the paths beside it.
+/// Reads each project's file as a test says, and keeps what it was asked: each project's folder, the paths of the tree's files, and what stands beside the project's file.
 struct Recording {
     /// The reader that answers.
     answering: MemoryProjects,
-    /// Each folder asked, with the paths given beside it.
+    /// Each folder asked, with the paths of the tree's files given with it.
     asked: RefCell<Vec<(String, Vec<String>)>>,
+    /// Each folder asked, with what stands beside its file.
+    beside: RefCell<Vec<(String, Vec<Beside>)>>,
+}
+
+impl Recording {
+    /// Returns a reader that keeps what it is asked and answers as `answering` does.
+    fn of(answering: MemoryProjects) -> Self {
+        Self {
+            answering,
+            asked: RefCell::new(Vec::new()),
+            beside: RefCell::new(Vec::new()),
+        }
+    }
 }
 
 impl Projects for Recording {
-    fn reading(&self, folder: &str, file: &[u8], paths: &[String]) -> Reading {
+    fn reading(&self, folder: &str, file: &[u8], paths: &[String], beside: &[Beside]) -> Reading {
         self.asked
             .borrow_mut()
             .push((folder.to_owned(), paths.to_vec()));
-        self.answering.reading(folder, file, paths)
+        self.beside
+            .borrow_mut()
+            .push((folder.to_owned(), beside.to_vec()));
+        self.answering.reading(folder, file, paths, beside)
     }
 }
 
@@ -262,12 +282,14 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
         (b"lib/src/kit/a.py", "import kit.b\n"),
         (b"lib/src/kit/b.py", "import kit.a\n"),
     ];
-    let recording = Recording {
-        answering: MemoryProjects::new()
-            .with(b"[lib]\n", Reading::Roots(vec!["lib/src".to_owned()]))
+    let recording = Recording::of(
+        MemoryProjects::new()
+            .with(
+                b"[lib]\n",
+                Reading::Roots(vec![StatedRoot::itself("lib/src")]),
+            )
             .with(b"[top]\n", Reading::NotRead),
-        asked: RefCell::new(Vec::new()),
-    };
+    );
     let project = reading_with(
         &[
             kit[0],
@@ -303,7 +325,7 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_file_is_read_for_its_
             stated(
                 "lib",
                 "lib/pyproject.toml",
-                Reading::Roots(vec!["lib/src".to_owned()])
+                Reading::Roots(vec![StatedRoot::itself("lib/src")])
             ),
             stated(".", "pyproject.toml", Reading::NotRead),
         ]
@@ -354,7 +376,7 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     let stating = |roots: &[&str]| {
         let projects = MemoryProjects::new().with(
             b"[project]\n",
-            Reading::Roots(roots.iter().map(|root| (*root).to_owned()).collect()),
+            Reading::Roots(roots.iter().map(|root| StatedRoot::itself(root)).collect()),
         );
         reading_with(
             &[
@@ -377,37 +399,69 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     assert_eq!(cycles(&second, &[]), Ok(Vec::new()));
 }
 
-/// A project's file is read with the paths of the tree's files beside it, and of a link named `setup.py` or `setup.cfg`, which a build reads beside it as it reads a file.
+/// A project's file is read with what stands beside it in its own folder, each file and each link by its name, a link as a link; the paths of the tree's files hold no link.
 ///
-/// Scenario: a tree holds `pyproject.toml` and `app.py` at its top, the link `setup.py` to `build/setup.py`, the link `lib/setup.cfg`, and the link `other.py`. It is read with a reader that records what it is asked.
+/// Scenario: a tree holds `pyproject.toml`, `app.py` and `notes.txt` at its top, the links `alias.py` and `build.cfg` there, the nested tree `vendor`, and `odd\xff.txt`, named by a byte that is no UTF-8; and, in the folder `lib`, `lib/pyproject.toml`, `lib/core.py`, the link `lib/alias.cfg`, and `lib/deep/more.py`, in a folder of that project. It is read with a reader that keeps what it is asked.
 ///
 /// Expected behavior:
-/// - the reader is asked of `.` with the paths `app.py`, `lib/setup.cfg`, `pyproject.toml` and `setup.py`, and not with the link `other.py`.
+/// - the reader is asked of `lib` and then of `.`, each with the paths of the six files whose path is text, and of no link;
+/// - beside the file of `lib` stand the link `alias.cfg` and the file `core.py`, and nothing of its folder `deep` or of the top;
+/// - beside the top's file stand the link `alias.py`, the file `app.py`, the link `build.cfg` and the file `notes.txt`: not the project's own file, the nested tree, the file whose name is no text, or anything of the folder `lib`.
 #[test]
-fn a_link_named_as_setuptools_own_file_stands_beside_a_project_s_file() {
+fn a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it() {
     let tree = MemoryTree::new(Revision::Working)
-        .with_file(at(b"pyproject.toml"), "[project]\n")
+        .with_file(at(b"pyproject.toml"), "[top]\n")
         .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
-        .and_then(|tree| tree.with_link(at(b"setup.py"), "build/setup.py"))
-        .and_then(|tree| tree.with_link(at(b"lib/setup.cfg"), "../setup.cfg"))
-        .and_then(|tree| tree.with_link(at(b"other.py"), "app.py"))
+        .and_then(|tree| tree.with_file(at(b"notes.txt"), "notes\n"))
+        .and_then(|tree| tree.with_link(at(b"alias.py"), "app.py"))
+        .and_then(|tree| tree.with_link(at(b"build.cfg"), "lib/alias.cfg"))
+        .and_then(|tree| tree.with_nested(at(b"vendor")))
+        .and_then(|tree| tree.with_file(at(b"odd\xff.txt"), "odd\n"))
+        .and_then(|tree| tree.with_file(at(b"lib/pyproject.toml"), "[lib]\n"))
+        .and_then(|tree| tree.with_file(at(b"lib/core.py"), "y = 2\n"))
+        .and_then(|tree| tree.with_link(at(b"lib/alias.cfg"), "../notes.txt"))
+        .and_then(|tree| tree.with_file(at(b"lib/deep/more.py"), "z = 3\n"))
         .unwrap();
-    let recording = Recording {
-        answering: MemoryProjects::new(),
-        asked: RefCell::new(Vec::new()),
-    };
+    let recording = Recording::of(MemoryProjects::new());
 
     read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
 
-    let mut asked = recording.asked.into_inner();
-    for (_, paths) in &mut asked {
-        paths.sort();
-    }
-    let paths = ["app.py", "lib/setup.cfg", "pyproject.toml", "setup.py"].map(str::to_owned);
-    assert_eq!(asked, [(".".to_owned(), paths.to_vec())]);
+    let paths: Vec<String> = [
+        "app.py",
+        "lib/core.py",
+        "lib/deep/more.py",
+        "lib/pyproject.toml",
+        "notes.txt",
+        "pyproject.toml",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    assert_eq!(
+        recording.asked.into_inner(),
+        [("lib".to_owned(), paths.clone()), (".".to_owned(), paths)]
+    );
+    let file = |name: &str| Beside::File(name.to_owned());
+    let link = |name: &str| Beside::Link(name.to_owned());
+    let mut beside = recording.beside.into_inner();
+    assert_eq!(
+        beside.first(),
+        Some(&("lib".to_owned(), vec![link("alias.cfg"), file("core.py")]))
+    );
+    assert_eq!(
+        beside.pop(),
+        Some((
+            ".".to_owned(),
+            vec![
+                link("alias.py"),
+                file("app.py"),
+                link("build.cfg"),
+                file("notes.txt")
+            ]
+        ))
+    );
 }
 
-/// The paths beside a project's file are the tree's files whose path is text: a nested tree, and a file whose path is no text, are none of them.
+/// The paths of the tree's files that a project's file is read with are those whose path is text: a nested tree, and a file whose path is no text, are none of them.
 ///
 /// Scenario: a tree holds `pyproject.toml` and `app.py`; the nested tree `vendor`; and `odd\xff.py`, named by a byte that is no UTF-8. It is read with a reader that keeps what it is asked.
 ///
@@ -421,10 +475,7 @@ fn the_paths_beside_a_project_s_file_are_the_tree_s_files_whose_path_is_text() {
         .and_then(|tree| tree.with_nested(at(b"vendor")))
         .and_then(|tree| tree.with_file(at(b"odd\xff.py"), "y = 2\n"))
         .unwrap();
-    let recording = Recording {
-        answering: MemoryProjects::new(),
-        asked: RefCell::new(Vec::new()),
-    };
+    let recording = Recording::of(MemoryProjects::new());
 
     read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
 

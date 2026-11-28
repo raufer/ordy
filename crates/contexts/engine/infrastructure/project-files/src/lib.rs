@@ -5,22 +5,26 @@
 //! `pyproject.toml` states of its roots, as 1.23 to 1.31 of
 //! `docs/spec/graph.md` read it: [`ProjectFiles`] implements the trait
 //! [`ports::Projects`]. `value.rs` reads a file's TOML into values of the
-//! crate's own, and `layout.rs` reads what each build backend's keys state. It reads the bytes that it is given, and no file, variable or
-//! program of its own.
+//! crate's own, and `layout/` reads what each build backend's keys state,
+//! a backend to a file. It reads the bytes that it is given, and no file,
+//! variable or program of its own; and it says what a file states, each
+//! root with the path judged for it, never whether the codebase holds a
+//! file there, which the graph judges (1.32).
 //!
 //! # Examples
 //!
 //! ```
 //! use ordy_project_files::ProjectFiles;
-//! use ports::{Projects, Reading};
+//! use ports::{Projects, Reading, StatedRoot};
 //!
 //! let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"src\"]\n";
 //!
 //! let paths = vec!["members/product/src/__init__.py".to_owned()];
 //!
-//! let reading = ProjectFiles.reading("members/product", file, &paths);
+//! let reading = ProjectFiles.reading("members/product", file, &paths, &[]);
 //!
-//! assert_eq!(reading, Reading::Roots(vec!["members/product".to_owned()]));
+//! let stated = StatedRoot::judged_by("members/product", "members/product/src");
+//! assert_eq!(Some(reading), stated.map(|stated| Reading::Roots(vec![stated])));
 //! ```
 
 mod files;

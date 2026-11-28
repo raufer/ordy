@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use facts::ContentId;
 
+use super::beside::Beside;
 use super::port::Projects;
 use super::reading::Reading;
 
@@ -38,7 +39,7 @@ impl MemoryProjects {
 }
 
 impl Projects for MemoryProjects {
-    fn reading(&self, _: &str, file: &[u8], _: &[String]) -> Reading {
+    fn reading(&self, _: &str, file: &[u8], _: &[String], _: &[Beside]) -> Reading {
         if let Err(refused) = std::str::from_utf8(file) {
             return Reading::Invalid(format!(
                 "the file is not UTF-8 from its byte at offset {}",

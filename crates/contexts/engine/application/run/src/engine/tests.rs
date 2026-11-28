@@ -8,7 +8,10 @@ use facts::{
     Origin, ParseStatus, Place, Unparsed, Within,
 };
 use graph::Twice;
-use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
+use ports::{
+    MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, StatedRoot,
+    TreePath,
+};
 
 use super::building::answered;
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
@@ -331,13 +334,14 @@ fn the_engine_passes_over_an_invalid_project_and_drops_each_stated_root_that_hol
             .map(|folder| Dropped {
                 folder: (*folder).to_owned(),
                 file: "pyproject.toml".to_owned(),
+                judged: None,
             })
             .collect()
     };
 
-    let nowhere = reading(Reading::Roots(vec!["nowhere".to_owned()])).unwrap();
+    let nowhere = reading(Reading::Roots(vec![StatedRoot::itself("nowhere")])).unwrap();
     let broken = reading(Reading::Invalid("no TOML".to_owned())).unwrap();
-    let three = vec!["nowhere".to_owned(), ".".to_owned(), "gone".to_owned()];
+    let three = ["nowhere", ".", "gone"].map(StatedRoot::itself).to_vec();
     let dropping = reading(Reading::Roots(three)).unwrap();
 
     let root = |source: Source| {

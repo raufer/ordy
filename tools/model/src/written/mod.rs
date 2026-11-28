@@ -3,7 +3,8 @@
 //!
 //! `tree.rs` reads a tree's entries into the codebase's files and what is
 //! left out; `stated.rs` reads what a project's file states of its roots,
-//! its tables given as the values of `value.rs`;
+//! its tables given as the values of `value.rs`, with what stands beside
+//! it, of `beside.rs`;
 //! `roots.rs` finds its roots, given, stated or inferred;
 //! `kind.rs` reads a file's kind, source or test, from its path;
 //! `codebase.rs` holds a [`Codebase`]: its files, what is found of its roots,
@@ -16,6 +17,7 @@
 //! import is given as written, with the hop word of where its statement
 //! stands and the line on which it starts.
 
+mod beside;
 mod borne;
 mod certainty;
 mod codebase;
@@ -31,6 +33,7 @@ mod value;
 #[cfg(test)]
 mod tests;
 
+pub use beside::Beside;
 pub use borne::{Borne, Way};
 pub use codebase::{Codebase, Import, Imported, Origin, TOP};
 pub use kind::kind;
@@ -38,7 +41,7 @@ pub use lookup::{Given, Looked, look_up};
 pub use names::{KEYWORDS, module_name, package, writable};
 pub use read::{AsRead, Entering, External, Missing, PARENT_PACKAGE, Statement, Writing, read};
 pub use roots::{
-    Dropped, Found, Passed, Project, Root, Rooted, Source, States, Unfound, Why, roots,
+    Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };
 pub use stated::{Reading, stated};
 pub use tree::{Entry, Held, Left, Stands, held};

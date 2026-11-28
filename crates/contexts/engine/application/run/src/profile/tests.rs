@@ -166,6 +166,7 @@ fn the_roots_and_the_imports_hold_their_own_order() {
     let dropped = |folder: &str, file: &str| Dropped {
         folder: folder.to_owned(),
         file: file.to_owned(),
+        judged: None,
     };
     let used = vec![
         root("src", Source::Stated("pyproject.toml".to_owned())),

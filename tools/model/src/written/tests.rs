@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/namespace.rs` those of a namespace package, `tests/several.rs` those of a file's search order and of a name that several projects hold, `tests/statements.rs` that of the statements of one file told apart, `tests/lines.rs` those of the line that each edge keeps, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
+//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/namespace.rs` those of a namespace package, `tests/several.rs` those of a file's search order and of a name that several projects hold, `tests/statements.rs` that of the statements of one file told apart, `tests/lines.rs` those of the line that each edge keeps, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/judged.rs` those of the path judged for a stated root, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
 
 use super::{
-    Codebase, Dropped, Found, Given, KEYWORDS, Passed, Project, Root, Source, States, Unfound,
+    Codebase, Dropped, Found, Given, KEYWORDS, Passed, Project, Root, Source, StatedRoot, States,
+    Unfound,
     look_up, module_name, package, roots, writable,
 };
 
 mod by_project;
 mod found;
+mod judged;
 mod kinds;
 mod lines;
 mod namespace;
@@ -20,6 +22,11 @@ mod statements;
 /// Returns the list of `texts`, each owned.
 fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|&text| text.to_owned()).collect()
+}
+
+/// Returns `roots` as a file states them where the path judged for each is the root itself.
+fn itself(roots: &[&str]) -> Vec<StatedRoot> {
+    roots.iter().map(|root| StatedRoot::itself(root)).collect()
 }
 
 /// Returns the project at `folder`, whose file says `states`.

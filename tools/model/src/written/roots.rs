@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What finding a codebase's roots gives: the roots as given, or each project with how it is rooted, at the roots that it states, at the one inferred from its files, or passed over, with the stated roots dropped and why (1.15 to 1.20 and 1.32 of `docs/spec/graph.md`).
+//! What finding a codebase's roots gives: the roots as given, or each project with how it is rooted, at the roots that it states, each judged by the path that its file gives for it, at the one inferred from its files, or passed over, with the stated roots dropped and why (1.15 to 1.20 and 1.32 of `docs/spec/graph.md`).
 
 use crate::graph::File;
 
@@ -25,37 +25,101 @@ pub struct Root {
     pub source: Source,
 }
 
+/// A root that a project's file states, with the path judged for it
+/// (1.29, 1.32). The path judged is the root itself or a path under it:
+/// no value is made of any other pair.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct StatedRoot {
+    /// The root: the path of a folder from the tree's top, or [`TOP`].
+    root: String,
+    /// The path judged for it, from the tree's top: the root itself, or a
+    /// path under it, a folder or one file.
+    judged: String,
+}
+
+/// Returns whether `judged` is `root` or a path under it, both from the
+/// tree's top: under it, each part after the root's is a name, none
+/// empty and none `.` or `..` (1.32).
+fn at_or_under(root: &str, judged: &str) -> bool {
+    let named = |rest: &str| rest.split('/').all(|part| !matches!(part, "" | "." | ".."));
+    if judged == root {
+        true
+    } else if root == TOP {
+        named(judged)
+    } else {
+        under(root, judged) && judged.get(root.len() + 1..).is_some_and(named)
+    }
+}
+
+impl StatedRoot {
+    /// Returns the root `root` as a file states it where the path judged
+    /// for it is the root itself.
+    #[must_use]
+    pub fn itself(root: &str) -> Self {
+        Self {
+            root: root.to_owned(),
+            judged: root.to_owned(),
+        }
+    }
+
+    /// Returns the root `root` as a file states it with `judged` as the
+    /// path judged for it; none where `judged` is neither the root nor a
+    /// path under it (1.32).
+    #[must_use]
+    pub fn judged_by(root: &str, judged: &str) -> Option<Self> {
+        at_or_under(root, judged).then(|| Self {
+            root: root.to_owned(),
+            judged: judged.to_owned(),
+        })
+    }
+
+    /// Returns the root: the path of a folder from the tree's top, or
+    /// [`TOP`].
+    #[must_use]
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    /// Returns the path judged for the root, from the tree's top: the
+    /// root itself, or a path under it.
+    #[must_use]
+    pub fn judged(&self) -> &str {
+        &self.judged
+    }
+}
+
 /// What a project's `pyproject.toml` says of where its modules are (1.17,
 /// 1.19). The model reads no file: what the file says is given.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum States {
     /// Nothing: its roots are inferred.
     Nothing,
-    /// These roots, each the path of a folder from the tree's top, in the
-    /// order stated.
-    Roots(Vec<String>),
+    /// These roots, each with the path judged for it, in the order
+    /// stated.
+    Roots(Vec<StatedRoot>),
     /// Its layout, in a form that this version does not read (1.31).
     NotRead,
     /// The file is invalid (1.30).
     Invalid,
 }
 
-/// A root that a project's file states, dropped: no file of the codebase
-/// stands under it, and nothing else changes (1.32).
+/// A root that a project's file states, dropped: the codebase holds no
+/// file at the path judged for it, and nothing else changes (1.32).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Dropped {
     /// The project's folder: a path from the top, or [`TOP`].
     pub project: String,
     /// The root dropped: the path of a folder from the top.
     pub root: String,
+    /// The path judged for it: the root itself, or a path under it.
+    pub judged: String,
 }
 
 /// Why a project is passed over: its file gives no roots to judge, and its
 /// root is inferred (1.19).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Why {
-    /// Its file states its layout in a form that this version does not
-    /// read (1.31).
+    /// Its file is of a form that this version does not read (1.31).
     NotRead,
     /// Its file is invalid (1.30).
     Invalid,
@@ -74,27 +138,28 @@ pub struct Passed {
 /// one of three, and no other.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rooted {
-    /// At roots that its file states, of which one at least holds a file
-    /// (1.17, 1.32).
+    /// At roots that its file states, of which one at least is not
+    /// dropped (1.17, 1.32).
     Stated {
-        /// The first root that its file states and under which a file
-        /// stands.
+        /// The first root that its file states and that is not dropped.
         root: String,
-        /// The other roots that it states and under which a file stands,
-        /// in the order stated, each once.
+        /// The other roots that it states and that are not dropped, in
+        /// the order stated, each once.
         more: Vec<String>,
-        /// The roots that it states and that are dropped, in the order
-        /// stated, one stated twice dropped twice (1.32).
-        dropped: Vec<String>,
+        /// The roots that it states and that are dropped, each with the
+        /// path judged for it, in the order stated, once for each path
+        /// judged, however often it is stated with that path (1.32).
+        dropped: Vec<StatedRoot>,
     },
     /// At the one root inferred from its own files (1.18): its file
-    /// states nothing, or no root that it states holds a file (1.32).
+    /// states nothing, or each root that it states is dropped (1.32).
     Inferred {
         /// The root inferred.
         root: String,
-        /// The roots that its file states, each dropped, in the order
-        /// stated; none where it states nothing.
-        dropped: Vec<String>,
+        /// The roots that its file states, each dropped, with the path
+        /// judged for it, in the order stated, once for each path judged;
+        /// none where it states nothing.
+        dropped: Vec<StatedRoot>,
     },
     /// At the one root inferred from its own files, the project passed
     /// over (1.19).
@@ -187,10 +252,11 @@ impl Found {
                 }
                 Rooted::PassedOver { .. } => Vec::new(),
             };
-            for root in roots {
+            for stated in roots {
                 dropped.push(Dropped {
                     project: project.clone(),
-                    root,
+                    root: stated.root,
+                    judged: stated.judged,
                 });
             }
         }
@@ -284,8 +350,8 @@ fn own_files<'f>(files: &'f [File], ordered: &[&Project], project: &Project) -> 
         .collect()
 }
 
-/// Returns how `project` is rooted (1.17 to 1.19, 1.32), where `inferred` is the root inferred from its own files and `holds` says whether a file stands under a folder: passed over where its file is of a form not read or invalid; at the roots that it states and that hold a file, each once, those that hold none dropped; and at the inferred root where it states nothing, or none that holds a file.
-fn rooted(project: &Project, inferred: String, holds: &impl Fn(&str) -> bool) -> Rooted {
+/// Returns how `project` is rooted (1.17 to 1.19, 1.32), where `inferred` is the root inferred from its own files and `holds` says whether the codebase holds a file at the path judged for a stated root: passed over where its file is of a form not read or invalid; at the roots that it states and that hold a file by one of the paths judged for them, each once, the others dropped, once for each path judged; and at the inferred root where it states nothing, or each root that it states is dropped.
+fn rooted(project: &Project, inferred: String, holds: &impl Fn(&StatedRoot) -> bool) -> Rooted {
     let stated = match &project.states {
         States::NotRead => {
             return Rooted::PassedOver {
@@ -302,10 +368,17 @@ fn rooted(project: &Project, inferred: String, holds: &impl Fn(&str) -> bool) ->
         States::Nothing => Vec::new(),
         States::Roots(stated) => stated.clone(),
     };
-    let (held, dropped): (Vec<String>, Vec<String>) =
-        stated.into_iter().partition(|root| holds(root));
+    let is_root = |root: &str| stated.iter().any(|one| one.root == root && holds(one));
+    let (held, given): (Vec<StatedRoot>, Vec<StatedRoot>) =
+        stated.iter().cloned().partition(|one| is_root(&one.root));
+    let mut dropped: Vec<StatedRoot> = Vec::new();
+    for one in given {
+        if !dropped.contains(&one) {
+            dropped.push(one);
+        }
+    }
     let mut once: Vec<String> = Vec::new();
-    for root in held {
+    for StatedRoot { root, .. } in held {
         if !once.contains(&root) {
             once.push(root);
         }
@@ -328,12 +401,13 @@ fn rooted(project: &Project, inferred: String, holds: &impl Fn(&str) -> bool) ->
 /// `projects` and the tree's top, in the order of their paths, the top
 /// first, with how it is rooted: at the roots that it states, or at the
 /// one inferred from its own files, the files under it that stand under
-/// no project inside it (1.15, 1.17, 1.18). Each root that a project states is judged alone: one under
-/// which a file stands is a root of the project, and one under which none
-/// stands is dropped, kept with its project (1.32). A project's root is
-/// inferred where no root that it states holds a file, and where its file
-/// is of a form not read or invalid, which passes it over and keeps it
-/// with why (1.19). The codebase's roots in their order are
+/// no project inside it (1.15, 1.17, 1.18). Each root that a project states is judged alone, by the path
+/// judged for it: it is a root of the project where a file stands under
+/// that path, or, where the path is not the root itself, is that path,
+/// and where it is one by any of several paths; otherwise it is dropped,
+/// once for each path judged, kept with its project (1.32). A project's root is inferred where each
+/// root that it states is dropped, and where its file is of a form not
+/// read or invalid, which passes it over and keeps it with why (1.19). The codebase's roots in their order are
 /// [`Found::roots`], where a folder that is found twice is one root, at
 /// its first place (1.20).
 ///
@@ -365,10 +439,13 @@ pub fn roots(files: &[File], given: &[String], projects: &[Project]) -> Result<F
         ordered.push(&top);
     }
     ordered.sort_by_key(|project| (project.folder != TOP, project.folder.clone()));
+    let judged = |stated: &StatedRoot| {
+        holds(&stated.judged) || (stated.judged != stated.root && files.contains(&stated.judged))
+    };
     let mut found = Vec::new();
     for project in &ordered {
         let own = own_files(files, &ordered, project);
-        let how = rooted(project, inferred(project, &own), &holds);
+        let how = rooted(project, inferred(project, &own), &judged);
         found.push((project.folder.clone(), how));
     }
     Ok(Found::Projects(found))

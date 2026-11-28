@@ -9,10 +9,10 @@
 
 use std::ffi::OsStr;
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ports::TreeError;
-use ports_suite::tree::Prepared;
+use ports_suite::tree::{Folder, Prepared};
 
 use crate::git::{git, repository, stopped_as};
 use crate::home::at_home;
@@ -38,6 +38,32 @@ fn stated_by(what: String, file: &str) -> Result<(), TreeError> {
 fn git_gives_no_top(home: &Path, folder: &Path) -> Option<String> {
     let asking = ["rev-parse", "--show-toplevel"];
     stopped_as(&[("HOME", home.as_os_str())], folder, &asking)
+}
+
+/// Returns a repository named `name` and, in its home, a folder `yard`
+/// that holds `main.py`, a folder `depot` and a `.git` folder with a
+/// `HEAD` on a branch, a `commondir` that states that repository's own
+/// folder, a folder `kept`, and a `gitdir` that states the `.git` of
+/// `yard`, that very folder.
+#[expect(
+    clippy::expect_used,
+    reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
+)]
+fn with_a_yard(name: &str) -> (Folder, PathBuf) {
+    let beside = tracking(name);
+    let yard = beside.home().join("yard");
+    let common = format!("{}\n", beside.path().join(".git").display());
+    let itself = format!("{}/.git\n", yard.display());
+    let files = [
+        ("main.py", "main = 1\n"),
+        ("depot/part.py", "part = 1\n"),
+        (".git/HEAD", "ref: refs/heads/main\n"),
+        (".git/commondir", common.as_str()),
+        (".git/gitdir", itself.as_str()),
+        (".git/kept/note", "kept\n"),
+    ];
+    at_home(&yard, &files).expect("the files are written");
+    (beside, yard)
 }
 
 /// A folder in the own folder of a linked working tree is refused by the `gitdir` there, with one refusal whatever that file states and whatever a link outside the repository leads to.
@@ -117,7 +143,7 @@ fn a_folder_whose_working_tree_a_gitdir_states_is_refused_whatever_the_file_stat
 
 /// A `.git` folder that holds what the own folder of a linked working tree holds refuses the folder above it, each folder beneath that one and itself in one way, whatever its `gitdir` states, and none is given a top.
 ///
-/// Scenario: a folder `yard` holds `main.py`, a folder `depot` and a `.git` folder with a `HEAD` on a branch, a `commondir` that states the own folder of a repository beside it, a `gitdir` and a folder `kept`. Four folders are asked as a repository, `yard`, `yard/depot`, `yard/.git` and `yard/.git/kept`, twice over: first the `gitdir` states the `.git` of `yard`, that very folder, and then the `.git` of a folder of the home in which nothing stands. Git is asked in each of the four, the first time, for the top of its working tree, as a user whose own files ignore nothing.
+/// Scenario: a folder `yard` holds `main.py`, a folder `depot` and a `.git` folder with a `HEAD` on a branch, a `commondir` that states the own folder of a repository beside it, a `gitdir` and a folder `kept`. Four folders are asked as a repository, `yard`, `yard/depot`, `yard/.git` and `yard/.git/kept`, twice over: first the `gitdir` states the `.git` of `yard`, that very folder, and then it is written again to state the `.git` of a folder of the home in which nothing stands. Git is asked in each of the four, the first time, for the top of its working tree, as a user whose own files ignore nothing.
 ///
 /// Expected behavior:
 /// - `yard` and `yard/.git` are each refused as unreadable, by the repository at the folder asked, whose own folder is a `.git` that holds a `commondir` and a `gitdir`;
@@ -126,18 +152,8 @@ fn a_folder_whose_working_tree_a_gitdir_states_is_refused_whatever_the_file_stat
 /// - git, which reads no `gitdir` beside a `commondir` in a `.git` folder, gives `yard` as the top in `yard` and in `yard/depot`, and no top in the other two.
 #[test]
 fn a_git_folder_that_holds_what_a_linked_tree_s_own_folder_holds_makes_the_folder_above_no_top() {
-    let beside = tracking("own-tops-yard");
+    let (beside, yard) = with_a_yard("own-tops-yard");
     let home = beside.home();
-    let yard = home.join("yard");
-    let common = format!("{}\n", beside.path().join(".git").display());
-    let files = [
-        ("main.py", "main = 1\n"),
-        ("depot/part.py", "part = 1\n"),
-        (".git/HEAD", "ref: refs/heads/main\n"),
-        (".git/commondir", common.as_str()),
-        (".git/kept/note", "kept\n"),
-    ];
-    at_home(&yard, &files).expect("the files are written");
     let four = [
         yard.clone(),
         yard.join("depot"),
@@ -152,7 +168,6 @@ fn a_git_folder_that_holds_what_a_linked_tree_s_own_folder_holds_makes_the_folde
         .expect("the file is written");
     };
 
-    states(&yard);
     let naming_itself = four.each_ref().map(|folder| asked(folder));
     let tops_by_git = four.each_ref().map(|folder| {
         let asking = ["rev-parse", "--show-toplevel"];
@@ -253,6 +268,65 @@ fn a_repository_s_own_folder_is_given_its_top_only_where_that_is_its_working_tre
             }),
         ]
     );
+}
+
+/// A `.git` folder that holds what the own folder of a linked working tree holds is one folder with one answer, however it is asked: with a `.` after it, by a path that climbs to it, through a link that stands elsewhere, and by another case of its name where the disk folds case.
+///
+/// Scenario: a folder `yard` as above, whose `gitdir` states the `.git` of `yard` itself. That `.git` is asked as a repository by five spellings: `yard/.git/.`; `yard/depot/../.git`; `yard/.git/kept/..`; a link `to-its-git` that stands in the home, outside `yard`, and leads to it; and `yard/.GIT`, under which the disk gives the folder only where it folds case. The folder `kept` inside it is asked through the link too. Git is asked through the link for the top of its working tree, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - each of the first four spellings is refused as unreadable, by the repository at the folder as it was asked, whose own folder is a `.git` that holds a `commondir` and a `gitdir`;
+/// - `yard/.GIT` is refused so where the disk folds case, and as no such folder where it does not;
+/// - `kept`, asked through the link, is refused so, by the repository at or above it;
+/// - git gives no top through the link.
+#[test]
+fn a_git_that_holds_what_a_linked_tree_s_own_folder_holds_is_told_however_it_is_spelled() {
+    let (beside, yard) = with_a_yard("own-tops-spelled");
+    let home = beside.home();
+    let through = home.join("to-its-git");
+    symlink(yard.join(".git"), &through).expect("the link is made");
+    let spelled = [
+        yard.join(".git/."),
+        yard.join("depot/../.git"),
+        yard.join(".git/kept/.."),
+        through.clone(),
+    ];
+    let in_another_case = yard.join(".GIT");
+    let folds = in_another_case.exists();
+
+    let answered = spelled.each_ref().map(|folder| asked(folder));
+    let answered_in_another_case = asked(&in_another_case);
+    let inside = asked(&through.join("kept"));
+    let by_git = git_gives_no_top(home, &through);
+
+    let refused = |what: &str, folder: &Path| -> Result<(), TreeError> {
+        Err(TreeError::Unreadable {
+            what: format!("{what} `{}`", folder.display()),
+            why: AS_A_GIT.to_owned(),
+        })
+    };
+    assert_eq!(
+        answered,
+        spelled
+            .each_ref()
+            .map(|folder| refused("The repository", folder))
+    );
+    let where_no_case_folds = Err(TreeError::NoSuchFolder {
+        folder: in_another_case.display().to_string(),
+    });
+    assert_eq!(
+        answered_in_another_case,
+        if folds {
+            refused("The repository", &in_another_case)
+        } else {
+            where_no_case_folds
+        }
+    );
+    assert_eq!(
+        inside,
+        refused("The repository at or above", &through.join("kept"))
+    );
+    assert!(by_git.is_some());
 }
 
 /// A folder of a linked working tree, or of a repository whose own folder stands apart, that is asked through a link which stands elsewhere is refused with the top above the folder as the system resolves it.

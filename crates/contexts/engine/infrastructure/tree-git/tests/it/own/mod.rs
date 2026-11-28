@@ -4,7 +4,9 @@
 //! configuration states is honoured whoever owns the folders and that a
 //! program which it names is never started; `index.rs` where a working
 //! tree's index stands and what one that cannot be read gives; `shared.rs`
-//! the shared index of a split index; `words.rs` what a refusal says of a
+//! the shared index of a split index; `parts.rs` an index that names
+//! the null id as its shared index, with an entry that has no path and
+//! with no entry; `words.rs` what a refusal says of a
 //! working tree that a file states and of what the system refused; `told.rs`
 //! how a folder that holds a repository of its own is told, and a
 //! repository with no working tree; `told_from.rs` from which folder a
@@ -22,6 +24,7 @@ mod index;
 mod its_own;
 mod left_off;
 pub(crate) mod made;
+mod parts;
 mod shared;
 mod told;
 mod told_from;

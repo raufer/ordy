@@ -33,13 +33,20 @@
 //! alone, which the library, looking for a file of that name, would
 //! refuse. Such an index is read so only where each of its entries has
 //! a path. An entry with no path is one part of an entry, whose path a
-//! shared index holds: git writes that state, with a shared index named
-//! by the null id beside it, where a repository states that an index
-//! carries no checksum and its index is then split, and git itself
-//! then reads the entries with no path as they are. Here that index
-//! refuses the working tree, by the index's name and before any entry
-//! is given: the file named by the null id is not read, since nothing
-//! holds it to the index.
+//! shared index holds. Git writes one where a repository states that an
+//! index carries no checksum and its index is then split: the shared
+//! index is then named by the null id, and the index names that id and
+//! holds, with no path, each tracked file or link whose recorded time
+//! is not before the index's own, which git takes for one that may have
+//! changed unseen; where no tracked path is so, the index holds no
+//! entry at all. Git itself then reads the entries with no path as they
+//! are. Here an index that holds one refuses the working tree, by the
+//! index's name and before any entry is given, whichever entry it is,
+//! of a file or of a link, with the marks of a split index or without,
+//! with a checksum or without; and one that holds no entry tracks
+//! nothing, as for git. The file named by the null id is read in
+//! neither case, since nothing holds it to the index. The tests of
+//! `tests/it/own/parts.rs` hold each.
 //!
 //! The index's bytes, and a shared index's, are read here and decoded
 //! once each, to learn what they name, before the library is asked. The

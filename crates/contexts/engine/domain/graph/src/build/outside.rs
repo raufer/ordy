@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use super::builder::Builder;
 use super::error::BuildError;
 use super::freeze::rank;
+use crate::line;
 use crate::name::{after_dots, first_part, is_missing_name, is_one_part};
 use crate::snapshot::EXTERNALS;
 
@@ -18,12 +19,18 @@ fn gives(given: &[(&str, Option<u32>)], name: &str) -> bool {
 }
 
 /// The external packages' import roots in order, and the edges into them:
-/// each by its file, its package and the byte of its hop word, in order.
-type Entering<'given> = (Vec<&'given str>, Vec<(u32, u32, u8)>);
+/// each by its file, its package and the byte of its hop word, in order,
+/// with the number that keeps its line.
+type Entering<'given> = (Vec<&'given str>, Vec<(u32, u32, u8, u32)>);
+
+/// The missing imports: each by its file, its name and the byte of its
+/// hop word, in order, with the number that keeps its line.
+type Missed<'given> = Vec<(u32, &'given str, u8, u32)>;
 
 impl Builder {
     /// Returns the external packages' import roots in order, and the edges
-    /// into them in theirs, each once; none where the packages are more
+    /// into them in theirs, each once, with the least line that it was
+    /// given with, a line before none; none where the packages are more
     /// than a snapshot holds. An import root is one part that is none of
     /// `given`, the names that give something.
     pub(super) fn entering(
@@ -34,15 +41,15 @@ impl Builder {
         let stranger = self
             .entering
             .iter()
-            .filter(|(path, _, _)| rank(files, *path).is_none())
-            .map(|(path, _, _)| self.paths.text(*path))
+            .filter(|edge| rank(files, edge.path).is_none())
+            .map(|edge| self.paths.text(edge.path))
             .min();
         if let Some(path) = stranger {
             return Err(BuildError::External {
                 path: path.to_owned(),
             });
         }
-        let roots: BTreeSet<&str> = self.entering.iter().map(|(_, root, _)| &**root).collect();
+        let roots: BTreeSet<&str> = self.entering.iter().map(|edge| &*edge.name).collect();
         let roots: Vec<&str> = roots.into_iter().collect();
         let no_root = roots
             .iter()
@@ -55,25 +62,29 @@ impl Builder {
         if roots.len() > EXTERNALS {
             return Ok(None);
         }
-        let mut edges: Vec<(u32, u32, u8)> = self
+        let mut edges: Vec<(u32, u32, u8, u32)> = self
             .entering
             .iter()
-            .filter_map(|(path, root, loads)| {
-                let package = roots.binary_search(&&**root).ok()?;
+            .filter_map(|edge| {
+                let package = roots.binary_search(&&*edge.name).ok()?;
                 Some((
-                    rank(files, *path)?,
+                    rank(files, edge.path)?,
                     u32::try_from(package).ok()?,
-                    loads.byte(),
+                    edge.loads.byte(),
+                    line::word(edge.line),
                 ))
             })
             .collect();
-        edges.sort_unstable();
-        edges.dedup();
+        edges.sort_unstable_by_key(|(file, package, loads, line)| {
+            (*file, *package, *loads, line::rank(*line))
+        });
+        edges.dedup_by_key(|(file, package, loads, _)| (*file, *package, *loads));
         Ok(Some((roots, edges)))
     }
 
     /// Returns the missing imports in order, each once: by their file,
-    /// their name and the byte of their hop word. A name from the top is
+    /// their name and the byte of their hop word, with the least line that
+    /// each was given with, a line before none. A name from the top is
     /// none of `given`, the names that give something, and its first part
     /// is one of them.
     pub(super) fn missed(
@@ -81,37 +92,46 @@ impl Builder {
         files: &[Option<u32>],
         paths: &[&str],
         given: &[(&str, Option<u32>)],
-    ) -> Result<Vec<(u32, &str, u8)>, BuildError> {
+    ) -> Result<Missed<'_>, BuildError> {
         let stranger = self
             .missing
             .iter()
-            .filter(|(path, _, _)| rank(files, *path).is_none())
-            .map(|(path, _, _)| self.paths.text(*path))
+            .filter(|import| rank(files, import.path).is_none())
+            .map(|import| self.paths.text(import.path))
             .min();
         if let Some(path) = stranger {
             return Err(BuildError::Missing {
                 path: path.to_owned(),
             });
         }
-        let mut missing: Vec<(u32, &str, u8)> = self
+        let mut missing: Missed<'_> = self
             .missing
             .iter()
-            .filter_map(|(path, name, loads)| Some((rank(files, *path)?, &**name, loads.byte())))
+            .filter_map(|import| {
+                Some((
+                    rank(files, import.path)?,
+                    &*import.name,
+                    import.loads.byte(),
+                    line::word(import.line),
+                ))
+            })
             .collect();
-        missing.sort_unstable();
+        missing.sort_unstable_by_key(|(file, name, loads, line)| {
+            (*file, *name, *loads, line::rank(*line))
+        });
         let fits = |name: &str| {
             let from_the_top = !after_dots(name).1;
             is_missing_name(name)
                 && !(from_the_top && (gives(given, name) || !gives(given, first_part(name))))
         };
-        if let Some((file, name, _)) = missing.iter().find(|(_, name, _)| !fits(name)) {
+        if let Some((file, name, _, _)) = missing.iter().find(|(_, name, _, _)| !fits(name)) {
             let path = usize::try_from(*file).ok().and_then(|at| paths.get(at));
             return Err(BuildError::MissingName {
                 path: path.copied().unwrap_or_default().to_owned(),
                 name: (*name).to_owned(),
             });
         }
-        missing.dedup();
+        missing.dedup_by_key(|(file, name, loads, _)| (*file, *name, *loads));
         Ok(missing)
     }
 }

@@ -23,8 +23,11 @@ pub(crate) struct Sections<'bytes> {
 
 impl<'bytes> Sections<'bytes> {
     /// Returns the sections of `bytes` that lie as `layout` says.
-    pub(crate) const fn new(bytes: &'bytes [u8], layout: Layout) -> Self {
-        Self { bytes, layout }
+    pub(crate) const fn new(bytes: &'bytes [u8], layout: &Layout) -> Self {
+        Self {
+            bytes,
+            layout: *layout,
+        }
     }
 
     /// Returns the whole snapshot.

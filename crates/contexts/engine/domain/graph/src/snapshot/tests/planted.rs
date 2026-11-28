@@ -4,11 +4,11 @@
 use super::sample::{Parts, parts};
 use crate::Section::{
     FileModules, FileUnits, InManners, InOffsets, InSources, Kinds, LabelOffsets, LabelText,
-    ModuleNameOffsets, ModuleNameText, OutManners, OutOffsets, OutTargets, PathOffsets, PathText,
-    UnitFileOffsets, UnitFiles, UnitNameOffsets, UnitNameText,
+    ModuleNameOffsets, ModuleNameText, OutLines, OutManners, OutOffsets, OutTargets, PathOffsets,
+    PathText, UnitFileOffsets, UnitFiles, UnitNameOffsets, UnitNameText,
 };
 use crate::{Fault, Graph, Head, OpenError, Section};
-use Change::{Byte, Clear, Cut, Pop, Set};
+use Change::{Byte, Clear, Cut, Pop, Push, Set};
 
 /// One change of the small graph's sections.
 #[derive(Clone, Copy)]
@@ -19,6 +19,8 @@ pub(super) enum Change {
     Byte(Section, usize, u8),
     /// The last number of a section is removed.
     Pop(Section),
+    /// A number is added after the last of a section.
+    Push(Section, u32),
     /// A section is cut to a number of bytes.
     Cut(Section, usize),
     /// A section is left empty.
@@ -38,6 +40,7 @@ pub(super) fn opened(changes: &[Change]) -> Result<(), OpenError> {
             Set(section, at, number) => parts.set(section, at, number),
             Byte(section, at, byte) => parts.of(section)[at] = byte,
             Pop(section) => parts.pop(section),
+            Push(section, number) => parts.of(section).extend(number.to_le_bytes()),
             Cut(section, length) => parts.of(section).truncate(length),
             Clear(section) => parts.of(section).clear(),
         }
@@ -58,17 +61,19 @@ pub(super) fn assert_each_is_refused(fault: Fault, planted: &[Planted]) {
 
 /// A section that holds another count than those beside it is refused as miscounted.
 ///
-/// Scenario: the members are 12 changes of the small graph's sections, each one number or one byte removed, or a section of offsets left empty, each sealed again: one for each section of the files, the edges and the units whose count is held to the files', the edges' or the units'.
+/// Scenario: the members are 14 changes of the small graph's sections, each one number or one byte removed, a section of offsets left empty, or, for the edges' lines, one number added, each sealed again: one for each section of the files, the edges and the units whose count is held to the files', the edges' or the units'.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `Miscounted`, at the section that it shortened, or, for a kind or a target removed, at the first section that is held to that count.
+/// - each change is refused as `Miscounted`, at the section that it shortened or lengthened, or, for a kind or a target removed, at the first section that is held to that count.
 #[test]
 fn a_section_that_holds_another_count_than_those_beside_it_is_refused_as_miscounted() {
-    let planted: [Planted; 12] = [
+    let planted: [Planted; 14] = [
         ("one path's offset fewer", &[Pop(PathOffsets)], PathOffsets),
         ("one file's edges fewer", &[Pop(OutOffsets)], OutOffsets),
         ("one edge's manner fewer", &[Pop(OutManners)], OutManners),
+        ("one edge's line fewer", &[Pop(OutLines)], OutLines),
+        ("one edge's line more", &[Push(OutLines, 8)], OutLines),
         ("one file's edges to it fewer", &[Pop(InOffsets)], InOffsets),
         ("one source fewer", &[Pop(InSources)], InSources),
         ("one manner to a file fewer", &[Pop(InManners)], InManners),

@@ -158,7 +158,7 @@ says = "What one file says, from its bytes alone, and nothing of where the file 
 depends_on = "nothing of the workspace"
 
 [crate."engine.domain.graph"]
-says = "How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph."
+says = "How code loads: files, module names and the edges between them, how a name resolves, the names of Python's standard library, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph."
 may_also_depend_on = ["engine.domain.facts"]
 
 [crate."engine.domain.impact"]

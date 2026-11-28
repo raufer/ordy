@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `names.rs` the module names and what the dotted names give under several roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible. This file holds what they share: facts written out, and a codebase linked, frozen and read.
+//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `names.rs` the module names and what the dotted names give under several roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
 
 use std::num::NonZeroU32;
 
@@ -13,11 +13,13 @@ use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
 mod hop;
 mod lazy;
+mod lines;
 mod names;
 mod possible;
 mod statements;
 
-/// The place of every statement written out here: nothing reads it.
+/// The place of every statement that a test gives no line of its own: the
+/// first line, at its first column.
 const PLACE: Place = Place {
     line: NonZeroU32::MIN,
     column: NonZeroU32::MIN,

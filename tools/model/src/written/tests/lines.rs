@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the line that each edge, each edge into an external package and each missing import keeps, each against 2.29 to 2.35 of `docs/spec/graph.md`; `lines/forms.rs` holds those of each hop word and each form of statement, and `lines/unstated.rs` those of the model's own rule for an import that it is given with no line, which no statement of the page speaks of.
+//! The tests of the line that each edge, each edge into an external package and each missing import keeps, each against 2.29 to 2.35 of `docs/spec/graph.md`; `lines/forms.rs` holds those of each hop word and each form of statement.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -10,7 +10,6 @@ use crate::written::{AsRead, External, Import, Missing, PARENT_PACKAGE};
 use super::reading::{bound, edge, module, name, reading, relative};
 
 mod forms;
-mod unstated;
 
 /// The file that holds the statements of the shop.
 pub(super) const MAIN: &str = "main.py";
@@ -83,12 +82,41 @@ pub(super) fn external(package: &str, loads: Loads) -> External {
 }
 
 /// Returns the missing import `name` of `main.py`, at the hop word `loads`.
-fn missing(name: &str, loads: Loads) -> Missing {
+pub(super) fn missing(name: &str, loads: Loads) -> Missing {
     Missing {
         file: MAIN.to_owned(),
         name: name.to_owned(),
         loads,
     }
+}
+
+/// An import stands on the first line of its file until it is put on another.
+///
+/// Scenario: `shop/cart/totals.py`, whose package is `shop.cart`, holds three imports, each made with no line said: `import yaml`, `from attr import s` and `from ..gone import x`, where the shop holds no `shop.gone`. They are read as they are made, and again with the first put on line 7, the second on line 8 and the third on line 9.
+///
+/// Expected behavior:
+/// - as they are made, the edge into `attr`, the edge into `yaml` and the missing import `shop.gone.x` each keep line 1;
+/// - put on other lines, they keep the lines 8, 7 and 9.
+#[test]
+fn an_import_stands_on_the_first_line_of_its_file_until_it_is_put_on_another() {
+    let totals = "shop/cart/totals.py";
+    let [yaml, attr, gone] = [
+        Import::module("yaml", Loads::AtImport),
+        Import::name("attr", "s", Loads::AtImport),
+        Import::relative(line(2), "gone", "x", Loads::AtImport),
+    ];
+    let lines = |read: &AsRead| -> Vec<u32> {
+        let outside = read.external_lines.values();
+        let all = outside.chain(read.missing_lines.values());
+        all.map(|line| line.get()).collect()
+    };
+    let made = [&yaml, &attr, &gone].map(|import| (totals, import.clone()));
+
+    let first = reading(&SHOP, &made);
+    let moved = reading(&SHOP, &held(totals, &[(7, yaml), (8, attr), (9, gone)]));
+
+    assert_eq!(lines(&first), [1, 1, 1]);
+    assert_eq!(lines(&moved), [8, 7, 9]);
 }
 
 /// Each edge that one statement alone gives keeps the line of that statement, the edge to the file named and each edge by a parent package alike.
@@ -326,28 +354,65 @@ fn two_statements_on_one_line_give_an_edge_that_one_line() {
 
 /// A statement that is not given to the model, as one that is not read, gives no edge and lends no line, and the statements given keep their own lines.
 ///
-/// Scenario: `main.py` writes `import shop.prices` on lines 3, 40 and 52, the first of them inside a statement that passes a cap, and `import shop.cart` on line 45. The file is given whole, with the four, and as it is read, with the three that stand after the cap.
+/// Scenario: `main.py` writes `import shop.cart.totals` on line 3, in a part of the file that passed a cap, `import shop.prices` on line 40 and `import shop.cart` on line 52. The file is given whole, with the three, and as it is read, with the two that stand after the cap.
 ///
 /// Expected behavior:
-/// - given whole, the edges to `shop/prices.py` and by a parent package to `shop/__init__.py` each keep line 3, and the edge to `shop/cart/__init__.py` keeps line 45;
-/// - given as it is read, the first two each keep line 40, the least line of the statements given, and the edge to `shop/cart/__init__.py` still keeps line 45.
+/// - given whole, the edge to `shop/cart/totals.py` and the edges by a parent package to `shop/__init__.py` and to `shop/cart/__init__.py` each keep line 3, the edge to `shop/prices.py` keeps line 40, and the edge by an import statement to `shop/cart/__init__.py` line 52;
+/// - the whole file is read into five edges, and the file as it is read into three: no edge to `shop/cart/totals.py`, and none by a parent package to `shop/cart/__init__.py`, which the statement of line 3 alone gives;
+/// - given as it is read, the edge by a parent package to `shop/__init__.py` keeps line 40, the least line of the statements given, and the two other edges keep lines 40 and 52 as before.
 #[test]
 fn a_statement_that_is_not_given_gives_no_edge_and_lends_no_line() {
-    let prices = |number: u32| (number, module("shop.prices"));
-    let cart = (45, module("shop.cart"));
-    let lines = |first: u32| {
-        kept(&[
-            (named(MAIN, "shop/prices.py", Loads::AtImport), first),
-            (parent(MAIN, "shop/__init__.py", Loads::AtImport), first),
-            (named(MAIN, "shop/cart/__init__.py", Loads::AtImport), 45),
-        ])
+    let at_import = Loads::AtImport;
+    let capped = (3, module("shop.cart.totals"));
+    let read = [(40, module("shop.prices")), (52, module("shop.cart"))];
+    let after = |package: u32| {
+        vec![
+            (parent(MAIN, "shop/__init__.py", at_import), package),
+            (named(MAIN, "shop/prices.py", at_import), 40),
+            (named(MAIN, "shop/cart/__init__.py", at_import), 52),
+        ]
     };
+    let mut of_the_whole = after(3);
+    of_the_whole.extend([
+        (named(MAIN, "shop/cart/totals.py", at_import), 3),
+        (parent(MAIN, "shop/cart/__init__.py", at_import), 3),
+    ]);
 
-    let whole = shop(&[prices(52), cart.clone(), prices(3), prices(40)]);
-    let as_read = shop(&[prices(52), cart, prices(40)]);
+    let whole = shop(&[read[1].clone(), capped, read[0].clone()]);
+    let as_read = shop(&read);
 
-    assert_eq!(whole.lines, lines(3));
-    assert_eq!(as_read.lines, lines(40));
+    assert_eq!(whole.lines, kept(&of_the_whole));
+    assert_eq!((whole.edges.len(), as_read.edges.len()), (5, 3));
+    assert_eq!(as_read.lines, kept(&after(40)));
+}
+
+/// A statement that is not given to the model, as one that is not read, writes no missing import and lends none its line.
+///
+/// Scenario: `main.py` writes `import shop.gone` on lines 5 and 28 and `from shop.lost import x` on line 9, where the shop holds neither `shop.gone` nor `shop.lost`; the statements of lines 5 and 9 stand in a part of the file that passed a cap. The file is given whole, with the three, and as it is read, with the statement of line 28 alone.
+///
+/// Expected behavior:
+/// - given whole, the missing import `shop.gone` keeps line 5 and `shop.lost.x` keeps line 9;
+/// - given as it is read, `shop.gone` keeps line 28, and the reading holds no other missing import.
+#[test]
+fn a_statement_that_is_not_given_writes_no_missing_import_and_lends_none_its_line() {
+    let gone = |number: u32| (number, module("shop.gone"));
+    let at_import = Loads::AtImport;
+
+    let whole = shop(&[gone(28), (9, name("shop.lost", "x")), gone(5)]);
+    let as_read = shop(&[gone(28)]);
+
+    assert_eq!(
+        whole.missing_lines,
+        kept(&[
+            (missing("shop.gone", at_import), 5),
+            (missing("shop.lost.x", at_import), 9),
+        ])
+    );
+    assert_eq!(
+        as_read.missing_lines,
+        kept(&[(missing("shop.gone", at_import), 28)])
+    );
+    assert_eq!(as_read.missing.len(), 1);
 }
 
 /// The line that an edge keeps is the same in whatever order the codebase's files are given, and with the statements of two files given one among the other.

@@ -2,6 +2,7 @@
 //! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, and each import as its edges, an edge into an external package or a missing import.
 
 use std::fmt;
+use std::num::NonZeroU32;
 
 use super::codebase::{Codebase, Written};
 use super::lazy::LazyModules;
@@ -64,11 +65,12 @@ struct Read<'given> {
 /// what each dotted name that a statement can write gives; and, for each
 /// import, an edge by an import statement to the file that it names, an
 /// edge by a parent package to each file on the way, an edge into an
-/// external package, or a missing import. Each edge has the hop word of
-/// where its statement stands, read under the codebase's lazy mode, and
-/// is certain, save the edge of `from a.b
-/// import c` to the file of `a.b.c` where the file of `a.b` may make the
-/// name `c` and never load that file. No edge goes from a file to itself.
+/// external package, or a missing import, each with the line on which
+/// its statement starts, as the file's facts place it. Each edge has the
+/// hop word of where its statement stands, read under the codebase's
+/// lazy mode, and is certain, save the edge of `from a.b import c` to
+/// the file of `a.b.c` where the file of `a.b` may make the name `c` and
+/// never load that file. No edge goes from a file to itself.
 /// A path given twice, of one kind and with the same facts, is one file.
 ///
 /// # Errors
@@ -192,7 +194,8 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
 }
 
 /// Gives `builder` what `statement`, written in the file `from` at
-/// `place`, is read into.
+/// `place`, is read into, each with the line on which the statement
+/// starts (2.30 and 2.31 of `docs/spec/graph.md`).
 fn edges(
     builder: &mut Builder,
     files: &[Read<'_>],
@@ -200,12 +203,13 @@ fn edges(
     from: &str,
     statement: &Statement<'_>,
 ) {
+    let line = NonZeroU32::new(statement.at.0);
     if let Some(root) = &statement.external {
-        builder.external(from, root, statement.loads);
+        builder.external(from, root, statement.loads, line);
         builder.statement_entering(from, root, statement.at);
     }
     if let Some(name) = &statement.missing {
-        builder.missing(from, name, statement.loads);
+        builder.missing(from, name, statement.loads, line);
         builder.statement_missing(from, statement.at);
     }
     let path = |file: usize| files.get(file).map(|read| read.path);
@@ -217,6 +221,7 @@ fn edges(
             Certainty::Certain,
             statement.loads,
             PARENT_PACKAGE,
+            line,
         );
     }
     let Some(names) = statement.names.filter(|file| *file != place) else {
@@ -233,6 +238,6 @@ fn edges(
         Certainty::Certain
     };
     if let Some(to) = path(names) {
-        builder.edge(from, to, certainty, statement.loads, IMPORT_STATEMENT);
+        builder.edge(from, to, certainty, statement.loads, IMPORT_STATEMENT, line);
     }
 }

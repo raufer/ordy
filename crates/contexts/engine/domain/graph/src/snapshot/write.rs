@@ -3,16 +3,18 @@
 //!
 //! The content arrives in its order: the paths, the labels, the units'
 //! names and the module names each rising and none twice, and the edges by
-//! their source, their target and their manner. The writer derives the rest:
-//! the edges by their target, each file's unit and each file's module name.
+//! their source, their target and their manner, each with its line. The
+//! writer derives the rest: the edges by their target, each file's unit
+//! and each file's module name.
 
 use super::layout::{HEADER, Layout, NONE, SEALED_FROM, SECTIONS, SIGNATURE, TABLE_END, VERSION};
 use super::owned::Snapshot;
 use crate::kind::Kind;
 
 /// An edge as a snapshot keeps it: its two files, each by its place among
-/// the paths, and the number that keeps its manner.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+/// the paths, the number that keeps its manner, and the number that keeps
+/// its line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Arc {
     /// The file that the edge goes from.
     pub(crate) from: u32,
@@ -20,6 +22,8 @@ pub(crate) struct Arc {
     pub(crate) to: u32,
     /// Its manner, as one number.
     pub(crate) manner: u32,
+    /// Its line, as one number: 0 for none.
+    pub(crate) line: u32,
 }
 
 /// The content of a graph, in its order.
@@ -46,11 +50,12 @@ pub(crate) struct Content<'given> {
     /// The external packages' import roots, rising, none twice.
     pub(crate) externals: Vec<&'given str>,
     /// The edges into external packages: the file, the package and the
-    /// byte of the hop word, rising, none twice.
-    pub(crate) entering: Vec<(u32, u32, u8)>,
+    /// byte of the hop word, rising, none twice, each with the number that
+    /// keeps its line.
+    pub(crate) entering: Vec<(u32, u32, u8, u32)>,
     /// The missing imports: the file, the name and the byte of the hop
-    /// word, rising, none twice.
-    pub(crate) missing: Vec<(u32, &'given str, u8)>,
+    /// word, rising, none twice, each with the number that keeps its line.
+    pub(crate) missing: Vec<(u32, &'given str, u8, u32)>,
 }
 
 /// Returns the snapshot of `content`; none where a list of it is longer
@@ -67,7 +72,11 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     let unit_names: Vec<&str> = content.units.iter().map(|(name, _)| *name).collect();
     let unit_sizes = content.units.iter().map(|(_, members)| members.len());
     let module_names: Vec<&str> = content.modules.iter().map(|(name, _)| *name).collect();
-    let missing_names: Vec<&str> = content.missing.iter().map(|(_, name, _)| *name).collect();
+    let missing_names: Vec<&str> = content
+        .missing
+        .iter()
+        .map(|(_, name, _, _)| *name)
+        .collect();
     let entering = content.entering.iter();
     let missing = content.missing.iter();
 
@@ -76,6 +85,7 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     writer.offsets(degrees(files, content.edges.iter().map(|edge| edge.from)).into_iter())?;
     writer.numbers(content.edges.iter().map(|edge| edge.to));
     writer.numbers(content.edges.iter().map(|edge| edge.manner));
+    writer.numbers(content.edges.iter().map(|edge| edge.line));
     writer.numbers(in_offsets.into_iter());
     writer.numbers(in_sources.into_iter());
     writer.numbers(in_manners.into_iter());
@@ -93,13 +103,15 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     writer.numbers(content.modules.iter().map(|(_, file)| file.unwrap_or(NONE)));
     writer.numbers(content.own.iter().map(|module| module.unwrap_or(NONE)));
     writer.offsets(content.externals.iter().map(|name| name.len()))?;
-    writer.offsets(degrees(files, entering.clone().map(|(file, _, _)| *file)).into_iter())?;
-    writer.numbers(entering.clone().map(|(_, package, _)| *package));
-    writer.offsets(degrees(files, missing.clone().map(|(file, _, _)| *file)).into_iter())?;
+    writer.offsets(degrees(files, entering.clone().map(|(file, ..)| *file)).into_iter())?;
+    writer.numbers(entering.clone().map(|(_, package, ..)| *package));
+    writer.numbers(entering.clone().map(|(.., line)| *line));
+    writer.offsets(degrees(files, missing.clone().map(|(file, ..)| *file)).into_iter())?;
     writer.offsets(missing_names.iter().map(|name| name.len()))?;
+    writer.numbers(missing.clone().map(|(.., line)| *line));
     writer.bytes(content.kinds.iter().map(|kind| kind.byte()));
-    writer.bytes(entering.map(|(_, _, loads)| *loads));
-    writer.bytes(missing.map(|(_, _, loads)| *loads));
+    writer.bytes(entering.map(|(_, _, loads, _)| *loads));
+    writer.bytes(missing.map(|(_, _, loads, _)| *loads));
     writer.texts(&content.paths);
     writer.texts(&content.labels);
     writer.texts(&unit_names);
@@ -227,6 +239,6 @@ impl Writer {
         for (slot, byte) in bytes.iter_mut().skip(SEALED_FROM).zip(seal) {
             *slot = byte;
         }
-        Some(Snapshot::new(bytes, Layout::new(bounds)))
+        Some(Snapshot::new(bytes, &Layout::new(&bounds)))
     }
 }

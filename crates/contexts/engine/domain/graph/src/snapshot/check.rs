@@ -114,6 +114,7 @@ fn counted(sections: &Sections<'_>) -> Result<Counts, OpenError> {
         (Section::PathOffsets, files.saturating_add(1)),
         (Section::OutOffsets, files.saturating_add(1)),
         (Section::OutManners, edges),
+        (Section::OutLines, edges),
         (Section::InOffsets, files.saturating_add(1)),
         (Section::InSources, edges),
         (Section::InManners, edges),

@@ -22,8 +22,11 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// Returns the snapshot of `bytes`, whose sections lie as `layout` says.
-    pub(super) const fn new(bytes: Vec<u8>, layout: Layout) -> Self {
-        Self { bytes, layout }
+    pub(super) const fn new(bytes: Vec<u8>, layout: &Layout) -> Self {
+        Self {
+            bytes,
+            layout: *layout,
+        }
     }
 
     /// Returns the snapshot's bytes: the same for the same content,
@@ -41,7 +44,7 @@ impl Snapshot {
 
     /// Returns the snapshot's sections, to be read in place.
     pub(crate) fn sections(&self) -> Sections<'_> {
-        Sections::new(&self.bytes, self.layout)
+        Sections::new(&self.bytes, &self.layout)
     }
 }
 

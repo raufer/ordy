@@ -171,7 +171,7 @@ fn a_name_that_is_empty_is_refused_at_the_freeze_with_its_file() {
 }
 
 /// Returns `import` as written at `line` of its file, at its first column.
-fn at_line(mut import: Placed<Import>, line: u32) -> Placed<Import> {
+pub(super) fn at_line(mut import: Placed<Import>, line: u32) -> Placed<Import> {
     import.item.place = Place {
         line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
         column: NonZeroU32::MIN,

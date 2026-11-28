@@ -90,10 +90,8 @@ pub struct AsRead {
     /// The statements that write a missing import, each with its name.
     pub writing: BTreeSet<Writing>,
     /// The line that each edge between files keeps, by the edge as it is
-    /// kept: the line of the first statement that gives it so (2.32). An
-    /// edge has no entry where no import that gives it so has a line,
-    /// which is this model's own rule for an import that it is given with
-    /// no line, and no statement of the page.
+    /// kept: the line of the first statement that gives it so (2.32).
+    /// Every edge of the reading has an entry (2.33).
     pub lines: BTreeMap<Edge, NonZeroU32>,
     /// The line that each edge into an external package keeps: the least
     /// line of the statements that give it (2.32).
@@ -104,17 +102,8 @@ pub struct AsRead {
 }
 
 /// How an edge between files is kept while a codebase is read: how sure,
-/// and the line of the first statement that gives it so (2.3, 2.32); no
-/// line where every import that gives it so was given with none.
-type Kept = (Certainty, Option<NonZeroU32>);
-
-/// Returns the earlier of two lines, a line before none.
-fn earlier(one: Option<NonZeroU32>, other: Option<NonZeroU32>) -> Option<NonZeroU32> {
-    match (one, other) {
-        (Some(one), Some(other)) => Some(one.min(other)),
-        (line, None) | (None, line) => line,
-    }
-}
+/// and the line of the first statement that gives it so (2.3, 2.32).
+type Kept = (Certainty, NonZeroU32);
 
 /// Returns how an edge that is `kept` so, and `given` once more, is kept
 /// (2.3, 2.32): as certain where either gives it as certain, with the
@@ -125,19 +114,17 @@ fn first(kept: Kept, given: Kept) -> Kept {
     match kept.0.cmp(&given.0) {
         Ordering::Less => kept,
         Ordering::Greater => given,
-        Ordering::Equal => (kept.0, earlier(kept.1, given.1)),
+        Ordering::Equal => (kept.0, kept.1.min(given.1)),
     }
 }
 
 /// Keeps `line` as the line of `kept` in `lines`, unless an earlier one is
-/// kept there or the line is none.
-fn keep_line<K: Ord>(lines: &mut BTreeMap<K, NonZeroU32>, kept: K, line: Option<NonZeroU32>) {
-    if let Some(line) = line {
-        lines
-            .entry(kept)
-            .and_modify(|held| *held = (*held).min(line))
-            .or_insert(line);
-    }
+/// kept there.
+fn keep_line<K: Ord>(lines: &mut BTreeMap<K, NonZeroU32>, kept: K, line: NonZeroU32) {
+    lines
+        .entry(kept)
+        .and_modify(|held| *held = (*held).min(line))
+        .or_insert(line);
 }
 
 /// Returns the dotted name that `origin` names, written in `file`: the
@@ -302,7 +289,7 @@ impl AsRead {
 type Listed = (Vec<Edge>, BTreeMap<Edge, NonZeroU32>);
 
 /// Returns the edges that `read` keeps, each with its certainty, as a list
-/// in their order, and beside them the line of each edge that keeps one.
+/// in their order, and beside them the line that each keeps.
 fn listed(edges: BTreeMap<(&File, File, Loads, &str), Kept>) -> Listed {
     let mut lines = BTreeMap::new();
     let mut edges: Vec<Edge> = edges
@@ -325,13 +312,8 @@ fn listed(edges: BTreeMap<(&File, File, Loads, &str), Kept>) -> Listed {
 /// missing import names the last file that its name gives on the way; no
 /// edge goes from a file to itself; and an edge read once as certain and
 /// once as possible is certain (2.3). Each edge keeps the line of the
-/// first statement that gives it as it is kept (2.32).
-///
-/// An import that the caller gives with no line is read by a rule of the
-/// model's own, since no statement of the page speaks of one: it gives its
-/// edges, with their certainty, and lends them no line. So an edge keeps
-/// the least line among the imports that give it as it is kept and have
-/// one, and none where none of them has.
+/// first statement that gives it as it is kept (2.32), and every import
+/// has a line, so every edge read keeps one (2.33).
 #[must_use]
 pub fn read(codebase: &Codebase) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Kept> = BTreeMap::new();

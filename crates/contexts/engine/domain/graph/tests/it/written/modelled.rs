@@ -44,13 +44,6 @@ const PLACE: Place = Place {
     column: NonZeroU32::MIN,
 };
 
-/// The place of every drawn import: the second line, after its file's
-/// list of lazy modules.
-const AFTER: Place = Place {
-    line: NonZeroU32::MIN.saturating_add(1),
-    column: NonZeroU32::MIN,
-};
-
 /// Returns the innermost of `chain` as its index among `enclosures`, to
 /// which each body and guard of the chain is added once, after the one
 /// that it stands in; none for a chain of nothing.
@@ -98,7 +91,10 @@ impl Statement {
         };
         facts::Import {
             imported,
-            place: AFTER,
+            place: Place {
+                line: self.line,
+                column: NonZeroU32::MIN,
+            },
             within: enclosed(enclosures, self.stands.within()),
             lazy: self.lazy,
             used_while_loading: self.used.then_some(PLACE),
@@ -131,13 +127,14 @@ impl Statement {
         }
     }
 
-    /// Returns the import as the model takes it, with its hop word.
+    /// Returns the import as the model takes it, with its hop word and the
+    /// line on which its statement starts.
     pub(crate) fn as_modelled(&self) -> model::Import {
         model::Import {
             imported: self.imported.clone(),
             loads: self.loads(),
             statement: None,
-            line: None,
+            line: self.line,
         }
     }
 

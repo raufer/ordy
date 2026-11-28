@@ -14,7 +14,9 @@
 //! them; a file's star imports are among its statements. `external` and `missing` are what the reading keeps, each a list
 //! of a file, an import root or a name, and a hop word: the reading must
 //! keep exactly those, and none where the key is not given. The three are
-//! given with `roots` and `written` alone.
+//! given with `roots` and `written` alone. A case states no line and
+//! asserts none: each statement is read as standing on the line of its
+//! place in `written`, counted from 1, which `placed` gives it.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -68,13 +70,14 @@ fn origin(at: At<'_>, given: &Value<'_>) -> Result<Origin, String> {
     }
 }
 
-/// Returns the imports of the statement `value`, each with the file that
-/// holds it, one of `files`: one for `import`, and one for each name of a
-/// `from`, or one for its star.
+/// Returns the imports of the statement `value`, which stands on `line`,
+/// each with the file that holds it, one of `files`: one for `import`,
+/// and one for each name of a `from`, or one for its star.
 fn statement(
     at: At<'_>,
     value: &Value<'_>,
     files: &[String],
+    line: NonZeroU32,
 ) -> Result<Vec<(String, Import)>, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let held = fields.required("in")?;
@@ -148,11 +151,29 @@ fn statement(
                     imported,
                     loads,
                     statement: None,
-                    line: None,
+                    line,
                 },
             )
         })
         .collect())
+}
+
+/// Returns the imports of the list `statements`, in its order, each with
+/// the file that holds it, one of `files`: each statement is read as
+/// standing on the line of its place in the list, counted from 1, and
+/// every import of one statement stands on that statement's line; or a
+/// fault where a statement cannot be read.
+pub(crate) fn placed(
+    at: At<'_>,
+    statements: &Value<'_>,
+    files: &[String],
+) -> Result<Vec<(String, Import)>, String> {
+    let mut imports = Vec::new();
+    for (value, place) in list(at, statements)?.iter().zip(1..) {
+        let line = NonZeroU32::new(place).unwrap_or(NonZeroU32::MIN);
+        imports.extend(statement(at, value, files, line)?);
+    }
+    Ok(imports)
 }
 
 /// What a reading keeps of one sort: each a file, a name and a hop word.
@@ -246,10 +267,7 @@ pub(crate) fn written(
             ));
         }
     };
-    let mut imports = Vec::new();
-    for value in list(at, statements)? {
-        imports.extend(statement(at, value, files)?);
-    }
+    let imports = placed(at, statements, files)?;
     let reading = read(&Codebase {
         files: files.to_vec(),
         roots: texts(at, roots)?,

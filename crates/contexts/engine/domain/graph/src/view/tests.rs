@@ -68,6 +68,7 @@ fn star() -> Snapshot {
         Certainty::Certain,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
     builder.edge(
         "a.py",
@@ -75,22 +76,39 @@ fn star() -> Snapshot {
         Certainty::Possible,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
-    builder.edge("a.py", "d.py", Certainty::Certain, Loads::Later, STATEMENT);
+    builder.edge(
+        "a.py",
+        "d.py",
+        Certainty::Certain,
+        Loads::Later,
+        STATEMENT,
+        None,
+    );
     builder.edge(
         "a.py",
         "e.py",
         Certainty::Certain,
         Loads::ForTypes,
         STATEMENT,
+        None,
     );
-    builder.edge("a.py", "f.py", Certainty::Certain, Loads::AtImport, PACKAGE);
+    builder.edge(
+        "a.py",
+        "f.py",
+        Certainty::Certain,
+        Loads::AtImport,
+        PACKAGE,
+        None,
+    );
     builder.edge(
         "a.py",
         "t.py",
         Certainty::Certain,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
     builder.freeze().unwrap()
 }
@@ -166,6 +184,7 @@ fn a_view_of_the_source_files_follows_no_edge_that_goes_to_a_test_file_or_from_o
         Certainty::Certain,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
     builder.edge(
         "t.py",
@@ -173,6 +192,7 @@ fn a_view_of_the_source_files_follows_no_edge_that_goes_to_a_test_file_or_from_o
         Certainty::Certain,
         Loads::AtImport,
         STATEMENT,
+        None,
     );
     let snapshot = builder.freeze().unwrap();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
@@ -225,7 +245,14 @@ fn rings() -> Snapshot {
         ("c.py", "d.py"),
         ("e.py", "b.py"),
     ] {
-        builder.edge(from, to, Certainty::Certain, Loads::AtImport, STATEMENT);
+        builder.edge(
+            from,
+            to,
+            Certainty::Certain,
+            Loads::AtImport,
+            STATEMENT,
+            None,
+        );
     }
     builder.freeze().unwrap()
 }
@@ -292,8 +319,9 @@ fn two_files_are_in_one_component_only_where_the_view_follows_a_route_each_way()
             Certainty::Certain,
             Loads::AtImport,
             STATEMENT,
+            None,
         );
-        builder.edge("b.py", "a.py", certainty, loads, label);
+        builder.edge("b.py", "a.py", certainty, loads, label, None);
         builder.freeze().unwrap()
     };
     let read = |snapshot: &Snapshot, certainty, followed: &Followed| {
@@ -361,6 +389,7 @@ fn a_long_line_of_files_is_as_many_components_and_closed_into_a_ring_it_is_one()
                 Certainty::Certain,
                 Loads::AtImport,
                 STATEMENT,
+                None,
             );
         }
         if closed {
@@ -370,6 +399,7 @@ fn a_long_line_of_files_is_as_many_components_and_closed_into_a_ring_it_is_one()
                 Certainty::Certain,
                 Loads::AtImport,
                 STATEMENT,
+                None,
             );
         }
         builder.freeze().unwrap()
@@ -403,6 +433,7 @@ fn a_file_with_many_edges_each_to_a_file_that_loads_it_back_is_one_component_wit
             Certainty::Certain,
             Loads::AtImport,
             STATEMENT,
+            None,
         );
         builder.edge(
             &leaf,
@@ -410,6 +441,7 @@ fn a_file_with_many_edges_each_to_a_file_that_loads_it_back_is_one_component_wit
             Certainty::Certain,
             Loads::AtImport,
             STATEMENT,
+            None,
         );
     }
     let snapshot = builder.freeze().unwrap();

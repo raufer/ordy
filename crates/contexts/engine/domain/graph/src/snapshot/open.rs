@@ -64,7 +64,7 @@ pub(crate) fn opened(bytes: &[u8]) -> Result<Layout, OpenError> {
             bytes: trailing,
         });
     }
-    checked(&Sections::new(bytes, layout))?;
+    checked(&Sections::new(bytes, &layout))?;
     Ok(layout)
 }
 
@@ -105,5 +105,5 @@ fn table(bytes: &[u8]) -> Result<(Layout, usize), OpenError> {
         *end = span.end;
         expected = span.end;
     }
-    Ok((Layout::new(bounds), expected))
+    Ok((Layout::new(&bounds), expected))
 }

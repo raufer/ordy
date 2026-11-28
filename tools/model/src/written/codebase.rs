@@ -43,10 +43,9 @@ pub struct Import {
     pub statement: Option<NonZeroU32>,
     /// The line of its file on which its statement starts, counted from 1,
     /// the imports of one statement sharing it wherever each name is
-    /// written (2.30). None where the caller states none: a convenience of
-    /// this model's interface, of which no statement of the page speaks,
-    /// and [`read`](super::read) says what it does with such an import.
-    pub line: Option<NonZeroU32>,
+    /// written (2.30). Every import has one, as every statement of a file
+    /// has.
+    pub line: NonZeroU32,
 }
 
 /// What an import names, in its statement's form (2.18).
@@ -91,7 +90,8 @@ pub enum Origin {
 
 impl Import {
     /// Returns the import of the module `module`, `import a.b.c`, whose
-    /// statement stands where `loads` says.
+    /// statement stands where `loads` says, on the first line of its file;
+    /// [`Import::on_line`] puts it on another.
     #[must_use]
     pub fn module(module: &str, loads: Loads) -> Self {
         Self {
@@ -100,12 +100,12 @@ impl Import {
             },
             loads,
             statement: None,
-            line: None,
+            line: NonZeroU32::MIN,
         }
     }
 
     /// Returns the import of `name` from the module `module`, named from
-    /// the top: `from a.b import c`.
+    /// the top: `from a.b import c`, on the first line of its file.
     #[must_use]
     pub fn name(module: &str, name: &str, loads: Loads) -> Self {
         Self {
@@ -117,12 +117,13 @@ impl Import {
             },
             loads,
             statement: None,
-            line: None,
+            line: NonZeroU32::MIN,
         }
     }
 
     /// Returns the import of `name` from the module that `level` dots and
-    /// then `module` name, where it is not empty: `from ..a import b`.
+    /// then `module` name, where it is not empty: `from ..a import b`, on
+    /// the first line of its file.
     #[must_use]
     pub fn relative(level: NonZeroU32, module: &str, name: &str, loads: Loads) -> Self {
         Self {
@@ -135,7 +136,7 @@ impl Import {
             },
             loads,
             statement: None,
-            line: None,
+            line: NonZeroU32::MIN,
         }
     }
 
@@ -153,9 +154,6 @@ impl Import {
     /// `line` of its file (2.30).
     #[must_use]
     pub fn on_line(self, line: NonZeroU32) -> Self {
-        Self {
-            line: Some(line),
-            ..self
-        }
+        Self { line, ..self }
     }
 }

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a frozen graph keeps of the outside of its files: the external packages, the edges into them, and the missing imports.
+//! What a frozen graph keeps of the outside of its files: the external packages, the edges into them, the missing imports, and the line that each edge and each missing import keeps.
+
+use std::num::NonZeroU32;
 
 use super::files::ids;
 use super::view::Graph;
 use crate::edge::Loads;
 use crate::id::{ExternalId, FileId, Role};
+use crate::line;
 use crate::snapshot::{Section, between, place};
 
 /// An edge into an external package: the file `from` has a statement that
@@ -106,6 +109,44 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
                 loads: Loads::of(*loads.get(at)?)?,
             })
         })
+    }
+
+    /// Returns the line that `edge`, an edge into an external package,
+    /// keeps: the least line of the statements of its file that give it
+    /// (2.32 of `docs/spec/graph.md`); none where no statement gives it,
+    /// and for an edge that the graph does not hold.
+    #[must_use]
+    pub fn external_line(&self, edge: External<R>) -> Option<NonZeroU32> {
+        let offsets = self.sections.numbers(Section::ExternalOffsets);
+        let range = between(offsets, place(edge.from.index()))?;
+        let packages = self.sections.numbers(Section::ExternalTargets);
+        let loads = self.sections.bytes(Section::ExternalLoads);
+        let lines = self.sections.numbers(Section::ExternalLines);
+        let asked = (edge.package.index(), edge.loads.byte());
+        let at = range.into_iter().find(|at| {
+            let held = packages.get(*at).zip(loads.get(*at));
+            held.is_some_and(|(package, byte)| (package.get(), *byte) == asked)
+        })?;
+        line::of(lines.get(at)?.get())
+    }
+
+    /// Returns the line that `missing`, a missing import, keeps: the least
+    /// line of the statements of its file that write it at its hop word
+    /// (2.35 of `docs/spec/graph.md`); none where no statement writes it,
+    /// and for a missing import that the graph does not hold.
+    #[must_use]
+    pub fn missing_line(&self, missing: Missing<'_, R>) -> Option<NonZeroU32> {
+        let offsets = self.sections.numbers(Section::MissingOffsets);
+        let range = between(offsets, place(missing.from.index()))?;
+        let names = self
+            .sections
+            .texts(Section::MissingNameOffsets, Section::MissingNameText);
+        let loads = self.sections.bytes(Section::MissingLoads);
+        let lines = self.sections.numbers(Section::MissingLines);
+        let at = range.into_iter().find(|at| {
+            names.text(*at) == Some(missing.name) && loads.get(*at) == Some(&missing.loads.byte())
+        })?;
+        line::of(lines.get(at)?.get())
     }
 
     /// Returns how many missing imports the graph keeps.

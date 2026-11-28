@@ -25,9 +25,16 @@ pub(crate) fn repository(
 /// # Errors
 ///
 /// Where the program cannot be started.
-fn asked(folder: &Path, home: &Path) -> std::io::Result<std::process::Output> {
+pub(crate) fn asked(folder: &Path, home: &Path) -> std::io::Result<std::process::Output> {
     let words = [std::ffi::OsStr::new("profile"), folder.as_os_str()];
     ran(env!("CARGO_BIN_EXE_ordy"), &words, home, &[("HOME", home)])
+}
+
+/// Returns the why of a project passed over for a form that is not read, with `detail` as the reader's words.
+fn form(detail: &str) -> Why {
+    Why::Form {
+        detail: detail.to_owned(),
+    }
 }
 
 /// The first repository's files: a project of hatchling whose package is `src` itself, two of its modules that import each other, and a project of a backend that is not read.
@@ -60,7 +67,7 @@ const ROOTLESS: [(&str, &str); 2] = [
 ///
 /// Expected behavior:
 /// - the three repositories are made, and each profile exits `0`;
-/// - the first's one cycle holds `src/a.py` and `src/b.py`, under the top, stated by `pyproject.toml`, and `tools`, inferred; its one project passed over is `tools/pyproject.toml`, for a form that is not read;
+/// - the first's one cycle holds `src/a.py` and `src/b.py`, under the top, stated by `pyproject.toml`, and `tools`, inferred; its one project passed over is `tools/pyproject.toml`, for a form that is not read, its build backend `maturin` named;
 /// - the second drops `lib`, stated by `pyproject.toml`, which holds no file, is rooted at the top, inferred, and passes nothing over;
 /// - the third is rooted at the top, inferred, and passes `pyproject.toml` over for its invalid file, in the words of the reader of TOML.
 #[test]
@@ -123,9 +130,10 @@ fn the_program_reads_each_project_s_file_for_its_roots() {
             .map(|passed| (passed.file.clone(), passed.why.clone()))
             .collect()
     };
+    let unread = form("the build backend `maturin` is not read");
     assert_eq!(
         passed(&first),
-        [("tools/pyproject.toml".to_owned(), Why::Form)]
+        [("tools/pyproject.toml".to_owned(), unread)]
     );
     let top = [(".".to_owned(), RootSource::Inferred)];
     assert_eq!((used(&second), used(&third)), (top.to_vec(), top.to_vec()));
@@ -349,7 +357,8 @@ fn the_program_takes_a_link_for_setuptools_own_file_of_a_project_of_setuptools_a
             .collect()
     };
     assert_eq!(used(&first), [(".".to_owned(), RootSource::Inferred)]);
-    assert_eq!(passed(&first), [("pyproject.toml".to_owned(), Why::Form)]);
+    let beside = form("`setup.py` stands beside the file");
+    assert_eq!(passed(&first), [("pyproject.toml".to_owned(), beside)]);
     let stated = RootSource::Stated {
         file: "pyproject.toml".to_owned(),
     };

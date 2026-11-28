@@ -81,37 +81,71 @@ fn keyed(key: &str, required: &[&str]) -> Value {
     })
 }
 
-/// Returns the schema of the roots that a profile was read under, and of the projects passed over.
+/// Returns the schema of a root that the graph was read under: its folder, how it was found, and the file that states it.
+fn used_root() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "folder": text(),
+            "source": { "enum": ["given", "stated", "inferred"] },
+            "file": text()
+        },
+        "required": ["folder", "source"]
+    })
+}
+
+/// Returns the schema of a root dropped: its folder, the file that states it, and the path judged for it.
+fn dropped_root() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "folder": text(),
+            "file": text(),
+            "judged": text()
+        },
+        "required": ["folder", "file"]
+    })
+}
+
+/// Returns the schema of a project of the list by project: its file, its own roots, those that it dropped, and why it was passed over, with the words that every `why` calls for.
+fn project() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "file": text(),
+            "used": bounded(
+                "The project's own roots, those that its file states and that are not dropped, or the one inferred for it: how many are named, how many there are, and the first of them in its order.",
+                "roots",
+                &used_root()
+            ),
+            "dropped": bounded(
+                "The roots that the project's file states and that are dropped: how many are named, how many there are, and the first of them in the order stated.",
+                "roots",
+                &dropped_root()
+            ),
+            "why": { "enum": [Why::FORM, Why::INVALID] },
+            "detail": text()
+        },
+        "required": ["used", "dropped"],
+        "dependentRequired": { "why": ["detail"], "detail": ["why"] }
+    })
+}
+
+/// Returns the schema of the roots that a profile was read under, of the projects passed over, and of each project with its own roots.
 fn roots() -> Value {
     json!({
-        "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; and each project passed over, with why.",
+        "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; each project passed over, with why; and each project with its own roots and those that it dropped.",
         "type": "object",
         "properties": {
             "used": bounded(
                 "The roots: how many are named, how many there are, and the first of them in their order.",
                 "roots",
-                &json!({
-                    "type": "object",
-                    "properties": {
-                        "folder": text(),
-                        "source": { "enum": ["given", "stated", "inferred"] },
-                        "file": text()
-                    },
-                    "required": ["folder", "source"]
-                })
+                &used_root()
             ),
             "dropped": bounded(
                 "The stated roots dropped: how many are named, how many there are, and the first of them in the order of their files' paths and then in the order stated.",
                 "roots",
-                &json!({
-                    "type": "object",
-                    "properties": {
-                        "folder": text(),
-                        "file": text(),
-                        "judged": text()
-                    },
-                    "required": ["folder", "file"]
-                })
+                &dropped_root()
             ),
             "passed_over": bounded(
                 "The projects passed over: how many are named, how many there are, and the first of them in the order of their files' paths.",
@@ -123,18 +157,23 @@ fn roots() -> Value {
                         "why": { "enum": [Why::FORM, Why::INVALID] },
                         "detail": text()
                     },
-                    "required": ["file", "why"]
+                    "required": ["file", "why", "detail"]
                 })
+            ),
+            "by_project": bounded(
+                "The list by project: how many projects are named, how many there are, and the first of them, the top first and then in the order of their folders' paths, each with its own roots, the roots that it dropped and why it was passed over.",
+                "projects",
+                &project()
             )
         },
-        "required": ["used", "dropped", "passed_over"]
+        "required": ["used", "dropped", "passed_over", "by_project"]
     })
 }
 
 /// Returns the schema of what a profile's import statements name outside the graph.
 fn imports() -> Value {
     json!({
-        "description": "What the codebase's import statements name that is no file of it: the external packages that they name, and the missing imports that they write, each counted by statement.",
+        "description": "What the codebase's import statements name that is no file of it: the external packages that they name, with how many of them are of the standard library and how many statements name one, and the missing imports that they write, each counted by statement.",
         "type": "object",
         "properties": {
             "external": {
@@ -153,9 +192,15 @@ fn imports() -> Value {
                             },
                             "required": ["name", "statements", Package::STANDARD_LIBRARY]
                         })
-                    )
+                    ),
+                    Package::STANDARD_LIBRARY: {
+                        "description": "How many of the external packages are of the standard library, and how many statements name one, a statement that names several counted once.",
+                        "type": "object",
+                        "properties": { "packages": from(0), "statements": from(0) },
+                        "required": ["packages", "statements"]
+                    }
                 },
-                "required": ["statements", "packages"]
+                "required": ["statements", "packages", Package::STANDARD_LIBRARY]
             },
             "missing": {
                 "type": "object",
@@ -204,7 +249,7 @@ pub fn profile_schema() -> Value {
         "$schema": DIALECT,
         "$id": format!("profile.v{PROFILE_VERSION}"),
         "title": "Profile",
-        "description": "What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, the roots it was read under with the projects passed over, what its import statements name outside it, its cycles at import with the largest of them and those that only possible edges close, and what of the tree was not read whole. Version 0.",
+        "description": "What `profile` returns: what wrote it, which state of the files it read, how many files of each kind a codebase's graph holds, the roots it was read under with the projects passed over and each project with its own roots, what its import statements name outside it, its cycles at import with the largest of them and those that only possible edges close, and what of the tree was not read whole. Version 0.",
         "type": "object",
         "properties": {
             "format_version": { "const": PROFILE_VERSION },

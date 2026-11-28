@@ -237,7 +237,7 @@ fn a_folder_above_several_packages_of_hatchling_is_a_root_where_any_of_them_hold
     );
 }
 
-/// A package whose path, once each part `..` is taken with the part before it, still begins with `..` leaves its project's folder and makes the file invalid (1.30); a path that climbs and comes back into the folder is read (1.26).
+/// A package whose path, once each part `..` is taken with the part before it, still begins with `..` leaves its project's folder and makes the file invalid (1.30); a path that climbs inside the folder and comes back is read (1.26).
 ///
 /// Scenario: a project of `hatchling.build` at `team/api` is read six times, its wheel's `packages` naming in turn `..`, `../common`, `handlers/../../common`, `./../api2`, `handlers/..` and `handlers/../models`.
 ///
@@ -259,4 +259,17 @@ fn a_package_of_hatchling_that_leaves_its_project_s_folder_makes_the_file_invali
             StatedRoot::judged_by("team/api", "team/api/models").unwrap()
         ])
     );
+}
+
+/// A package that leaves its project's folder and comes back into it by the folder's own name makes the file invalid (1.30): its path, once each part `..` is taken with the part before it, still begins with `..`.
+///
+/// Scenario: a project of `hatchling.build` at `team/api` is read, its wheel's `packages` naming `../api/models`, a path that stands under the project's folder once it is read from there.
+///
+/// Expected behavior:
+/// - the file is invalid.
+#[test]
+fn a_package_that_leaves_its_project_s_folder_and_comes_back_by_its_name_is_invalid() {
+    let reading = stated("team/api", Some(&wheel(&["../api/models"])), &[], &[]);
+
+    assert_eq!(reading, Reading::Invalid);
 }

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::example::{Plant, example, planted, refused_at};
+use super::example::{DETAIL, Plant, drop_at_the_top, example, planted, refused_at, whole};
 use crate::{Listed, Possible, Profile, RootSource};
 
 /// A profile with the roots, the imports and the cycles that only possible edges close reads back as it was written.
@@ -34,18 +34,18 @@ fn root_at(profile: &mut Value, at: usize, value: Value) {
 
 /// A reader refuses roots and projects passed over that do not hold together.
 ///
-/// Scenario: the example's profile is read with one thing changed at a time: the second root named as the first; a root stated with no file; a root given with a file; a root of another source; the projects passed over out of the order of their files' paths; a project passed over as invalid with no detail; one passed over for `empty_root`, a why that this version does not give; one passed over for another word; and a list of roots that says it names 3 and names 2.
+/// Scenario: the example's profile is read with one thing changed at a time: the second root named as the first; a root stated with no file; a root given with a file; a root of another source; the projects passed over out of the order of their files' paths; a project passed over as invalid with no detail; one passed over for a form that is not read with none; one passed over for `empty_root`, a why that this version does not give; one passed over for another word; and a list of roots that says it names 3 and names 2. Each project passed over that stands beside the one changed carries its `why` and its `detail`.
 ///
 /// Expected behavior:
 /// - each of the first four, and the last, is refused at `roots.used`;
-/// - the other four are each refused at `roots.passed_over`.
+/// - the other five are each refused at `roots.passed_over`.
 #[test]
 fn a_reader_refuses_roots_and_projects_passed_over_that_do_not_hold_together() {
     let two = |second: Value| {
         move |profile: &mut Value| {
             profile["roots"]["passed_over"] = json!({
                 "count": 2, "total": 2, "truncated": false,
-                "projects": [{ "file": "z/pyproject.toml", "why": "form" }, second]
+                "projects": [{ "file": "z/pyproject.toml", "why": "form", "detail": DETAIL }, second]
             });
         }
     };
@@ -76,12 +76,15 @@ fn a_reader_refuses_roots_and_projects_passed_over_that_do_not_hold_together() {
         Some("roots.used")
     );
     assert_eq!(
-        refused_at(two(json!({ "file": "a/pyproject.toml", "why": "form" }))),
+        refused_at(two(
+            json!({ "file": "a/pyproject.toml", "why": "form", "detail": DETAIL })
+        )),
         Some("roots.passed_over")
     );
     for project in [
         json!({ "file": "zz/pyproject.toml", "why": "invalid" }),
-        json!({ "file": "zz/pyproject.toml", "why": "empty_root" }),
+        json!({ "file": "zz/pyproject.toml", "why": "form" }),
+        json!({ "file": "zz/pyproject.toml", "why": "empty_root", "detail": DETAIL }),
         json!({ "file": "zz/pyproject.toml", "why": "lost" }),
     ] {
         assert_eq!(refused_at(two(project)), Some("roots.passed_over"));
@@ -154,7 +157,7 @@ fn a_reader_holds_the_possible_cycles_to_their_count_and_the_source_files() {
 
 /// A reader refuses roots dropped that do not hold together, and reads two of one file in the order stated.
 ///
-/// Scenario: the example's profile, which drops `plugins` of `pyproject.toml`, is read with its roots dropped changed one way at a time: a root with no file; a root whose folder is empty; two roots whose files' paths are out of their order, `z/pyproject.toml` before `a/pyproject.toml`; a list that says it names 2 and names 1; and two roots of `pyproject.toml`, `z` and then `a`, in the order stated.
+/// Scenario: the example's profile, which drops `plugins` of `pyproject.toml`, is read with its roots dropped changed one way at a time: a root with no file; a root whose folder is empty; two roots whose files' paths are out of their order, `z/pyproject.toml` before `a/pyproject.toml`; a list that says it names 2 and names 1; and two roots of `pyproject.toml`, `z` and then `a`, in the order stated, which that file's project lists too.
 ///
 /// Expected behavior:
 /// - each of the first four is refused at `roots.dropped`;
@@ -176,10 +179,13 @@ fn a_reader_refuses_roots_dropped_that_do_not_hold_together() {
         refused_at(dropped(pair("z/pyproject.toml", "a/pyproject.toml"))),
         refused_at(|profile| profile["roots"]["dropped"]["count"] = json!(2)),
     ];
-    let kept = planted(dropped(json!([
-        { "folder": "z", "file": "pyproject.toml" },
-        { "folder": "a", "file": "pyproject.toml" }
-    ])));
+    let kept = planted(|profile| {
+        let two = json!([
+            { "folder": "z", "file": "pyproject.toml" },
+            { "folder": "a", "file": "pyproject.toml" }
+        ]);
+        drop_at_the_top(profile, &two);
+    });
     let read = Profile::read(&kept).map(|profile| {
         profile
             .roots
@@ -196,7 +202,7 @@ fn a_reader_refuses_roots_dropped_that_do_not_hold_together() {
 
 /// A reader reads a profile in which one folder stands both as a root and as a root dropped, whichever file drops it.
 ///
-/// Scenario: the example's profile, whose root `tools` is inferred, is read twice with no project passed over and with `tools` dropped too, after `plugins` of `pyproject.toml`: once as stated by `tools/pyproject.toml`, the file of the project that the root is inferred for, and once as stated by `pyproject.toml`, another project's.
+/// Scenario: the example's profile, whose root `tools` is inferred, is read twice with no project passed over and with `tools` dropped too, after `plugins` of `pyproject.toml`: once as stated by `tools/pyproject.toml`, the file of the project that the root is inferred for, and once as stated by `pyproject.toml`, another project's; each time the project of that file lists the root among those that it drops, and the project `tools` carries no `why`.
 ///
 /// Expected behavior:
 /// - each is read, with `tools` in `roots.used` as inferred and in `roots.dropped` under the file that it was given.
@@ -207,11 +213,27 @@ fn a_reader_reads_a_folder_that_stands_both_as_a_root_and_as_a_root_dropped() {
             { "folder": "plugins", "file": "pyproject.toml" },
             { "folder": "tools", "file": file }
         ]);
+        let tools = json!({ "folder": "tools", "file": file });
+        let (of_top, of_tools) = if file == "pyproject.toml" {
+            (
+                json!([{ "folder": "plugins", "file": "pyproject.toml" }, tools]),
+                json!([]),
+            )
+        } else {
+            (
+                json!([{ "folder": "plugins", "file": "pyproject.toml" }]),
+                json!([tools]),
+            )
+        };
         planted(move |profile| {
-            profile["roots"]["passed_over"] =
-                json!({ "count": 0, "total": 0, "truncated": false, "projects": [] });
-            profile["roots"]["dropped"] =
-                json!({ "count": 2, "total": 2, "truncated": false, "roots": dropped });
+            profile["roots"]["passed_over"] = whole("projects", &json!([]));
+            profile["roots"]["dropped"] = whole("roots", &dropped);
+            let projects = &mut profile["roots"]["by_project"]["projects"];
+            projects[0]["dropped"] = whole("roots", &of_top);
+            projects[1]["dropped"] = whole("roots", &of_tools);
+            let passed = projects[1].as_object_mut().unwrap();
+            passed.remove("why");
+            passed.remove("detail");
         })
     };
     let held = |value: &Value| {

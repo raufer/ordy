@@ -237,7 +237,7 @@ fn modelled(reading: ports::Reading) -> Reading {
             Reading::Roots(stated.iter().filter_map(modelled).collect())
         }
         ports::Reading::Nothing => Reading::Nothing,
-        ports::Reading::NotRead => Reading::NotRead,
+        ports::Reading::NotRead(_) => Reading::NotRead,
         ports::Reading::Invalid(_) => Reading::Invalid,
     }
 }

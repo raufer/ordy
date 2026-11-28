@@ -3,7 +3,9 @@
 
 use std::fmt::Write as _;
 
-use formats::{Bounded, Listed, Outcome, Output, Profile, Revision, RootSource, Why, plain};
+use formats::{
+    Bounded, Listed, Outcome, Output, Profile, Project, Revision, RootSource, Why, plain,
+};
 
 /// How many files of one list the rendering shows, at most.
 const SHOWN: usize = 10;
@@ -59,7 +61,7 @@ fn items<T>(text: &mut String, margin: &str, bounded: &Bounded<T>, item: impl Fn
     }
 }
 
-/// Writes the roots that `profile` was read under, each with how it was found; the stated roots dropped, each with the file that states it, the path judged for it where that is not the root itself, and why; and the projects passed over, each with why.
+/// Writes the roots that `profile` was read under, each with how it was found; the stated roots dropped, each with the file that states it, the path judged for it where that is not the root itself, and why; the projects passed over, each with why; and each project with what it gave, on a line of its own.
 fn roots(text: &mut String, profile: &Profile) {
     let roots = &profile.roots;
     if roots.used.total() == 0 {
@@ -91,27 +93,87 @@ fn roots(text: &mut String, profile: &Profile) {
     if roots.passed_over.total() > 0 {
         text.push_str("  passed over:\n");
         items(text, "    ", &roots.passed_over, |passed| {
-            let why = match &passed.why {
-                Why::Form => "a form that is not read".to_owned(),
-                Why::Invalid { detail } => format!("invalid: {}", plain(detail)),
-            };
-            format!("{}, {why}", plain(&passed.file))
+            format!("{}, {}", plain(&passed.file), why(&passed.why))
         });
+    }
+    if roots.by_project.total() > 0 {
+        // A `String` takes every write, so this cannot fail.
+        let _ = writeln!(text, "  projects: {}", grouped(roots.by_project.total()));
+        items(text, "    ", &roots.by_project, project);
     }
 }
 
-/// Writes what the statements of `profile` name outside the graph: the external packages, the most named first, each that the profile marks said to be of the standard library, and the missing imports.
+/// Returns why a project was passed over, as a line says it: the word, and the words of what read its file.
+fn why(why: &Why) -> String {
+    match why {
+        Why::Form { detail } => format!("a form that is not read: {}", plain(detail)),
+        Why::Invalid { detail } => format!("invalid: {}", plain(detail)),
+    }
+}
+
+/// Returns the items of `bounded`, each as `item` writes it, one after the other with a comma between them, the first [`SHOWN`] at most, and then how many more the list counts.
+fn joined<T>(bounded: &Bounded<T>, item: impl Fn(&T) -> String) -> String {
+    let shown: Vec<String> = bounded.items().iter().take(SHOWN).map(item).collect();
+    let more = bounded
+        .total()
+        .saturating_sub(u64::try_from(shown.len()).unwrap_or(u64::MAX));
+    let mut written = shown.join(", ");
+    if more > 0 {
+        // A `String` takes every write, so this cannot fail.
+        let _ = write!(written, " … and {} more", grouped(more));
+    }
+    written
+}
+
+/// Returns the line of `project`: its file, or that it is the top with none; the roots that it gave, and whether they are stated or inferred; the roots that it dropped, each with the path judged for it where it has one; and why it was passed over.
+fn project(project: &Project) -> String {
+    let file = project
+        .file
+        .as_deref()
+        .map_or_else(|| "(the top, no pyproject.toml)".to_owned(), plain);
+    let stated = project
+        .used
+        .items()
+        .iter()
+        .any(|root| matches!(root.source, RootSource::Stated { .. }));
+    let source = if stated { "stated" } else { "inferred" };
+    let mut line = format!(
+        "{file}: {}, {source}",
+        joined(&project.used, |root| plain(&root.folder))
+    );
+    if project.dropped.total() > 0 {
+        let dropped = joined(&project.dropped, |dropped| match &dropped.judged {
+            None => plain(&dropped.folder),
+            Some(judged) => format!("{} through {}", plain(&dropped.folder), plain(judged)),
+        });
+        // A `String` takes every write, so this cannot fail.
+        let _ = write!(line, "; dropped {dropped}");
+    }
+    if let Some(passed) = &project.why {
+        // A `String` takes every write, so this cannot fail.
+        let _ = write!(line, "; passed over, {}", why(passed));
+    }
+    line
+}
+
+/// Writes what the statements of `profile` name outside the graph: the external packages, with how many of them are of the standard library and how many statements name one, the most named first, each that the profile marks said to be of the standard library, and the missing imports.
 fn imports(text: &mut String, profile: &Profile) {
     let imports = &profile.imports;
     // A `String` takes every write, so this cannot fail.
     let _ = writeln!(
         text,
-        "  imports: {} into {}, {} writing {}",
+        "  imports: {} into {}, {} of the standard library named by {}, {} writing {}",
         counted(imports.external.statements, "statement", "statements"),
         counted(
             imports.external.packages.total(),
             "external package",
             "external packages"
+        ),
+        grouped(imports.external.standard_library.packages),
+        counted(
+            imports.external.standard_library.statements,
+            "statement",
+            "statements"
         ),
         counted(imports.missing.statements, "statement", "statements"),
         counted(imports.missing.names, "missing import", "missing imports"),

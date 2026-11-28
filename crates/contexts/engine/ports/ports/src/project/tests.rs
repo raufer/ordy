@@ -20,10 +20,19 @@ fn the_form_in_memory_gives_the_reading_given_for_a_file_s_bytes() {
     let other = form.reading("p", b"[project]\n", &[], &[]);
     let odd = form.reading("p", b"a\xff", &[], &[]);
     let again = form
-        .with(b"[tool]\n", Reading::NotRead)
+        .with(
+            b"[tool]\n",
+            Reading::NotRead("`setup.py` stands beside the file".to_owned()),
+        )
         .reading("p", b"[tool]\n", &[], &[]);
 
-    assert_eq!((given, again), (lib, Reading::NotRead));
+    assert_eq!(
+        (given, again),
+        (
+            lib,
+            Reading::NotRead("`setup.py` stands beside the file".to_owned())
+        )
+    );
     assert_eq!(other, Reading::Nothing);
     assert_eq!(
         odd,

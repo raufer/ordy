@@ -125,3 +125,52 @@ fn a_root_dropped_for_two_paths_judged_is_listed_for_each_in_the_published_profi
         ]
     );
 }
+
+/// A folder stands in both lists where one project's file states it with a path judged that holds a file and another's with one that holds none: it is a root, stated by the first, and a root dropped from the second.
+///
+/// Scenario: a tree holds `kit/lib/shop/cart.py` and `kit/notes.py`, with the top's `pyproject.toml`, which the reader reads as stating `kit/lib`, judged by itself, and `kit/pyproject.toml`, which it reads as stating `kit/lib` too, judged by `kit/lib/empty`, at which no file stands. It is read and linked with no root given.
+///
+/// Expected behavior:
+/// - the roots are `kit/lib`, stated by `pyproject.toml`, and then `kit`, inferred, the one stated root of the project `kit` being dropped;
+/// - the one root dropped is `kit/lib`, stated by `kit/pyproject.toml`, with `kit/lib/empty` as the path judged.
+#[test]
+fn a_folder_that_one_file_states_and_another_drops_stands_in_both_lists() {
+    let whole = Reading::Roots(vec![StatedRoot::itself("kit/lib")]);
+    let empty = StatedRoot::judged_by("kit/lib", "kit/lib/empty").unwrap();
+    let projects = MemoryProjects::new()
+        .with(b"[top]\n", whole)
+        .with(b"[kit]\n", Reading::Roots(vec![empty]));
+    let read = reading_with(
+        &[
+            (b"kit/lib/shop/cart.py", "x = 1\n"),
+            (b"kit/notes.py", "y = 2\n"),
+            (b"kit/pyproject.toml", "[kit]\n"),
+            (b"pyproject.toml", "[top]\n"),
+        ],
+        &projects,
+    );
+
+    let profile = profile_of(&read, &[]).unwrap();
+
+    assert_eq!(
+        profile.roots().used(),
+        [
+            Root {
+                folder: "kit/lib".to_owned(),
+                source: Source::Stated("pyproject.toml".to_owned()),
+            },
+            Root {
+                folder: "kit".to_owned(),
+                source: Source::Inferred,
+            },
+        ]
+    );
+    assert_eq!(
+        profile.roots().dropped(),
+        [Dropped {
+            folder: "kit/lib".to_owned(),
+            file: "kit/pyproject.toml".to_owned(),
+            judged: Some("kit/lib/empty".to_owned()),
+        }]
+    );
+}

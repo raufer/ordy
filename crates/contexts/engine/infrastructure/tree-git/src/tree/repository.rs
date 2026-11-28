@@ -14,7 +14,7 @@ use super::disk::Links;
 use super::failure::written;
 use super::fold::Fold;
 use super::handle::GitTree;
-use super::refused::{BY_ITS_GITDIR, elsewhere, inside, refused};
+use super::refused::{elsewhere, inside, of_a_linked_tree, refused};
 
 /// The setting of git's that names an exclude file.
 const EXCLUDES: &str = "core.excludesFile";
@@ -155,14 +155,17 @@ impl Repository {
     /// linked working tree, is refused so whatever that file states,
     /// the folder itself too, as git gives no working tree there:
     /// nothing is asked of the path, and the library does not open it.
+    /// Where such a folder stands as a `.git`, the folder above it and
+    /// each folder beneath that one is refused by what the `.git`
+    /// holds, as `of_a_linked_tree` says, and is given no top.
     pub fn open(folder: impl AsRef<Path>) -> Result<Self, TreeError> {
         let named = written(folder.as_ref());
         let Ok(folder) = std::path::absolute(folder.as_ref()) else {
             return Err(TreeError::NoSuchFolder { folder: named });
         };
         let what = || format!("The repository `{named}`");
-        if judged(&folder)?.is_some_and(|taken| taken.names_its_tree) {
-            return Err(elsewhere(&what(), BY_ITS_GITDIR));
+        if let Some(stands) = judged(&folder)?.and_then(|taken| taken.names_its_tree) {
+            return Err(of_a_linked_tree(&what(), stands));
         }
         let inner = gix::open_opts(folder.clone(), opening())
             .map_err(|error| refused(&folder, &named, &error))?;

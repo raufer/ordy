@@ -11,8 +11,8 @@ use ordy_tree_git::Repository;
 use ports_suite::tree::{Prepared, assert_holds, assert_refuses};
 
 use crate::git::{checkout, commit, listed_by_git, states};
-use crate::home::{at_home, these};
-use crate::links::made::{NO_LINKS, file, held, indexed, link, status, without_links};
+use crate::home::{at_home, held, these};
+use crate::links::made::{NO_LINKS, file, indexed, link, status, without_links};
 use crate::room::room;
 
 /// One repository gives one listing, entry for entry, where its checkout holds links and where it holds each link as a plain file because the repository's own configuration states that the system has none.

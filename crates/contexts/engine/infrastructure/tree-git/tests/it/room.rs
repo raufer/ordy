@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where the tests make their folders, how they make a repository that
-//! holds files and open one, how they make a folder that cannot be read,
-//! and the bounds that the tests build up to: the system's two, and the
-//! most that one file of rules holds.
+//! holds files, in its own folder or with that folder apart, and open
+//! or ask one, how they make a folder that cannot be read, and the
+//! bounds that the tests build up to: the system's two, and the most
+//! that one file of rules holds.
 
+use std::ffi::OsStr;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -12,7 +14,7 @@ use ordy_tree_git::{GitTree, Repository};
 use ports::TreeError;
 use ports_suite::tree::{Folder, Prepared};
 
-use crate::git::{add, repository};
+use crate::git::{add, git, repository};
 
 /// How long a path the system reads, in bytes, its end among them: 1,024
 /// on a Mac, and 4,096 elsewhere.
@@ -42,6 +44,31 @@ pub(crate) fn holding(name: &str, files: &Prepared) -> Folder {
     repository(folder.home(), folder.path());
     add(folder.home(), files, folder.path());
     folder
+}
+
+/// Returns a repository named `name`, with a home beside it, that holds
+/// `main.py`, not recorded.
+pub(crate) fn of_one_file(name: &str) -> Folder {
+    holding(name, &Prepared::new().file("main.py", "main = 1\n"))
+}
+
+/// Returns a repository named `name` whose own folder stands apart from
+/// its working tree, in the folder `own` of its home, and which holds
+/// `files`, none recorded.
+pub(crate) fn apart(name: &str, files: &Prepared) -> Folder {
+    let folder = Folder::fresh(room(), name);
+    let own = folder.home().join("own");
+    let made = ["init", "--quiet", "--separate-git-dir"].map(OsStr::new);
+    let words = [&made[..], &[own.as_os_str()]].concat();
+    let _ = git(folder.home(), folder.path(), &words);
+    add(folder.home(), files, folder.path());
+    folder
+}
+
+/// Returns how the folder `folder` is answered where it is asked as a
+/// repository: as it is, or how it is refused.
+pub(crate) fn asked(folder: &Path) -> Result<(), TreeError> {
+    Repository::open(folder).map(|_| ())
 }
 
 /// Returns the repository at `folder`, opened.

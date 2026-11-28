@@ -8,21 +8,15 @@
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use ports_suite::tree::{Folder, Prepared};
+use ports_suite::tree::Folder;
 
 use crate::git::{listed_by_git, stopped_at_its_rules};
 use crate::home::{at_home, these};
 use crate::own::told::held;
-use crate::room::{Locked, holding};
+use crate::room::{Locked, of_one_file};
 
 /// What the `HEAD` of a repository on the branch `main` holds.
 const HEAD: &str = "ref: refs/heads/main\n";
-
-/// Returns a repository named `name` that holds `main.py` and nothing
-/// recorded.
-fn of_one_file(name: &str) -> Folder {
-    holding(name, &Prepared::new().file("main.py", "main = 1\n"))
-}
 
 /// Makes the folder `place` what git takes for a repository's own: a
 /// `HEAD` on a branch, an `objects` and a `refs`.

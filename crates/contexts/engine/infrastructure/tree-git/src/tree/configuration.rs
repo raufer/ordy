@@ -42,11 +42,35 @@ pub(super) struct Taken {
     /// configuration stands: its own folder, unless a `commondir` there
     /// names another.
     pub(super) shared: PathBuf,
-    /// Whether the library takes the working tree from a `gitdir` file
-    /// and not from the folders: where what it opens is a folder that
-    /// holds a `commondir` and a `gitdir`, as the own folder of a linked
-    /// working tree does.
-    pub(super) names_its_tree: bool,
+    /// Where the folder stands from whose `gitdir` file the library
+    /// takes the working tree, and not from the folders: where what it
+    /// opens is a folder that holds a `commondir` and a `gitdir`, as
+    /// the own folder of a linked working tree does.
+    pub(super) names_its_tree: Option<Linked>,
+}
+
+/// Says where a folder stands that holds a `commondir` and a `gitdir`:
+/// the own folder of a linked working tree, by what it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Linked {
+    /// Under another name than `.git`, as a repository keeps the own
+    /// folder of each working tree that is linked to it.
+    Kept,
+    /// As a `.git`, where the own folder of a working tree stands.
+    AsAGit,
+}
+
+impl Linked {
+    /// Returns where `own` stands, a repository's own folder that the
+    /// library tells as `kind`, where it is such a folder.
+    pub(super) fn of(own: &Path, kind: &Kind) -> Option<Self> {
+        let named = if own.ends_with(gix::discover::DOT_GIT_DIR) {
+            Self::AsAGit
+        } else {
+            Self::Kept
+        };
+        matches!(kind, Kind::WorkTreeGitDir { .. }).then_some(named)
+    }
 }
 
 /// Returns the folders that the library takes as the repository's where
@@ -65,7 +89,7 @@ pub(super) fn taken(folder: &Path) -> Option<Taken> {
             let kind = gix::discover::is_git(&candidate).ok()?;
             Some((candidate, kind))
         })?;
-    let names_its_tree = matches!(kind, Kind::WorkTreeGitDir { .. });
+    let names_its_tree = Linked::of(&taken, &kind);
     let (own, _) = gix::discover::repository::Path::from_dot_git_dir(taken, kind, folder)?
         .into_repository_and_work_tree_directories();
     let shared = match gix::discover::path::from_plain_file(&own.join("commondir")) {

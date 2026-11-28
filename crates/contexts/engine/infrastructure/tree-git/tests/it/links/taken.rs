@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! How much of a file that holds a link's text is read, and which entry
-//! of the index decides whether a path that is not merged is a link's.
+//! How much of a file that holds a link's text is read, what one that
+//! cannot be read gives, and which entry of the index decides whether a
+//! path that is not merged is a link's.
 
 use ordy_tree_git::Repository;
 use ports::{Tree as _, TreeError};
@@ -8,8 +9,9 @@ use ports_suite::tree::Prepared;
 
 use crate::git::{checkout, git, git_fed, states};
 use crate::home::at_home;
-use crate::links::made::{Held, NO_LINKS, file, held, indexed, link, status, without_links};
-use crate::room::{holding, room};
+use crate::home::held;
+use crate::links::made::{NO_LINKS, file, indexed, link, status, without_links};
+use crate::room::{Locked, holding, room};
 
 /// How many bytes a link's target holds at most: 4,095.
 const TARGET: usize = 4095;
@@ -52,6 +54,44 @@ fn a_link_s_text_is_read_up_to_its_bound_and_a_longer_file_fails_the_listing_by_
         [said_at_the_bound, said_past_it],
         [" M long\n", " M long\n"]
     );
+}
+
+/// A file that holds a link's text and that the system does not let be read fails the listing by its name, where git names the path as changed.
+///
+/// Scenario: a repository records `real.py` and a link `shut` to it; git clones it with `core.symlinks = false`. In the clone the file at `shut` is set to the mode `000` while the system itself is asked for the file's bytes, the clone is listed, and git says what differs from its index, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - the system refuses the test the bytes;
+/// - the listing fails as unreadable, by the file `shut` of the working tree, with the words in which the system refused;
+/// - git names `shut` as changed, and stops at nothing.
+#[test]
+fn a_link_s_text_that_cannot_be_read_fails_the_listing_by_its_name() {
+    let recorded = Prepared::new()
+        .file("real.py", "real = 1\n")
+        .link("shut", "real.py");
+    let with_links = checkout(room(), "links-taken-shut-with", &recorded);
+    let without = without_links(&with_links, "links-taken-shut");
+    let (home, top) = (without.home(), without.path());
+    let shut = top.join("shut");
+
+    let (not_read, listed, said) = {
+        let _closed = Locked::at(&shut, 0o000).expect("the file's mode is set");
+        (
+            std::fs::read(&shut).map(|_| ()),
+            held(top),
+            status(home, top),
+        )
+    };
+
+    let no_permission = not_read.expect_err("the test's user cannot read the file");
+    assert_eq!(
+        listed,
+        Err(TreeError::Unreadable {
+            what: "The file `shut` of the working tree".to_owned(),
+            why: no_permission.to_string(),
+        })
+    );
+    assert_eq!(said, " M shut\n");
 }
 
 /// A file that holds a link's text gives no bytes and no token: it is refused as a link is.
@@ -129,7 +169,7 @@ fn a_path_that_is_not_merged_is_a_link_s_by_the_stage_that_git_takes_its_mode_fr
     assert_eq!(
         by_the_adapter,
         Ok(vec![
-            ("neither".to_owned(), Held::File),
+            file("neither"),
             link("ours", "real.py"),
             link("theirs", "real.py"),
         ])

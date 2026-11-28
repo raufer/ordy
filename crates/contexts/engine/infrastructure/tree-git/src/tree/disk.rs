@@ -265,7 +265,7 @@ impl Disk {
     /// the repository states that its system has no links and the index
     /// holds the path as a link, as git takes such a file; and a file
     /// otherwise, as every file is that the index does not hold.
-    fn a_file(&self, path: &[u8]) -> What {
+    pub(super) fn a_file(&self, path: &[u8]) -> What {
         if self.links.contains(self.fold.path_key(path).as_ref()) {
             What::LinkText
         } else {

@@ -6,10 +6,10 @@ use std::os::unix::fs::symlink;
 
 use ports_suite::tree::Folder;
 
-use crate::git::{git, listed_by_git, states};
+use crate::git::{git, listed_by_git, states, stopped_as};
 use crate::home::{listed, these};
 use crate::own::made::{
-    INDEX, LEAVES, NO_INDEX, UNREAD, led_out, linked, refusal_at, refused, tracking,
+    INDEX, LEAVES, NO_INDEX, SPLIT, UNREAD, led_out, linked, refusal_at, refused, split, tracking,
 };
 use crate::room::{FOLLOWED, Locked};
 
@@ -317,4 +317,85 @@ fn an_index_that_names_the_null_id_as_its_shared_index_is_read_by_the_index_alon
     assert_eq!(by_git, [tracked.clone(), tracked.clone(), tracked.clone()]);
     assert_eq!(by_the_adapter, [Ok(tracked.clone()), Ok(tracked)]);
     assert_eq!(refused_by, Some(refused(INDEX, UNREAD)));
+}
+
+/// Why an index refuses that names the null id as its shared index and
+/// holds an entry with no path.
+const IN_PARTS: &str = "it names no shared index and holds an entry with no path, which only the entry of a shared index that it replaces makes whole";
+
+/// Returns the bytes of an index that is one part of a split index and
+/// names the null id as its shared index: one entry of a plain file with
+/// no path, as an index holds an entry that replaces one of its shared
+/// index; the extension `link` with twenty zeros, a bitmap that removes
+/// no entry and a bitmap that replaces the first; and twenty zeros where
+/// its checksum would stand.
+fn in_parts() -> Vec<u8> {
+    let mut bytes = b"DIRC".to_vec();
+    // The version, and how many entries follow.
+    bytes.extend_from_slice(&2_u32.to_be_bytes());
+    bytes.extend_from_slice(&1_u32.to_be_bytes());
+    // The entry: its times, device and inode; its mode; its owner, group
+    // and size; its id; its flags, which hold the length of its path,
+    // none; and the path's end, up to a multiple of eight bytes.
+    bytes.extend_from_slice(&[0; 24]);
+    bytes.extend_from_slice(&0o100_644_u32.to_be_bytes());
+    bytes.extend_from_slice(&[0; 12 + 20 + 2 + 2]);
+    // The extension: its name and its size; the null id; a bitmap of no
+    // bit; and a bitmap of one bit, set, in one literal word.
+    bytes.extend_from_slice(b"link");
+    bytes.extend_from_slice(&68_u32.to_be_bytes());
+    bytes.extend_from_slice(&[0; 20]);
+    bytes.extend_from_slice(&0_u32.to_be_bytes());
+    bytes.extend_from_slice(&1_u32.to_be_bytes());
+    bytes.extend_from_slice(&[0; 8 + 4]);
+    bytes.extend_from_slice(&1_u32.to_be_bytes());
+    bytes.extend_from_slice(&2_u32.to_be_bytes());
+    bytes.extend_from_slice(&(1_u64 << 33).to_be_bytes());
+    bytes.extend_from_slice(&1_u64.to_be_bytes());
+    bytes.extend_from_slice(&[0; 4]);
+    // No checksum.
+    bytes.extend_from_slice(&[0; 20]);
+    bytes
+}
+
+/// An index that names the null id as its shared index and holds an entry with no path refuses the working tree by the index's name, where git reads such entries as they are.
+///
+/// Scenario: the members are two repositories as above. The first states that an index carries no checksum, `index.skipHash = true`, and git then splits its index: git 2.50.1 writes there a shared index that it names by the null id, and an index that names that id and holds its entries with no path. The second's index is written by the test: one entry with no path, the extension that names the null id and marks one entry of a shared index as replaced, and no checksum. The version of the git at hand is read, and whether it wrote the first state, by the name of the one shared index that stands beside the index. Each working tree is asked for, and git is then asked for the paths that it lists in the first, as a user whose own files ignore nothing.
+///
+/// Expected behavior:
+/// - git 2.50.1, where it is the git at hand, writes the first state;
+/// - the first working tree is refused as unreadable, by the repository's index, which names no shared index and holds an entry with no path, where the git at hand wrote that state; and where it wrote another, the working tree is not refused as unreadable;
+/// - git lists the tracked `kept.log` in the first only where it did not write that state: where it did, it stops or lists none;
+/// - the second working tree is refused as the first, on every system.
+#[test]
+fn an_index_that_names_the_null_id_and_holds_an_entry_with_no_path_refuses_by_its_name() {
+    let [by_git, by_hand] =
+        ["git", "hand"].map(|name| tracking(&format!("own-index-parts-{name}")));
+    let (home, top) = (by_git.home(), by_git.path());
+    states(top, "[index]\n\tskipHash = true\n");
+    states(top, SPLIT);
+    let shared = split(home, top, &top.join(".git"));
+    std::fs::write(by_hand.path().join(".git/index"), in_parts()).expect("the index is written");
+
+    let version = String::from_utf8_lossy(&git(home, top, &["--version"])).into_owned();
+    let by_the_null_id = format!("sharedindex.{}", "0".repeat(40));
+    let written = shared
+        .as_deref()
+        .and_then(|shared| shared.file_name())
+        .is_some_and(|name| name.to_string_lossy() == by_the_null_id);
+    let refusals = [top, by_hand.path()].map(refusal_at);
+    let asking = ["ls-files", "--cached", "--others", "--exclude-standard"];
+    let git_stops = stopped_as(&[("HOME", home.as_os_str())], top, &asking).is_some();
+    let kept_by_git = !git_stops && listed_by_git(home, top).contains(&b"kept.log".to_vec());
+
+    assert!(
+        written || !version.starts_with("git version 2.50.1"),
+        "{version}"
+    );
+    let in_parts = Some(refused(INDEX, IN_PARTS));
+    assert_eq!(
+        refusals,
+        [written.then(|| refused(INDEX, IN_PARTS)), in_parts]
+    );
+    assert_eq!(kept_by_git, !written);
 }

@@ -17,7 +17,7 @@ use gix::discover::upwards::{Options, TrustPolicy};
 use gix::discover::{DOT_GIT_DIR as DOT_GIT, is_git};
 use ports::TreeError;
 
-use super::configuration::taken;
+use super::configuration::{Linked, taken};
 use super::failure::{absent, in_no_words_of_a_file, unreadable, written};
 
 /// Why a repository was not opened, where the system refused the library
@@ -31,7 +31,12 @@ const UNSEARCHED: &str = "the git library does not search them";
 
 /// The file that states the working tree of a linked working tree's own
 /// folder, as a refusal names it: by its place.
-pub(super) const BY_ITS_GITDIR: &str = "the `gitdir` of its own folder";
+const BY_ITS_GITDIR: &str = "the `gitdir` of its own folder";
+
+/// Why a repository is refused whose own folder is a `.git` that holds
+/// what the own folder of a linked working tree holds: what is so of
+/// the folders, whatever its `gitdir` states.
+const AS_A_GIT: &str = "its own folder is a `.git` that holds a `commondir` and a `gitdir`, as the own folder of a linked working tree does, and no such folder is read where a working tree's `.git` stands";
 
 /// Returns why `folder`, which was given as `named`, was not opened, where
 /// the library failed with `error`: nothing stands there; what stands
@@ -119,7 +124,7 @@ fn dot_git(place: &Path, said_as: &str) -> DotGit {
 /// is refused as unreadable, by its own name, where no repository stands
 /// nearer; else the folder lies inside a repository, whose top is said
 /// where the folders give it, the folder above a `.git`, and is not said
-/// where only a `gitdir` states it, as [`elsewhere`] says; or
+/// where only a `gitdir` states it, as [`of_a_linked_tree`] says; or
 /// it is, or lies inside, a repository that has no working tree; or
 /// neither it nor a folder above it is a repository. The search goes up
 /// folder by folder on the folder's own disk, reads no variable of the
@@ -146,11 +151,10 @@ fn above(folder: &Path, named: String) -> TreeError {
     match gix::discover::upwards_opts(folder, options) {
         Ok((Found::WorkTree(top), _)) => inside(named, &top),
         Ok((Found::LinkedWorkTree { .. }, _)) => match holding_the_git(folder) {
-            Some(top) => inside(named, &top),
-            None => elsewhere(
-                &format!("The repository at or above `{named}`"),
-                BY_ITS_GITDIR,
-            ),
+            Ok(top) => inside(named, &top),
+            Err(stands) => {
+                of_a_linked_tree(&format!("The repository at or above `{named}`"), stands)
+            }
         },
         Ok((Found::Repository(_), _)) => TreeError::NoWorkingTree { folder: named },
         Err(error) if error.is_not_found() => TreeError::NoRepository { folder: named },
@@ -163,27 +167,51 @@ fn above(folder: &Path, named: String) -> TreeError {
 
 /// Returns the folder at or above `folder` in whose `.git` the search
 /// above a folder finds a repository, where the search finds one so: the
-/// top that the folders give. Nothing where it first finds a folder that
-/// is a repository's own and is no `.git` of a folder: the own folder of
-/// a linked working tree, whose working tree only its `gitdir` states.
+/// top that the folders give. Where what the search first finds is the
+/// own folder of a linked working tree, whose working tree only its
+/// `gitdir` states, it returns no top, and where that folder stands:
+/// under another name, or as the `.git` of a folder, which is then no
+/// top either, since it is refused when it is asked.
 /// The search is followed by its own steps: the folder as it was asked,
 /// then each folder above it as the system has them; in each the `.git`
-/// before the folder itself, and a folder named `.git` by itself alone.
-/// So no top comes from a file's text, and nothing is asked of a path
-/// that a `gitdir` states.
-fn holding_the_git(folder: &Path) -> Option<PathBuf> {
+/// before the folder itself, and a folder named `.git` by itself alone,
+/// where git looks for a `.git` in that one too. So no top comes from a
+/// file's text, and nothing is asked of a path that a `gitdir` states.
+/// The tests of `tests/it/own/tops.rs` hold each step.
+fn holding_the_git(folder: &Path) -> Result<PathBuf, Linked> {
     let resolved = std::fs::canonicalize(folder).ok();
     let above = resolved.as_deref().unwrap_or(folder).ancestors().skip(1);
     std::iter::once(folder)
         .chain(above)
         .find_map(|place| {
-            if !place.ends_with(DOT_GIT) && is_git(&place.join(DOT_GIT)).is_ok() {
-                Some(Some(place.to_path_buf()))
-            } else {
-                is_git(place).is_ok().then_some(None)
+            let its_git = place.join(DOT_GIT);
+            let by_its_git = (!place.ends_with(DOT_GIT))
+                .then(|| is_git(&its_git).ok())
+                .flatten();
+            if let Some(kind) = by_its_git {
+                let top = || Ok(place.to_path_buf());
+                return Some(Linked::of(&its_git, &kind).map_or_else(top, Err));
             }
+            let kind = is_git(place).ok()?;
+            Some(Err(Linked::of(place, &kind).unwrap_or(Linked::Kept)))
         })
-        .flatten()
+        .unwrap_or(Err(Linked::Kept))
+}
+
+/// Returns the refusal of a repository, said as `what`, whose own folder
+/// holds what the own folder of a linked working tree holds, and stands
+/// as `stands` says. One that a repository keeps is refused by its
+/// `gitdir`, as [`elsewhere`] says. One that stands as a `.git` is
+/// refused by what is so of the folders, in the same words whatever its
+/// `gitdir` states, the path of the folder above it too: git reads no
+/// `gitdir` there and takes the folder above for a top, and here that
+/// folder and each folder beneath it is refused so, and none is given a
+/// top that is refused when it is asked.
+pub(super) fn of_a_linked_tree(what: &str, stands: Linked) -> TreeError {
+    match stands {
+        Linked::Kept => elsewhere(what, BY_ITS_GITDIR),
+        Linked::AsAGit => unreadable(what, &AS_A_GIT),
+    }
 }
 
 /// Returns the refusal of a repository, said as `what`, whose working

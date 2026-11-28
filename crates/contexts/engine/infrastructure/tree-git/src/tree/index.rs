@@ -31,7 +31,15 @@
 //! whatever id the index names. And an index that names the null id as
 //! its shared index has none, as for git: it is read by its own entries
 //! alone, which the library, looking for a file of that name, would
-//! refuse.
+//! refuse. Such an index is read so only where each of its entries has
+//! a path. An entry with no path is one part of an entry, whose path a
+//! shared index holds: git writes that state, with a shared index named
+//! by the null id beside it, where a repository states that an index
+//! carries no checksum and its index is then split, and git itself
+//! then reads the entries with no path as they are. Here that index
+//! refuses the working tree, by the index's name and before any entry
+//! is given: the file named by the null id is not read, since nothing
+//! holds it to the index.
 //!
 //! The index's bytes, and a shared index's, are read here and decoded
 //! once each, to learn what they name, before the library is asked. The
@@ -74,6 +82,10 @@ const LEAVES: &str =
 /// system refused the library nothing.
 const UNREAD: &str = "the git library does not read it";
 
+/// Why an index refuses that names the null id as its shared index and
+/// holds an entry with no path.
+const IN_PARTS: &str = "it names no shared index and holds an entry with no path, which only the entry of a shared index that it replaces makes whole";
+
 /// Returns the index of `repository`, read from the file `index` of the
 /// repository's own folder; and an index that tracks nothing, where the
 /// way to it ends nowhere.
@@ -85,7 +97,9 @@ const UNREAD: &str = "the git library does not read it";
 /// stands on the way, or will not give the file's bytes, in the system's
 /// own words; when what it holds is no index; and when the library does
 /// not read it, as where its checksum is another, in words of this
-/// crate's. And by its shared index's name, as [`shared`] says.
+/// crate's; and when it names the null id as its shared index and holds
+/// an entry with no path, as [`alone`] says. And by its shared index's
+/// name, as [`shared`] says.
 pub(super) fn judged(repository: &gix::Repository) -> Result<File, TreeError> {
     let (own, hash) = (repository.git_dir(), repository.object_hash());
     let Some(index) = held(own, Path::new(NAME), hash, INDEX)? else {
@@ -153,8 +167,10 @@ fn held(own: &Path, along: &Path, hash: Kind, what: &str) -> Result<Option<Held>
 ///
 /// # Errors
 ///
-/// [`TreeError::Unreadable`], by the index's name, when its bytes are
-/// not those of its checksum.
+/// [`TreeError::Unreadable`], by the index's name: when its bytes are
+/// not those of its checksum; and when it holds an entry with no path,
+/// one part of an entry of a split index, which is not whole without
+/// the shared index that this index does not name.
 fn alone(index: Held, own: &Path, hash: Kind) -> Result<File, TreeError> {
     let sealed = index.bytes.len().saturating_sub(hash.len_in_bytes());
     let mut hasher = gix::hash::hasher(hash);
@@ -162,11 +178,18 @@ fn alone(index: Held, own: &Path, hash: Kind) -> Result<File, TreeError> {
     let whole = index
         .stated
         .is_none_or(|stated| hasher.try_finalize().is_ok_and(|made| made == stated));
-    if whole {
-        Ok(File::from_state(index.state, own.join(NAME)))
-    } else {
-        Err(unreadable(INDEX, &UNREAD))
+    if !whole {
+        return Err(unreadable(INDEX, &UNREAD));
     }
+    let state = &index.state;
+    if state
+        .entries()
+        .iter()
+        .any(|entry| entry.path(state).is_empty())
+    {
+        return Err(unreadable(INDEX, &IN_PARTS));
+    }
+    Ok(File::from_state(index.state, own.join(NAME)))
 }
 
 /// Judges the shared index that a split index names by `id`: the file

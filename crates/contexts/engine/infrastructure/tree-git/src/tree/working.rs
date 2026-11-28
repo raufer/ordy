@@ -43,7 +43,15 @@
 //! The bytes are held to [`TARGET`] by the read itself. A file past it
 //! fails the listing by its name: git takes a file of any size for the
 //! link, a target cut at the bound would be another target, and a file
-//! whose size decided its kind would be listed two ways.
+//! whose size decided its kind would be listed two ways. A file there
+//! that the system does not let be read fails the listing too, by its
+//! name, where git names the path as changed: a link whose target is
+//! not known is no entry. And such a file is the link for a folder's
+//! rules as for the listing: where it stands as a folder's `.gitignore`
+//! it states no rules, as a link there states none, so that a folder's
+//! own rules are the same on every system, where git, on a system
+//! without links, reads the text as rules. The tests of
+//! `tests/it/links/taken.rs` and `tests/it/links/rules.rs` hold these.
 //!
 //! What is not read: nothing is read through a link, so a path with a link
 //! among the folders above it is not listed, and a link is named with its

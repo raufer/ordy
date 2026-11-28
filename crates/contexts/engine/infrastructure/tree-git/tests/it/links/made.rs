@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the tests of a checkout without links prepare: a second checkout
 //! of a repository, in which git wrote each link as a plain file, and
-//! what a working tree holds, entry by entry.
+//! the entries that a test expects of a working tree.
 
 use std::ffi::OsStr;
 use std::path::Path;
 
-use ordy_tree_git::Repository;
-use ports::{Stands, Tree as _, TreeError};
+use ports::Stands;
 use ports_suite::tree::Folder;
 
 use crate::git::git;
@@ -29,44 +28,15 @@ pub(super) fn without_links(of: &Folder, name: &str) -> Folder {
     folder
 }
 
-/// Names what stands at a path of a listing, as a test writes it out.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Held {
-    /// A file.
-    File,
-    /// A link to this target.
-    Link(Vec<u8>),
-    /// A nested tree.
-    Nested,
+/// Returns the entry of a file at `path`, as the tests' `held` gives one.
+pub(super) fn file(path: &str) -> (String, Stands) {
+    (path.to_owned(), Stands::File)
 }
 
-/// Returns what the working tree at `top` holds: each path as text, and
-/// what stands there.
-pub(super) fn held(top: &Path) -> Result<Vec<(String, Held)>, TreeError> {
-    let entries = Repository::open(top)?.working_tree()?.entries()?;
-    Ok(entries
-        .into_iter()
-        .map(|entry| {
-            let path = String::from_utf8_lossy(entry.path.as_bytes()).into_owned();
-            let stands = match entry.stands {
-                Stands::File => Held::File,
-                Stands::Link(target) => Held::Link(target),
-                Stands::Nested => Held::Nested,
-            };
-            (path, stands)
-        })
-        .collect())
-}
-
-/// Returns the entry of a file at `path`, as [`held`] gives one.
-pub(super) fn file(path: &str) -> (String, Held) {
-    (path.to_owned(), Held::File)
-}
-
-/// Returns the entry of a link at `path` to `target`, as [`held`] gives
-/// one.
-pub(super) fn link(path: &str, target: &str) -> (String, Held) {
-    (path.to_owned(), Held::Link(target.as_bytes().to_vec()))
+/// Returns the entry of a link at `path` to `target`, as the tests'
+/// `held` gives one.
+pub(super) fn link(path: &str, target: &str) -> (String, Stands) {
+    (path.to_owned(), Stands::Link(target.as_bytes().to_vec()))
 }
 
 /// Returns what git says of the working tree at `top`, as the user whose

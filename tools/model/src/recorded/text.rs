@@ -20,8 +20,9 @@ pub(super) const OPENING: &str = "\
 # `<path>: <what it holds>` for a file of one statement, where `path <place>`
 # is an assignment to `__path__`, `binds <name>` an assignment to a name and
 # `defines <name>` a function, each written in Python as `src/recorded/tree.rs`
-# says; `empty:` and the paths of the empty files; and `ask <path>:
-# <statement>` for a file whose one statement is asked.
+# says, and two of them with `; ` between for a file that holds the first and
+# under it the second; `empty:` and the paths of the empty files; and
+# `ask <path>: <statement>` for a file whose one statement is asked.
 # Under each `ask`, one line for each answer: the orders that give it, the
 # roots of each joined by `>`, or `*` for every order of the tree; `=`; in
 # brackets the name by which that path gives the file, as which it ran, or `-`

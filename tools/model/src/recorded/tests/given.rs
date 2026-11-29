@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The model's reading under given roots held to each recorded answer (2.40 of `docs/spec/graph.md`), and the judge held to find a file that Python did not load, a bound on whose answer nothing differs and a module name that Python does not give.
+//! The model's reading under given roots held to each recorded answer (2.40 of `docs/spec/graph.md`), and the judge held to find, in a recorded answer and in a reading, each thing more and each thing less than the other gives, on an answer that a bound names as on one that none names.
 
 use std::collections::BTreeSet;
 
-use super::super::{BOUNDS, Fails, Judged, Tree, expected, families, judge};
+use super::super::{Answer, BOUNDS, Fails, Gives, Judged, Tree, expected, families, judge};
 use super::{modelled, recording};
 
 /// Returns how many statements the family `family` asks: for each of its
@@ -98,14 +98,14 @@ fn the_model_reads_each_statement_of_a_part_inside_a_package_of_three_inits_as_p
     assert_eq!(judged.judged, statements("under-3"));
 }
 
-/// Under roots given in each order, the model reads each statement of the trees made by hand as Python answered it, save where an entry of the list of bounds says why it differs.
+/// Under roots given in each order, the model reads each statement of the trees made by hand as Python answered it, or exactly as the entry of the list of bounds that names it says.
 ///
-/// Scenario: The recorded file of the trees made by hand is read: two roots of one project, a root that two projects give, a project inside a project, each level of a relative name, each form of statement, what an `__init__.py` makes, each place of an assignment to `__path__`, and a part that a namespace package lacks inside a regular package and at the top. For each tree and each order of its roots, the model reads the tree with its roots given in that order, and what it gives each file asked is held to Python's answer and to the list of bounds.
+/// Scenario: The recorded file of the trees made by hand is read: two roots of one project, a root that two projects give, a project inside a project, each level of a relative name, each form of statement, what an `__init__.py` makes, each place of an assignment to `__path__`, a part that a namespace package lacks inside a regular package and at the top, and an `__init__.py` that extends its path and makes a name. For each tree and each order of its roots, the model reads the tree with its roots given in that order, and what it gives each file asked is held to Python's answer and to the list of bounds.
 ///
 /// Expected behavior:
-/// - no statement is at odds: each reads as Python answered, or differs as the bound that names it says, and no bound names a statement that reads as Python answered;
+/// - no statement is at odds: what the model gives is what Python's answer gives, or, for a statement that a bound names, that with each thing put in that the bound says the reading gives more, and each taken out that it says the reading gives less, and nothing else;
 /// - every statement of the family is judged;
-/// - every entry of the list of bounds is met by an answer of this family.
+/// - every entry of the list of bounds is met by an answer of this family, and the list holds eight entries at most.
 #[test]
 fn the_model_reads_each_statement_of_the_trees_made_by_hand_as_python_answered_or_as_a_bound_says()
 {
@@ -114,6 +114,121 @@ fn the_model_reads_each_statement_of_the_trees_made_by_hand_as_python_answered_o
     assert_eq!(judged.odds, Vec::<String>::new());
     assert_eq!(judged.judged, statements("hand"));
     assert_eq!(judged.met, (0..BOUNDS.len()).collect::<BTreeSet<usize>>());
+    assert!(BOUNDS.len() <= 8, "{}", BOUNDS.len());
+}
+
+/// A recorded answer that a bound names, changed, is at odds with the reading that its bound described.
+///
+/// Scenario: The recorded file of the trees made by hand is changed, one way at a time, in the answer of a statement that the list of bounds names, on the first order of its tree, and the model's reading is held to it. Of `from w import c`, whose module Python never loaded, the answer is given `a/w/c.py` as loaded. Of `from s import c`, the module loaded is said to be `a/s/t.py`. Of `import p.__init__`, the answer is said to have raised `ModuleNotFoundError` for `p.__init__`. Of `import in_except.only`, the error is taken off and `b/in_except/only.py` is given as loaded. Of `import itself.only`, the package's file is said to be `a/plain/__init__.py`, another package's.
+///
+/// Expected behavior:
+/// - the recorded file as committed puts no statement at odds;
+/// - each change puts one statement at odds, the one whose answer changed, on that order.
+#[test]
+fn a_recorded_answer_that_a_bound_names_is_held_as_the_other_answers_are() {
+    let changed = |tree: &str, file: &str, change: &dyn Fn(&mut Answer)| {
+        let mut recording = recording("hand");
+        let trees = &mut recording.trees;
+        let recorded = trees.iter_mut().find(|one| one.tree.name == tree).unwrap();
+        let questions = &mut recorded.questions;
+        let question = questions.iter_mut().find(|one| one.file == file).unwrap();
+        change(&mut question.answers[0].1);
+        judge(&recording, modelled).odds
+    };
+    let path = |path: &str| Some(path.to_owned());
+
+    let committed = held("hand").odds;
+    let never_loaded = changed("what-an-init-makes", "d/u7.py", &|answer| {
+        answer.loaded.push(path("a/w/c.py"));
+    });
+    let another_module = changed("what-an-init-makes", "d/u3.py", &|answer| {
+        answer.loaded[1] = path("a/s/t.py");
+    });
+    let raised = changed("forms", "d/u16.py", &|answer| {
+        answer.fails = Some(Fails::NoModule("p.__init__".to_owned()));
+    });
+    let found = changed("path-assigned", "d/u05.py", &|answer| {
+        answer.fails = None;
+        answer.loaded.push(path("b/in_except/only.py"));
+    });
+    let another_package = changed("path-assigned", "d/u10.py", &|answer| {
+        answer.loaded[0] = path("a/plain/__init__.py");
+    });
+
+    assert_eq!(committed, Vec::<String>::new());
+    for (odds, at) in [
+        (never_loaded, "what-an-init-makes d/u7.py on a: "),
+        (another_module, "what-an-init-makes d/u3.py on a: "),
+        (raised, "forms d/u16.py on a: "),
+        (found, "path-assigned d/u05.py on a>b: "),
+        (another_package, "path-assigned d/u10.py on a>b: "),
+    ] {
+        assert_eq!(odds.len(), 1, "{at}{odds:?}");
+        assert!(odds[0].starts_with(at), "{odds:?}");
+    }
+}
+
+/// The judge finds a reading that gives one thing more or one thing less than Python's answer gives, or than its bound says.
+///
+/// Scenario: The recorded file of the trees made by hand is held to the model's reading changed for one file asked, one way at a time. In the tree of each form of statement, which no bound names save for its last file: `import mod` is given one more certain edge, to `a/p/m.py`; `import p.sub.n` loses its certain edge to `a/p/sub/__init__.py`; the edge of `from p import m` to `a/p/m.py` is given as possible and not certain; `from p import *` is given a missing import; `from p.zz import n` loses the one that it writes; `from mod import *` is given an external package; and `from zz import *` loses the one that it names. Of two statements that a bound names: `import p.__init__` loses its missing import, so that it gives what Python's answer gives; and `from p import c` in the tree of what an `__init__.py` makes is given a certain edge to `a/c.py` beside the possible edge that its bound states.
+///
+/// Expected behavior:
+/// - the model's reading as it is puts no statement at odds;
+/// - each change puts one statement at odds, the one of the file changed.
+#[test]
+fn the_judge_finds_each_thing_that_a_reading_gives_more_or_less_than_python_answered() {
+    let hand = recording("hand");
+    let planted = |tree: &str, file: &str, plant: &dyn Fn(&mut Gives)| {
+        let read = |of: &Tree, order: &[String]| {
+            let mut gives = modelled(of, order);
+            if of.name == tree {
+                plant(gives.get_mut(file).unwrap());
+            }
+            gives
+        };
+        judge(&hand, read).odds
+    };
+    let name = |name: &str| name.to_owned();
+
+    let unchanged = planted("forms", "d/u01.py", &|_| {});
+    let edge_more = planted("forms", "d/u01.py", &|gives| {
+        gives.certain.insert(name("a/p/m.py"));
+    });
+    let edge_less = planted("forms", "d/u02.py", &|gives| {
+        gives.certain.remove("a/p/sub/__init__.py");
+    });
+    let possible = planted("forms", "d/u03.py", &|gives| {
+        gives.certain.remove("a/p/m.py");
+        gives.possible.insert(name("a/p/m.py"));
+    });
+    let missing_more = planted("forms", "d/u09.py", &|gives| {
+        gives.missing.insert(name("p.gone"));
+    });
+    let missing_less = planted("forms", "d/u08.py", &|gives| gives.missing.clear());
+    let external_more = planted("forms", "d/u11.py", &|gives| {
+        gives.external.insert(name("mod.gone"));
+    });
+    let external_less = planted("forms", "d/u12.py", &|gives| gives.external.clear());
+    let as_python = planted("forms", "d/u16.py", &|gives| gives.missing.clear());
+    let beyond_its_bound = planted("what-an-init-makes", "d/u1.py", &|gives| {
+        gives.certain.insert(name("a/c.py"));
+    });
+
+    assert_eq!(unchanged, Vec::<String>::new());
+    for (odds, at) in [
+        (edge_more, "forms d/u01.py on a: "),
+        (edge_less, "forms d/u02.py on a: "),
+        (possible, "forms d/u03.py on a: "),
+        (missing_more, "forms d/u09.py on a: "),
+        (missing_less, "forms d/u08.py on a: "),
+        (external_more, "forms d/u11.py on a: "),
+        (external_less, "forms d/u12.py on a: "),
+        (as_python, "forms d/u16.py on a: "),
+        (beyond_its_bound, "what-an-init-makes d/u1.py on a: "),
+    ] {
+        assert_eq!(odds.len(), 1, "{at}{odds:?}");
+        assert!(odds[0].starts_with(at), "{odds:?}");
+    }
 }
 
 /// The judge finds a file that Python did not load, a module name that Python does not give, and an error that Python did not raise.
@@ -166,7 +281,7 @@ fn the_judge_finds_a_file_a_module_name_and_an_error_that_python_did_not_give() 
 /// Scenario: The recorded file of the trees made by hand is held to two readings that are not the model's: one that gives each file asked exactly what Python's answer gives, so that nothing differs anywhere; and one that gives no file anything.
 ///
 /// Expected behavior:
-/// - the reading that never differs is at odds on as many statements as the model's reading differs on by a bound, and meets no bound;
+/// - the reading that never differs is at odds on as many statements as the bounds name, and meets no bound;
 /// - the reading that gives nothing is at odds on every statement.
 #[test]
 fn a_bound_on_whose_answer_nothing_differs_and_a_statement_with_no_reading_are_at_odds() {

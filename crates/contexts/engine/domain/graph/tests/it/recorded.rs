@@ -83,9 +83,10 @@ fn around(assigned: Assigned) -> Option<Within> {
 }
 
 /// Returns the facts of a file that holds `text`, as the recorder writes
-/// it in Python: its one import, or its definitions, an assignment to
-/// `__path__` with what it stands in, and none for one in a function's
-/// body, whose names a file's facts leave out.
+/// it in Python: of each of its statements, its import, or its
+/// definitions, an assignment to `__path__` with what it stands in, and
+/// none for one in a function's body, whose names a file's facts leave
+/// out.
 fn facts_of(text: &Text) -> Facts {
     let define = |defined, name: &str, within| Definition {
         defined,
@@ -96,35 +97,38 @@ fn facts_of(text: &Text) -> Facts {
     let mut enclosures = Vec::new();
     let mut imports = Vec::new();
     let mut definitions = Vec::new();
-    match text {
-        Text::Nothing => {}
-        Text::Import(imported) => imports.push(import(imported)),
-        Text::Binds(name) => definitions.push(define(Defined::Assignment, name, None)),
-        Text::Defines(name) => definitions.push(define(Defined::Function, name, None)),
-        Text::Path(assigned) => {
-            let beside = match assigned {
-                Assigned::Function => Some(Defined::Function),
-                Assigned::Class => Some(Defined::Class),
-                Assigned::TypeChecking => Some(Defined::Assignment),
-                Assigned::Plain
-                | Assigned::Annotated
-                | Assigned::Augmented
-                | Assigned::Try
-                | Assigned::Except
-                | Assigned::If
-                | Assigned::Itself => None,
-            };
-            let named = beside.zip(assigned.beside());
-            definitions.extend(named.map(|(defined, name)| define(defined, name, None)));
-            let within = around(*assigned).map(|within| {
-                enclosures.push(Enclosure {
-                    within,
-                    inside: None,
+    for statement in text.statements() {
+        match statement {
+            Text::Nothing | Text::Two(..) => {}
+            Text::Import(imported) => imports.push(import(imported)),
+            Text::Binds(name) => definitions.push(define(Defined::Assignment, name, None)),
+            Text::Defines(name) => definitions.push(define(Defined::Function, name, None)),
+            Text::Path(assigned) => {
+                let beside = match assigned {
+                    Assigned::Function => Some(Defined::Function),
+                    Assigned::Class => Some(Defined::Class),
+                    Assigned::TypeChecking => Some(Defined::Assignment),
+                    Assigned::Plain
+                    | Assigned::Annotated
+                    | Assigned::Augmented
+                    | Assigned::Try
+                    | Assigned::Except
+                    | Assigned::If
+                    | Assigned::Itself => None,
+                };
+                let named = beside.zip(assigned.beside());
+                definitions.extend(named.map(|(defined, name)| define(defined, name, None)));
+                let within = around(*assigned).and_then(|within| {
+                    let at = u32::try_from(enclosures.len()).ok();
+                    enclosures.push(Enclosure {
+                        within,
+                        inside: None,
+                    });
+                    at
                 });
-                0
-            });
-            if *assigned != Assigned::Function {
-                definitions.push(define(Defined::Assignment, "__path__", within));
+                if *assigned != Assigned::Function {
+                    definitions.push(define(Defined::Assignment, "__path__", within));
+                }
             }
         }
     }
@@ -217,12 +221,12 @@ fn held(at: usize) -> (Judged, usize) {
 
 /// Under roots given in each order, linking reads each recorded statement of a first part, and of the trees made by hand, as Python answered it, or as a bound of the model's list says.
 ///
-/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python 3.15 loaded for each file asked of the 34 trees of the grid in which a first part is held in each of three places as one of five things, and of the 8 trees made by hand, on each order of each tree's roots. Each tree is given to `link` as files with their facts, written from what the tree says each file holds, with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer and to the model's list of bounds.
+/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python loaded for each file asked of the 34 trees of the grid in which a first part is held in each of three places as one of five things, and of the 9 trees made by hand, on each order of each tree's roots. Each tree is given to `link` as files with their facts, written from what the tree says each file holds, with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer and to the model's list of bounds.
 ///
 /// Expected behavior:
 /// - no statement of a first part is at odds: its file's module name is the name that Python ran it as, or none; its certain edges go to the files that Python loaded, each package's file on the way among them, and to no other; no edge is possible; and it names the external package, or writes the missing import, that Python's error gives, or neither;
 /// - every statement of that family is judged, 1,806 of them, and none meets a bound;
-/// - no statement of the trees made by hand is at odds: each reads so, or differs as the bound that names it says, and no bound names a statement that reads as Python answered;
+/// - no statement of the trees made by hand is at odds: each reads so, or gives exactly what the bound that names it says it gives more and less than Python's answer does;
 /// - every statement of that family is judged, and every entry of the list of bounds is met there.
 #[test]
 fn linking_reads_each_recorded_statement_of_a_first_part_and_of_the_trees_made_by_hand_as_python_answered()
@@ -240,7 +244,7 @@ fn linking_reads_each_recorded_statement_of_a_first_part_and_of_the_trees_made_b
 
 /// Under roots given in each order, linking reads each recorded statement of a part inside an outer package whose name no `__init__.py` bears, or one, as Python answered it.
 ///
-/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python 3.15 loaded for each of the eight files asked of the 35 and the 75 trees of the grid in which each of three places holds a folder `ns`, with an `__init__.py` that extends its path in none or in one of them, and `sub` inside it as one of five things, on each of the six orders. Each tree is given to `link` with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer.
+/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python loaded for each of the eight files asked of the 35 and the 75 trees of the grid in which each of three places holds a folder `ns`, with an `__init__.py` that extends its path in none or in one of them, and `sub` inside it as one of five things, on each of the six orders. Each tree is given to `link` with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer.
 ///
 /// Expected behavior:
 /// - no statement of the 35 trees is at odds, as the test of a first part says it, and each of the 1,680 is judged;
@@ -257,7 +261,7 @@ fn linking_reads_each_recorded_statement_inside_a_package_of_one_init_at_most_as
 
 /// Under roots given in each order, linking reads each recorded statement of a part inside an outer package whose name two or three `__init__.py` bear as Python answered it.
 ///
-/// Scenario: Three recorded files of the reference model's `tests/python/` are read: what Python 3.15 loaded for each of the eight files asked of the 45, the 30 and the 35 trees of the grid in which each of three places holds a folder `ns`, with an `__init__.py` that extends its path in two or in three of them, and `sub` inside it as one of five things, on each of the six orders. Each tree is given to `link` with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer.
+/// Scenario: Three recorded files of the reference model's `tests/python/` are read: what Python loaded for each of the eight files asked of the 45, the 30 and the 35 trees of the grid in which each of three places holds a folder `ns`, with an `__init__.py` that extends its path in two or in three of them, and `sub` inside it as one of five things, on each of the six orders. Each tree is given to `link` with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer.
 ///
 /// Expected behavior:
 /// - no statement of the 45 trees of two `__init__.py` whose third place holds `sub` as a package or a module is at odds, as the test of a first part says it, and each of the 2,160 is judged;

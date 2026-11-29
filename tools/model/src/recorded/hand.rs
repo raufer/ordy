@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The trees made by hand, which the grid does not hold: two roots of one project, a root that two projects give, a project inside a project, each level of a relative name, each form of statement, what an `__init__.py` makes, each place of an assignment to `__path__`, and a namespace package inside a regular one and at the top.
+//! The trees made by hand, which the grid does not hold: two roots of one project, a root that two projects give, a project inside a project, each level of a relative name, each form of statement, what an `__init__.py` makes, each place of an assignment to `__path__`, a namespace package inside a regular one and at the top, and an `__init__.py` that extends its path and makes a name.
 
 use super::tree::{Text, Tree};
 
 /// One file of a tree made by hand: its path, and what it holds as
-/// [`Text::read`] reads it, nothing for an empty file, with `? ` before
-/// the statement of a file that is asked.
+/// [`Text::read`] reads it, two statements with `; ` between, nothing for
+/// an empty file, with `? ` before the statement of a file that is asked.
 type File = (&'static str, &'static str);
 
 /// Returns the tree `name` of `files`, under `roots` in every order and
@@ -274,6 +274,31 @@ fn of_a_part_lacking() -> Tree {
     )
 }
 
+/// Returns the tree of two packages whose one `__init__.py` extends its
+/// path, so that each is a namespace package of two portions, and makes
+/// a name under that: `ns` by an assignment to the name `made`, and `gs`
+/// by a `__getattr__` that answers for no name. A name that the file
+/// makes is asked of each, and of `ns` one that it does not make and
+/// that no portion holds, and a module of its other portion (2.21).
+fn of_a_namespace_file() -> Tree {
+    made(
+        "what-a-namespace-init-makes",
+        &["a", "b"],
+        &["d"],
+        &[],
+        &[
+            ("a/ns/__init__.py", "path plain; binds made"),
+            ("b/ns/other.py", ""),
+            ("a/gs/__init__.py", "path plain; defines __getattr__"),
+            ("b/gs/other.py", ""),
+            ("d/u1.py", "? from ns import made"),
+            ("d/u2.py", "? from ns import lacks"),
+            ("d/u3.py", "? from ns import other"),
+            ("d/u4.py", "? from gs import lacks"),
+        ],
+    )
+}
+
 /// Returns the trees made by hand, in the order in which their file
 /// holds them.
 #[must_use]
@@ -282,5 +307,6 @@ pub fn hand() -> Vec<Tree> {
     trees.extend(of_forms());
     trees.extend(of_a_package_file());
     trees.push(of_a_part_lacking());
+    trees.push(of_a_namespace_file());
     trees
 }

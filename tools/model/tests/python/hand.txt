@@ -10,8 +10,9 @@
 # `<path>: <what it holds>` for a file of one statement, where `path <place>`
 # is an assignment to `__path__`, `binds <name>` an assignment to a name and
 # `defines <name>` a function, each written in Python as `src/recorded/tree.rs`
-# says; `empty:` and the paths of the empty files; and `ask <path>:
-# <statement>` for a file whose one statement is asked.
+# says, and two of them with `; ` between for a file that holds the first and
+# under it the second; `empty:` and the paths of the empty files; and
+# `ask <path>: <statement>` for a file whose one statement is asked.
 # Under each `ask`, one line for each answer: the orders that give it, the
 # roots of each joined by `>`, or `*` for every order of the tree; `=`; in
 # brackets the name by which that path gives the file, as which it ran, or `-`
@@ -232,4 +233,17 @@ ask d/u10.py: import n.x.zz
   * = [u10] - a/n/x.py ! ModuleNotFoundError n.x.zz
 ask d/u11.py: from n.x import zz
   * = [u11] - a/n/x.py ! ImportError n.x zz
-end 8 trees, 114 answers
+tree what-a-namespace-init-makes
+roots a b | d
+a/gs/__init__.py: path plain; defines __getattr__
+a/ns/__init__.py: path plain; binds made
+empty: b/gs/other.py b/ns/other.py
+ask d/u1.py: from ns import made
+  * = [u1] a/ns/__init__.py
+ask d/u2.py: from ns import lacks
+  * = [u2] a/ns/__init__.py ! ImportError ns lacks
+ask d/u3.py: from ns import other
+  * = [u3] a/ns/__init__.py b/ns/other.py
+ask d/u4.py: from gs import lacks
+  * = [u4] a/gs/__init__.py ! ImportError gs lacks
+end 9 trees, 122 answers

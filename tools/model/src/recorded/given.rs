@@ -35,12 +35,15 @@ impl Tree {
     /// its top level, `__path__` among them where 2.37 reads its
     /// `__init__.py` as extending its path.
     #[must_use]
-    pub fn given(&self, order: &[String]) -> Codebase {
+    pub fn given<'tree>(&'tree self, order: &[String]) -> Codebase {
         let mut imports = Vec::new();
         let mut binds = Vec::new();
-        for (path, text) in &self.files {
+        let statements = |(path, text): &'tree (String, Text)| {
+            text.statements().into_iter().map(move |text| (path, text))
+        };
+        for (path, text) in self.files.iter().flat_map(statements) {
             let names: Vec<String> = match text {
-                Text::Nothing => Vec::new(),
+                Text::Nothing | Text::Two(..) => Vec::new(),
                 Text::Import(imported) => {
                     let import = Import {
                         imported: imported.clone(),

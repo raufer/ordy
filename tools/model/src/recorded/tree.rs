@@ -103,7 +103,7 @@ impl Assigned {
     }
 }
 
-/// What one file of a tree holds: nothing, or one statement.
+/// What one file of a tree holds: nothing, one statement, or two.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Text {
     /// Nothing: an empty file.
@@ -118,14 +118,22 @@ pub enum Text {
     /// `AttributeError` when it is called: under the name `__getattr__` it
     /// answers for no name.
     Defines(String),
+    /// Two of them, the first and under it the second: an `__init__.py`
+    /// that assigns to `__path__` and binds a name beside it.
+    Two(Box<Self>, Box<Self>),
 }
 
 impl Text {
     /// Returns what `written` spells: an import statement as Python writes
     /// it, `path` and where it is assigned, `binds` or `defines` and a
-    /// name; none where it spells none of them.
+    /// name, or two of them with `; ` between; none where it spells none
+    /// of them.
     #[must_use]
     pub fn read(written: &str) -> Option<Self> {
+        if let Some((first, second)) = written.split_once("; ") {
+            let both = Self::read(first).zip(Self::read(second));
+            return both.map(|(first, second)| Self::Two(Box::new(first), Box::new(second)));
+        }
         let name = |name: &str| (!name.is_empty() && !name.contains(' ')).then(|| name.to_owned());
         if let Some(place) = written.strip_prefix("path ") {
             let assigned = ASSIGNED.iter().find(|(_, word)| *word == place)?;
@@ -153,6 +161,10 @@ impl Text {
                 .map(|(_, word)| format!("path {word}")),
             Self::Binds(name) => Some(format!("binds {name}")),
             Self::Defines(name) => Some(format!("defines {name}")),
+            Self::Two(first, second) => {
+                let both = first.written().zip(second.written());
+                both.map(|(first, second)| format!("{first}; {second}"))
+            }
         }
     }
 
@@ -167,6 +179,18 @@ impl Text {
             Self::Defines(name) => {
                 format!("def {name}(*name):\n    raise AttributeError(*name)\n")
             }
+            Self::Two(first, second) => format!("{}{}", first.python(), second.python()),
+        }
+    }
+
+    /// Returns each statement of the file, in the file's order: none for
+    /// an empty file, and each of the two of a file of two.
+    #[must_use]
+    pub fn statements(&self) -> Vec<&Self> {
+        match self {
+            Self::Nothing => Vec::new(),
+            Self::Import(_) | Self::Path(_) | Self::Binds(_) | Self::Defines(_) => vec![self],
+            Self::Two(first, second) => [first.statements(), second.statements()].concat(),
         }
     }
 }
@@ -241,7 +265,9 @@ impl Tree {
     pub fn statement(&self, path: &str) -> Option<&Imported> {
         match self.text(path)? {
             Text::Import(imported) => Some(imported),
-            Text::Nothing | Text::Path(_) | Text::Binds(_) | Text::Defines(_) => None,
+            Text::Nothing | Text::Path(_) | Text::Binds(_) | Text::Defines(_) | Text::Two(..) => {
+                None
+            }
         }
     }
 }

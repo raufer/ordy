@@ -13,8 +13,8 @@ pub(super) struct Place {
     pub(super) folder: String,
     /// Each project that gives its root, by its place among the projects,
     /// with the root's place among the roots that the project gives: a
-    /// root that two projects give is each one's own, at its own place in
-    /// its own order (2.36, 2.48).
+    /// root that two projects give is each one's own, where its own order of
+    /// roots has it (2.36, 2.48).
     pub(super) givers: Vec<(usize, usize)>,
 }
 

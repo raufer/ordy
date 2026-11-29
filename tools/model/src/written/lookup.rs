@@ -45,7 +45,7 @@ pub struct Looked {
     pub first: bool,
     /// The external package that the name is of, where it gives nothing at
     /// a later part and every part before that one is a namespace package,
-    /// so that a portion outside the codebase may hold the part: the
+    /// so that a folder outside the codebase may hold the part: the
     /// dotted name down to that part, the first that the codebase lacks
     /// (2.26). A part that is lacking under a regular package is of no
     /// external package, whatever namespace package it is looked up in:
@@ -218,7 +218,7 @@ fn folders(seen: &[(Place, Stands)], first: First) -> Part {
 /// Returns, for each project that gives the root of one of `holders`, the
 /// one that the project's own roots give first, in their order, each once, in the
 /// projects' order (2.48): a root that two projects give is each one's
-/// own, at its own place in its own order.
+/// own, where its own order of roots has it.
 fn copies<'held>(holders: &[&'held (Place, Stands)]) -> Vec<&'held (Place, Stands)> {
     let projects: BTreeSet<usize> = holders
         .iter()

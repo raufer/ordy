@@ -97,7 +97,7 @@ fn each_init_of_a_namespace_package_gets_the_edge_as_possible_and_its_modules_st
 /// - `one/first.py` loads its own project's `__init__.py` and `x.py`, each certain, and nothing of `two`;
 /// - `two/second.py` loads its own project's `__init__.py`, certain, which its missing import `utils.x` names, and nothing of `one`;
 /// - `three/third.py` loads both `__init__.py` and `one/utils/x.py`, each edge possible, and writes no missing import, since one reading finds the module;
-/// - `three/other.py` loads both `__init__.py`, each possible, and writes the missing import `utils.gone`, which each reading writes;
+/// - `three/other.py` loads both `__init__.py`, each by a possible edge, and writes the missing import `utils.gone`, which each reading writes;
 /// - the names that several files bear are `utils` alone, a regular package of several projects, with its two files.
 #[test]
 fn a_regular_package_of_two_projects_is_each_file_s_own_and_a_third_reads_it_once_in_each() {
@@ -164,7 +164,7 @@ fn a_regular_package_of_two_projects_is_each_file_s_own_and_a_third_reads_it_onc
 /// Expected behavior:
 /// - `outer/inner/app.py` loads `outer/inner/pkg/__init__.py`, its own project's, certain, and not the enclosing project's;
 /// - `outer/app.py` loads `outer/pkg/__init__.py`, certain, and not the inner project's;
-/// - `top.py`, whose own project holds none, loads both, each possible;
+/// - `top.py`, whose own project holds none, loads both, each by a possible edge;
 /// - `outer/inner/pkg/__init__.py` has the module name `pkg`, its name under its own project's root.
 #[test]
 fn a_file_s_own_project_is_the_deepest_and_an_enclosing_project_is_another() {

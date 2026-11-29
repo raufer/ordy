@@ -107,7 +107,7 @@ fn a_module_that_an_extending_package_inside_a_regular_package_lacks_is_a_missin
 
 /// A part that is lacking where every package above it is a namespace package is an external package's, and one that a regular package lacks inside such packages is a missing import.
 ///
-/// Scenario: the folders `depot` and `depot/parts` hold no `__init__.py`, `depot/parts` holds `bolt.py`, and `depot/shop` is a regular package with `bolt.py`. `app.py` holds `import depot.parts.washer`, `from depot.parts import nut` and `import depot.shop.nut`. On a path whose second root holds `depot/parts/nut.py` and `depot/shop/nut.py`, Python loads the first from that root and fails on the second: a portion outside the codebase holds a part of `depot.parts`, and none can hold a part of `depot.shop`.
+/// Scenario: the folders `depot` and `depot/parts` hold no `__init__.py`, `depot/parts` holds `bolt.py`, and `depot/shop` is a regular package with `bolt.py`. `app.py` holds `import depot.parts.washer`, `from depot.parts import nut` and `import depot.shop.nut`. On a path whose second root holds `depot/parts/nut.py` and `depot/shop/nut.py`, Python loads the first from that root and fails on the second: a folder outside the codebase holds a part of `depot.parts`, and none can hold a part of `depot.shop`.
 ///
 /// Expected behavior:
 /// - `app.py` has an edge into the external packages `depot.parts.washer` and `depot.parts.nut`, each named down to the part that the codebase lacks;

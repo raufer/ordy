@@ -59,7 +59,7 @@ impl Looked {
     }
 
     /// Returns whether the name gives nothing at a later part that no
-    /// portion outside the codebase may hold, a part looked up in a
+    /// folder outside the codebase may hold, a part looked up in a
     /// module or under a regular package: what a missing import is
     /// written for (2.27).
     pub(super) fn lacks(&self) -> bool {

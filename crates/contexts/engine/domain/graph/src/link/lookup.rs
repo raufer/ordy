@@ -72,7 +72,7 @@ pub(super) struct Part {
     pub(super) namespace: bool,
     /// How far the order of its places is known.
     pub(super) first: First,
-    /// Whether a portion outside the codebase may hold a part that it
+    /// Whether a folder outside the codebase may hold a part that it
     /// lacks: it is a namespace package, and so is each package above it,
     /// up to the first part of the name (2.26). Inside a regular package
     /// every portion stands in that package's one folder, and none does.
@@ -293,7 +293,7 @@ impl<'given> Lookup<'given> {
     /// Returns, for each project that gives the root of one of `holders`,
     /// the one that the project's own roots give first, in their order, each
     /// once, in the projects' order (2.48): a root that two projects give
-    /// counts for each, at its own place in its own order.
+    /// counts for each, where its own order of roots has it.
     fn copies(&self, holders: &[Standing]) -> Vec<Standing> {
         let givers = |held: &Standing| {
             let root = usize::try_from(held.0.root).ok();

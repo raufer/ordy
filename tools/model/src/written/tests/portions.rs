@@ -205,7 +205,7 @@ fn a_module_that_the_first_portion_lacks_is_looked_up_in_the_search_order() {
 /// - `crate` gives both `__init__.py` files together, and `app.py` has a possible edge to each;
 /// - `tool` gives the one of the first root alone, for certain, and the one of the second root bears no module name.
 #[test]
-fn two_inits_of_one_project_are_each_possible_and_the_first_of_two_modules_is_taken() {
+fn two_inits_of_one_project_each_get_a_possible_edge_and_the_first_of_two_modules_is_taken() {
     let (app, first, second) = (
         "p/one/app.py",
         "p/one/crate/__init__.py",

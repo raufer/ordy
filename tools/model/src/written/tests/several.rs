@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's search order and of a regular package or a module that several projects hold: the own project's, whole and certain, each possible for a file whose own project holds none, and what the reading keeps of the names that several files bear, each against a statement of `docs/spec/graph.md` (1.10, 1.11, 2.36, 2.39, 2.40, 2.47 to 2.49 and 2.53).
+//! The tests of a file's search order and of a regular package or a module that several projects hold: the own project's, whole and certain, a possible edge to each for a file whose own project holds none, and what the reading keeps of the names that several files bear, each against a statement of `docs/spec/graph.md` (1.10, 1.11, 2.36, 2.39, 2.40, 2.47 to 2.49 and 2.53).
 
 use std::collections::BTreeMap;
 

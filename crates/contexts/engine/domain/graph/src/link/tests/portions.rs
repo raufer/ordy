@@ -155,7 +155,7 @@ fn a_module_that_the_first_portion_lacks_is_looked_up_in_the_search_order() {
 /// - the name `crate` gives both `__init__.py`, and `app.py` has a possible edge to each;
 /// - `app.py` names `p/one/tool.py` for certain, and `p/two/tool.py` has no module name.
 #[test]
-fn two_inits_of_one_project_are_each_possible_and_the_first_of_two_modules_is_taken() {
+fn two_inits_of_one_project_each_get_a_possible_edge_and_the_first_of_two_modules_is_taken() {
     let app = says(vec![module("crate"), module("tool")], vec![]);
     let empty = || says(vec![], vec![]);
     let files = [

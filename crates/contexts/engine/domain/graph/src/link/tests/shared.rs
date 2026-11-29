@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A root that two projects give: each one's own, at its own place in its own order, and tried once in a file's search order (2.36 and 2.48 of `docs/spec/graph.md`). Beside the first stands what `CPython` 3.15.2 answered, isolated, on each project's own path.
+//! A root that two projects give: each one's own, where its own order of roots has it, and tried once in a file's search order (2.36 and 2.48 of `docs/spec/graph.md`). Beside the first stands what `CPython` 3.15.2 answered, isolated, on each project's own path.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{built, defines, lacks, loaded, may, module, says, stated, sure};
 use crate::{Graph, Head};
 
-/// A root that two projects give is each one's own, at its own place in its own order, so a file of a third project reads the first copy of each, as possible.
+/// A root that two projects give is each one's own, where its own order of roots has it, so a file of a third project gets a possible edge to the first copy of each.
 ///
 /// Scenario: the project `left` states the roots `left` and `shared`, in that order, the project `right` states `shared` and `right`, and `third` states its own folder. `left` and `shared` each hold `tool.py` and a regular package `pack`, of which the one in `shared` alone holds `deep.py`; `right` holds `other.py`. `third/main.py` holds `import tool` and `import pack.deep`. Python loads `left/tool.py` on the path of `left`, and `shared/tool.py` on the path of `right`.
 ///

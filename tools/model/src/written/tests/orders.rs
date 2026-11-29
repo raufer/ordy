@@ -7,7 +7,7 @@ use crate::written::{Given, PARENT_PACKAGE, Way, module_name, read};
 use super::namespace::{by_project, certain, gives, possible};
 use super::reading::{module, name, sorted};
 
-/// A root that two projects give is each one's own, at its own place in its own order: a third project's file reads each project's first copy, as possible.
+/// A root that two projects give is each one's own, where its own order of roots has it: a third project's file gets a possible edge to each project's first copy.
 ///
 /// Scenario: the project `left` gives the roots `left` and `shared`, in that order, and the project `right` gives `shared` and `right`. `left` and `shared` each hold `tool.py`, and a regular package `pack`, of which the one in `shared` alone holds `deep.py`; `right` holds `other.py`. `third/main.py`, of a third project, holds `import tool` and `import pack.deep`. Python loads `left/tool.py` on the path of `left` and `shared/tool.py` on the path of `right`.
 ///

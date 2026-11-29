@@ -4,7 +4,7 @@
 use crate::written::Imported;
 
 use super::statement;
-use super::{first, hand, under};
+use super::{anywhere, first, hand, own_first, own_under, under};
 
 /// Where an `__init__.py` assigns to `__path__`, one for each place that
 /// 2.37 of `docs/spec/graph.md` names, and one whose value adds no folder.
@@ -251,6 +251,38 @@ impl Tree {
         roots.join(">")
     }
 
+    /// Returns each project of the tree, by its folder, with the roots
+    /// that it gives in its own order, the top first and then in the
+    /// order of the folders' paths: those that the description names, or,
+    /// where it names none, each root as the one root of a project whose
+    /// folder it is.
+    #[must_use]
+    pub fn by_project(&self) -> Vec<(String, Vec<String>)> {
+        let mut projects = self.projects.clone();
+        if projects.is_empty() {
+            let roots = self.roots.iter().chain(&self.last);
+            projects = roots
+                .map(|root| (root.clone(), vec![root.clone()]))
+                .collect();
+        }
+        projects.sort_by_key(|(folder, _)| (folder != ".", folder.clone()));
+        projects
+    }
+
+    /// Returns the folder of the own project of the file at `path` (2.36):
+    /// the deepest of [`Tree::by_project`] that the file stands under,
+    /// the top standing above every file; none where no project holds it.
+    #[must_use]
+    pub fn own(&self, path: &str) -> Option<String> {
+        let holds = |folder: &String| {
+            let below = path.strip_prefix(folder.as_str());
+            folder == "." || below.is_some_and(|below| below.starts_with('/'))
+        };
+        let depth = |folder: &String| if folder == "." { 0 } else { folder.len() };
+        let folders = self.by_project().into_iter().map(|(folder, _)| folder);
+        folders.filter(holds).max_by_key(depth)
+    }
+
     /// Returns what the file at `path` holds; none for a path that is no
     /// file of the tree.
     #[must_use]
@@ -273,19 +305,23 @@ impl Tree {
 }
 
 /// Returns the families of trees, each with the name of the file of
-/// `tests/python/` that holds its answers, without its ending: the grid's
-/// trees of a first part; those of a part inside an outer package whose
-/// name 0, 1, 2 and 3 `__init__.py` bear, those of 2 in two families, by
-/// whether the place with no `__init__.py`, the third, holds the part as a
-/// package or a module, so that no file is long to read; and the trees
-/// made by hand.
+/// `tests/python/` that holds its answers, without its ending. First
+/// those asked from a fourth root: the grid's trees of a first part;
+/// those of a part inside an outer package whose name 0, 1, 2 and 3
+/// `__init__.py` bear, those of 2 in two families, by whether the place
+/// with no `__init__.py`, the third, holds the part as a package or a
+/// module, so that no file is long to read; and the trees made by hand.
+/// Then the same trees of the grid asked from the places themselves,
+/// those of a part inside an outer package in the parts that [`PARTS`]
+/// names, so that no file is long to read; and last the few trees whose
+/// fourth root stands in every place of the order.
 #[must_use]
 pub fn families() -> Vec<(&'static str, Vec<Tree>)> {
     let holds = |tree: &Tree| {
         tree.text("c/ns/sub.py").is_some() || tree.text("c/ns/sub/__init__.py").is_some()
     };
     let (held, bare) = under(2).into_iter().partition(holds);
-    vec![
+    let mut families = vec![
         ("first", first()),
         ("under-0", under(0)),
         ("under-1", under(1)),
@@ -293,5 +329,24 @@ pub fn families() -> Vec<(&'static str, Vec<Tree>)> {
         ("under-2-bare", bare),
         ("under-3", under(3)),
         ("hand", hand()),
-    ]
+        ("own-first", own_first()),
+    ];
+    for (inits, most, names) in PARTS {
+        let trees = own_under(*inits);
+        let parts = names.iter().zip(trees.chunks(*most));
+        families.extend(parts.map(|(name, trees)| (*name, trees.to_vec())));
+    }
+    families.push(("anywhere", anywhere()));
+    families
 }
+
+/// The families of the trees of a part inside an outer package that are
+/// asked from the places: for each count of `__init__.py` that bear the
+/// outer package's name, how many trees one family holds at most, in the
+/// grid's order, and the families' names.
+const PARTS: &[(usize, usize, &[&str])] = &[
+    (0, 18, &["own-under-0-a", "own-under-0-b"]),
+    (1, 38, &["own-under-1-a", "own-under-1-b"]),
+    (2, 25, &["own-under-2-a", "own-under-2-b", "own-under-2-c"]),
+    (3, 18, &["own-under-3-a", "own-under-3-b"]),
+];

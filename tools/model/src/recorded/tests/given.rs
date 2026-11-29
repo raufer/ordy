@@ -3,8 +3,12 @@
 
 use std::collections::BTreeSet;
 
-use super::super::{Answer, BOUNDS, Fails, Gives, Judged, Tree, expected, families, judge};
+use super::super::{
+    Answer, BOUNDS, Bound, Differs, Fails, Given, Gives, Judged, States, Tree, expected, families,
+    judge,
+};
 use super::{modelled, recording};
+use crate::graph::Certainty;
 
 /// Returns how many statements the family `family` asks: for each of its
 /// trees, one for each order of its roots and each file asked.
@@ -305,16 +309,116 @@ fn a_bound_on_whose_answer_nothing_differs_and_a_statement_with_no_reading_are_a
     let never = judge(&hand, as_python);
     let nothing = judge(&hand, |_, _| std::collections::BTreeMap::new());
 
-    let bounded = hand.trees.iter().flat_map(|recorded| {
+    let bounded = hand.trees.iter().map(|recorded| {
         let tree = &recorded.tree;
-        let orders = tree.orders().into_iter().map(|order| tree.spelled(&order));
-        let named = move |order: String| {
-            let files = tree.asked.iter();
-            files.filter(move |file| super::super::bound(&tree.name, file, &order).is_some())
-        };
-        orders.flat_map(named).collect::<Vec<_>>()
+        let named = |file: &&String| super::super::bound(&tree.name, file).is_some();
+        tree.orders().len() * tree.asked.iter().filter(named).count()
     });
-    assert_eq!(never.odds.len(), bounded.count());
+    assert_eq!(never.odds.len(), bounded.sum::<usize>());
     assert_eq!(never.met, BTreeSet::new());
     assert_eq!(nothing.odds.len(), statements("hand"));
+}
+
+/// A bound says something of an answer only where the answer gives each thing that the bound states as less and none that it states as more.
+///
+/// Scenario: Five bounds are made by hand and applied to what an answer gives: a certain edge to `a/x.py`, and the external package `ns.zz`. One bound states the certain edge as less and a possible edge to the same file as more; one states the external package as less and a missing import `ns.zz` as more; one states as less a certain edge to `a/y.py`, which the answer does not give; one states as more the certain edge that the answer gives already; and one states no difference.
+///
+/// Expected behavior:
+/// - the first gives the answer with the edge possible and not certain;
+/// - the second gives it with the missing import in the place of the external package;
+/// - the bound whose thing less the answer does not give says nothing of it;
+/// - nor does the bound whose thing more the answer gives already;
+/// - nor does the bound that states no difference.
+#[test]
+fn a_bound_says_nothing_of_an_answer_that_lacks_what_it_states_as_less() {
+    let set = |names: &[&str]| -> BTreeSet<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    };
+    let python = Gives {
+        module: Some("u".to_owned()),
+        certain: set(&["a/x.py"]),
+        possible: set(&[]),
+        external: set(&["ns.zz"]),
+        missing: set(&[]),
+    };
+    let bound = |differs: &'static [Differs]| Bound {
+        tree: "by-hand",
+        file: "d/u.py",
+        states: States::Makes,
+        differs,
+    };
+    let possible = bound(&[
+        Differs::Less(Given::Edge(Certainty::Certain, "a/x.py")),
+        Differs::More(Given::Edge(Certainty::Possible, "a/x.py")),
+    ])
+    .applied(&python);
+    let written = bound(&[
+        Differs::Less(Given::External("ns.zz")),
+        Differs::More(Given::Missing("ns.zz")),
+    ])
+    .applied(&python);
+    let less_not_given = bound(&[Differs::Less(Given::Edge(Certainty::Certain, "a/y.py"))]);
+    let more_given = bound(&[Differs::More(Given::Edge(Certainty::Certain, "a/x.py"))]);
+    let nothing = bound(&[]);
+
+    let edge_possible = Gives {
+        certain: set(&[]),
+        possible: set(&["a/x.py"]),
+        ..python.clone()
+    };
+    assert_eq!(possible, Some(edge_possible));
+    let import_missing = Gives {
+        external: set(&[]),
+        missing: set(&["ns.zz"]),
+        ..python.clone()
+    };
+    assert_eq!(written, Some(import_missing));
+    assert_eq!(less_not_given.applied(&python), None);
+    assert_eq!(more_given.applied(&python), None);
+    assert_eq!(nothing.applied(&python), None);
+}
+
+/// A recorded answer that lacks what its bound states as less, and a reading with one possible edge that nothing states, are each at odds.
+///
+/// Scenario: The recorded file of the trees made by hand is held to the model's reading twice. Once with the answer of `import in_except.only` changed on the first order of its tree: its error is taken off, so that Python's answer no longer names the external package that the bound of that statement states as less than the reading gives. And once as committed, with the model's reading of `import mod`, which no bound names, given a possible edge to `a/p/m.py` beside what it gives, nothing taken away.
+///
+/// Expected behavior:
+/// - the changed answer puts one statement at odds, its own, on that order;
+/// - the possible edge puts one statement at odds, the one of the file changed.
+#[test]
+fn an_answer_that_lacks_what_its_bound_states_as_less_and_a_possible_edge_more_are_at_odds() {
+    let mut changed = recording("hand");
+    let trees = &mut changed.trees;
+    let recorded = trees
+        .iter_mut()
+        .find(|one| one.tree.name == "path-assigned")
+        .unwrap();
+    let questions = &mut recorded.questions;
+    let question = questions
+        .iter_mut()
+        .find(|one| one.file == "d/u05.py")
+        .unwrap();
+    question.answers[0].1.fails = None;
+    let with_a_possible_edge = |of: &Tree, order: &[String]| {
+        let mut gives = modelled(of, order);
+        if of.name == "forms" {
+            let read = gives.get_mut("d/u01.py").unwrap();
+            read.possible.insert("a/p/m.py".to_owned());
+        }
+        gives
+    };
+
+    let lacking = judge(&changed, modelled).odds;
+    let possible = judge(&recording("hand"), with_a_possible_edge).odds;
+
+    assert_eq!(lacking.len(), 1, "{lacking:?}");
+    assert!(
+        lacking[0].starts_with("path-assigned d/u05.py on a>b: "),
+        "{lacking:?}"
+    );
+    assert_eq!(possible.len(), 1, "{possible:?}");
+    assert!(
+        possible[0].starts_with("forms d/u01.py on a: "),
+        "{possible:?}"
+    );
 }

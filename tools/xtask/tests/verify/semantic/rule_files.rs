@@ -291,3 +291,42 @@ fn settings_that_read_and_state_no_rule_are_silent_however_their_yaml_is_laid_ou
         assert_eq!(far.scans(), 1, "{second:?}");
     }
 }
+
+/// Settings that cannot be read as text are a finding, and a folder of
+/// that name that holds a file is none.
+///
+/// Scenario: beside the stand-in rule file, the members are three trees:
+/// one where a file stands at the root `perch.yaml` that the machine cannot
+/// read as text; one where `perch.yaml` is a folder that holds a file; and
+/// one with no `perch.yaml`. The run reports, and the change's one test is
+/// quiet.
+///
+/// Expected behavior:
+/// - the file that cannot be read prints one finding of `semantic`, at
+///   line 1 of `perch.yaml`: the file does not read as YAML, so the tool
+///   cannot tell whether it states rules, since it cannot be read as UTF-8
+///   text, with what to do; and the run exits 1;
+/// - the folder, and the tree with no `perch.yaml`, print nothing and exit
+///   0;
+/// - the stand-in rule is asked each time: one scan is started.
+#[test]
+fn settings_that_cannot_be_read_as_text_are_a_finding_and_a_folder_that_holds_a_file_is_none() {
+    let unread = beside(|fake| fake.unread("/r/perch.yaml"));
+    let folder = beside(|fake| fake.with_file("/r/perch.yaml/notes.md", "Notes.\n"));
+    let absent = beside(|fake| fake);
+
+    let said = ran("semantic", &unread);
+    let quiet = [ran("semantic", &folder), ran("semantic", &absent)];
+
+    assert_eq!(
+        said.out,
+        [
+            "[semantic] perch.yaml:1: The file does not read as YAML, so the tool cannot tell whether it states rules: it cannot be read as UTF-8 text. — fix: Write the file as YAML that reads, and state each rule in a `.yaml` file directly under `.perch/rules/`, where the tool reads it."
+        ]
+    );
+    assert_eq!(said.exit, Exit::Findings);
+    for run in &quiet {
+        assert_eq!((run.out.len(), run.exit), (0, Exit::Clean), "{:?}", run.out);
+    }
+    assert_eq!([unread.scans(), folder.scans(), absent.scans()], [1, 1, 1]);
+}

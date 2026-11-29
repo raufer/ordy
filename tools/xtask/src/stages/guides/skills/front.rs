@@ -4,7 +4,8 @@
 //!
 //! The block is the one that the parser of Markdown reads as front matter
 //! on the index's first line ([`blocks`]), and its text is read by a parser
-//! of YAML (`serde-saphyr`, its booleans strict), never by hand: a key, a
+//! of YAML (`serde-saphyr`, its booleans and its indentation strict), never
+//! by hand: a key, a
 //! quoted text and a text folded over several lines are what that parser
 //! says they are. That parser of Markdown also takes a line of `...` for
 //! the block's end, which a harness does not: a block that such a line
@@ -85,7 +86,7 @@ pub fn read(index: &Guide) -> Front {
     }
     let parsed = serde_saphyr::from_str_with_options::<Value>(
         &block.text,
-        serde_saphyr::options! { strict_booleans: true },
+        serde_saphyr::options! { strict_booleans: true, strict_indentation: true },
     );
     match parsed {
         Ok(Value::Object(keys)) => Front::Read(keys),

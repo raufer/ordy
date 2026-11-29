@@ -61,6 +61,9 @@ pub(crate) struct Fake {
     leads: Option<Vec<(PathBuf, PathBuf)>>,
     /// The paths that are symbolic links.
     links: Vec<PathBuf>,
+    /// The paths of the files that stand on the machine and that it cannot
+    /// read as text.
+    unread: Vec<PathBuf>,
     /// The program that runs, as the machine names it.
     executable: PathBuf,
 }
@@ -145,6 +148,7 @@ impl Fake {
             lock: Lock::Free,
             leads: Some(Vec::new()),
             links: Vec::new(),
+            unread: Vec::new(),
             executable: PathBuf::from("/r/target/debug/xtask"),
         }
     }
@@ -284,6 +288,13 @@ impl Fake {
         self.links.push(PathBuf::from(path));
         self
     }
+
+    /// The same machine, on which a file stands at `path` that cannot be
+    /// read as text.
+    pub(crate) fn unread(mut self, path: &str) -> Self {
+        self.unread.push(PathBuf::from(path));
+        self
+    }
 }
 
 impl System for Fake {
@@ -313,6 +324,9 @@ impl System for Fake {
     }
 
     fn read(&self, path: &Path) -> Result<String, String> {
+        if self.unread.iter().any(|file| file == path) {
+            return Err("stream did not contain valid UTF-8".to_owned());
+        }
         self.files
             .iter()
             .find(|(file, _)| file == path)
@@ -349,7 +363,9 @@ impl System for Fake {
         let mut entries: Vec<PathBuf> = self
             .files
             .iter()
-            .filter_map(|(file, _)| {
+            .map(|(file, _)| file)
+            .chain(&self.unread)
+            .filter_map(|file| {
                 let rest = file.strip_prefix(directory).ok()?;
                 let first = rest.components().next()?;
                 Some(directory.join(first))

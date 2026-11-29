@@ -134,7 +134,7 @@ fn project() -> Value {
 /// Returns the schema of the roots that a profile was read under, of the projects passed over, and of each project with its own roots.
 fn roots() -> Value {
     json!({
-        "description": "The roots that the graph was read under, in the order in which Python searches them, each with how it was found; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; each project passed over, with why; and each project with its own roots and those that it dropped.",
+        "description": "The roots that the graph was read under, each with how it was found, in the order given where roots are given, and otherwise each project's own roots together, the top's first and then each project's in the order of the projects' paths; each root that a project's file states and that is dropped, the codebase holding no file at the path judged for it; each project passed over, with why; and each project with its own roots and those that it dropped.",
         "type": "object",
         "properties": {
             "used": bounded(

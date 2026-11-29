@@ -62,3 +62,33 @@ fn no_statement_is_counted_where_none_names_a_package_of_the_standard_library() 
     assert_eq!(counted.external, 2);
     assert_eq!(counted.standard_library, 0);
 }
+
+/// A statement that names an external package by a dotted name is counted among the statements that name a package of the standard library where the name's import root, its first part, is of the standard library.
+///
+/// Scenario: a builder is given three statements of `app.py` as naming external packages by dotted names: the one at line 1 names `xml.dom`; the one at line 2 names `xml.dom` and `xml.sax`; and the one at line 3 names `vendor.os`, whose import root is `vendor` and whose last part alone is a name of the standard library.
+///
+/// Expected behavior:
+/// - three statements name an external package;
+/// - two of them name a package of the standard library: the first and the second;
+/// - `xml` is named by two statements and `vendor` by one, each package counted by its import root.
+#[test]
+fn a_dotted_name_is_counted_for_the_standard_library_by_its_import_root() {
+    let mut builder = Builder::default();
+    for (package, line) in [
+        ("xml.dom", 1),
+        ("xml.dom", 2),
+        ("xml.sax", 2),
+        ("vendor.os", 3),
+    ] {
+        builder.statement_entering("app.py", package, (line, 0));
+    }
+
+    let counted = builder.statements();
+
+    assert_eq!(counted.external, 3);
+    assert_eq!(counted.standard_library, 2);
+    assert_eq!(
+        counted.packages.into_iter().collect::<Vec<_>>(),
+        [("vendor".to_owned(), 1), ("xml".to_owned(), 2)]
+    );
+}

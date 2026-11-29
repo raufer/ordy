@@ -19,10 +19,11 @@
 //! reads no file: what a project [`States`] is given.
 //!
 //! [`link`] reads a [`Codebase`] as written, its files with their facts,
-//! its roots in their order and its [`LazyMode`], into a [`Builder`]:
-//! each file's module name, what each dotted name gives, and each import
-//! as its edges, an edge into an external package or a missing import,
-//! each with the line on which its statement starts.
+//! what is found of its roots and its [`LazyMode`], into a [`Builder`]:
+//! each file's module name, every file that each dotted name gives, and
+//! each import, its name looked up in its file's own search order, by
+//! what each part is there, as its edges, an edge into an external package
+//! or a missing import, each with the line on which its statement starts.
 //!
 //! A [`Builder`] takes a graph's content in any order: each file with its
 //! path and its [`Kind`]; each edge from a file to a file with its manner,
@@ -58,9 +59,11 @@
 //! each of which reaches every other, in the order of their paths.
 //!
 //! The graph keeps what each dotted name gives, a [`Given`] that whoever
-//! built the graph said, and each file's module name, one of the names
-//! that give it; [`Graph::resolve`] finds the longest prefix of a name
-//! that gives something. An [`External`] is an edge into an external
+//! built the graph said, one file, [`Several`] or a package with no file,
+//! and each file's module name, one of the names that give it;
+//! [`Graph::resolve`] finds the longest prefix of a name that gives
+//! something. Beside the content, a builder keeps each name that several
+//! files bear, a [`Borne`] with its [`Way`]. An [`External`] is an edge into an external
 //! package, a node that is no file, and a [`Missing`] a missing import;
 //! no view follows either.
 //!
@@ -118,9 +121,9 @@ mod snapshot;
 mod stdlib;
 mod view;
 
-pub use build::{BuildError, Builder, Statements};
+pub use build::{Borne, BuildError, Builder, Statements, Way};
 pub use edge::{Certainty, Edge, Loads};
-pub use graph::{Edges, External, Given, Graph, Missing, Resolved};
+pub use graph::{Edges, External, Given, Graph, Missing, Resolved, Several};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice, Written, link};

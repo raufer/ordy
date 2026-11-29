@@ -2,7 +2,7 @@
 //! A file's name under a root, its module name and its package (1.8 to 1.11 and 2.23 of `docs/spec/graph.md`).
 
 use super::codebase::TOP;
-use super::lookup::{Given, Lookup};
+use super::walk::Lookups;
 
 /// The keywords of Python, which no import statement can write as a part
 /// of a dotted name.
@@ -64,10 +64,14 @@ pub(super) struct Named<'file> {
 
 impl<'file> Named<'file> {
     /// Returns the module name of the file at `path`, the file `file` of
-    /// `lookup`: its name under the deepest root by which the lookup
-    /// gives that file (1.10); none where no root's name gives it (1.11).
-    pub(super) fn of(path: &'file str, file: usize, lookup: &Lookup<'_>) -> Option<Self> {
-        let mut paths: Vec<&str> = lookup
+    /// the codebase of `lookups`: its name under the deepest root by which
+    /// the lookup, in the file's own search order, gives that file, alone
+    /// or among several (1.10, 2.41, 2.49); none where no root's name gives it
+    /// (1.11).
+    pub(super) fn of(path: &'file str, file: usize, lookups: &mut Lookups<'_, '_>) -> Option<Self> {
+        let index = lookups.index();
+        let order = index.order_of(file);
+        let mut paths: Vec<&str> = index
             .roots()
             .iter()
             .filter_map(|root| under(root, path))
@@ -76,7 +80,10 @@ impl<'file> Named<'file> {
         paths
             .into_iter()
             .filter_map(name_at)
-            .find(|(parts, _)| lookup.look_up(&parts.join(".")).gives == Given::File(file))
+            .find(|(parts, _)| {
+                let looked = lookups.look_up(order, &parts.join("."));
+                looked.iter().any(|looked| looked.given().contains(&file))
+            })
             .map(|(parts, init)| Self { parts, init })
     }
 

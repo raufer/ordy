@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use fastrand::Rng;
 use model::graph::{self, Edge};
 use model::written::{Given as Looked, PARENT_PACKAGE, look_up, module_name, read, writable};
-use ordy_graph::{Certainty, Codebase, Given, Graph, Head, Loads, Snapshot, link};
+use ordy_graph::{Builder, Certainty, Codebase, Graph, Head, Loads, Snapshot, link};
 
 use crate::written::{Written, written};
 
-/// Returns the snapshot that `drawn`, linked, freezes to,
-/// its files given in an order drawn from `rng`.
-pub(crate) fn linked(drawn: &Written, rng: &mut Rng) -> Option<Snapshot> {
+/// Returns the builder that `link` gives for `drawn`, its files given in
+/// an order drawn from `rng`.
+pub(crate) fn built(drawn: &Written, rng: &mut Rng) -> Option<Builder> {
     let facts = drawn.facts();
     let mut files: Vec<ordy_graph::Written<'_>> = drawn
         .paths
@@ -25,12 +25,19 @@ pub(crate) fn linked(drawn: &Written, rng: &mut Rng) -> Option<Snapshot> {
         })
         .collect();
     rng.shuffle(&mut files);
+    let found = drawn.found_to_link();
     let codebase = Codebase {
         files,
-        roots: drawn.roots.clone(),
+        found: &found,
         lazy: drawn.lazy,
     };
-    link(&codebase).ok()?.freeze().ok()
+    link(&codebase).ok()
+}
+
+/// Returns the snapshot that `drawn`, linked, freezes to,
+/// its files given in an order drawn from `rng`.
+pub(crate) fn linked(drawn: &Written, rng: &mut Rng) -> Option<Snapshot> {
+    built(drawn, rng)?.freeze().ok()
 }
 
 /// Returns the model's hop word for `loads`.
@@ -59,7 +66,7 @@ pub(crate) fn as_modelled(graph: &Graph<'_, Head>, edge: ordy_graph::Edge<Head>)
 
 /// Returns the edges between the files of `graph`, as the model holds
 /// edges, in the model's order.
-fn edges(graph: &Graph<'_, Head>) -> Vec<Edge> {
+pub(crate) fn edges(graph: &Graph<'_, Head>) -> Vec<Edge> {
     let mut edges: Vec<Edge> = graph
         .files()
         .flat_map(|file| graph.edges_from(file))
@@ -71,18 +78,18 @@ fn edges(graph: &Graph<'_, Head>) -> Vec<Edge> {
 
 /// What a graph keeps of the outside: each edge into an external package
 /// and each missing import, by its file, its name and its hop word.
-type Outside = BTreeSet<(String, String, graph::Loads)>;
+pub(crate) type Outside = BTreeSet<(String, String, graph::Loads)>;
 
 /// Returns the edges into external packages and the missing imports of
 /// `graph`.
-fn outside(graph: &Graph<'_, Head>) -> (Outside, Outside) {
+pub(crate) fn outside(graph: &Graph<'_, Head>) -> (Outside, Outside) {
     let mut external = Outside::new();
     let mut missing = Outside::new();
     for file in graph.files() {
         let path = graph.path(file).unwrap_or_default().to_owned();
         for edge in graph.externals_from(file) {
             let root = graph
-                .import_root(edge.package)
+                .external_name(edge.package)
                 .unwrap_or_default()
                 .to_owned();
             external.insert((path.clone(), root, hop_word(edge.loads)));
@@ -101,7 +108,7 @@ fn outside(graph: &Graph<'_, Head>) -> (Outside, Outside) {
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
 /// - the edges between files are the model's, each with its certainty, its hop word and its label;
-/// - the edges into external packages are the model's, each by its file, its import root and its hop word;
+/// - the edges into external packages are the model's, each by its file, its package's name and its hop word;
 /// - the missing imports are the model's, each by its file, its name and its hop word;
 /// - the draws hold at least 3,000 edges, 100 of them possible and 700 by a parent package, 1,000 later and 800 for types only, 1,500 edges into external packages and 1,500 missing imports.
 #[test]
@@ -181,13 +188,39 @@ fn spelled(drawn: &Written) -> BTreeSet<String> {
         .collect()
 }
 
+/// Returns every dotted name among those that the paths of `drawn` spell
+/// that gives some file of `codebase` something by the model, with every
+/// file that it gives one of them, in the order of their paths: none for
+/// a name that gives a package with no file.
+pub(crate) fn given_to_some_file(
+    drawn: &Written,
+    codebase: &model::Codebase,
+) -> BTreeMap<String, Vec<String>> {
+    let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for name in spelled(drawn) {
+        for asker in &drawn.paths {
+            for looked in look_up(&name, asker, codebase) {
+                let files = match looked.gives {
+                    Looked::File(file) => vec![file],
+                    Looked::Several(files) => files,
+                    Looked::Package => Vec::new(),
+                    Looked::Nothing => continue,
+                };
+                expected.entry(name.clone()).or_default().extend(files);
+            }
+        }
+    }
+    let listed = |(name, files): (String, BTreeSet<String>)| (name, files.into_iter().collect());
+    expected.into_iter().map(listed).collect()
+}
+
 /// Linking gives each file the module name, and each dotted name what it gives, that the reference model gives.
 ///
-/// Scenario: the 600 codebases of the seeds 0 to 599 are drawn by `written`, linked in a shuffled order, frozen and opened. Every dotted name that a statement can write and that a path spells under a root, by its folders and its file's name, is looked up by the model.
+/// Scenario: the 600 codebases of the seeds 0 to 599 are drawn by `written`, under roots that are given, linked in a shuffled order, frozen and opened. Every dotted name that a statement can write and that a path spells under a root, by its folders and its file's name, is looked up by the model for each file of the codebase.
 ///
 /// Expected behavior:
 /// - each file has the kind that it was given, and the module name that the model gives it, or none;
-/// - the dotted names that give something are those among the names spelled that the model gives something for, each with the file that the model gives, or a package with no file;
+/// - the dotted names that give something are those among the names spelled that the model gives some file something for, each with every file that the model gives one of them, or with none for a package with no file;
 /// - the draws hold at least 1,500 files with no module name, 500 packages with no file, and 200 names that give a file other than as its module name.
 #[test]
 fn linking_gives_each_file_the_module_name_and_each_dotted_name_what_the_model_gives() {
@@ -211,29 +244,21 @@ fn linking_gives_each_file_the_module_name_and_each_dotted_name_what_the_model_g
             );
             census[0] += usize::from(expected.is_none());
         }
-        let expected: BTreeMap<String, Option<String>> = spelled(&drawn)
-            .into_iter()
-            .filter_map(|name| match look_up(&name, &codebase).gives {
-                Looked::File(file) => Some((name, Some(file))),
-                Looked::Package => Some((name, None)),
-                Looked::Nothing => None,
-            })
-            .collect();
-        let given: BTreeMap<String, Option<String>> = graph
+        let expected = given_to_some_file(&drawn, &codebase);
+        let given: BTreeMap<String, Vec<String>> = graph
             .given()
-            .map(|(name, given)| match given {
-                Given::File(file) => (name.to_owned(), graph.path(file).map(str::to_owned)),
-                Given::Package | Given::Nothing => (name.to_owned(), None),
+            .map(|(name, given)| {
+                let files = graph.files_of(given).into_iter();
+                let paths = files.filter_map(|file| graph.path(file)).map(str::to_owned);
+                (name.to_owned(), paths.collect())
             })
             .collect();
         assert_eq!(given, expected, "seed {seed}: {drawn:?}");
-        census[1] += expected.values().filter(|file| file.is_none()).count();
+        census[1] += expected.values().filter(|files| files.is_empty()).count();
         census[2] += expected
             .iter()
-            .filter(|(name, file)| {
-                file.as_ref()
-                    .is_some_and(|file| module_name(file, &codebase).as_ref() != Some(*name))
-            })
+            .flat_map(|(name, files)| files.iter().map(move |file| (name, file)))
+            .filter(|(name, file)| module_name(file, &codebase).as_ref() != Some(*name))
             .count();
     }
     for (count, floor) in census.iter().zip([1_500, 500, 200]) {

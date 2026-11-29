@@ -8,6 +8,7 @@ use super::view::Graph;
 use crate::edge::Loads;
 use crate::id::{ExternalId, FileId, Role};
 use crate::line;
+use crate::name::first_part;
 use crate::snapshot::{Section, between, place};
 
 /// An edge into an external package: the file `from` has a statement that
@@ -37,8 +38,8 @@ pub struct Missing<'bytes, R: Role> {
 }
 
 impl<'bytes, R: Role> Graph<'bytes, R> {
-    /// Returns the graph's external packages, in the order of their import
-    /// roots.
+    /// Returns the graph's external packages, in the order of their
+    /// names.
     pub fn externals(&self) -> impl ExactSizeIterator<Item = ExternalId<R>> + use<R> {
         let roots = self
             .sections
@@ -46,8 +47,10 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         ids(roots.len(), ExternalId::new)
     }
 
-    /// Returns the external package whose import root is `root`; none
-    /// where no edge of the graph goes into such a package.
+    /// Returns the external package named `root`, one part, its import
+    /// root, or the dotted name down to the part that a namespace
+    /// package lacks; none where no edge of the graph goes into such a
+    /// package.
     #[must_use]
     pub fn external(&self, root: &str) -> Option<ExternalId<R>> {
         let roots = self
@@ -56,13 +59,21 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         Some(ExternalId::new(u32::try_from(roots.find(root)?).ok()?))
     }
 
-    /// Returns the import root of `package`; none where the graph holds no
-    /// such package.
+    /// Returns the name of `package`: one part, or the dotted name down
+    /// to the part that a namespace package lacks (2.26 of
+    /// `docs/spec/graph.md`); none where the graph holds no such package.
     #[must_use]
-    pub fn import_root(&self, package: ExternalId<R>) -> Option<&'bytes str> {
+    pub fn external_name(&self, package: ExternalId<R>) -> Option<&'bytes str> {
         self.sections
             .texts(Section::ExternalNameOffsets, Section::ExternalNameText)
             .text(place(package.index()))
+    }
+
+    /// Returns the import root of `package`, the first part of its name;
+    /// none where the graph holds no such package.
+    #[must_use]
+    pub fn import_root(&self, package: ExternalId<R>) -> Option<&'bytes str> {
+        self.external_name(package).map(first_part)
     }
 
     /// Returns the edges that go from `file` into external packages, by

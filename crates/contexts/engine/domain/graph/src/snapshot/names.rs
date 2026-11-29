@@ -9,9 +9,10 @@ use super::check::{bounded, ordered, refused, rising};
 use super::error::{Fault, OpenError};
 use super::layout::EXTERNALS;
 use super::layout::{NONE, Section};
+use super::read::Texts;
 use super::read::{Sections, between, place};
 use crate::edge::Loads;
-use crate::name::{after_dots, first_part, is_dotted, is_missing_name, parent};
+use crate::name::{after_dots, first_part, is_dotted, is_missing_name, is_one_part, parent};
 
 /// Holds the sections of `sections` that `check.rs` leaves, for a snapshot
 /// of `files` files.
@@ -26,10 +27,11 @@ pub(super) fn checked(sections: &Sections<'_>, files: usize) -> Result<(), OpenE
     missing(sections)
 }
 
-/// Holds the names: the dotted names stand in order, none twice, each one
-/// or more parts joined by dots; each gives a file of the snapshot or a
-/// package with no file; and each file's module name is one of the names
-/// that give it.
+/// Holds the names: the dotted names stand in order, each one or more
+/// parts joined by dots, and each once for each file that it gives, by
+/// the files' order, or once with none, for a package with no file; each
+/// file is one of the snapshot; and each file's module name is one of the
+/// names that give it.
 fn named(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
     let text = Section::ModuleNameText;
     let count = bounded(sections, Section::ModuleNameOffsets)?;
@@ -44,7 +46,7 @@ fn named(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
         sections.bytes(text).len(),
     )?;
     let names = sections.texts(Section::ModuleNameOffsets, text);
-    ordered(text, names)?;
+    paired(names, gives)?;
     if (0..names.len()).any(|at| !names.text(at).is_some_and(is_dotted)) {
         return Err(refused(text, Fault::EmptyPart));
     }
@@ -69,9 +71,37 @@ fn named(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
     Ok(())
 }
 
-/// Holds the external packages and the edges into them: the import roots
-/// stand in order, none twice, each one part that no dotted name of the
-/// snapshot is; each file's edges go into packages of the snapshot, by
+/// Returns `Ok` where the dotted `names` stand in order, each UTF-8, and a
+/// name that stands twice gives a file each time, the files of one name
+/// in their order, none twice: so a name gives its files, or a package
+/// with no file, and never both.
+fn paired(
+    names: Texts<'_>,
+    gives: &[zerocopy::byteorder::little_endian::U32],
+) -> Result<(), OpenError> {
+    let text = Section::ModuleNameText;
+    let mut before: Option<(&[u8], u32)> = None;
+    for (at, file) in gives.iter().enumerate() {
+        let name = names.bytes(at).ok_or(refused(text, Fault::Offsets))?;
+        if std::str::from_utf8(name).is_err() {
+            return Err(refused(text, Fault::NotUtf8));
+        }
+        let here = (name, file.get());
+        if before.is_some_and(|before| before.0 > name) {
+            return Err(refused(text, Fault::Unsorted));
+        }
+        if before.is_some_and(|before| before.0 == name && (before.1 >= here.1 || here.1 == NONE)) {
+            return Err(refused(Section::ModuleFiles, Fault::Unsorted));
+        }
+        before = Some(here);
+    }
+    Ok(())
+}
+
+/// Holds the external packages and the edges into them: the packages'
+/// names stand in order, none twice, each no dotted name of the snapshot,
+/// of one part, or of several parts of which the first is one; each
+/// file's edges go into packages of the snapshot, by
 /// their package and then their hop word, none twice, with a line or none
 /// for each; and each package has an edge into it.
 fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
@@ -99,13 +129,13 @@ fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
     let given = sections.texts(Section::ModuleNameOffsets, Section::ModuleNameText);
     let any =
         |holds: &dyn Fn(&str) -> bool| (0..packages).any(|at| roots.text(at).is_some_and(holds));
-    if any(&str::is_empty) {
+    if any(&|name| !is_dotted(name)) {
         return Err(refused(text, Fault::EmptyPart));
     }
-    if any(&|root| root.contains('.')) {
-        return Err(refused(text, Fault::Dotted));
+    if any(&|name| !is_one_part(name) && given.find(first_part(name)).is_none()) {
+        return Err(refused(text, Fault::Rootless));
     }
-    if any(&|root| given.find(root).is_some()) {
+    if any(&|name| given.find(name).is_some()) {
         return Err(refused(text, Fault::Given));
     }
     let offsets = sections.numbers(Section::ExternalOffsets);
@@ -145,8 +175,8 @@ fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
 }
 
 /// Holds the missing imports: each name is UTF-8 and well made, dots
-/// alone or a dotted name, with dots before it or none; a name from the
-/// top is no dotted name of the snapshot, and its first part is one;
+/// alone or a dotted name, with dots before it or none; the first part
+/// of a name from the top is a dotted name of the snapshot;
 /// each hop word is one, and each has a line or none; and each file's
 /// stand by their name and then their hop word, none twice.
 fn missing(sections: &Sections<'_>) -> Result<(), OpenError> {
@@ -176,9 +206,6 @@ fn missing(sections: &Sections<'_>) -> Result<(), OpenError> {
     let from_the_top = |name: &str| !after_dots(name).1;
     if any(&|name| !is_missing_name(name)) {
         return Err(refused(text, Fault::EmptyPart));
-    }
-    if any(&|name| from_the_top(name) && given.find(name).is_some()) {
-        return Err(refused(text, Fault::Given));
     }
     if any(&|name| from_the_top(name) && given.find(first_part(name)).is_none()) {
         return Err(refused(text, Fault::Rootless));

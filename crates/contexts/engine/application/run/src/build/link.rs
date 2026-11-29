@@ -2,7 +2,7 @@
 //! The roots of the codebase as read, given or found in its projects, and the codebase linked under them into the content of a graph.
 
 use graph::{
-    Builder, Codebase, Found, Project, Root, StatedRoot, Statements, States, Twice, Unfound,
+    Builder, Codebase, Found, LazyMode, Project, StatedRoot, Statements, States, Twice, Unfound,
     Written, kind, link, roots,
 };
 
@@ -50,13 +50,13 @@ pub(crate) fn roots_found(read: &AsRead, given: &[String]) -> Result<Found, Unfo
     roots(&files, &given, &projects)
 }
 
-/// Returns the content of the graph of `read` under `roots`, in their order, ready to freeze, each file of the kind that the graph reads from its path.
+/// Returns the content of the graph of `read` under the roots that `found` holds, each file's names read in its own search order, ready to freeze, each file of the kind that the graph reads from its path.
 ///
 /// # Errors
 ///
 /// The graph's own, when a path is given twice with two kinds or facts
 /// that differ, which a working tree, listing each path once, never gives.
-pub(crate) fn linked(read: &AsRead, roots: &[Root]) -> Result<Builder, Twice> {
+pub(crate) fn linked(read: &AsRead, found: &Found) -> Result<Builder, Twice> {
     let files = read
         .files
         .iter()
@@ -68,7 +68,7 @@ pub(crate) fn linked(read: &AsRead, roots: &[Root]) -> Result<Builder, Twice> {
         .collect();
     link(&Codebase {
         files,
-        roots: roots.iter().map(|root| root.folder.as_str()).collect(),
-        ..Codebase::default()
+        found,
+        lazy: LazyMode::Normal,
     })
 }

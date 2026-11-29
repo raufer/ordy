@@ -224,3 +224,25 @@ fn an_import_statement_that_names_nothing_gives_no_import() {
         assert_eq!(facts.imports, [], "{source:?}");
     }
 }
+
+/// A statement that is read after a place that the grammar refuses keeps the line of its first word.
+///
+/// Scenario: a file of four statements: `import shop` on line 1; `from import cart` on line 2, which the grammar refuses; `import shop.cart` on line 4, after an empty line; and `from shop \` on line 5 with `import prices` on line 6.
+///
+/// Expected behavior:
+/// - the file's parse status is refused, at a place on line 2;
+/// - the imports read are three, placed at line 1, line 4 and line 5, each at column 1: the statements after the refused place stand on the lines on which the file has them.
+#[test]
+fn a_statement_read_after_a_place_that_the_grammar_refuses_keeps_its_line() {
+    let source =
+        "import shop\nfrom import cart\n\nimport shop.cart\nfrom shop \\\n    import prices\n";
+
+    let facts = read(source);
+
+    let ParseStatus::Invalid(places) = &facts.header.parse else {
+        panic!("the file is read as {:?}", facts.header.parse);
+    };
+    assert_eq!(places.first().map(|place| place.line.get()), Some(2));
+    let read: Vec<_> = facts.imports.iter().map(|import| import.place).collect();
+    assert_eq!(read, [at(1, 1), at(4, 1), at(5, 1)]);
+}

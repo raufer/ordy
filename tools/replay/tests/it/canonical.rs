@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The twelve canonical cases, as committed: each holds on the reference model, its second layer waits for sections that the pages of `docs/spec/` give, and each of its lines hands the words it states under bash and under zsh.
+//! The fourteen canonical cases, as committed: each holds on the reference model, its second layer waits for sections that the pages of `docs/spec/` give, and each of its lines hands the words it states under bash and under zsh.
 
 use std::path::Path;
 
@@ -14,7 +14,7 @@ use crate::wrong::{
 };
 
 /// The canonical cases, each by its file's name under `docs/spec/cases/`.
-const CASES: [&str; 12] = [
+const CASES: [&str; 14] = [
     "u01-first-hour.md",
     "u02-layered-monorepo.md",
     "u03-moved-contracts.md",
@@ -27,6 +27,8 @@ const CASES: [&str; 12] = [
     "u10-the-widest-hub.md",
     "u11-two-agents.md",
     "u12-a-small-library.md",
+    "u13-a-package-over-two-roots.md",
+    "u14-a-name-that-two-projects-hold.md",
 ];
 
 /// The pages of `docs/spec/`, each by its file's name, with the numbers of
@@ -72,14 +74,14 @@ fn failing(
     Ok(failing)
 }
 
-/// The folder of the specification's cases holds the twelve canonical cases and no other file.
+/// The folder of the specification's cases holds the fourteen canonical cases and no other file.
 ///
-/// Scenario: the names of the files of `docs/spec/cases/` are listed and sorted, beside the twelve names of `CASES`, in this file.
+/// Scenario: the names of the files of `docs/spec/cases/` are listed and sorted, beside the fourteen names of `CASES`, in this file.
 ///
 /// Expected behavior:
-/// - the folder holds exactly the twelve files that `CASES` names.
+/// - the folder holds exactly the fourteen files that `CASES` names.
 #[test]
-fn the_folder_of_the_cases_holds_the_twelve_canonical_cases() {
+fn the_folder_of_the_cases_holds_the_fourteen_canonical_cases() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
 
     let mut names: Vec<String> = std::fs::read_dir(&folder)
@@ -98,7 +100,7 @@ fn the_folder_of_the_cases_holds_the_twelve_canonical_cases() {
 /// Expected behavior:
 /// - the pages read are the six of `docs/spec/`, and `graph.md` gives its section 2 and its statement 2.6;
 /// - no case gives a failure;
-/// - the cases compare 33 judgments and 12 sets in all.
+/// - the cases compare 37 judgments and 12 sets in all.
 #[test]
 fn every_canonical_case_holds_on_the_reference_model() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
@@ -130,7 +132,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
     );
     assert!(pages["graph.md"].contains("2") && pages["graph.md"].contains("2.6"));
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!((judged, selected), (33, 12));
+    assert_eq!((judged, selected), (37, 12));
 }
 
 /// Every command line of a canonical case hands its words under bash and under zsh.
@@ -139,7 +141,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
 ///
 /// Expected behavior:
 /// - no line fails, under either shell, and each hands exactly the words its case states;
-/// - the cases give 27 lines in all.
+/// - the cases give 30 lines in all.
 #[test]
 fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
@@ -166,7 +168,7 @@ fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
     }
 
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!(run, 27);
+    assert_eq!(run, 30);
 }
 
 /// The canonical cases catch an implementation that follows the edges that load later at import, and one that lets a route be as strong as its strongest hop.

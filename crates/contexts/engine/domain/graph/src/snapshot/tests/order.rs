@@ -5,14 +5,14 @@ use super::planted::Change::{self, Byte, Pop, Set};
 use super::planted::opened;
 use crate::Section::{
     ExternalLoads, ExternalNameOffsets, ExternalNameText, ExternalTargets, FileModules, FileUnits,
-    InManners, InSources, Kinds, LabelOffsets, MissingLoads, MissingNameOffsets, MissingNameText,
-    ModuleFiles, ModuleNameText, OutManners, OutTargets, UnitNameOffsets, UnitNameText,
+    InManners, InSources, Kinds, LabelOffsets, MissingLoads, MissingNameText, ModuleFiles,
+    ModuleNameText, OutManners, OutTargets, UnitNameOffsets, UnitNameText,
 };
 use crate::{Fault, OpenError, Section};
 
 /// The steps of the order, in turn: what plants a step's fault in the
 /// small graph, and the section and the fault that it is refused with.
-const STEPS: [(&[Change], Section, Fault); 20] = [
+const STEPS: [(&[Change], Section, Fault); 19] = [
     (&[Pop(FileUnits)], FileUnits, Fault::Miscounted),
     (
         &[Set(UnitNameOffsets, 2, 5)],
@@ -56,7 +56,7 @@ const STEPS: [(&[Change], Section, Fault); 20] = [
     (
         &[Byte(ExternalNameText, 7, b'.')],
         ExternalNameText,
-        Fault::Dotted,
+        Fault::Rootless,
     ),
     (
         &[
@@ -77,14 +77,6 @@ const STEPS: [(&[Change], Section, Fault); 20] = [
         Fault::EmptyPart,
     ),
     (
-        &[
-            Byte(MissingNameText, 0, b'a'),
-            Set(MissingNameOffsets, 1, 1),
-        ],
-        MissingNameText,
-        Fault::Given,
-    ),
-    (
         &[Byte(MissingNameText, 9, b'x')],
         MissingNameText,
         Fault::Rootless,
@@ -94,10 +86,10 @@ const STEPS: [(&[Change], Section, Fault); 20] = [
 
 /// The sections are held in one order, through its last step.
 ///
-/// Scenario: the members are 20 snapshots of the small graph, each sealed again. The first holds one fault for each of the 20 steps of the order: a count, offsets, a text out of its order, a kind, an edge from a file, an edge to a file, the two directions, a label of no edge, a file's unit, a dotted name with an empty part, a dotted name whose parent is not held, what a dotted name gives, a file's module name, an import root with a dot, an import root that gives something, an external package of no edge, a missing import's name with an empty part, one that gives something, one whose first part gives nothing, and a missing import's hop word. Each next one holds one fault fewer, the fault that the one before it was refused for.
+/// Scenario: the members are 19 snapshots of the small graph, each sealed again. The first holds one fault for each of the 19 steps of the order: a count, offsets, a text out of its order, a kind, an edge from a file, an edge to a file, the two directions, a label of no edge, a file's unit, a dotted name with an empty part, a dotted name whose parent is not held, what a dotted name gives, a file's module name, an external package's name of two parts whose first gives nothing, an import root that gives something, an external package of no edge, a missing import's name with an empty part, one whose first part gives nothing, and a missing import's hop word. Each next one holds one fault fewer, the fault that the one before it was refused for.
 ///
 /// Expected behavior:
-/// - the 20 snapshots are refused, in turn, as `Miscounted` at the files' units, `Offsets` at the units' names' offsets, `Unsorted` at the units' names, `Unknown` at the kinds, `OutOfRange` at the targets, `OutOfRange` at the sources, `Unmirrored` at the sources, `Unused` at the labels' offsets, `Unpaired` at the files' units, `EmptyPart` and then `Unparented` at the dotted names, `OutOfRange` at what the dotted names give, `Unpaired` at the files' module names, `Dotted` and then `Given` at the import roots, `Unused` at the import roots' offsets, `EmptyPart`, `Given` and then `Rootless` at the missing imports' names, and `Unknown` at the missing imports' hop words.
+/// - the 19 snapshots are refused, in turn, as `Miscounted` at the files' units, `Offsets` at the units' names' offsets, `Unsorted` at the units' names, `Unknown` at the kinds, `OutOfRange` at the targets, `OutOfRange` at the sources, `Unmirrored` at the sources, `Unused` at the labels' offsets, `Unpaired` at the files' units, `EmptyPart` and then `Unparented` at the dotted names, `OutOfRange` at what the dotted names give, `Unpaired` at the files' module names, `Rootless` and then `Given` at the external packages' names, `Unused` at the import roots' offsets, `EmptyPart` and then `Rootless` at the missing imports' names, and `Unknown` at the missing imports' hop words.
 #[test]
 fn the_sections_are_held_in_one_order_through_its_last_step() {
     for (first, (_, section, fault)) in STEPS.iter().enumerate() {

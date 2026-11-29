@@ -6,8 +6,8 @@ use std::num::NonZeroU32;
 
 use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
 use crate::written::{
-    AsRead, Codebase, Entering, External, Import, Imported, Missing, Origin, PARENT_PACKAGE,
-    Writing, read,
+    AsRead, Codebase, Entering, External, Found, Import, Imported, Missing, Origin, PARENT_PACKAGE,
+    Statement, Writing, read,
 };
 
 use super::owned;
@@ -17,7 +17,7 @@ use super::owned;
 pub(super) fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, &str)]) -> AsRead {
     read(&Codebase {
         files: owned(files),
-        roots: owned(&["."]),
+        found: Found::Given(owned(&["."])),
         imports: imports
             .iter()
             .map(|(file, import)| ((*file).to_owned(), import.clone()))
@@ -160,14 +160,14 @@ fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way
     assert_eq!(kept, [(0, 0); 5]);
 }
 
-/// A name whose first part is held nowhere is an external package's, a node named by its import root with an edge into it, and a name held in part and no further is a missing import, kept by its name, which names the last file that the name gives on the way.
+/// A name whose first part is held nowhere is an external package's, a node named by its import root with an edge into it, a name held in part and no further in a regular package or a module is a missing import, kept by its name, which names the last file that the name gives on the way, and a name that a package with no file lacks is an external package's too.
 ///
 /// Scenario: on the plain codebase with `w/x.py` in a folder with no `__init__.py` and the stub `only.pyi`, which this version does not read, as a later one may, the file `q.py` holds ten statements: `import zz.sub` and `from zz.sub import thing`; `import only`; `import a.b.nothing`, `import a.x.y`, `from a.x import y` and `import m.sub`; `from m import nothing`; `from w import nothing`; and `import w`.
 ///
 /// Expected behavior:
-/// - the edges into external packages are one to `only`, which no file with the ending `.py` holds, and one to `zz`, each at import, and the packages are those two;
-/// - the missing imports kept are `a.b.nothing`, `a.x.y`, `m.sub` and `w.nothing`, each once;
-/// - `a.b.nothing` names `a/b/__init__.py`, with `a/__init__.py` on the way; `a.x.y`, written either way, names `a/__init__.py`; `m.sub` names `m.py`, as `from m import nothing` does; and `w.nothing`, whose one prefix is a package with no file, names none;
+/// - the edges into external packages are one to `only`, which no file with the ending `.py` holds, one to `zz`, and one to `w.nothing`, a part that the package with no file `w` lacks, each at import, and the packages are those three;
+/// - the missing imports kept are `a.b.nothing`, `a.x.y` and `m.sub`, each once;
+/// - `a.b.nothing` names `a/b/__init__.py`, with `a/__init__.py` on the way; `a.x.y`, written either way, names `a/__init__.py`; `m.sub` names `m.py`, as `from m import nothing` does; and `from w import nothing`, whose one prefix is a package with no file, names no file;
 /// - `import w`, a package with no file, gives no edge and is kept nowhere.
 #[test]
 fn an_external_package_is_a_node_by_its_import_root_and_a_missing_import_names_its_last_file() {
@@ -197,15 +197,15 @@ fn an_external_package_is_a_node_by_its_import_root_and_a_missing_import_names_i
     };
     assert_eq!(
         read.external.iter().cloned().collect::<Vec<_>>(),
-        [into("only"), into("zz")]
+        [into("only"), into("w.nothing"), into("zz")]
     );
     assert_eq!(
         read.packages().into_iter().collect::<Vec<_>>(),
-        ["only", "zz"]
+        ["only", "w.nothing", "zz"]
     );
     assert_eq!(
         read.missing.into_iter().collect::<Vec<_>>(),
-        ["a.b.nothing", "a.x.y", "m.sub", "w.nothing"].map(|name| missing("q.py", name))
+        ["a.b.nothing", "a.x.y", "m.sub"].map(|name| missing("q.py", name))
     );
     assert_eq!(
         read.edges,
@@ -409,7 +409,7 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
 /// Scenario: on the plain codebase, `q.py`, which has no package, holds five statements, numbered as they stand: the first imports the modules `zz` and `yy`, of no file; the second imports `zz.sub`; the third imports `nothing` and `other` from `a.x`, which the package `a` does not hold; the fourth imports `a.x.nothing`; and the fifth is `from .gone import x`, a relative name that names nothing. A sixth import of `zz`, numbered by no statement, stands beside them.
 ///
 /// Expected behavior:
-/// - what is kept as naming an external package is the first statement, for `yy` and for `zz`, the second, for `zz`, and the unnumbered import, for `zz`: four entries, of two statements and one import that no statement numbers;
+/// - what is kept as naming an external package is the first statement, for `yy` and for `zz`, the second, for `zz`, and the unnumbered import, for `zz`, as a statement of its own: four entries, of three statements;
 /// - the missing imports kept are `.gone.x`, `a.x.nothing` and `a.x.other`, each once;
 /// - the statements kept beside them are the fifth, writing `.gone.x`, the third and the fourth, writing `a.x.nothing`, and the third, writing `a.x.other`: the third statement writes two missing imports, and `a.x.nothing` is written by two statements;
 /// - the edges into external packages are one to `yy` and one to `zz`, each once whatever the statements.
@@ -433,20 +433,22 @@ fn a_statement_into_an_external_package_and_a_missing_import_keep_the_statement_
     let entering = |package: &str, statement: Option<u32>| Entering {
         file: "q.py".to_owned(),
         package: package.to_owned(),
-        statement: statement.map(at),
+        statement: statement.map_or(Statement::Alone(0), |number| {
+            Statement::Numbered(at(number))
+        }),
     };
     let writing = |name: &str, statement: u32| Writing {
         file: "q.py".to_owned(),
         name: name.to_owned(),
-        statement: Some(at(statement)),
+        statement: Statement::Numbered(at(statement)),
     };
     assert_eq!(
         read.entering.into_iter().collect::<Vec<_>>(),
         [
             entering("yy", Some(1)),
-            entering("zz", None),
             entering("zz", Some(1)),
             entering("zz", Some(2)),
+            entering("zz", None),
         ]
     );
     assert_eq!(

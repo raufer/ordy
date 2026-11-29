@@ -1,0 +1,111 @@
+# U13: one package over two roots, two distributions in one repository
+
+**For** a team whose library ships as two distributions of one namespace package, `acme`, from one repository. **They want** the core distribution never to load the billing add-on, judged whichever `__init__.py` a run takes, and to know what a change to either `__init__.py` can touch.
+
+## Layer 1: a rule across the two portions
+
+Each distribution is a project whose root is its folder `src`, inferred since its file states none and files of it stand there (1.18 of [`graph.md`](../graph.md)), and holds the package `acme` there with an `__init__.py` that extends its path, so `acme` is one namespace package with two portions (2.20, 2.37 and 2.38 there). Two files bear its name. Python runs one of them, by the order in which the two stand on its path, and this version takes no such order: so a statement of another file that loads `acme` on the way gives a possible edge to each `__init__.py`, a statement of one of the two `__init__.py` gives none to the other (2.25 there), and the modules of the package, each of which one portion holds, keep their certain edges (2.41 and 2.42 there). The case gives its graph by its two projects alone: its layer 1 lists no project for the top, and reads the graph under no root of the top.
+
+The `__init__.py` of `billing` loads its `invoice` module. So `core/src/acme/ledger.py`, which only imports `rates` from its own distribution, possibly reaches `invoice.py`: on a path that puts `billing` first, loading `acme` runs that `__init__.py`. The forbid is possibly broken, and no breach is certain. The other forbid, that nothing of `billing` loads the ledger, is broken for certain: `invoice.py` names `ledger.py`, a module that one file bears. And `rates.py` imports `acme.tax.vat`, a part that neither portion holds: it names the external package `acme.tax`, which another distribution may hold, since `acme` is a namespace package from the name's first part (2.26 there).
+
+```toml layer-1
+[graphs.tree]
+files = [
+  "billing/src/acme/__init__.py",
+  "billing/src/acme/invoice.py",
+  "core/src/acme/__init__.py",
+  "core/src/acme/ledger.py",
+  "core/src/acme/rates.py",
+]
+projects = [
+  { folder = "billing", roots = ["billing/src"] },
+  { folder = "core", roots = ["core/src"] },
+]
+written = [
+  { in = "billing/src/acme/__init__.py", from = "acme", names = ["invoice"] },
+  { in = "billing/src/acme/invoice.py", from = "acme", names = ["ledger"] },
+  { in = "core/src/acme/ledger.py", from = "acme", names = ["rates"] },
+  { in = "core/src/acme/rates.py", import = "acme.tax.vat" },
+]
+binds = [
+  ["billing/src/acme/__init__.py", "__path__"],
+  ["core/src/acme/__init__.py", "__path__"],
+]
+external = [["core/src/acme/rates.py", "acme.tax", "at import"]]
+
+[[rules]]
+id = "core/loads-no-billing"
+form = "forbid"
+subject = ["core/src/acme/ledger.py", "core/src/acme/rates.py"]
+grain = "files"
+to = ["billing/src/acme/invoice.py"]
+
+[[rules]]
+id = "billing/loads-no-ledger"
+form = "forbid"
+subject = ["billing/src/acme/__init__.py", "billing/src/acme/invoice.py"]
+grain = "files"
+to = ["core/src/acme/ledger.py"]
+
+[[judged]]
+rule = "core/loads-no-billing"
+on = "tree"
+verdict = "possibly broken"
+breaches = [
+  { member = "core/src/acme/ledger.py", reached = "billing/src/acme/invoice.py", chain = ["core/src/acme/ledger.py", "billing/src/acme/__init__.py", "billing/src/acme/invoice.py"], certainty = "possible" },
+  { member = "core/src/acme/rates.py", reached = "billing/src/acme/invoice.py", chain = ["core/src/acme/rates.py", "billing/src/acme/__init__.py", "billing/src/acme/invoice.py"], certainty = "possible" },
+]
+
+[[judged]]
+rule = "billing/loads-no-ledger"
+on = "tree"
+verdict = "broken"
+breaches = [
+  { member = "billing/src/acme/__init__.py", reached = "core/src/acme/ledger.py", chain = ["billing/src/acme/__init__.py", "billing/src/acme/invoice.py", "core/src/acme/ledger.py"], certainty = "certain" },
+  { member = "billing/src/acme/invoice.py", reached = "core/src/acme/ledger.py", chain = ["billing/src/acme/invoice.py", "core/src/acme/ledger.py"], certainty = "certain" },
+]
+```
+
+## Layer 2: the terminal
+
+The answers are sketches:
+
+- **Sketch, [`rules.md`](../rules.md) 9:** the two forbids as tables of a rule file at the repository's top.
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
+- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)), here written as `4`.
+
+```toml layer-2
+waits_for = ["rules.md 9", "output.md 6.1", "output.md 9"]
+
+[tree]
+"ordy.toml" = '''
+[[forbid]]
+id = "core/loads-no-billing"
+from = "core/src/acme/ledger.py | core/src/acme/rates.py"
+to = "billing/src/acme/invoice.py"
+
+[[forbid]]
+id = "billing/loads-no-ledger"
+from = "billing/src/acme/__init__.py | billing/src/acme/invoice.py"
+to = "core/src/acme/ledger.py"
+'''
+"billing/pyproject.toml" = "[project]\nname = \"acme-billing\"\nversion = \"1.0.0\"\n"
+"billing/src/acme/__init__.py" = "__path__ = __import__(\"pkgutil\").extend_path(__path__, __name__)\n\nfrom acme import invoice\n"
+"billing/src/acme/invoice.py" = "from acme import ledger\n"
+"core/pyproject.toml" = "[project]\nname = \"acme-core\"\nversion = \"1.0.0\"\n"
+"core/src/acme/__init__.py" = "__path__ = __import__(\"pkgutil\").extend_path(__path__, __name__)\n"
+"core/src/acme/ledger.py" = "from acme import rates\n"
+"core/src/acme/rates.py" = "import acme.tax.vat\n"
+
+[[commands]]
+line = "ordy check"
+words = ["check"]
+exit = 4
+answer = "Sketch: a result whose findings hold the two certain breaches of `billing/loads-no-ledger`, with `core/loads-no-billing` possibly broken, by two possible breaches through `billing/src/acme/__init__.py`."
+
+[[commands]]
+line = "ordy why core/src/acme/ledger.py --to billing/src/acme/invoice.py"
+words = ["why", "core/src/acme/ledger.py", "--to", "billing/src/acme/invoice.py"]
+exit = 0
+answer = "Sketch: the chain `core/src/acme/ledger.py`, `billing/src/acme/__init__.py`, `billing/src/acme/invoice.py`, its first edge possible and by a parent package."
+```

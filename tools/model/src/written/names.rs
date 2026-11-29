@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A file's name under a root, its module name, read from its path, the roots and what the lookup gives, and its package (1.8 to 1.11 and 2.23 of `docs/spec/graph.md`).
+//! A file's name under a root, its module name, read from its path, the roots and what the lookup gives the file itself, and its package (1.8 to 1.11 and 2.23 of `docs/spec/graph.md`).
 
 use super::codebase::{Codebase, TOP};
-use super::lookup::{Given, look_up};
+use super::lookup::{Given, Looked, look_up};
 
 /// The keywords of Python, which no import statement can write as a part
 /// of a dotted name (1.9).
@@ -52,30 +52,40 @@ fn name_at(path: &str) -> Option<(Vec<&str>, bool)> {
     (!parts.is_empty() && parts.iter().all(|part| writable(part))).then_some((parts, init))
 }
 
+/// Returns whether `looked` gives `file`, alone or among the several
+/// that bear one name (1.10, 2.41, 2.49).
+fn gives(looked: &Looked, file: &str) -> bool {
+    match &looked.gives {
+        Given::File(given) => given == file,
+        Given::Several(given) => given.iter().any(|given| given == file),
+        Given::Package | Given::Nothing => false,
+    }
+}
+
 /// Returns the parts of the module name of `file` in `codebase`, and
 /// whether the file is an `__init__.py`: its name under the deepest root
-/// by which the lookup gives that file (1.10); `None` where no root's name
-/// gives it.
+/// by which the lookup, in the file's own search order, gives that file,
+/// alone or among several (1.10); `None` where no root's name gives it.
 fn parts<'f>(file: &'f str, codebase: &Codebase) -> Option<(Vec<&'f str>, bool)> {
-    let mut paths: Vec<&str> = codebase
-        .roots
-        .iter()
-        .filter_map(|root| under(root, file))
-        .collect();
+    let roots = codebase.roots();
+    let mut paths: Vec<&str> = roots.iter().filter_map(|root| under(root, file)).collect();
     paths.sort_by_key(|path| path.len());
     paths.into_iter().filter_map(name_at).find(|(parts, _)| {
-        look_up(&parts.join("."), codebase).gives == Given::File(file.to_owned())
+        look_up(&parts.join("."), file, codebase)
+            .iter()
+            .any(|looked| gives(looked, file))
     })
 }
 
 /// Returns the module name of `file` in `codebase` (1.10): its name under
-/// the deepest root by which the lookup gives that file, a name under a
+/// the deepest root by which the lookup, in the file's own search order,
+/// gives that file, alone or among several (2.41, 2.49), a name under a
 /// root being the file's path from it, its ending `.py` dropped, its parts
 /// joined by dots, an `__init__.py` naming its folder (1.8); and `None`
 /// where no root's name gives the file: where no root holds it, where its
 /// ending is another, where a part is one that no import statement can
 /// write, for an `__init__.py` that stands in its root (1.9), and where
-/// each name gives another file or none (1.11).
+/// each name gives other files alone, or none (1.11).
 #[must_use]
 pub fn module_name(file: &str, codebase: &Codebase) -> Option<String> {
     parts(file, codebase).map(|(parts, _)| parts.join("."))

@@ -377,3 +377,72 @@ fn an_error_of_opening_holds_no_memory_of_its_own() {
 
     assert_eq!(first, second);
 }
+
+/// A dotted name that stands twice in the table of names gives a file each time, the files in their order.
+///
+/// Scenario: a graph of the files `one.py` and `two.py`, each given the module name `ns`, is frozen: its table of names holds `ns` twice, with the first file and then the second. The members are its bytes as they are; with the two files of the name exchanged; with the second of them replaced by the number that stands for none, as for a package with no file; and with the first file standing both times; each of the three sealed again.
+///
+/// Expected behavior:
+/// - the bytes as they are open;
+/// - each of the three others is refused as `Unsorted` at what the dotted names give, the name that stands twice with one file among them.
+#[test]
+fn a_name_that_stands_twice_gives_a_file_each_time_and_its_files_in_their_order() {
+    let mut builder = Builder::default();
+    for path in ["one.py", "two.py"] {
+        builder.file(path, Kind::Source);
+        builder.module(path, "ns");
+    }
+    let frozen = builder.freeze().unwrap().into_bytes();
+    let entry = 28 + 16 * (Section::ModuleFiles as usize);
+    let start = u64::from_le_bytes(frozen[entry..entry + 8].try_into().unwrap());
+    let start = usize::try_from(start).unwrap();
+    let planted = |numbers: [u32; 2]| {
+        let mut bytes = frozen.clone();
+        for (at, number) in numbers.into_iter().enumerate() {
+            let place = start + 4 * at;
+            bytes[place..place + 4].copy_from_slice(&number.to_le_bytes());
+        }
+        opened(&resealed(bytes))
+    };
+    let refused = Err(OpenError::Malformed {
+        section: Section::ModuleFiles,
+        fault: Fault::Unsorted,
+    });
+
+    assert_eq!(planted([0, 1]), Ok(()));
+    assert_eq!(planted([1, 0]), refused);
+    assert_eq!(planted([0, u32::MAX]), refused);
+    assert_eq!(planted([0, 0]), refused);
+}
+
+/// An external package whose dotted name of several parts gives something is refused on opening.
+///
+/// Scenario: a graph of the file `b.py`, whose module name is `ns.b` under the package with no file `ns`, with one edge from the file into the external package `ns.c`, is frozen. The members are its bytes as they are, and with the last character of the package's name changed to `b`, so that the package is named `ns.b`, which gives the file, sealed again.
+///
+/// Expected behavior:
+/// - the bytes as they are open;
+/// - the changed bytes are refused as `Given` at the external packages' names.
+#[test]
+fn an_external_package_whose_dotted_name_gives_a_file_is_refused_on_opening() {
+    let mut builder = Builder::default();
+    builder.file("b.py", Kind::Source);
+    builder.package("ns");
+    builder.module("b.py", "ns.b");
+    builder.external("b.py", "ns.c", crate::Loads::AtImport, None);
+    let frozen = builder.freeze().unwrap().into_bytes();
+    let entry = 28 + 16 * (Section::ExternalNameText as usize);
+    let start = u64::from_le_bytes(frozen[entry..entry + 8].try_into().unwrap());
+    let last = usize::try_from(start).unwrap() + "ns.".len();
+    let mut changed = frozen.clone();
+    changed[last] = b'b';
+
+    assert_eq!(frozen[last], b'c');
+    assert_eq!(opened(&frozen), Ok(()));
+    assert_eq!(
+        opened(&resealed(changed)),
+        Err(OpenError::Malformed {
+            section: Section::ExternalNameText,
+            fault: Fault::Given,
+        })
+    );
+}

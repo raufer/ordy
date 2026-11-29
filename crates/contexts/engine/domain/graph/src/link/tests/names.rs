@@ -48,7 +48,7 @@ fn a_file_s_module_name_is_its_name_under_the_deepest_root_by_which_the_lookup_g
         .given()
         .map(|(name, given)| match given {
             Given::File(file) => (name, graph.path(file)),
-            Given::Package | Given::Nothing => (name, None),
+            Given::Several(_) | Given::Package | Given::Nothing => (name, None),
         })
         .collect();
     let expected = [

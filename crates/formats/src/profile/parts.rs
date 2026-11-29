@@ -82,7 +82,7 @@ pub struct DroppedRoot {
 /// The roots that the graph was read under, the stated roots dropped, and the projects passed over (section 9 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Roots {
-    /// The roots, in the order in which Python searches them.
+    /// The roots, in the codebase's order (1.7 of `docs/spec/graph.md`).
     pub used: Bounded<UsedRoot>,
     /// The stated roots dropped, in the order of their files' paths and then in the order stated.
     pub dropped: Bounded<DroppedRoot>,

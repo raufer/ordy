@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/lines.rs` those of the line that each edge keeps, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/judged.rs` those of the path judged for a stated root, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
+//! The tests of a file's module name and of what a dotted name gives, each against a statement of `docs/spec/graph.md`; `tests/reading.rs` holds those of the edges read, `tests/possible.rs` those of the one edge read as possible, `tests/namespace.rs` those of a namespace package, `tests/several.rs` those of a file's search order and of a name that several projects hold, `tests/portions.rs` those of a part that several portions of a namespace package hold, `tests/lacking.rs` those of a part that a package lacks, `tests/orders.rs` those of what is read in whose search order, `tests/statements.rs` that of the statements of one file told apart, `tests/lines.rs` those of the line that each edge keeps, `tests/found.rs` those of a tree's files and of the roots, `tests/by_project.rs` those of what finding the roots gives, project by project, `tests/judged.rs` those of the path judged for a stated root, `tests/stated.rs` those of what a project's file states of its roots, and `tests/kinds.rs` those of a file's kind.
 
 use super::{
-    Codebase, Dropped, Given, KEYWORDS, Passed, Project, Root, Source, StatedRoot, States, Unfound,
-    look_up, module_name, package, roots, writable,
+    Codebase, Dropped, Found, Given, KEYWORDS, Passed, Project, Root, Source, StatedRoot, States,
+    Unfound, look_up, module_name, package, roots, writable,
 };
 
 mod by_project;
 mod found;
 mod judged;
 mod kinds;
+mod lacking;
 mod lines;
+mod namespace;
+mod orders;
+mod portions;
 mod possible;
 mod reading;
+mod several;
 mod stated;
+mod statements;
 
 /// Returns the list of `texts`, each owned.
 fn owned(texts: &[&str]) -> Vec<String> {
@@ -61,11 +67,11 @@ fn lists(files: &[String], given: &[String], projects: &[Project]) -> Result<Lis
     })
 }
 
-/// Returns the codebase of `files` under `roots`, with no import.
+/// Returns the codebase of `files` under the given `roots`, with no import.
 fn codebase(files: &[&str], roots: &[&str]) -> Codebase {
     Codebase {
         files: owned(files),
-        roots: owned(roots),
+        found: Found::Given(owned(roots)),
         imports: Vec::new(),
         binds: Vec::new(),
     }
@@ -74,8 +80,13 @@ fn codebase(files: &[&str], roots: &[&str]) -> Codebase {
 /// Returns what `name` gives in `codebase`: the files on the way, what the
 /// whole name gives, and whether its first part gives something.
 fn looked(name: &str, codebase: &Codebase) -> (Vec<String>, Given, bool) {
-    let looked = look_up(name, codebase);
-    (looked.on_the_way, looked.gives, looked.first)
+    let none = (Vec::new(), Given::Nothing, false);
+    look_up(name, "", codebase)
+        .into_iter()
+        .next()
+        .map_or(none, |looked| {
+            (looked.on_the_way.concat(), looked.gives, looked.first)
+        })
 }
 
 /// Returns the file `path` as what a name gives.
@@ -391,12 +402,12 @@ fn the_first_root_that_holds_a_package_or_a_module_decides_and_folders_with_no_i
         "r2/h.py",
     ];
     let both = codebase(&files, &["r1", "r2"]);
-    let gives = |name: &str| look_up(name, &both).gives;
+    let gives = |name: &str| looked(name, &both).1;
 
     let first = [
         gives("a"),
         gives("a.z"),
-        look_up("a", &codebase(&files, &["r2", "r1"])).gives,
+        looked("a", &codebase(&files, &["r2", "r1"])).1,
     ];
     let with_init = [gives("n"), gives("n.y"), gives("n.x")];
     let portions = [gives("k"), gives("k.x"), gives("k.y")];

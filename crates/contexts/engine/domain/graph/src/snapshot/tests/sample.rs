@@ -269,6 +269,11 @@ pub(super) fn frozen_again(graph: &Graph<'_, Head>) -> Vec<u8> {
     for (name, given) in graph.given() {
         match given {
             Given::File(file) => builder.gives(name, path(file)),
+            Given::Several(several) => {
+                for file in graph.several(several) {
+                    builder.gives(name, path(file));
+                }
+            }
             Given::Package | Given::Nothing => builder.package(name),
         }
     }

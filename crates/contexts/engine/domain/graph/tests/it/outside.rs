@@ -8,6 +8,23 @@ use ordy_graph::{Given, Graph, Head, Loads};
 
 use crate::drawn::{content, hop_word};
 
+/// Returns each dotted name of `graph` that gives something, in order,
+/// once with each file that it gives, by its path, or once with none for
+/// a package with no file.
+fn given(graph: &Graph<'_, Head>) -> Vec<(String, Option<String>)> {
+    let path = |file| graph.path(file).unwrap_or_default().to_owned();
+    let named = |(name, given): (&str, Given<Head>)| {
+        let files = graph.files_of(given).into_iter();
+        let files: Vec<Option<String>> = match given {
+            Given::Package | Given::Nothing => vec![None],
+            Given::File(_) | Given::Several(_) => files.map(|file| Some(path(file))).collect(),
+        };
+        let name = name.to_owned();
+        files.into_iter().map(move |file| (name.clone(), file))
+    };
+    graph.given().flat_map(named).collect()
+}
+
 /// What a frozen graph keeps of names and of the outside is what was drawn, each once and in its order.
 ///
 /// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, each with a module name for some files, up to 2 further dotted names that give a file or a package with no file, the parent of each name as a package with no file where nothing else gives it, up to 6 edges into three external packages and up to 5 missing imports, each a name as it is written or a name from the top that gives nothing under a first part that gives something, some given twice; each is given to a builder in a shuffled order, and the snapshot's bytes are copied and opened.
@@ -28,13 +45,7 @@ fn what_a_frozen_graph_keeps_of_names_and_of_the_outside_is_what_was_drawn() {
         let graph: Graph<'_, Head> = Graph::open(&kept).unwrap();
 
         let path = |file| graph.path(file).unwrap().to_owned();
-        let given: Vec<(String, Option<String>)> = graph
-            .given()
-            .map(|(name, given)| match given {
-                Given::File(file) => (name.to_owned(), Some(path(file))),
-                Given::Package | Given::Nothing => (name.to_owned(), None),
-            })
-            .collect();
+        let given = given(&graph);
         let own = content
             .modules
             .iter()
@@ -42,11 +53,14 @@ fn what_a_frozen_graph_keeps_of_names_and_of_the_outside_is_what_was_drawn() {
         let drawn: BTreeSet<_> = content.given.iter().cloned().chain(own).collect();
         assert_eq!(given, drawn.into_iter().collect::<Vec<_>>(), "seed {seed}");
         for (name, expected) in &given {
-            let alone = match graph.gives(name) {
-                Given::File(file) => Some(path(file)),
-                Given::Package | Given::Nothing => None,
-            };
-            assert_eq!(&alone, expected, "seed {seed}: {name}");
+            let alone = graph.files_of(graph.gives(name)).into_iter().map(path);
+            let alone: Vec<String> = alone.collect();
+            let held = expected.as_ref().is_none_or(|file| alone.contains(file));
+            assert_eq!(
+                (held, alone.is_empty()),
+                (true, expected.is_none()),
+                "seed {seed}: {name}"
+            );
         }
         let roots: Vec<&str> = graph
             .externals()

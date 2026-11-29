@@ -8,17 +8,17 @@ use facts::{
     Names, ParseStatus, Place, Within,
 };
 use model::graph::{IMPORT_STATEMENT, Loads};
-use model::written::{Given, look_up, package, read};
+use model::written::{Found, Given, Rooted, look_up, package, read};
 use model::{Imported, Origin};
 use ordy_graph::{Kind, LazyMode};
 
-use super::{Stands, Statement, Written};
+use super::{Layout, Stands, Statement, Written};
 
 /// Returns the module that `imported`, written in the file at `path`,
 /// names from the top: `a.b.c` for `import a.b.c`, `a.b` for `from a.b
 /// import c`, and a relative name read from the file's package; none
 /// where a relative name names nothing.
-fn asked(imported: &Imported, path: &str, codebase: &model::Codebase) -> Option<String> {
+pub(crate) fn asked(imported: &Imported, path: &str, codebase: &model::Codebase) -> Option<String> {
     let origin = match imported {
         Imported::Module { module } => return Some(module.clone()),
         Imported::Name { origin, .. } | Imported::Star { origin } => origin,
@@ -154,17 +154,82 @@ impl Statement {
     }
 }
 
+/// Returns the root `root` and those after it, `more`, as one project
+/// gives them: stated where there are several, and inferred where there
+/// is one, by `stated` and `inferred`.
+fn rooted<R>(
+    roots: &[&str],
+    stated: impl Fn(String, Vec<String>) -> R,
+    inferred: impl Fn(String) -> R,
+) -> Option<R> {
+    let (first, more) = roots.split_first()?;
+    let more: Vec<String> = more.iter().map(|root| (*root).to_owned()).collect();
+    Some(if more.is_empty() {
+        inferred((*first).to_owned())
+    } else {
+        stated((*first).to_owned(), more)
+    })
+}
+
 impl Written {
+    /// Returns what is found of the codebase's roots, as the model holds
+    /// it: the roots given, or each project with the roots that it gives.
+    pub(crate) fn found(&self) -> Found {
+        let stated = |root, more| Rooted::Stated {
+            root,
+            more,
+            dropped: Vec::new(),
+        };
+        let inferred = |root| Rooted::Inferred {
+            root,
+            dropped: Vec::new(),
+        };
+        match self.layout {
+            Layout::Given(roots) => {
+                Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
+            }
+            Layout::Projects(projects) => Found::Projects(
+                projects
+                    .iter()
+                    .filter_map(|(folder, roots)| {
+                        Some(((*folder).to_owned(), rooted(roots, stated, inferred)?))
+                    })
+                    .collect(),
+            ),
+        }
+    }
+
+    /// Returns what is found of the codebase's roots, as `link` takes it.
+    pub(crate) fn found_to_link(&self) -> ordy_graph::Found {
+        let stated = |root, more| ordy_graph::Rooted::Stated {
+            root,
+            more,
+            dropped: Vec::new(),
+        };
+        let inferred = |root| ordy_graph::Rooted::Inferred {
+            root,
+            dropped: Vec::new(),
+        };
+        match self.layout {
+            Layout::Given(roots) => {
+                ordy_graph::Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
+            }
+            Layout::Projects(projects) => ordy_graph::Found::Projects(
+                projects
+                    .iter()
+                    .filter_map(|(folder, roots)| {
+                        Some(((*folder).to_owned(), rooted(roots, stated, inferred)?))
+                    })
+                    .collect(),
+            ),
+        }
+    }
+
     /// Marks each import that the run's lazy mode, or its file's list of
     /// lazy modules, makes lazy: under the mode `all` every one, and else
     /// one whose module, from the top, its file lists.
     pub(super) fn mark_lazy(&mut self) {
-        let bare = model::Codebase {
-            files: self.paths.clone(),
-            roots: self.roots.iter().map(|root| (*root).to_owned()).collect(),
-            imports: Vec::new(),
-            binds: Vec::new(),
-        };
+        let bare = self.defined();
         let all = self.lazy == LazyMode::All;
         for ((path, imports), listed) in self.paths.iter().zip(&mut self.imports).zip(&self.listed)
         {
@@ -251,32 +316,51 @@ impl Written {
         }
     }
 
+    /// Returns the codebase with no import, as the model takes it: its
+    /// files, what is found of its roots, and each name that a file binds
+    /// at its top level by a definition, `__path__` among them, by which
+    /// an `__init__.py` extends its path.
+    fn defined(&self) -> model::Codebase {
+        let binds = self.paths.iter().zip(&self.definitions);
+        let binds = binds.flat_map(|(path, definitions)| {
+            let bound = definitions
+                .iter()
+                .filter(|(_, stands)| stands.binds_in_the_module());
+            bound.map(move |(name, _)| (path.clone(), (*name).to_owned()))
+        });
+        model::Codebase {
+            files: self.paths.clone(),
+            found: self.found(),
+            imports: Vec::new(),
+            binds: binds.collect(),
+        }
+    }
+
     /// Returns the codebase as the model takes it: each import with its
     /// hop word, and each name that a file binds at its top level, by a
     /// definition or by an import other than one that names the module of
-    /// that name in the file's own package.
+    /// that name in the file's own package: one that, read alone in the
+    /// codebase with its definitions, gives an edge by an import
+    /// statement to a file that the name of that module gives the file.
     pub(crate) fn modelled(&self) -> model::Codebase {
-        let mut codebase = model::Codebase {
-            files: self.paths.clone(),
-            roots: self.roots.iter().map(|root| (*root).to_owned()).collect(),
-            imports: Vec::new(),
-            binds: Vec::new(),
-        };
+        let mut codebase = self.defined();
         let mut binds = Vec::new();
-        for ((path, imports), definitions) in
-            self.paths.iter().zip(&self.imports).zip(&self.definitions)
-        {
-            for (name, stands) in definitions {
-                if stands.binds_in_the_module() {
-                    binds.push((path.clone(), (*name).to_owned()));
-                }
-            }
+        for (path, imports) in self.paths.iter().zip(&self.imports) {
             for import in imports {
                 let own = import.binds().filter(|bound| {
-                    let module = package(path, &codebase)
-                        .map(|package| look_up(&format!("{package}.{bound}"), &codebase).gives);
+                    let module = package(path, &codebase).map_or_default(|package| {
+                        look_up(&format!("{package}.{bound}"), path, &codebase)
+                    });
+                    let module: Vec<&String> = module
+                        .iter()
+                        .flat_map(|looked| match &looked.gives {
+                            Given::File(file) => std::slice::from_ref(file),
+                            Given::Several(files) => files.as_slice(),
+                            Given::Package | Given::Nothing => &[],
+                        })
+                        .collect();
                     let named = named(&codebase, path, &import.as_modelled());
-                    !matches!(module, Some(Given::File(file)) if Some(&file) == named.as_ref())
+                    !named.iter().any(|file| module.contains(&file))
                 });
                 binds.extend(own.map(|bound| (path.clone(), bound.to_owned())));
             }
@@ -291,15 +375,15 @@ impl Written {
                     .map(move |import| (path.clone(), import.as_modelled()))
             })
             .collect();
-        codebase.binds = binds;
+        codebase.binds.extend(binds);
         codebase
     }
 }
 
-/// Returns the file that `import`, written in `file`, names by the model:
-/// the target of the edge by an import statement that the model reads from
-/// that import alone.
-fn named(codebase: &model::Codebase, file: &str, import: &model::Import) -> Option<String> {
+/// Returns the files that `import`, written in `file`, names by the model:
+/// the target of each edge by an import statement that the model reads
+/// from that import alone.
+fn named(codebase: &model::Codebase, file: &str, import: &model::Import) -> Vec<String> {
     let alone = model::Codebase {
         imports: vec![(file.to_owned(), import.clone())],
         ..codebase.clone()
@@ -307,6 +391,7 @@ fn named(codebase: &model::Codebase, file: &str, import: &model::Import) -> Opti
     read(&alone)
         .edges
         .into_iter()
-        .find(|edge| edge.mechanism == IMPORT_STATEMENT)
+        .filter(|edge| edge.mechanism == IMPORT_STATEMENT)
         .map(|edge| edge.to)
+        .collect()
 }

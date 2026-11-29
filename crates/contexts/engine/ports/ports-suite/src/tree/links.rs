@@ -1,161 +1,186 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The check of a tree's listing with its links read through, and the
-//! answer written out for each of the two trees that every adapter is
-//! given. The check panics where the tree fails it, and its doc lists what
-//! it checks, which a test that calls it lists as its outcomes.
+//! The check of a tree's listing read through its links, with the tree
+//! that every adapter is given for it and that tree's reading written
+//! out by hand. The check panics where the tree fails it, and its doc
+//! lists what it checks, which a test that calls it lists as its
+//! outcomes. The tree stands apart from the two of `prepared.rs`, so
+//! that no other check prepares its links.
 
-use ports::{Entry, LeftOut, NotThrough, ReadThrough, Standing, Stands, Tree, read_through};
+use ports::{Entry, LeftOut, NotThrough, Stands, Tree, TreePath, read_through};
 
 use super::asked::{listed, path};
 use super::prepared::{Placed, Prepared};
 
-/// What stands under `links/folder` in both trees: each file of `pkg`
-/// that both hold.
-const BOTH: [&str; 6] = [
-    "__init__.py",
-    "caf\u{e9}.py",
-    "cafz.py",
-    "kept.py",
-    "twin_a.py",
-    "twin_b.py",
+/// Holds what a prepared tree gives once it is read through its links,
+/// written out by hand: what a check holds an adapter's listing to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThroughLinks {
+    /// Each file that stands, with the path of the file whose bytes it
+    /// holds, in the order of the paths.
+    pub files: Vec<(TreePath, TreePath)>,
+    /// Each nested tree, in the order of the paths.
+    pub nested: Vec<TreePath>,
+    /// Each link that is left out at a path, with why, in the order of
+    /// the paths.
+    pub left_out: Vec<LeftOut>,
+    /// Whether the reading is cut at the bound.
+    pub cut: bool,
+}
+
+/// The files of [`Prepared::linked`] at paths through a link, each with
+/// the path of the file whose bytes it holds.
+const THROUGH: [(&str, &str); 14] = [
+    ("links/accent.py", "lib/caf\u{e9}.py"),
+    ("links/again/caf\u{e9}.py", "lib/caf\u{e9}.py"),
+    ("links/again/core.py", "lib/core.py"),
+    ("links/again/sub/deep.py", "lib/sub/deep.py"),
+    ("links/dotted.py", "lib/core.py"),
+    ("links/doubled.py", "lib/core.py"),
+    ("links/file.py", "lib/core.py"),
+    ("links/folder/caf\u{e9}.py", "lib/caf\u{e9}.py"),
+    ("links/folder/core.py", "lib/core.py"),
+    ("links/folder/sub/deep.py", "lib/sub/deep.py"),
+    ("links/slash/deep.py", "lib/sub/deep.py"),
+    ("links/through.py", "lib/sub/deep.py"),
+    ("ring/east/to_west/w.py", "ring/west/w.py"),
+    ("ring/west/to_east/e.py", "ring/east/e.py"),
 ];
 
-/// The links that both trees leave out, each with why: `links/escape`
-/// climbs above the top; `links/letter` names `pkg/café.py` by a byte
-/// that is no UTF-8, and `links/othercase` the folder `pkg` in another
-/// case, neither of which the tree holds; `links/nothing` names a file
-/// that is not there; `links/one` and `links/two` lead to each other;
-/// `links/under` and `links/vendored` meet the nested tree `vendor/kept`;
-/// `links/up` leads to the top, a folder above its own; `links/whole` is
-/// written from a system's root; and each of the two links of `round`
-/// stands under the other, where it leads back to the folder in which
-/// that one stands.
-const LEFT: [(&str, NotThrough); 12] = [
-    ("links/escape", NotThrough::Outside),
-    ("links/letter", NotThrough::Nothing),
-    ("links/nothing", NotThrough::Nothing),
+/// The links that [`Prepared::linked`] leaves out, each at a path and
+/// with why.
+const LEFT: [(&str, NotThrough); 16] = [
+    ("links/backslash.py", NotThrough::Nothing),
+    ("links/bytes.py", NotThrough::Nothing),
+    ("links/climb", NotThrough::Outside),
+    ("links/fileslash.py", NotThrough::Nothing),
+    ("links/gone.py", NotThrough::Nothing),
     ("links/one", NotThrough::Loop),
-    ("links/othercase", NotThrough::Nothing),
+    ("links/othercase.py", NotThrough::Nothing),
+    ("links/own", NotThrough::Loop),
+    ("links/rooted", NotThrough::Outside),
+    ("links/spaced.py", NotThrough::Nothing),
     ("links/two", NotThrough::Loop),
-    ("links/under", NotThrough::Outside),
+    ("links/under.py", NotThrough::Outside),
     ("links/up", NotThrough::Loop),
     ("links/vendored", NotThrough::Outside),
-    ("links/whole", NotThrough::Outside),
-    ("round/left/to_right/to_left", NotThrough::Loop),
-    ("round/right/to_left/to_right", NotThrough::Loop),
+    ("ring/east/to_west/to_east", NotThrough::Loop),
+    ("ring/west/to_east/to_west", NotThrough::Loop),
 ];
 
 impl Prepared {
-    /// Returns [`Prepared::base`] with its links read through, written
-    /// out: under `links/folder` stands each of the eleven files of
-    /// `pkg`; `links/more`, a link to the link `links/moving`, and that
-    /// link hold the bytes of `pkg/kept.py`, and so does
-    /// `links/through.py`, which leads through `links/folder`;
-    /// `links/slash`, whose target ends in `/`, gives what stands under
-    /// `a`; and each link of `round` gives the other folder's file.
+    /// Returns the tree that every adapter is given for the check of its
+    /// links: six files, one nested tree and twenty-four links, one of
+    /// each kind that a reading through links meets.
+    ///
+    /// The files are `app/main.py`, `lib/core.py`, `lib/café.py`, named
+    /// with a composed letter, `lib/sub/deep.py`, `ring/east/e.py` and
+    /// `ring/west/w.py`, and the nested tree is `vendor/kept`. Of the
+    /// links in `links`: `file.py` leads to a file, `folder` to the
+    /// folder `lib`, `again` to the link `folder`, `through.py` through
+    /// that link to a file, and `slash`, whose target ends in `/`, to the
+    /// folder `lib/sub`. Five hold a target that a careless adapter
+    /// would give otherwise than the link holds it: `accent.py` names
+    /// `lib/café.py` by the composed letter, as text, and leads to it;
+    /// `backslash.py` writes `\` between its parts, and so one name that
+    /// the tree does not hold; `spaced.py` ends in a space, which is a
+    /// byte of its last name; `dotted.py` opens with `./` and leads
+    /// through the link `file.py`; and `doubled.py` writes `//` twice and
+    /// leads to `lib/core.py`. `fileslash.py` writes a `/` after a file;
+    /// `gone.py` names a file that is not there; `othercase.py` names
+    /// `lib` in another case; `bytes.py` names `lib/café.py` by a byte
+    /// that is no UTF-8. `climb` climbs above the top, `rooted` is
+    /// written from a system's root, and `vendored` and `under.py` meet
+    /// the nested tree. `up` leads to the top and `own` to its own
+    /// folder; `one` and `two` lead to each other. And the two links of
+    /// `ring` lead to each other's folders.
     #[must_use]
-    pub fn base_read_through() -> ReadThrough {
-        let only = [
-            "before.py",
-            "edited.py",
-            "gone.py",
-            "old_empty.py",
-            "old_name.py",
-        ];
-        let moving = [
-            ("links/more", "pkg/kept.py"),
-            ("links/moving", "pkg/kept.py"),
-        ];
-        Self::base().read_as(&only, &moving)
+    pub fn linked() -> Self {
+        Self::new()
+            .file("app/main.py", "main = 1\n")
+            .file("lib/caf\u{e9}.py", "accent = True\n")
+            .file("lib/core.py", "core = 1\n")
+            .file("lib/sub/deep.py", "deep = 1\n")
+            .link("links/accent.py", "../lib/caf\u{e9}.py")
+            .link("links/again", "folder")
+            .link("links/backslash.py", "..\\lib\\core.py")
+            .link("links/bytes.py", b"../lib/caf\xe9.py")
+            .link("links/climb", "../../outside.txt")
+            .link("links/dotted.py", "./file.py")
+            .link("links/doubled.py", "..//lib//core.py")
+            .link("links/file.py", "../lib/core.py")
+            .link("links/fileslash.py", "../lib/core.py/")
+            .link("links/folder", "../lib")
+            .link("links/gone.py", "../lib/absent.py")
+            .link("links/one", "two")
+            .link("links/othercase.py", "../LIB/core.py")
+            .link("links/own", ".")
+            .link("links/rooted", "/outside/rooted.txt")
+            .link("links/slash", "../lib/sub/")
+            .link("links/spaced.py", "../lib/core.py ")
+            .link("links/through.py", "folder/sub/deep.py")
+            .link("links/two", "one")
+            .link("links/under.py", "../vendor/kept/inside.py")
+            .link("links/up", "..")
+            .link("links/vendored", "../vendor/kept")
+            .file("ring/east/e.py", "east = 1\n")
+            .link("ring/east/to_west", "../west")
+            .link("ring/west/to_east", "../east")
+            .file("ring/west/w.py", "west = 1\n")
+            .nested("vendor/kept")
     }
 
-    /// Returns [`Prepared::head`] with its links read through, written
-    /// out as [`Prepared::base_read_through`] is: under `links/folder`
-    /// stand the twelve files of the head's `pkg`, two of them in its
-    /// folder `sub`; `links/moving` and `links/more` hold the bytes of
-    /// `pkg/edited.py`; and `links/was_file.py` those of `pkg/kept.py`.
+    /// Returns [`Prepared::linked`] read through its links, written out
+    /// by hand: each of its six files at its own path; under
+    /// `links/folder` and under `links/again` the three files of `lib`;
+    /// `links/slash/deep.py`; a file at the path of each of the five
+    /// links that lead to one; under each link of `ring` the other
+    /// folder's file; the one nested tree; and the sixteen links left
+    /// out, each with why, the two of `ring` each at its path under the
+    /// other. The reading is not cut at the bound.
     #[must_use]
-    pub fn head_read_through() -> ReadThrough {
-        let only = [
-            "added.py",
-            "copy.py",
-            "edited.py",
-            "new_name.py",
-            "sub/after.py",
-            "sub/new_empty.py",
-        ];
-        let moving = [
-            ("links/more", "pkg/edited.py"),
-            ("links/moving", "pkg/edited.py"),
-            ("links/was_file.py", "pkg/kept.py"),
-        ];
-        Self::head().read_as(&only, &moving)
-    }
-
-    /// Returns this tree read through: each file and each nested tree
-    /// that it places, at its own path; under `links/folder`, each file
-    /// of `pkg` that both trees hold and each of `only`; each of `moving`,
-    /// a link's path and the path of the file whose bytes it holds; what
-    /// both trees hold at the other links' paths; and the links that both
-    /// leave out.
-    fn read_as(&self, only: &[&str], moving: &[(&str, &str)]) -> ReadThrough {
-        let standing = |at: &str, of: &str| Standing {
-            path: path(at.as_bytes()),
-            bytes_of: path(of.as_bytes()),
-        };
-        let mut files: Vec<Standing> = Vec::new();
-        let mut nested = Vec::new();
-        for (at, placed) in self.placed() {
-            match placed {
-                Placed::File(_) => files.push(Standing {
-                    path: path(at),
-                    bytes_of: path(at),
-                }),
-                Placed::Nested => nested.push(path(at)),
-                Placed::Link(_) => {}
-            }
-        }
-        for name in BOTH.iter().chain(only) {
-            let (at, of) = (format!("links/folder/{name}"), format!("pkg/{name}"));
-            files.push(standing(&at, &of));
-        }
-        files.extend(moving.iter().map(|(at, of)| standing(at, of)));
-        files.push(standing("links/slash/x.py", "a/x.py"));
-        files.push(standing("links/through.py", "pkg/kept.py"));
-        files.push(standing("round/left/to_right/two.py", "round/right/two.py"));
-        files.push(standing("round/right/to_left/one.py", "round/left/one.py"));
+    pub fn linked_read_through() -> ThroughLinks {
+        let prepared = Self::linked();
+        let own = prepared.placed().filter_map(|(at, placed)| match placed {
+            Placed::File(_) => Some((path(at), path(at))),
+            Placed::Link(_) | Placed::Nested => None,
+        });
+        let through = THROUGH
+            .iter()
+            .map(|(at, of)| (path(at.as_bytes()), path(of.as_bytes())));
+        let mut files: Vec<(TreePath, TreePath)> = own.chain(through).collect();
         files.sort();
         let left = |(at, why): &(&str, NotThrough)| LeftOut {
             path: path(at.as_bytes()),
             why: *why,
         };
-        ReadThrough {
+        ThroughLinks {
             files,
-            nested,
+            nested: vec![path(b"vendor/kept")],
             left_out: LEFT.iter().map(left).collect(),
-            whole: true,
+            cut: false,
         }
     }
 }
 
 /// Asserts that `tree`, which holds what `prepared` says, lists its links
-/// so that they are read through to `expected`, the answer written out for
-/// the prepared tree. It checks that:
+/// so that its listing, read through them, is `expected`, the reading
+/// written out for the prepared tree. It checks that:
 ///
 /// - nothing is listed beneath a link;
 /// - each link that the tree lists is a prepared link, listed with its
-///   prepared target byte for byte: nothing resolved, and nothing tidied;
-/// - the tree's own listing, read through by [`read_through`], is the
-///   answer written out: each file with the path of the file whose bytes
-///   it holds, each nested tree, each link left out with why, and the tree
-///   read whole;
+///   prepared target byte for byte: nothing resolved, tidied, trimmed or
+///   written in another form;
+/// - the listing is a tree's: [`read_through`] gives it a reading;
+/// - that reading is the one written out: each file with the path of the
+///   file whose bytes it holds, each nested tree, each link left out with
+///   why, and whether it is cut at the bound;
 /// - the bytes that the tree gives at the path of the file whose bytes a
-///   link's file holds are the prepared bytes of that file.
+///   file holds are the prepared bytes of that file.
 ///
 /// # Panics
 ///
 /// Where the tree fails one of these.
-pub fn assert_reads_links_through<T: Tree>(tree: &T, prepared: &Prepared, expected: &ReadThrough) {
+pub fn assert_reads_links_through<T: Tree>(tree: &T, prepared: &Prepared, expected: &ThroughLinks) {
     let entries = listed(tree);
     let links = entries
         .iter()
@@ -180,11 +205,22 @@ pub fn assert_reads_links_through<T: Tree>(tree: &T, prepared: &Prepared, expect
         );
     }
     let read = read_through(&entries);
+    assert_eq!(read.as_ref().err(), None, "the listing is a tree's");
+    let Ok(read) = read else { return };
+    let files = read.files.iter();
+    let read = ThroughLinks {
+        files: files
+            .map(|file| (file.path.clone(), file.bytes_of.clone()))
+            .collect(),
+        nested: read.nested,
+        left_out: read.left_out,
+        cut: read.cut,
+    };
     assert_eq!(
         &read, expected,
-        "the listing, read through, is the answer written out"
+        "the listing, read through its links, is the reading written out"
     );
-    for Standing { path: at, bytes_of } in &read.files {
+    for (at, bytes_of) in &read.files {
         let placed = prepared.placed().find(|(of, _)| *of == bytes_of.as_bytes());
         let bytes = placed.and_then(|(_, placed)| match placed {
             Placed::File(bytes) => Some(bytes),

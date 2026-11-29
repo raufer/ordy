@@ -1,22 +1,32 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a tree's entries with its links read through: each
-//! expected value is written out from 1.33 to 1.57 of
-//! `docs/spec/graph.md`. Where a link leads is here; what stands at a
-//! link's path in `through/standing.rs`, and the bound in
-//! `through/bound.rs`.
+//! The tests of the reading of a tree through its links: each expected
+//! value is written out from 1.33 to 1.66 of `docs/spec/graph.md`. Where
+//! a link leads is here and in `through/names.rs`; what stands at each path, and the links left
+//! out, in `through/standing.rs`; the bound, in `through/bound.rs`, and
+//! what it counts, in `through/counted.rs`; entries that are no tree's,
+//! in `through/refused.rs`; and the shapes whose links, read with no
+//! bound, would add more than a machine holds, in `through/shapes.rs`.
 //!
 //! Where Python has an answer for a tree, the test's doc states it:
-//! Python 3.15.2 was asked, isolated, for the module at each link's path
+//! `CPython` 3.15.2 was asked, isolated, for the module at each link's path
 //! of the tree as it stands on a disk, and for the file that the module
 //! was loaded from as the system resolves it.
 
 use super::given::path;
-use crate::tree::{
-    Entry, LeftOut, NotThrough, ReadThrough, Standing, Stands, TreePath, read_through,
-};
+use crate::tree::{Entry, LeftOut, NotThrough, ReadThrough, Stands, TreePath, read_through};
 
 mod bound;
+mod counted;
+mod names;
+mod refused;
+mod shapes;
 mod standing;
+
+/// Returns `entries` read through their links; a test that calls it gives
+/// a tree's entries.
+fn through(entries: &[Entry]) -> ReadThrough<'_> {
+    read_through(entries).expect("the entries are a tree's")
+}
 
 /// Returns the entry of a file at `at`.
 fn file(at: &str) -> Entry {
@@ -46,11 +56,8 @@ fn nested(at: &str) -> Entry {
 }
 
 /// Returns each path with the path of the file whose bytes it holds.
-fn standing(files: &[(&str, &str)]) -> Vec<Standing> {
-    let made = |(at, of): &(&str, &str)| Standing {
-        path: path(at),
-        bytes_of: path(of),
-    };
+fn standing(files: &[(&str, &str)]) -> Vec<(TreePath, TreePath)> {
+    let made = |(at, of): &(&str, &str)| (path(at), path(of));
     files.iter().map(made).collect()
 }
 
@@ -63,11 +70,20 @@ fn left(links: &[(&str, NotThrough)]) -> Vec<LeftOut> {
     links.iter().map(made).collect()
 }
 
-/// Returns the files of `read` that stand at a path at which the tree
-/// lists no file.
-fn at_links(read: &ReadThrough) -> Vec<Standing> {
-    let linked = |file: &&Standing| file.path != file.bytes_of;
-    read.files.iter().filter(linked).cloned().collect()
+/// Returns each file of `read`, its path with the path of the file whose
+/// bytes it holds.
+fn files(read: &ReadThrough<'_>) -> Vec<(TreePath, TreePath)> {
+    let pair = |file: &crate::tree::Standing<'_>| (file.path.clone(), file.bytes_of.clone());
+    read.files.iter().map(pair).collect()
+}
+
+/// Returns the files of `read` that stand at a path through a link, where
+/// the tree lists no file, each with the path of the file whose bytes it
+/// holds.
+fn at_links(read: &ReadThrough<'_>) -> Vec<(TreePath, TreePath)> {
+    let mut files = files(read);
+    files.retain(|(at, of)| at != of);
+    files
 }
 
 /// A link to a link, and a link through a link, lead where those links lead.
@@ -77,7 +93,7 @@ fn at_links(read: &ReadThrough) -> Vec<Standing> {
 /// Expected behavior:
 /// - under each of `again`, `folder` and `once_more` stand the two files of `pkg`, each with the path of the file whose bytes it holds;
 /// - `through.py` and `tolink.py` hold the bytes of `pkg/kept.py`;
-/// - no link is left out, and the tree is read whole.
+/// - no link is left out, and the reading is not cut at the bound.
 #[test]
 fn a_link_to_a_link_and_a_link_through_a_link_lead_where_those_links_lead() {
     let entries = [
@@ -90,7 +106,7 @@ fn a_link_to_a_link_and_a_link_through_a_link_lead_where_those_links_lead() {
         link("tolink.py", "through.py"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
     assert_eq!(
         at_links(&read),
@@ -105,7 +121,7 @@ fn a_link_to_a_link_and_a_link_through_a_link_lead_where_those_links_lead() {
             ("tolink.py", "pkg/kept.py"),
         ])
     );
-    assert_eq!((read.left_out, read.whole), (Vec::new(), true));
+    assert_eq!((read.left_out, read.cut), (Vec::new(), false));
 }
 
 /// A target's parts `.` and empty count for nothing, a part `..` names the folder above, and a `/` after a file leads to nothing.
@@ -129,7 +145,7 @@ fn a_target_is_read_part_by_part_and_a_slash_after_a_file_leads_to_nothing() {
         link("linkslash.py", "dots.py/"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
     assert_eq!(
         at_links(&read),
@@ -180,13 +196,9 @@ fn a_link_to_what_the_tree_does_not_hold_by_its_exact_bytes_leads_to_nothing() {
         link("beyond.py", "pkg/absent/../kept.py"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
-    let held = Standing {
-        path: path("bytes.py"),
-        bytes_of: named,
-    };
-    assert_eq!(at_links(&read), [held]);
+    assert_eq!(at_links(&read), [(path("bytes.py"), named)]);
     assert_eq!(
         read.left_out,
         left(&[
@@ -220,7 +232,7 @@ fn a_link_that_leaves_the_tree_by_its_root_by_a_climb_or_by_a_nested_tree_leads_
         link("across.py", "vendor/kept/../../pkg/__init__.py"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
     assert_eq!(at_links(&read), Vec::new());
     assert_eq!(
@@ -237,7 +249,7 @@ fn a_link_that_leaves_the_tree_by_its_root_by_a_climb_or_by_a_nested_tree_leads_
     );
 }
 
-/// A link that leads back to itself is a loop, and a link whose way meets a link that leads nowhere inside leads as that one does.
+/// A link whose target comes back to the link itself leads nowhere, and a link whose target meets a link that does not lead inside the tree leads as that one does.
 ///
 /// Scenario: the entries are `pkg/kept.py` and ten links: `one` to `two` and `two` to `one`; `self.py` to `self.py`; `third.py` to `one/kept.py`; `ring/a` to `b/x`, `ring/b` to `c/x` and `ring/c` to `a/x`, three that lead round; `out` to `/srv` and `via_out.py` to `out/kept.py`; `gone` to `absent` and `via_gone.py` to `gone/kept.py`. Python finds no module `one` in such a tree.
 ///
@@ -262,7 +274,7 @@ fn a_link_back_to_itself_is_a_loop_and_a_way_that_meets_a_link_leads_as_that_lin
         link("via_gone.py", "gone/kept.py"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
     assert_eq!(
         read.left_out,
@@ -285,7 +297,7 @@ fn a_link_back_to_itself_is_a_loop_and_a_way_that_meets_a_link_leads_as_that_lin
 
 /// A link to the folder in which it stands, or to a folder above that one, is a loop.
 ///
-/// Scenario: the entries are `pkg/helper.py` and `pkg/sub/deep.py`, and five links: `pkg/loop` to `.`, the folder in which it stands; `pkg/sub/up` to `..`, the folder above; `pkg/sub/top` to `../..`, the tree's top; `pkg/sub/down` to `../sub/../../pkg/sub`, its own folder by another way; and `pkg/below` to `sub`, a folder beneath its own, which is none of these. Python loads `pkg.loop.helper` and `pkg.loop.loop.loop.helper` of such a tree, names without end, each from `pkg/helper.py`: this reading stops at the link.
+/// Scenario: the entries are `pkg/helper.py` and `pkg/sub/deep.py`, and five links: `pkg/loop` to `.`, the folder in which it stands; `pkg/sub/up` to `..`, the folder above; `pkg/sub/top` to `../..`, the tree's top; `pkg/sub/down` to `../sub/../../pkg/sub`, its own folder by another way; and `pkg/below` to `sub`, a folder beneath its own, which is none of these. `CPython` 3.15.2, asked on a disk for a package whose folder holds a link to the folder itself, loaded a module under the link's name and went on so through 32 links one under another, and found no module through a 33rd: this reading leaves each of the four out at every path.
 ///
 /// Expected behavior:
 /// - each of the first four is left out as a loop, at its own path and at its path under `pkg/below`;
@@ -302,7 +314,7 @@ fn a_link_to_the_folder_in_which_it_stands_or_to_one_above_is_a_loop() {
         link("pkg/below", "sub"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
     assert_eq!(
         read.left_out,
@@ -324,7 +336,7 @@ fn a_link_to_the_folder_in_which_it_stands_or_to_one_above_is_a_loop() {
 
 /// Two links that lead to each other's folders are each read through once.
 ///
-/// Scenario: the entries are `left/l.py` and `right/r.py`, the link `left/to_right` to `../right` and the link `right/to_left` to `../left`. Python loads `left.to_right.r` of such a tree from `right/r.py`, and then `left.to_right.to_left.l` and names without end: this reading stops where a link leads to a folder in which a link stands that was read through on the way.
+/// Scenario: the entries are `left/l.py` and `right/r.py`, the link `left/to_right` to `../right` and the link `right/to_left` to `../left`. `CPython` 3.15.2, asked on a disk for two packages whose folders each hold a link to the other's, loaded `left.to_right`, `left.to_right.to_left` and so on through 32 links one under another, and found no module through a 33rd: this reading leaves a link out at a path where it leads to a folder in which the tree lists a link that is read through on the way.
 ///
 /// Expected behavior:
 /// - `left/to_right/r.py` holds the bytes of `right/r.py`, and `right/to_left/l.py` those of `left/l.py`;
@@ -339,7 +351,7 @@ fn two_links_that_lead_to_each_other_s_folders_are_each_read_through_once() {
         link("right/to_left", "../left"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
     assert_eq!(
         at_links(&read),
@@ -375,7 +387,7 @@ fn a_link_met_under_a_link_read_through_leads_from_the_folder_in_which_it_stands
         link("lib/home", "../app"),
     ];
 
-    let read = read_through(&entries);
+    let read = through(&entries);
 
     assert_eq!(
         at_links(&read),

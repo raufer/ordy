@@ -22,7 +22,7 @@ Owns:
 - **revision**: which state of the files a tree of files is: a fixed one, which a history holds under an id, or the working tree, `Revision`.
 - **working tree**: the files as they stand in a folder, with work that no history holds.
 - **tree entry**: one path of a tree of files and what stands there, a file, a link or a nested tree, `Entry`.
-- **link**: a symbolic link, which a tree names with its target and no adapter follows; it is read through from the tree's own entries where it leads inside the tree, and left out with why otherwise, `read_through`.
+- **link**: a symbolic link, named with its target and never read through; the reading of a tree through its links, which nothing of the engine asks, is `read_through`.
 - **nested tree**: another repository's tree of files at a path, as a submodule is: named, and never entered.
 - **token**: what stands for a file's bytes, so that a file whose token is known is not read again, `Token`.
 - **changed**: said of a path that two trees of files both hold, where what stands there differs, `Changes`.

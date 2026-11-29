@@ -1,112 +1,38 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A tree's links read through, held equal to the reference model's reading on trees drawn from seeds (1.33 to 1.57 of `docs/spec/graph.md`). The two share no code: the model reads each way again and scans the entries, and the function reads each way once over an index.
+//! The reading of a tree through its links, held equal to the reference model's on trees drawn from seeds (1.33 to 1.66 of `docs/spec/graph.md`). The two share no code: the model reads each target again and scans the entries, and the function reads each target once over the folders that the entries make. `through/small.rs` draws the small trees and `through/near.rs` those near the bound, which `through/bound.rs` holds the function to.
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use fastrand::Rng;
 use model::written as modelled;
-use ordy_ports::{Entry, NotThrough, ReadThrough, Stands, TreePath, read_through};
+use ordy_ports::{Entry, NotATree, NotThrough, ReadThrough, Stands, TreePath, read_through};
 
-/// The names that a drawn folder takes.
-const FOLDERS: [&str; 3] = ["a", "b", "c"];
+mod bound;
+mod near;
+mod small;
 
-/// The names that a drawn entry takes in its folder, none a folder's, so
-/// that nothing is drawn beneath a file, a link or a nested tree.
-const NAMES: [&str; 6] = ["x.py", "y.py", "pyproject.toml", "l", "m", "n.py"];
+/// How many readings of the small trees are counted.
+const COUNTS: usize = 14;
 
-/// The parts that a drawn target is made of: each name that a tree may
-/// hold, a name that none holds, and the parts that name no entry.
-const PARTS: [&str; 14] = [
-    "..", "..", ".", "", "a", "b", "c", "x.py", "y.py", "l", "m", "n.py", "v", "zz",
+/// The least that 2,000 small trees drawn must hold of each count, in the
+/// order of [`counted`].
+const FLOORS: [usize; COUNTS] = [
+    1_514, 481, 1_438, 8_731, 909, 1_353, 159, 176, 105, 21, 24, 1_084, 35, 440,
 ];
 
-/// How many readings are counted.
-const COUNTS: usize = 10;
+/// What a reading holds, in the model's own shapes: each file with the
+/// path of the file whose bytes it holds, each nested tree, each link left
+/// out with why, and whether the reading is cut at the bound.
+type Read = (
+    Vec<(Vec<u8>, Vec<u8>)>,
+    Vec<Vec<u8>>,
+    Vec<(Vec<u8>, modelled::NotThrough)>,
+    bool,
+);
 
-/// The least that the 1,500 trees drawn must hold of each count, in the
-/// order of [`counted`].
-const FLOORS: [usize; COUNTS] = [550, 180, 650, 2_500, 480, 370, 75, 65, 25, 50];
-
-/// Returns the path of `name` in `folder`, the top's path being empty.
-fn joined(folder: &str, name: &str) -> String {
-    if folder.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{folder}/{name}")
-    }
-}
-
-/// Returns the entry at the path that `text` spells, at which `stands`
-/// stands; a drawn path is always one.
-fn entry(text: String, stands: Stands) -> Option<Entry> {
-    let path = TreePath::new(text).ok()?;
-    Some(Entry { path, stands })
-}
-
-/// Draws the target of a link that stands in `folder`. One time in two
-/// it is aimed: as many `..` as lead from the folder to the top, and then
-/// the path of one of `places`, the folders and the names that the tree
-/// may hold. Otherwise it is empty, or one to four parts joined by `/`.
-/// Either is at times written from a system's root or with a `/` at its
-/// end.
-fn target(rng: &mut Rng, folder: &str, places: &[String]) -> Vec<u8> {
-    if rng.u8(..16) == 0 {
-        return Vec::new();
-    }
-    let mut target = if rng.bool() {
-        let climbs = folder.split('/').filter(|part| !part.is_empty()).count();
-        let place = rng.choice(places).map_or("", String::as_str);
-        format!("{}{place}", "../".repeat(climbs))
-    } else {
-        let parts: Vec<&str> = (0..rng.usize(1..5))
-            .map(|_| rng.choice(PARTS).unwrap_or_default())
-            .collect();
-        parts.join("/")
-    };
-    if rng.u8(..12) == 0 {
-        target.insert(0, '/');
-    }
-    if rng.u8(..8) == 0 {
-        target.push('/');
-    }
-    target.into_bytes()
-}
-
-/// Draws a tree: up to six folders, each a name of [`FOLDERS`] in the top
-/// or in a folder drawn before it, and in the top and in each of them
-/// some of the names of [`NAMES`], the first three as files and the
-/// others as links, and at times a nested tree `v`.
-fn tree(rng: &mut Rng) -> Vec<Entry> {
-    let mut folders = vec![String::new()];
-    for _ in 0..rng.usize(1..7) {
-        let above = rng.choice(&folders).cloned().unwrap_or_default();
-        let name = rng.choice(FOLDERS).unwrap_or_default();
-        let folder = joined(&above, name);
-        if !folders.contains(&folder) {
-            folders.push(folder);
-        }
-    }
-    let mut places: Vec<String> = folders.iter().skip(1).cloned().collect();
-    for folder in &folders {
-        places.extend(NAMES.iter().map(|name| joined(folder, name)));
-    }
-    let mut entries = Vec::new();
-    for folder in &folders {
-        for (place, name) in NAMES.iter().enumerate() {
-            let stands = match place {
-                0..3 if rng.u8(..3) != 0 => Stands::File,
-                3..6 if rng.u8(..2) == 0 => Stands::Link(target(rng, folder, &places)),
-                _ => continue,
-            };
-            entries.extend(entry(joined(folder, name), stands));
-        }
-        if rng.u8(..6) == 0 {
-            entries.extend(entry(joined(folder, "v"), Stands::Nested));
-        }
-    }
-    rng.shuffle(&mut entries);
-    entries
-}
+/// A reading, or why the entries are no tree's, in the model's shapes.
+type Held = Result<Read, modelled::NotATree>;
 
 /// Returns `entries` as the model takes them, in another order.
 fn as_modelled(entries: &[Entry], rng: &mut Rng) -> Vec<modelled::Entry> {
@@ -125,18 +51,8 @@ fn as_modelled(entries: &[Entry], rng: &mut Rng) -> Vec<modelled::Entry> {
     given
 }
 
-/// What a reading holds, in the model's own shapes: each file with the
-/// path of the file whose bytes it holds, each nested tree, each link left
-/// out with why, and whether the tree is read whole.
-type Held = (
-    Vec<(Vec<u8>, Vec<u8>)>,
-    Vec<Vec<u8>>,
-    Vec<(Vec<u8>, modelled::NotThrough)>,
-    bool,
-);
-
-/// Returns what `read` holds, in the model's shapes.
-fn held(read: &ReadThrough) -> Held {
+/// Returns what the function gives, in the model's shapes.
+fn held(read: Result<ReadThrough<'_>, NotATree>) -> Held {
     let bytes = |path: &TreePath| path.as_bytes().to_vec();
     let why = |why: NotThrough| match why {
         NotThrough::Outside => modelled::NotThrough::Outside,
@@ -144,210 +60,312 @@ fn held(read: &ReadThrough) -> Held {
         NotThrough::Loop => modelled::NotThrough::Loop,
         NotThrough::Bound => modelled::NotThrough::Bound,
     };
+    let read = read.map_err(|refused| match refused {
+        NotATree::Twice(path) => modelled::NotATree::Twice(bytes(&path)),
+        NotATree::Beneath(path) => modelled::NotATree::Beneath(bytes(&path)),
+    })?;
     let files = read.files.iter();
     let left = read.left_out.iter();
-    (
+    Ok((
         files
-            .map(|file| (bytes(&file.path), bytes(&file.bytes_of)))
+            .map(|file| (bytes(&file.path), bytes(file.bytes_of)))
             .collect(),
         read.nested.iter().map(bytes).collect(),
         left.map(|left| (bytes(&left.path), why(left.why)))
             .collect(),
-        read.whole,
-    )
+        read.cut,
+    ))
 }
 
-/// Returns what the model's reading holds.
-fn modelled_held(read: modelled::Through) -> Held {
-    (read.files, read.nested, read.left_out, read.whole)
+/// Returns what the model gives for `entries`, taken in another order.
+fn modelled_held(entries: &[Entry], rng: &mut Rng) -> Held {
+    let read = modelled::through(&as_modelled(entries, rng))?;
+    Ok((read.files, read.nested, read.left_out, read.cut))
 }
 
-/// Returns the name of the entry at `path`.
-fn name(path: &[u8]) -> &[u8] {
-    path.rsplit(|byte| *byte == b'/').next().unwrap_or(path)
+/// Returns the folder in which `path` stands, the top's path being empty,
+/// and its own name.
+fn parted(path: &[u8]) -> (&[u8], &[u8]) {
+    let mut parts = path.rsplitn(2, |byte| *byte == b'/');
+    let name = parts.next().unwrap_or(path);
+    (parts.next().unwrap_or_default(), name)
 }
 
-/// Returns the rest of `path` after the link of `links` that it stands
-/// under, from the `/` on, or nothing where it stands under none.
-fn rest_under<'path>(links: &[&[u8]], path: &'path [u8]) -> &'path [u8] {
-    let after = |link: &&[u8]| path.strip_prefix(*link);
-    let mut rests = links.iter().filter_map(after);
-    rests
-        .find(|rest| rest.starts_with(b"/"))
-        .unwrap_or_default()
+/// Returns whether the folder that the link at `link` is read through
+/// to, told by a file under it, stands beside a folder whose name its own
+/// name opens.
+fn opens_another(entries: &[Entry], files: &[(Vec<u8>, Vec<u8>)], link: &[u8]) -> bool {
+    let under = files.iter().find_map(|(path, of)| {
+        let rest = path.strip_prefix(link)?.strip_prefix(b"/")?;
+        of.strip_suffix(rest)?.strip_suffix(b"/")
+    });
+    let Some(folder) = under else {
+        return false;
+    };
+    let (above, name) = parted(folder);
+    entries.iter().any(|entry| {
+        let beside = entry.path.as_bytes().strip_prefix(above);
+        let beside = beside.map(|rest| rest.strip_prefix(b"/").unwrap_or(rest));
+        let other = beside.and_then(|rest| rest.split(|byte| *byte == b'/').next());
+        other.is_some_and(|other| other != name && other.starts_with(name))
+            && beside.is_some_and(|rest| rest.contains(&b'/'))
+    })
 }
 
-/// Counts what the model's reading of `entries` holds of each reading
-/// that turns on a rule: at a link's own path, a link read through to a
-/// file and to a folder, and one left out as leading outside, as leading
-/// to nothing and as a loop; and at a path under a link, a link left out,
-/// one left out as a loop, a link read through to a file, a file reached
-/// through a second link, and a nested tree.
-fn counted(entries: &[Entry], (files, nested, left, _): &Held) -> [usize; COUNTS] {
+/// Counts what the model's reading of `drawn` holds of each reading that
+/// turns on a rule. At a link's own path: a link read through to a file,
+/// and to a folder; one left out as leading outside, as leading to
+/// nothing and as a loop. At a path through a link: a link left out, and
+/// one left out as a loop; a file under another name than the file whose
+/// bytes it holds; and a nested tree. Then: entries refused for a path
+/// given twice, and for a path beneath an entry; a link aimed in another
+/// case of a letter that leads to nothing; a link read through to a
+/// folder whose name opens the name of a folder beside it; and a link
+/// whose target holds a NUL byte, left out as leading to nothing.
+fn counted(drawn: &small::Drawn, held: &Held) -> [usize; COUNTS] {
+    let mut counts = [0; COUNTS];
+    let mut count = |place: usize| {
+        if let Some(at) = counts.get_mut(place) {
+            *at += 1;
+        }
+    };
+    let (files, nested, left, _) = match held {
+        Ok(read) => read,
+        Err(modelled::NotATree::Twice(_)) => {
+            count(9);
+            return counts;
+        }
+        Err(modelled::NotATree::Beneath(_)) => {
+            count(10);
+            return counts;
+        }
+    };
+    let entries = &drawn.entries;
     let listed: BTreeSet<&[u8]> = entries.iter().map(|entry| entry.path.as_bytes()).collect();
-    let is_link = |entry: &&Entry| matches!(entry.stands, Stands::Link(_));
-    let links: Vec<&[u8]> = entries
-        .iter()
-        .filter(is_link)
-        .map(|entry| entry.path.as_bytes())
-        .collect();
-    let (mut own, mut beneath) = ([0; 5], [0; 5]);
-    for link in &links {
-        let as_file = files.iter().any(|(path, of)| path == link && of != path);
-        let why = left.iter().find(|(path, _)| path == link);
-        let place = match (as_file, why.map(|(_, why)| *why)) {
-            (true, _) => 0,
-            (false, None) => 1,
-            (false, Some(modelled::NotThrough::Outside)) => 2,
-            (false, Some(modelled::NotThrough::Nothing)) => 3,
-            (false, Some(modelled::NotThrough::Loop)) => 4,
-            (false, Some(modelled::NotThrough::Bound)) => continue,
+    for entry in entries {
+        let (link, Stands::Link(target)) = (entry.path.as_bytes(), &entry.stands) else {
+            continue;
         };
-        own.iter_mut()
-            .skip(place)
-            .take(1)
-            .for_each(|count| *count += 1);
+        let as_file = files.iter().any(|(path, of)| path == link && of != path);
+        let why = left
+            .iter()
+            .find(|(path, _)| path == link)
+            .map(|(_, why)| *why);
+        match (as_file, why) {
+            (true, _) => count(0),
+            (false, None) => {
+                count(1);
+                if opens_another(entries, files, link) {
+                    count(12);
+                }
+            }
+            (false, Some(modelled::NotThrough::Outside)) => count(2),
+            (false, Some(modelled::NotThrough::Nothing)) => {
+                count(3);
+                if drawn.other_case.iter().any(|path| path == link) {
+                    count(11);
+                }
+                if target.contains(&0) {
+                    count(13);
+                }
+            }
+            (false, Some(modelled::NotThrough::Loop)) => count(4),
+            (false, Some(modelled::NotThrough::Bound)) => {}
+        }
     }
-    let [left_out, loops, renamed, second, trees] = &mut beneath;
     for (path, why) in left {
         if !listed.contains(path.as_slice()) {
-            *left_out += 1;
-            *loops += usize::from(*why == modelled::NotThrough::Loop);
+            count(5);
+            if *why == modelled::NotThrough::Loop {
+                count(6);
+            }
         }
     }
     for (path, of) in files {
-        if listed.contains(path.as_slice()) {
-            continue;
+        if !listed.contains(path.as_slice()) && parted(path).1 != parted(of).1 {
+            count(7);
         }
-        // A file under a link keeps its name and the rest of its path,
-        // unless a second link stands on the way.
-        let other_name = name(path) != name(of);
-        let rest = rest_under(&links, path);
-        *renamed += usize::from(other_name);
-        *second += usize::from(!other_name && !of.ends_with(rest.get(1..).unwrap_or_default()));
     }
-    let unlisted = |path: &&Vec<u8>| !listed.contains(path.as_slice());
-    *trees = nested.iter().filter(unlisted).count();
-    let mut counts = [0; COUNTS];
-    for (count, held) in counts.iter_mut().zip(own.into_iter().chain(beneath)) {
-        *count = held;
+    for path in nested {
+        if !listed.contains(path.as_slice()) {
+            count(8);
+        }
     }
     counts
 }
 
-/// The function reads the links of each drawn tree through as the reference model does.
-///
-/// Scenario: 1,500 trees are drawn from the seeds 0 to 1,499 by `tree`: up to six folders of three names, in each some of three files and three links, at times a nested tree. One link's target in two is aimed at a folder or at a name that the tree may hold, by as many `..` as lead to the top and then its path; the others are empty, or one to four parts drawn from the names that a tree may hold, a name that none holds, `.`, `..` and the empty part; and either is at times written from a system's root or with a `/` at its end. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
-///
-/// Expected behavior:
-/// - for each seed, the function gives each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, and whether the tree is read whole, as the model does;
-/// - the trees drawn hold each of the ten readings counted at least as often as its floor.
-#[test]
-fn the_function_reads_the_links_of_each_drawn_tree_through_as_the_model_does() {
+/// Returns the first seed of `seeds` whose small tree the function reads
+/// otherwise than the model, or nothing where it reads each alike, and
+/// what [`counted`] counts over all of them.
+fn small_trees(seeds: Range<u64>) -> (Option<u64>, [usize; COUNTS]) {
     let mut counts = [0; COUNTS];
-
-    for seed in 0..1_500 {
+    for seed in seeds {
         let mut rng = Rng::with_seed(seed);
-        let entries = tree(&mut rng);
-        let expected = modelled_held(modelled::through(&as_modelled(&entries, &mut rng)));
-
-        assert_eq!(
-            held(&read_through(&entries)),
-            expected,
-            "seed {seed}: {entries:?}"
-        );
-        for (count, more) in counts.iter_mut().zip(counted(&entries, &expected)) {
+        let drawn = small::tree(&mut rng);
+        let expected = modelled_held(&drawn.entries, &mut rng);
+        if held(read_through(&drawn.entries)) != expected {
+            return (Some(seed), counts);
+        }
+        for (count, more) in counts.iter_mut().zip(counted(&drawn, &expected)) {
             *count += more;
         }
     }
-
-    for (place, (count, floor)) in counts.iter().zip(FLOORS).enumerate() {
-        assert!(
-            *count >= floor,
-            "count {place} is {count}, under its floor of {floor}: {counts:?}"
-        );
-    }
+    (None, counts)
 }
 
-/// Returns the entry of a link at the path that `text` spells, to
-/// `target`.
-fn link(text: String, target: &str) -> Option<Entry> {
-    entry(text, Stands::Link(target.as_bytes().to_vec()))
+/// Returns the places of `counts` that are under their `floors`.
+fn under_floors<const N: usize>(counts: &[usize; N], floors: &[usize; N]) -> Vec<usize> {
+    let under = |(_, (count, floor)): &(usize, (&usize, &usize))| **count < **floor;
+    let places = counts.iter().zip(floors).enumerate().filter(under);
+    places.map(|(place, _)| place).collect()
 }
 
-/// Draws a tree whose links add many paths, layer on layer: a folder
-/// `big` of 60 to 120 files, a folder `mid` of 6 to 12 links to it, a
-/// folder `top` of 3 to 7 links to `mid`, and one to four links to one of
-/// the three.
-fn layered(rng: &mut Rng) -> Vec<Entry> {
-    let mut entries = Vec::new();
-    for number in 0..rng.usize(60..121) {
-        entries.extend(entry(format!("big/f{number}.py"), Stands::File));
-    }
-    for number in 0..rng.usize(6..13) {
-        entries.extend(link(format!("mid/l{number}"), "../big"));
-    }
-    for number in 0..rng.usize(3..8) {
-        entries.extend(link(format!("top/l{number}"), "../mid"));
-    }
-    for number in 0..rng.usize(1..5) {
-        let to = rng.choice(["top", "top", "mid", "big"]).unwrap_or_default();
-        entries.extend(link(format!("to{number}"), to));
-    }
-    rng.shuffle(&mut entries);
-    entries
-}
-
-/// Draws a tree whose links lead round: five to eight folders that each
-/// hold a file and a link to some of the others.
-fn round(rng: &mut Rng) -> Vec<Entry> {
-    let mut entries = Vec::new();
-    let folders = rng.usize(5..9);
-    for from in 0..folders {
-        entries.extend(entry(format!("d{from}/f.py"), Stands::File));
-        for to in (0..folders).filter(|to| *to != from) {
-            if rng.u8(..10) < 7 {
-                entries.extend(link(format!("d{from}/to{to}"), &format!("../d{to}")));
-            }
-        }
-    }
-    rng.shuffle(&mut entries);
-    entries
-}
-
-/// The function holds the links of each drawn tree to the bound as the reference model does.
+/// The function reads each small tree drawn from the seeds 0 to 1,999 through its links as the reference model does, and refuses the same entries with the same path.
 ///
-/// Scenario: 24 trees are drawn: by `layered`, from the seeds 0 to 11, a folder of 60 to 120 files, a folder of 6 to 12 links to it, a folder of 3 to 7 links to that one, and one to four links to one of the three, so that a link adds from tens of paths to thousands; and by `round`, from the seeds 12 to 23, five to eight folders that each hold a file and a link to some of the others. Each is given to the function and, in another order, to the model.
+/// Scenario: 2,000 trees are drawn from the seeds 0 to 1,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
 ///
 /// Expected behavior:
-/// - for each seed, the function gives what the model gives, each link past the bound and whether the tree is read whole among it;
-/// - the tree is said not to be read whole exactly where a link is left out as past the bound;
-/// - of the 24 trees, 6 or more are read whole, 4 or more are not, and in 3 or more a link is left out as past the bound after the first one.
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
 #[test]
-fn the_function_holds_the_links_of_each_drawn_tree_to_the_bound_as_the_model_does() {
-    let (mut whole, mut not_whole, mut after) = (0, 0, 0);
+fn the_function_reads_the_small_trees_of_the_seeds_0_to_1_999_as_the_model_does() {
+    let (differs, counts) = small_trees(0..2_000);
 
-    for seed in 0..24 {
-        let mut rng = Rng::with_seed(seed);
-        let entries = if seed < 12 {
-            layered(&mut rng)
-        } else {
-            round(&mut rng)
-        };
-        let expected = modelled_held(modelled::through(&as_modelled(&entries, &mut rng)));
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
 
-        assert_eq!(held(&read_through(&entries)), expected, "seed {seed}");
-        let past =
-            |(_, why): &&(Vec<u8>, modelled::NotThrough)| *why == modelled::NotThrough::Bound;
-        let past = expected.2.iter().filter(past).count();
-        assert_eq!(expected.3, past == 0, "seed {seed}");
-        whole += usize::from(expected.3);
-        not_whole += usize::from(!expected.3);
-        after += usize::from(past > 1);
-    }
+/// The function reads each small tree drawn from the seeds 2,000 to 3,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 2,000 to 3,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_2_000_to_3_999_as_the_model_does() {
+    let (differs, counts) = small_trees(2_000..4_000);
 
-    assert!(
-        whole >= 6 && not_whole >= 4 && after >= 3,
-        "{whole}, {not_whole}, {after}"
-    );
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 4,000 to 5,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 4,000 to 5,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_4_000_to_5_999_as_the_model_does() {
+    let (differs, counts) = small_trees(4_000..6_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 6,000 to 7,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 6,000 to 7,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_6_000_to_7_999_as_the_model_does() {
+    let (differs, counts) = small_trees(6_000..8_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 8,000 to 9,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 8,000 to 9,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_8_000_to_9_999_as_the_model_does() {
+    let (differs, counts) = small_trees(8_000..10_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 10,000 to 11,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 10,000 to 11,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_10_000_to_11_999_as_the_model_does() {
+    let (differs, counts) = small_trees(10_000..12_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 12,000 to 13,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 12,000 to 13,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_12_000_to_13_999_as_the_model_does() {
+    let (differs, counts) = small_trees(12_000..14_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 14,000 to 15,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 14,000 to 15,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_14_000_to_15_999_as_the_model_does() {
+    let (differs, counts) = small_trees(14_000..16_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 16,000 to 17,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 16,000 to 17,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_16_000_to_17_999_as_the_model_does() {
+    let (differs, counts) = small_trees(16_000..18_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
+}
+
+/// The function reads each small tree drawn from the seeds 18,000 to 19,999 through its links as the reference model does, and refuses the same entries with the same path.
+///
+/// Scenario: 2,000 trees are drawn from the seeds 18,000 to 19,999 by `small::tree`: up to seven folders of six names, of which one opens another and one is another in the other case, in each some of three files and four links, at times a nested tree; three targets in five aimed at a place that the tree may hold, at times in another case of a letter, the others empty or drawn part by part; any at times written from a system's root, with a `/` at its end, or with a NUL byte in it; and one tree in twenty-five giving a path twice or beneath an entry. Each is given to the function and, in another order, to the model, and what the model reads is counted by `counted`.
+///
+/// Expected behavior:
+/// - for no seed does the function give otherwise than the model: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, whether the reading is cut at the bound, or the refusal with its path;
+/// - the trees drawn hold each of the fourteen readings counted at least as often as its floor.
+#[test]
+fn the_function_reads_the_small_trees_of_the_seeds_18_000_to_19_999_as_the_model_does() {
+    let (differs, counts) = small_trees(18_000..20_000);
+
+    assert_eq!(differs, None, "the first seed read otherwise");
+    assert_eq!(under_floors(&counts, &FLOORS), Vec::new(), "{counts:?}");
 }

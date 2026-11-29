@@ -1,62 +1,75 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A tree's entries with its links read through: where each link leads, read from the entries alone, what stands at each path, and each link left out with why (1.33 to 1.57 of `docs/spec/graph.md`).
+//! The reading of a tree through its links: where each link leads, read from the entries alone, what stands at each path, each link left out at a path with why, and whether the reading is cut at the bound (1.33 to 1.66 of `docs/spec/graph.md`). Nothing of the codebase's reading asks it.
 
 use super::{Entry, Stands};
-use crate::written::TOP;
 
-/// The least that the bound is: the paths that links may add to a tree that
-/// lists fewer entries (1.53).
+/// The least that the bound is in paths: what links may add to a tree that
+/// lists fewer entries (1.60).
 const LEAST: usize = 10_000;
 
-/// Why a link is not read through (1.56).
+/// The least that the bound is in bytes: what the paths that links add may
+/// hold where the paths that the tree lists hold fewer (1.61).
+const LEAST_BYTES: usize = 1_048_576;
+
+/// Why a link is left out at a path (1.64).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum NotThrough {
-    /// It leads outside the tree (1.37 to 1.39, 1.44).
+    /// It leads outside the tree (1.41 to 1.43, 1.48).
     Outside,
-    /// It leads to nothing (1.40 to 1.42, 1.44).
+    /// It leads to nothing (1.44 to 1.46, 1.48).
     Nothing,
-    /// It is a loop (1.43, 1.44, 1.48, 1.49).
+    /// It is a loop there: it leads nowhere (1.47, 1.48), or it leads to a
+    /// folder that 1.54 or 1.55 names at that path.
     Loop,
-    /// It is past the bound (1.54, 1.55).
+    /// It is past the bound there (1.62, 1.63).
     Bound,
 }
 
-/// A tree with its links read through (1.45 to 1.57).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Through {
-    /// Each file that stands, at its own path or at a link's, in the order
-    /// of the paths: the path, and the path of the file whose bytes it
-    /// holds, which is its own for a file that the tree lists (1.51).
-    pub files: Vec<(Vec<u8>, Vec<u8>)>,
-    /// Each nested tree, at its own path or under a link read through.
-    pub nested: Vec<Vec<u8>>,
-    /// Each link that is not read through, at each path at which it
-    /// stands, with why (1.56).
-    pub left_out: Vec<(Vec<u8>, NotThrough)>,
-    /// Whether the tree is read whole: no link is past the bound (1.57).
-    pub whole: bool,
+/// Why entries are no tree's, with the first path, in the order of paths,
+/// that shows it (1.66).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotATree {
+    /// The path is given twice.
+    Twice(Vec<u8>),
+    /// The path lies beneath one at which an entry stands.
+    Beneath(Vec<u8>),
 }
 
-impl Through {
-    /// Returns the folders that are projects (1.15), in the order of their
-    /// paths: the top, as [`TOP`], and each folder in which the tree itself
-    /// lists a `pyproject.toml`. One that stands at a link's path makes no
-    /// project (1.52).
-    #[must_use]
-    pub fn projects(&self) -> Vec<Vec<u8>> {
-        let mut folders = vec![TOP.as_bytes().to_vec()];
-        for (path, of) in &self.files {
-            let (folder, name) = parted(path);
-            if path == of && name == b"pyproject.toml" && !folder.is_empty() {
-                folders.push(folder.to_vec());
-            }
-        }
-        folders.sort();
-        folders
+/// A tree read through its links (1.33).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Through {
+    /// Each file that stands, in the order of the paths: the path, and the
+    /// path of the file whose bytes it holds, which is its own for a file
+    /// that the tree lists (1.58).
+    pub files: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Each nested tree, at its own path or at a path through a link.
+    pub nested: Vec<Vec<u8>>,
+    /// Each link that is left out, at each path at which it is, with why
+    /// (1.64).
+    pub left_out: Vec<(Vec<u8>, NotThrough)>,
+    /// Whether the reading is cut at the bound: a link is left out as past
+    /// it (1.65).
+    pub cut: bool,
+}
+
+/// What links add, in paths and in bytes (1.59 to 1.61).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Added {
+    /// How many paths.
+    paths: usize,
+    /// How many bytes those paths hold together.
+    bytes: usize,
+}
+
+impl Added {
+    /// Returns whether this is more than `bound` allows, in paths or in
+    /// bytes (1.62).
+    fn passes(self, bound: Self) -> bool {
+        self.paths > bound.paths || self.bytes > bound.bytes
     }
 }
 
-/// A place inside a tree that a link's way reaches (1.36).
+/// A place inside a tree that a link leads to (1.40).
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Place {
     /// A folder, by its path; the top's is empty.
@@ -82,7 +95,8 @@ fn joined(folder: &[u8], name: &[u8]) -> Vec<u8> {
     }
 }
 
-/// Returns the path of `path` from `folder`, where it stands under it.
+/// Returns the path of `path` from `folder`, where it stands under it,
+/// each name whole.
 fn under<'path>(folder: &[u8], path: &'path [u8]) -> Option<&'path [u8]> {
     if folder.is_empty() {
         return Some(path);
@@ -97,15 +111,16 @@ fn stands<'tree>(entries: &'tree [Entry], place: &[u8]) -> Option<&'tree Stands>
 }
 
 /// Returns whether `place` is a folder of `entries`: the top, or a place
-/// under which an entry stands (1.36).
+/// under which an entry stands (1.39).
 fn is_folder(entries: &[Entry], place: &[u8]) -> bool {
     let holds = |entry: &Entry| under(place, &entry.path).is_some();
     place.is_empty() || entries.iter().any(holds)
 }
 
 /// Returns where the link at `link` of `entries` leads by its `target`,
-/// read from the folder in which it stands (1.34 to 1.44); `reading` are
-/// the links whose ways are being read, this one's on the way to them.
+/// read from the folder in which the tree lists it (1.36 to 1.48);
+/// `reading` are the links whose targets are being read, this one's on the
+/// way to them.
 fn leads(
     entries: &[Entry],
     link: &[u8],
@@ -147,35 +162,38 @@ fn leads(
     Ok(place)
 }
 
-/// Returns whether a link to `folder` is a loop where the links on the way
-/// to it, itself among them, stand in the folders `stood`: the folder is
-/// one of those, or a folder above one (1.48, 1.49).
+/// Returns whether a link that leads to `folder` is left out as a loop
+/// where the links read through on the way to it, itself among them, are
+/// listed in the folders `stood`: the folder is one of those, or a folder
+/// above one (1.54, 1.55).
 fn is_loop(folder: &[u8], stood: &[Vec<u8>]) -> bool {
     let open = |held: &Vec<u8>| held == folder || under(folder, held).is_some();
     stood.iter().any(open)
 }
 
 /// Puts into `read` what stands under `folder` at the same paths under
-/// `at`, the path of a link that leads to it and is read through
-/// (1.46, 1.47, 1.49); `stood` are the folders of the links read through
-/// on the way. Each entry met is one path more in `added` (1.53). Returns
-/// whether those are `room` at most.
+/// `at`, a path at which a link that leads to it is read through
+/// (1.52, 1.53, 1.55); `stood` are the folders of the links read through
+/// on the way. Each path met is counted into `with`, with its bytes
+/// (1.59). Returns whether `with` stays within `bound`.
 fn stands_under(
     entries: &[Entry],
     (at, folder): (&[u8], &[u8]),
     stood: &[Vec<u8>],
-    (room, added): (usize, &mut usize),
+    bound: Added,
+    with: &mut Added,
     read: &mut Through,
 ) -> bool {
     for entry in entries {
         let Some(rest) = under(folder, &entry.path) else {
             continue;
         };
-        *added += 1;
-        if *added > room {
+        let here = joined(at, rest);
+        with.paths += 1;
+        with.bytes += here.len();
+        if with.passes(bound) {
             return false;
         }
-        let here = joined(at, rest);
         match &entry.stands {
             Stands::File => read.files.push((here, entry.path.clone())),
             Stands::Nested => read.nested.push(here),
@@ -187,7 +205,7 @@ fn stands_under(
                     stood.push(parted(&entry.path).0.to_vec());
                     if is_loop(&next, &stood) {
                         read.left_out.push((here, NotThrough::Loop));
-                    } else if !stands_under(entries, (&here, &next), &stood, (room, added), read) {
+                    } else if !stands_under(entries, (&here, &next), &stood, bound, with, read) {
                         return false;
                     }
                 }
@@ -197,21 +215,51 @@ fn stands_under(
     true
 }
 
-/// Returns `entries` with their links read through: each file and each
-/// nested tree that stands, at its own path and at each path that a link
-/// read through gives it (1.45 to 1.47), and each link that is not read
-/// through, with why (1.56), the links to folders taken in the order of
-/// their paths and held to the bound (1.53 to 1.55, 1.57).
-#[must_use]
-pub fn through(entries: &[Entry]) -> Through {
+/// Returns why `entries` are no tree's, where they are none: the first
+/// path, in the order of paths, that is given twice or that lies beneath a
+/// path at which an entry stands, and as given twice where it is both
+/// (1.66).
+fn no_tree(entries: &[Entry]) -> Option<NotATree> {
+    let mut paths: Vec<&[u8]> = entries.iter().map(|entry| entry.path.as_slice()).collect();
+    paths.sort_unstable();
+    for (place, path) in paths.iter().enumerate() {
+        // In their order, a path that is given twice stands beside itself.
+        if paths.get(place + 1) == Some(path) {
+            return Some(NotATree::Twice(path.to_vec()));
+        }
+        let slashes = (0..path.len()).filter(|at| path.get(*at) == Some(&b'/'));
+        let mut above = slashes.filter_map(|slash| path.get(..slash));
+        if above.any(|above| paths.binary_search(&above).is_ok()) {
+            return Some(NotATree::Beneath(path.to_vec()));
+        }
+    }
+    None
+}
+
+/// Returns `entries` read through their links: each file and each nested
+/// tree that stands, at its own path and at each path through a link
+/// (1.51 to 1.53, 1.57), each file with the path of the file whose bytes
+/// it holds (1.58), and each link that is left out at a path, with why
+/// (1.64), the links to folders taken in the order of their paths and
+/// held to the bound in paths and in bytes (1.59 to 1.63, 1.65).
+///
+/// # Errors
+///
+/// [`NotATree`], where a path is given twice or lies beneath a path at
+/// which an entry stands (1.66).
+pub fn through(entries: &[Entry]) -> Result<Through, NotATree> {
+    if let Some(why) = no_tree(entries) {
+        return Err(why);
+    }
     let mut sorted: Vec<&Entry> = entries.iter().collect();
     sorted.sort();
-    let bound = entries.len().max(LEAST);
-    let mut read = Through {
-        whole: true,
-        ..Through::default()
+    let listed = entries.iter().map(|entry| entry.path.len());
+    let bound = Added {
+        paths: entries.len().max(LEAST),
+        bytes: listed.sum::<usize>().max(LEAST_BYTES),
     };
-    let mut added = 0;
+    let mut read = Through::default();
+    let mut added = Added::default();
     for Entry { path, stands } in sorted {
         let target = match stands {
             Stands::File => {
@@ -231,19 +279,19 @@ pub fn through(entries: &[Entry]) -> Through {
             Ok(Place::Folder(folder)) if is_loop(&folder, &stood) => {
                 read.left_out.push((path.clone(), NotThrough::Loop));
             }
-            Ok(Place::Folder(_)) if !read.whole => {
+            Ok(Place::Folder(_)) if read.cut => {
                 read.left_out.push((path.clone(), NotThrough::Bound));
             }
             Ok(Place::Folder(folder)) => {
-                let (mut beneath, mut more) = (Through::default(), 0);
-                let room = (bound - added, &mut more);
-                if stands_under(entries, (path, &folder), &stood, room, &mut beneath) {
-                    added += more;
+                let (mut beneath, mut with) = (Through::default(), added);
+                let places = (path.as_slice(), folder.as_slice());
+                if stands_under(entries, places, &stood, bound, &mut with, &mut beneath) {
+                    added = with;
                     read.files.append(&mut beneath.files);
                     read.nested.append(&mut beneath.nested);
                     read.left_out.append(&mut beneath.left_out);
                 } else {
-                    read.whole = false;
+                    read.cut = true;
                     read.left_out.push((path.clone(), NotThrough::Bound));
                 }
             }
@@ -252,5 +300,5 @@ pub fn through(entries: &[Entry]) -> Through {
     read.files.sort();
     read.nested.sort();
     read.left_out.sort();
-    read
+    Ok(read)
 }

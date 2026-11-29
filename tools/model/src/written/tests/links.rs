@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a tree's links read through, each against a statement of 1.12 to 1.14 and 1.33 to 1.57 of `docs/spec/graph.md`: where a link leads, here; what stands at a link's path, in `links/standing.rs`; and the bound, in `links/bound.rs`.
+//! The tests of the reading of a tree through its links, each against a statement of 1.33 to 1.66 of `docs/spec/graph.md`: where a link leads, here; what stands at each path, and the links left out, in `links/standing.rs`; the bound, in `links/bound.rs`, and what it counts, in paths and in bytes, in `links/counted.rs`; and entries that are no tree's, in `links/refused.rs`.
 //!
 //! Where Python has an answer for a tree, the test's doc states it: Python 3.15.2 was asked, isolated, for the module at each link's path of the tree as it stands on a disk, and for the file that the module was loaded from as the system resolves it.
 
 use crate::written::{Entry, NotThrough, Stands, Through, through};
 
 mod bound;
+mod counted;
+mod refused;
 mod standing;
+
+/// Returns `entries` read through their links; a test that calls it gives
+/// a tree's entries.
+fn read(entries: &[Entry]) -> Through {
+    through(entries).expect("the entries are a tree's")
+}
 
 /// Returns the entry of a file at `path`.
 fn file(path: &str) -> Entry {
@@ -57,7 +65,7 @@ fn at_links(read: &Through) -> Vec<(Vec<u8>, Vec<u8>)> {
 /// Expected behavior:
 /// - under `again` and under `folder` stands each file of `pkg`, at the same path from it, with that file's path;
 /// - `through.py` and `tolink.py` are files that hold the bytes of `pkg/kept.py`;
-/// - no link is left out, and the tree is read whole.
+/// - no link is left out, and the reading is not cut at the bound.
 #[test]
 fn a_link_to_a_link_and_a_link_through_a_link_lead_where_those_links_lead() {
     let tree = [
@@ -70,7 +78,7 @@ fn a_link_to_a_link_and_a_link_through_a_link_lead_where_those_links_lead() {
         link("tolink.py", "through.py"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(
         at_links(&read),
@@ -85,7 +93,7 @@ fn a_link_to_a_link_and_a_link_through_a_link_lead_where_those_links_lead() {
             ("tolink.py", "pkg/kept.py"),
         ])
     );
-    assert_eq!((left_out(&read), read.whole), (Vec::new(), true));
+    assert_eq!((left_out(&read), read.cut), (Vec::new(), false));
 }
 
 /// A target's parts `.` and empty count for nothing, a part `..` names the folder above, and a `/` after a file leads to nothing.
@@ -110,7 +118,7 @@ fn a_target_is_read_part_by_part_and_a_slash_after_a_file_leads_to_nothing() {
         link("linkslash.py", "dots.py/"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(
         at_links(&read),
@@ -158,7 +166,7 @@ fn a_link_to_what_the_tree_does_not_hold_by_its_exact_bytes_leads_to_nothing() {
         link("beyond.py", "pkg/absent/../kept.py"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(at_links(&read), [(b"bytes.py".to_vec(), named)]);
     assert_eq!(
@@ -194,7 +202,7 @@ fn a_link_that_leaves_the_tree_by_its_root_by_a_climb_or_by_a_nested_tree_leads_
         link("across.py", "vendor/kept/../../pkg/__init__.py"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(at_links(&read), Vec::new());
     assert_eq!(
@@ -211,7 +219,7 @@ fn a_link_that_leaves_the_tree_by_its_root_by_a_climb_or_by_a_nested_tree_leads_
     );
 }
 
-/// A link that leads back to itself is a loop, and a link whose way meets a link that leads nowhere inside leads as that one does.
+/// A link whose target comes back to the link itself leads nowhere, and a link whose target meets a link that does not lead inside the tree leads as that one does.
 ///
 /// Scenario: a tree holds `pkg/kept.py` and eleven links: `one` to `two` and `two` to `one`; `self.py` to `self.py`; `third.py` to `one/kept.py`; `ring/a` to `b/x`, `ring/b` to `c/x` and `ring/c` to `a/x`, three that lead round; `out` to `/srv` and `via_out.py` to `out/kept.py`; `gone` to `absent` and `via_gone.py` to `gone/kept.py`. Python finds no module `one`.
 ///
@@ -236,7 +244,7 @@ fn a_link_back_to_itself_is_a_loop_and_a_way_that_meets_a_link_leads_as_that_lin
         link("via_gone.py", "gone/kept.py"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(
         read.left_out,
@@ -259,7 +267,7 @@ fn a_link_back_to_itself_is_a_loop_and_a_way_that_meets_a_link_leads_as_that_lin
 
 /// A link to the folder in which it stands, or to a folder above that one, is a loop.
 ///
-/// Scenario: a tree holds `pkg/helper.py` and `pkg/sub/deep.py`, and five links: `pkg/loop` to `.`, the folder in which it stands; `pkg/sub/up` to `..`, the folder above; `pkg/sub/top` to `../..`, the tree's top; `pkg/sub/down` to `../sub/../../pkg/sub`, its own folder by another way; and `pkg/below` to `sub`, a folder beneath its own, which is none of these. Python loads `pkg.loop.helper` and `pkg.loop.loop.loop.helper`, names without end, each from `pkg/helper.py`: this reading stops at the link.
+/// Scenario: a tree holds `pkg/helper.py` and `pkg/sub/deep.py`, and five links: `pkg/loop` to `.`, the folder in which it stands; `pkg/sub/up` to `..`, the folder above; `pkg/sub/top` to `../..`, the tree's top; `pkg/sub/down` to `../sub/../../pkg/sub`, its own folder by another way; and `pkg/below` to `sub`, a folder beneath its own, which is none of these. `CPython` 3.15.2, asked on a disk for a package whose folder holds a link to the folder itself, loaded a module under the link's name and went on so through 32 links one under another, and found no module through a 33rd: this reading leaves each of the four out at every path.
 ///
 /// Expected behavior:
 /// - each of the first four is left out as a loop, at its own path and at its path under `pkg/below`;
@@ -276,7 +284,7 @@ fn a_link_to_the_folder_in_which_it_stands_or_to_one_above_is_a_loop() {
         link("pkg/below", "sub"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(
         read.left_out,
@@ -298,7 +306,7 @@ fn a_link_to_the_folder_in_which_it_stands_or_to_one_above_is_a_loop() {
 
 /// Two links that lead to each other's folders are each read through once.
 ///
-/// Scenario: a tree holds `left/l.py` and `right/r.py`, the link `left/to_right` to `../right` and the link `right/to_left` to `../left`. Python loads `left.to_right.r` from `right/r.py`, and then `left.to_right.to_left.l` and names without end: this reading stops where a link leads to a folder in which a link stands that was read through on the way.
+/// Scenario: a tree holds `left/l.py` and `right/r.py`, the link `left/to_right` to `../right` and the link `right/to_left` to `../left`. `CPython` 3.15.2, asked on a disk for two packages whose folders each hold a link to the other's, loaded `left.to_right`, `left.to_right.to_left` and so on through 32 links one under another, and found no module through a 33rd: this reading leaves a link out at a path where it leads to a folder in which the tree lists a link that is read through on the way.
 ///
 /// Expected behavior:
 /// - `left/to_right/r.py` holds the bytes of `right/r.py`, and `right/to_left/l.py` those of `left/l.py`;
@@ -313,7 +321,7 @@ fn two_links_that_lead_to_each_other_s_folders_are_each_read_through_once() {
         link("right/to_left", "../left"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(
         at_links(&read),
@@ -348,7 +356,7 @@ fn a_link_met_under_a_link_read_through_leads_from_the_folder_in_which_it_stands
         link("app/s", "../store"),
     ];
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     assert_eq!(
         at_links(&read),
@@ -359,4 +367,123 @@ fn a_link_met_under_a_link_read_through_leads_from_the_folder_in_which_it_stands
         ])
     );
     assert_eq!(left_out(&read), Vec::new());
+}
+
+/// A file's name in a target is matched by its exact bytes, as a folder's is: a name that the tree holds in another case of its letters names nothing.
+///
+/// Scenario: a tree holds `pkg/kept.py` and `data/Notes.txt`, and three links: `shout.py` to `pkg/KEPT.py`; `quiet.txt` to `data/notes.txt`; and `exact.py` to `pkg/kept.py`.
+///
+/// Expected behavior:
+/// - `shout.py` and `quiet.txt`, each of which writes a file's name in another case, are left out as leading to nothing;
+/// - `exact.py` is read through, with the path `pkg/kept.py`.
+#[test]
+fn a_file_s_name_in_another_case_of_its_letters_names_nothing() {
+    let tree = [
+        file("pkg/kept.py"),
+        file("data/Notes.txt"),
+        link("shout.py", "pkg/KEPT.py"),
+        link("quiet.txt", "data/notes.txt"),
+        link("exact.py", "pkg/kept.py"),
+    ];
+
+    let read = read(&tree);
+
+    assert_eq!(
+        read.left_out,
+        left(&[
+            ("quiet.txt", NotThrough::Nothing),
+            ("shout.py", NotThrough::Nothing),
+        ])
+    );
+    assert_eq!(at_links(&read), standing(&[("exact.py", "pkg/kept.py")]));
+}
+
+/// A NUL byte in a target is a byte of a name as any other: the target is not cut at it.
+///
+/// Scenario: a tree holds `conf/base.toml`, the link `conf/live.toml` whose target is the bytes `base.toml`, a NUL byte and `.old`, and the link `conf/plain.toml` to `base.toml`. Git 2.50.1 stored such a target whole, and its checkout wrote the link cut at the NUL byte, which the system then followed to the file.
+///
+/// Expected behavior:
+/// - `conf/live.toml` is left out as leading to nothing, since the tree holds no entry of that whole name;
+/// - `conf/plain.toml` is read through, with the path `conf/base.toml`.
+#[test]
+fn a_nul_byte_in_a_target_is_a_byte_of_a_name_as_any_other() {
+    let tree = [
+        file("conf/base.toml"),
+        Entry::at("conf/live.toml", Stands::Link(b"base.toml\0.old".to_vec())),
+        link("conf/plain.toml", "base.toml"),
+    ];
+
+    let read = read(&tree);
+
+    assert_eq!(
+        read.left_out,
+        left(&[("conf/live.toml", NotThrough::Nothing)])
+    );
+    assert_eq!(
+        at_links(&read),
+        standing(&[("conf/plain.toml", "conf/base.toml")])
+    );
+}
+
+/// A target that names, on its way, a link to the folder above leads on from that folder: that link leads inside the tree, though it is left out at its own path.
+///
+/// Scenario: a tree holds `pkg/core.py` and `pkg/sub/x.py`, and three links in `pkg/sub`: `up` to `..`, the folder above its own; `via.py` to `up/core.py`; and `round.py` to `up/sub/up/core.py`, which names `up` twice.
+///
+/// Expected behavior:
+/// - `via.py` and `round.py` are read through, each with the path `pkg/core.py`;
+/// - `up` alone is left out, as a loop at its own path, and nothing stands under it.
+#[test]
+fn a_target_that_names_a_link_to_the_folder_above_leads_on_from_that_folder() {
+    let tree = [
+        file("pkg/core.py"),
+        file("pkg/sub/x.py"),
+        link("pkg/sub/up", ".."),
+        link("pkg/sub/via.py", "up/core.py"),
+        link("pkg/sub/round.py", "up/sub/up/core.py"),
+    ];
+
+    let read = read(&tree);
+
+    assert_eq!(
+        at_links(&read),
+        standing(&[
+            ("pkg/sub/round.py", "pkg/core.py"),
+            ("pkg/sub/via.py", "pkg/core.py"),
+        ])
+    );
+    assert_eq!(read.left_out, left(&[("pkg/sub/up", NotThrough::Loop)]));
+}
+
+/// Each byte of a name counts: a `\`, a space at a name's end and a letter in another normal form of Unicode each make another name.
+///
+/// Scenario: a tree holds `lib/core.py` and `lib/caf\u{e9}.py`, named with a composed letter, and four links in `links`: `back.py`, whose target writes `\` where a path has `/`; `spaced.py`, whose target is that of `plain.py` with a space after it; `other_form.py`, whose target names the second file with its letter decomposed, a plain letter and a combining accent; and `plain.py` to `../lib/core.py`.
+///
+/// Expected behavior:
+/// - `back.py`, `spaced.py` and `other_form.py` are each left out as leading to nothing: the tree holds no entry of those bytes;
+/// - `plain.py` is read through, with the path `lib/core.py`.
+#[test]
+fn a_backslash_a_space_and_another_normal_form_each_make_another_name() {
+    let tree = [
+        file("lib/core.py"),
+        file("lib/caf\u{e9}.py"),
+        link("links/back.py", "..\\lib\\core.py"),
+        link("links/spaced.py", "../lib/core.py "),
+        link("links/other_form.py", "../lib/cafe\u{301}.py"),
+        link("links/plain.py", "../lib/core.py"),
+    ];
+
+    let read = read(&tree);
+
+    assert_eq!(
+        read.left_out,
+        left(&[
+            ("links/back.py", NotThrough::Nothing),
+            ("links/other_form.py", NotThrough::Nothing),
+            ("links/spaced.py", NotThrough::Nothing),
+        ])
+    );
+    assert_eq!(
+        at_links(&read),
+        standing(&[("links/plain.py", "lib/core.py")])
+    );
 }

@@ -1,293 +1,333 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A tree's entries with its links read through: what stands at each
-//! path, each link that is left out with why, and whether the tree is read
-//! whole, by 1.33 to 1.57 of `docs/spec/graph.md`.
+//! The reading of a tree through its links: what stands at each path,
+//! each link that is left out at a path with why, and whether the reading
+//! is cut at the bound, by 1.33 to 1.66 of `docs/spec/graph.md`.
 //!
-//! Where a link leads is read from the entries alone, in `through/way.rs`:
-//! no adapter follows a link, and no system is asked, so a listing gives
-//! one answer wherever it is read.
+//! Where a link leads is read from the entries alone, in `through/way.rs`,
+//! over the folders of `through/listing.rs`: no adapter follows a link,
+//! and no system is asked, so a listing gives one answer wherever it is
+//! read. Nothing of the engine asks this reading: the application reads a
+//! codebase with every link left out.
 
 mod listing;
 mod way;
 
 use std::collections::BTreeMap;
-use std::collections::btree_map::Range;
+use std::ops::Range;
 
-use self::listing::{Listing, above, inside};
+use self::listing::Listing;
 use self::way::{Place, Ways};
 use super::entry::{Entry, Stands};
 use super::path::TreePath;
 
-/// The least that the bound is: what links may add to a tree that lists
-/// fewer entries.
+/// The least that the bound is in paths: what links may add to a tree
+/// that lists fewer entries.
 const LEAST: usize = 10_000;
 
-/// Says why a link is not read through.
+/// The least that the bound is in bytes: what the paths that links add
+/// may hold where the paths that the tree lists hold fewer.
+const LEAST_BYTES: usize = 1_048_576;
+
+/// Says why a link is left out at a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum NotThrough {
     /// It leads outside the tree: its target is written from a system's
     /// root, climbs above the tree's top, or meets a nested tree.
     Outside,
-    /// It leads to nothing: the tree holds nothing at a part of its
-    /// target, a file stands on the way, or the target is empty.
+    /// It leads to nothing: the tree holds nothing under a name of its
+    /// target, a `/` follows a file, or the target is empty.
     Nothing,
-    /// It is a loop: it leads back to itself, or to a folder in which it,
-    /// or a link read through on the way to it, stands, or to one above.
+    /// It is a loop there: its target comes back to the link itself; or
+    /// it leads to the folder in which the tree lists it, or a link read
+    /// through on the way to that path, or to a folder above one.
     Loop,
-    /// It is past the bound: with it, links would add more paths than the
-    /// tree lists itself, or than 10,000 where it lists fewer.
+    /// It is past the bound there: with it, links would add more paths
+    /// than the tree lists entries, or than 10,000 where it lists fewer,
+    /// or paths of more bytes than the tree's own hold, or than 1,048,576
+    /// where those hold fewer.
     Bound,
 }
 
-/// Holds one file that stands in a tree whose links are read through.
+/// Says why entries are no tree's, with the first path, in the order of
+/// paths, that shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotATree {
+    /// The path is given twice.
+    Twice(TreePath),
+    /// The path lies beneath one at which an entry stands: a file, a
+    /// link or a nested tree, beneath which a tree holds nothing.
+    Beneath(TreePath),
+}
+
+/// Holds one file that stands in a tree read through its links.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Standing {
-    /// The path at which the file stands: its own, or a link's, or one
-    /// under a link to a folder.
+pub struct Standing<'tree> {
+    /// The path at which the file stands: its own, or a path through a
+    /// link.
     pub path: TreePath,
     /// The path of the file whose bytes it holds, at which
     /// [`Tree::bytes`](super::Tree::bytes) gives them: `path` itself for a
-    /// file that the tree lists, and another path for a file that stands
-    /// at a link's path.
-    pub bytes_of: TreePath,
+    /// file that the tree lists, and for a file at a path through a link
+    /// the path at which the tree lists the file. It is the entry's own
+    /// path, so that an answer holds no second copy of it.
+    pub bytes_of: &'tree TreePath,
 }
 
-/// Holds one link that is not read through, at a path at which it stands.
+/// Holds one link that is left out, at a path at which it stands.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LeftOut {
-    /// The path: the link's own, or one under a link to a folder.
+    /// The path: the link's own, or one under a link that is read
+    /// through.
     pub path: TreePath,
-    /// Why the link is not read through.
+    /// Why the link is left out there.
     pub why: NotThrough,
 }
 
-/// Holds a tree's entries with its links read through, each list in the
-/// order of its paths, byte by byte.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReadThrough {
+/// Holds a tree read through its links, each list in the order of its
+/// paths, byte by byte.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReadThrough<'tree> {
     /// Each file that stands, with the path of the file whose bytes it
-    /// holds. A `pyproject.toml` whose two paths differ stands only at a
-    /// link's path, and its `bytes_of` is where the tree lists the file.
-    pub files: Vec<Standing>,
-    /// Each nested tree, at its own path and under a link read through.
+    /// holds.
+    pub files: Vec<Standing<'tree>>,
+    /// Each nested tree, at its own path and at each path through a link.
     pub nested: Vec<TreePath>,
-    /// Each link that is not read through, at each path at which it
-    /// stands, with why.
+    /// Each link that is left out, at each path at which it is, with why.
     pub left_out: Vec<LeftOut>,
-    /// Whether the tree is read whole: `false` exactly where a link is
-    /// left out as past the bound. This is the one statement of it: who
-    /// answers from this reading carries it, and works it out from
-    /// nothing else.
-    pub whole: bool,
+    /// Whether the reading is cut at the bound: `true` exactly where a
+    /// link is left out as past the bound. This is the one statement of
+    /// it: who answers from this reading carries it, and works it out
+    /// from nothing else.
+    pub cut: bool,
 }
 
-/// One folder that is being read at a link's path.
-struct Reading<'listing, 'tree> {
-    /// The path at which what stands under the folder stands too.
-    at: Vec<u8>,
+/// What links add, in paths and in bytes.
+#[derive(Clone, Copy, Default)]
+struct Added {
+    /// How many paths.
+    paths: usize,
+    /// How many bytes those paths hold together.
+    bytes: usize,
+}
+
+impl Added {
+    /// Returns whether this is more than `bound` allows, in paths or in
+    /// bytes.
+    fn passes(self, bound: Self) -> bool {
+        self.paths > bound.paths || self.bytes > bound.bytes
+    }
+}
+
+/// One folder that is being read at a path at which a link stands.
+struct Reading {
+    /// How many bytes of the path being written name that path.
+    at: usize,
     /// How many bytes of an entry's path name the folder and the `/`
     /// after it.
     skip: usize,
     /// The entries under the folder that are still to read.
-    rest: Range<'listing, &'tree [u8], &'tree Stands>,
-    /// The folder in which the link stands that led here.
-    stood: &'tree [u8],
+    rest: Range<usize>,
+    /// The folder in which the tree lists the link that led here.
+    stood: usize,
 }
 
-/// What reads the links of one listing through.
+/// What reads one listing through its links.
 struct Reader<'listing, 'tree> {
     /// The listing.
     listing: &'listing Listing<'tree>,
     /// Where each link leads.
-    ways: Ways<'tree>,
-    /// How often each folder is one in which a link being read through
-    /// stands, or a folder above one.
-    open: BTreeMap<&'tree [u8], usize>,
+    ways: Ways,
+    /// How many links that are being read through the tree lists in each
+    /// folder, for the folders with one or more.
+    open: BTreeMap<usize, usize>,
     /// What stands, as far as it is read.
-    read: ReadThrough,
+    read: ReadThrough<'tree>,
 }
 
-impl<'listing, 'tree> Reader<'listing, 'tree> {
-    /// Counts `folder` and each folder above it as open once more.
-    fn open(&mut self, folder: &'tree [u8]) {
-        let mut folder = Some(folder);
-        while let Some(open) = folder {
-            *self.open.entry(open).or_insert(0) += 1;
-            folder = (!open.is_empty()).then(|| above(open));
-        }
+impl Reader<'_, '_> {
+    /// Returns whether a link to `folder` is a loop at the path being
+    /// read: the tree lists a link that is being read through in that
+    /// folder or in one under it. The folders under a folder are numbered
+    /// together, so this is one look.
+    fn is_open(&self, folder: usize) -> bool {
+        let under = folder..=self.listing.last(folder);
+        self.open.range(under).next().is_some()
     }
 
-    /// Counts `folder` and each folder above it as open once less.
-    fn shut(&mut self, folder: &'tree [u8]) {
-        let mut folder = Some(folder);
-        while let Some(open) = folder {
-            if let Some(count) = self.open.get_mut(open) {
-                *count = count.saturating_sub(1);
-                if *count == 0 {
-                    self.open.remove(open);
-                }
-            }
-            folder = (!open.is_empty()).then(|| above(open));
-        }
-    }
-
-    /// Puts what stands at `at` for the entry at `real`: a file, a nested
-    /// tree, or a link, which is read through or left out. Returns the
-    /// folder to read at `at`, where the entry is a link to a folder that
-    /// is no loop.
-    fn put(&mut self, at: &[u8], real: &'tree [u8], stands: &'tree Stands) -> Option<&'tree [u8]> {
-        let Ok(path) = TreePath::new(at) else {
-            return None;
-        };
-        let led = match stands {
-            Stands::File => Ok(Place::File(real)),
+    /// Puts what stands at the path `at` for the entry at `place`: a
+    /// file, a nested tree, or a link, which is read through to a file or
+    /// left out. Returns the folder to read at `at`, where the entry is a
+    /// link that leads to a folder and is no loop there.
+    fn put(&mut self, at: &[u8], place: usize) -> Option<usize> {
+        let entry = self.listing.entry(place)?;
+        let led = match &entry.stands {
+            Stands::File => Ok(Place::File(place)),
             Stands::Nested => {
-                self.read.nested.push(path);
+                self.read.nested.extend(TreePath::new(at));
                 return None;
             }
-            Stands::Link(_) => self.ways.leads(self.listing, real),
+            Stands::Link(_) => self.ways.leads(self.listing, place),
         };
         let why = match led {
             Ok(Place::File(of)) => {
-                if let Ok(bytes_of) = TreePath::new(of) {
-                    self.read.files.push(Standing { path, bytes_of });
-                }
+                let bytes_of = &self.listing.entry(of)?.path;
+                let path = TreePath::new(at).ok()?;
+                self.read.files.push(Standing { path, bytes_of });
                 return None;
             }
             Ok(Place::Folder(folder)) => {
-                let stood = above(real);
-                if !inside(folder, stood) && !self.open.contains_key(folder) {
+                let listed_in = self.listing.listed_in(place);
+                if !self.listing.holds(folder, listed_in) && !self.is_open(folder) {
                     return Some(folder);
                 }
                 NotThrough::Loop
             }
             Err(why) => why,
         };
+        let path = TreePath::new(at).ok()?;
         self.read.left_out.push(LeftOut { path, why });
         None
     }
 
-    /// Reads `folder` at the path of the link `link`, and each folder that
-    /// a link under it leads to in turn. Returns how many paths the link
-    /// adds, each one under it at which an entry stands; or nothing where
-    /// they are more than `room`, the reading given up where it passes
-    /// them.
-    fn under(&mut self, link: &'tree [u8], folder: &'tree [u8], room: usize) -> Option<usize> {
-        let mut added = 0_usize;
-        let mut stack = vec![self.reading(link.to_vec(), folder, above(link))];
-        while let Some(top) = stack.last_mut() {
-            let Some((&real, &stands)) = top.rest.next() else {
-                if let Some(done) = stack.pop() {
-                    self.shut(done.stood);
-                }
+    /// Reads `folder` at the path of the link at `link`, and each folder
+    /// that a link under it leads to in turn, and counts each path under
+    /// the link at which an entry stands into `with`, with its bytes.
+    /// Returns the count, or nothing where it passes `bound`, the reading
+    /// given up where it does.
+    ///
+    /// One path is written, and each folder being read holds how much of
+    /// it is its own: no step keeps a path of its own.
+    fn under(
+        &mut self,
+        link: usize,
+        folder: usize,
+        bound: Added,
+        mut with: Added,
+    ) -> Option<Added> {
+        let mut at = self.listing.entry(link)?.path.as_bytes().to_vec();
+        let mut readings = vec![self.reading(at.len(), folder, link)];
+        while let Some(reading) = readings.last_mut() {
+            let Some(place) = reading.rest.next() else {
+                let stood = reading.stood;
+                readings.pop();
+                self.shut(stood);
                 continue;
             };
-            let rest = real.get(top.skip..).unwrap_or_default();
-            let at = [top.at.as_slice(), b"/", rest].concat();
-            added += 1;
-            if added > room {
-                for reading in stack {
-                    self.shut(reading.stood);
-                }
+            let real = self.listing.entry(place)?.path.as_bytes();
+            at.truncate(reading.at);
+            at.push(b'/');
+            at.extend_from_slice(real.get(reading.skip..).unwrap_or_default());
+            with.paths += 1;
+            with.bytes += at.len();
+            if with.passes(bound) {
+                self.open.clear();
                 return None;
             }
-            if let Some(next) = self.put(&at, real, stands) {
-                stack.push(self.reading(at, next, above(real)));
+            if let Some(next) = self.put(&at, place) {
+                readings.push(self.reading(at.len(), next, place));
             }
         }
-        Some(added)
+        Some(with)
     }
 
-    /// Returns the reading of `folder` at the path `at`, by a link that
-    /// stands in the folder `stood`, which it counts as open.
-    fn reading(
-        &mut self,
-        at: Vec<u8>,
-        folder: &'tree [u8],
-        stood: &'tree [u8],
-    ) -> Reading<'listing, 'tree> {
-        self.open(stood);
+    /// Returns the reading of `folder` at a path of `at` bytes, by the
+    /// link at `link`, whose own folder it counts as open.
+    fn reading(&mut self, at: usize, folder: usize, link: usize) -> Reading {
+        let stood = self.listing.listed_in(link);
+        *self.open.entry(stood).or_insert(0) += 1;
         Reading {
             at,
-            skip: if folder.is_empty() {
-                0
-            } else {
-                folder.len() + 1
-            },
+            skip: self.listing.slashed(folder),
             rest: self.listing.under(folder),
             stood,
         }
     }
+
+    /// Counts one link fewer as being read through in `stood`.
+    fn shut(&mut self, stood: usize) {
+        if let Some(count) = self.open.get_mut(&stood) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                self.open.remove(&stood);
+            }
+        }
+    }
 }
 
-/// Returns `entries`, a tree's listing, with its links read through.
+/// Returns `entries`, a tree's listing, read through its links.
 ///
 /// Where a link leads is read from its target and the entries alone, part
 /// by part by `/` and each name by its exact bytes, from the folder in
-/// which the link stands: nothing is asked of a system, so the entries of
-/// a working tree and of a revision are read alike, on every machine. A
-/// link that leads to a file of the tree gives its path that file; one
-/// that leads to a folder gives its path what stands under the folder,
-/// links among it, each read from the folder in which it stands itself.
-/// Every other link is left out, with why ([`NotThrough`]).
+/// which the tree lists the link: nothing is asked of a system, so the
+/// entries of a working tree and of a revision are read alike, on every
+/// machine. A link that leads to a file of the tree gives its path that
+/// file; one that leads to a folder gives its path what stands under the
+/// folder, links among it, each read from the folder in which the tree
+/// lists it. Every other link is left out there, with why
+/// ([`NotThrough`]).
 ///
 /// The links to folders are taken in the order of their paths, whatever
-/// order the entries are given in, and add as many paths as the entries
-/// are at most, or 10,000 where they are fewer, a path being counted
-/// wherever an entry stands under a link: the first whose reading would
-/// pass that is left out whole, and so is each one after it, and the
-/// answer then says that the tree is not read whole
-/// ([`ReadThrough::whole`]). So the answer holds at most twice the
-/// entries, or 10,000 paths more than them, however the links are laid,
-/// and the reading looks at no more.
+/// order the entries are given in, and are held to the bound: together
+/// they add as many paths as the entries are at most, or 10,000 where
+/// they are fewer, and paths of as many bytes as the entries' own at
+/// most, or 1,048,576 where those hold fewer, a path being counted
+/// wherever an entry stands under a link. The first whose reading would
+/// pass either is left out whole, and so is each one after it, and the
+/// answer then says that it is cut at the bound ([`ReadThrough::cut`]).
 ///
-/// The entries are a tree's: each path once, and nothing beneath a file,
-/// a link or a nested tree. No bytes are read: [`Standing::bytes_of`]
-/// names the file to ask a tree for.
-#[must_use]
-pub fn read_through(entries: &[Entry]) -> ReadThrough {
-    let listing = Listing::of(entries);
-    let bound = listing.len().max(LEAST);
+/// So the answer's paths hold at most twice the bytes of the entries'
+/// own, or 1,048,576 more than them, however the links are laid, and the
+/// reading takes time and memory within a small multiple of the entries'
+/// bytes and of the answer's: it looks at no path past the bound, keeps
+/// one path while it reads, and looks each name up in its own folder. No
+/// bytes are read: [`Standing::bytes_of`] names the file to ask a tree
+/// for.
+///
+/// # Errors
+///
+/// [`NotATree`], where the entries are no tree's: a path is given twice,
+/// or lies beneath a path at which an entry stands. The first such path
+/// in the order of paths is named, whatever order the entries are given
+/// in.
+pub fn read_through(entries: &[Entry]) -> Result<ReadThrough<'_>, NotATree> {
+    let listing = Listing::of(entries)?;
+    let bound = Added {
+        paths: listing.len().max(LEAST),
+        bytes: listing.bytes().max(LEAST_BYTES),
+    };
     let mut reader = Reader {
-        ways: Ways::default(),
+        ways: Ways::of(&listing),
         open: BTreeMap::new(),
-        read: ReadThrough {
-            files: Vec::new(),
-            nested: Vec::new(),
-            left_out: Vec::new(),
-            whole: true,
-        },
+        read: ReadThrough::default(),
         listing: &listing,
     };
-    let listed: Vec<_> = listing.under(b"").collect();
-    let mut added = 0_usize;
-    for (&real, &stands) in listed {
-        let Some(folder) = reader.put(real, real, stands) else {
+    let mut added = Added::default();
+    for place in 0..listing.len() {
+        let Some(entry) = listing.entry(place) else {
+            continue;
+        };
+        let Some(folder) = reader.put(entry.path.as_bytes(), place) else {
             continue;
         };
         let read = &reader.read;
         let kept = (read.files.len(), read.nested.len(), read.left_out.len());
-        let room = bound.saturating_sub(added);
-        if let Some(more) = read
-            .whole
-            .then(|| reader.under(real, folder, room))
-            .flatten()
-        {
-            added += more;
+        let more = (!read.cut)
+            .then(|| reader.under(place, folder, bound, added))
+            .flatten();
+        if let Some(more) = more {
+            added = more;
             continue;
         }
         reader.read.files.truncate(kept.0);
         reader.read.nested.truncate(kept.1);
         reader.read.left_out.truncate(kept.2);
-        reader.read.whole = false;
-        if let Ok(path) = TreePath::new(real) {
-            let why = NotThrough::Bound;
-            reader.read.left_out.push(LeftOut { path, why });
-        }
+        reader.read.cut = true;
+        let (path, why) = (entry.path.clone(), NotThrough::Bound);
+        reader.read.left_out.push(LeftOut { path, why });
     }
     let mut read = reader.read;
     read.files.sort_unstable();
     read.nested.sort_unstable();
     read.left_out.sort_unstable();
-    read
+    Ok(read)
 }

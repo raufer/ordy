@@ -4,8 +4,8 @@
 
 use ports::{Revision, Tree, TreeError, TreePath};
 use ports_suite::tree::{
-    Folder, Prepared, assert_follows_bytes, assert_holds, assert_reads_links_through,
-    assert_refuses, assert_tells, assert_tokens_as_asked,
+    Folder, Prepared, assert_follows_bytes, assert_holds, assert_refuses, assert_tells,
+    assert_tokens_as_asked,
 };
 
 use crate::git::{add, checkout, commit, git, listed_by_git};
@@ -14,13 +14,12 @@ use crate::room::{room, working};
 
 /// The working tree of a clean checkout holds what was recorded.
 ///
-/// Scenario: the suite's head, twenty files, eighteen links and two nested repositories, is recorded in a repository, whose working tree is a clean checkout of it.
+/// Scenario: the suite's head, eighteen files, four links and two nested repositories, is recorded in a repository, whose working tree is a clean checkout of it.
 ///
 /// Expected behavior:
 /// - the tree says that it is the working tree;
 /// - the entries stand in the order of their paths, byte by byte, each path once, and are the head's: each file, each link with its target, and each nested repository as a nested tree, never entered;
 /// - the bytes of each file are the head's, the tokens are one for each file, and two files carry equal tokens exactly where their bytes are equal;
-/// - it lists nothing beneath a link and each link with its recorded target, and its listing, read through, is the answer written out for the head, with the head's bytes at the path of the file whose bytes each file holds;
 /// - its paths are the ones that git itself lists in the working tree.
 #[test]
 fn the_working_tree_of_a_clean_checkout_holds_what_was_recorded() {
@@ -30,7 +29,6 @@ fn the_working_tree_of_a_clean_checkout_holds_what_was_recorded() {
 
     assert_eq!(tree.revision(), Revision::Working);
     assert_holds(&tree, &Prepared::head());
-    assert_reads_links_through(&tree, &Prepared::head(), &Prepared::head_read_through());
     assert_eq!(
         paths(&tree),
         Ok(listed_by_git(folder.home(), folder.path()))

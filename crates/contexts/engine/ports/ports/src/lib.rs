@@ -8,9 +8,9 @@
 //! in tests, and the other files what the trait says in. The crate holds the
 //! trait of a tree today ([`Tree`], with [`WorkingTrees`], which gives the
 //! working tree at a folder, and [`Revisions`], which gives the tree at a
-//! revision that a caller names), and [`read_through`], which reads a
-//! tree's links through from its entries alone; the cache, recordings and
-//! the worker each arrive as a folder beside it. It holds the trait of a parser too
+//! revision that a caller names), and [`read_through`], the reading of a
+//! tree through its links, from its entries alone; the cache, recordings
+//! and the worker each arrive as a folder beside it. It holds the trait of a parser too
 //! ([`Parser`]), which reads one file's bytes into its facts, with the
 //! encoding that a file declares ([`declared_encoding`]), and the
 //! trait of what reads a project's file ([`Projects`]) into what it states
@@ -47,7 +47,7 @@ pub use parser::{MemoryParser, Parser, declared_encoding};
 pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot};
 
 pub use tree::{
-    Carried, Changes, Entry, LeftOut, MemoryFolders, MemoryRevisions, MemoryTree, Moved,
+    Carried, Changes, Entry, LeftOut, MemoryFolders, MemoryRevisions, MemoryTree, Moved, NotATree,
     NotThrough, ReadThrough, Revision, Revisions, Standing, Stands, Token, Tree, TreeError,
     TreePath, WorkingTrees, read_through,
 };

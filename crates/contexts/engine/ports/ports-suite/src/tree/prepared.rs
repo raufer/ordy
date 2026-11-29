@@ -89,9 +89,9 @@ impl Prepared {
         Ok(tree)
     }
 
-    /// Returns the base that every adapter is given: twenty files,
-    /// seventeen links and two nested trees, placed so that each check
-    /// has what it asks.
+    /// Returns the base that every adapter is given: eighteen files, three
+    /// links and two nested trees, placed so that each check has what it
+    /// asks.
     ///
     /// `a-b.py`, `a.py` and `a/x.py` stand in that order byte by byte, and
     /// in another folder by folder. `pkg/twin_a.py` and `pkg/twin_b.py`
@@ -100,9 +100,7 @@ impl Prepared {
     /// byte by byte, and after it by a signed byte or by the letter
     /// decomposed. `links/escape` points out of the
     /// tree, `links/folder` at the folder `pkg`, and `links/moving` at a
-    /// file. `vendor/kept` and `vendor/old` are nested trees. The other
-    /// links are one of each kind that a reading through meets, and
-    /// `links.rs` says where each leads.
+    /// file. `vendor/kept` and `vendor/old` are nested trees.
     #[must_use]
     pub fn base() -> Self {
         Self::unchanged()
@@ -146,13 +144,8 @@ impl Prepared {
             .nested("vendor/new")
     }
 
-    /// Returns what the base and the head both hold, unchanged: twelve
-    /// files, sixteen links and one nested tree.
-    ///
-    /// After `links/escape`, `links/folder` and `links/moving`, which the
-    /// two trees hold from the first, each link is one kind that a reading
-    /// through meets, and stands after `links/escape` in the order of the
-    /// paths, so that this one stays the first that is no file.
+    /// Returns what the base and the head both hold, unchanged: ten
+    /// files, two links and one nested tree.
     fn unchanged() -> Self {
         Self::new()
             .file("README.md", "one\n")
@@ -161,22 +154,6 @@ impl Prepared {
             .file("a/x.py", "inside = 'a'\n")
             .link("links/escape", "../../outside.txt")
             .link("links/folder", "../pkg")
-            .link("links/letter", b"../pkg/caf\xe9.py")
-            .link("links/more", "moving")
-            .link("links/nothing", "../pkg/absent.py")
-            .link("links/one", "two")
-            .link("links/othercase", "../PKG/kept.py")
-            .link("links/slash", "../a/")
-            .link("links/through.py", "folder/kept.py")
-            .link("links/two", "one")
-            .link("links/under", "../vendor/kept/inside.py")
-            .link("links/up", "..")
-            .link("links/vendored", "../vendor/kept")
-            .link("links/whole", "/outside/whole.txt")
-            .file("round/left/one.py", "one = 1\n")
-            .link("round/left/to_right", "../right")
-            .link("round/right/to_left", "../left")
-            .file("round/right/two.py", "two = 2\n")
             .file("pkg/__init__.py", "")
             .file("pkg/caf\u{e9}.py", "accent = True\n")
             .file("pkg/cafz.py", "sibling = 'z'\n")

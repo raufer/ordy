@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the bound on what links add to a tree, against 1.53 to 1.55 and 1.57 of `docs/spec/graph.md`.
+//! The tests of the bound on what links add to a tree, in paths and in bytes, against 1.59 to 1.65 of `docs/spec/graph.md`.
 
-use super::{file, left, left_out, link};
-use crate::written::{Entry, NotThrough, through};
+use super::{file, left, left_out, link, read};
+use crate::written::{Entry, NotThrough, Through};
+
+/// Returns how many files of `read` stand at a path that opens with
+/// `prefix`.
+pub(super) fn under(read: &Through, prefix: &[u8]) -> usize {
+    let beneath = |(path, _): &&(Vec<u8>, Vec<u8>)| path.starts_with(prefix);
+    read.files.iter().filter(beneath).count()
+}
 
 /// Returns the entries of `count` files in the folder `folder`.
-fn folder_of(folder: &str, count: usize) -> Vec<Entry> {
+pub(super) fn folder_of(folder: &str, count: usize) -> Vec<Entry> {
     let named = |number: usize| file(&format!("{folder}/f{number:05}.py"));
     (0..count).map(named).collect()
 }
@@ -18,7 +25,7 @@ fn folder_of(folder: &str, count: usize) -> Vec<Entry> {
 /// - `a` and `b` are read through: 10,000 paths stand under them;
 /// - `c`, whose one path would be the 10,001st, is left out as past the bound, and so is `e`, after it;
 /// - `d.py`, a link to a file, is read through all the same, `g` is left out as leading to nothing and `side/up` as a loop;
-/// - the tree is not read whole.
+/// - the reading is cut at the bound.
 #[test]
 fn links_add_as_many_paths_as_the_bound_and_each_link_to_a_folder_from_the_first_past_it_is_left_out()
  {
@@ -34,7 +41,7 @@ fn links_add_as_many_paths_as_the_bound_and_each_link_to_a_folder_from_the_first
         link("side/up", ".."),
     ]);
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     let under = |link: &[u8]| {
         let beneath = |(path, _): &&(Vec<u8>, Vec<u8>)| path.starts_with(link);
@@ -51,7 +58,7 @@ fn links_add_as_many_paths_as_the_bound_and_each_link_to_a_folder_from_the_first
         ])
     );
     assert_eq!(under(b"d.py"), 1);
-    assert!(!read.whole);
+    assert!(read.cut);
 }
 
 /// A link to a folder that stands after one past the bound is left out as past the bound too, though what it would add fits.
@@ -61,14 +68,14 @@ fn links_add_as_many_paths_as_the_bound_and_each_link_to_a_folder_from_the_first
 /// Expected behavior:
 /// - `m` is read through, and `n` is left out as past the bound;
 /// - `o`, after `n` in the order of the paths, is left out as past the bound too, and no file stands under it;
-/// - the tree is not read whole.
+/// - the reading is cut at the bound.
 #[test]
 fn a_link_to_a_folder_after_one_past_the_bound_is_left_out_though_it_would_fit() {
     let mut tree = folder_of("big", 6_000);
     tree.extend(folder_of("one", 1));
     tree.extend([link("m", "big"), link("n", "big"), link("o", "one")]);
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     let under = |link: &[u8]| {
         let beneath = |(path, _): &&(Vec<u8>, Vec<u8>)| path.starts_with(link);
@@ -80,7 +87,7 @@ fn a_link_to_a_folder_after_one_past_the_bound_is_left_out_though_it_would_fit()
         left(&[("n", NotThrough::Bound), ("o", NotThrough::Bound)])
     );
     assert_eq!(under(b"o/"), 0);
-    assert!(!read.whole);
+    assert!(read.cut);
 }
 
 /// The bound is the number of the tree's entries where that is more than 10,000.
@@ -88,7 +95,7 @@ fn a_link_to_a_folder_after_one_past_the_bound_is_left_out_though_it_would_fit()
 /// Scenario: the members are two trees, each a folder `big` of files and the link `a` to it: one of 10,001 files, 10,002 entries in all, and one of 10,002 files beside a second link, `b`, to `big`, 10,004 entries in all.
 ///
 /// Expected behavior:
-/// - in the first, `a` adds 10,001 paths, which the bound of 10,002 holds, and the tree is read whole;
+/// - in the first, `a` adds 10,001 paths, which the bound of 10,002 holds, and the reading is not cut at the bound;
 /// - in the second, `a` adds 10,002 paths, and `b`, which would bring them to 20,004, is left out as past the bound of 10,004.
 #[test]
 fn the_bound_is_the_number_of_the_tree_s_entries_where_that_is_more_than_10_000() {
@@ -97,15 +104,15 @@ fn the_bound_is_the_number_of_the_tree_s_entries_where_that_is_more_than_10_000(
     let mut second = folder_of("big", 10_002);
     second.extend([link("a", "big"), link("b", "big")]);
 
-    let (first, second) = (through(&first), through(&second));
+    let (first, second) = (read(&first), read(&second));
 
     assert_eq!(
-        (first.files.len(), left_out(&first), first.whole),
-        (20_002, Vec::new(), true)
+        (first.files.len(), left_out(&first), first.cut),
+        (20_002, Vec::new(), false)
     );
     assert_eq!(second.files.len(), 20_004);
     assert_eq!(second.left_out, left(&[("b", NotThrough::Bound)]));
-    assert!(!second.whole);
+    assert!(second.cut);
 }
 
 /// A link that is read through under another counts as one path of what that one adds, with what stands under it.
@@ -121,7 +128,7 @@ fn a_link_read_through_under_another_counts_as_one_path_with_what_stands_under_i
         let mut tree = folder_of("far", files);
         tree.push(link("near/n", "../far"));
         tree.extend(["a", "b", "c"].map(|at| link(at, "near")));
-        through(&tree)
+        read(&tree)
     };
 
     let (fits, passes) = (tree(3_332), tree(3_333));
@@ -144,7 +151,7 @@ fn a_link_read_through_under_another_counts_as_one_path_with_what_stands_under_i
 /// Scenario: a tree holds twelve folders, `d00` to `d11`, each with one file and a link to each of the other eleven, 144 entries in all. Read with no bound, the links would add millions of paths.
 ///
 /// Expected behavior:
-/// - the first link in the order of the paths, `d00/to01`, is left out as past the bound, and the tree is not read whole;
+/// - the first link in the order of the paths, `d00/to01`, is left out as past the bound, and the reading is cut at the bound;
 /// - each of the 132 links is left out at its own path as past the bound, and no file stands at a link's path.
 #[test]
 fn folders_that_each_link_to_every_other_are_read_up_to_the_bound_and_no_further() {
@@ -159,12 +166,65 @@ fn folders_that_each_link_to_every_other_are_read_up_to_the_bound_and_no_further
         }
     }
 
-    let read = through(&tree);
+    let read = read(&tree);
 
     let first = read.left_out.first();
     assert_eq!(first, Some(&(b"d00/to01".to_vec(), NotThrough::Bound)));
-    assert!(!read.whole);
+    assert!(read.cut);
     let bound = |(_, why): &&(Vec<u8>, NotThrough)| *why == NotThrough::Bound;
     assert_eq!(read.left_out.iter().filter(bound).count(), 132);
     assert_eq!((read.left_out.len(), read.files.len()), (132, 12));
+}
+
+/// The links to folders are taken in the order of their whole paths, byte by byte, and not folder by folder.
+///
+/// Scenario: a tree holds a folder `big` of 6,000 files and two links to it, `m-n/all` and `m/all`: the bound is 10,000, and the two together would add 12,000 paths. Byte by byte `m-n/all` is the first, since `-` stands before `/`; folder by folder `m` would be.
+///
+/// Expected behavior:
+/// - `m-n/all` is read through: 6,000 files stand under it;
+/// - `m/all` is left out as past the bound, nothing standing under it.
+#[test]
+fn the_links_are_taken_in_the_order_of_their_whole_paths_byte_by_byte() {
+    let mut tree = folder_of("big", 6_000);
+    tree.extend([link("m/all", "../big"), link("m-n/all", "../big")]);
+
+    let read = read(&tree);
+
+    assert_eq!(
+        (under(&read, b"m-n/all/"), under(&read, b"m/all/")),
+        (6_000, 0)
+    );
+    assert_eq!(read.left_out, left(&[("m/all", NotThrough::Bound)]));
+}
+
+/// A link that is past the bound at its own path is read through at each path at which it stands under a link that is read through.
+///
+/// Scenario: a tree holds a folder `big` of 4,000 files, the link `hub/in` to `../big`, and the links `a`, `b` and `c` to `hub`: the bound is 10,000. Each of the three would add 4,001 paths, the link `in` and what it gives; `hub/in` stands after them in the order of paths.
+///
+/// Expected behavior:
+/// - `a` and `b` are read through, and `in` is read through under each: 4,000 files stand under `a/in` and under `b/in`;
+/// - `c`, with which the paths would be 12,003, is left out as past the bound, and so is `hub/in` at its own path, after it: nothing stands under either;
+/// - the reading is cut at the bound.
+#[test]
+fn a_link_past_the_bound_at_its_own_path_is_read_through_under_links_that_are_read_through() {
+    let mut tree = folder_of("big", 4_000);
+    tree.extend([
+        link("hub/in", "../big"),
+        link("a", "hub"),
+        link("b", "hub"),
+        link("c", "hub"),
+    ]);
+
+    let read = read(&tree);
+
+    assert_eq!(
+        (under(&read, b"a/in/"), under(&read, b"b/in/")),
+        (4_000, 4_000)
+    );
+    assert_eq!(
+        read.left_out,
+        left(&[("c", NotThrough::Bound), ("hub/in", NotThrough::Bound)])
+    );
+    assert_eq!((under(&read, b"c/"), under(&read, b"hub/in/")), (0, 0));
+    assert!(read.cut);
 }

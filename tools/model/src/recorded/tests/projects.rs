@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A tree's projects read from its description by hand: which projects it has and in what order, which of them is a file's own, and the codebase that the model is given where no root is given.
+//! A tree's description read by hand: which projects it has and in what order, which of them is a file's own, the codebase that the model is given where no root is given, and a typed description that cannot be read.
 
 use crate::written::{Found, Rooted};
 
-use super::super::Tree;
+use super::super::hand::made;
+use super::super::{Text, Tree};
 
 /// Returns a tree of `roots`, then `last`, with `projects` and no file.
 fn tree(roots: &[&str], last: &[&str], projects: &[(&str, &[&str])]) -> Tree {
@@ -133,4 +134,35 @@ fn where_no_root_is_given_a_tree_is_a_codebase_of_its_projects() {
         plain.by_projects().found,
         Found::Projects(vec![inferred("a"), inferred("d")])
     );
+}
+
+/// A tree made by hand whose description of a file cannot be read is not made.
+///
+/// Scenario: Two trees of one root are described as the trees made by hand are typed, each with an empty file and a file that is asked: in the one the file asked holds `import p`, and in the other its statement is typed `imprt p`, which is nothing that a file holds.
+///
+/// Expected behavior:
+/// - the first is made: its empty file holds nothing, and its other file holds the statement and is the one file asked;
+/// - the second is not made, so that the census of the recorded files misses it.
+#[test]
+fn a_tree_made_by_hand_whose_description_cannot_be_read_is_not_made() {
+    let read = made(
+        "by-hand",
+        &["a"],
+        &[],
+        &[],
+        &[("a/p.py", ""), ("a/u.py", "? import p")],
+    );
+    let unread = made(
+        "by-hand",
+        &["a"],
+        &[],
+        &[],
+        &[("a/p.py", ""), ("a/u.py", "? imprt p")],
+    );
+
+    let read = read.unwrap();
+    assert_eq!(read.text("a/p.py"), Some(&Text::Nothing));
+    assert_eq!(read.text("a/u.py"), Text::read("import p").as_ref());
+    assert_eq!(read.asked, ["a/u.py"]);
+    assert_eq!(unread, None);
 }

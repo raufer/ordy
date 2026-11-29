@@ -12,7 +12,7 @@ type File = (&'static str, &'static str);
 /// then `last`, with the `projects` that give those roots; none where
 /// what a file is said to hold cannot be read, so that a description
 /// typed wrongly makes no tree, and the census misses it.
-fn made(
+pub(super) fn made(
     name: &str,
     roots: &[&str],
     last: &[&str],

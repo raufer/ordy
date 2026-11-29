@@ -166,3 +166,167 @@ fn a_rule_file_that_is_not_yaml_holds_no_rule_and_nothing_of_it_is_asked() {
         assert_eq!(far.scans(), 0, "{mode}");
     }
 }
+
+/// Settings that state a rule are found however their YAML is laid out.
+///
+/// Scenario: beside the stand-in rule file, the root `perch.yaml` states
+/// one rule under `rules`. The members are six layouts of it: a list in
+/// brackets whose closing bracket stands at the depth of `rules`; one
+/// whose item stands at that depth; a text in quotes whose closing quote
+/// stands alone on the next line, at the depth of its key; one whose first
+/// line ends with a backslash and which goes on at the depth of its key;
+/// one that goes on less deep than its key; and one that goes on after a
+/// tab. The run reports, and the change's one test is quiet.
+///
+/// Expected behavior:
+/// - each member prints one finding of `semantic`, at line 1 of
+///   `perch.yaml`, which says that the file states rules and where to move
+///   each rule, and exits 1;
+/// - the stand-in rule is asked each time: one scan is started.
+#[test]
+fn settings_that_state_a_rule_are_found_however_their_yaml_is_laid_out() {
+    let quoted = |text: &str| {
+        format!("rules:\n- name: A-1\n  min: 70\n  gate: true\n  ensure: \"{text}\"\n")
+    };
+    let members = [
+        (
+            "the closing bracket at the key's depth",
+            "rules: [\n  {name: A-1, min: 70, gate: true, ensure: It holds.}\n]\n".to_owned(),
+        ),
+        (
+            "the item at the key's depth",
+            "rules: [\n{name: A-1, min: 70, gate: true, ensure: It holds.}\n  ]\n".to_owned(),
+        ),
+        ("the closing quote alone", quoted("It holds.\n  ")),
+        (
+            "a backslash at the line's end",
+            quoted("It holds \\\n  here."),
+        ),
+        ("less deep than its key", quoted("It holds\n here.")),
+        ("after a tab", quoted("It holds\n\there.")),
+    ];
+    let found = format!("[semantic] perch.yaml:1: The file states rules, {MOVE}");
+
+    let runs: Vec<_> = members
+        .iter()
+        .map(|(member, text)| {
+            let far = beside(|fake| fake.with_file("/r/perch.yaml", text));
+            let run = ran("semantic", &far);
+            (*member, run.out, run.exit, far.scans())
+        })
+        .collect();
+
+    let expected: Vec<_> = members
+        .iter()
+        .map(|(member, _)| (*member, vec![found.clone()], Exit::Findings, 1))
+        .collect();
+    assert_eq!(runs, expected);
+}
+
+/// Settings that do not read as YAML are a finding of their own.
+///
+/// Scenario: beside the stand-in rule file, the root `perch.yaml` holds
+/// two lines: a key with its value, and under it, deeper, a second key
+/// with a value, where YAML admits no key. The run reports, and the
+/// change's one test is quiet.
+///
+/// Expected behavior:
+/// - one finding of `semantic` is printed, at line 2 of `perch.yaml`, the
+///   line of the second key: it opens with the tool's sentence that the
+///   file does not read as YAML, so the tool cannot tell whether it states
+///   rules, gives the parser's reason, which is not empty and names no
+///   place, after it (` at line `) or before it (`error: line `), and
+///   closes with what to do;
+/// - the exit is 1;
+/// - the stand-in rule is asked: one scan is started.
+#[test]
+fn settings_that_do_not_read_as_yaml_are_a_finding_of_their_own() {
+    let far = beside(|fake| fake.with_file("/r/perch.yaml", "model: fast\n      rules: [x]\n"));
+
+    let run = ran("semantic", &far);
+
+    let reason = run.out.first().and_then(|line| {
+        line.strip_prefix(
+            "[semantic] perch.yaml:2: The file does not read as YAML, so the tool cannot tell whether it states rules: ",
+        )?
+        .strip_suffix(
+            ". — fix: Write the file as YAML that reads, and state each rule in a `.yaml` file directly under `.perch/rules/`, where the tool reads it.",
+        )
+    });
+    assert_eq!(run.out.len(), 1, "{:?}", run.out);
+    assert!(
+        reason.is_some_and(|reason| {
+            !reason.is_empty()
+                && !reason.contains(" at line ")
+                && !reason.starts_with("error: line ")
+        }),
+        "{:?}",
+        run.out
+    );
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(far.scans(), 1);
+}
+
+/// Settings that read and state no rule are silent, however their YAML is
+/// laid out.
+///
+/// Scenario: beside the stand-in rule file, the root `perch.yaml` states
+/// `scan_types` and a note in quotes over two lines, and no rule. The
+/// members are two layouts of the note: its second line stands at the
+/// margin, where the keys stand; and it opens with a tab. The run reports,
+/// and the change's one test is quiet.
+///
+/// Expected behavior:
+/// - each member prints nothing on standard output and exits 0;
+/// - the stand-in rule is asked each time: one scan is started.
+#[test]
+fn settings_that_read_and_state_no_rule_are_silent_however_their_yaml_is_laid_out() {
+    for second in ["", "\t"] {
+        let text = format!("scan_types: [lint]\nnote: \"It holds\n{second}here.\"\n");
+        let far = beside(|fake| fake.with_file("/r/perch.yaml", &text));
+
+        let run = ran("semantic", &far);
+
+        assert_eq!((run.out.len(), run.exit), (0, Exit::Clean), "{second:?}");
+        assert_eq!(far.scans(), 1, "{second:?}");
+    }
+}
+
+/// Settings that cannot be read as text are a finding, and a folder of
+/// that name that holds a file is none.
+///
+/// Scenario: beside the stand-in rule file, the members are three trees:
+/// one where a file stands at the root `perch.yaml` that the machine cannot
+/// read as text; one where `perch.yaml` is a folder that holds a file; and
+/// one with no `perch.yaml`. The run reports, and the change's one test is
+/// quiet.
+///
+/// Expected behavior:
+/// - the file that cannot be read prints one finding of `semantic`, at
+///   line 1 of `perch.yaml`: the file does not read as YAML, so the tool
+///   cannot tell whether it states rules, since it cannot be read as UTF-8
+///   text, with what to do; and the run exits 1;
+/// - the folder, and the tree with no `perch.yaml`, print nothing and exit
+///   0;
+/// - the stand-in rule is asked each time: one scan is started.
+#[test]
+fn settings_that_cannot_be_read_as_text_are_a_finding_and_a_folder_that_holds_a_file_is_none() {
+    let unread = beside(|fake| fake.unread("/r/perch.yaml"));
+    let folder = beside(|fake| fake.with_file("/r/perch.yaml/notes.md", "Notes.\n"));
+    let absent = beside(|fake| fake);
+
+    let said = ran("semantic", &unread);
+    let quiet = [ran("semantic", &folder), ran("semantic", &absent)];
+
+    assert_eq!(
+        said.out,
+        [
+            "[semantic] perch.yaml:1: The file does not read as YAML, so the tool cannot tell whether it states rules: it cannot be read as UTF-8 text. — fix: Write the file as YAML that reads, and state each rule in a `.yaml` file directly under `.perch/rules/`, where the tool reads it."
+        ]
+    );
+    assert_eq!(said.exit, Exit::Findings);
+    for run in &quiet {
+        assert_eq!((run.out.len(), run.exit), (0, Exit::Clean), "{:?}", run.out);
+    }
+    assert_eq!([unread.scans(), folder.scans(), absent.scans()], [1, 1, 1]);
+}

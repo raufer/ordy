@@ -11,6 +11,11 @@
 //!   at any depth;
 //! - rules stated in the root `perch.yaml`, as a list or under `rules`.
 //!
+//! Settings that do not read as YAML are a finding as well, at the line
+//! where the parser refuses them, or at the first where the file cannot be
+//! read as UTF-8 text: perch reads its settings with a reader of its own,
+//! so the tool cannot tell whether they state a rule.
+//!
 //! A second rule of one id is a finding too, and is put to nothing: perch
 //! would keep the one it read last, in silence.
 
@@ -20,11 +25,14 @@ use serde_json::Value;
 
 use crate::finding::Finding;
 use crate::semantic::OWN;
-use crate::semantic::rules::{FOLDER, Read, names, parse};
+use crate::semantic::rules::{FOLDER, Read, names, parse, refused};
 use crate::system::System;
 
 /// perch's own settings, at the repository's root.
 pub const SETTINGS: &str = "perch.yaml";
+
+/// What to do about settings that the tool cannot read.
+const READABLE: &str = "Write the file as YAML that reads, and state each rule in a `.yaml` file directly under `.perch/rules/`, where the tool reads it.";
 
 /// What to do about rules that only perch would read.
 const MOVE: &str =
@@ -39,16 +47,35 @@ fn unread(path: &str, what: &str) -> Finding {
     Finding::new(OWN, path, 1, &message, MOVE)
 }
 
+/// A finding at perch's settings, which do not read for `why`, at line `at`:
+/// perch may read rules there that the tool cannot see.
+fn untold(at: u32, why: &str) -> Finding {
+    let message = format!(
+        "The file does not read as YAML, so the tool cannot tell whether it states rules: {why}."
+    );
+    Finding::new(OWN, SETTINGS, at, &message, READABLE)
+}
+
 /// Reads every rule file of the repository at `root`, and says where rules
 /// stand that this reader does not read.
 #[must_use]
 pub fn read(system: &dyn System, root: &Path) -> Read {
     let mut read = Read::default();
-    if let Ok(text) = system.read(&root.join(SETTINGS))
-        && states_rules(&text)
-    {
-        let what = "The file states rules";
-        read.faults.push(unread(SETTINGS, what));
+    let settings = root.join(SETTINGS);
+    // Whether the settings stand in the tree as a rule file that is not read
+    // does below: a file, or a folder that holds nothing.
+    let stands = || system.list(root).contains(&settings) && system.list(&settings).is_empty();
+    match system.read(&settings) {
+        Ok(text) => match states_rules(&text) {
+            Ok(true) => read.faults.push(unread(SETTINGS, "The file states rules")),
+            Ok(false) => {}
+            Err((at, why)) => read.faults.push(untold(at, &why)),
+        },
+        Err(_) if stands() => {
+            read.faults
+                .push(untold(1, "it cannot be read as UTF-8 text"));
+        }
+        Err(_) => {}
     }
     for file in system.list(&root.join(FOLDER)) {
         let Some(name) = file.file_name().and_then(|name| name.to_str()) else {
@@ -122,13 +149,17 @@ fn holds_rules(system: &dyn System, path: &Path) -> bool {
 }
 
 /// Whether the text of perch's settings states a rule: it is a list that
-/// holds an item, or a map whose `rules` holds one. Settings that do not
-/// read as YAML state none that perch could read either.
-fn states_rules(text: &str) -> bool {
+/// holds an item, or a map whose `rules` holds one. The text is read as
+/// widely as the parser reads, with no option that refuses more: perch
+/// reads its settings with a reader of its own, which may read what this
+/// one refuses. So settings that do not read here are not known to state no
+/// rule, and the answer is then where the parser refuses them, and why.
+fn states_rules(text: &str) -> Result<bool, (u32, String)> {
     let stated = |list: &Value| list.as_array().is_some_and(|rules| !rules.is_empty());
     match serde_saphyr::from_str::<Value>(text) {
-        Ok(Value::Object(settings)) => settings.get("rules").is_some_and(stated),
-        Ok(list @ Value::Array(_)) => stated(&list),
-        Ok(Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) | Err(_) => false,
+        Ok(Value::Object(settings)) => Ok(settings.get("rules").is_some_and(stated)),
+        Ok(list @ Value::Array(_)) => Ok(stated(&list)),
+        Ok(Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => Ok(false),
+        Err(error) => Err(refused(&error)),
     }
 }

@@ -164,7 +164,8 @@ def child(file, roots, module):
             if module is None or given(module, full):
                 line = run(file, module)
             os.write(write_end, line.encode())
-        except BaseException as error:  # noqa: BLE001
+        # Whatever the child raises ends the recording: its parent reads the status.
+        except BaseException as error:
             os.write(2, f"{file} on {' '.join(roots)}: {error!r}\n".encode())
             status = 1
         os._exit(status)

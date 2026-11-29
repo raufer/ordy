@@ -166,3 +166,49 @@ fn a_rule_file_that_is_not_yaml_holds_no_rule_and_nothing_of_it_is_asked() {
         assert_eq!(far.scans(), 0, "{mode}");
     }
 }
+
+/// Settings whose text in quotes goes on less deep than its key, or after a
+/// tab, are no YAML and state no rule.
+///
+/// Scenario: beside the stand-in rule file, the root `perch.yaml` holds a
+/// list of one rule under `rules`, whose sentence stands in double quotes
+/// over two lines. The members are the settings whose second line opens
+/// one space in, less deep than the rule's keys, and with a tab; beside
+/// them stand the settings whose second line opens four spaces in. The run
+/// reports, and the change's one test is quiet.
+///
+/// Expected behavior:
+/// - each member prints nothing and exits 0, as settings that do not read
+///   as YAML;
+/// - the settings whose second line opens four spaces in print one finding
+///   of `semantic`, at line 1 of `perch.yaml`, which says that the file
+///   states rules, and exit 1;
+/// - the stand-in rule is asked each time: one scan is started.
+#[test]
+fn settings_whose_quoted_text_goes_on_less_deep_than_its_key_or_after_a_tab_state_no_rule() {
+    let settings = |second: &str| {
+        format!(
+            "scan_types: [lint]\nrules:\n- name: STRAY-RULE\n  min: 70\n  gate: true\n  ensure: \"It holds\n{second}here.\"\n"
+        )
+    };
+    for second in [" ", "\t"] {
+        let far = beside(|fake| fake.with_file("/r/perch.yaml", &settings(second)));
+
+        let run = ran("semantic", &far);
+
+        assert_eq!((run.out.len(), run.exit), (0, Exit::Clean), "{second:?}");
+        assert_eq!(far.scans(), 1, "{second:?}");
+    }
+    let far = beside(|fake| fake.with_file("/r/perch.yaml", &settings("    ")));
+
+    let run = ran("semantic", &far);
+
+    assert_eq!(
+        run.out,
+        [format!(
+            "[semantic] perch.yaml:1: The file states rules, {MOVE}"
+        )]
+    );
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(far.scans(), 1);
+}

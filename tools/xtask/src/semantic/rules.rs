@@ -201,6 +201,9 @@ fn line(at: u64) -> u32 {
 pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
     let options = serde_saphyr::options! {
         strict_booleans: true,
+        // A text in quotes that goes on less deep than its key, or after a
+        // tab, is refused, which the parser otherwise reads.
+        strict_indentation: true,
         merge_keys: MergeKeyPolicy::AsOrdinary,
         with_snippet: false,
     };
@@ -246,7 +249,10 @@ pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
 /// a text, in the file's order; none for a file that is not a list of maps.
 #[must_use]
 pub fn names(text: &str) -> Vec<String> {
-    let items = serde_saphyr::from_str::<Option<Vec<BTreeMap<String, Value>>>>(text);
+    let items = serde_saphyr::from_str_with_options::<Option<Vec<BTreeMap<String, Value>>>>(
+        text,
+        serde_saphyr::options! { strict_indentation: true },
+    );
     let named = |item: &BTreeMap<String, Value>| item.get("name")?.as_str().map(str::to_owned);
     (items.ok().flatten().iter().flatten())
         .filter_map(named)

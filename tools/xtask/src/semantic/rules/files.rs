@@ -126,7 +126,11 @@ fn holds_rules(system: &dyn System, path: &Path) -> bool {
 /// read as YAML state none that perch could read either.
 fn states_rules(text: &str) -> bool {
     let stated = |list: &Value| list.as_array().is_some_and(|rules| !rules.is_empty());
-    match serde_saphyr::from_str::<Value>(text) {
+    let read = serde_saphyr::from_str_with_options::<Value>(
+        text,
+        serde_saphyr::options! { strict_indentation: true },
+    );
+    match read {
         Ok(Value::Object(settings)) => settings.get("rules").is_some_and(stated),
         Ok(list @ Value::Array(_)) => stated(&list),
         Ok(Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) | Err(_) => false,

@@ -3,7 +3,13 @@
 //! file that is not YAML holds no rule.
 
 use super::{PATH, assert_rule_file_faults, ids, with};
-use crate::semantic::rules::parse;
+use crate::semantic::rules::{names, parse};
+
+/// A rule file whose one rule, `R-1`, states its sentence in double quotes
+/// over lines 4 and 5, line 5 opening with `second`.
+fn continued(second: &str) -> String {
+    format!("- name: R-1\n  min: 70\n  gate: false\n  ensure: \"It holds\n{second}here.\"\n")
+}
 
 /// A value is what YAML says it is, whatever stands after it.
 ///
@@ -130,7 +136,8 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
 /// block; `min` stated a second time; a key four spaces in, under a key
 /// that has its value; the rules under a key `rules`; a second document,
 /// found at its first item; an item that is a text; and a text in quotes
-/// that never closes, which opens on the file's last line.
+/// that never closes, found on the line after the file's last, where the
+/// text runs out.
 ///
 /// Expected behavior:
 /// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
@@ -161,7 +168,7 @@ fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
         ),
         (
             "- name: R-1\n  ensure: \"never closed\n".to_owned(),
-            2,
+            3,
             "a text in quotes that never closes",
         ),
     ];
@@ -233,4 +240,61 @@ fn an_empty_file_and_a_file_of_comments_alone_hold_no_rule_and_no_fault() {
         assert_eq!(ids(text), [""; 0], "{text:?}");
         assert_eq!(assert_rule_file_faults(text), [], "{text:?}");
     }
+}
+
+/// A text in quotes that goes on less deep than its key, or after a tab,
+/// makes the file no YAML.
+///
+/// Scenario: a rule states its sentence in double quotes over lines 4 and
+/// 5. The members are the file whose line 5 opens one space in, less deep
+/// than the rule's keys, and the file whose line 5 opens with a tab;
+/// beside them stands the file whose line 5 opens four spaces in.
+///
+/// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
+/// - each member gives no rule and one finding, at line 5, which opens
+///   with the tool's sentence that the file is not YAML that reads as a
+///   list of rules, so it holds none;
+/// - the file whose line 5 opens four spaces in gives the rule `R-1` and
+///   no finding.
+#[test]
+fn a_quoted_text_that_goes_on_less_deep_than_its_key_or_after_a_tab_makes_the_file_no_yaml() {
+    let sound = continued("    ");
+    for second in [" ", "\t"] {
+        let text = continued(second);
+        let found = assert_rule_file_faults(&text);
+
+        assert_eq!(ids(&text), [""; 0], "{second:?}");
+        assert_eq!(
+            found.iter().map(|(at, _)| *at).collect::<Vec<_>>(),
+            [5],
+            "{second:?}: {found:?}"
+        );
+        assert!(
+            found.iter().all(|(_, said)| said.starts_with(
+                "The file is not YAML that reads as a list of rules, so it holds none: "
+            )),
+            "{second:?}: {found:?}"
+        );
+    }
+    assert_eq!(ids(&sound), ["R-1"]);
+    assert_eq!(assert_rule_file_faults(&sound), []);
+}
+
+/// A file whose text in quotes goes on less deep than its key, or after a
+/// tab, names no rule.
+///
+/// Scenario: a rule file's one item states the name `R-1`, and its
+/// sentence in double quotes over lines 4 and 5. Three such files are
+/// asked for the names that their items state: line 5 opens one space in,
+/// less deep than the item's keys; with a tab; and four spaces in.
+///
+/// Expected behavior:
+/// - the first two name nothing, as a file that is no list of maps;
+/// - the third names `R-1`.
+#[test]
+fn a_file_whose_quoted_text_goes_on_less_deep_than_its_key_or_after_a_tab_names_no_rule() {
+    assert_eq!(names(&continued(" ")), [""; 0]);
+    assert_eq!(names(&continued("\t")), [""; 0]);
+    assert_eq!(names(&continued("    ")), ["R-1"]);
 }

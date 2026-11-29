@@ -14,19 +14,19 @@ mod given;
 /// The recorded files, each with its family's name, in the order of
 /// [`super::families`].
 const FILES: [(&str, &str); 7] = [
-    ("first", include_str!("../../../tests/python/first.txt")),
-    ("under-0", include_str!("../../../tests/python/under-0.txt")),
-    ("under-1", include_str!("../../../tests/python/under-1.txt")),
+    ("first", include_str!("../../tests/python/first.txt")),
+    ("under-0", include_str!("../../tests/python/under-0.txt")),
+    ("under-1", include_str!("../../tests/python/under-1.txt")),
     (
         "under-2-held",
-        include_str!("../../../tests/python/under-2-held.txt"),
+        include_str!("../../tests/python/under-2-held.txt"),
     ),
     (
         "under-2-bare",
-        include_str!("../../../tests/python/under-2-bare.txt"),
+        include_str!("../../tests/python/under-2-bare.txt"),
     ),
-    ("under-3", include_str!("../../../tests/python/under-3.txt")),
-    ("hand", include_str!("../../../tests/python/hand.txt")),
+    ("under-3", include_str!("../../tests/python/under-3.txt")),
+    ("hand", include_str!("../../tests/python/hand.txt")),
 ];
 
 /// Returns the recorded file of the family `family`, read.

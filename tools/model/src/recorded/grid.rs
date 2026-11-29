@@ -120,7 +120,7 @@ fn tree(
 }
 
 /// Returns the grid's trees of a first part: `p` held in each place as one
-/// of [`KINDS`], save the tree that holds nothing of it. A place that
+/// of the five things, save the tree that holds nothing of it. A place that
 /// holds `p` as a folder or as a package also holds, inside it, a file
 /// that asks `from . import x`.
 #[must_use]
@@ -159,7 +159,7 @@ pub fn first() -> Vec<Tree> {
 /// Returns the grid's trees of a part inside an outer package whose name
 /// `inits` `__init__.py` bear: each place holds a folder `ns` with a
 /// module of its own, in `inits` of the places an `__init__.py` that
-/// extends its path, and `sub` inside it as one of [`KINDS`].
+/// extends its path, and `sub` inside it as one of the five things.
 #[must_use]
 pub fn under(inits: usize) -> Vec<Tree> {
     let states: Vec<(bool, Kind, char)> = [true, false]

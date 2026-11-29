@@ -8,7 +8,7 @@ use facts::{
     Body, Clause, ContentId, Defined, Definition, Enclosure, Extractor, Facts, Guard, Header,
     ParseStatus, Place, Within,
 };
-use model::recorded::{Assigned, BOUNDS, Gives, Text, Tree, families, judge, read};
+use model::recorded::{Assigned, BOUNDS, Gives, Judged, Text, Tree, families, judge, read};
 use model::{Imported, Origin};
 use ordy_graph::{Certainty, Codebase, Found, Graph, Head, LazyMode, Written, kind, link};
 
@@ -200,30 +200,75 @@ fn linked(tree: &Tree, order: &[String]) -> BTreeMap<String, Gives> {
     tree.asked.iter().filter_map(gives).collect()
 }
 
-/// Under roots given in each order, linking reads each recorded statement as Python answered it, or as a bound of the model's list says.
+/// Returns what holding linking to the recorded file at `at` among
+/// [`FILES`] finds, and how many statements its family asks: for each of
+/// its trees, one for each order of its roots and each file asked.
+fn held(at: usize) -> (Judged, usize) {
+    let text = FILES.get(at).copied().unwrap_or_default();
+    let families = families();
+    let trees = families
+        .get(at)
+        .map_or(&[][..], |(_, trees)| trees.as_slice());
+    let asked = |tree: &Tree| tree.orders().len() * tree.asked.len();
+    let judged =
+        read(text).map_or_else(|_| Judged::default(), |recording| judge(&recording, linked));
+    (judged, trees.iter().map(asked).sum())
+}
+
+/// Under roots given in each order, linking reads each recorded statement of a first part, and of the trees made by hand, as Python answered it, or as a bound of the model's list says.
 ///
-/// Scenario: The seven recorded files of the reference model's `tests/python/` are read: what Python 3.15 loaded for each file asked of the 254 trees of the grid and of the 8 trees made by hand, on each order of each tree's roots. Each tree is given to `link` as files with their facts, written from what the tree says each file holds, with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer and to the model's list of bounds.
+/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python 3.15 loaded for each file asked of the 34 trees of the grid in which a first part is held in each of three places as one of five things, and of the 8 trees made by hand, on each order of each tree's roots. Each tree is given to `link` as files with their facts, written from what the tree says each file holds, with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer and to the model's list of bounds.
 ///
 /// Expected behavior:
-/// - no statement of any file is at odds: its file's module name is the name that Python ran it as, or none; its certain edges go to the files that Python loaded, each package's file on the way among them, and to no other; no edge is possible; and it names the external package, or writes the missing import, that Python's error gives, or neither; save where the bound that names the statement says how it differs, and no bound names a statement that reads as Python answered;
-/// - every statement of each family is judged: for each tree, each order of its roots and each file asked;
-/// - every entry of the list of bounds is met.
+/// - no statement of a first part is at odds: its file's module name is the name that Python ran it as, or none; its certain edges go to the files that Python loaded, each package's file on the way among them, and to no other; no edge is possible; and it names the external package, or writes the missing import, that Python's error gives, or neither;
+/// - every statement of that family is judged, 1,806 of them, and none meets a bound;
+/// - no statement of the trees made by hand is at odds: each reads so, or differs as the bound that names it says, and no bound names a statement that reads as Python answered;
+/// - every statement of that family is judged, and every entry of the list of bounds is met there.
 #[test]
-fn linking_reads_each_recorded_statement_as_python_answered_on_each_order_or_as_a_bound_says() {
-    let mut met = BTreeSet::new();
-    for (text, (family, trees)) in FILES.iter().zip(families()) {
-        let recording = read(text).unwrap();
+fn linking_reads_each_recorded_statement_of_a_first_part_and_of_the_trees_made_by_hand_as_python_answered()
+ {
+    let (first, asked_of_first) = held(0);
+    let (hand, asked_by_hand) = held(6);
 
-        let judged = judge(&recording, linked);
+    assert_eq!(first.odds, Vec::<String>::new());
+    assert_eq!((first.judged, asked_of_first), (1806, 1806));
+    assert_eq!(first.met, BTreeSet::new());
+    assert_eq!(hand.odds, Vec::<String>::new());
+    assert_eq!(hand.judged, asked_by_hand);
+    assert_eq!(hand.met, (0..BOUNDS.len()).collect::<BTreeSet<usize>>());
+}
 
-        assert_eq!(judged.odds, Vec::<String>::new(), "{family}");
-        let asked = |tree: &Tree| tree.orders().len() * tree.asked.len();
-        assert_eq!(
-            judged.judged,
-            trees.iter().map(asked).sum::<usize>(),
-            "{family}"
-        );
-        met.extend(judged.met);
+/// Under roots given in each order, linking reads each recorded statement of a part inside an outer package whose name no `__init__.py` bears, or one, as Python answered it.
+///
+/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python 3.15 loaded for each of the eight files asked of the 35 and the 75 trees of the grid in which each of three places holds a folder `ns`, with an `__init__.py` that extends its path in none or in one of them, and `sub` inside it as one of five things, on each of the six orders. Each tree is given to `link` with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer.
+///
+/// Expected behavior:
+/// - no statement of the 35 trees is at odds, as the test of a first part says it, and each of the 1,680 is judged;
+/// - none of the 75 trees, and each of the 3,600 is judged.
+#[test]
+fn linking_reads_each_recorded_statement_inside_a_package_of_one_init_at_most_as_python_answered() {
+    for (at, statements) in [(1, 1680), (2, 3600)] {
+        let (judged, asked) = held(at);
+
+        assert_eq!(judged.odds, Vec::<String>::new(), "{at}");
+        assert_eq!((judged.judged, asked), (statements, statements), "{at}");
     }
-    assert_eq!(met, (0..BOUNDS.len()).collect::<BTreeSet<usize>>());
+}
+
+/// Under roots given in each order, linking reads each recorded statement of a part inside an outer package whose name two or three `__init__.py` bear as Python answered it.
+///
+/// Scenario: Three recorded files of the reference model's `tests/python/` are read: what Python 3.15 loaded for each of the eight files asked of the 45, the 30 and the 35 trees of the grid in which each of three places holds a folder `ns`, with an `__init__.py` that extends its path in two or in three of them, and `sub` inside it as one of five things, on each of the six orders. Each tree is given to `link` with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer.
+///
+/// Expected behavior:
+/// - no statement of the 45 trees of two `__init__.py` whose third place holds `sub` as a package or a module is at odds, as the test of a first part says it, and each of the 2,160 is judged;
+/// - none of the 30 other trees of two, and each of the 1,440 is judged;
+/// - none of the 35 trees of three, and each of the 1,680 is judged.
+#[test]
+fn linking_reads_each_recorded_statement_inside_a_package_of_several_inits_as_python_answered() {
+    for (at, statements) in [(3, 2160), (4, 1440), (5, 1680)] {
+        let (judged, asked) = held(at);
+
+        assert_eq!(judged.odds, Vec::<String>::new(), "{at}");
+        assert_eq!((judged.judged, asked), (statements, statements), "{at}");
+    }
 }

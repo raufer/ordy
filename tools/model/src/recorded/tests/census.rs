@@ -206,7 +206,10 @@ fn a_recorded_text_whose_first_lines_are_gone_is_no_recorded_file() {
     assert_eq!(without_first.line, 1);
     assert_eq!(
         without_first.what,
-        "the opening has `# SPDX-License-Identifier: MIT OR Apache-2.0` here"
+        concat!(
+            "the opening has `# SPDX-License",
+            "-Identifier: MIT OR Apache-2.0` here"
+        )
     );
     assert_eq!(without_opening.line, 1);
     assert_eq!(unnamed.line, 4);

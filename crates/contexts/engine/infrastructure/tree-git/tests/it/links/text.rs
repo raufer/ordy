@@ -8,7 +8,7 @@
 use std::os::unix::fs::symlink;
 
 use ordy_tree_git::Repository;
-use ports_suite::tree::{Prepared, assert_holds, assert_refuses};
+use ports_suite::tree::{Prepared, assert_holds, assert_reads_links_through, assert_refuses};
 
 use crate::git::{checkout, commit, listed_by_git, states};
 use crate::home::{at_home, held, these};
@@ -17,12 +17,13 @@ use crate::room::room;
 
 /// One repository gives one listing, entry for entry, where its checkout holds links and where it holds each link as a plain file because the repository's own configuration states that the system has none.
 ///
-/// Scenario: the head that every adapter is given, with its four links, to a file, to a folder and out of the tree, is recorded in a repository whose working tree holds the links. Git clones it into a second folder with `core.symlinks = false` stated for the clone. Git is asked what the second's index holds and what differs from it, as a user whose own files ignore nothing, and both working trees are listed.
+/// Scenario: the head that every adapter is given, with its eighteen links, one of each kind that a reading through meets, is recorded in a repository whose working tree holds the links. Git clones it into a second folder with `core.symlinks = false` stated for the clone. Git is asked what the second's index holds and what differs from it, as a user whose own files ignore nothing, and both working trees are listed.
 ///
 /// Expected behavior:
-/// - in the second checkout a plain file stands at each of the four links' paths;
-/// - git's index holds each of the four there as a link, and git names no path of the second checkout as changed: it takes each file for its link;
+/// - in the second checkout a plain file stands at each of the eighteen links' paths;
+/// - git's index holds each of the eighteen there as a link, and git names no path of the second checkout as changed: it takes each file for its link;
 /// - the second working tree holds what was prepared, each link with its target byte for byte, and refuses a link's bytes and token as a link's;
+/// - it lists nothing beneath a link, and its listing, read through, is the answer written out for the head, with the prepared bytes at the path of the file whose bytes each file holds;
 /// - the two working trees give the same entries.
 #[test]
 fn one_repository_gives_one_listing_with_links_and_with_each_link_as_a_plain_file() {
@@ -33,8 +34,22 @@ fn one_repository_gives_one_listing_with_links_and_with_each_link_as_a_plain_fil
     let links = [
         "links/escape",
         "links/folder",
+        "links/letter",
+        "links/more",
         "links/moving",
+        "links/nothing",
+        "links/one",
+        "links/othercase",
+        "links/slash",
+        "links/through.py",
+        "links/two",
+        "links/under",
+        "links/up",
+        "links/vendored",
         "links/was_file.py",
+        "links/whole",
+        "round/left/to_right",
+        "round/right/to_left",
     ];
 
     let plain = links
@@ -48,12 +63,13 @@ fn one_repository_gives_one_listing_with_links_and_with_each_link_as_a_plain_fil
     let tree = Repository::open(top).and_then(|repository| repository.working_tree());
     let (first, second) = (held(with_links.path()), held(top));
 
-    assert_eq!(plain, [true; 4]);
+    assert_eq!(plain, [true; 18]);
     assert_eq!(as_links, links.map(str::to_owned).to_vec());
     assert_eq!(changed, "");
     let tree = tree.expect("the second working tree is given");
     assert_holds(&tree, &prepared);
     assert_refuses(&tree, &prepared);
+    assert_reads_links_through(&tree, &prepared, &Prepared::head_read_through());
     assert!(first.is_ok());
     assert_eq!(second, first);
 }

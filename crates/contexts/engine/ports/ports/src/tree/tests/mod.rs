@@ -4,10 +4,12 @@
 //! state: `path.rs` holds how a path is taken, refused and written,
 //! `changes.rs` the plain comparison of two trees and what is made of its
 //! answer, `memory.rs` what the in-memory form refuses, `texts.rs` each
-//! refusal's text, and `given.rs` what the tests build their trees with.
+//! refusal's text, `through.rs` a tree's entries with its links read
+//! through, and `given.rs` what the tests build their trees with.
 
 mod changes;
 mod given;
 mod memory;
 mod path;
 mod texts;
+mod through;

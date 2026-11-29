@@ -1750,6 +1750,8 @@ dependencies = [
 name = "ordy-ports"
 version = "0.0.1"
 dependencies = [
+ "fastrand",
+ "model",
  "ordy-facts",
  "ordy-ports-suite",
  "ordy-written",

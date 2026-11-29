@@ -94,9 +94,9 @@ fn a_tree_whose_tokens_differ_for_the_same_bytes_fails_the_check_that_tokens_fol
 /// Scenario: the suite's base, in memory with no lie, is held with itself to tokens that follow the bytes.
 ///
 /// Expected behavior:
-/// - the check panics, saying that 18 files kept their bytes and 0 did not.
+/// - the check panics, saying that 20 files kept their bytes and 0 did not.
 #[test]
-#[should_panic(expected = "18 files kept their bytes and 0 did not")]
+#[should_panic(expected = "20 files kept their bytes and 0 did not")]
 fn two_trees_that_differ_in_no_file_fail_the_check_that_tokens_follow_bytes() {
     let base = Prepared::base()
         .in_memory(Revision::Fixed("r1".to_owned()))

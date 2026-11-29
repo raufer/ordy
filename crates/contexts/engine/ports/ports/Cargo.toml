@@ -20,6 +20,11 @@ facts.workspace = true
 written.workspace = true
 
 # The in-memory form of each trait passes that trait's suite, in the crate's
-# integration binary: a suite is a test's dependency alone (MAP-012).
+# integration binary: a suite is a test's dependency alone (MAP-012). The
+# reference model, which the reading of a tree's links through is held equal
+# to on drawn trees, and the draws of those trees: `fastrand`'s generator,
+# fixed by the seed that each test states.
 [dev-dependencies]
+fastrand = { version = "2.5.0", default-features = false }
+model = { path = "../../../../../tools/model", version = "0.0.1" }
 ports-suite.workspace = true

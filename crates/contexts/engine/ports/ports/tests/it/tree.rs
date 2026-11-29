@@ -10,8 +10,8 @@ use ordy_ports::{
 };
 use ports_suite::tree::{
     Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
-    assert_names_one_revision, assert_refuses, assert_refuses_folders, assert_stands_at,
-    assert_tells, assert_tokens_as_asked,
+    assert_names_one_revision, assert_reads_links_through, assert_refuses, assert_refuses_folders,
+    assert_stands_at, assert_tells, assert_tokens_as_asked,
 };
 
 /// Returns the in-memory form of `prepared`, at the fixed revision `id`.
@@ -30,7 +30,7 @@ fn history() -> Result<MemoryRevisions, TreeError> {
 
 /// The in-memory form holds what it was given, in the order of the paths.
 ///
-/// Scenario: the suite's base, eighteen files, three links and two nested trees, stands in memory at the fixed revision `r1`.
+/// Scenario: the suite's base, twenty files, seventeen links and two nested trees, stands in memory at the fixed revision `r1`.
 ///
 /// Expected behavior:
 /// - the tree says that it is the fixed revision `r1`;
@@ -46,6 +46,28 @@ fn the_in_memory_form_holds_what_it_was_given_in_the_order_of_the_paths() {
 
     assert_eq!(tree.revision(), Revision::Fixed("r1".to_owned()));
     assert_holds(&tree, &prepared);
+}
+
+/// The in-memory form lists its links so that they are read through to the answer written out for each of the suite's trees.
+///
+/// Scenario: the suite's base and its head, each with a link of every kind that a reading through meets, stand in memory, and the listing of each is read through.
+///
+/// Expected behavior:
+/// - each lists nothing beneath a link, and each link with its prepared target, byte for byte;
+/// - each listing, read through, is the answer written out for its tree: each file with the path of the file whose bytes it holds, each nested tree, each link left out with why, and the tree read whole;
+/// - the bytes that each tree gives at the path of the file whose bytes a file holds are the prepared bytes.
+#[test]
+fn the_in_memory_form_lists_its_links_so_that_they_are_read_through_to_the_answer_written_out() {
+    let (base, head) = (Prepared::base(), Prepared::head());
+
+    let trees = (held(&base, "r1"), held(&head, "r2"));
+
+    let (in_base, in_head) = (
+        trees.0.expect("a prepared tree stands in memory"),
+        trees.1.expect("a prepared tree stands in memory"),
+    );
+    assert_reads_links_through(&in_base, &base, &Prepared::base_read_through());
+    assert_reads_links_through(&in_head, &head, &Prepared::head_read_through());
 }
 
 /// The in-memory form gives its tokens as they are asked.

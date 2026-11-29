@@ -17,7 +17,7 @@ use crate::walk::{Read, read};
 /// to what is read, to the parser's pin, to the version of one of Unicode's
 /// tables that the parser reads names with, to the grammar that a file is
 /// read under, or to a bound.
-pub const EXTRACTOR: Extractor = Extractor::new(3);
+pub const EXTRACTOR: Extractor = Extractor::new(4);
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -27,7 +27,7 @@ pub const EXTRACTOR: Extractor = Extractor::new(3);
 /// [`EXTRACTOR`] is raised with the table.
 #[cfg(test)]
 pub(crate) const TABLES: [(&str, &str); 3] = [
-    ("ruff_unicode_names2", "0.0.22"),
+    ("ruff_unicode_names2", "0.0.23"),
     ("unicode-ident", "1.0.27"),
     ("unicode-normalization", "0.1.26"),
 ];

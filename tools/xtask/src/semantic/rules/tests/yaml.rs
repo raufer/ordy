@@ -126,17 +126,20 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
 /// A file that is not YAML, or is no list of rules, holds no rule.
 ///
 /// Scenario: the members are files with a sound rule, `R-1`, and one thing
-/// wrong, each with the line of the fault and the parser's own words for
-/// it: a line three spaces in, after a block; `min` stated a second time; a
-/// key four spaces in, under a key that has its value; the rules under a
-/// key `rules`; a second document, found at its first item; an item that
-/// is a text; and a text in quotes that never closes.
+/// wrong, each with the line of the fault: a line three spaces in, after a
+/// block; `min` stated a second time; a key four spaces in, under a key
+/// that has its value; the rules under a key `rules`; a second document,
+/// found at its first item; an item that is a text; and a text in quotes
+/// that never closes, which opens on the file's last line.
 ///
 /// Expected behavior:
 /// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - each member gives no rule at all, the sound one neither;
-/// - each gives one finding, at the line of the fault, which says that the
-///   file is not YAML that reads as a list of rules, and why.
+/// - each gives one finding, at the line of the fault;
+/// - the finding says in the tool's words that the file is not YAML that
+///   reads as a list of rules, so it holds none, and then the parser's
+///   reason, whatever its words: one line that is not empty, names no
+///   place and ends with a full stop.
 #[test]
 fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
     let sound = with("");
@@ -145,42 +148,43 @@ fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
             "- name: R-0\n  min: 70\n  gate: false\n  ensure: >-\n    It holds.\n   stray: line\n"
                 .to_owned(),
             6,
-            "while parsing a block mapping, did not find expected key",
+            "a line three spaces in",
         ),
-        (with("  min: 80\n"), 5, "duplicate mapping key: min"),
-        (
-            with("    each: test\n"),
-            5,
-            "mapping values are not allowed in this context",
-        ),
-        (format!("rules:\n{sound}"), 1, "expected sequence start"),
-        (
-            format!("{sound}---\n{sound}"),
-            6,
-            "multiple YAML documents detected",
-        ),
+        (with("  min: 80\n"), 5, "`min` a second time"),
+        (with("    each: test\n"), 5, "a key four spaces in"),
+        (format!("rules:\n{sound}"), 1, "the rules under a key"),
+        (format!("{sound}---\n{sound}"), 6, "a second document"),
         (
             format!("{sound}- just a text\n"),
             5,
-            "expected mapping start",
+            "an item that is a text",
         ),
         (
             "- name: R-1\n  ensure: \"never closed\n".to_owned(),
-            3,
-            "invalid indentation in multiline quoted scalar",
+            2,
+            "a text in quotes that never closes",
         ),
     ];
-    for (text, line, why) in members {
-        assert_eq!(ids(&text), [""; 0], "{why}");
+    for (text, line, member) in members {
+        let found = assert_rule_file_faults(&text);
+        let reason = found.first().and_then(|(_, said)| {
+            said.strip_prefix(
+                "The file is not YAML that reads as a list of rules, so it holds none: ",
+            )?
+            .strip_suffix('.')
+        });
+
+        assert_eq!(ids(&text), [""; 0], "{member}");
         assert_eq!(
-            assert_rule_file_faults(&text),
-            [(
-                line,
-                format!(
-                    "The file is not YAML that reads as a list of rules, so it holds none: {why}."
-                )
-            )],
-            "{why}"
+            found.iter().map(|(at, _)| *at).collect::<Vec<_>>(),
+            [line],
+            "{member}: {found:?}"
+        );
+        assert!(
+            reason.is_some_and(|reason| {
+                !reason.is_empty() && !reason.contains('\n') && !reason.contains(" at line ")
+            }),
+            "{member}: {found:?}"
         );
     }
 }

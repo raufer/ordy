@@ -15,7 +15,9 @@
 //! into those edges, as `docs/spec/graph.md` states what an import
 //! statement names. [`laws`] holds each law of those pages
 //! as a property of any [`Implementation`], and the harness that runs a
-//! property over a range of seeds.
+//! property over a range of seeds. [`recorded`] reads what Python itself
+//! loaded for the import statements of small trees, recorded as text, and
+//! holds a reading under given roots to it.
 //!
 //! The model depends on nothing of the workspace, and outside it on
 //! Unicode's tables of identifiers alone, and every answer is a set or a sorted
@@ -24,6 +26,7 @@
 
 pub mod graph;
 pub mod laws;
+pub mod recorded;
 pub mod rules;
 pub mod selector;
 pub mod written;

@@ -11,12 +11,14 @@ use xtask::ci::shape::findings;
 use super::WORKFLOW;
 
 /// Reads a workflow as one YAML document, its booleans strict, so that `on`
-/// stays a key. A text that is no YAML document reads as nothing, which
+/// stays a key, and its indentation strict, so that a text in quotes that
+/// goes on less deep than its key, or after a tab, is no document. A text
+/// that is no YAML document reads as nothing, which
 /// keeps nothing of the structure.
 pub(super) fn parse(text: &str) -> Value {
     serde_saphyr::from_str_with_options::<Value>(
         text,
-        serde_saphyr::options! { strict_booleans: true },
+        serde_saphyr::options! { strict_booleans: true, strict_indentation: true },
     )
     .unwrap_or_default()
 }
@@ -418,4 +420,36 @@ fn an_action_is_pinned_a_checkout_leaves_no_token_and_a_script_is_strict() {
             &["An expression is written inside a `run` script."],
         ),
     ]);
+}
+
+/// A workflow whose text in quotes goes on less deep than its key, or after
+/// a tab, reads as nothing.
+///
+/// Scenario: three workflows of one job, `a`, whose name stands in double
+/// quotes over two lines: the second line opens two spaces in, less deep
+/// than the job's keys; it opens with a tab; and it opens six spaces in.
+///
+/// Expected behavior:
+/// - the first two read as nothing, and among the findings of each is that
+///   the workflow holds no jobs;
+/// - the third reads as a map whose job `a` is named `a b`.
+#[test]
+fn a_workflow_whose_quoted_text_goes_on_less_deep_than_its_key_or_after_a_tab_reads_as_nothing() {
+    let workflow = |second: &str| {
+        format!("on: push\njobs:\n  a:\n    name: \"a\n{second}b\"\n    runs-on: x\n")
+    };
+    for second in ["  ", "\t"] {
+        let text = workflow(second);
+        let document = parse(&text);
+        let found = findings(WORKFLOW.0, &text, &document, &JOBS);
+
+        assert_eq!(document, Value::Null, "{second:?}");
+        assert!(
+            found
+                .iter()
+                .any(|finding| finding.message == "The workflow holds no jobs."),
+            "{second:?}"
+        );
+    }
+    assert_eq!(parse(&workflow("      "))["jobs"]["a"]["name"], "a b");
 }

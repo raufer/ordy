@@ -108,8 +108,9 @@ fn a_rule_of_whole_files_that_read_nothing_of_its_file_is_a_failed_tool() {
 /// a failed tool.
 ///
 /// Scenario: the members are three paths that a change edits, each under a
-/// rule of whole files that covers every path: `perch.yaml` at the root,
-/// which perch reads as its settings; `docs/.gitattributes`, which perch
+/// rule of whole files that covers every path, in a tree whose root
+/// `perch.yaml` holds settings that read as YAML and state no rule:
+/// `perch.yaml` itself, which perch reads as its settings; `docs/.gitattributes`, which perch
 /// reads as attributes of that folder; and `crates/a/src/a[1].rs`, whose
 /// brackets perch reads as a set of characters.
 ///
@@ -130,7 +131,8 @@ fn a_file_that_perch_would_read_as_its_own_or_as_a_pattern_is_a_failed_tool() {
         ),
     ];
     for (path, why) in members {
-        let far = Far::on(editing(path, WHOLE));
+        let settings = "scan_types: [lint]\n";
+        let far = Far::on(editing(path, WHOLE).with_file("/r/perch.yaml", settings));
 
         let run = ran("semantic", &far);
 

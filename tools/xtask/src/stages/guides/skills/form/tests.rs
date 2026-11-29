@@ -463,3 +463,26 @@ fn a_reference_is_linked_from_its_index_when_a_rendered_link_leads_to_it() {
         ]
     );
 }
+
+/// Front matter whose text in quotes goes on at the margin, or after a tab, does not read.
+///
+/// Scenario: three indexes whose description stands in double quotes over two lines: the second line opens at the margin, where the keys stand; it opens with a tab; and it opens two spaces in.
+///
+/// Expected behavior:
+/// - the first two hold front matter that does not read as a mapping: one finding each, at line 1, with the form as its fix;
+/// - the third gives nothing.
+#[test]
+fn front_matter_whose_quoted_text_goes_on_at_the_margin_or_after_a_tab_does_not_read() {
+    let index = |second: &str| {
+        format!("---\nname: x\ndescription: \"It covers y.\n{second}Use when z.\"\n---\n\n# X\n")
+    };
+    let unread = "The front matter does not read as YAML that maps keys to values.";
+    for second in ["", "\t"] {
+        assert_eq!(
+            printed(&[guide(INDEX, &index(second))], &[]),
+            [format!("[GUIDE-004] {INDEX}:1: {unread} — fix: {FORM}")],
+            "{second:?}"
+        );
+    }
+    assert_eq!(printed(&[guide(INDEX, &index("  "))], &[]), [""; 0]);
+}

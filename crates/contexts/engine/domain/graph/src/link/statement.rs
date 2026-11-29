@@ -45,10 +45,10 @@ pub(super) struct From<'given> {
 pub(super) struct Statement<'given> {
     /// The hop word of where the statement stands.
     pub(super) loads: Loads,
-    /// Each reading of the import: one, or one for each project that
-    /// holds a regular package or a module of a part of which the file's
-    /// own project holds none (2.44, 2.45, 2.48); none for a relative name that names
-    /// nothing.
+    /// Each reading of the import: one, or one for each of the several
+    /// places in which the statement is read once (2.44, 2.45, 2.48),
+    /// under 2.44 also for a file whose own project holds one; none for a
+    /// relative name that names nothing.
     pub(super) readings: Vec<Reading>,
     /// A relative name that names nothing, as it is written: what its
     /// missing import is kept by (2.23, 2.27).

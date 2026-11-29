@@ -217,11 +217,11 @@ fn names_its_package(
 /// is looked up by, and what that gives: the whole name of `import a.b.c`;
 /// for `from a.b import c`, `a.b.c`, or `a.b` where the first gives
 /// nothing and the statement names what `a.b` gives (2.17, 2.21); for a
-/// star, `a.b`. There is one reading, or one for each project that holds
-/// a regular package or a module of a part of which the file's own
-/// project holds none (2.44, 2.45, 2.48). `Err` holds a relative name that names
-/// nothing, by its dots, the module named after them and the name
-/// imported (2.23, 2.27).
+/// star, `a.b`. There is one reading, or one for each of the several
+/// places in which the statement is read once (2.44, 2.45, 2.48), under
+/// 2.44 also for a file whose own project holds one. `Err` holds a
+/// relative name that names nothing, by its dots, the module named after
+/// them and the name imported (2.23, 2.27).
 pub(super) fn targets(
     imported: &Imported,
     file: &str,

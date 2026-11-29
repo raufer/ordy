@@ -137,7 +137,8 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
 /// that has its value; the rules under a key `rules`; a second document,
 /// found at its first item; an item that is a text; and a text in quotes
 /// that never closes, found on the line after the file's last, where the
-/// text runs out.
+/// text runs out; and a list in brackets whose closing bracket stands at
+/// the depth of its key.
 ///
 /// Expected behavior:
 /// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
@@ -146,7 +147,8 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
 /// - the finding says in the tool's words that the file is not YAML that
 ///   reads as a list of rules, so it holds none, and then the parser's
 ///   reason, whatever its words: one line that is not empty, names no
-///   place and ends with a full stop.
+///   place, ends where the parser's advice to a caller would begin, at
+///   `, set ` or at `; use `, and closes with a full stop.
 #[test]
 fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
     let sound = with("");
@@ -171,6 +173,11 @@ fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
             3,
             "a text in quotes that never closes",
         ),
+        (
+            format!("{sound}  except: [\n    a\n  ]\n"),
+            7,
+            "a list in brackets closed at its key's depth",
+        ),
     ];
     for (text, line, member) in members {
         let found = assert_rule_file_faults(&text);
@@ -189,7 +196,11 @@ fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
         );
         assert!(
             reason.is_some_and(|reason| {
-                !reason.is_empty() && !reason.contains('\n') && !reason.contains(" at line ")
+                !reason.is_empty()
+                    && !reason.contains('\n')
+                    && !reason.contains(" at line ")
+                    && !reason.contains(", set ")
+                    && !reason.contains("; use ")
             }),
             "{member}: {found:?}"
         );

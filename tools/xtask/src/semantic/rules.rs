@@ -195,6 +195,29 @@ fn line(at: u64) -> u32 {
     u32::try_from(at).unwrap_or(u32::MAX).max(1)
 }
 
+/// Where the parser of YAML refuses a text, and why: the line that it names,
+/// the first where it names none, and its own sentence, without the place,
+/// which the parser writes after its sentence or before it and a finding
+/// carries as its line, and without the parser's advice to a caller, which
+/// names its own options and functions.
+fn refused(error: &serde_saphyr::Error) -> (u32, String) {
+    let at = error.location().map_or(1, |place| line(place.line()));
+    let said = error.to_string();
+    let said = said.lines().next().unwrap_or_default();
+    let why = said.rsplit_once(" at line ").map_or(said, |(why, _)| why);
+    // The place that the parser writes before its sentence, as in
+    // `error: line 3 column 1: `, goes as the one after it does.
+    let placed = |place: &str| place.chars().all(|c| c == ' ' || c.is_ascii_alphanumeric());
+    let why = why
+        .strip_prefix("error: line ")
+        .and_then(|rest| rest.split_once(": "))
+        .filter(|(place, _)| placed(place))
+        .map_or(why, |(_, said)| said);
+    let why = why.split_once(", set ").map_or(why, |(why, _)| why);
+    let why = why.split_once("; use ").map_or(why, |(why, _)| why);
+    (at, why.to_owned())
+}
+
 /// Reads the rules of one file's `text`; `path` is the file, from the root.
 /// Returns the rules that read, and a finding for each fault.
 #[must_use]
@@ -212,14 +235,7 @@ pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
     ) {
         Ok(items) => items.unwrap_or_default(),
         Err(error) => {
-            let at = error.location().map_or(1, |place| line(place.line()));
-            // The parser's own sentence, without the place, which the
-            // finding carries, and without its advice to a caller.
-            let said = error.to_string();
-            let said = said.lines().next().unwrap_or_default();
-            let why = said.rsplit_once(" at line ").map_or(said, |(why, _)| why);
-            let why = why.split_once(", set ").map_or(why, |(why, _)| why);
-            let why = why.split_once("; use ").map_or(why, |(why, _)| why);
+            let (at, why) = refused(&error);
             return (
                 Vec::new(),
                 vec![Finding::new(

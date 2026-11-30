@@ -240,3 +240,40 @@ fn a_statement_that_fails_is_folded_by_whether_every_order_fails_and_whether_one
         Some(held(gives("v", "", "", "zz", ""), Failing::OnEvery, 2, 2))
     );
 }
+
+/// A statement that fails on one order where a folder outside the codebase may hold the name, and loads what it names on another, names no external package.
+///
+/// Scenario: Of three places, each a project, the first holds a file that asks `from p import made`; the second holds a package `p` whose `__init__.py` extends its path and makes no such name; and the third a regular package `p` whose `__init__.py` binds `made`. With the second place before the third, Python runs the file that extends its path, finds no `made` in it and no module of that name, and raises for the name; with the third before the second, it runs the file that binds it, and raises nothing. The fold is taken with the own project first: the name passes through a namespace package of which two places hold an `__init__.py`, so the six orders of the three places are allowed.
+///
+/// Expected behavior:
+/// - the statement fails on three of the six orders that count, and the fold names no external package and writes no missing import;
+/// - each `__init__.py` is a possible edge.
+#[test]
+fn a_statement_that_fails_open_on_one_order_and_not_on_another_names_no_external_package() {
+    let recorded = answered(
+        "a b c",
+        "",
+        &[],
+        &[
+            ("b/p/__init__.py", "path plain"),
+            ("c/p/__init__.py", "binds made"),
+            ("a/u.py", "from p import made"),
+        ],
+        &[(
+            "a/u.py",
+            &[
+                ("a>b>c", "[u] b/p/__init__.py ! ImportError p made"),
+                ("a>c>b", "[u] c/p/__init__.py"),
+                ("b>a>c", "[u] b/p/__init__.py ! ImportError p made"),
+                ("b>c>a", "[u] b/p/__init__.py ! ImportError p made"),
+                ("c>a>b", "[u] c/p/__init__.py"),
+                ("c>b>a", "[u] c/p/__init__.py"),
+            ],
+        )],
+    );
+
+    let folded = fold(&recorded, "a/u.py", &Policy::OwnFirst);
+
+    let either = gives("u", "", "b/p/__init__.py c/p/__init__.py", "", "");
+    assert_eq!(folded, Some(held(either, Failing::OnSome, 6, 6)));
+}

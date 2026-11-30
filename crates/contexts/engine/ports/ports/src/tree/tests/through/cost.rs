@@ -6,11 +6,16 @@
 //! stated multiple of the bytes of the listing and of the answer, or to
 //! a stated number, on the shapes of `cost/made.rs`, each at one size
 //! and at twice that size. None reads a clock. What is held is what the
-//! count sees: each turn of a loop of the reading, and each byte, name,
-//! folder being read and open folder that is taken by the roads of
-//! `through/cost.rs`; the library's sorts are not counted, and nor is a
-//! loop that takes its bytes by another road. `cost/roads.rs` holds the
-//! roads one by one.
+//! count sees: a step for each turn of the loops that stand in the
+//! reading and for each byte and each comparison of a name taken by the
+//! counted roads of `through/cost.rs`, a look for each reach for a
+//! folder being read or for the open folders, and the room that
+//! `Walk::held` and `Reader::held` read. Not held: a loop over the
+//! listing's own tables or over bytes already in hand, which takes no
+//! step; a comparison on a name's `sorted()` bytes; the library's sorts;
+//! and what a reading keeps on the heap in a field, or behind a row,
+//! that those two do not read. `cost/roads.rs` holds the counted roads
+//! one by one.
 //!
 //! The listing's bytes are those of its paths and its targets; the
 //! answer's, those of each path that it gives, a file's, a nested tree's
@@ -184,7 +189,7 @@ fn links_under_links_are_read_within_the_multiple_in_steps_and_in_what_the_walk_
 
 /// Links to links and long targets are read at a cost within the multiple, in steps and in what the walk holds.
 ///
-/// Scenario: the members are thirteen shapes, each read at one size and at twice it, and each read whole: links that each lead to the next and at last to a file, in the order of their paths and against it; links that lead round; four links some thousand folders deep whose targets name a folder and the folder above it a thousand times; one link whose target is thousands of parts `.`, of empty parts, which is written from a system's root, of `../s`, of `t/..`, and of the whole way to its own folder; a name of 50,000 bytes and four targets that hold it; links whose targets each cross a hundred links to one folder; links whose targets each go through two links of a chain of links; and files whose names share 1,000 bytes, with a link to each.
+/// Scenario: the members are thirteen shapes, each read at one size and at twice it, and each read whole: links that each lead to the next and at last to a file, in the order of their paths and against it; links that lead nowhere; four links some thousand folders deep whose targets name a folder and the folder above it a thousand times; one link whose target is thousands of parts `.`, of empty parts, which is written from a system's root, of `../s`, of `t/..`, and of the whole way to its own folder; a name of 50,000 bytes and four targets that hold it; links whose targets each cross a hundred links to one folder; links whose targets each go through two links of a chain of links; and files whose names share 1,000 bytes, with a link to each.
 ///
 /// Expected behavior:
 /// - each reading is whole, takes at least one step for each byte of the listing's paths, and at most 12 for each byte of the listing and of the answer, its walk holds at most 4 bytes for each byte of the listing and of the answer, and no turn over an entry takes more than 4 looks.

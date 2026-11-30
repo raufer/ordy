@@ -139,8 +139,10 @@ struct Walk {
 }
 
 impl Walk {
-    /// Returns how many bytes the walk holds. Each field is named, so
-    /// that a field added is counted here, or the tests do not build.
+    /// Returns the room of the path and of the rows of the folders being
+    /// read: what a row keeps on the heap is not read. Each field is
+    /// named, so that a field added and not named here does not build
+    /// where the tests are built.
     #[cfg(test)]
     fn held(&self) -> usize {
         let Self { at, readings } = self;
@@ -175,11 +177,12 @@ struct Reader<'listing, 'tree> {
 }
 
 impl Reader<'_, '_> {
-    /// Returns how many bytes the reader holds beside the listing and the
-    /// answer. Each field is named, so that a field added is counted
-    /// here, or the tests do not build: the listing and where its links
-    /// lead are the listing's own tables, a row for each entry, and what
-    /// stands is the answer.
+    /// Returns the room of the open folders, which is all that this reads
+    /// of the reader: the listing, where its links lead and what stands
+    /// are named and not read, and whatever a field that is named so
+    /// keeps is counted by nothing. Each field is named, so that a field
+    /// added and not named here does not build where the tests are
+    /// built, and no more is held by it.
     #[cfg(test)]
     fn held(&self) -> usize {
         let Self {
@@ -349,10 +352,10 @@ impl Reader<'_, '_> {
 /// allows, that grows with the logarithm of the names of one folder, the
 /// library's sorts apart; and beside the entries and the answer it holds
 /// one path and a few words for each folder that it reads at once.
-/// Where its tests are built it counts its steps, what it holds and the
-/// looks of each turn over an entry, by the roads of `through/cost.rs`
-/// alone, and its tests hold them on their shapes at their sizes: 12
-/// steps and 4 bytes held for each such byte, and 4 looks. No bytes
+/// Where its tests are built it counts steps, looks and some of what it
+/// holds, as `through/cost.rs` says with what that count does not see,
+/// and its tests hold the count on their shapes at their sizes: 12
+/// steps and 4 bytes for each such byte, and 4 looks. No bytes
 /// are read: [`Standing::bytes_of`] names the file to ask a tree for.
 ///
 /// # Errors

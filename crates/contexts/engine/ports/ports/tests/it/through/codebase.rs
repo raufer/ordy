@@ -14,8 +14,11 @@ use super::{as_modelled, small, under_floors};
 
 /// What a codebase holds, in the model's shapes: its files; what is left
 /// out; each file with the path of the file whose bytes it holds; whether
-/// the reading is cut at the bound; the folders that are projects; and
-/// each `pyproject.toml` at a path through a link.
+/// the reading is cut at the bound; the folders that are projects; each
+/// `pyproject.toml` at a path through a link; the path of every file
+/// that stands, where it is text; and, for each project's folder, what
+/// stands beside its file, each a name and whether it is a link, in the
+/// order of those pairs.
 type Codebase = (
     Vec<String>,
     Vec<(Vec<u8>, modelled::Left)>,
@@ -23,6 +26,8 @@ type Codebase = (
     bool,
     Vec<String>,
     Vec<modelled::Unfounded>,
+    Vec<String>,
+    Vec<(String, Vec<(String, bool)>)>,
 );
 
 /// Returns whether the last name of `path` is `name`.
@@ -87,15 +92,35 @@ fn second(read: &ReadThrough<'_>) -> Codebase {
             stands_at: of.to_vec(),
         })
         .collect();
+    let projects: Vec<String> = std::iter::once(modelled::TOP.to_owned())
+        .chain(projects)
+        .collect();
+    // 1.78: every file that stands, of any ending, where its path is text.
+    let stands: BTreeSet<String> = standing().filter_map(|(path, _)| text(path)).collect();
+    // 1.31, 1.78: beside a project's file stand, in its folder itself, each
+    // file that stands there but the project's own, and each link that is
+    // left out there.
+    let within = |path: &[u8], project: &str| -> Option<String> {
+        let path = text(path)?;
+        let (at, name) = path.rsplit_once('/').unwrap_or((modelled::TOP, &path));
+        (at == project && name != "pyproject.toml").then(|| name.to_owned())
+    };
+    let beside = |project: &String| {
+        let files = standing().filter_map(|(path, _)| Some((within(path, project)?, false)));
+        let links = read.left_out.iter();
+        let links = links.filter_map(|left| Some((within(left.path.as_bytes(), project)?, true)));
+        let beside: BTreeSet<(String, bool)> = files.chain(links).collect();
+        (project.clone(), beside.into_iter().collect())
+    };
     (
         files.into_iter().collect(),
         left_out.into_iter().collect(),
         bytes_of.into_iter().collect(),
         read.cut,
-        std::iter::once(modelled::TOP.to_owned())
-            .chain(projects)
-            .collect(),
+        projects.iter().map(String::clone).collect(),
         passed_over.into_iter().collect(),
+        stands.into_iter().collect(),
+        projects.iter().map(beside).collect(),
     )
 }
 
@@ -104,7 +129,7 @@ fn second(read: &ReadThrough<'_>) -> Codebase {
 /// Scenario: 2,000 trees are drawn from the seeds 20,000 to 21,999 by `small::tree`, whose files are named `m.py`, `M.py` and `pyproject.toml` and whose links are named `n.py` among others. Each is read by the function, and its codebase is read from that answer statement by statement; the model reads the same entries, given in another order, as a codebase.
 ///
 /// Expected behavior:
-/// - for no seed does the model's codebase differ from the second reading: its files, what is left out with why, each file with the path of the file whose bytes it holds, whether the reading is cut at the bound, the folders that are projects, and each `pyproject.toml` kept as passed over; and where the function refuses the entries, the model gives no codebase;
+/// - for no seed does the model's codebase differ from the second reading: its files, what is left out with why, each file with the path of the file whose bytes it holds, whether the reading is cut at the bound, the folders that are projects, each `pyproject.toml` kept as passed over, the paths that stand as text, and what stands beside each project's file; and where the function refuses the entries, the model gives no codebase;
 /// - the trees drawn hold at least 500 that give a file of the codebase at a path through a link, 300 that give a `pyproject.toml` at a path through a link, 1,200 with a project besides the top, 80 that leave a nested tree out at a path through a link, and 50 that are refused.
 #[test]
 fn the_model_s_codebase_is_what_the_statements_say_of_the_function_s_reading_on_drawn_trees() {
@@ -117,6 +142,16 @@ fn the_model_s_codebase_is_what_the_statements_say_of_the_function_s_reading_on_
         let read = read_through(&drawn.entries);
         let expected = read.as_ref().ok().map(second);
         let held = modelled.ok().map(|held| {
+            let named = |beside: modelled::Beside| match beside {
+                modelled::Beside::File(name) => (name, false),
+                modelled::Beside::Link(name) => (name, true),
+            };
+            let beside = |project: &String| {
+                let beside: BTreeSet<(String, bool)> =
+                    held.beside(project).into_iter().map(named).collect();
+                (project.clone(), beside.into_iter().collect::<Vec<_>>())
+            };
+            let beside: Vec<_> = held.projects.iter().map(beside).collect();
             (
                 held.files,
                 held.left_out,
@@ -124,12 +159,14 @@ fn the_model_s_codebase_is_what_the_statements_say_of_the_function_s_reading_on_
                 held.cut,
                 held.projects,
                 held.passed_over,
+                held.standing,
+                beside,
             )
         });
         if held != expected && differs.is_none() {
             differs = Some(seed);
         }
-        let Some((_, left_out, bytes_of, _, projects, passed_over)) = expected else {
+        let Some((_, left_out, bytes_of, _, projects, passed_over, _, _)) = expected else {
             counts[4] += 1;
             continue;
         };

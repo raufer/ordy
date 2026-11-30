@@ -1,26 +1,30 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a reading costs, counted by the reading itself where its tests
-//! are built and nowhere else: its steps, and the most bytes that its
-//! walk holds at once.
+//! What a reading costs, as far as the reading itself counts it, where
+//! its tests are built and nowhere else: steps, looks, and some of what
+//! it holds at once.
 //!
-//! A step is one turn of a loop of the reading, one byte that it takes
-//! from the listing, compares or writes into a path, and one more for
-//! each comparison of a name. An entry's path is handed out only as a
-//! [`Path`], which counts each byte that is taken, compared or copied of
-//! it, and a folder's name only as a [`Name`], which counts each
-//! comparison: so a walk that takes a whole path where a name would do,
-//! or compares a name with every other, is counted as what it is. A look
-//! is one reach for a folder that a walk is reading ([`Stack`]) or for
-//! the folders in which links are open ([`Open`]): the most looks of one
-//! turn over an entry are kept. What a reading holds beside the listing
-//! and the answer is counted at each step of a walk: the path that it
-//! writes, a few words for each folder that it reads at once, the open
-//! folders, and the targets that it reads at once.
+//! A step is counted for each turn of the loops that stand in the
+//! reading, and for each byte and each comparison of a name that is
+//! taken by a counted road: a [`Path`] counts each byte that it hands
+//! out, compares or copies, and [`Name::against`] and [`Name::same`]
+//! count each comparison. A look is one reach for a folder that a walk
+//! is reading ([`Stack`]) or for the folders in which links are open
+//! ([`Open`]): the most looks of one turn over an entry are kept.
 //!
-//! The library's sorts are not counted: of the entries by their paths,
-//! of a folder's names, and of the answer's lists. Nor is a loop that
-//! takes its bytes by a road that these types do not give. A build that
-//! is no test's holds no counter and counts nothing.
+//! The count does not see a loop that takes no step of its own, over
+//! the listing's own tables or over bytes that a counted road has
+//! already handed out; nor a comparison of a name's bytes as
+//! [`Name::sorted`] gives them; nor the library's sorts, of the entries
+//! by their paths, of a folder's names and of the answer's lists. So a
+//! reading may cost more than its count says, and the tests of the
+//! count hold the loops and the roads as they stand, and no more.
+//!
+//! Of what a reading holds beside the listing and the answer, the count
+//! takes, at each step of a walk, the room of the path that it writes,
+//! of the rows of the folders that it reads at once and of the open
+//! folders, and the targets that are read at once. It takes nothing
+//! that a row or another field keeps on the heap, and no test holds
+//! that. A build that is no test's holds no counter and counts nothing.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -222,7 +226,8 @@ impl<T> Stack<T> {
         self.0.pop();
     }
 
-    /// Returns how many bytes the stack holds.
+    /// Returns the room of the stack's own rows, and nothing that a row
+    /// keeps on the heap.
     #[cfg(test)]
     pub(super) fn held(&self) -> usize {
         self.0.capacity() * size_of::<T>()

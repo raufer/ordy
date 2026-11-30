@@ -364,6 +364,47 @@ fn a_reader_refuses_a_file_through_a_link_that_drops_a_root() {
     assert_eq!(said(dropping), Some(PASSED));
 }
 
+/// A reader refuses a file at a path through a link that carries no `file` at all, where it stands directly after a top that holds none.
+///
+/// Scenario: the example's profile is read with the roots `.` and `tools`, each inferred, no root dropped, and a list by project of a top that holds no `pyproject.toml`, rooted at the top; then an entry with the why `link`, listed at `conf/pyproject.toml`, no root and no `file`; and then the project of `tools`.
+///
+/// Expected behavior:
+/// - the profile is refused at `roots.by_project`, for what a project passed over carries.
+#[test]
+fn a_reader_refuses_a_file_through_a_link_that_carries_no_file() {
+    let unnamed = |profile: &mut Value| {
+        let roots = json!([inferred("."), inferred("tools")]);
+        profile["roots"]["used"] = whole("roots", &roots);
+        profile["roots"]["dropped"] = whole("roots", &json!([]));
+        let top = json!({
+            "used": whole("roots", &json!([inferred(".")])),
+            "dropped": whole("roots", &json!([]))
+        });
+        let mut entry = linked("pyproject.toml", "conf/pyproject.toml");
+        entry.as_object_mut().unwrap().remove("file");
+        let tools = projects(profile)[1].clone();
+        profile["roots"]["by_project"] = whole("projects", &json!([top, entry, tools]));
+    };
+
+    assert_eq!(said(unnamed), Some(PASSED));
+}
+
+/// A file at a path through a link stands by its own folder beside a project below the top, and is refused before a project whose folder comes first.
+///
+/// Scenario: the example's profile with the entry of `vendor/pyproject.toml`, passed over for `link`, is read with that entry in the list by project directly before the project of `tools`, whose folder comes before `vendor`, in the place of after it; `roots.passed_over` is as it was.
+///
+/// Expected behavior:
+/// - the profile is refused at `roots.by_project`, for the order of the projects.
+#[test]
+fn a_file_through_a_link_is_refused_before_a_project_whose_folder_comes_first() {
+    let before = |profile: &mut Value| {
+        through_a_link(profile);
+        projects(profile).as_array_mut().unwrap().swap(1, 2);
+    };
+
+    assert_eq!(said(before), Some(ORDER));
+}
+
 /// A reader holds the files at paths through links to the graph's files, and the names that several files bear to half of them, and refuses a profile that lacks either count.
 ///
 /// Scenario: the example's profile, of 6 source files and 1 test file, is read with `files.through_links` absent, written `2.0`, 8 and 7; and with `imports.several` absent, its `names` absent, and its `names` 4 and 3. The profiles that lack a count are held to the committed schema.

@@ -227,7 +227,8 @@ impl WorkingTrees for Listing {
 ///
 /// Expected behavior:
 /// - the first is unanswered as entries that are no tree's, with the folder `shop`, the path `app.py`, and as listed twice;
-/// - the second is unanswered so, with the path written `odd\\xff/core.py`, and as listed beneath an entry.
+/// - the second is unanswered so, with the path written `odd\\xff/core.py`, and as listed beneath an entry;
+/// - in the engine's own words, the first says that the tree at `shop` lists `app.py` twice, and the second that it lists `odd\\xff/core.py` beneath a file, a link or a nested tree: exactly the two sentences below.
 #[test]
 fn a_working_tree_whose_entries_are_no_tree_s_is_unanswered_with_the_path_that_shows_it() {
     let at = |path: &[u8], stands: Stands| Entry {
@@ -259,4 +260,18 @@ fn a_working_tree_whose_entries_are_no_tree_s_is_unanswered_with_the_path_that_s
     };
     assert_eq!(twice, Err(torn("app.py", true)));
     assert_eq!(beneath, Err(torn("odd\\xff/core.py", false)));
+    let said = [twice, beneath].map(|answer| answer.err().map(|refused| refused.to_string()));
+    assert_eq!(
+        said,
+        [
+            Some(
+                "The tree at `shop` lists `app.py` twice. Mend what lists it, and ask again."
+                    .to_owned()
+            ),
+            Some(
+                "The tree at `shop` lists `odd\\xff/core.py` beneath a file, a link or a nested tree. Mend what lists it, and ask again."
+                    .to_owned()
+            ),
+        ]
+    );
 }

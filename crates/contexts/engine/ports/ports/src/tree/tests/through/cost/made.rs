@@ -79,7 +79,7 @@ pub(super) fn link_chain_down(count: usize) -> Vec<Entry> {
     made
 }
 
-/// Returns `count` links that lead round, each to the next.
+/// Returns `count` links that lead nowhere, each to the next.
 pub(super) fn link_loop(count: usize) -> Vec<Entry> {
     let ring = |at: usize| link(&format!("l{at:07}"), &format!("l{:07}", (at + 1) % count));
     (0..count).map(ring).collect()

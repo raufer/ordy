@@ -76,7 +76,7 @@ fn the_list_by_project_is_written_and_read_back() {
 
 /// A reader refuses projects that do not stand each once, the top first and then in the order of their folders' paths, or of which another than the first has no file.
 ///
-/// Scenario: the example's profile is read with its list by project changed one way at a time: its two projects in the other order; the top's project twice; `tools`' project without its `file`, after the top's; and the top's project without its `file`, though it gives a root that only a file states.
+/// Scenario: the example's profile is read with its list by project changed one way at a time: its two projects in the other order; the top's project twice; `tools`' project without its `file`, after the top's; and the top's project without its `file`, though its own root is `stated`, as only a file states one.
 ///
 /// Expected behavior:
 /// - each of the first three is refused at `roots.by_project`, for the order of its projects;
@@ -102,7 +102,7 @@ fn a_reader_refuses_projects_out_of_their_order_or_a_later_one_without_a_file() 
     assert_eq!(first, Some(GIVES));
 }
 
-/// A reader reads a top that holds no file as the first project, with no `file`, where it gives its inferred root, drops nothing and carries no `why`.
+/// A reader reads a top that holds no file as the first project, with no `file`, where it has its inferred root for its own, drops nothing and carries no `why`.
 ///
 /// Scenario: the example's profile is read with its roots changed to the top, inferred, and `tools`, inferred, nothing dropped, and its list by project to the top's project with no `file` and the top as its one inferred root, before `tools`' project as it was.
 ///

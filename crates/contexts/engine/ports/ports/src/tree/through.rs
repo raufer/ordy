@@ -141,7 +141,8 @@ struct Walk {
 impl Walk {
     /// Returns the room of the path and of the rows of the folders being
     /// read: what a row keeps on the heap is not read here, and is held
-    /// by `a_reading_holds_at_most_half_its_listing_beyond_its_answer`. Each field is
+    /// by `a_reading_holds_at_most_half_its_listing_beyond_its_answer`, within
+    /// the limit that the doc of `through/cost.rs` names. Each field is
     /// named, so that a field added and not named here does not build
     /// where the tests are built.
     #[cfg(test)]
@@ -183,7 +184,8 @@ impl Reader<'_, '_> {
     /// are named and not read, and whatever a field that is named so
     /// keeps is counted by nothing here: it is held by what a reading
     /// allocates, by
-    /// `a_reading_holds_at_most_half_its_listing_beyond_its_answer`. Each
+    /// `a_reading_holds_at_most_half_its_listing_beyond_its_answer`,
+    /// within the limit that the doc of `through/cost.rs` names. Each
     /// field is named, so that a field added and not named here does not
     /// build where the tests are built, and no more is held by that.
     #[cfg(test)]
@@ -358,9 +360,9 @@ impl Reader<'_, '_> {
 /// Where its tests are built it counts steps, looks and some of what it
 /// holds, as `through/cost.rs` says with what that count does not see,
 /// and its tests hold the count on their shapes at their sizes: 12
-/// steps and 4 bytes for each such byte, and 4 looks; a test of the
-/// crate's integration binary holds what it allocates beyond its answer
-/// to half of the entries' bytes, on its own shapes. No bytes
+/// steps and 4 bytes for each such byte, and 4 looks; a test binary of
+/// its own holds what it allocates beyond its answer to half of the
+/// entries' bytes, on its own shapes. No bytes
 /// are read: [`Standing::bytes_of`] names the file to ask a tree for.
 ///
 /// # Errors

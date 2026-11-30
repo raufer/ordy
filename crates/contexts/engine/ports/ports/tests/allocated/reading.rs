@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the reading of a tree through its links allocates, counted by the
-//! allocator of this binary: the most bytes that it holds while it runs,
-//! beyond the answer that it returns, whatever field or row keeps them.
-//!
-//! The count is the process's, so the test is true where each test runs
-//! in a process of its own, as the repository runs its tests: under
-//! threads, what another test allocates meanwhile would be counted too.
+//! The most bytes that the reading of a tree through its links holds
+//! while it runs, beyond the answer that it returns, whatever field or
+//! row keeps them: counted by this binary's allocator, which no other
+//! test shares, so that the verdict is one however the tests are run.
 
-use ordy_ports::{Entry, Stands, read_through};
+use ordy_ports::{Entry, Stands, TreePath, read_through};
 use peak_alloc::PeakAlloc;
-
-use super::small::entry;
 
 /// The allocator of this binary: the system's, with a count of the bytes
 /// that are allocated and of their most.
@@ -22,6 +17,13 @@ static ALLOCATED: PeakAlloc = PeakAlloc;
 /// listing's bytes. The readings of this file's shapes hold between 22
 /// and 30 bytes for each 100 of their listings.
 const LISTING_FOR_EACH: usize = 2;
+
+/// Returns the entry at the path that `text` spells, at which `stands`
+/// stands; a path that these shapes spell is always one.
+fn entry(text: String, stands: Stands) -> Option<Entry> {
+    let path = TreePath::new(text).ok()?;
+    Some(Entry { path, stands })
+}
 
 /// Returns the entry of a link at `path` whose target is `target`.
 fn link(path: String, target: &str) -> Option<Entry> {
@@ -87,7 +89,7 @@ fn measured(entries: &[Entry]) -> (usize, usize, bool) {
 
 /// A reading holds, beyond the answer that it returns, at most half as many bytes as its listing holds, whatever keeps them.
 ///
-/// Scenario: the members are three shapes whose files are each named by 400 bytes, each at two sizes: a row of 4 folders of 30 files, and of 8 of 60, each folder with a link to the next after its files, and a link at the top to the first, which is read last and under which a walk reads every folder, one under another; a folder of 100 files, and of 200, with 4 links to it, read after it; and three folders of 30 files, and of 60, each with a link to each of the two others after its files. Each is read with the allocator of this binary counting, in a process of its own: the most bytes allocated at once during the call, less the bytes still allocated when it returns, which are the answer's. A walk that kept a path for each entry still to read would, at the end of each shape, hold the bytes of each folder that it then reads again.
+/// Scenario: the members are three shapes whose files are each named by 400 bytes, each at two sizes: a row of 4 folders of 30 files, and of 8 of 60, each folder with a link to the next after its files, and a link at the top to the first, which is read last and under which a walk reads every folder, one under another; a folder of 100 files, and of 200, with 4 links to it, read after it; and three folders of 30 files, and of 60, each with a link to each of the two others after its files. Each is read with the allocator of this binary counting, which no other test shares: the most bytes allocated at once during the call, less the bytes still allocated when it returns, which are the answer's. What this sees is a walk that keeps, for each folder that it is reading, a list of a path for each entry of that folder, whole until the folder's reading ends: at the end of each shape it holds the bytes of each folder that it then reads again. What it does not see: such a list dropped path by path as each entry is read; a reading that is cut at the bound; and a link read before its folder's files, after which the answer gains more than was kept.
 ///
 /// Expected behavior:
 /// - the members hold 124 and 488, 104 and 204, and 96 and 186 entries: each file and each link that their makers give;

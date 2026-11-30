@@ -15,9 +15,9 @@
 //! step; a comparison on a name's `sorted()` bytes; and the library's
 //! sorts. What a reading keeps on the heap in a field, or behind a row,
 //! that those two do not read is held, not here, by
-//! `a_reading_holds_at_most_half_its_listing_beyond_its_answer`, in the
-//! crate's integration binary. `cost/roads.rs` holds the counted roads
-//! one by one.
+//! `a_reading_holds_at_most_half_its_listing_beyond_its_answer`, in a test
+//! binary of its own, within the limit that the doc of `through/cost.rs`
+//! names. `cost/roads.rs` holds the counted roads one by one.
 //!
 //! The listing's bytes are those of its paths and its targets; the
 //! answer's, those of each path that it gives, a file's, a nested tree's

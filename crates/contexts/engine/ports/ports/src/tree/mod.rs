@@ -6,8 +6,8 @@
 //! the files a tree is, `changes.rs` what changed between two trees,
 //! `error.rs` each request that cannot be answered, `memory.rs` the
 //! in-memory form, and `through.rs` the reading of a tree through its
-//! links, from its entries alone, which no adapter does and nothing of the
-//! engine asks.
+//! links, from its entries alone, which no adapter does: the application
+//! reads a codebase from it.
 
 mod changes;
 mod entry;

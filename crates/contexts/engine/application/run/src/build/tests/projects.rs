@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The list by project of a codebase as read: each project with the roots that it gave, each with the source by which that project found it, the roots that its file states and that are dropped, and why it was passed over; in the order in which the projects give their roots; and none where roots are given (9.7 to 9.9 of `docs/spec/profile.md`). With it, the statements that name a package of the standard library, counted by statement.
+//! The list by project of a codebase as read: each project with its own roots, each with the source by which that project found it, the roots that its file states and that are dropped, and why it was passed over; in the order in which the projects give their roots; and none where roots are given (9.7 to 9.9 of `docs/spec/profile.md`). With it, the statements that name a package of the standard library, counted by statement.
 
 use ports::{MemoryProjects, Reading, StatedRoot};
 
@@ -41,7 +41,7 @@ fn dropped(folder: &str, file: &str, judged: Option<&str>) -> Dropped {
     }
 }
 
-/// Returns the project of `file`, none for the top that holds none, which gave `used` and dropped `dropped`, and was not passed over.
+/// Returns the project of `file`, none for the top that holds none, whose own roots are `used`, which dropped `dropped`, and was not passed over.
 fn project(file: Option<&str>, used: Vec<Root>, dropped: Vec<Dropped>) -> Project {
     Project {
         file: file.map(str::to_owned),
@@ -51,18 +51,18 @@ fn project(file: Option<&str>, used: Vec<Root>, dropped: Vec<Dropped>) -> Projec
     }
 }
 
-/// Each project is listed with the roots that it gave: the top that holds no file with its inferred root and no file, a project that states roots with those that hold a file and those dropped, and a project that states nothing with its inferred root.
+/// Each project is listed with its own roots: the top that holds no file with its inferred root and no file, a project that states roots with those that hold a file and those dropped, and a project that states nothing with its inferred root.
 ///
 /// Scenario: a tree holds `app.py` at its top, which holds no `pyproject.toml`; `a/src/x.py`, with `a/pyproject.toml`, which the reader reads as stating `a/src` and `a/gone`, under which no file stands; and `b/src/y.py`, with `b/pyproject.toml`, read as stating nothing. It is read and linked with no root given.
 ///
 /// Expected behavior:
 /// - the list by project holds three projects, the top first;
-/// - the top's has no file, gave the top, inferred, and dropped nothing;
-/// - `a`'s gave `a/src`, stated by `a/pyproject.toml`, and dropped `a/gone`, stated by that file;
-/// - `b`'s gave `b/src`, inferred, and dropped nothing;
+/// - the top's has no file, is rooted at the top, inferred, and dropped nothing;
+/// - `a`'s is rooted at `a/src`, stated by `a/pyproject.toml`, and dropped `a/gone`, stated by that file;
+/// - `b`'s is rooted at `b/src`, inferred, and dropped nothing;
 /// - none carries a why.
 #[test]
-fn each_project_is_listed_with_the_roots_that_it_gave() {
+fn each_project_is_listed_with_its_own_roots() {
     let projects = MemoryProjects::new().with(b"[a]\n", stating(&["a/src", "a/gone"]));
     let read = reading_with(
         &[
@@ -142,8 +142,8 @@ fn a_project_that_states_several_roots_is_listed_with_each_in_the_order_stated()
 /// Scenario: a tree holds `app.py`; `svc/src/svc/x.py`, with `svc/pyproject.toml`, which the reader reads as stating `svc/lib` and `svc/gen`, under neither of which a file stands; and `kit/pyproject.toml`, read as stating `kit` through the package `kit/core`, where no file stands, beside `kit/tool.py`. It is read and linked with no root given.
 ///
 /// Expected behavior:
-/// - `svc`'s project gave `svc/src`, inferred, and dropped `svc/lib` and then `svc/gen`, each stated by `svc/pyproject.toml`;
-/// - `kit`'s project gave `kit`, inferred, and dropped `kit`, stated by `kit/pyproject.toml` and judged by `kit/core`.
+/// - `svc`'s project is rooted at `svc/src`, inferred, and dropped `svc/lib` and then `svc/gen`, each stated by `svc/pyproject.toml`;
+/// - `kit`'s project is rooted at `kit`, inferred, and dropped `kit`, stated by `kit/pyproject.toml` and judged by `kit/core`.
 #[test]
 fn a_project_whose_stated_roots_are_all_dropped_is_listed_with_its_inferred_root() {
     let through = Reading::Roots(vec![StatedRoot::judged_by("kit", "kit/core").unwrap()]);
@@ -190,8 +190,8 @@ fn a_project_whose_stated_roots_are_all_dropped_is_listed_with_its_inferred_root
 /// Scenario: a tree holds `old/src/x.py`, with `old/pyproject.toml`, which the reader reads as of a form that is not read, `setup.py` standing beside the file; and `bad/y.py`, with `bad/pyproject.toml`, which it reads as invalid, the file being no TOML. It is read and linked with no root given.
 ///
 /// Expected behavior:
-/// - `bad`'s project gave `bad`, inferred, dropped nothing, and carries the why of an invalid file, with the reader's words;
-/// - `old`'s project gave `old/src`, inferred, dropped nothing, and carries the why of a form that is not read, with the reader's words;
+/// - `bad`'s project is rooted at `bad`, inferred, dropped nothing, and carries the why of an invalid file, with the reader's words;
+/// - `old`'s project is rooted at `old/src`, inferred, dropped nothing, and carries the why of a form that is not read, with the reader's words;
 /// - the projects passed over are the same two, each with the same why.
 #[test]
 fn a_project_passed_over_is_listed_with_its_inferred_root_and_why() {
@@ -242,17 +242,17 @@ fn a_project_passed_over_is_listed_with_its_inferred_root_and_why() {
     );
 }
 
-/// A folder that two projects give is listed under each, with the source by which that project found it, and stands once among the codebase's roots, with the source of the first of them; a project that drops the same folder lists it as dropped.
+/// A folder that is a root of two projects is listed under each, with the source by which that project found it, and stands once among the codebase's roots, with the source of the first of them; a project that drops the same folder lists it as dropped.
 ///
 /// Scenario: a tree holds `main.py` and `shared/kit/__init__.py`; the top's `pyproject.toml`, which the reader reads as stating `shared` through the package `shared/gone`, where no file stands; and `b/pyproject.toml` and `c/pyproject.toml`, each read as stating `shared`. It is read and linked with no root given.
 ///
 /// Expected behavior:
 /// - the codebase's roots are the top, inferred, and `shared`, stated by `b/pyproject.toml`;
-/// - the top's project gave the top, inferred, and dropped `shared`, judged by `shared/gone`;
-/// - `b`'s project gave `shared`, stated by `b/pyproject.toml`;
-/// - `c`'s project gave `shared`, stated by `c/pyproject.toml`, the file that the flat lists name nowhere.
+/// - the top's project is rooted at the top, inferred, and dropped `shared`, judged by `shared/gone`;
+/// - `b`'s project is rooted at `shared`, stated by `b/pyproject.toml`;
+/// - `c`'s project is rooted at `shared`, stated by `c/pyproject.toml`, the file that the flat lists name nowhere.
 #[test]
-fn a_folder_that_two_projects_give_is_listed_under_each_with_its_own_source() {
+fn a_folder_that_is_a_root_of_two_projects_is_listed_under_each_with_its_own_source() {
     let through = Reading::Roots(vec![
         StatedRoot::judged_by("shared", "shared/gone").unwrap(),
     ]);

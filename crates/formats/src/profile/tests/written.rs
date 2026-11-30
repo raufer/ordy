@@ -53,7 +53,7 @@ fn a_profile_is_written_with_its_fields_in_the_page_s_order_and_meets_its_schema
 /// - the version is `0`, the point `at-import`, and the bound of a list 100;
 /// - the schema names the dialect of 2020-12 and states `profile.v0` as its `$id`;
 /// - it holds `format_version` to the constant `0` and `cycles.when` to the constant `at-import`;
-/// - the files of the largest cycle, of each list of what was not read and of each list of what was left out are 100 paths at most, as are the roots, the projects passed over, the projects of the list by project, the roots that a project gave and those that it dropped, and the external packages, each `count` 100 at most, and the largest cycle's `total` is 2 at least.
+/// - the files of the largest cycle, of each list of what was not read and of each list of what was left out are 100 paths at most, as are the roots, the projects passed over, the projects of the list by project, a project's own roots and those that it dropped, and the external packages, each `count` 100 at most, and the largest cycle's `total` is 2 at least.
 #[test]
 fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
     let schema = profile_schema();
@@ -95,7 +95,7 @@ fn the_schema_states_the_format_its_constants_and_the_bound_of_each_list() {
 }
 
 /// Each field of the example's profile that the committed schema must require, by the place of the object that holds it and its key: every field that the page has always present, save the cycles' `count`, which the test takes out with the largest cycle; a list's fields are taken out of one list of each kind that the schema defines.
-const LACKING: [(&[&str], &str); 81] = [
+const LACKING: [(&[&str], &str); 87] = [
     (&[], "format_version"),
     (&[], "producer"),
     (&[], "revision"),
@@ -166,7 +166,13 @@ const LACKING: [(&[&str], &str); 81] = [
     (&["unread", "left_out", "links"], "count"),
     (&["unread", "left_out", "links"], "total"),
     (&["unread", "left_out", "links"], "truncated"),
-    (&["unread", "left_out", "links"], "files"),
+    (&["unread", "left_out", "links"], "links"),
+    (&["unread", "left_out", "links", "links", "0"], "path"),
+    (&["unread", "left_out", "links", "links", "0"], "why"),
+    (&["unread"], "cut_at_bound"),
+    (&["files"], "through_links"),
+    (&["imports"], "several"),
+    (&["imports", "several"], "names"),
     (&["roots"], "by_project"),
     (&["roots", "by_project"], "count"),
     (&["roots", "by_project"], "total"),
@@ -194,7 +200,7 @@ const LACKING: [(&[&str], &str); 81] = [
 ///
 /// Expected behavior:
 /// - the example as it is meets the schema;
-/// - each of the eighty-one profiles that lack a field does not, nor does the profile that lacks the cycles' `count` and their largest cycle, which the schema would otherwise refuse for its largest alone.
+/// - each of the eighty-seven profiles that lack a field does not, nor does the profile that lacks the cycles' `count` and their largest cycle, which the schema would otherwise refuse for its largest alone.
 #[test]
 fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
     assert!(meets(&planted(|_| {})));

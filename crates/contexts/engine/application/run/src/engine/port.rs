@@ -20,7 +20,8 @@ pub trait Engine: Send + Sync {
     /// one and is not its top; [`Unanswered::BareRepository`], when it is,
     /// or lies inside, a repository with no working tree;
     /// [`Unanswered::Unreadable`], when it, or what it holds, cannot be
-    /// read; and [`Unanswered::Unbuilt`], when no graph is built of what
-    /// was read, a fault of the engine's own.
+    /// read; [`Unanswered::NotATree`], when the entries that its tree
+    /// lists are no tree's; and [`Unanswered::Unbuilt`], when no graph is
+    /// built of what was read, a fault of the engine's own.
     fn profile(&self, asked: &Asked) -> Result<Profile, Unanswered>;
 }

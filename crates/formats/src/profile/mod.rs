@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The profile: what `profile` returns of a codebase's graph, as the page `docs/spec/profile.md` states it.
 //!
-//! [`result`] holds the profile and its parts, [`parts`] its roots and its
-//! imports, [`projects`] its list by project, [`held`] what holds across
-//! the lists of a part, [`listed`] the files or items that a part names, no
-//! more than a bound of them, [`read`] how a profile is read, and
-//! [`schema`] its committed schema.
+//! [`result`] holds the profile and its parts, [`parts`] its roots,
+//! [`imports`] what its statements name outside the codebase,
+//! [`projects`] its list by project, [`held`] what holds across the lists
+//! of a part, [`links`] the links that are left out, [`listed`] the files
+//! or items that a part names, no more than a bound of them, [`read`] how
+//! a profile is read, and [`schema`] its committed schema.
 
 mod held;
+mod imports;
+mod links;
 mod listed;
 mod parts;
 mod projects;
@@ -18,11 +21,10 @@ mod schema;
 #[cfg(test)]
 mod tests;
 
+pub use imports::{External, Imports, Missing, Package, Several, StandardLibrary};
+pub use links::{LeftLink, NotThrough};
 pub use listed::{Bounded, LISTED, Listed};
-pub use parts::{
-    DroppedRoot, External, Imports, Missing, Package, PassedOver, RootSource, Roots,
-    StandardLibrary, UsedRoot, Why,
-};
+pub use parts::{DroppedRoot, PassedOver, RootSource, Roots, UsedRoot, Why};
 pub use projects::Project;
 pub use read::ProfileError;
 pub use result::{

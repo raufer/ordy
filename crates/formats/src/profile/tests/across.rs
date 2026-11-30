@@ -27,7 +27,7 @@ fn a_reader_refuses_lists_that_cannot_all_be_lists_of_the_graphs_files() {
     let one = |path: &str| json!({ "count": 1, "total": 1, "truncated": false, "files": [path] });
     let capped = |path: &str| {
         planted(|profile| {
-            profile["files"] = json!({ "source": 101, "test": 0 });
+            profile["files"] = json!({ "source": 101, "test": 0, "through_links": 0 });
             profile["cycles"] =
                 json!({ "when": "at-import", "count": 0, "possible": { "count": 0 } });
             profile["unread"]["not_admitted"] = first("p");
@@ -35,7 +35,7 @@ fn a_reader_refuses_lists_that_cannot_all_be_lists_of_the_graphs_files() {
         })
     };
     let cycle = planted(|profile| {
-        profile["files"] = json!({ "source": 101, "test": 0 });
+        profile["files"] = json!({ "source": 101, "test": 0, "through_links": 0 });
         profile["cycles"] = json!({ "when": "at-import", "count": 1, "largest": first("c"), "possible": { "count": 0 } });
         profile["unread"]["not_admitted"] = one("a.py");
     });
@@ -49,7 +49,7 @@ fn a_reader_refuses_lists_that_cannot_all_be_lists_of_the_graphs_files() {
 
 /// A reader holds no list of what was left out to the graph's files, and reads back a path that is no text in its written form.
 ///
-/// Scenario: the example's profile, of 7 files, is read with 150 links, the first 100 named, `l000.py` to `l099.py`; and with one file whose path is no text, written `odd\xff.py`, its byte `0xff` as `\xff`.
+/// Scenario: the example's profile, of 7 files, is read with 150 links left out, the first 100 named, `l000.py` to `l099.py`, each as leading to nothing; and with one file whose path is no text, written `odd\xff.py`, its byte `0xff` as `\xff`.
 ///
 /// Expected behavior:
 /// - the profile of 150 links among 7 files is read, its links counting 150;
@@ -57,8 +57,12 @@ fn a_reader_refuses_lists_that_cannot_all_be_lists_of_the_graphs_files() {
 #[test]
 fn a_reader_holds_no_list_of_what_was_left_out_to_the_files() {
     let links = planted(|profile| {
+        let links: Vec<serde_json::Value> = hundred("l")
+            .iter()
+            .map(|path| json!({ "path": path, "why": "nothing" }))
+            .collect();
         profile["unread"]["left_out"]["links"] =
-            json!({ "count": 100, "total": 150, "truncated": true, "files": hundred("l") });
+            json!({ "count": 100, "total": 150, "truncated": true, "links": links });
     });
     let odd = planted(|profile| {
         profile["unread"]["left_out"]["not_text"] =
@@ -73,7 +77,7 @@ fn a_reader_holds_no_list_of_what_was_left_out_to_the_files() {
 
 /// A reader holds no list of the projects passed over to the graph's files.
 ///
-/// Scenario: the example's profile, of 7 files, is read with 150 projects passed over for a form that is not read, the first 100 named, `s000/pyproject.toml` to `s099/pyproject.toml`, and with a list by project of 152 that names the top's project and the first 99 of them, each with its inferred root.
+/// Scenario: the example's profile, of 7 files, is read with 150 projects passed over for a form that is not read, the first 100 named, `s000/pyproject.toml` to `s099/pyproject.toml`, with a list by project of 152 that names the top's project and the first 99 of them, each with its inferred root, and with a `roots.used` of 152 that names the first 100 roots of those projects.
 ///
 /// Expected behavior:
 /// - the profile is read, its list counting 150.
@@ -103,6 +107,12 @@ fn a_reader_holds_no_list_of_projects_passed_over_to_the_files() {
             json!({ "count": 100, "total": 152, "truncated": true, "projects": by_project });
         profile["roots"]["passed_over"] =
             json!({ "count": 100, "total": 150, "truncated": true, "projects": projects });
+        let mut used = vec![profile["roots"]["used"]["roots"][0].clone()];
+        used.extend(
+            (0..99).map(|at| json!({ "folder": format!("s{at:03}"), "source": "inferred" })),
+        );
+        profile["roots"]["used"] =
+            json!({ "count": 100, "total": 152, "truncated": true, "roots": used });
     });
 
     let read = Profile::read(&passed).map(|profile| profile.roots.passed_over.total());

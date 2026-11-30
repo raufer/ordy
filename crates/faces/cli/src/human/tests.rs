@@ -7,6 +7,7 @@ use serde_json::{Map, json};
 use crate::render;
 
 mod dropped;
+mod links;
 mod made;
 mod marked;
 mod passed;
@@ -198,7 +199,7 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 /// - the rendering is exactly the text below;
 /// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
 /// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
-/// - the roots stand in their order, each with how it was found, then the root dropped, with the file that states it and why, the project passed over with why, and each of the two projects on a line with what it gave;
+/// - the roots stand in their order, each with how it was found, then the root dropped, with the file that states it and why, the project passed over with why, and each of the two projects on a line with its own roots;
 /// - the imports' line counts the statements, the packages and the names, and the packages stand the most named first;
 /// - the line of what was left out counts 3 links, no nested tree and no file whose path is no text, and names none;
 /// - the line before the next actions says that the files were read as they stand, and that `ordy 1.2.3` wrote the profile;
@@ -206,7 +207,7 @@ fn numbered(stem: &str, count: usize) -> Vec<String> {
 #[test]
 fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     let mut unread = unread(&numbered("n", 12), &numbered("k", 1));
-    unread.left_out.links = formats::Listed::of(&numbered("l", 3));
+    unread.left_out.links = made::outside(&numbered("l", 3));
     let mut held = profile((1_100, 104), 3, &numbered("c", 41), unread);
     held.roots = two_roots();
     held.imports = formats::Imports {
@@ -219,13 +220,14 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
             statements: 2_057,
             names: 2_500,
         },
+        several: formats::Several { names: 0 },
     };
     let output = profiled(&held);
 
     assert_eq!(
         render(&output),
         "1,204 files, 3 cycles at import, the largest of 41 files
-  1,100 source files, 104 test files
+  1,100 source files, 104 test files, 0 at paths through links
   the largest cycle:
     c00.py
     c01.py
@@ -249,7 +251,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
   projects: 2
     pyproject.toml: src, stated; dropped plugins
     lib/pyproject.toml: lib, inferred; passed over, invalid: no TOML
-  imports: 300 statements into 2 external packages, 0 of the standard library named by 0 statements, 2,057 statements writing 2,500 missing imports
+  imports: 300 statements into 2 external packages, 0 of the standard library named by 0 statements, 2,057 statements writing 2,500 missing imports, 0 module names that several files bear
   external packages:
     requests, 200 statements
     yaml, 100 statements
@@ -269,6 +271,10 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
   capped:
     k00.py
   left out: 3 links, 0 nested trees, 0 files whose path is no text
+  links left out:
+    l00.py, leads outside the tree
+    l01.py, leads outside the tree
+    l02.py, leads outside the tree
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe
@@ -287,7 +293,7 @@ try   ordy describe profile
 fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     let mut one_of_each = unread(&[], &[]);
     one_of_each.left_out = formats::LeftOut {
-        links: formats::Listed::of(&["venv".to_owned()]),
+        links: made::outside(&["venv".to_owned()]),
         nested: formats::Listed::of(&["vendor".to_owned()]),
         not_text: formats::Listed::of(&["odd\\xff.py".to_owned()]),
     };
@@ -315,7 +321,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     assert_eq!(
         render(&none),
         "2 files, no cycle at import
-  1 source file, 1 test file
+  1 source file, 1 test file, 0 at paths through links
   no cycle that only possible edges close
   roots:
     ., inferred
@@ -323,18 +329,20 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     pyproject.toml, a form that is not read: `setup.py` stands beside the file
   projects: 1
     pyproject.toml: ., inferred; passed over, a form that is not read: `setup.py` stands beside the file
-  imports: 1 statement into 1 external package, 0 of the standard library named by 0 statements, 1 statement writing 1 missing import
+  imports: 1 statement into 1 external package, 0 of the standard library named by 0 statements, 1 statement writing 1 missing import, 0 module names that several files bear
   external packages:
     requests, 1 statement
   not read whole: 0 files not admitted, 0 files capped
   left out: 1 link, 1 nested tree, 1 file whose path is no text
+  links left out:
+    venv, leads outside the tree
   read from the files as they stand, by ordy 1.2.3
 "
     );
     assert_eq!(
         render(&one),
         "2 files, 1 cycle at import, of 2 files
-  2 source files, 0 test files
+  2 source files, 0 test files, 0 at paths through links
   the largest cycle:
     c00.py
     c01.py
@@ -343,7 +351,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     ., inferred
   projects: 1
     (the top, no pyproject.toml): ., inferred
-  imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports
+  imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports, 0 module names that several files bear
   not read whole: 0 files not admitted, 0 files capped
   left out: 0 links, 0 nested trees, 0 files whose path is no text
   read from the revision 3f3e5f9, by ordy 1.2.3

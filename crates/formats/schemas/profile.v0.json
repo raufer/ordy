@@ -87,7 +87,7 @@
       }
     },
     "Files": {
-      "description": "How many files of each kind the graph holds.",
+      "description": "How many files of each kind the graph holds, and how many of them stand at paths through links.",
       "type": "object",
       "properties": {
         "source": {
@@ -97,11 +97,16 @@
         "test": {
           "type": "integer",
           "minimum": 0
+        },
+        "through_links": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
         "source",
-        "test"
+        "test",
+        "through_links"
       ]
     },
     "Roots": {
@@ -210,7 +215,7 @@
           ]
         },
         "passed_over": {
-          "description": "The projects passed over: how many are named, how many there are, and the first of them in the order of their files' paths.",
+          "description": "The projects passed over, and each `pyproject.toml` at a path through a link, which founds no project: how many are named, how many there are, and the first of them in the order of their files' paths.",
           "type": "object",
           "properties": {
             "count": {
@@ -237,18 +242,53 @@
                   "why": {
                     "enum": [
                       "form",
-                      "invalid"
+                      "invalid",
+                      "link"
                     ]
                   },
                   "detail": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "listed_at": {
                     "type": "string",
                     "minLength": 1
                   }
                 },
                 "required": [
                   "file",
-                  "why",
-                  "detail"
+                  "why"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "link"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "listed_at"
+                      ],
+                      "not": {
+                        "required": [
+                          "detail"
+                        ]
+                      }
+                    },
+                    "else": {
+                      "required": [
+                        "detail"
+                      ],
+                      "not": {
+                        "required": [
+                          "listed_at"
+                        ]
+                      }
+                    }
+                  }
                 ]
               },
               "maxItems": 100
@@ -390,10 +430,15 @@
                   "why": {
                     "enum": [
                       "form",
-                      "invalid"
+                      "invalid",
+                      "link"
                     ]
                   },
                   "detail": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "listed_at": {
                     "type": "string",
                     "minLength": 1
                   }
@@ -403,12 +448,46 @@
                   "dropped"
                 ],
                 "dependentRequired": {
-                  "why": [
-                    "detail"
-                  ],
                   "detail": [
                     "why"
+                  ],
+                  "listed_at": [
+                    "why"
                   ]
+                },
+                "if": {
+                  "required": [
+                    "why"
+                  ]
+                },
+                "then": {
+                  "if": {
+                    "properties": {
+                      "why": {
+                        "const": "link"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "listed_at"
+                    ],
+                    "not": {
+                      "required": [
+                        "detail"
+                      ]
+                    }
+                  },
+                  "else": {
+                    "required": [
+                      "detail"
+                    ],
+                    "not": {
+                      "required": [
+                        "listed_at"
+                      ]
+                    }
+                  }
                 }
               },
               "maxItems": 100
@@ -530,11 +609,25 @@
             "statements",
             "names"
           ]
+        },
+        "several": {
+          "description": "The module names that several files of the graph bear: how many there are.",
+          "type": "object",
+          "properties": {
+            "names": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "names"
+          ]
         }
       },
       "required": [
         "external",
-        "missing"
+        "missing",
+        "several"
       ]
     },
     "Cycles": {
@@ -648,7 +741,7 @@
       ]
     },
     "Unread": {
-      "description": "What of the tree was not read whole: the files that are not admitted, the capped files, of which a part passed a cap and was not read, and what the tree holds and the codebase leaves out.",
+      "description": "What of the tree was not read whole: the files that are not admitted, the capped files, of which a part passed a cap and was not read, what the tree holds and the codebase leaves out, and whether the reading of the tree's links is cut at the bound.",
       "type": "object",
       "properties": {
         "not_admitted": {
@@ -659,20 +752,70 @@
         },
         "left_out": {
           "$ref": "#/$defs/LeftOut"
+        },
+        "cut_at_bound": {
+          "type": "boolean"
         }
       },
       "required": [
         "not_admitted",
         "capped",
-        "left_out"
+        "left_out",
+        "cut_at_bound"
       ]
     },
     "LeftOut": {
-      "description": "What the tree holds and the codebase leaves out: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.",
+      "description": "What the tree holds and the codebase leaves out: the links that are left out, each at a path at which it stands, with why, its nested trees, and its files whose name ends in `.py` and whose path is no text.",
       "type": "object",
       "properties": {
         "links": {
-          "$ref": "#/$defs/Entries"
+          "description": "The links that are left out: how many are named, how many there are, and the first of them in the order of their written paths, each with why.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "why": {
+                    "enum": [
+                      "outside",
+                      "nothing",
+                      "loop",
+                      "bound"
+                    ]
+                  }
+                },
+                "required": [
+                  "path",
+                  "why"
+                ]
+              },
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "count",
+            "total",
+            "truncated",
+            "links"
+          ]
         },
         "nested": {
           "$ref": "#/$defs/Entries"

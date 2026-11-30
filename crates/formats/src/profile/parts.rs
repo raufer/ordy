@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots that a profile was read under, with the stated roots dropped and the projects passed over, and what its import statements name outside the codebase: each part as a reader holds it, its JSON value, and how it is read.
+//! The roots that a profile was read under, with the stated roots dropped and what was passed over: the part as a reader holds it, its JSON value, and how it is read.
 //!
 //! `projects.rs` holds the list by project, which is read here among the
 //! roots, and `held.rs` what holds across the lists of a part once each
 //! is read.
-
-use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
 
 use super::held;
 use super::listed::Bounded;
 use super::projects::{Project, by_project};
-use super::read::{ProfileError, count, object, refuse};
+use super::read::{ProfileError, object, refuse};
 
 /// How a root was found (9.1 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,7 +35,7 @@ pub struct UsedRoot {
     pub source: RootSource,
 }
 
-/// Why a project was passed over (9.2 of `docs/spec/profile.md`).
+/// Why a project, or a `pyproject.toml` that founds none, was passed over (9.2 and 9.10 of `docs/spec/profile.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
     /// Its file is of a form that this version does not read, as these words of what read it say which thing makes it one.
@@ -50,6 +48,11 @@ pub enum Why {
         /// The words that say why, cut as an output cuts a text.
         detail: String,
     },
+    /// The `pyproject.toml` stands at a path through a link, where it founds no project (1.75 and 1.76 of `docs/spec/graph.md`).
+    Link {
+        /// The path at which the tree lists the file whose bytes it holds.
+        listed_at: String,
+    },
 }
 
 impl Why {
@@ -57,12 +60,16 @@ impl Why {
     pub const FORM: &'static str = "form";
     /// The word of an invalid file.
     pub const INVALID: &'static str = "invalid";
+    /// The word of a file at a path through a link.
+    pub const LINK: &'static str = "link";
+    /// The key under which a file at a path through a link says where the tree lists the file whose bytes it holds.
+    pub const LISTED_AT: &'static str = "listed_at";
 }
 
-/// A project passed over, by its file, with why.
+/// A `pyproject.toml` passed over, by its path, with why: a project's, or one at a path through a link, which founds none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassedOver {
-    /// The path of the project's `pyproject.toml`.
+    /// The path of the `pyproject.toml`.
     pub file: String,
     /// Why it was passed over.
     pub why: Why,
@@ -88,62 +95,8 @@ pub struct Roots {
     pub dropped: Bounded<DroppedRoot>,
     /// The projects passed over, in the order of their files' paths.
     pub passed_over: Bounded<PassedOver>,
-    /// Each project with what it gave, the top first and then in the order of the projects' folders.
+    /// Each project with its own roots, the top first and then in the order of the projects' folders.
     pub by_project: Bounded<Project>,
-}
-
-/// An external package, by its import root, with how many statements name it and whether it is of the standard library (10.2 and 10.5 of `docs/spec/profile.md`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Package {
-    /// The import root.
-    pub name: String,
-    /// How many statements name it: one or more.
-    pub statements: u64,
-    /// Whether its import root is of the standard library, as whoever wrote the profile says.
-    pub standard_library: bool,
-}
-
-impl Package {
-    /// The key under which a package says whether it is of the standard library.
-    pub const STANDARD_LIBRARY: &'static str = "standard_library";
-}
-
-/// How much of what the statements name outside the codebase is of the standard library (10.9 of `docs/spec/profile.md`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StandardLibrary {
-    /// How many of the external packages are of the standard library: of every package, and not of those named alone.
-    pub packages: u64,
-    /// How many statements name an external package of the standard library, a statement that names several of them counted once.
-    pub statements: u64,
-}
-
-/// What the codebase's statements name outside it (10.2 of `docs/spec/profile.md`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct External {
-    /// How many statements name an external package.
-    pub statements: u64,
-    /// How many of the packages are of the standard library, and how many statements name one.
-    pub standard_library: StandardLibrary,
-    /// The external packages, the one that the most statements name first, and those named by as many in the order of their names, whichever are of the standard library.
-    pub packages: Bounded<Package>,
-}
-
-/// The codebase's missing imports, counted two ways (10.3 of `docs/spec/profile.md`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Missing {
-    /// How many statements write a missing import.
-    pub statements: u64,
-    /// How many missing imports the codebase as read keeps, one for each file, name and hop word.
-    pub names: u64,
-}
-
-/// What the codebase's import statements name that is no file of it (section 10 of `docs/spec/profile.md`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Imports {
-    /// The external packages that they name.
-    pub external: External,
-    /// The missing imports.
-    pub missing: Missing,
 }
 
 /// Returns `root`, a root that the graph was read under, as a JSON value: its `folder`, its `source`, and its `file` where it is stated.
@@ -173,14 +126,15 @@ pub(super) fn dropped_value(dropped: &DroppedRoot) -> Value {
     Value::Object(fields)
 }
 
-/// Writes `why` into `fields`: its word under `why`, and its words under `detail`.
+/// Writes `why` into `fields`: its word under `why`, and beside it its words under `detail`, or, for a file at a path through a link, the path at which the tree lists the file under `listed_at`.
 pub(super) fn why_into(fields: &mut Map<String, Value>, why: &Why) {
-    let (word, detail) = match why {
-        Why::Form { detail } => (Why::FORM, detail),
-        Why::Invalid { detail } => (Why::INVALID, detail),
+    let (word, key, said) = match why {
+        Why::Form { detail } => (Why::FORM, "detail", detail),
+        Why::Invalid { detail } => (Why::INVALID, "detail", detail),
+        Why::Link { listed_at } => (Why::LINK, Why::LISTED_AT, listed_at),
     };
     fields.insert("why".to_owned(), json!(word));
-    fields.insert("detail".to_owned(), json!(detail));
+    fields.insert(key.to_owned(), json!(said));
 }
 
 impl Roots {
@@ -204,31 +158,6 @@ impl Roots {
             self.by_project.value("projects", Project::value),
         );
         Value::Object(fields)
-    }
-}
-
-impl Imports {
-    /// Returns the part as a JSON value: `external` and `missing`.
-    pub(crate) fn value(&self) -> Value {
-        let packages = self.external.packages.value("names", |package| {
-            json!({
-                "name": package.name,
-                "statements": package.statements,
-                Package::STANDARD_LIBRARY: package.standard_library
-            })
-        });
-        let library = self.external.standard_library;
-        json!({
-            "external": {
-                "statements": self.external.statements,
-                "packages": packages,
-                Package::STANDARD_LIBRARY: {
-                    "packages": library.packages,
-                    "statements": library.statements
-                }
-            },
-            "missing": { "statements": self.missing.statements, "names": self.missing.names }
-        })
     }
 }
 
@@ -273,7 +202,7 @@ pub(super) fn optional(fields: &Map<String, Value>, key: &str) -> Result<Option<
 }
 
 /// Returns the text at `key` of `fields`, where it is a text that is not empty.
-fn text(fields: &Map<String, Value>, key: &str) -> Option<String> {
+pub(super) fn text(fields: &Map<String, Value>, key: &str) -> Option<String> {
     fields
         .get(key)
         .and_then(Value::as_str)
@@ -308,6 +237,14 @@ pub(super) fn dropped_root(fields: &Map<String, Value>) -> Option<DroppedRoot> {
         })
 }
 
+/// Returns whether no two of `dropped` are one root of one file with one path judged: a root is dropped once for each path judged for it (1.32 of `docs/spec/graph.md`).
+pub(super) fn each_once(dropped: &[DroppedRoot]) -> bool {
+    dropped
+        .iter()
+        .enumerate()
+        .all(|(place, root)| dropped.iter().skip(place + 1).all(|other| other != root))
+}
+
 /// Returns the root that `fields` state, with how it was found: none where they lack a folder, give another source, or give a `file` where the source is not `stated` or none where it is.
 pub(super) fn used_root(fields: &Map<String, Value>) -> Option<UsedRoot> {
     let folder = text(fields, "folder")?;
@@ -321,17 +258,30 @@ pub(super) fn used_root(fields: &Map<String, Value>) -> Option<UsedRoot> {
     Some(UsedRoot { folder, source })
 }
 
-/// Returns why `fields` say a project was passed over, with the words that its `why` calls for: none where they give another `why` or lack the `detail`.
+/// Returns why `fields` say a `pyproject.toml` was passed over, with what its `why` calls for beside it: none where they give another `why`, lack the `detail` of a `form` or an `invalid` or the `listed_at` of a `link`, or carry the one where the `why` calls for the other.
 pub(super) fn why(fields: &Map<String, Value>) -> Option<Why> {
-    let detail = text(fields, "detail");
-    match fields.get("why").and_then(Value::as_str)? {
-        Why::FORM => Some(Why::Form { detail: detail? }),
-        Why::INVALID => Some(Why::Invalid { detail: detail? }),
+    let detail = fields.get("detail");
+    let listed_at = fields.get(Why::LISTED_AT);
+    let said = |key: &str| text(fields, key);
+    match (
+        fields.get("why").and_then(Value::as_str)?,
+        detail,
+        listed_at,
+    ) {
+        (Why::FORM, Some(_), None) => Some(Why::Form {
+            detail: said("detail")?,
+        }),
+        (Why::INVALID, Some(_), None) => Some(Why::Invalid {
+            detail: said("detail")?,
+        }),
+        (Why::LINK, None, Some(_)) => Some(Why::Link {
+            listed_at: said(Why::LISTED_AT)?,
+        }),
         _ => None,
     }
 }
 
-/// Returns the roots that `fields` state: those used, each a folder once with its source; the stated roots dropped, each with its file; the projects passed over, each with why, in the order of their files' paths, each once; and each project with what it gave, held together with the three.
+/// Returns the roots that `fields` state: those used, each a folder once with its source; the stated roots dropped, each with its file; the projects passed over, each with why, in the order of their files' paths, each once; and each project with its own roots, held together with the three.
 pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> {
     let used = bounded(
         object(fields, "used", "roots.used")?,
@@ -364,6 +314,12 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
             "roots dropped in the order of their files' paths",
         ));
     }
+    if !each_once(dropped.items()) {
+        return Err(refuse(
+            "roots.dropped",
+            "roots dropped each once for a file and a path judged",
+        ));
+    }
     let passed_over = bounded(
         object(fields, "passed_over", "roots.passed_over")?,
         "projects",
@@ -393,74 +349,4 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
     };
     held::roots(&roots)?;
     Ok(roots)
-}
-
-/// Returns what `fields` state of the statements' imports outside the codebase: the statements that name external packages and each package with its own count and whether it is of the standard library, the one that the most statements name first, and the missing imports counted two ways.
-pub(super) fn imports(fields: &Map<String, Value>) -> Result<Imports, ProfileError> {
-    let external = object(fields, "external", "imports.external")?;
-    let statements = count(external, "statements", "imports.external.statements")?;
-    let packages = bounded(
-        object(external, "packages", "imports.external.packages")?,
-        "names",
-        "imports.external.packages",
-        |package| {
-            let name = text(package, "name")?;
-            let named = package.get("statements").and_then(Value::as_u64)?;
-            let standard_library = package
-                .get(Package::STANDARD_LIBRARY)
-                .and_then(Value::as_bool)?;
-            (1..=statements).contains(&named).then_some(Package {
-                name,
-                statements: named,
-                standard_library,
-            })
-        },
-    )?;
-    let ordered = packages.items().windows(2).all(|pair| match pair {
-        [before, after] => (after.statements, &before.name) < (before.statements, &after.name),
-        _ => true,
-    });
-    let names: BTreeSet<&str> = packages
-        .items()
-        .iter()
-        .map(|package| package.name.as_str())
-        .collect();
-    if !ordered || names.len() != packages.items().len() {
-        return Err(refuse(
-            "imports.external.packages",
-            "packages each once, the one that the most statements name first and those named by as many in the order of their names, none named by more statements than `statements`",
-        ));
-    }
-    let library = object(
-        external,
-        Package::STANDARD_LIBRARY,
-        "imports.external.standard_library",
-    )?;
-    let standard_library = StandardLibrary {
-        packages: count(
-            library,
-            "packages",
-            "imports.external.standard_library.packages",
-        )?,
-        statements: count(
-            library,
-            "statements",
-            "imports.external.standard_library.statements",
-        )?,
-    };
-    let missing = object(fields, "missing", "imports.missing")?;
-    let missing = Missing {
-        statements: count(missing, "statements", "imports.missing.statements")?,
-        names: count(missing, "names", "imports.missing.names")?,
-    };
-    let imports = Imports {
-        external: External {
-            statements,
-            standard_library,
-            packages,
-        },
-        missing,
-    };
-    held::imports(&imports)?;
-    Ok(imports)
 }

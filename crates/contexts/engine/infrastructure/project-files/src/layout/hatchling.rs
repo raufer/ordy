@@ -4,7 +4,7 @@
 use ports::{Reading, StatedRoot};
 
 use super::folders::{all_placed, by_path, judging, placed, stating};
-use super::keys::{Table, Why, at, listed};
+use super::keys::{Table, Why, at, listed, quoted};
 
 /// The keys of hatchling's tables that place files in a way that this version does not read, where `dev-mode-dirs` names no folder (1.31).
 const NOT_READ: [&[&str]; 5] = [
@@ -73,7 +73,12 @@ fn above_packages(folder: &str, packages: &[&str]) -> Result<Vec<StatedRoot>, Wh
             let climbs = normal.split('/').next() == Some("..");
             let stated = StatedRoot::judged_by(&root, &judged)
                 .filter(|_| !climbs)
-                .ok_or_else(|| format!("the package `{package}` leaves the project's folder"))?;
+                .ok_or_else(|| {
+                    format!(
+                        "the package `{}` leaves the project's folder",
+                        quoted(package)
+                    )
+                })?;
             Ok((normal.matches('/').count(), normal, stated))
         })
         .collect::<Result<Vec<_>, Why>>()?;

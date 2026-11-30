@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The profile of a frozen graph: its files of each kind, the roots it was read under with the stated roots dropped, the projects passed over and each project with what it gave, what its statements name outside it, its cycles at import of both certainties, and what the codebase as read did not read whole.
+//! The profile of a frozen graph: its files of each kind and how many stand at paths through links, the roots it was read under with the stated roots dropped, what was passed over and each project with its own roots, what its statements name outside it and the names that several files bear, its cycles at import of both certainties, and what the codebase as read did not read whole.
+
+use std::collections::BTreeMap;
 
 use graph::{
     Certainty, Followed, Found, Graph, Head, IMPORT_STATEMENT, Kind, Point, Rooted, Snapshot,
@@ -29,6 +31,22 @@ fn cycles(graph: &Graph<'_, Head>, certainty: Certainty) -> Vec<Cycle> {
         .collect()
 }
 
+/// Returns each `pyproject.toml` at a path through a link that `read` keeps, by its path, with the path at which the tree lists the file whose bytes it holds, where both are text: one whose path, or whose file's path, is no text is not listed (9.10 of `docs/spec/profile.md`).
+fn unfounded(read: &AsRead) -> impl Iterator<Item = (String, String)> + '_ {
+    read.unfounded
+        .iter()
+        .filter_map(|(path, of)| Some((path.text()?.to_owned(), of.text()?.to_owned())))
+}
+
+/// Returns how many module names more than one file of `graph` bears, each name once (10.10 of `docs/spec/profile.md`).
+fn several(graph: &Graph<'_, Head>) -> usize {
+    let mut bearers: BTreeMap<&str, usize> = BTreeMap::new();
+    for name in graph.files().filter_map(|file| graph.module(file)) {
+        *bearers.entry(name).or_insert(0) += 1;
+    }
+    bearers.values().filter(|files| **files > 1).count()
+}
+
 /// Returns why the project whose file reads as `reading` is passed over, in the engine's words: the words of what read the file, which say why it is invalid or which thing makes its form one that is not read, and no word where the reading holds none for that why.
 fn why(passed: &graph::Why, reading: &Reading) -> Why {
     match (passed, reading) {
@@ -51,7 +69,7 @@ fn dropped_by(stated: &[StatedRoot], file: &str) -> Vec<Dropped> {
         .collect()
 }
 
-/// Returns the project at `folder`, rooted as `rooted` says, with what it gave: the roots that its file states and that are not dropped, each stated by that file, or the one inferred; the roots that it drops; and why it is passed over. `stated` is the project as read, none for the top that holds no file. None where a project that states roots or is passed over was read with no file, which no reading gives.
+/// Returns the project at `folder`, rooted as `rooted` says, with its own roots: the roots that its file states and that are not dropped, each stated by that file, or the one inferred; the roots that it drops; and why it is passed over. `stated` is the project as read, none for the top that holds no file. None where a project that states roots or is passed over was read with no file, which no reading gives.
 fn project(rooted: &Rooted, stated: Option<&Stated>) -> Option<Project> {
     let file = stated.map(|stated| stated.file.clone());
     let inferred = |root: &String| {
@@ -98,21 +116,27 @@ fn project(rooted: &Rooted, stated: Option<&Stated>) -> Option<Project> {
     })
 }
 
-/// Returns each project of `found` with what it gave, in the engine's words, and none where the roots were given, since no project is read then (9.7 of `docs/spec/profile.md`).
+/// Returns each project of `found` with its own roots, in the engine's words, and each `pyproject.toml` at a path through a link, with no root; and none where the roots were given, since no project is read then (9.7 and 9.10 of `docs/spec/profile.md`).
 fn by_project(read: &AsRead, found: &Found) -> Vec<Project> {
     match found {
         Found::Given(_) => Vec::new(),
-        Found::Projects(projects) => projects
-            .iter()
-            .filter_map(|(folder, rooted)| {
+        Found::Projects(projects) => {
+            let founded = projects.iter().filter_map(|(folder, rooted)| {
                 let stated = read.projects.iter().find(|stated| stated.folder == *folder);
                 project(rooted, stated)
-            })
-            .collect(),
+            });
+            let linked = unfounded(read).map(|(file, listed_at)| Project {
+                file: Some(file),
+                used: Vec::new(),
+                dropped: Vec::new(),
+                why: Some(Why::Link(listed_at)),
+            });
+            founded.chain(linked).collect()
+        }
     }
 }
 
-/// Returns the roots that `linked` found, in the engine's words: each with how it was found, each stated root dropped with the path of the file that states it, each project passed over by the path of its file, with why, the words that say why as `read` keeps them, and each project with what it gave.
+/// Returns the roots that `linked` found, in the engine's words: each with how it was found, each stated root dropped with the path of the file that states it, each project passed over by the path of its file, with why, the words that say why as `read` keeps them, and each project with its own roots.
 fn roots(read: &AsRead, linked: &Linked) -> Roots {
     let used = linked
         .found
@@ -150,7 +174,18 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
             folder: dropped.root,
         })
     });
-    Roots::new(used, passed)
+    let through = match &linked.found {
+        Found::Given(_) => None,
+        Found::Projects(_) => Some(unfounded(read)),
+    };
+    let through = through
+        .into_iter()
+        .flatten()
+        .map(|(file, listed_at)| Passed {
+            file,
+            why: Why::Link(listed_at),
+        });
+    Roots::new(used, passed.chain(through))
         .with_dropped(dropped)
         .with_by_project(by_project(read, &linked.found))
 }
@@ -161,9 +196,12 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
 /// possible edges close are the components of the possible graph that are
 /// no cycle of the certain graph (4.10 of `docs/spec/profile.md`); what the
 /// statements name outside the codebase is counted by statement, and the
-/// missing imports by name too; and what was not read whole is the files
-/// that are not admitted, those that are capped, and what the tree holds
-/// and the codebase leaves out.
+/// missing imports by name too, with how many module names several files
+/// bear; and what was not read whole is the files that are not admitted,
+/// those that are capped, what the tree holds and the codebase leaves
+/// out, and whether the reading of the tree's links is cut at the bound.
+/// The files at paths through links are counted from the codebase as
+/// read, each of which is a file of the graph.
 pub(crate) fn profiled(
     snapshot: &Snapshot,
     read: &AsRead,
@@ -176,6 +214,7 @@ pub(crate) fn profiled(
     let files = Files {
         source: of_kind(Kind::Source),
         test: of_kind(Kind::Test),
+        through_links: counted(read.through_links()),
     };
     let certain = cycles(&graph, Certainty::Certain);
     let possible: Vec<Cycle> = cycles(&graph, Certainty::Possible)
@@ -189,9 +228,15 @@ pub(crate) fn profiled(
         statements.missing,
         counted(graph.missing_count()),
     )
-    .with_standard_library(statements.standard_library);
+    .with_standard_library(statements.standard_library)
+    .with_several(counted(several(&graph)));
     let unread =
         Unread::new(read.not_admitted(), read.capped()).with_left_out(read.left_out.clone());
+    let unread = if read.cut {
+        unread.cut_at_the_bound()
+    } else {
+        unread
+    };
     Profile::of(revision, files, certain, unread)
         .with_roots(roots(read, linked))
         .with_imports(imports)

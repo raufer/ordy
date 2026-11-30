@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The list by project of a profile: each project with the roots that it gave and those that it dropped, as a reader holds it, its JSON value, and how it is read (9.7 to 9.9 of `docs/spec/profile.md`).
+//! The list by project of a profile: each project with its own roots and those that it dropped, as a reader holds it, its JSON value, and how it is read (9.7 to 9.9 of `docs/spec/profile.md`).
 
 use serde_json::{Map, Value, json};
 
 use super::listed::Bounded;
 use super::parts::{
-    DroppedRoot, RootSource, UsedRoot, Why, bounded, dropped_root, dropped_value, optional,
-    used_root, used_value, why, why_into,
+    DroppedRoot, RootSource, UsedRoot, Why, bounded, dropped_root, dropped_value, each_once,
+    optional, used_root, used_value, why, why_into,
 };
 use super::read::{ProfileError, refuse};
 
 /// The list by project, by its path in a profile.
 const FIELD: &str = "roots.by_project";
 
-/// A project of the list by project, with what it gave as the roots were found (9.7 to 9.9 of `docs/spec/profile.md`).
+/// A project of the list by project, with its own roots as the roots were found (9.7 to 9.9 of `docs/spec/profile.md`); or a `pyproject.toml` at a path through a link, which founds no project and has no root (9.10 there).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {
-    /// The path of the project's `pyproject.toml`: none for the top that holds none.
+    /// The path of the `pyproject.toml`: none for the top that holds none.
     pub file: Option<String>,
-    /// The roots that the project gave, each with the source by which this project found it: those that its file states and that are not dropped, in the order stated, or its one inferred root.
+    /// The project's own roots, each with the source by which this project found it: those that its file states and that are not dropped, in the order stated, or its one inferred root; none for a file at a path through a link.
     pub used: Bounded<UsedRoot>,
     /// The roots that its file states and that are dropped, in the order stated.
     pub dropped: Bounded<DroppedRoot>,
@@ -27,7 +27,7 @@ pub struct Project {
 }
 
 impl Project {
-    /// Returns the project as a JSON value: its `file` where it has one, `used`, `dropped`, and `why` with `detail` where it was passed over.
+    /// Returns the project as a JSON value: its `file` where it has one, `used`, `dropped`, and, where it was passed over, `why` with what that `why` calls for beside it.
     pub(super) fn value(&self) -> Value {
         let mut fields = Map::new();
         if let Some(file) = &self.file {
@@ -50,8 +50,16 @@ impl Project {
         file.rsplit_once('/').map(|(folder, _)| folder)
     }
 
-    /// Returns whether the project's roots hold together: one at least, each folder once, none `given`, each `stated` one by the project's own file, and an `inferred` one alone, so that they are of one source.
-    fn gives(&self) -> bool {
+    /// Returns whether this is a `pyproject.toml` at a path through a link, which founds no project.
+    fn linked(&self) -> bool {
+        matches!(self.why, Some(Why::Link { .. }))
+    }
+
+    /// Returns whether the project's own roots hold together: one at least, each folder once, none `given`, each `stated` one by the project's own file, and an `inferred` one alone, so that they are of one source; and none at all for a file at a path through a link.
+    fn rooted(&self) -> bool {
+        if self.linked() {
+            return self.used.total() == 0;
+        }
         let roots = self.used.items();
         let own = |root: &UsedRoot| match &root.source {
             RootSource::Given => false,
@@ -78,30 +86,43 @@ impl Project {
         )
     }
 
-    /// Returns whether the project's roots dropped hold together with it: each stated by the project's own file, and, where its roots are stated, none of a folder that it gives.
+    /// Returns whether the project's roots dropped hold together with it: each stated by the project's own file, each once for a path judged, and, where its roots are stated, none of a folder that is a root of its own.
     fn drops(&self) -> bool {
         let own = |dropped: &DroppedRoot| self.file.as_ref() == Some(&dropped.file);
-        let given = |dropped: &DroppedRoot| {
+        let rooted = |dropped: &DroppedRoot| {
             self.used
                 .items()
                 .iter()
                 .any(|root| root.folder == dropped.folder)
         };
-        self.dropped
-            .items()
-            .iter()
-            .all(|dropped| own(dropped) && (self.inferred() || !given(dropped)))
+        each_once(self.dropped.items())
+            && self
+                .dropped
+                .items()
+                .iter()
+                .all(|dropped| own(dropped) && (self.inferred() || !rooted(dropped)))
     }
 
-    /// Returns whether what the project carries of being passed over holds together: no `why` where it has no file, and, where it carries one, its one inferred root and no root dropped.
+    /// Returns whether what the project carries of being passed over holds together: no `why` where it has no file; where it carries `form` or `invalid`, its one inferred root and no root dropped; and where it carries `link`, no root dropped and a `listed_at` that is another path than its `file`.
     fn passed(&self) -> bool {
-        self.why
-            .as_ref()
-            .is_none_or(|_| self.file.is_some() && self.inferred() && self.dropped.total() == 0)
+        let Some(why) = &self.why else {
+            return true;
+        };
+        let held = match why {
+            Why::Form { .. } | Why::Invalid { .. } => self.inferred(),
+            Why::Link { listed_at } => self.file.as_ref() != Some(listed_at),
+        };
+        self.file.is_some() && held && self.dropped.total() == 0
+    }
+
+    /// Returns whether `after` may stand directly after this project in the list: its folder comes after this one's, or it is a `pyproject.toml` at a path through a link at the top, and this is the top with no file.
+    fn before(&self, after: &Self) -> bool {
+        self.folder() < after.folder()
+            || (self.file.is_none() && after.folder().is_none() && after.linked())
     }
 }
 
-/// Returns the project that `fields` state: none where its `file` is no text or is empty, where `used` or `dropped` is no list that holds together, each of its items a root or a root dropped as the flat lists read one, where `why` is another word or lacks its `detail`, or where a `detail` stands with no `why`.
+/// Returns the project that `fields` state: none where its `file` is no text or is empty, where `used` or `dropped` is no list that holds together, each of its items a root or a root dropped as the flat lists read one, where `why` is another word or lacks what it calls for beside it, or where a `detail` or a `listed_at` stands with no `why`.
 fn project(fields: &Map<String, Value>) -> Option<Project> {
     let file = optional(fields, "file").ok()?;
     let used = bounded(fields.get("used")?.as_object()?, "roots", FIELD, used_root).ok()?;
@@ -112,7 +133,8 @@ fn project(fields: &Map<String, Value>) -> Option<Project> {
         dropped_root,
     )
     .ok()?;
-    let why = match (fields.get("why"), fields.get("detail")) {
+    let beside = fields.get("detail").or_else(|| fields.get(Why::LISTED_AT));
+    let why = match (fields.get("why"), beside) {
         (None, None) => None,
         (Some(_), _) => Some(why(fields)?),
         (None, Some(_)) => return None,
@@ -125,36 +147,36 @@ fn project(fields: &Map<String, Value>) -> Option<Project> {
     })
 }
 
-/// Returns the list by project that `part` states, held together by itself: its projects each once, the top first and then in the order of their folders' paths, only the first without a `file`; and each project with roots, roots dropped and a `why` that hold together with it.
+/// Returns the list by project that `part` states, held together by itself: its projects each once, the top first and then in the order of their folders' paths, only the first without a `file`, a `pyproject.toml` at a path through a link standing by its own folder, after the top where that is its folder; and each project with roots of its own, roots dropped and a `why` that hold together with it.
 pub(super) fn by_project(part: &Map<String, Value>) -> Result<Bounded<Project>, ProfileError> {
     let projects = bounded(part, "projects", FIELD, project)?;
     let ordered = projects
         .items()
         .windows(2)
-        .all(|pair| matches!(pair, [before, after] if before.folder() < after.folder()));
-    // A project with no file has no folder, as the top's has none: so the strict order leaves one of them at most, and it is first.
+        .all(|pair| matches!(pair, [before, after] if before.before(after)));
+    // A project with no file has no folder, as the top's has none: so the strict order leaves one of them at most, and it is first; a file at a path through a link at the top stands directly after it, and after no other entry of the top's folder.
     if !ordered {
         return Err(refuse(
             FIELD,
             "projects each once, the top first and then in the order of their folders' paths, only the first without a `file`",
         ));
     }
-    if !projects.items().iter().all(Project::gives) {
+    if !projects.items().iter().all(Project::rooted) {
         return Err(refuse(
             FIELD,
-            "projects that each give one root or more, each once, none `given`, each `stated` by the project's own `file`, and an `inferred` one alone",
+            "projects that each have one root or more of their own, each once, none `given`, each `stated` by the project's own `file`, and an `inferred` one alone; and no root for a `why` of `link`",
         ));
     }
     if !projects.items().iter().all(Project::drops) {
         return Err(refuse(
             FIELD,
-            "projects whose roots dropped are each stated by the project's own `file`, none of a folder that the project gives as `stated`",
+            "projects whose roots dropped are each stated by the project's own `file`, each once for a path judged, none of a folder that is a `stated` root of the project's own",
         ));
     }
     if !projects.items().iter().all(Project::passed) {
         return Err(refuse(
             FIELD,
-            "projects that carry `why` only with a `file`, their one `inferred` root and no root dropped",
+            "projects that carry `why` only with a `file` and no root dropped: with their one `inferred` root for `form` or `invalid`, and with a `listed_at` that is another path than the `file` for `link`",
         ));
     }
     Ok(projects)

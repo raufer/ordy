@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The roots that a graph was read under with the stated roots dropped, the projects passed over and each project with what it gave, and what its import statements name outside it, each in its own order.
+//! The roots that a graph was read under with the stated roots dropped, the projects passed over and each project with its own roots, and what its import statements name outside it, each in its own order.
 
 use std::collections::BTreeMap;
 
@@ -25,19 +25,21 @@ pub struct Root {
     pub source: Source,
 }
 
-/// Why a project was passed over.
+/// Why a project, or a `pyproject.toml` that founds none, was passed over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
     /// Its file is of a form that this version does not read, and this says which thing makes it one, in the words of what read it.
     Form(String),
     /// Its file is invalid, and this says why, in the words of what read it.
     Invalid(String),
+    /// The `pyproject.toml` stands at a path through a link, where it founds no project: this is the path at which the tree lists the file whose bytes it holds.
+    Link(String),
 }
 
-/// A project passed over, by the path of its `pyproject.toml`, with why.
+/// A `pyproject.toml` passed over, by its path, with why: a project's, or one at a path through a link, which founds no project.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Passed {
-    /// The path of the project's `pyproject.toml`.
+    /// The path of the `pyproject.toml`.
     pub file: String,
     /// Why it was passed over.
     pub why: Why,
@@ -54,12 +56,12 @@ pub struct Dropped {
     pub judged: Option<String>,
 }
 
-/// A project with what it gave as the roots were found: the roots that it gave, each with the source by which this project found it, the roots that its file states and that are dropped, and why it was passed over.
+/// A project with its own roots as the roots were found, each with the source by which this project found it, the roots that its file states and that are dropped, and why it was passed over; or a `pyproject.toml` at a path through a link, which founds no project and has no root.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {
-    /// The path of the project's `pyproject.toml`; none for the top that holds none.
+    /// The path of the `pyproject.toml`; none for the top that holds none.
     pub file: Option<String>,
-    /// The roots that the project gave, in its order: those that its file states and that are not dropped, or the one inferred.
+    /// The project's own roots, in its order: those that its file states and that are not dropped, or the one inferred; none for a file at a path through a link.
     pub used: Vec<Root>,
     /// The roots that its file states and that are dropped, in the order stated.
     pub dropped: Vec<Dropped>,
@@ -73,9 +75,14 @@ impl Project {
         let file = self.file.as_deref()?;
         file.rsplit_once('/').map(|(folder, _)| folder)
     }
+
+    /// Returns whether this is a `pyproject.toml` at a path through a link, which founds no project.
+    const fn linked(&self) -> bool {
+        matches!(self.why, Some(Why::Link(_)))
+    }
 }
 
-/// Holds the roots that a graph was read under, in their order; the stated roots dropped, in the order of their files' paths and then in the order stated; the projects passed over, in the order of their files' paths, each once; and each project with what it gave, the top first and then in the order of the projects' folders.
+/// Holds the roots that a graph was read under, in their order; the stated roots dropped, in the order of their files' paths and then in the order stated; the projects passed over, in the order of their files' paths, each once; and each project with its own roots, the top first and then in the order of the projects' folders.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roots {
     used: Vec<Root>,
@@ -108,15 +115,17 @@ impl Roots {
         Self { dropped, ..self }
     }
 
-    /// Returns these roots with `projects`, each project with what it gave, the top first and then in the order of the projects' folders, whatever order they are given in: the order in which the projects give their roots.
+    /// Returns these roots with `projects`, each project with its own roots, the top first and then in the order of the projects' folders, whatever order they are given in: the order in which the roots are found, project by project. A `pyproject.toml` at a path through a link stands by its own folder, and after the top where that is its folder.
     #[must_use]
     pub fn with_by_project(self, projects: impl IntoIterator<Item = Project>) -> Self {
         let mut by_project: Vec<Project> = projects.into_iter().collect();
-        by_project.sort_by(|before, after| before.folder().cmp(&after.folder()));
+        by_project.sort_by(|before, after| {
+            (before.folder(), before.linked()).cmp(&(after.folder(), after.linked()))
+        });
         Self { by_project, ..self }
     }
 
-    /// Returns each project with what it gave, the top first and then in the order of the projects' folders.
+    /// Returns each project with its own roots, the top first and then in the order of the projects' folders.
     #[must_use]
     pub fn by_project(&self) -> &[Project] {
         &self.by_project
@@ -152,7 +161,7 @@ pub struct Package {
     pub standard_library: bool,
 }
 
-/// Holds what the import statements of a graph name outside it, counted by statement: the statements that name external packages and each package with its own count and its mark, the most named first, how many of the packages are of the standard library and how many statements name one, and the missing imports, by statement and by name.
+/// Holds what the import statements of a graph name outside it, counted by statement: the statements that name external packages and each package with its own count and its mark, the most named first, how many of the packages are of the standard library and how many statements name one, and the missing imports, by statement and by name; and how many module names several files of the graph bear.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Imports {
     external: u64,
@@ -160,6 +169,7 @@ pub struct Imports {
     library_statements: u64,
     missing_statements: u64,
     missing_names: u64,
+    several_names: u64,
 }
 
 impl Imports {
@@ -191,7 +201,23 @@ impl Imports {
             library_statements: 0,
             missing_statements,
             missing_names,
+            several_names: 0,
         }
+    }
+
+    /// Returns these imports with `names` as how many module names more than one file of the graph bears, each name once.
+    #[must_use]
+    pub fn with_several(self, names: u64) -> Self {
+        Self {
+            several_names: names,
+            ..self
+        }
+    }
+
+    /// Returns how many module names more than one file of the graph bears.
+    #[must_use]
+    pub const fn several_names(&self) -> u64 {
+        self.several_names
     }
 
     /// Returns these imports with `statements` as how many statements name an external package of the standard library, a statement that names several of them counted once.

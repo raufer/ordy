@@ -13,16 +13,15 @@ const FIELD: &str = "roots.by_project";
 /// What the reader says that it expected where the projects do not stand in their order, each once.
 pub(super) const ORDER: &str = "projects each once, the top first and then in the order of their folders' paths, only the first without a `file`";
 /// What it says where a project's roots do not hold together.
-pub(super) const GIVES: &str = "projects that each give one root or more, each once, none `given`, each `stated` by the project's own `file`, and an `inferred` one alone";
+pub(super) const GIVES: &str = "projects that each have one root or more of their own, each once, none `given`, each `stated` by the project's own `file`, and an `inferred` one alone; and no root for a `why` of `link`";
 /// What it says where a project's roots dropped are not its own.
-pub(super) const DROPS: &str = "projects whose roots dropped are each stated by the project's own `file`, none of a folder that the project gives as `stated`";
+pub(super) const DROPS: &str = "projects whose roots dropped are each stated by the project's own `file`, each once for a path judged, none of a folder that is a `stated` root of the project's own";
 /// What it says where a project passed over does not hold together.
-const PASSED: &str =
-    "projects that carry `why` only with a `file`, their one `inferred` root and no root dropped";
+pub(super) const PASSED: &str = "projects that carry `why` only with a `file` and no root dropped: with their one `inferred` root for `form` or `invalid`, and with a `listed_at` that is another path than the `file` for `link`";
 /// What it says where a project, or one of its two lists, is not written as the page writes it.
 pub(super) const LIST: &str = "`count`, how many items it names, the lesser of `total` and 100; `total`, how many there are; `truncated`, whether `total` is more than `count`; and the items";
 /// What it says, at `roots`, where something stands beside a root given.
-const GIVEN: &str =
+pub(super) const GIVEN: &str =
     "no project, no root dropped and no project passed over beside a root that is `given`";
 
 /// Returns what the reader says that it expected where it refuses the example's profile changed by `plant` at `roots.by_project`, or `None` when it reads it or refuses it elsewhere.
@@ -52,7 +51,7 @@ pub(super) fn stated(folder: &str, file: &str) -> Value {
 
 /// The list by project is written after the three other parts of the roots, each project with its file, its two lists and, where it was passed over, why, and reads back as it was written.
 ///
-/// Scenario: the example's profile, whose top's project gave `src`, stated, and dropped `plugins`, and whose project `tools` was passed over for a form that is not read, is written as its value, held to the committed schema, and read.
+/// Scenario: the example's profile, whose top's project is rooted at `src`, stated, and dropped `plugins`, and whose project `tools` was passed over for a form that is not read, is written as its value, held to the committed schema, and read.
 ///
 /// Expected behavior:
 /// - the roots' keys are `used`, `dropped`, `passed_over` and `by_project`, in that order;
@@ -81,7 +80,7 @@ fn the_list_by_project_is_written_and_read_back() {
 ///
 /// Expected behavior:
 /// - each of the first three is refused at `roots.by_project`, for the order of its projects;
-/// - the fourth is refused there for its roots: a project with no file gives no stated root.
+/// - the fourth is refused there for its roots: a project with no file has no stated root.
 #[test]
 fn a_reader_refuses_projects_out_of_their_order_or_a_later_one_without_a_file() {
     let swapped = said(|profile| {
@@ -140,10 +139,10 @@ fn a_reader_reads_the_top_that_holds_no_file_as_the_first_project() {
 
 /// A reader refuses a project whose roots do not hold together: none, one twice, one given, one stated by another file, or an inferred one beside another.
 ///
-/// Scenario: the example's profile is read with the roots of its top's project, which gave `src`, stated by `pyproject.toml`, changed one way at a time: no root; `src` twice; `src` as `given`; `src` as stated by `tools/pyproject.toml`; and `src`, stated, beside `lib`, inferred.
+/// Scenario: the example's profile is read with the roots of its top's project, which is rooted at `src`, stated by `pyproject.toml`, changed one way at a time: no root; `src` twice; `src` as `given`; `src` as stated by `tools/pyproject.toml`; and `src`, stated, beside `lib`, inferred.
 ///
 /// Expected behavior:
-/// - each of the five is refused at `roots.by_project`, for the roots that a project gives.
+/// - each of the five is refused at `roots.by_project`, for a project's own roots.
 #[test]
 fn a_reader_refuses_a_project_whose_roots_do_not_hold_together() {
     let own = || stated("src", "pyproject.toml");
@@ -379,9 +378,9 @@ fn a_reader_refuses_totals_that_the_projects_do_not_add_up_to() {
 /// Scenario: the example's profile is read with its roots and its projects changed one way at a time. A third project, of `web/pyproject.toml`, states `src` too: read once with `src` among the roots as stated by `pyproject.toml`, the first project's, and once as stated by `web/pyproject.toml`. With that third project still, a third root, `lib`, inferred, which no project gives; and, the roots as the example has them, that third project giving `lib`, which the roots lack. Then, the list by project as the example has it: `tools` among the roots as stated by `tools/pyproject.toml`, where its project infers it.
 ///
 /// Expected behavior:
-/// - the folder that two projects give is read where the roots hold it with the first project's source;
-/// - it is refused at `roots.by_project`, for the roots that the projects give, where they hold it with the later project's;
-/// - so are the root that no project gives and the project's root that the roots lack;
+/// - the folder that is a root of two projects is read where the roots hold it with the first project's source;
+/// - it is refused at `roots.by_project`, for the projects' own roots, where they hold it with the later project's;
+/// - so are the root that is no project's own and the project's root that the roots lack;
 /// - the root that its own file's project infers is refused there for a root that its file's project does not hold.
 #[test]
 fn a_reader_refuses_a_root_whose_source_is_not_its_first_project_s() {
@@ -425,7 +424,7 @@ fn a_reader_refuses_a_root_whose_source_is_not_its_first_project_s() {
 
 /// Where the list by project is truncated, a reader holds it to the other lists' totals from below alone, and still to each item that names a project that it lists.
 ///
-/// Scenario: the example's profile is read with its list by project said to count 150 projects, truncated, four ways: naming its two alone; naming 100, its two and 98 more, `u000` to `u097`, each with its inferred root, the other lists as they are; naming those 100, with `roots.dropped` holding 41 roots, the example's one and 40 that files of projects that the list does not name state; naming those 100, with no root dropped in `roots.dropped`, where the projects named drop one; naming those 100, with no project passed over in `roots.passed_over`, where one of the projects named carries `why`; and naming 100 of which one, `u000`, stands twice.
+/// Scenario: the example's profile is read with its list by project said to count 150 projects, truncated, four ways: naming its two alone; naming 100, its two and 98 more, `u000` to `u097`, each with its inferred root, `roots.used` counting 150 and naming the roots of those 100, the other lists as they are; naming those 100, with `roots.dropped` holding 41 roots, the example's one and 40 that files of projects that the list does not name state; naming those 100, with no root dropped in `roots.dropped`, where the projects named drop one; naming those 100, with no project passed over in `roots.passed_over`, where one of the projects named carries `why`; and naming 100 of which one, `u000`, stands twice.
 ///
 /// Expected behavior:
 /// - the first is refused at `roots.by_project`, as a list that is not written as the page writes one: a list of 150 names its first 100, and this one names 2;
@@ -449,6 +448,11 @@ fn a_truncated_list_by_project_is_held_to_the_totals_from_below_alone() {
         profile["roots"]["by_project"]["count"] = json!(100);
         profile["roots"]["by_project"]["total"] = json!(150);
         profile["roots"]["by_project"]["truncated"] = json!(true);
+        let used = profile["roots"]["used"]["roots"].as_array_mut().unwrap();
+        used.extend((0..98).map(|at| inferred(&format!("u{at:03}"))));
+        profile["roots"]["used"]["count"] = json!(100);
+        profile["roots"]["used"]["total"] = json!(150);
+        profile["roots"]["used"]["truncated"] = json!(true);
     };
     let short = said(|profile| {
         profile["roots"]["by_project"]["total"] = json!(150);

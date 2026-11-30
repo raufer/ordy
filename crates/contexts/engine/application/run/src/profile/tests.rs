@@ -4,8 +4,8 @@
 use ports::Revision;
 
 use super::{
-    Cycle, Dropped, Files, Imports, LeftOut, Passed, Profile, Project, Root, Roots, Source, Unread,
-    Why,
+    Cycle, Dropped, Files, Imports, LeftOut, NotThrough, Passed, Profile, Project, Root, Roots,
+    Source, Unread, Why,
 };
 
 /// Returns the paths of `names` as owned texts, in the order given.
@@ -110,28 +110,49 @@ fn what_was_not_read_holds_each_list_by_path_and_each_path_once() {
         paths(&["nest.py", "deep.py", "nest.py"]),
     );
 
-    let profile = Profile::fixed("r1", Files { source: 5, test: 2 }, Vec::new(), unread);
+    let profile = Profile::fixed(
+        "r1",
+        Files {
+            source: 5,
+            test: 2,
+            through_links: 0,
+        },
+        Vec::new(),
+        unread,
+    );
 
     assert_eq!(profile.unread().not_admitted(), ["a.py", "b.py"]);
     assert_eq!(profile.unread().capped(), ["deep.py", "nest.py"]);
-    assert_eq!(profile.files(), Files { source: 5, test: 2 });
+    assert_eq!(
+        profile.files(),
+        Files {
+            source: 5,
+            test: 2,
+            through_links: 0
+        }
+    );
     assert_eq!(profile.revision(), &Revision::Fixed("r1".to_owned()));
 }
 
 /// What was left out holds each list by written path, each path once, and is none unless it is given.
 ///
-/// Scenario: what was not read is made with nothing left out; then with links `venv` and `build`, `venv` given twice, the nested tree `vendor/lib`, and the files whose paths are written `z\xff.py` and `a\xfe.py`.
+/// Scenario: what was not read is made with nothing left out; then with the links `venv`, as leading outside, and `build`, as leading to nothing, `venv` given twice, the nested tree `vendor/lib`, and the files whose paths are written `z\xff.py` and `a\xfe.py`; and it is then said to be cut at the bound.
 ///
 /// Expected behavior:
-/// - what was not read with nothing given leaves out nothing;
-/// - the links are `build` and `venv`, in that order, each once;
+/// - what was not read with nothing given leaves out nothing, and is not cut at the bound;
+/// - the links are `build`, as leading to nothing, and `venv`, as leading outside, in that order, each once;
+/// - what is said to be cut at the bound says so;
 /// - the nested trees are `vendor/lib`;
 /// - the files whose path is no text are `a\xfe.py` and `z\xff.py`, in that order.
 #[test]
 fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
     let none = Unread::new(Vec::new(), Vec::new());
     let left_out = LeftOut::new(
-        paths(&["venv", "build", "venv"]),
+        [
+            ("venv".to_owned(), NotThrough::Outside),
+            ("build".to_owned(), NotThrough::Nothing),
+            ("venv".to_owned(), NotThrough::Outside),
+        ],
         paths(&["vendor/lib"]),
         paths(&["z\\xff.py", "a\\xfe.py"]),
     );
@@ -139,7 +160,15 @@ fn what_was_left_out_holds_each_list_by_written_path_and_each_path_once() {
     let unread = none.clone().with_left_out(left_out);
 
     assert_eq!(none.left_out(), &LeftOut::default());
-    assert_eq!(unread.left_out().links(), ["build", "venv"]);
+    assert!(!none.cut_at_bound());
+    assert_eq!(
+        unread.left_out().links(),
+        [
+            ("build".to_owned(), NotThrough::Nothing),
+            ("venv".to_owned(), NotThrough::Outside)
+        ]
+    );
+    assert!(unread.clone().cut_at_the_bound().cut_at_bound());
     assert_eq!(unread.left_out().nested(), ["vendor/lib"]);
     assert_eq!(unread.left_out().not_text(), ["a\\xfe.py", "z\\xff.py"]);
 }
@@ -363,6 +392,45 @@ fn the_projects_hold_the_codebase_s_order_whatever_order_they_are_given_in() {
             some("a/pyproject.toml"),
             some("a-x/pyproject.toml"),
             some("a/b/pyproject.toml"),
+        ]
+    );
+}
+
+/// A `pyproject.toml` at a path through a link stands in the list by project by its own folder, and after the top where the top is its folder, whatever order the list is given in.
+///
+/// Scenario: roots are made with a list by project given out of its order: the entry of `vendor/pyproject.toml`, at a path through a link; the project of `lib/pyproject.toml`; the entry of `pyproject.toml`, at the path of a link at the top; and the top that holds no file.
+///
+/// Expected behavior:
+/// - the list holds the top first, with no file, then `pyproject.toml`, then `lib/pyproject.toml`, then `vendor/pyproject.toml`.
+#[test]
+fn a_pyproject_toml_at_a_path_through_a_link_stands_by_its_folder_and_after_the_top() {
+    let entry = |file: Option<&str>, linked: bool| Project {
+        file: file.map(str::to_owned),
+        used: Vec::new(),
+        dropped: Vec::new(),
+        why: linked.then(|| Why::Link("conf/pyproject.toml".to_owned())),
+    };
+    let given = [
+        entry(Some("vendor/pyproject.toml"), true),
+        entry(Some("lib/pyproject.toml"), false),
+        entry(Some("pyproject.toml"), true),
+        entry(None, false),
+    ];
+
+    let roots = Roots::new(Vec::new(), Vec::new()).with_by_project(given);
+
+    let files: Vec<Option<&str>> = roots
+        .by_project()
+        .iter()
+        .map(|project| project.file.as_deref())
+        .collect();
+    assert_eq!(
+        files,
+        [
+            None,
+            Some("pyproject.toml"),
+            Some("lib/pyproject.toml"),
+            Some("vendor/pyproject.toml")
         ]
     );
 }

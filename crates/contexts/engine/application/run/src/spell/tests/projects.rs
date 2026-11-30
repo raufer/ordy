@@ -23,9 +23,9 @@ fn published(roots: Roots) -> formats::Profile {
     profile(&engine, &Asked::here(), AT).unwrap()
 }
 
-/// A project is spelled with its file, the roots that it gave, each written as a root is, the roots that it dropped, each written as a root dropped is, and, where it was passed over, why with its words; the top that holds no file is spelled without one.
+/// A project is spelled with its file, its own roots, each written as a root is, the roots that it dropped, each written as a root dropped is, and, where it was passed over, why with its words; the top that holds no file is spelled without one.
 ///
-/// Scenario: an engine in memory holds, for the current folder, a profile whose list by project is given out of its order: the project of `lib/pyproject.toml`, passed over for a form that is not read, its backend being `maturin`, with `lib/src`, inferred; the project of `app/pyproject.toml`, which gave `app/src`, stated by its file, and dropped `app/data`, judged by `app/data/assets`, and `app/gone`; and the top, which holds no file and gave the top, inferred. The profile of the current folder is asked.
+/// Scenario: an engine in memory holds, for the current folder, a profile whose list by project is given out of its order: the project of `lib/pyproject.toml`, passed over for a form that is not read, its backend being `maturin`, with `lib/src`, inferred; the project of `app/pyproject.toml`, which is rooted at `app/src`, stated by its file, and dropped `app/data`, judged by `app/data/assets`, and `app/gone`; and the top, which holds no file and is rooted at the top, inferred. The profile of the current folder is asked.
 ///
 /// Expected behavior:
 /// - the published list by project is exactly the value below: the top first, with no `file`; then `app`'s project and `lib`'s, in the order of their folders; each with `used` and `dropped` as bounded lists; the root dropped by a path judged with its `judged`; and `lib`'s with `why` and `detail` after its lists.

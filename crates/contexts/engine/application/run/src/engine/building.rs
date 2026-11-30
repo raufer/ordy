@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
-use ports::{Parser, Projects, Revision, Tree, TreeError, WorkingTrees};
+use ports::{NotATree, Parser, Projects, Revision, Tree, TreeError, WorkingTrees};
 
 use super::asked::{Asked, Unanswered};
 use super::port::Engine;
-use crate::build::{self, AsRead};
+use crate::build::{self, AsRead, NotRead};
 use crate::profile::Profile;
 
 /// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, and `projects`, which reads a project's file into what it states of its roots.
@@ -21,7 +21,7 @@ pub struct Outside<W, P, J> {
     pub projects: J,
 }
 
-/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, each file read by the parser, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile.
+/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, read through its links, each file read by the parser, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile.
 ///
 /// The host composes it from the adapters it chooses; a face holds it as
 /// an [`Engine`] and never names it.
@@ -65,6 +65,20 @@ fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
             folder,
             why: refused.to_string(),
         },
+    }
+}
+
+/// Returns why the question of the graph under `folder` has no answer, when its tree was not read into a codebase as `refused` says: the tree's own refusal, or entries that are no tree's, named with the path that shows it as the tree writes a path.
+fn not_read(folder: &str, refused: NotRead) -> Unanswered {
+    let (path, twice) = match refused {
+        NotRead::Tree(refused) => return unanswered(folder, refused),
+        NotRead::NotATree(NotATree::Twice(path)) => (path, true),
+        NotRead::NotATree(NotATree::Beneath(path)) => (path, false),
+    };
+    Unanswered::NotATree {
+        folder: folder.to_owned(),
+        path: path.to_string(),
+        twice,
     }
 }
 
@@ -118,7 +132,7 @@ where
             .working_tree(Path::new(folder))
             .map_err(|refused| unanswered(folder, refused))?;
         let read = build::read(&tree, &self.outside.parser, &self.outside.projects)
-            .map_err(|refused| unanswered(folder, refused))?;
+            .map_err(|refused| not_read(folder, refused))?;
         answered(folder, &read, asked.roots(), tree.revision())
     }
 }

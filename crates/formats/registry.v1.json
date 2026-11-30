@@ -164,6 +164,17 @@
       }
     },
     {
+      "name": "not_a_tree",
+      "code": "generic",
+      "message": "The entries that were listed of the folder that was asked about are no tree's.",
+      "fix": "Mend what lists `path` twice or beneath a file, a link or a nested tree, as `why` says, and ask again.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "path": "The first path, in the order of paths, that is listed twice or beneath a path at which an entry stands; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+        "why": "Which of the two it is: `twice`, or `beneath`."
+      }
+    },
+    {
       "name": "unbuilt_graph",
       "code": "generic",
       "message": "The graph of the files that were read could not be built.",

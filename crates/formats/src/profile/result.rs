@@ -3,8 +3,10 @@
 
 use serde_json::{Map, Value, json};
 
-use super::listed::Listed;
-use super::parts::{Imports, Roots};
+use super::imports::Imports;
+use super::links::{self, LeftLink};
+use super::listed::{Bounded, Listed};
+use super::parts::Roots;
 
 /// The version of the profile's format, which every profile carries as `format_version`.
 ///
@@ -43,14 +45,15 @@ impl Revision {
     }
 }
 
-/// What `profile` returns: what wrote it and which state of the files it read, how many files of each kind the graph holds, the roots it was read under with the stated roots dropped, the projects passed over and each project with what it gave, what its import statements name outside it, its cycles at import, and what was not read whole.
+/// What `profile` returns: what wrote it and which state of the files it read, how many files of each kind the graph holds, the roots it was read under with the stated roots dropped, the projects passed over and each project with its own roots, what its import statements name outside it, its cycles at import, and what was not read whole.
 ///
 /// # Examples
 ///
 /// ```
 /// use ordy_formats::{
-///     Bounded, Cycles, External, Files, Imports, LeftOut, Listed, Missing, Package, Possible,
-///     Profile, Project, Revision, RootSource, Roots, StandardLibrary, Unread, UsedRoot,
+///     Bounded, Cycles, External, Files, Imports, LeftLink, LeftOut, Listed, Missing, NotThrough,
+///     Package, Possible, Profile, Project, Revision, RootSource, Roots, Several, StandardLibrary,
+///     Unread, UsedRoot,
 /// };
 ///
 /// let top = UsedRoot { folder: ".".to_owned(), source: RootSource::Inferred };
@@ -58,7 +61,7 @@ impl Revision {
 /// let profile = Profile {
 ///     producer: "ordy 0.1.0".to_owned(),
 ///     revision: Revision::Working,
-///     files: Files { source: 2, test: 1 },
+///     files: Files { source: 2, test: 1, through_links: 0 },
 ///     roots: Roots {
 ///         used: Bounded::of(vec![top.clone()]),
 ///         dropped: Bounded::of(Vec::new()),
@@ -77,22 +80,24 @@ impl Revision {
 ///             packages: Bounded::of(vec![Package { name: "requests".to_owned(), statements: 3, standard_library: false }]),
 ///         },
 ///         missing: Missing { statements: 1, names: 2 },
+///         several: Several { names: 0 },
 ///     },
 ///     cycles: Cycles { count: 0, largest: None, possible: Possible { count: 0, largest: None } },
 ///     unread: Unread {
 ///         not_admitted: Listed::of(&["legacy.py".to_owned()]),
 ///         capped: Listed::of(&[]),
 ///         left_out: LeftOut {
-///             links: Listed::of(&["venv".to_owned()]),
+///             links: Bounded::of(vec![LeftLink { path: "venv".to_owned(), why: NotThrough::Outside }]),
 ///             nested: Listed::of(&[]),
 ///             not_text: Listed::of(&[]),
 ///         },
+///         cut_at_bound: false,
 ///     },
 /// };
 ///
 /// assert_eq!(
 ///     profile.value().to_string(),
-///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"roots":{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":1,"total":1,"truncated":false,"projects":[{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]}}]}},"imports":{"external":{"statements":3,"packages":{"count":1,"total":1,"truncated":false,"names":[{"name":"requests","statements":3,"standard_library":false}]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":1,"names":2}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}}"#
+///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1,"through_links":0},"roots":{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":1,"total":1,"truncated":false,"projects":[{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]}}]}},"imports":{"external":{"statements":3,"packages":{"count":1,"total":1,"truncated":false,"names":[{"name":"requests","statements":3,"standard_library":false}]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":1,"names":2},"several":{"names":0}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"links":[{"path":"venv","why":"outside"}]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"cut_at_bound":false}}"#
 /// );
 /// assert_eq!(Profile::read(&profile.value()), Ok(profile));
 /// ```
@@ -114,13 +119,15 @@ pub struct Profile {
     pub unread: Unread,
 }
 
-/// How many files of each kind a graph holds.
+/// How many files of each kind a graph holds, and how many of them stand at paths through links.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Files {
     /// How many source files.
     pub source: u64,
     /// How many test files.
     pub test: u64,
+    /// How many of the files stand at paths through links: each is counted in `source` or in `test` too (3.6 of `docs/spec/profile.md`).
+    pub through_links: u64,
 }
 
 /// A graph's cycles at import: how many there are, the largest, and those that only possible edges close.
@@ -152,13 +159,15 @@ pub struct Unread {
     pub capped: Listed,
     /// What the tree holds and the codebase leaves out.
     pub left_out: LeftOut,
+    /// Whether the reading of the tree's links is cut at the bound: a link is left out as past it, so that the links would have given more (5.11 of `docs/spec/profile.md`).
+    pub cut_at_bound: bool,
 }
 
-/// What a tree holds and its codebase leaves out, each entry by its written path: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.
+/// What a tree holds and its codebase leaves out, each entry by its written path: the links that are left out, its nested trees, and its files whose name ends in `.py` and whose path is no text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftOut {
-    /// The links, which are not read through.
-    pub links: Listed,
+    /// The links that are left out, each at a path at which it stands, with why, in the order of the written paths; a link that is read through is none of them.
+    pub links: Bounded<LeftLink>,
     /// The nested trees, which are not entered.
     pub nested: Listed,
     /// The files whose name ends in `.py` and whose path is no text.
@@ -166,10 +175,10 @@ pub struct LeftOut {
 }
 
 impl LeftOut {
-    /// Returns what was left out as a JSON value: `links`, `nested` and `not_text`, each a list.
+    /// Returns what was left out as a JSON value: `links`, a list of links each with why, and `nested` and `not_text`, each a list of files.
     pub(crate) fn value(&self) -> Value {
         let mut fields = Map::new();
-        fields.insert("links".to_owned(), self.links.value());
+        fields.insert("links".to_owned(), links::value(&self.links));
         fields.insert("nested".to_owned(), self.nested.value());
         fields.insert("not_text".to_owned(), self.not_text.value());
         Value::Object(fields)
@@ -196,13 +205,18 @@ impl Profile {
         unread.insert("not_admitted".to_owned(), self.unread.not_admitted.value());
         unread.insert("capped".to_owned(), self.unread.capped.value());
         unread.insert("left_out".to_owned(), self.unread.left_out.value());
+        unread.insert("cut_at_bound".to_owned(), json!(self.unread.cut_at_bound));
         let mut fields = Map::new();
         fields.insert("format_version".to_owned(), json!(PROFILE_VERSION));
         fields.insert("producer".to_owned(), json!(self.producer));
         fields.insert("revision".to_owned(), self.revision.value());
         fields.insert(
             "files".to_owned(),
-            json!({ "source": self.files.source, "test": self.files.test }),
+            json!({
+                "source": self.files.source,
+                "test": self.files.test,
+                "through_links": self.files.through_links
+            }),
         );
         fields.insert("roots".to_owned(), self.roots.value());
         fields.insert("imports".to_owned(), self.imports.value());

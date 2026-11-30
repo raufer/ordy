@@ -38,6 +38,7 @@ fn a_package_of_the_standard_library_is_rendered_with_those_words_after_its_coun
             statements: 0,
             names: 0,
         },
+        several: formats::Several { names: 0 },
     };
     let output = Output::new(
         "ordy profile",
@@ -52,7 +53,7 @@ fn a_package_of_the_standard_library_is_rendered_with_those_words_after_its_coun
 
     assert!(
         rendering.contains(
-            "  imports: 6 statements into 3 external packages, 2 of the standard library named by 4 statements, 0 statements writing 0 missing imports\n"
+            "  imports: 6 statements into 3 external packages, 2 of the standard library named by 4 statements, 0 statements writing 0 missing imports, 0 module names that several files bear\n"
         ),
         "{rendering}"
     );
@@ -90,6 +91,7 @@ fn the_imports_line_counts_the_packages_of_the_standard_library_as_the_profile_c
             statements: 0,
             names: 0,
         },
+        several: formats::Several { names: 0 },
     };
     let output = Output::new(
         "ordy profile",
@@ -104,7 +106,7 @@ fn the_imports_line_counts_the_packages_of_the_standard_library_as_the_profile_c
 
     assert!(
         rendering.contains(
-            "  imports: 120 statements into 120 external packages, 7 of the standard library named by 9 statements, 0 statements writing 0 missing imports\n"
+            "  imports: 120 statements into 120 external packages, 7 of the standard library named by 9 statements, 0 statements writing 0 missing imports, 0 module names that several files bear\n"
         ),
         "{rendering}"
     );

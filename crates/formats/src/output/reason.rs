@@ -36,13 +36,15 @@ pub enum Reason {
     BareRepository,
     /// The folder that was asked about, or what it holds, could not be read.
     UnreadableFolder,
+    /// The entries that were listed of the folder that was asked about are no tree's.
+    NotATree,
     /// The graph of the files that were read could not be built.
     UnbuiltGraph,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -53,6 +55,7 @@ impl Reason {
         Self::InsideRepository,
         Self::BareRepository,
         Self::UnreadableFolder,
+        Self::NotATree,
         Self::UnbuiltGraph,
     ];
 
@@ -70,6 +73,7 @@ impl Reason {
             Self::InsideRepository => "inside_repository",
             Self::BareRepository => "bare_repository",
             Self::UnreadableFolder => "unreadable_folder",
+            Self::NotATree => "not_a_tree",
             Self::UnbuiltGraph => "unbuilt_graph",
         }
     }
@@ -90,7 +94,7 @@ impl Reason {
             | Self::InvalidWord => Code::Usage,
             Self::UnknownName | Self::UnknownFolder | Self::NoRepository => Code::NotFound,
             Self::InsideRepository | Self::BareRepository => Code::InvalidInput,
-            Self::UnreadableFolder | Self::UnbuiltGraph => Code::Generic,
+            Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph => Code::Generic,
         }
     }
 
@@ -113,6 +117,9 @@ impl Reason {
             }
             Self::UnreadableFolder => {
                 "The folder that was asked about, or what it holds, could not be read."
+            }
+            Self::NotATree => {
+                "The entries that were listed of the folder that was asked about are no tree's."
             }
             Self::UnbuiltGraph => "The graph of the files that were read could not be built.",
         }
@@ -149,6 +156,9 @@ impl Reason {
             Self::BareRepository => "Give the top folder of a working tree of the repository.",
             Self::UnreadableFolder => {
                 "Make the folder and what it holds readable, as `why` says, and ask again."
+            }
+            Self::NotATree => {
+                "Mend what lists `path` twice or beneath a file, a link or a nested tree, as `why` says, and ask again."
             }
             Self::UnbuiltGraph => {
                 "Report it to the program's maintainers with this line: the program failed, and the files are not at fault."
@@ -194,6 +204,14 @@ impl Reason {
                     "why",
                     "Why it could not be read, in the words of what refused.",
                 ),
+            ],
+            Self::NotATree => &[
+                ("folder", "The path that was asked about, as it was given."),
+                (
+                    "path",
+                    "The first path, in the order of paths, that is listed twice or beneath a path at which an entry stands; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+                ),
+                ("why", "Which of the two it is: `twice`, or `beneath`."),
             ],
             Self::UnbuiltGraph => &[
                 ("folder", "The path that was asked about, as it was given."),

@@ -6,8 +6,10 @@
 
 use serde_json::{Value, json};
 
+use super::imports::Package;
+use super::links::NotThrough;
 use super::listed::LISTED;
-use super::parts::{Package, Why};
+use super::parts::Why;
 use super::result::{PROFILE_VERSION, Revision, WHEN};
 use crate::PROGRAM;
 
@@ -107,6 +109,25 @@ fn dropped_root() -> Value {
     })
 }
 
+/// Returns the schema of what stands beside a `why`: the `detail` of a `form` or an `invalid` and no `listed_at`, or the `listed_at` of a `link` and no `detail`.
+fn beside_why() -> Value {
+    json!({
+        "if": { "properties": { "why": { "const": Why::LINK } } },
+        "then": { "required": [Why::LISTED_AT], "not": { "required": ["detail"] } },
+        "else": { "required": ["detail"], "not": { "required": [Why::LISTED_AT] } }
+    })
+}
+
+/// Returns the schema of a link left out: the path at which it is, and why.
+fn left_link() -> Value {
+    let whys: Vec<&str> = NotThrough::ALL.iter().map(|why| why.word()).collect();
+    json!({
+        "type": "object",
+        "properties": { "path": text(), "why": { "enum": whys } },
+        "required": ["path", "why"]
+    })
+}
+
 /// Returns the schema of a project of the list by project: its file, its own roots, those that it dropped, and why it was passed over, with the words that every `why` calls for.
 fn project() -> Value {
     json!({
@@ -123,11 +144,14 @@ fn project() -> Value {
                 "roots",
                 &dropped_root()
             ),
-            "why": { "enum": [Why::FORM, Why::INVALID] },
-            "detail": text()
+            "why": { "enum": [Why::FORM, Why::INVALID, Why::LINK] },
+            "detail": text(),
+            Why::LISTED_AT: text()
         },
         "required": ["used", "dropped"],
-        "dependentRequired": { "why": ["detail"], "detail": ["why"] }
+        "dependentRequired": { "detail": ["why"], Why::LISTED_AT: ["why"] },
+        "if": { "required": ["why"] },
+        "then": beside_why()
     })
 }
 
@@ -148,16 +172,18 @@ fn roots() -> Value {
                 &dropped_root()
             ),
             "passed_over": bounded(
-                "The projects passed over: how many are named, how many there are, and the first of them in the order of their files' paths.",
+                "The projects passed over, and each `pyproject.toml` at a path through a link, which founds no project: how many are named, how many there are, and the first of them in the order of their files' paths.",
                 "projects",
                 &json!({
                     "type": "object",
                     "properties": {
                         "file": text(),
-                        "why": { "enum": [Why::FORM, Why::INVALID] },
-                        "detail": text()
+                        "why": { "enum": [Why::FORM, Why::INVALID, Why::LINK] },
+                        "detail": text(),
+                        Why::LISTED_AT: text()
                     },
-                    "required": ["file", "why", "detail"]
+                    "required": ["file", "why"],
+                    "allOf": [beside_why()]
                 })
             ),
             "by_project": bounded(
@@ -206,9 +232,15 @@ fn imports() -> Value {
                 "type": "object",
                 "properties": { "statements": from(0), "names": from(0) },
                 "required": ["statements", "names"]
+            },
+            "several": {
+                "description": "The module names that several files of the graph bear: how many there are.",
+                "type": "object",
+                "properties": { "names": from(0) },
+                "required": ["names"]
             }
         },
-        "required": ["external", "missing"]
+        "required": ["external", "missing", "several"]
     })
 }
 
@@ -231,14 +263,15 @@ fn possible() -> Value {
 /// Returns the schema of what of the tree a profile did not read whole.
 fn unread() -> Value {
     json!({
-        "description": "What of the tree was not read whole: the files that are not admitted, the capped files, of which a part passed a cap and was not read, and what the tree holds and the codebase leaves out.",
+        "description": "What of the tree was not read whole: the files that are not admitted, the capped files, of which a part passed a cap and was not read, what the tree holds and the codebase leaves out, and whether the reading of the tree's links is cut at the bound.",
         "type": "object",
         "properties": {
             "not_admitted": { "$ref": "#/$defs/Listed" },
             "capped": { "$ref": "#/$defs/Listed" },
-            "left_out": { "$ref": "#/$defs/LeftOut" }
+            "left_out": { "$ref": "#/$defs/LeftOut" },
+            "cut_at_bound": { "type": "boolean" }
         },
-        "required": ["not_admitted", "capped", "left_out"]
+        "required": ["not_admitted", "capped", "left_out", "cut_at_bound"]
     })
 }
 
@@ -269,10 +302,10 @@ pub fn profile_schema() -> Value {
                 "not": { "required": [Revision::FIXED, Revision::WORKING] }
             },
             "Files": {
-                "description": "How many files of each kind the graph holds.",
+                "description": "How many files of each kind the graph holds, and how many of them stand at paths through links.",
                 "type": "object",
-                "properties": { "source": from(0), "test": from(0) },
-                "required": ["source", "test"]
+                "properties": { "source": from(0), "test": from(0), "through_links": from(0) },
+                "required": ["source", "test", "through_links"]
             },
             "Roots": roots(),
             "Imports": imports(),
@@ -297,10 +330,14 @@ pub fn profile_schema() -> Value {
             ),
             "Unread": unread(),
             "LeftOut": {
-                "description": "What the tree holds and the codebase leaves out: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.",
+                "description": "What the tree holds and the codebase leaves out: the links that are left out, each at a path at which it stands, with why, its nested trees, and its files whose name ends in `.py` and whose path is no text.",
                 "type": "object",
                 "properties": {
-                    "links": { "$ref": "#/$defs/Entries" },
+                    "links": bounded(
+                        "The links that are left out: how many are named, how many there are, and the first of them in the order of their written paths, each with why.",
+                        "links",
+                        &left_link()
+                    ),
                     "nested": { "$ref": "#/$defs/Entries" },
                     "not_text": { "$ref": "#/$defs/Entries" }
                 },

@@ -4,7 +4,8 @@
 use std::fmt::Write as _;
 
 use formats::{
-    Bounded, Listed, Outcome, Output, Profile, Project, Revision, RootSource, Why, plain,
+    Bounded, Listed, NotThrough, Outcome, Output, Profile, Project, Revision, RootSource, Why,
+    plain,
 };
 
 /// How many files of one list the rendering shows, at most.
@@ -61,7 +62,7 @@ fn items<T>(text: &mut String, margin: &str, bounded: &Bounded<T>, item: impl Fn
     }
 }
 
-/// Writes the roots that `profile` was read under, each with how it was found; the stated roots dropped, each with the file that states it, the path judged for it where that is not the root itself, and why; the projects passed over, each with why; and each project with what it gave, on a line of its own.
+/// Writes the roots that `profile` was read under, each with how it was found; the stated roots dropped, each with the file that states it, the path judged for it where that is not the root itself, and why; the projects passed over, each with why; and each project with its own roots, on a line of its own.
 fn roots(text: &mut String, profile: &Profile) {
     let roots = &profile.roots;
     if roots.used.total() == 0 {
@@ -103,11 +104,25 @@ fn roots(text: &mut String, profile: &Profile) {
     }
 }
 
-/// Returns why a project was passed over, as a line says it: the word, and the words of what read its file.
+/// Returns why a `pyproject.toml` was passed over, as a line says it: the word, and the words of what read its file, or, for one at a path through a link, the path at which the tree lists the file.
 fn why(why: &Why) -> String {
     match why {
         Why::Form { detail } => format!("a form that is not read: {}", plain(detail)),
         Why::Invalid { detail } => format!("invalid: {}", plain(detail)),
+        Why::Link { listed_at } => format!(
+            "at a path through a link: the tree lists the file at {}",
+            plain(listed_at)
+        ),
+    }
+}
+
+/// Returns why a link is left out at a path, as a line says it.
+const fn left(why: NotThrough) -> &'static str {
+    match why {
+        NotThrough::Outside => "leads outside the tree",
+        NotThrough::Nothing => "leads to nothing",
+        NotThrough::Loop => "a loop",
+        NotThrough::Bound => "past the bound",
     }
 }
 
@@ -125,7 +140,7 @@ fn joined<T>(bounded: &Bounded<T>, item: impl Fn(&T) -> String) -> String {
     written
 }
 
-/// Returns the line of `project`: its file, or that it is the top with none; the roots that it gave, and whether they are stated or inferred; the roots that it dropped, each with the path judged for it where it has one; and why it was passed over.
+/// Returns the line of `project`: its file, or that it is the top with none; its own roots, and whether they are stated or inferred, or, for a file at a path through a link, that it founds no project; the roots that it dropped, each with the path judged for it where it has one; and why it was passed over.
 fn project(project: &Project) -> String {
     let file = project
         .file
@@ -137,10 +152,14 @@ fn project(project: &Project) -> String {
         .iter()
         .any(|root| matches!(root.source, RootSource::Stated { .. }));
     let source = if stated { "stated" } else { "inferred" };
-    let mut line = format!(
-        "{file}: {}, {source}",
-        joined(&project.used, |root| plain(&root.folder))
-    );
+    let mut line = if project.used.total() == 0 {
+        format!("{file}: founds no project")
+    } else {
+        format!(
+            "{file}: {}, {source}",
+            joined(&project.used, |root| plain(&root.folder))
+        )
+    };
     if project.dropped.total() > 0 {
         let dropped = joined(&project.dropped, |dropped| match &dropped.judged {
             None => plain(&dropped.folder),
@@ -156,13 +175,13 @@ fn project(project: &Project) -> String {
     line
 }
 
-/// Writes what the statements of `profile` name outside the graph: the external packages, with how many of them are of the standard library and how many statements name one, the most named first, each that the profile marks said to be of the standard library, and the missing imports.
+/// Writes what the statements of `profile` name outside the graph: the external packages, with how many of them are of the standard library and how many statements name one, the most named first, each that the profile marks said to be of the standard library, the missing imports, and how many module names several files bear.
 fn imports(text: &mut String, profile: &Profile) {
     let imports = &profile.imports;
     // A `String` takes every write, so this cannot fail.
     let _ = writeln!(
         text,
-        "  imports: {} into {}, {} of the standard library named by {}, {} writing {}",
+        "  imports: {} into {}, {} of the standard library named by {}, {} writing {}, {} that several files bear",
         counted(imports.external.statements, "statement", "statements"),
         counted(
             imports.external.packages.total(),
@@ -177,6 +196,7 @@ fn imports(text: &mut String, profile: &Profile) {
         ),
         counted(imports.missing.statements, "statement", "statements"),
         counted(imports.missing.names, "missing import", "missing imports"),
+        counted(imports.several.names, "module name", "module names"),
     );
     if imports.external.packages.total() > 0 {
         text.push_str("  external packages:\n");
@@ -213,17 +233,66 @@ fn cycles(profile: &Profile) -> String {
     }
 }
 
+/// Writes what `profile` did not read whole: how many files are not admitted and how many capped, with the first of each; how many entries of each kind were left out; the first links that are left out, each with why; and, where it is, that the reading of the tree's links is cut at the bound.
+fn unread(text: &mut String, profile: &Profile) {
+    // A `String` takes every write, so none of the writes below can fail.
+    let unread = &profile.unread;
+    let _ = writeln!(
+        text,
+        "  not read whole: {}, {}",
+        counted(
+            unread.not_admitted.total(),
+            "file not admitted",
+            "files not admitted"
+        ),
+        counted(unread.capped.total(), "file capped", "files capped"),
+    );
+    for (label, listed) in [
+        ("not admitted", &unread.not_admitted),
+        ("capped", &unread.capped),
+    ] {
+        if listed.total() > 0 {
+            let _ = writeln!(text, "  {label}:");
+            list(text, "    ", listed);
+        }
+    }
+    let left_out = &unread.left_out;
+    let _ = writeln!(
+        text,
+        "  left out: {}, {}, {}",
+        counted(left_out.links.total(), "link", "links"),
+        counted(left_out.nested.total(), "nested tree", "nested trees"),
+        counted(
+            left_out.not_text.total(),
+            "file whose path is no text",
+            "files whose path is no text"
+        ),
+    );
+    if left_out.links.total() > 0 {
+        text.push_str("  links left out:\n");
+        items(text, "    ", &left_out.links, |link| {
+            format!("{}, {}", plain(&link.path), left(link.why))
+        });
+    }
+    if unread.cut_at_bound {
+        text.push_str("  cut at the bound: the tree's links would have given more\n");
+    }
+}
+
 /// Returns the rendering of `output` when it is a result that reads as a profile, and `None` for any other output.
 ///
 /// The first line says how many files the graph holds, how many cycles at
 /// import and the size of the largest. The lines under it give the files
-/// of each kind, the files of the largest cycle, the cycles that only
-/// possible edges close with the files of their largest, the roots, the
-/// roots dropped and the projects passed over, what the
-/// statements name outside the graph, what was not read whole, what was
-/// left out, which state of the files was read and what wrote the
-/// profile, and the commands that may follow. Each path is written as the
-/// rendering writes a text: no control character raw.
+/// of each kind and how many stand at paths through links, the files of
+/// the largest cycle, the cycles that only possible edges close with the
+/// files of their largest, the roots, the roots dropped and what was
+/// passed over, what the statements name outside the graph and how many
+/// module names several files bear, what was not read whole, what was
+/// left out, the first links that are left out, each with why, that the
+/// reading of the tree's links is cut at the bound where it is, which
+/// state of the files was read and what wrote the profile, and the
+/// commands that may follow. Each path is written as the rendering
+/// writes a text: no control character raw.
 pub(crate) fn rendering(output: &Output) -> Option<String> {
     let Outcome::Result { result, .. } = output.outcome() else {
         return None;
@@ -231,11 +300,12 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
     let profile = Profile::read(result).ok()?;
     let files = profile.files.source.saturating_add(profile.files.test);
     let mut text = format!(
-        "{}, {}\n  {}, {}\n",
+        "{}, {}\n  {}, {}, {} at paths through links\n",
         counted(files, "file", "files"),
         cycles(&profile),
         counted(profile.files.source, "source file", "source files"),
         counted(profile.files.test, "test file", "test files"),
+        grouped(profile.files.through_links),
     );
     if let Some(largest) = &profile.cycles.largest {
         text.push_str("  the largest cycle:\n");
@@ -261,38 +331,7 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
     }
     roots(&mut text, &profile);
     imports(&mut text, &profile);
-    let unread = &profile.unread;
-    let _ = writeln!(
-        text,
-        "  not read whole: {}, {}",
-        counted(
-            unread.not_admitted.total(),
-            "file not admitted",
-            "files not admitted"
-        ),
-        counted(unread.capped.total(), "file capped", "files capped"),
-    );
-    for (label, listed) in [
-        ("not admitted", &unread.not_admitted),
-        ("capped", &unread.capped),
-    ] {
-        if listed.total() > 0 {
-            let _ = writeln!(text, "  {label}:");
-            list(&mut text, "    ", listed);
-        }
-    }
-    let left_out = &unread.left_out;
-    let _ = writeln!(
-        text,
-        "  left out: {}, {}, {}",
-        counted(left_out.links.total(), "link", "links"),
-        counted(left_out.nested.total(), "nested tree", "nested trees"),
-        counted(
-            left_out.not_text.total(),
-            "file whose path is no text",
-            "files whose path is no text"
-        ),
-    );
+    unread(&mut text, &profile);
     let read = match &profile.revision {
         Revision::Fixed { id } => format!("the revision {}", plain(id)),
         Revision::Working => "the files as they stand".to_owned(),

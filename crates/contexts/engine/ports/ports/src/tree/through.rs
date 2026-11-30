@@ -6,8 +6,8 @@
 //! Where a link leads is read from the entries alone, in `through/way.rs`,
 //! over the folders of `through/listing.rs`: no adapter follows a link,
 //! and no system is asked, so a listing gives one answer wherever it is
-//! read. Nothing of the engine asks this reading: the application reads a
-//! codebase with every link left out.
+//! read. The application reads a codebase from this reading, and asks a
+//! tree for bytes by [`Standing::bytes_of`] alone.
 //!
 //! What the reading costs is counted by the reading itself where its
 //! tests are built, in `through/cost.rs`, and `tests/through/cost.rs`

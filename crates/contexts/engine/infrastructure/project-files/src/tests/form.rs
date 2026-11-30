@@ -305,3 +305,103 @@ fn a_backtick_in_a_name_is_written_so_that_it_ends_no_backticks_of_the_words() {
         ))
     );
 }
+
+/// A backslash in a name is written as two, so that the written name reads back to the name: a name that holds the four characters `\x60` is told from one that holds a backtick.
+///
+/// Scenario: two files at `p` are read, one naming the backend `` a`b `` and one naming the backend `a\x60b`, written out with its backslash. A third names 47 times `q` and then a backslash, whose two characters as written would pass the 48th.
+///
+/// Expected behavior:
+/// - the first's words name the backend as `a\x60b`;
+/// - the second's name it as `a\\x60b`, its backslash as two;
+/// - the third's name its 47 letters and then `…`, with no part of a doubled backslash.
+#[test]
+fn a_backslash_in_a_name_is_written_as_two_so_that_the_name_reads_back() {
+    let long = format!("{}\\\\", "q".repeat(47));
+
+    let (ticked, slashed) = (read("a`b", "", &[], &[]), read("a\\\\x60b", "", &[], &[]));
+    let cut = read(&long, "", &[], &[]);
+
+    assert_eq!(ticked, not_read("the build backend `a\\x60b` is not read"));
+    assert_eq!(
+        slashed,
+        not_read("the build backend `a\\\\x60b` is not read")
+    );
+    assert_eq!(
+        cut,
+        not_read(&format!(
+            "the build backend `{}…` is not read",
+            "q".repeat(47)
+        ))
+    );
+}
+
+/// A long name of a module of flit-core is cut inside the words, where the module stands in both places and where it stands in neither.
+///
+/// Scenario: a file of flit-core at `p` whose module's name is 60 times `m` is read twice: with the paths of that module under `p/src` and as a file in `p`; and with no path of the tree.
+///
+/// Expected behavior:
+/// - each names the module by its first 48 letters and `…`, the first as standing under `src` and in the project's folder, the second as standing in neither.
+#[test]
+fn a_long_name_of_a_module_of_flit_core_is_cut_inside_the_words() {
+    let name = "m".repeat(60);
+    let tables = format!("[tool.flit.module]\nname = \"{name}\"\n");
+    let paths = [format!("p/src/{name}/__init__.py"), format!("p/{name}.py")];
+    let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+
+    let both = read("flit_core.buildapi", &tables, &paths, &[]);
+    let neither = read("flit_core.buildapi", &tables, &[], &[]);
+
+    let cut = format!("{}…", "m".repeat(48));
+    assert_eq!(
+        both,
+        not_read(&format!(
+            "the module `{cut}` stands under `src` and in the project's folder"
+        ))
+    );
+    assert_eq!(
+        neither,
+        not_read(&format!(
+            "the module `{cut}` stands neither under `src` nor in the project's folder"
+        ))
+    );
+}
+
+/// The words of an invalid file quote a name as the words of a form that is not read do: cut at 48 characters, and a backtick written so that it ends no backticks of the words.
+///
+/// Scenario: three files of `uv_build` at `p` are read: one whose `module-root` is `/` and 60 times `r`, named from the system's root; one whose `module-root` is `` ../../a`b ``, above the tree's top; and a file of hatchling whose one package is `` ../we`b ``, which leaves the project's folder.
+///
+/// Expected behavior:
+/// - the first is invalid, its words naming the folder by `/`, 47 times `r` and `…`;
+/// - the second is invalid, its words naming the folder as `../../a\x60b`;
+/// - the third is invalid, its words naming the package as `../we\x60b`.
+#[test]
+fn the_words_of_an_invalid_file_quote_a_name_cut_and_with_no_raw_backtick() {
+    let root = |folder: &str| format!("[tool.uv.build-backend]\nmodule-root = \"{folder}\"\n");
+    let long = format!("/{}", "r".repeat(60));
+
+    let rooted = read("uv_build", &root(&long), &[], &[]);
+    let above = read("uv_build", &root("../../a`b"), &[], &[]);
+    let package = read(
+        "hatchling.build",
+        "[tool.hatch.build.targets.wheel]\npackages = [\"../we`b\"]\n",
+        &[],
+        &[],
+    );
+
+    let invalid = |why: String| Reading::Invalid(why);
+    assert_eq!(
+        rooted,
+        invalid(format!(
+            "the folder `/{}…` is named from the system's root",
+            "r".repeat(47)
+        ))
+    );
+    assert_eq!(
+        above,
+        invalid("the folder `../../a\\x60b` is above the tree's top".to_owned())
+    );
+    assert_eq!(
+        package,
+        invalid("the package `../we\\x60b` leaves the project's folder".to_owned())
+    );
+}

@@ -2,14 +2,15 @@
 //! The question `profile`: an engine's answer, spelled as the published profile or as its refusal.
 
 use formats::{
-    Bounded, Cycles, DroppedRoot, External, Imports, Listed, Missing, PROGRAM, Package, PassedOver,
-    Possible, Project, Refusal, RootSource, Roots, StandardLibrary, UsedRoot, echo,
+    Bounded, Cycles, DroppedRoot, External, Imports, LeftLink, Listed, Missing, PROGRAM, Package,
+    PassedOver, Possible, Project, Refusal, RootSource, Roots, Several, StandardLibrary, UsedRoot,
+    echo,
 };
 
 use ports::Revision;
 
 use crate::engine::{Asked, Engine, Unanswered};
-use crate::profile::{Dropped, Profile, Root, Source, Why, counted};
+use crate::profile::{Dropped, NotThrough, Profile, Root, Source, Why, counted};
 
 use super::refused::Refused;
 
@@ -34,7 +35,7 @@ fn dropped_root(dropped: &Dropped) -> DroppedRoot {
     }
 }
 
-/// Returns `why` in the published language, the words of what read the file cut as an output cuts a text.
+/// Returns `why` in the published language, the words of what read the file cut as an output cuts a text, and the path of a file at a path through a link whole.
 fn why(why: &Why) -> formats::Why {
     match why {
         Why::Form(detail) => formats::Why::Form {
@@ -43,10 +44,27 @@ fn why(why: &Why) -> formats::Why {
         Why::Invalid(detail) => formats::Why::Invalid {
             detail: echo(detail),
         },
+        Why::Link(listed_at) => formats::Why::Link {
+            listed_at: listed_at.clone(),
+        },
     }
 }
 
-/// Returns the roots of `profile` in the published language: each root used with how it was found, each stated root dropped with the file that states it, each project passed over with why, and each project with the roots that it gave and those that it dropped, each of its two lists bounded as every list is.
+/// Returns the links that are left out, each at its written path with why, in the published language.
+fn left_links(links: &[(String, NotThrough)]) -> Bounded<LeftLink> {
+    let spelled = |(path, why): &(String, NotThrough)| LeftLink {
+        path: path.clone(),
+        why: match why {
+            NotThrough::Outside => formats::NotThrough::Outside,
+            NotThrough::Nothing => formats::NotThrough::Nothing,
+            NotThrough::Loop => formats::NotThrough::Loop,
+            NotThrough::Bound => formats::NotThrough::Bound,
+        },
+    };
+    Bounded::of(links.iter().map(spelled).collect())
+}
+
+/// Returns the roots of `profile` in the published language: each root used with how it was found, each stated root dropped with the file that states it, each project passed over with why, and each project with its own roots and those that it dropped, each of its two lists bounded as every list is.
 fn roots(profile: &Profile) -> Roots {
     let roots = profile.roots();
     let passed = roots
@@ -100,6 +118,9 @@ fn imports(profile: &Profile) -> Imports {
             statements: imports.missing_statements(),
             names: imports.missing_names(),
         },
+        several: Several {
+            names: imports.several_names(),
+        },
     }
 }
 
@@ -115,6 +136,7 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
         files: formats::Files {
             source: profile.files().source,
             test: profile.files().test,
+            through_links: profile.files().through_links,
         },
         roots: roots(profile),
         imports: imports(profile),
@@ -136,10 +158,11 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
             not_admitted: Listed::of(unread.not_admitted()),
             capped: Listed::of(unread.capped()),
             left_out: formats::LeftOut {
-                links: Listed::of(unread.left_out().links()),
+                links: left_links(unread.left_out().links()),
                 nested: Listed::of(unread.left_out().nested()),
                 not_text: Listed::of(unread.left_out().not_text()),
             },
+            cut_at_bound: unread.cut_at_bound(),
         },
     }
 }
@@ -150,7 +173,8 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
 ///
 /// The refusal of the reason that the engine's answer names:
 /// `unknown_folder`, `no_repository`, `inside_repository`,
-/// `bare_repository`, `unreadable_folder` or `unbuilt_graph`. Its
+/// `bare_repository`, `unreadable_folder`, `not_a_tree` or
+/// `unbuilt_graph`. Its
 /// `folder` is the path as
 /// `asked` gives it, never one that the engine answers with, carried as an
 /// output carries a caller's text: an engine may know the folder by another
@@ -180,6 +204,10 @@ pub fn profile(
         Err(Unanswered::BareRepository { .. }) => (Refusal::bare_repository(&folder), None),
         Err(Unanswered::Unreadable { why, .. }) => {
             (Refusal::unreadable_folder(&folder, &echo(&why)), None)
+        }
+        Err(Unanswered::NotATree { path, twice, .. }) => {
+            let why = if twice { "twice" } else { "beneath" };
+            (Refusal::not_a_tree(&folder, &echo(&path), why), None)
         }
         Err(Unanswered::Unbuilt { why, .. }) => {
             (Refusal::unbuilt_graph(&folder, &echo(&why)), None)

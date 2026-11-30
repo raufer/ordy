@@ -152,6 +152,12 @@ impl Refusal {
         Self::of(Reason::UnreadableFolder, &[folder, why])
     }
 
+    /// Returns the refusal of a command that is asked about a folder whose listed entries are no tree's: `path` is listed twice, or beneath a path at which an entry stands, as `why` says.
+    #[must_use]
+    pub fn not_a_tree(folder: &str, path: &str, why: &str) -> Self {
+        Self::of(Reason::NotATree, &[folder, path, why])
+    }
+
     /// Returns the refusal of a graph that could not be built from the files of `folder`, for the reason `why`.
     #[must_use]
     pub fn unbuilt_graph(folder: &str, why: &str) -> Self {

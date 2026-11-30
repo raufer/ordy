@@ -375,7 +375,8 @@ fn a_reader_refuses_a_list_of_unread_files_that_counts_more_than_the_graph_holds
 /// - the profile whose largest cycle cannot be added up with the other is refused at `cycles`.
 #[test]
 fn a_reader_refuses_lists_that_name_more_paths_than_the_graph_holds_files() {
-    let five: Plant = |profile| profile["files"] = json!({ "source": 5, "test": 0 });
+    let five: Plant =
+        |profile| profile["files"] = json!({ "source": 5, "test": 0, "through_links": 0 });
     let others = planted(|profile| {
         five(profile);
         profile["unread"]["capped"] = json!({

@@ -195,7 +195,7 @@ fn first_parts() -> Vec<(String, Files, Vec<&'static str>)> {
 }
 
 /// Returns the grid's trees of a first part, asked from the fourth root:
-/// each of [`first_parts`], and inside `p`, in each place where a file
+/// each of `first_parts`, and inside `p`, in each place where a file
 /// can stand there, a file `r.py` that asks `from . import x`.
 #[must_use]
 pub fn first() -> Vec<Tree> {
@@ -218,7 +218,7 @@ pub fn first() -> Vec<Tree> {
 }
 
 /// Returns the grid's trees of a first part, asked from the places: each
-/// of [`first_parts`] under the three places alone, with each statement
+/// of `first_parts` under the three places alone, with each statement
 /// that [`first`] asks from the fourth root asked from the top of each
 /// place, in a file whose name no other bears.
 #[must_use]
@@ -283,7 +283,7 @@ fn parts_inside(inits: usize) -> Vec<(String, Files)> {
 
 /// Returns the grid's trees of a part inside an outer package whose name
 /// `inits` `__init__.py` bear, asked from the fourth root: each of
-/// [`parts_inside`].
+/// `parts_inside`.
 #[must_use]
 pub fn under(inits: usize) -> Vec<Tree> {
     let parts = parts_inside(inits).into_iter();
@@ -300,8 +300,8 @@ pub fn under(inits: usize) -> Vec<Tree> {
 
 /// Returns the grid's trees of a part inside an outer package whose name
 /// `inits` `__init__.py` bear, asked from the places: each of
-/// [`parts_inside`] under the three places alone. At the top of each
-/// place a file asks each of [`FROM_A_PLACE`], under a name that no other
+/// `parts_inside` under the three places alone. At the top of each
+/// place a file asks each of `FROM_A_PLACE`, under a name that no other
 /// file bears. Inside the outer package, each place's folder `ns` holds
 /// two files that ask `from . import sub`: `r.py`, one name for the
 /// three, so that an order gives that name to one of them alone; and a
@@ -330,7 +330,7 @@ pub fn own_under(inits: usize) -> Vec<Tree> {
     trees
 }
 
-/// Returns the six trees of [`ANYWHERE`], each as [`first`] or [`under`]
+/// Returns the six trees of `ANYWHERE`, each as [`first`] or [`under`]
 /// makes it and asked as there, save that the fourth root is a root like
 /// the three, so that every order of the four is recorded: the tree's
 /// name says so.

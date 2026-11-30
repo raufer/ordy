@@ -312,7 +312,7 @@ impl Tree {
 /// with no `__init__.py`, the third, holds the part as a package or a
 /// module, so that no file is long to read; and the trees made by hand.
 /// Then the same trees of the grid asked from the places themselves,
-/// those of a part inside an outer package in the parts that [`PARTS`]
+/// those of a part inside an outer package in the parts that `PARTS`
 /// names, so that no file is long to read; and last the few trees whose
 /// fourth root stands in every place of the order.
 #[must_use]

@@ -68,6 +68,8 @@ impl Ways {
         let mut place = Place::Folder(TOP);
         let mut met = self.starts(listing, link, &mut reading, &mut place);
         while met.is_ok() {
+            #[cfg(test)]
+            super::cost::step(1);
             let Some(target) = reading.last_mut() else {
                 break;
             };
@@ -91,6 +93,8 @@ impl Ways {
             // Each link whose target is still being read met, at a name,
             // the link that does not lead inside: it leads as that one.
             for target in reading {
+                #[cfg(test)]
+                super::cost::step(1);
                 self.know(target.link, Known::Led(Err(why)));
             }
             return Err(why);

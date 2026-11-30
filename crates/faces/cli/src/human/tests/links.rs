@@ -87,6 +87,59 @@ fn what_stands_through_links_is_rendered_with_its_counts_and_each_link_left_out_
     );
 }
 
+/// The path of a link left out, and the path at which the tree lists a file passed over, are each rendered as a path is, a character that would move the terminal escaped.
+///
+/// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with no next action, with one link left out, `ve\u{1b}[2Jnv`, as leading outside, and with `vendor/pyproject.toml` passed over as standing at a path through a link, listed at `li\u{1b}b/pyproject.toml`, among what was passed over and in the list by project: each of the two paths holds an escape character.
+///
+/// Expected behavior:
+/// - the link's line is `    ve\u001b[2Jnv, leads outside the tree`, the escape character written as `\u001b`;
+/// - the line of the file passed over, and its line by project, each end with `the tree lists the file at li\u001bb/pyproject.toml`;
+/// - the text holds no escape character.
+#[test]
+fn a_link_s_path_and_a_listed_at_are_rendered_with_their_steering_characters_escaped() {
+    let link = Why::Link {
+        listed_at: "li\u{1b}b/pyproject.toml".to_owned(),
+    };
+    let mut held = profile((2, 0), 0, &[], unread(&[], &[]));
+    held.unread.left_out.links = Bounded::of(vec![LeftLink {
+        path: "ve\u{1b}[2Jnv".to_owned(),
+        why: NotThrough::Outside,
+    }]);
+    held.roots.passed_over = Bounded::of(vec![PassedOver {
+        file: "vendor/pyproject.toml".to_owned(),
+        why: link.clone(),
+    }]);
+    held.roots.by_project = Bounded::of(vec![
+        project(None, vec![top()], Vec::new(), None),
+        project(
+            Some("vendor/pyproject.toml"),
+            Vec::new(),
+            Vec::new(),
+            Some(link),
+        ),
+    ]);
+
+    let text = rendered(&held);
+
+    assert!(
+        text.contains("  links left out:\n    ve\\u001b[2Jnv, leads outside the tree\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "    vendor/pyproject.toml, at a path through a link: the tree lists the file at li\\u001bb/pyproject.toml\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "    vendor/pyproject.toml: founds no project; passed over, at a path through a link: the tree lists the file at li\\u001bb/pyproject.toml\n"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains('\u{1b}'), "{text:?}");
+}
+
 /// The line that counts the projects takes the list's total, past the 100 that the list names.
 ///
 /// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with a list by project of 101 projects, the top and `p000` to `p099`, each rooted at its own folder, inferred, of which the list names the first 100, and with those 101 roots, of which `roots.used` names the first 100.

@@ -154,8 +154,12 @@ pub(super) fn by_project(part: &Map<String, Value>) -> Result<Bounded<Project>, 
         .items()
         .windows(2)
         .all(|pair| matches!(pair, [before, after] if before.before(after)));
-    // A project with no file has no folder, as the top's has none: so the strict order leaves one of them at most, and it is first; a file at a path through a link at the top stands directly after it, and after no other entry of the top's folder.
-    if !ordered {
+    // A project with no file has no folder, as the top's has none: so the strict order leaves one of them at most, and it is first; a file at a path through a link at the top stands directly after it, and after no other entry of the top's folder, so it is never the list's first entry.
+    let headed = !projects
+        .items()
+        .first()
+        .is_some_and(|first| first.linked() && first.folder().is_none());
+    if !(ordered && headed) {
         return Err(refuse(
             FIELD,
             "projects each once, the top first and then in the order of their folders' paths, only the first without a `file`",

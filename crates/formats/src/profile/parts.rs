@@ -281,7 +281,7 @@ pub(super) fn why(fields: &Map<String, Value>) -> Option<Why> {
     }
 }
 
-/// Returns the roots that `fields` state: those used, each a folder once with its source; the stated roots dropped, each with its file; the projects passed over, each with why, in the order of their files' paths, each once; and each project with its own roots, held together with the three.
+/// Returns the roots that `fields` state: those used, each a folder once with its source; the stated roots dropped, each with its file; the projects passed over, each with why, in the order of their files' paths, each once, a file at a path through a link listed at another path than its own; and each project with its own roots, held together with the three.
 pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> {
     let used = bounded(
         object(fields, "used", "roots.used")?,
@@ -339,6 +339,13 @@ pub(super) fn roots(fields: &Map<String, Value>) -> Result<Roots, ProfileError> 
         return Err(refuse(
             "roots.passed_over",
             "projects in the order of their files' paths, each once",
+        ));
+    }
+    let elsewhere = |passed: &PassedOver| !matches!(&passed.why, Why::Link { listed_at } if *listed_at == passed.file);
+    if !passed_over.items().iter().all(elsewhere) {
+        return Err(refuse(
+            "roots.passed_over",
+            "a `listed_at` that is another path than the `file`, beside a `why` of `link`",
         ));
     }
     let roots = Roots {

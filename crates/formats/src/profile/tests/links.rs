@@ -153,3 +153,57 @@ fn a_reader_holds_the_mark_of_a_reading_cut_at_the_bound_to_the_links_named() {
     assert_eq!(read(true), Ok(true));
     assert_eq!(read(false), Ok(false));
 }
+
+/// A reader refuses a link whose `why` is one of the four words in another case of its letters.
+///
+/// Scenario: the example's profile is read with its one link, `venv`, given the why `Outside`, and then `BOUND` beside the mark `true`.
+///
+/// Expected behavior:
+/// - each of the two is refused at `unread.left_out.links`.
+#[test]
+fn a_reader_refuses_a_why_of_a_link_in_another_case_of_its_letters() {
+    let capital = |profile: &mut Value| {
+        profile["unread"]["left_out"]["links"] = listing(&[("venv", "Outside")]);
+    };
+    let shouted = |profile: &mut Value| {
+        profile["unread"]["left_out"]["links"] = listing(&[("venv", "BOUND")]);
+        profile["unread"]["cut_at_bound"] = json!(true);
+    };
+
+    assert_eq!(refused_at(capital), Some(LINKS));
+    assert_eq!(refused_at(shouted), Some(LINKS));
+}
+
+/// A truncated list of links is still held to the order of its paths, and the mark of a reading cut at the bound to a link past the bound that it names.
+///
+/// Scenario: the example's profile is read with a list that counts 150 links and names the first 100, `l000` to `l099`, each leading to nothing: with `l050` said to be past the bound, beside the mark `false` and then `true`; and, beside the mark `false`, with `l050` and `l051` in each other's places.
+///
+/// Expected behavior:
+/// - `false` beside the link past the bound is refused at `unread.cut_at_bound`, and `true` beside it is read as cut;
+/// - the two links out of their order are refused at `unread.left_out.links`, for the order of the links.
+#[test]
+fn a_truncated_list_of_links_is_held_to_its_order_and_to_a_link_past_the_bound() {
+    let truncated = |change: fn(&mut Vec<Value>), mark: bool| {
+        move |profile: &mut Value| {
+            let mut links: Vec<Value> = (0..100)
+                .map(|at| json!({ "path": format!("l{at:03}"), "why": "nothing" }))
+                .collect();
+            change(&mut links);
+            profile["unread"]["left_out"]["links"] =
+                json!({ "count": 100, "total": 150, "truncated": true, "links": links });
+            profile["unread"]["cut_at_bound"] = json!(mark);
+        }
+    };
+    let past: fn(&mut Vec<Value>) = |links| links[50]["why"] = json!("bound");
+    let swapped: fn(&mut Vec<Value>) = |links| links.swap(50, 51);
+
+    let read =
+        Profile::read(&planted(truncated(past, true))).map(|profile| profile.unread.cut_at_bound);
+
+    assert_eq!(refused_at(truncated(past, false)), Some(CUT));
+    assert_eq!(read, Ok(true));
+    assert_eq!(
+        expected_at(LINKS, truncated(swapped, false)),
+        Some("links in the order of their written paths, each path once")
+    );
+}

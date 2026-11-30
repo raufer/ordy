@@ -16,7 +16,9 @@ use crate::profile::{NotThrough, Profile};
 
 mod beside;
 mod dropped;
+mod founding;
 mod judged;
+mod left;
 mod links;
 mod projects;
 mod recording;
@@ -48,11 +50,11 @@ fn blank() -> Facts {
 
 /// The codebase's files are the files that stand once the tree is read through its links, whose name ends in `.py` and holds at least one character before it, and whose path is text; a link that the reading leaves out, with why, a nested tree and such a file whose path is no text are left out, each by its written path; a file named `.py` alone is neither, whatever its path.
 ///
-/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `.py`, `pkg/.py` and `odd\xfd/.py`, each named `.py` alone, the last in a folder named by a byte that is no UTF-8, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, which leads outside the tree, and `alias.py` and `back\slash`, whose name holds a backslash, which each lead to `app.py`; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
+/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `.py`, `pkg/.py` and `odd\xfd/.py`, each named `.py` alone, the last in a folder named by a byte that is no UTF-8, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv` and `odd\xfc.py`, whose name holds a byte that is no UTF-8, which each lead outside the tree, `back\slash`, whose name holds a backslash, which leads to nothing, and `alias.py`, which leads to `app.py`; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
 ///
 /// Expected behavior:
-/// - the codebase's files are `alias.py`, at the path of a link that is read through, `app.py` and `pkg/core.py`, in that order, each with the facts that the parser gives for the bytes that it holds, and `back\slash`, read through to a file whose name there does not end in `.py`, is none;
-/// - the one link left out is `venv`, as leading outside, and neither link that is read through is left out;
+/// - the codebase's files are `alias.py`, at the path of a link that is read through, `app.py` and `pkg/core.py`, in that order, each with the facts that the parser gives for the bytes that it holds;
+/// - the links left out are `back\\slash`, the backslash written as two, as leading to nothing, and `odd\xfc.py`, its byte written as `\xfc`, and `venv`, each as leading outside, in that order, and the link that is read through is not left out;
 /// - the nested tree left out is `vendor/lib`;
 /// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt`, `bin/mypy`, `.py`, `pkg/.py` and `odd\xfd/.py` are neither read nor left out.
 #[test]
@@ -69,7 +71,8 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
         .and_then(|tree| tree.with_file(at(b"odd\xfe.txt"), "z\n"))
         .and_then(|tree| tree.with_link(at(b"venv"), "/opt/env"))
         .and_then(|tree| tree.with_link(at(b"alias.py"), "app.py"))
-        .and_then(|tree| tree.with_link(at(b"back\\slash"), "app.py"))
+        .and_then(|tree| tree.with_link(at(b"back\\slash"), "gone"))
+        .and_then(|tree| tree.with_link(at(b"odd\xfc.py"), "/opt/env"))
         .and_then(|tree| tree.with_nested(at(b"vendor/lib")))
         .unwrap();
     let parser = MemoryParser::new(blank());
@@ -84,7 +87,11 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     assert_eq!(read.files, expected);
     assert_eq!(
         read.left_out.links(),
-        [("venv".to_owned(), NotThrough::Outside)]
+        [
+            ("back\\\\slash".to_owned(), NotThrough::Nothing),
+            ("odd\\xfc.py".to_owned(), NotThrough::Outside),
+            ("venv".to_owned(), NotThrough::Outside)
+        ]
     );
     assert_eq!(read.left_out.nested(), ["vendor/lib"]);
     assert_eq!(read.left_out.not_text(), ["odd\\xff.py"]);

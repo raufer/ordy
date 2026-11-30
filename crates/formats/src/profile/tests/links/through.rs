@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::profile::tests::example::{example, meets, planted, refused_at, whole};
+use crate::profile::tests::example::{example, expected_at, meets, planted, refused_at, whole};
 use crate::profile::tests::flat::{ADDS, HELD_PASSED};
 use crate::profile::tests::projects::{GIVES, LIST, ORDER, PASSED, inferred, projects, said};
 use crate::{Bounded, PassedOver, Profile, Project, Why};
@@ -196,6 +196,172 @@ fn a_pyproject_toml_through_a_link_at_the_top_stands_after_the_top_that_holds_no
     );
     assert_eq!(said(bare(0)), Some(ORDER));
     assert_eq!(said(filed), Some(ORDER));
+}
+
+/// What the reader says, at `roots.passed_over`, where a file at a path through a link is listed at its own path.
+const ELSEWHERE: &str =
+    "a `listed_at` that is another path than the `file`, beside a `why` of `link`";
+
+/// A `pyproject.toml` at a path through a link at the top is refused where it opens the list by project, and one whose `file` is the empty text is refused wherever it stands.
+///
+/// Scenario: the example's profile is read with the one root `tools`, inferred, no root dropped, and a list by project that names no entry of the top: the link's entry `pyproject.toml`, listed at `conf/pyproject.toml`, and then the project of `tools`, `roots.passed_over` naming both. It is read again without the link's entry in either list; and again with a top that holds no `pyproject.toml`, rooted at the top, before the link's entry, whose `file` is then the empty text.
+///
+/// Expected behavior:
+/// - the list that the link's entry opens is refused at `roots.by_project`, for the order of the projects;
+/// - without the link's entry, the list that opens with the project of `tools` is read, its one file `tools/pyproject.toml`;
+/// - the entry whose `file` is the empty text is refused at `roots.by_project`, as not written as the page writes a project.
+#[test]
+fn a_pyproject_toml_through_a_link_at_the_top_is_refused_where_it_opens_the_list() {
+    let listing = |top: bool, entry: Option<Value>| {
+        move |profile: &mut Value| {
+            let tools = projects(profile)[1].clone();
+            let form = profile["roots"]["passed_over"]["projects"][0].clone();
+            let mut used = vec![inferred("tools")];
+            let mut listed = vec![tools];
+            let mut passed = vec![form];
+            if let Some(entry) = entry {
+                listed.insert(0, entry);
+                let flat = json!({ "file": "pyproject.toml", "why": "link", "listed_at": "conf/pyproject.toml" });
+                passed.insert(0, flat);
+            }
+            if top {
+                used.insert(0, inferred("."));
+                let own = whole("roots", &json!([inferred(".")]));
+                listed.insert(
+                    0,
+                    json!({ "used": own, "dropped": whole("roots", &json!([])) }),
+                );
+            }
+            profile["roots"]["used"] = whole("roots", &json!(used));
+            profile["roots"]["dropped"] = whole("roots", &json!([]));
+            profile["roots"]["by_project"] = whole("projects", &json!(listed));
+            profile["roots"]["passed_over"] = whole("projects", &json!(passed));
+        }
+    };
+    let entry = |file: &str| Some(linked(file, "conf/pyproject.toml"));
+
+    let opened = said(listing(false, entry("pyproject.toml")));
+    let without = Profile::read(&planted(listing(false, None))).map(|profile| {
+        let listed = profile.roots.by_project.items().iter();
+        listed
+            .map(|project| project.file.clone())
+            .collect::<Vec<_>>()
+    });
+    let unnamed = said(listing(true, entry("")));
+
+    assert_eq!(opened, Some(ORDER));
+    assert_eq!(without, Ok(vec![Some("tools/pyproject.toml".to_owned())]));
+    assert_eq!(unnamed, Some(LIST));
+}
+
+/// A reader refuses a `pyproject.toml` at a path through a link that `roots.passed_over` lists at its own path, whatever the list by project says of it.
+///
+/// Scenario: the example's profile with the entry of `vendor/pyproject.toml`, passed over for `link` and listed at `tools/pyproject.toml`, is read with the entry of `roots.passed_over` listed at `vendor/pyproject.toml`, its own path: once with the list by project as it was, and once with its entry listed at that path too.
+///
+/// Expected behavior:
+/// - each of the two is refused at `roots.passed_over`, for a `listed_at` that is another path than the `file`.
+#[test]
+fn a_reader_refuses_a_file_through_a_link_that_is_passed_over_as_listed_at_its_own_path() {
+    let flat = |profile: &mut Value| {
+        through_a_link(profile);
+        profile["roots"]["passed_over"]["projects"][1]["listed_at"] =
+            json!("vendor/pyproject.toml");
+    };
+    let both = |profile: &mut Value| {
+        flat(profile);
+        projects(profile)[2]["listed_at"] = json!("vendor/pyproject.toml");
+    };
+
+    let said = [
+        expected_at("roots.passed_over", flat),
+        expected_at("roots.passed_over", both),
+    ];
+
+    assert_eq!(said, [Some(ELSEWHERE); 2]);
+}
+
+/// Two files at paths through links stand in the list by project by their own folders, as the projects do, with no project between them.
+///
+/// Scenario: the example's profile with the entry of `vendor/pyproject.toml`, passed over for `link`, is given a second such entry, `zeta/pyproject.toml`, listed at `tools/pyproject.toml` too, in `roots.passed_over` after the first and in the list by project: once after the entry of `vendor`, and once directly before it.
+///
+/// Expected behavior:
+/// - after the entry of `vendor`, the list is read, the files of its last two entries being `vendor/pyproject.toml` and `zeta/pyproject.toml`;
+/// - before it, the list is refused at `roots.by_project`, for the order of the projects.
+#[test]
+fn two_files_through_links_stand_in_the_order_of_their_own_folders() {
+    let two = |at: usize| {
+        move |profile: &mut Value| {
+            through_a_link(profile);
+            let entry = linked("zeta/pyproject.toml", "tools/pyproject.toml");
+            projects(profile).as_array_mut().unwrap().insert(at, entry);
+            profile["roots"]["by_project"]["count"] = json!(4);
+            profile["roots"]["by_project"]["total"] = json!(4);
+            let passed = json!({ "file": "zeta/pyproject.toml", "why": "link", "listed_at": "tools/pyproject.toml" });
+            let flat = &mut profile["roots"]["passed_over"];
+            flat["projects"].as_array_mut().unwrap().push(passed);
+            flat["count"] = json!(3);
+            flat["total"] = json!(3);
+        }
+    };
+
+    let read = Profile::read(&planted(two(3))).map(|profile| {
+        let listed = profile.roots.by_project.items().iter().skip(2);
+        listed
+            .map(|project| project.file.clone())
+            .collect::<Vec<_>>()
+    });
+
+    assert_eq!(
+        read,
+        Ok(vec![
+            Some("vendor/pyproject.toml".to_owned()),
+            Some("zeta/pyproject.toml".to_owned())
+        ])
+    );
+    assert_eq!(said(two(2)), Some(ORDER));
+}
+
+/// A reader refuses a file at a path through a link whose `listed_at` is the empty text, in either list.
+///
+/// Scenario: the example's profile with the entry of `vendor/pyproject.toml`, passed over for `link` and listed at `tools/pyproject.toml`, is read with the `listed_at` of its entry in the list by project as the empty text, and then with that of its entry in `roots.passed_over` so.
+///
+/// Expected behavior:
+/// - the first is refused at `roots.by_project`, as not written as the page writes a project;
+/// - the second is refused at `roots.passed_over`.
+#[test]
+fn a_reader_refuses_a_file_through_a_link_whose_listed_at_is_empty() {
+    let listed = |profile: &mut Value| {
+        through_a_link(profile);
+        projects(profile)[2]["listed_at"] = json!("");
+    };
+    let flat = |profile: &mut Value| {
+        through_a_link(profile);
+        profile["roots"]["passed_over"]["projects"][1]["listed_at"] = json!("");
+    };
+
+    assert_eq!(said(listed), Some(LIST));
+    assert_eq!(refused_at(flat), Some("roots.passed_over"));
+}
+
+/// A reader refuses a file at a path through a link that drops a root, though `roots.dropped` names that root too.
+///
+/// Scenario: the example's profile with the entry of `vendor/pyproject.toml`, passed over for `link`, is read with the root `vendor/src` dropped by that file: under the entry in the list by project, and last in `roots.dropped`, after the root that the top's file drops.
+///
+/// Expected behavior:
+/// - the profile is refused at `roots.by_project`, for what a project passed over carries.
+#[test]
+fn a_reader_refuses_a_file_through_a_link_that_drops_a_root() {
+    let dropping = |profile: &mut Value| {
+        through_a_link(profile);
+        let root = json!({ "folder": "vendor/src", "file": "vendor/pyproject.toml" });
+        projects(profile)[2]["dropped"] = whole("roots", &json!([root]));
+        let flat = &mut profile["roots"]["dropped"];
+        flat["roots"].as_array_mut().unwrap().push(root);
+        flat["count"] = json!(2);
+        flat["total"] = json!(2);
+    };
+
+    assert_eq!(said(dropping), Some(PASSED));
 }
 
 /// A reader holds the files at paths through links to the graph's files, and the names that several files bear to half of them, and refuses a profile that lacks either count.

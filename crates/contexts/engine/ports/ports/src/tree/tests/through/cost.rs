@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of what the reading of a tree through its links costs: the
-//! reading counts its own steps and the most bytes that its walk holds
-//! at once (`through/cost.rs`), and each test holds the two to a stated
-//! multiple of the bytes of the listing and of the answer, on the shapes
-//! of `cost/made.rs`, each at one size and at twice that size. None reads
-//! a clock: a walk that costs the square of its listing fails by its
-//! count.
+//! reading counts its own steps, the most bytes that it holds at once
+//! beside the listing and the answer, and the most looks of one turn
+//! over an entry (`through/cost.rs`), and each test holds them to a
+//! stated multiple of the bytes of the listing and of the answer, or to
+//! a stated number, on the shapes of `cost/made.rs`, each at one size
+//! and at twice that size. None reads a clock. What is held is what the
+//! count sees: each turn of a loop of the reading, and each byte, name,
+//! folder being read and open folder that is taken by the roads of
+//! `through/cost.rs`; the library's sorts are not counted, and nor is a
+//! loop that takes its bytes by another road. `cost/roads.rs` holds the
+//! roads one by one.
 //!
 //! The listing's bytes are those of its paths and its targets; the
 //! answer's, those of each path that it gives, a file's, a nested tree's
@@ -18,6 +23,7 @@ use crate::tree::through::{Cost, spent};
 use crate::tree::{Entry, Stands, read_through};
 
 mod made;
+mod roads;
 
 use made::Fault;
 
@@ -28,6 +34,12 @@ const STEPS: usize = 12;
 /// How many bytes a walk may hold for each byte of its listing and of
 /// its answer.
 const HELD: usize = 4;
+
+/// How many looks one turn over an entry may take at the folders that a
+/// walk is reading and at the open folders: at the folder being read, at
+/// the open folders for a link met, and, where that link's folder is
+/// read next, one to count its folder open and one to read it.
+const LOOKS: usize = 4;
 
 /// Names how the reading of a shape ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,8 +111,9 @@ fn read(entries: &[Entry]) -> Read {
 /// is not held: one that ends otherwise than it says; one whose steps
 /// are fewer than its paths' bytes, or more than `STEPS` for each byte of
 /// its listing, its answer and what the bound allows where it is cut;
-/// and one whose walk held more than `HELD` bytes for each byte of its
-/// listing and its answer. Each is named with its size and what failed.
+/// one whose walk held more than `HELD` bytes for each byte of its
+/// listing and its answer; and one of which a turn over an entry took
+/// more than `LOOKS` looks. Each is named with its size and what failed.
 fn unheld(members: &[Member]) -> Vec<(&'static str, usize, &'static str)> {
     let mut unheld = Vec::new();
     for (name, make, size, ends) in members {
@@ -112,6 +125,7 @@ fn unheld(members: &[Member]) -> Vec<(&'static str, usize, &'static str)> {
                 (read.cost.steps < read.paths, "fewer steps than bytes"),
                 (read.cost.steps > STEPS * (whole + read.bound), "steps"),
                 (read.cost.held > HELD * whole, "held"),
+                (read.cost.looks > LOOKS, "looks"),
             ];
             let failed = faults.iter().filter(|(failed, _)| *failed);
             unheld.extend(failed.map(|(_, what)| (*name, size, *what)));
@@ -125,7 +139,7 @@ fn unheld(members: &[Member]) -> Vec<(&'static str, usize, &'static str)> {
 /// Scenario: the members are nine shapes, each read at one size and at twice it: a row of folders that each link to the next, with a file in the last alone, with a file in each, and with a file in each and links named with 255 bytes; folders that each link to every other; folders that each hold files and, first, a link to the next; a row of folders that each link to the next and back to the three before; links some forty folders deep that each lead to the next one's folder; a link listed thousands of folders deep to a folder of ten links; and a link at the top to a folder thousands deep, beside whose files a link leads back to the top. The first seven are cut at the bound, and the last two are read whole.
 ///
 /// Expected behavior:
-/// - each reading ends as its shape says, cut at the bound or whole, takes at least one step for each byte of the listing's paths, and at most 12 for each byte of the listing, of the answer and, where it is cut, of what the bound allows, and its walk holds at most 4 bytes for each byte of the listing and of the answer.
+/// - each reading ends as its shape says, cut at the bound or whole, takes at least one step for each byte of the listing's paths, and at most 12 for each byte of the listing, of the answer and, where it is cut, of what the bound allows, its walk holds at most 4 bytes for each byte of the listing and of the answer, and no turn over an entry takes more than 4 looks.
 #[test]
 fn links_under_links_are_read_within_the_multiple_in_steps_and_in_what_the_walk_holds() {
     let members: [Member; 9] = [
@@ -173,7 +187,7 @@ fn links_under_links_are_read_within_the_multiple_in_steps_and_in_what_the_walk_
 /// Scenario: the members are thirteen shapes, each read at one size and at twice it, and each read whole: links that each lead to the next and at last to a file, in the order of their paths and against it; links that lead round; four links some thousand folders deep whose targets name a folder and the folder above it a thousand times; one link whose target is thousands of parts `.`, of empty parts, which is written from a system's root, of `../s`, of `t/..`, and of the whole way to its own folder; a name of 50,000 bytes and four targets that hold it; links whose targets each cross a hundred links to one folder; links whose targets each go through two links of a chain of links; and files whose names share 1,000 bytes, with a link to each.
 ///
 /// Expected behavior:
-/// - each reading is whole, takes at least one step for each byte of the listing's paths, and at most 12 for each byte of the listing and of the answer, and its walk holds at most 4 bytes for each byte of the listing and of the answer.
+/// - each reading is whole, takes at least one step for each byte of the listing's paths, and at most 12 for each byte of the listing and of the answer, its walk holds at most 4 bytes for each byte of the listing and of the answer, and no turn over an entry takes more than 4 looks.
 #[test]
 fn links_to_links_and_long_targets_are_read_within_the_multiple_in_steps_and_in_what_the_walk_holds()
  {
@@ -241,7 +255,7 @@ fn links_to_links_and_long_targets_are_read_within_the_multiple_in_steps_and_in_
 /// Scenario: the members are nine shapes, each read at one size and at twice it: a folder of files and as many links to it, with names of 8 bytes and of 200, both cut at the bound; two links to a folder that holds half the entries; a folder a hundred deep with ten links to the top and ten to the folder above; links 200 folders deep to as many folders at the top; links that are left out for each reason but the bound; a folder of such links with a link to it; one file thousands of one-byte folders deep; and ten such files.
 ///
 /// Expected behavior:
-/// - each reading ends as its shape says, cut at the bound or whole, takes at least one step for each byte of the listing's paths, and at most 12 for each byte of the listing, of the answer and, where it is cut, of what the bound allows, and its walk holds at most 4 bytes for each byte of the listing and of the answer.
+/// - each reading ends as its shape says, cut at the bound or whole, takes at least one step for each byte of the listing's paths, and at most 12 for each byte of the listing, of the answer and, where it is cut, of what the bound allows, its walk holds at most 4 bytes for each byte of the listing and of the answer, and no turn over an entry takes more than 4 looks.
 #[test]
 fn many_links_and_deep_paths_are_read_within_the_multiple_in_steps_and_in_what_the_walk_holds() {
     let members: [Member; 9] = [

@@ -170,7 +170,7 @@ fn a_reader_refuses_a_project_passed_over_whose_detail_is_not_its_project_s() {
     assert_eq!([reworded, uncarried], [Some(HELD_PASSED); 2]);
 }
 
-/// Where `roots.used` is truncated and the list by project is not, a reader does not hold the roots to the projects' own in their order, and still holds each root that a listed project's file states to that project.
+/// Where `roots.used` is truncated and the list by project is not, a reader reads the roots that it names where they are the projects' own first roots in their order (2.13 of `docs/spec/profile.md`), and still holds each root that a listed project's file states to that project.
 ///
 /// Scenario: the example's profile is given 151 roots: its top's project states 75, `a000` to `a074`, in the place of `src`; `tools`' has `tools`, inferred; and a third project, of `web/pyproject.toml`, states 75, `b000` to `b074`. `roots.used` counts the 151 and names the first 100 in the projects' order: the top's 75, `tools`, and `b000` to `b023`. It is read so, and with the first root that it names said to be `zzz`, stated by `pyproject.toml`, which the top's project does not have.
 ///

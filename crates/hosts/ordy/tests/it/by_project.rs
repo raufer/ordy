@@ -68,7 +68,7 @@ fn the_program_lists_a_project_whose_stated_roots_are_all_dropped() {
     );
 }
 
-/// The program lists a folder under each project that gives it, with that project's own source, and under the project that drops it as a root dropped.
+/// The program lists a folder under each project whose root it is, with that project's own source, and under the project that drops it as a root dropped.
 ///
 /// Scenario: a repository that `git init` made holds `main.py` and `shared/kit/__init__.py`; at its top a project of hatchling whose `packages` names `shared/gone`, which is not there; and the projects `b` and `c`, of setuptools, each of whose `where` names `../shared`. The program is asked `profile` of it by its path.
 ///

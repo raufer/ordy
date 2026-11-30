@@ -160,9 +160,9 @@ fn a_reader_refuses_a_project_whose_roots_do_not_hold_together() {
     assert_eq!(refused, [Some(GIVES); 5]);
 }
 
-/// A reader refuses a project whose roots dropped are not its own: one stated by another file, or one of a folder that the project gives as stated; and it reads a project that drops its own inferred root.
+/// A reader refuses a project whose roots dropped are not its own: one stated by another file, or one of a folder that is a stated root of the project's own; and it reads a project that drops its own inferred root.
 ///
-/// Scenario: the example's profile is read with its list by project changed one way at a time: the top's project, whose root `src` is stated, dropping `plugins` as stated by `tools/pyproject.toml`; the same project dropping `src`, which it gives; and, with no project passed over and `tools` among the roots dropped too, `tools`' project, whose root `tools` is inferred, dropping `tools` as stated by its own file.
+/// Scenario: the example's profile is read with its list by project changed one way at a time: the top's project, whose root `src` is stated, dropping `plugins` as stated by `tools/pyproject.toml`; the same project dropping `src`, its own stated root; and, with no project passed over and `tools` among the roots dropped too, `tools`' project, whose root `tools` is inferred, dropping `tools` as stated by its own file.
 ///
 /// Expected behavior:
 /// - each of the first two is refused at `roots.by_project`, for the roots that a project drops;
@@ -373,9 +373,9 @@ fn a_reader_refuses_totals_that_the_projects_do_not_add_up_to() {
     );
 }
 
-/// A reader refuses a root of the codebase whose source is not the one that the first project that gives its folder gives it with, a root that no project gives, and a project's root that the codebase's roots lack; and it reads a folder that two projects give, held under each.
+/// A reader refuses a root of the codebase whose source is not the one that it has under the first project whose own root its folder is, a root that is no project's own, and a project's root that the codebase's roots lack; and it reads a folder that is a root of two projects, held under each.
 ///
-/// Scenario: the example's profile is read with its roots and its projects changed one way at a time. A third project, of `web/pyproject.toml`, states `src` too: read once with `src` among the roots as stated by `pyproject.toml`, the first project's, and once as stated by `web/pyproject.toml`. With that third project still, a third root, `lib`, inferred, which no project gives; and, the roots as the example has them, that third project giving `lib`, which the roots lack. Then, the list by project as the example has it: `tools` among the roots as stated by `tools/pyproject.toml`, where its project infers it.
+/// Scenario: the example's profile is read with its roots and its projects changed one way at a time. A third project, of `web/pyproject.toml`, states `src` too: read once with `src` among the roots as stated by `pyproject.toml`, the first project's, and once as stated by `web/pyproject.toml`. With that third project still, a third root, `lib`, inferred, which is no project's own; and, the roots as the example has them, that third project with `lib` as a root of its own, which the roots lack. Then, the list by project as the example has it: `tools` among the roots as stated by `tools/pyproject.toml`, where its project infers it.
 ///
 /// Expected behavior:
 /// - the folder that is a root of two projects is read where the roots hold it with the first project's source;

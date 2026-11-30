@@ -256,6 +256,46 @@ fn entries_that_are_no_tree_s_give_no_codebase() {
     );
 }
 
+/// Of entries that are no tree's, the path named is the first byte by byte, whatever the order of the paths as they are written, and a path that is listed twice and beneath an entry is named as listed twice.
+///
+/// Scenario: a listing gives the file `a\xff`, named by a byte that is no UTF-8, twice and then `a~` twice: byte by byte `a~` comes first, and as the tree writes a path, `a\xff` does. Another gives the file `pkg` and, beneath it, `pkg/core.py` twice. Each is read.
+///
+/// Expected behavior:
+/// - the first is refused as no tree's, with `a~` as listed twice;
+/// - the second is refused as no tree's, with `pkg/core.py` as listed twice.
+#[test]
+fn the_path_named_of_entries_that_are_no_tree_s_is_the_first_byte_by_byte() {
+    let file = |path: &[u8]| Entry {
+        path: at(path),
+        stands: Stands::File,
+    };
+    let reading = |entries: Vec<Entry>| {
+        read(
+            &Listed(entries),
+            &MemoryParser::new(blank()),
+            &MemoryProjects::new(),
+        )
+    };
+
+    let ordered = reading(vec![
+        file(b"a\xff"),
+        file(b"a\xff"),
+        file(b"a~"),
+        file(b"a~"),
+    ]);
+    let both = reading(vec![
+        file(b"pkg"),
+        file(b"pkg/core.py"),
+        file(b"pkg/core.py"),
+    ]);
+
+    assert_eq!(ordered, Err(NotRead::NotATree(NotATree::Twice(at(b"a~")))));
+    assert_eq!(
+        both,
+        Err(NotRead::NotATree(NotATree::Twice(at(b"pkg/core.py"))))
+    );
+}
+
 /// A `pyproject.toml` at a path through a link founds no project and is not read: it is kept as passed over, with the path at which the tree lists the file whose bytes it holds, and the files under the link are of the project that their own path gives.
 ///
 /// Scenario: a tree holds the project `lib`, of `lib/pyproject.toml`, which states nothing, with `lib/kit/__init__.py`, and `use.py`, which imports `vendor.kit`; and the links `vendor`, to the folder `lib`, `conf/pyproject.toml`, to `../lib/pyproject.toml`, and `old/pyproject.toml`, to `nowhere.toml`, which the tree does not hold. It is read with a reader that keeps what it is asked, and profiled with no root given, and then under the root `.`, given.

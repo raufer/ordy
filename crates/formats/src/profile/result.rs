@@ -159,7 +159,7 @@ pub struct Unread {
     pub capped: Listed,
     /// What the tree holds and the codebase leaves out.
     pub left_out: LeftOut,
-    /// Whether the reading of the tree's links is cut at the bound: a link is left out as past it, so that the links would have given more (5.11 of `docs/spec/profile.md`).
+    /// Whether the reading of the tree's links is cut at the bound: a link is left out as past it, so that the links would have given more (5.12 of `docs/spec/profile.md`).
     pub cut_at_bound: bool,
 }
 

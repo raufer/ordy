@@ -66,16 +66,16 @@ fn the_in_memory_form_lists_its_links_so_that_they_are_read_through_to_the_readi
     assert_reads_links_through(&tree, &prepared, &Prepared::linked_read_through());
 }
 
-/// The in-memory form gives a target that no disk holds as it was put: one with a NUL byte, and an empty one.
+/// The in-memory form gives a target that no link on a disk holds as it was put: one with a NUL byte, and an empty one.
 ///
-/// Scenario: the suite's tree of links stands in memory with two links more, which no disk holds and so no adapter of a disk is given: `links/nul.py`, whose target is `../lib/core.py`, a NUL byte and `junk`, and `links/empty`, whose target is empty. The reading written out for the suite's tree is given the two, each left out as leading to nothing: a NUL byte is a byte of a name, and the tree holds no name `core.py` with one; and an empty target leads to nothing.
+/// Scenario: the suite's tree of links stands in memory with two links more, whose targets no link on a disk holds, though a checkout that holds each link as a plain file holds both, and which the suite's tree on a disk is not given: `links/nul.py`, whose target is `../lib/core.py`, a NUL byte and `junk`, and `links/empty`, whose target is empty. The reading written out for the suite's tree is given the two, each left out as leading to nothing: a NUL byte is a byte of a name, and the tree holds no name `core.py` with one; and an empty target leads to nothing.
 ///
 /// Expected behavior:
 /// - the tree lists nothing beneath a link, and each link with its target as it was put, byte for byte, the NUL byte and what follows it among them, and the empty one;
 /// - its listing is a tree's, and read through its links it is the reading written out with the two links left out, each as leading to nothing;
 /// - it gives the prepared bytes at the path of the file whose bytes each file holds.
 #[test]
-fn the_in_memory_form_gives_a_target_that_no_disk_holds_as_it_was_put() {
+fn the_in_memory_form_gives_a_target_that_no_link_on_a_disk_holds_as_it_was_put() {
     let prepared = Prepared::linked()
         .link("links/nul.py", b"../lib/core.py\0junk")
         .link("links/empty", b"");

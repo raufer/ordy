@@ -2,7 +2,6 @@
 //! A tree read into the codebase as read: the tree read through its links, each file of the codebase by each path at which it stands, with its facts, and what the tree holds and the codebase leaves out.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use facts::{Facts, ParseStatus};
 use graph::TOP;
@@ -54,22 +53,6 @@ pub(crate) enum NotRead {
     Tree(TreeError),
     /// The entries that the tree lists are no tree's (1.74 of `docs/spec/graph.md`).
     NotATree(NotATree),
-}
-
-impl fmt::Display for NotRead {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Tree(refused) => refused.fmt(formatter),
-            Self::NotATree(NotATree::Twice(path)) => write!(
-                formatter,
-                "The tree lists `{path}` twice. Mend what lists it, and ask again."
-            ),
-            Self::NotATree(NotATree::Beneath(path)) => write!(
-                formatter,
-                "The tree lists `{path}` beneath a file, a link or a nested tree. Mend what lists it, and ask again."
-            ),
-        }
-    }
 }
 
 impl From<TreeError> for NotRead {

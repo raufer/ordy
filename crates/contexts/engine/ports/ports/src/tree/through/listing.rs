@@ -13,7 +13,7 @@
 use std::ops::Range;
 
 use super::NotATree;
-use super::cost::Path;
+use super::cost::{Name, Path};
 use crate::tree::entry::{Entry, Stands};
 
 /// The tree's top, a folder.
@@ -41,8 +41,8 @@ pub(super) struct Listed<'tree> {
 struct Named<'tree> {
     /// The folder.
     folder: usize,
-    /// The name, by its exact bytes.
-    name: &'tree [u8],
+    /// The name, by its exact bytes, each comparison of which is counted.
+    name: Name<'tree>,
     /// What stands under the name.
     child: Child,
 }
@@ -92,6 +92,10 @@ impl<'tree> Listing<'tree> {
             stands: &entry.stands,
         };
         let entries: Vec<Listed<'tree>> = sorted.iter().map(listed).collect();
+        // Each entry is taken once here and its bytes are added up once
+        // below; the sort above is the library's, and is not counted.
+        #[cfg(test)]
+        super::cost::step(2 * entries.len());
         let mut listing = Self {
             listed_in: Vec::with_capacity(entries.len()),
             folders: vec![Folder {
@@ -106,7 +110,7 @@ impl<'tree> Listing<'tree> {
             entries,
         };
         listing.place();
-        let keyed = |named: &Named<'tree>| (named.folder, named.name, named.child);
+        let keyed = |named: &Named<'tree>| (named.folder, named.name.sorted(), named.child);
         listing
             .names
             .sort_unstable_by(|one, other| keyed(one).cmp(&keyed(other)));
@@ -123,27 +127,33 @@ impl<'tree> Listing<'tree> {
     fn place(&mut self) {
         // The folders on the way to the entry before this one.
         let mut way = vec![TOP];
-        let mut before: &[u8] = b"";
+        let mut before: Option<Path<'tree>> = None;
         for place in 0..self.entries.len() {
+            #[cfg(test)]
+            super::cost::step(1);
             let Some(entry) = self.entries.get(place).copied() else {
                 continue;
             };
-            let path = entry.path.as_bytes();
-            let alike = |(one, other): &(&u8, &u8)| one == other;
-            let shared = path.iter().zip(before).take_while(alike).count();
+            let shared = entry.path.shared(before);
             // A folder on that way is on the way to this entry where the
             // two paths share its name and the `/` after it.
             while self.slashed(way.last().copied().unwrap_or(TOP)) > shared {
+                #[cfg(test)]
+                super::cost::step(1);
                 self.close(way.pop(), place);
             }
             let mut within = way.last().copied().unwrap_or(TOP);
             let mut slashed = self.slashed(within);
-            let mut names = path
-                .get(slashed..)
-                .unwrap_or_default()
+            // The names under the folder that the entry before shares
+            // with this one: the bytes above them are not taken again.
+            let mut names = entry
+                .path
+                .after(slashed)
                 .split(|byte| *byte == b'/')
                 .peekable();
             while let Some(name) = names.next() {
+                #[cfg(test)]
+                super::cost::step(1);
                 let child = if names.peek().is_none() {
                     Child::Entry(place)
                 } else {
@@ -152,7 +162,7 @@ impl<'tree> Listing<'tree> {
                 };
                 self.names.push(Named {
                     folder: within,
-                    name,
+                    name: Name::of(name),
                     child,
                 });
                 if let Child::Folder(folder) = child {
@@ -168,7 +178,7 @@ impl<'tree> Listing<'tree> {
                 }
             }
             self.listed_in.push(within);
-            before = path;
+            before = Some(entry.path);
         }
     }
 
@@ -190,8 +200,10 @@ impl<'tree> Listing<'tree> {
         // twice.
         let mut first: Option<(&[u8], bool, usize)> = None;
         for pair in self.names.windows(2) {
+            #[cfg(test)]
+            super::cost::step(1);
             let [one, other] = pair else { continue };
-            if (one.folder, one.name) != (other.folder, other.name) {
+            if one.folder != other.folder || !one.name.same(other.name) {
                 continue;
             }
             let (place, beneath) = match (one.child, other.child) {
@@ -208,8 +220,8 @@ impl<'tree> Listing<'tree> {
         }
         let shown = first.and_then(|(_, beneath, place)| Some((self.entry(place)?, beneath)));
         match shown {
-            Some((entry, true)) => Err(NotATree::Beneath(entry.path.listed().clone())),
-            Some((entry, false)) => Err(NotATree::Twice(entry.path.listed().clone())),
+            Some((entry, true)) => Err(NotATree::Beneath(entry.path.copied())),
+            Some((entry, false)) => Err(NotATree::Twice(entry.path.copied())),
             None => Ok(()),
         }
     }
@@ -219,6 +231,8 @@ impl<'tree> Listing<'tree> {
     /// those under it.
     fn span(&mut self) {
         for (place, named) in self.names.iter().enumerate() {
+            #[cfg(test)]
+            super::cost::step(1);
             if let Some(folder) = self.folders.get_mut(named.folder) {
                 if folder.names.is_empty() {
                     folder.names.start = place;
@@ -227,6 +241,8 @@ impl<'tree> Listing<'tree> {
             }
         }
         for folder in (1..self.folders.len()).rev() {
+            #[cfg(test)]
+            super::cost::step(1);
             let Some((above, last)) = self.folders.get(folder).map(|it| (it.above, it.last)) else {
                 continue;
             };
@@ -270,17 +286,16 @@ impl<'tree> Listing<'tree> {
     pub(super) fn child(&self, folder: usize, name: &[u8]) -> Option<Child> {
         let names = self.folders.get(folder)?.names.clone();
         let names = self.names.get(names)?;
-        let compared = |named: &Named<'tree>| {
-            #[cfg(test)]
-            super::cost::step(named.name.len().min(name.len()) + 1);
-            named.name.cmp(name)
-        };
+        let compared = |named: &Named<'tree>| named.name.against(name);
         let at = names.binary_search_by(compared).ok()?;
         names.get(at).map(|named| named.child)
     }
 
-    /// Returns the folder above `folder`; the top has none.
+    /// Returns the folder above `folder`; the top has none. Each asking
+    /// is one step, so a climb is counted by the folders that it passes.
     pub(super) fn above(&self, folder: usize) -> Option<usize> {
+        #[cfg(test)]
+        super::cost::step(1);
         let above = self.folders.get(folder)?.above;
         (folder != TOP).then_some(above)
     }

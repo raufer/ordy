@@ -8,6 +8,7 @@ use crate::written::{Entry, NotThrough, Stands, Through, through};
 mod bound;
 mod codebase;
 mod counted;
+mod founded;
 mod refused;
 mod standing;
 

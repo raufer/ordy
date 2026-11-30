@@ -3,17 +3,30 @@
 //! are built and nowhere else: its steps, and the most bytes that its
 //! walk holds at once.
 //!
-//! A step is one byte that the reading takes from the listing or writes
-//! into a path, and one more for each comparison of a name and each look
-//! at the open folders. The listing hands an entry's path out only as a
-//! [`Path`], which counts each byte that is taken of it, so that a walk
-//! that takes a whole path where a name would do is counted as what it
-//! is. What the walk holds is counted where it steps: the path that it
-//! writes, a few words for each folder that it reads at once, and the
-//! targets that it reads at once. The sorts are not counted: of the
-//! entries by their paths, of a folder's names, and of the answer's
-//! lists. A build that is no test's holds no counter and counts nothing.
+//! A step is one turn of a loop of the reading, one byte that it takes
+//! from the listing, compares or writes into a path, and one more for
+//! each comparison of a name. An entry's path is handed out only as a
+//! [`Path`], which counts each byte that is taken, compared or copied of
+//! it, and a folder's name only as a [`Name`], which counts each
+//! comparison: so a walk that takes a whole path where a name would do,
+//! or compares a name with every other, is counted as what it is. A look
+//! is one reach for a folder that a walk is reading ([`Stack`]) or for
+//! the folders in which links are open ([`Open`]): the most looks of one
+//! turn over an entry are kept. What a reading holds beside the listing
+//! and the answer is counted at each step of a walk: the path that it
+//! writes, a few words for each folder that it reads at once, the open
+//! folders, and the targets that it reads at once.
+//!
+//! The library's sorts are not counted: of the entries by their paths,
+//! of a folder's names, and of the answer's lists. Nor is a loop that
+//! takes its bytes by a road that these types do not give. A build that
+//! is no test's holds no counter and counts nothing.
 
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+use std::ops::RangeInclusive;
+
+use super::Standing;
 use crate::tree::path::TreePath;
 
 /// What the readings of one thread cost.
@@ -25,12 +38,37 @@ pub(in crate::tree) struct Cost {
     /// The most bytes that a walk held at once, beside the listing and
     /// the answer.
     pub(in crate::tree) held: usize,
+    /// The most looks that one turn over an entry took.
+    pub(in crate::tree) looks: usize,
 }
 
 #[cfg(test)]
 thread_local! {
     /// What the readings on this thread cost since it was last asked.
-    static SPENT: std::cell::Cell<Cost> = const { std::cell::Cell::new(Cost { steps: 0, held: 0 }) };
+    static SPENT: std::cell::Cell<Cost> = const { std::cell::Cell::new(Cost { steps: 0, held: 0, looks: 0 }) };
+    /// The looks of the turn over an entry that is being taken.
+    static LOOKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts that a turn over an entry begins on this thread, the listing's
+/// or a walk's: its looks are counted from none.
+#[cfg(test)]
+pub(super) fn entry() {
+    LOOKS.with(|looks| looks.set(0));
+}
+
+/// Counts one look of the turn that is being taken on this thread.
+#[cfg(test)]
+fn look() {
+    let taken = LOOKS.with(|looks| {
+        looks.set(looks.get() + 1);
+        looks.get()
+    });
+    SPENT.with(|spent| {
+        let mut cost = spent.get();
+        cost.looks = cost.looks.max(taken);
+        spent.set(cost);
+    });
 }
 
 /// Counts `steps` more steps of the reading on this thread.
@@ -85,9 +123,154 @@ impl<'tree> Path<'tree> {
         rest
     }
 
-    /// Returns the path itself, of which no byte is taken: what an answer
-    /// borrows or copies whole.
-    pub(super) fn listed(self) -> &'tree TreePath {
+    /// Returns how many bytes the path and `before` share at their start,
+    /// each byte compared counted, and one.
+    pub(super) fn shared(self, before: Option<Self>) -> usize {
+        let before = before.map_or(&[][..], |before| before.0.as_bytes());
+        let alike = |(one, other): &(&u8, &u8)| one == other;
+        let shared = self.0.as_bytes().iter().zip(before).take_while(alike);
+        let shared = shared.count();
+        #[cfg(test)]
+        step(shared + 1);
+        shared
+    }
+
+    /// Returns a copy of the path, each byte counted: what an answer
+    /// names a link or a refusal by.
+    pub(super) fn copied(self) -> TreePath {
+        #[cfg(test)]
+        step(self.0.as_bytes().len());
+        self.0.clone()
+    }
+
+    /// Returns the file that stands at `path` and holds this path's
+    /// bytes: the answer borrows the path, and none of its bytes is
+    /// handed out.
+    pub(super) fn standing(self, path: TreePath) -> Standing<'tree> {
+        Standing {
+            path,
+            bytes_of: self.0,
+        }
+    }
+}
+
+/// One name of a folder as a reading compares it: each comparison counts
+/// the bytes that it reads, and one.
+#[derive(Clone, Copy)]
+pub(super) struct Name<'tree>(&'tree [u8]);
+
+impl<'tree> Name<'tree> {
+    /// Returns the name that `bytes` spell.
+    pub(super) fn of(bytes: &'tree [u8]) -> Self {
+        Self(bytes)
+    }
+
+    /// Returns how the name stands to `other`, by exact bytes: no more
+    /// bytes are read than the shorter of the two holds, and one.
+    pub(super) fn against(self, other: &[u8]) -> Ordering {
+        #[cfg(test)]
+        step(self.0.len().min(other.len()) + 1);
+        self.0.cmp(other)
+    }
+
+    /// Returns whether the name is `other`, by exact bytes, counted as
+    /// one comparison.
+    pub(super) fn same(self, other: Self) -> bool {
+        self.against(other.0).is_eq()
+    }
+
+    /// Returns the name's bytes for the library's sort of a folder's
+    /// names, which is not counted, and for nothing else.
+    pub(super) fn sorted(self) -> &'tree [u8] {
         self.0
+    }
+}
+
+/// The folders that a walk is reading, one under another: a walk reaches
+/// the last alone, and each reach is one look.
+pub(super) struct Stack<T>(Vec<T>);
+
+impl<T> Stack<T> {
+    /// Returns the stack of `first` alone.
+    pub(super) fn of(first: T) -> Self {
+        Self(vec![first])
+    }
+
+    /// Returns whether no folder is being read.
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Returns the folder that is being read: the last.
+    pub(super) fn last_mut(&mut self) -> Option<&mut T> {
+        #[cfg(test)]
+        look();
+        self.0.last_mut()
+    }
+
+    /// Reads `next` under the last.
+    pub(super) fn push(&mut self, next: T) {
+        #[cfg(test)]
+        look();
+        self.0.push(next);
+    }
+
+    /// Ends the reading of the last.
+    pub(super) fn pop(&mut self) {
+        #[cfg(test)]
+        look();
+        self.0.pop();
+    }
+
+    /// Returns how many bytes the stack holds.
+    #[cfg(test)]
+    pub(super) fn held(&self) -> usize {
+        self.0.capacity() * size_of::<T>()
+    }
+}
+
+/// How many links that are being read through the tree lists in each
+/// folder, for the folders with one or more: each asking and each change
+/// is one look.
+#[derive(Default)]
+pub(super) struct Open(BTreeMap<usize, usize>);
+
+impl Open {
+    /// Returns whether a link is open in one of `folders`, which are
+    /// numbered together: one search.
+    pub(super) fn any(&self, folders: RangeInclusive<usize>) -> bool {
+        #[cfg(test)]
+        look();
+        self.0.range(folders).next().is_some()
+    }
+
+    /// Counts one link more as being read through in `folder`.
+    pub(super) fn open(&mut self, folder: usize) {
+        #[cfg(test)]
+        look();
+        *self.0.entry(folder).or_insert(0) += 1;
+    }
+
+    /// Counts one link fewer as being read through in `folder`.
+    pub(super) fn shut(&mut self, folder: usize) {
+        #[cfg(test)]
+        look();
+        if let Some(count) = self.0.get_mut(&folder) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                self.0.remove(&folder);
+            }
+        }
+    }
+
+    /// Counts no link as being read through.
+    pub(super) fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    /// Returns how many bytes the open folders hold.
+    #[cfg(test)]
+    pub(super) fn held(&self) -> usize {
+        self.0.len() * size_of::<(usize, usize)>()
     }
 }

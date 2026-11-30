@@ -149,6 +149,37 @@ fn where_links_are_text_an_untracked_file_is_a_file_and_a_link_that_stands_is_a_
     );
 }
 
+/// A link that a checkout holds as a plain file is listed with a target that no link on a disk holds: one with a NUL byte in it, and an empty one.
+///
+/// Scenario: a repository records `real.py` and two links to it, `cut` and `emptied`; git clones it with `core.symlinks = false`. In the clone the file at `cut` is given the bytes `real.py`, a NUL byte and `tail`, and the file at `emptied` is made empty. The clone is listed.
+///
+/// Expected behavior:
+/// - `cut` is a link whose target is exactly those bytes, the NUL byte and what follows it among them;
+/// - `emptied` is a link with an empty target, and `real.py` a file.
+#[test]
+fn a_plain_file_s_link_keeps_a_nul_byte_and_an_empty_target() {
+    let recorded = Prepared::new()
+        .file("real.py", "real = 1\n")
+        .link("cut", "real.py")
+        .link("emptied", "real.py");
+    let with_links = checkout(room(), "links-text-nul-with", &recorded);
+    let without = without_links(&with_links, "links-text-nul");
+    let top = without.path();
+    std::fs::write(top.join("cut"), b"real.py\0tail").expect("the file is written");
+    std::fs::write(top.join("emptied"), "").expect("the file is written");
+
+    let by_the_adapter = held(top);
+
+    assert_eq!(
+        by_the_adapter,
+        Ok(vec![
+            link("cut", "real.py\0tail"),
+            link("emptied", ""),
+            file("real.py"),
+        ])
+    );
+}
+
 /// A link's text is the file's bytes as they stand, whatever was written there since the checkout.
 ///
 /// Scenario: a repository records `real.py` and two links to it, `emptied` and `edited`; git clones it with `core.symlinks = false`. In the clone the file at `emptied` is made empty, and the file at `edited` is given the bytes `../else where\n`, a line end among them. The change is recorded by git, as a user whose own files ignore nothing, after the clone is listed, and git is asked what its index then holds.

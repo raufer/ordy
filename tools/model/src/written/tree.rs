@@ -1,17 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A tree's entries read into the codebase's files and what is left out (1.12 to 1.14 of `docs/spec/graph.md`).
+//!
+//! `tree/links.rs` holds the reading of a tree through its links (1.33 to
+//! 1.66), which stands beside this reading and which nothing here asks:
+//! a link gives its target for that reading alone.
 
 use std::collections::BTreeSet;
 
 use crate::graph::File;
 
+mod links;
+
+pub use links::{NotATree, NotThrough, Through, through};
+
 /// What stands at a place of a tree (1.12).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stands {
     /// A file.
     File,
-    /// A link, which is not read through.
-    Link,
+    /// A link, which is not read through, with its target as the link
+    /// holds it (1.34): the codebase's reading asks nothing of the target.
+    Link(Vec<u8>),
     /// A nested tree: another repository's tree, which is not entered.
     Nested,
 }
@@ -71,7 +80,7 @@ pub fn held(entries: &[Entry]) -> Held {
         let name = path.rsplit(|byte| *byte == b'/').next().unwrap_or(path);
         let python = name.len() > b".py".len() && name.ends_with(b".py");
         match (stands, std::str::from_utf8(path)) {
-            (Stands::Link, _) => {
+            (Stands::Link(_), _) => {
                 left_out.insert((path.clone(), Left::Link));
             }
             (Stands::Nested, _) => {

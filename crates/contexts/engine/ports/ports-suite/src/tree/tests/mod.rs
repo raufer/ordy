@@ -5,13 +5,15 @@
 //! `planted.rs` holds the tree that lies, the in-memory form behind one lie
 //! at a time, and `history.rs` the history that lies; `listing.rs`,
 //! `refusals.rs`, `changes.rs` and `revisions.rs` hold the lies that each
-//! file of checks must find, `folders.rs` the disk that lies and its lies,
-//! and `honest.rs` the control.
+//! file of checks must find, `links.rs` the tree that lies of its links,
+//! its lies and its control, `folders.rs` the disk that lies and its
+//! lies, and `honest.rs` the control of the other checks.
 
 mod changes;
 mod folders;
 mod history;
 mod honest;
+mod links;
 mod listing;
 mod planted;
 mod refusals;

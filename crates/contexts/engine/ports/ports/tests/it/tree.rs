@@ -10,8 +10,8 @@ use ordy_ports::{
 };
 use ports_suite::tree::{
     Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
-    assert_names_one_revision, assert_refuses, assert_refuses_folders, assert_stands_at,
-    assert_tells, assert_tokens_as_asked,
+    assert_names_one_revision, assert_reads_links_through, assert_refuses, assert_refuses_folders,
+    assert_stands_at, assert_tells, assert_tokens_as_asked,
 };
 
 /// Returns the in-memory form of `prepared`, at the fixed revision `id`.
@@ -46,6 +46,24 @@ fn the_in_memory_form_holds_what_it_was_given_in_the_order_of_the_paths() {
 
     assert_eq!(tree.revision(), Revision::Fixed("r1".to_owned()));
     assert_holds(&tree, &prepared);
+}
+
+/// The in-memory form lists its links so that its listing, read through them, is the reading written out for the suite's tree of links.
+///
+/// Scenario: the suite's tree of links, six files, a nested tree and twenty-four links, one of each kind that a reading through links meets, stands in memory at the fixed revision `r1`.
+///
+/// Expected behavior:
+/// - the tree lists nothing beneath a link, and each link with its prepared target, byte for byte;
+/// - its listing is a tree's, and read through its links it is the reading written out: each file with the path of the file whose bytes it holds, the nested tree, each link left out with why, and not cut at the bound;
+/// - it gives the prepared bytes at the path of the file whose bytes each file holds.
+#[test]
+fn the_in_memory_form_lists_its_links_so_that_they_are_read_through_to_the_reading_written_out() {
+    let prepared = Prepared::linked();
+
+    let tree = held(&prepared, "r1");
+
+    let tree = tree.expect("a prepared tree stands in memory");
+    assert_reads_links_through(&tree, &prepared, &Prepared::linked_read_through());
 }
 
 /// The in-memory form gives its tokens as they are asked.

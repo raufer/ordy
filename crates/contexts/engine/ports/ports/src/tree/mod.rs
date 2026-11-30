@@ -4,8 +4,10 @@
 //! `port.rs` holds the two traits, `path.rs` how a place inside a tree is
 //! named, `entry.rs` what stands at a place, `revision.rs` which state of
 //! the files a tree is, `changes.rs` what changed between two trees,
-//! `error.rs` each request that cannot be answered, and `memory.rs` the
-//! in-memory form.
+//! `error.rs` each request that cannot be answered, `memory.rs` the
+//! in-memory form, and `through.rs` the reading of a tree through its
+//! links, from its entries alone, which no adapter does and nothing of the
+//! engine asks.
 
 mod changes;
 mod entry;
@@ -14,6 +16,7 @@ mod memory;
 mod path;
 mod port;
 mod revision;
+mod through;
 
 #[cfg(test)]
 mod tests;
@@ -25,3 +28,4 @@ pub use memory::{MemoryFolders, MemoryRevisions, MemoryTree};
 pub use path::TreePath;
 pub use port::{Revisions, Tree, WorkingTrees};
 pub use revision::Revision;
+pub use through::{LeftOut, NotATree, NotThrough, ReadThrough, Standing, read_through};

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::super::{Class, Differing, KNOWN, Measured, Policy, families, measure, outside};
+use super::super::{Class, Differing, KNOWN, Measured, Policy, Tree, families, measure, outside};
 use super::{modelled_by_projects, recording};
 
 /// Returns what measuring the model's reading against the fold of the
@@ -81,6 +81,48 @@ fn the_statement_that_each_class_names_differs_in_that_class() {
             "{class:?}: {named:?}"
         );
     }
+}
+
+/// An external package of another name, added to the model's reading of a recorded statement that writes a missing import, is of no class.
+///
+/// Scenario: The recorded file of the trees of two `__init__.py` whose third place holds `sub` is measured, with the own project first, against the model's reading with one thing added: the two statements `d/u3.py` of `under-iM.i0.oE`, whose missing import stands for an external package, and `d/u4.py` of `under-iM.iF.oE`, whose missing import is written where some order finds the module, each name the external package `other.name` too.
+///
+/// Expected behavior:
+/// - each of the two statements, and no other, is said in one line to differ in a way that is of no class;
+/// - the first still differs as an external package for a missing import or the reverse, and the second as a missing import where some order finds the module;
+/// - nothing is outside the table, the two classes counting what they counted.
+#[test]
+fn an_external_package_of_another_name_added_to_a_recorded_reading_is_of_no_class() {
+    let named = [("under-iM.i0.oE", "d/u3.py"), ("under-iM.iF.oE", "d/u4.py")];
+    let read = |tree: &Tree| {
+        let mut gives = modelled_by_projects(tree);
+        for (_, file) in named.iter().filter(|(of, _)| *of == tree.name) {
+            let reading = gives.get_mut(*file).unwrap();
+            reading.external.insert("other.name".to_owned());
+        }
+        gives
+    };
+
+    let measured = measure(&recording("under-2-held"), &Policy::OwnFirst, read);
+
+    let said = |line: &String| line.split_once(": ").map(|(at, _)| at.to_owned());
+    let unclassed: BTreeSet<String> = measured.unclassed.iter().filter_map(said).collect();
+    assert_eq!(measured.unclassed.len(), 2);
+    assert_eq!(
+        unclassed,
+        BTreeSet::from(named.map(|(tree, file)| format!("{tree} {file}")))
+    );
+    let differs_in = |(tree, file): (&str, &str), class| {
+        let differing = measured.differing.iter();
+        let mut at = differing.filter(|one| one.tree == tree && one.file == file);
+        at.any(|one| one.classes.contains(&class))
+    };
+    assert!(differs_in(named[0], Class::Swapped));
+    assert!(differs_in(named[1], Class::MissingThoughFound));
+    assert_eq!(
+        outside(KNOWN, "under-2-held", &measured),
+        Vec::<String>::new()
+    );
 }
 
 /// A count that rises above a table's and an entry that a reading no longer reaches are each outside the table.

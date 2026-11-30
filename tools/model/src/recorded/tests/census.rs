@@ -79,11 +79,11 @@ fn one_paths_alone(tree: &Tree, name: &str) -> bool {
 }
 
 /// Returns what `files`, texts by their families' names, owe or hold
-/// beyond what [`families`] makes, each in one line: a family with no
-/// file, and what each family's text owes, as [`owed_by`] says.
-fn owed(files: &[(&str, String)]) -> Vec<String> {
+/// beyond `made`, the families of trees that they are held to, each in
+/// one line: a family with no file, and what each family's text owes, as
+/// [`owed_by`] says.
+fn owed(made: &[(&str, Vec<Tree>)], files: &[(&str, String)]) -> Vec<String> {
     let mut owed = Vec::new();
-    let made = families();
     let named: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
     let families: Vec<&str> = made.iter().map(|(name, _)| *name).collect();
     if named != families {
@@ -215,22 +215,23 @@ fn committed() -> Vec<(&'static str, String)> {
         .collect()
 }
 
-/// Returns what the committed file of `family` owes once `change` has
-/// changed its recording and the recorder's writer has written it again:
-/// the other files stand as committed, and owe what [`owed`] says of
-/// them.
-fn changed(family: &str, change: impl Fn(&mut Recording)) -> Vec<String> {
-    let (name, text) = FILES.iter().find(|(name, _)| *name == family).unwrap();
-    let mut recording = read(text).unwrap();
-    change(&mut recording);
-    owed_of(name, &written(&recording))
-}
+/// The two families whose committed files a test changes: the trees of a
+/// first part and the trees made by hand.
+const CHANGED: [&str; 2] = ["first", "hand"];
 
-/// Returns what `text` owes as the text of the family `family`.
-fn owed_of(family: &str, text: &str) -> Vec<String> {
-    let made = families();
-    let (name, trees) = made.iter().find(|(name, _)| *name == family).unwrap();
-    owed_by(name, trees, text)
+/// Returns the committed files of the two families of [`CHANGED`], with
+/// the text of `family` made by `change` from its recording.
+fn changed(family: &str, change: impl Fn(&mut Recording)) -> Vec<(&'static str, String)> {
+    let mut files = committed();
+    files.retain(|(name, _)| CHANGED.contains(name));
+    for (name, text) in &mut files {
+        if *name == family {
+            let mut recording = read(text).unwrap();
+            change(&mut recording);
+            *text = written(&recording);
+        }
+    }
+    files
 }
 
 /// Every tree of the grid and every tree made by hand is recorded as it is made, with an answer for every order and every file asked, by the interpreter that the hub names.
@@ -246,7 +247,7 @@ fn owed_of(family: &str, text: &str) -> Vec<String> {
 fn every_tree_order_and_question_of_the_grid_and_of_the_trees_made_by_hand_has_its_answer() {
     let files = committed();
 
-    let owed = owed(&files);
+    let owed = owed(&families(), &files);
 
     assert_eq!(owed, Vec::<String>::new());
     let counts: Vec<usize> = families().iter().map(|(_, trees)| trees.len()).collect();
@@ -333,7 +334,7 @@ fn a_recorded_text_whose_first_lines_are_gone_is_no_recorded_file() {
 
 /// What the grid and the trees made by hand do not hold, and what they hold that is not recorded, is owed.
 ///
-/// Scenario: The committed files are held as they stand, and then one of them is changed, one way at a time, through what the reader gives of it, written again, and held alone as its family's file: the answer of one order is dropped from the first question of the first tree of a first part; that tree is given one more empty file; the last tree made by hand is dropped; the first answer of that file is given once more as the same module's; and in the text of the trees of a first part the first two lines of answers change places.
+/// Scenario: The eighteen committed files are held to the families as they stand. Then the files of the trees of a first part and of the trees made by hand are held to their two families, one of the two changed, one way at a time, through what the reader gives of it, written again: the answer of one order is dropped from the first question of the first tree of a first part; that tree is given one more empty file; the last tree made by hand is dropped; the first answer of that file is given once more as the same module's; and in the text of the trees of a first part the first two lines of answers change places.
 ///
 /// Expected behavior:
 /// - the committed files owe nothing;
@@ -360,6 +361,7 @@ fn what_the_grid_and_the_trees_made_by_hand_do_not_hold_is_owed() {
         let again = answers[0].clone();
         answers.insert(1, again);
     });
+    let mut swapped = changed("first", |_| {});
     let lines: Vec<&str> = FILES[0].1.lines().collect();
     let answer = lines
         .iter()
@@ -367,33 +369,39 @@ fn what_the_grid_and_the_trees_made_by_hand_do_not_hold_is_owed() {
         .unwrap();
     let mut moved = lines.clone();
     moved.swap(answer, answer + 1);
-    let swapped = owed_of("first", &format!("{}\n", moved.join("\n")));
+    swapped[0].1 = format!("{}\n", moved.join("\n"));
+    let made = families();
+    let two: Vec<(&str, Vec<Tree>)> = made
+        .iter()
+        .filter(|(name, _)| CHANGED.contains(name))
+        .cloned()
+        .collect();
 
-    assert_eq!(owed(&committed()), Vec::<String>::new());
+    assert_eq!(owed(&made, &committed()), Vec::<String>::new());
     assert_eq!(
-        dropped,
+        owed(&two, &dropped),
         ["first: first-EEE d/u1.py on b>a>c: 0 answers, as 0 modules"]
     );
     assert_eq!(
-        grown,
+        owed(&two, &grown),
         [
             "first: the trees are not those made, in their order: {\"first-EEE\"} are not recorded as they are made, and {\"first-EEE\"} are not made so"
         ]
     );
     assert_eq!(
-        fewer,
+        owed(&two, &fewer),
         [
             "hand: the trees are not those made, in their order: {\"what-a-namespace-init-makes\"} are not recorded as they are made, and {} are not made so"
         ]
     );
     assert_eq!(
-        twice,
+        owed(&two, &twice),
         [
             "hand: two-roots-of-one-project one/src/p/r.py on one/src>one/lib: 2 answers, as 1 modules"
         ]
     );
     assert_eq!(
-        swapped,
+        owed(&two, &swapped),
         ["first: the text is not as the recorder writes it"]
     );
 }

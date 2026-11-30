@@ -326,13 +326,61 @@ impl Measured {
     }
 }
 
+/// Tells what `reading` and `fold` differ in by what a failing statement
+/// writes, into `classes`, and returns, in one line, what of it is of no
+/// class: each missing import and each external package that one of the
+/// two has and the other lacks, save what a class names. An external
+/// package for a missing import, or the reverse, names the missing
+/// imports of the one that the other lacks with the external packages of
+/// the other that the one lacks; a missing import where some order finds
+/// the module names the reading's missing imports that the fold lacks,
+/// where the fold does not fail on every order; and no missing import
+/// though every order fails closed names the fold's missing imports,
+/// where the reading writes nothing.
+fn written(reading: &Gives, fold: &Folded, classes: &mut BTreeSet<Class>) -> Option<String> {
+    let must = &fold.gives;
+    let lacks = |of: &BTreeSet<String>, than: &BTreeSet<String>| -> BTreeSet<String> {
+        of.difference(than).cloned().collect()
+    };
+    let mut missing_more = lacks(&reading.missing, &must.missing);
+    let mut missing_less = lacks(&must.missing, &reading.missing);
+    let mut external_more = lacks(&reading.external, &must.external);
+    let mut external_less = lacks(&must.external, &reading.external);
+    if !missing_more.is_empty() && !external_less.is_empty() {
+        classes.insert(Class::Swapped);
+        missing_more.clear();
+        external_less.clear();
+    }
+    if !external_more.is_empty() && !missing_less.is_empty() {
+        classes.insert(Class::Swapped);
+        external_more.clear();
+        missing_less.clear();
+    }
+    if !missing_more.is_empty() && fold.fails != Failing::OnEvery {
+        classes.insert(Class::MissingThoughFound);
+        missing_more.clear();
+    }
+    if !missing_less.is_empty() && reading.external.is_empty() && reading.missing.is_empty() {
+        classes.insert(Class::Unwritten);
+        missing_less.clear();
+    }
+    let unnamed = [&missing_more, &missing_less, &external_more, &external_less];
+    unnamed.iter().any(|part| !part.is_empty()).then(|| {
+        format!(
+            "of no class: the missing imports {missing_more:?} and the external packages {external_more:?} of the reading, which the fold lacks, and the missing imports {missing_less:?} and the external packages {external_less:?} of the fold, which the reading lacks; the fold fails {:?}",
+            fold.fails
+        )
+    })
+}
+
 /// Returns the classes in which `reading` differs from `fold`, and, in
-/// one line each, what it differs in that is of no class.
+/// one line each, what it differs in that is of no class: every part of
+/// what the two write of a failing statement that neither is the same in
+/// both nor is what a class names.
 #[must_use]
 pub fn differs(reading: &Gives, fold: &Folded) -> (BTreeSet<Class>, Vec<String>) {
     let must = &fold.gives;
     let mut classes = BTreeSet::new();
-    let mut beyond = Vec::new();
     if reading.module != must.module {
         classes.insert(Class::OwnName);
     }
@@ -362,25 +410,8 @@ pub fn differs(reading: &Gives, fold: &Folded) -> (BTreeSet<Class>, Vec<String>)
         };
         classes.insert(class);
     }
-    let lacks =
-        |of: &BTreeSet<String>, than: &BTreeSet<String>| of.difference(than).next().is_some();
-    let missing_more = lacks(&reading.missing, &must.missing);
-    let missing_less = lacks(&must.missing, &reading.missing);
-    let external_more = lacks(&reading.external, &must.external);
-    let external_less = lacks(&must.external, &reading.external);
-    if (missing_more && external_less) || (external_more && missing_less) {
-        classes.insert(Class::Swapped);
-    } else if missing_more && fold.fails != Failing::OnEvery {
-        classes.insert(Class::MissingThoughFound);
-    } else if missing_less && reading.external.is_empty() && reading.missing.is_empty() {
-        classes.insert(Class::Unwritten);
-    } else if missing_more || missing_less || external_more || external_less {
-        beyond.push(format!(
-            "the reading writes {:?} and names {:?}, and the fold writes {:?} and names {:?}, failing {:?}",
-            reading.missing, reading.external, must.missing, must.external, fold.fails
-        ));
-    }
-    (classes, beyond)
+    let beyond = written(reading, fold, &mut classes);
+    (classes, beyond.into_iter().collect())
 }
 
 /// Measures `read` against the fold of `recording` under `policy`: for

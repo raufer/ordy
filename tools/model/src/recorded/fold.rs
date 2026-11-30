@@ -7,11 +7,14 @@
 //! ([`Tree::by_project`]), and the projects stand either in any order, or
 //! with the file's own project first ([`Tree::own`]) and the others after
 //! it in any order; under the second, the projects stand in any order for
-//! a statement whose name passes through a namespace package of which
-//! several portions hold an `__init__.py`: on one of the orders that have
-//! the own project first, Python holds, for a prefix of the name, an
-//! `__init__.py` that extends its path with no regular package above it,
-//! and another root holds an `__init__.py` of that prefix.
+//! a statement whose name passes through a namespace package whose
+//! `__init__.py` files stand in roots of at least two projects: on one of
+//! the orders that have the own project first, Python holds, for a prefix
+//! of the name, an `__init__.py` that extends its path with no regular
+//! package above it, another root holds an `__init__.py` of that prefix,
+//! and at least two projects give a root that holds one. Several under
+//! the roots of one project alone leave the own project first: that
+//! project's own order of its roots says which of them runs.
 //!
 //! **Recorded.** An allowed order is answered by the recorded order that
 //! has the same roots in the same order, the roots that stand last on
@@ -56,8 +59,9 @@ pub enum Policy {
     /// The roots are given: the path holds them in this order.
     Given(Vec<String>),
     /// No root is given, and a file's own project stands first, save for
-    /// a statement whose name passes through a namespace package of which
-    /// several portions hold an `__init__.py`.
+    /// a statement whose name passes through a namespace package whose
+    /// `__init__.py` files stand in roots of at least two projects: for it
+    /// the projects stand in any order.
     OwnFirst,
     /// No root is given, and the projects stand in any order.
     AnyOrder,
@@ -175,11 +179,14 @@ fn counted<'answer>(
 }
 
 /// Returns whether, on `answer`, the name asked for passes through a
-/// namespace package of which several portions hold an `__init__.py`:
-/// Python holds, for a prefix of the name, an `__init__.py` that extends
-/// its path, every package above it being a namespace package, and
-/// another root of `tree` holds an `__init__.py` of that prefix.
+/// namespace package whose `__init__.py` files stand in roots of at
+/// least two projects: Python holds, for a prefix of the name, an
+/// `__init__.py` that extends its path, every package above it being a
+/// namespace package, another root of `tree` holds an `__init__.py` of
+/// that prefix, and at least two projects of [`Tree::by_project`] give a
+/// root that holds one.
 fn passes_through(tree: &Tree, answer: &Answer) -> bool {
+    let projects = tree.by_project();
     for (above, held) in answer.loaded.iter().enumerate() {
         let Some(path) = held else {
             continue;
@@ -191,22 +198,19 @@ fn passes_through(tree: &Tree, answer: &Answer) -> bool {
         let Some(under) = parts.len().checked_sub(above.saturating_add(2)) else {
             continue;
         };
-        let (root, below) = parts.split_at(under);
-        let root = if root.is_empty() {
-            ".".to_owned()
-        } else {
-            root.join("/")
-        };
-        let below = below.join("/");
-        let elsewhere = tree.roots.iter().chain(&tree.last).any(|other| {
-            let there = if other == "." {
+        let below = parts.get(under..).unwrap_or_default().join("/");
+        let holds = |root: &&String| {
+            let there = if *root == "." {
                 below.clone()
             } else {
-                format!("{other}/{below}")
+                format!("{root}/{below}")
             };
-            *other != root && tree.text(&there).is_some()
-        });
-        if elsewhere {
+            tree.text(&there).is_some()
+        };
+        let holders: Vec<&String> = tree.roots.iter().chain(&tree.last).filter(holds).collect();
+        let gives =
+            |(_, roots): &&(String, Vec<String>)| holders.iter().any(|root| roots.contains(*root));
+        if holders.len() > 1 && projects.iter().filter(gives).count() > 1 {
             return true;
         }
     }

@@ -81,6 +81,24 @@ fn recording(family: &str) -> Recording {
     read(text).unwrap()
 }
 
+/// Returns what a statement gives: its file's module name, the files of
+/// its certain and of its possible edges, the external packages that it
+/// names and the missing imports that it writes, each list parted by
+/// spaces.
+fn gives(module: &str, certain: &str, possible: &str, external: &str, missing: &str) -> Gives {
+    let set = |spelled: &str| -> BTreeSet<String> {
+        let words = spelled.split(' ').filter(|word| !word.is_empty());
+        words.map(str::to_owned).collect()
+    };
+    Gives {
+        module: (!module.is_empty()).then(|| module.to_owned()),
+        certain: set(certain),
+        possible: set(possible),
+        external: set(external),
+        missing: set(missing),
+    }
+}
+
 /// Returns what the model reads each file asked of `tree` as giving,
 /// under the roots given in `order`.
 fn modelled(tree: &Tree, order: &[String]) -> BTreeMap<String, Gives> {

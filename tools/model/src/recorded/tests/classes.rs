@@ -1,28 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The classes of difference told by hand: what a reading gives against what a fold says that it must give, one difference at a time, and a difference that is of no class.
 
-use std::collections::BTreeSet;
-
 use super::super::{Class, Failing, Folded, Gives, Policy, differs, measure};
-use super::recording;
-
-/// Returns what a statement gives: its file's module name, the files of
-/// its certain and of its possible edges, the external packages that it
-/// names and the missing imports that it writes, each list parted by
-/// spaces.
-fn gives(module: &str, certain: &str, possible: &str, external: &str, missing: &str) -> Gives {
-    let set = |spelled: &str| -> BTreeSet<String> {
-        let words = spelled.split(' ').filter(|word| !word.is_empty());
-        words.map(str::to_owned).collect()
-    };
-    Gives {
-        module: (!module.is_empty()).then(|| module.to_owned()),
-        certain: set(certain),
-        possible: set(possible),
-        external: set(external),
-        missing: set(missing),
-    }
-}
+use super::{gives, recording};
 
 /// Returns the fold that gives `gives`, the statement failing on `fails`
 /// of two orders that count.
@@ -44,7 +24,7 @@ fn told(reading: &Gives, fold: &Folded) -> (Vec<Class>, usize) {
 
 /// A reading that differs from the fold by its file's module name or by one edge differs in the class of that difference alone.
 ///
-/// Scenario: A fold gives a file the module name `p.r`, a certain edge to `a/x.py` and a possible edge to `b/x.py`, the statement failing on no order. It is held to eight readings made by hand: the same; the same under the name `q.r`; the same under no name; one with no edge to `a/x.py`; one with no edge to `b/x.py`; one whose edge to `b/x.py` is certain; one with a certain edge more, to `c/x.py`; one with a possible edge more, to `c/x.py`; and one whose edge to `a/x.py` is possible.
+/// Scenario: A fold gives a file the module name `p.r`, a certain edge to `a/x.py` and a possible edge to `b/x.py`, the statement failing on no order. It is held to nine readings made by hand: the same; the same under the name `q.r`; the same under no name; one with no edge to `a/x.py`; one with no edge to `b/x.py`; one whose edge to `b/x.py` is certain; one with a certain edge more, to `c/x.py`; one with a possible edge more, to `c/x.py`; and one whose edge to `a/x.py` is possible.
 ///
 /// Expected behavior:
 /// - the reading that gives the same differs in no class;
@@ -113,6 +93,54 @@ fn a_reading_that_differs_by_what_a_failing_statement_writes_is_of_three_classes
     assert_eq!(told(&another, &missing), (vec![], 1));
     assert_eq!(told(&nothing, &external), (vec![], 1));
     assert_eq!(told(&names, &neither), (vec![], 1));
+}
+
+/// A second difference in what a reading writes, beside one that a class names, is of no class.
+///
+/// Scenario: Four folds are made by hand, of a statement that gives no edge: one that writes nothing, failing on some orders and not on others; one that names the external package `p.x`, failing on every order; one that writes the missing import `p.x`, failing on every order; and one that writes the missing import `p.x` and names the external package `q` too, which no fold of recorded answers does. The first two are held to a reading that writes the missing import `p.x` and names the external package `q`; the third to a reading that names the external package `q` and writes the missing import `p.y`; and the fourth to a reading that writes nothing.
+///
+/// Expected behavior:
+/// - against the fold that writes nothing, the missing import is one where some order finds the module, and the external package is one difference of no class;
+/// - against the fold's external package, the missing import is one for an external package, and the external package of another name is one difference of no class;
+/// - against the fold's missing import, the external package is one for a missing import, and the missing import of another name is one difference of no class;
+/// - against the fold that writes a missing import and names an external package, nothing written is no missing import though every order fails closed, and the external package that the reading does not name is one difference of no class.
+#[test]
+fn a_second_difference_in_what_a_reading_writes_beside_one_that_a_class_names_is_of_no_class() {
+    let neither = fold(gives("u", "", "", "", ""), Failing::OnSome);
+    let external = fold(gives("u", "", "", "p.x", ""), Failing::OnEvery);
+    let missing = fold(gives("u", "", "", "", "p.x"), Failing::OnEvery);
+    let both = fold(gives("u", "", "", "q", "p.x"), Failing::OnEvery);
+    let writes_and_names = gives("u", "", "", "q", "p.x");
+    let names_and_writes_another = gives("u", "", "", "q", "p.y");
+    let nothing = gives("u", "", "", "", "");
+
+    assert_eq!(
+        told(&writes_and_names, &neither),
+        (vec![Class::MissingThoughFound], 1)
+    );
+    assert_eq!(
+        told(&writes_and_names, &external),
+        (vec![Class::Swapped], 1)
+    );
+    assert_eq!(
+        told(&names_and_writes_another, &missing),
+        (vec![Class::Swapped], 1)
+    );
+    assert_eq!(told(&nothing, &both), (vec![Class::Unwritten], 1));
+}
+
+/// A missing import written where every order finds the module is a missing import where some order finds it.
+///
+/// Scenario: A fold made by hand gives a certain edge to `a/p/x.py`, its statement failing on no order. It is held to a reading that gives the same edge and writes the missing import `p.x`.
+///
+/// Expected behavior:
+/// - the reading differs as a missing import where some order finds the module, and in nothing that is of no class.
+#[test]
+fn a_missing_import_written_where_every_order_finds_the_module_is_one_though_found() {
+    let found = fold(gives("u", "a/p/x.py", "", "", ""), Failing::OnNone);
+    let reading = gives("u", "a/p/x.py", "", "", "p.x");
+
+    assert_eq!(told(&reading, &found), (vec![Class::MissingThoughFound], 0));
 }
 
 /// A statement that has no reading is measured as of no class, and none is passed over.

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The fold worked by hand, each time on a tree small enough to work without a program, each answer written as a line of the recorded text says it and being what Python gives such a tree: `allowed.rs` holds which orders are allowed under each of the three things that may be taken as known; `counted.rs` which of them count, and what is folded of a statement that fails; `roots.rs` a project's own order of roots, a root that two projects give, and where there is no fold.
 
-use std::collections::BTreeSet;
-
 use super::super::{
     Answer, Failing, Folded, Gives, Policy, Question, Recorded, Text, Tree, folded,
 };
+use super::gives;
 
 /// The error of a statement with a level in a file that ran as a script.
 const NO_PACKAGE: &str = "! ImportError \"attempted relative import with no known parent package\"";
@@ -68,20 +67,6 @@ fn answered(
     });
     let questions = questions.collect();
     Recorded { tree, questions }
-}
-
-/// Returns what a statement gives: its file's module name, the files of
-/// its certain and of its possible edges, each list parted by spaces, the
-/// external package that it names and the missing import that it writes.
-fn gives(module: &str, certain: &str, possible: &str, external: &str, missing: &str) -> Gives {
-    let set = |spelled: &str| -> BTreeSet<String> { words(spelled).into_iter().collect() };
-    Gives {
-        module: (!module.is_empty()).then(|| module.to_owned()),
-        certain: set(certain),
-        possible: set(possible),
-        external: set(external),
-        missing: set(missing),
-    }
 }
 
 /// Returns the fold of `file` under `policy`; none where there is none.

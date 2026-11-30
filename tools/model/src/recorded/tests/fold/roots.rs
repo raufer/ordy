@@ -6,11 +6,12 @@ use super::{answered, fold, gives, held};
 
 /// Of two `__init__.py` of one namespace package under two roots of one project, the earlier root's is certain, wherever another project stands.
 ///
-/// Scenario: One project gives two roots, `one/src` and then `one/lib`, and each holds a package `ns` whose `__init__.py` extends its path, the earlier root's with a module `x`; a file of a second project, whose root stands last on every recorded order, asks `import ns.x`. With `one/src` first Python runs that root's `__init__.py`, and with `one/lib` first the other's; either way it loads the one `x`. The fold is taken with the own project first: the name passes through a namespace package of two `__init__.py`, so the projects stand in any order.
+/// Scenario: One project gives two roots, `one/src` and then `one/lib`, and each holds a package `ns` whose `__init__.py` extends its path, the earlier root's with a module `x`; a file of a second project, whose root stands last on every recorded order, asks `import ns.x`. With `one/src` first Python runs that root's `__init__.py`, and with `one/lib` first the other's; either way it loads the one `x`. The fold is taken with the own project first, which the two `__init__.py`, both under roots of the one project, leave first, and with the projects in any order.
 ///
 /// Expected behavior:
-/// - two orders are allowed, the second project before the first and after it, and both count, each answered by the recorded order that has `one/src` before `one/lib`;
-/// - the edges to the earlier root's `__init__.py` and to `x` are certain, and the later root's `__init__.py` gets no edge.
+/// - with the own project first, one order is allowed and counts, the second project before the first, answered by the recorded order that has `one/src` before `one/lib`;
+/// - with the projects in any order, two are, the second project before the first and after it, each answered by that recorded order;
+/// - under either, the edges to the earlier root's `__init__.py` and to `x` are certain, and the later root's `__init__.py` gets no edge.
 #[test]
 fn of_two_init_files_under_two_roots_of_one_project_the_earlier_root_s_is_certain() {
     let recorded = answered(
@@ -38,13 +39,12 @@ fn of_two_init_files_under_two_roots_of_one_project_the_earlier_root_s_is_certai
         )],
     );
 
-    let folded = fold(&recorded, "two/u.py", &Policy::OwnFirst);
+    let own_first = fold(&recorded, "two/u.py", &Policy::OwnFirst);
+    let any_order = fold(&recorded, "two/u.py", &Policy::AnyOrder);
 
-    let earlier = "one/src/ns/__init__.py one/src/ns/x.py";
-    assert_eq!(
-        folded,
-        Some(held(gives("u", earlier, "", "", ""), Failing::OnNone, 2, 2))
-    );
+    let earlier = || gives("u", "one/src/ns/__init__.py one/src/ns/x.py", "", "", "");
+    assert_eq!(own_first, Some(held(earlier(), Failing::OnNone, 1, 1)));
+    assert_eq!(any_order, Some(held(earlier(), Failing::OnNone, 2, 2)));
 }
 
 /// A root that two projects give stands once in an order, where the first of the two projects puts it.

@@ -28,7 +28,7 @@ fn inferred(folders: &[&str]) -> Vec<Root> {
 
 /// The codebase's files are the tree's files that end in `.py`, and a link, a nested tree and such a file whose path is no text are left out, each with why, whatever order the entries were given in.
 ///
-/// Scenario: a tree gives twelve entries: the files `a.py`, `pkg/__init__.py`, `b.pyi`, `notes.txt` and `data.npy`, whose name ends in `py` with no dot before it; `.py` and `pkg/.py`, each named `.py` alone; a link at `link.py`; a nested tree at `vendor`; two files whose names are no UTF-8, one that ends in `.py` and one that ends in `.txt`; and a file named `.py` alone in a folder whose name is no UTF-8. They are read as given, and again in the reverse order.
+/// Scenario: a tree gives twelve entries: the files `a.py`, `pkg/__init__.py`, `b.pyi`, `notes.txt` and `data.npy`, whose name ends in `py` with no dot before it; `.py` and `pkg/.py`, each named `.py` alone; a link at `link.py`, whose target is `a.py`; a nested tree at `vendor`; two files whose names are no UTF-8, one that ends in `.py` and one that ends in `.txt`; and a file named `.py` alone in a folder whose name is no UTF-8. They are read as given, and again in the reverse order.
 ///
 /// Expected behavior:
 /// - the codebase's files are `a.py` and `pkg/__init__.py`, in the order of their paths;
@@ -47,7 +47,7 @@ fn the_codebase_s_files_are_the_tree_s_files_that_end_in_py_and_a_link_and_a_nes
         Entry::at("data.npy", Stands::File),
         Entry::at(".py", Stands::File),
         Entry::at("pkg/.py", Stands::File),
-        Entry::at("link.py", Stands::Link),
+        Entry::at("link.py", Stands::Link(b"a.py".to_vec())),
         Entry::at("vendor", Stands::Nested),
         Entry {
             path: no_text(b".py"),

@@ -82,6 +82,8 @@ impl Ways {
             };
             let slash = rest.iter().position(|byte| *byte == b'/');
             let part = slash.and_then(|slash| rest.get(..slash)).unwrap_or(rest);
+            #[cfg(test)]
+            super::cost::step(part.len() + 1);
             target.rest = slash.and_then(|slash| rest.get(slash + 1..));
             met = self.steps(listing, part, &mut reading, &mut place);
         }
@@ -119,6 +121,8 @@ impl Ways {
             link,
             rest: Some(target),
         });
+        #[cfg(test)]
+        super::cost::hold(reading.capacity() * size_of::<Target<'tree>>());
         if target.is_empty() {
             return Err(NotThrough::Nothing);
         }

@@ -7,11 +7,13 @@
 //! A folder is a number, and a name is looked up in its own folder, so
 //! that no step costs the length of a whole path: the listing is made in
 //! one pass over the entries in the order of their paths, and holds a few
-//! words for each entry and each folder.
+//! words for each entry and each folder. An entry's path is held as a
+//! [`Path`], which counts each byte that a reading takes of it.
 
 use std::ops::Range;
 
 use super::NotATree;
+use super::cost::Path;
 use crate::tree::entry::{Entry, Stands};
 
 /// The tree's top, a folder.
@@ -24,6 +26,15 @@ pub(super) enum Child {
     Entry(usize),
     /// A folder.
     Folder(usize),
+}
+
+/// One entry as the listing holds it.
+#[derive(Clone, Copy)]
+pub(super) struct Listed<'tree> {
+    /// Its path, whose bytes are counted where they are taken.
+    pub(super) path: Path<'tree>,
+    /// What stands there.
+    pub(super) stands: &'tree Stands,
 }
 
 /// One name of a folder and what stands under it.
@@ -54,7 +65,7 @@ struct Folder {
 /// Holds a tree's entries by their places.
 pub(super) struct Listing<'tree> {
     /// The entries, in the order of their paths.
-    entries: Vec<&'tree Entry>,
+    entries: Vec<Listed<'tree>>,
     /// The folder in which the tree lists each entry.
     listed_in: Vec<usize>,
     /// The folders, the top first and each before those under it.
@@ -74,8 +85,13 @@ impl<'tree> Listing<'tree> {
     /// [`NotATree`], where a path is given twice or lies beneath a path
     /// at which an entry stands.
     pub(super) fn of(given: &'tree [Entry]) -> Result<Self, NotATree> {
-        let mut entries: Vec<&Entry> = given.iter().collect();
-        entries.sort_unstable_by(|one, other| one.path.cmp(&other.path));
+        let mut sorted: Vec<&Entry> = given.iter().collect();
+        sorted.sort_unstable_by(|one, other| one.path.cmp(&other.path));
+        let listed = |entry: &&'tree Entry| Listed {
+            path: Path::of(&entry.path),
+            stands: &entry.stands,
+        };
+        let entries: Vec<Listed<'tree>> = sorted.iter().map(listed).collect();
         let mut listing = Self {
             listed_in: Vec::with_capacity(entries.len()),
             folders: vec![Folder {
@@ -86,10 +102,7 @@ impl<'tree> Listing<'tree> {
                 names: 0..0,
             }],
             names: Vec::new(),
-            bytes: entries
-                .iter()
-                .map(|entry| entry.path.as_bytes().len())
-                .sum(),
+            bytes: sorted.iter().map(|entry| entry.path.as_bytes().len()).sum(),
             entries,
         };
         listing.place();
@@ -195,8 +208,8 @@ impl<'tree> Listing<'tree> {
         }
         let shown = first.and_then(|(_, beneath, place)| Some((self.entry(place)?, beneath)));
         match shown {
-            Some((entry, true)) => Err(NotATree::Beneath(entry.path.clone())),
-            Some((entry, false)) => Err(NotATree::Twice(entry.path.clone())),
+            Some((entry, true)) => Err(NotATree::Beneath(entry.path.listed().clone())),
+            Some((entry, false)) => Err(NotATree::Twice(entry.path.listed().clone())),
             None => Ok(()),
         }
     }
@@ -234,7 +247,7 @@ impl<'tree> Listing<'tree> {
     }
 
     /// Returns the entry at `place` in the order of the paths.
-    pub(super) fn entry(&self, place: usize) -> Option<&'tree Entry> {
+    pub(super) fn entry(&self, place: usize) -> Option<Listed<'tree>> {
         self.entries.get(place).copied()
     }
 
@@ -242,7 +255,7 @@ impl<'tree> Listing<'tree> {
     /// nested tree, which nothing reads.
     pub(super) fn stands(&self, place: usize) -> &'tree Stands {
         self.entry(place)
-            .map_or(&Stands::Nested, |entry| &entry.stands)
+            .map_or(&Stands::Nested, |entry| entry.stands)
     }
 
     /// Returns the folder in which the tree lists the entry at `place`.
@@ -251,11 +264,18 @@ impl<'tree> Listing<'tree> {
     }
 
     /// Returns what stands under `name` in `folder`, the name matched by
-    /// its exact bytes.
+    /// its exact bytes: a search among the folder's own names, each
+    /// comparison of which reads no more bytes than the shorter of the
+    /// two names holds, and one.
     pub(super) fn child(&self, folder: usize, name: &[u8]) -> Option<Child> {
         let names = self.folders.get(folder)?.names.clone();
         let names = self.names.get(names)?;
-        let at = names.binary_search_by(|named| named.name.cmp(name)).ok()?;
+        let compared = |named: &Named<'tree>| {
+            #[cfg(test)]
+            super::cost::step(named.name.len().min(name.len()) + 1);
+            named.name.cmp(name)
+        };
+        let at = names.binary_search_by(compared).ok()?;
         names.get(at).map(|named| named.child)
     }
 

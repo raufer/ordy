@@ -8,9 +8,17 @@
 //! and no system is asked, so a listing gives one answer wherever it is
 //! read. Nothing of the engine asks this reading: the application reads a
 //! codebase with every link left out.
+//!
+//! What the reading costs is counted by the reading itself where its
+//! tests are built, in `through/cost.rs`, and `tests/through/cost.rs`
+//! holds the count to the listing's bytes and the answer's.
 
+mod cost;
 mod listing;
 mod way;
+
+#[cfg(test)]
+pub(super) use self::cost::{Cost, spent};
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -118,6 +126,28 @@ impl Added {
     }
 }
 
+/// What the reading under one link holds from one step to the next: one
+/// path, and a few words for each folder that it is reading. A step
+/// returns before the next is taken, so whatever a walk keeps between two
+/// steps is a field here.
+struct Walk {
+    /// The path being written: that of the entry last met.
+    at: Vec<u8>,
+    /// The folders being read, each at a path at which a link stands, one
+    /// under another.
+    readings: Vec<Reading>,
+}
+
+impl Walk {
+    /// Returns how many bytes the walk holds. Each field is named, so
+    /// that a field added is counted here, or the tests do not build.
+    #[cfg(test)]
+    fn held(&self) -> usize {
+        let Self { at, readings } = self;
+        at.capacity() + readings.capacity() * size_of::<Reading>()
+    }
+}
+
 /// One folder that is being read at a path at which a link stands.
 struct Reading {
     /// How many bytes of the path being written name that path.
@@ -150,6 +180,8 @@ impl Reader<'_, '_> {
     /// folder or in one under it. The folders under a folder are numbered
     /// together, so this is one look.
     fn is_open(&self, folder: usize) -> bool {
+        #[cfg(test)]
+        cost::step(1);
         let under = folder..=self.listing.last(folder);
         self.open.range(under).next().is_some()
     }
@@ -160,7 +192,11 @@ impl Reader<'_, '_> {
     /// link that leads to a folder and is no loop there.
     fn put(&mut self, at: &[u8], place: usize) -> Option<usize> {
         let entry = self.listing.entry(place)?;
-        let led = match &entry.stands {
+        // The path at `at` is copied into the answer, or, for a link that
+        // is read through to a folder, looked at and left.
+        #[cfg(test)]
+        cost::step(at.len());
+        let led = match entry.stands {
             Stands::File => Ok(Place::File(place)),
             Stands::Nested => {
                 self.read.nested.extend(TreePath::new(at));
@@ -170,7 +206,7 @@ impl Reader<'_, '_> {
         };
         let why = match led {
             Ok(Place::File(of)) => {
-                let bytes_of = &self.listing.entry(of)?.path;
+                let bytes_of = self.listing.entry(of)?.path.listed();
                 let path = TreePath::new(at).ok()?;
                 self.read.files.push(Standing { path, bytes_of });
                 return None;
@@ -204,28 +240,48 @@ impl Reader<'_, '_> {
         bound: Added,
         mut with: Added,
     ) -> Option<Added> {
-        let mut at = self.listing.entry(link)?.path.as_bytes().to_vec();
-        let mut readings = vec![self.reading(at.len(), folder, link)];
-        while let Some(reading) = readings.last_mut() {
-            let Some(place) = reading.rest.next() else {
-                let stood = reading.stood;
-                readings.pop();
-                self.shut(stood);
-                continue;
-            };
-            let real = self.listing.entry(place)?.path.as_bytes();
-            at.truncate(reading.at);
-            at.push(b'/');
-            at.extend_from_slice(real.get(reading.skip..).unwrap_or_default());
-            with.paths += 1;
-            with.bytes += at.len();
-            if with.passes(bound) {
-                self.open.clear();
-                return None;
-            }
-            if let Some(next) = self.put(&at, place) {
-                readings.push(self.reading(at.len(), next, place));
-            }
+        let at = self.listing.entry(link)?.path.as_bytes().to_vec();
+        let first = self.reading(at.len(), folder, link);
+        let mut walk = Walk {
+            at,
+            readings: vec![first],
+        };
+        while !walk.readings.is_empty() {
+            #[cfg(test)]
+            cost::hold(walk.held() + self.open.len() * size_of::<(usize, usize)>());
+            with = self.step(&mut walk, bound, with)?;
+        }
+        Some(with)
+    }
+
+    /// Takes one step of `walk`: the next entry under the folder that it
+    /// is reading is written at its path there, counted into `with` and
+    /// put, a folder that it leads to being read next; or, where no entry
+    /// is left, the folder is done. Returns the count, or nothing where
+    /// it passes `bound`.
+    fn step(&mut self, walk: &mut Walk, bound: Added, mut with: Added) -> Option<Added> {
+        let reading = walk.readings.last_mut()?;
+        let Some(place) = reading.rest.next() else {
+            let stood = reading.stood;
+            walk.readings.pop();
+            self.shut(stood);
+            return Some(with);
+        };
+        let rest = self.listing.entry(place)?.path.after(reading.skip);
+        walk.at.truncate(reading.at);
+        walk.at.push(b'/');
+        walk.at.extend_from_slice(rest);
+        #[cfg(test)]
+        cost::step(rest.len() + 1);
+        with.paths += 1;
+        with.bytes += walk.at.len();
+        if with.passes(bound) {
+            self.open.clear();
+            return None;
+        }
+        if let Some(next) = self.put(&walk.at, place) {
+            let reading = self.reading(walk.at.len(), next, place);
+            walk.readings.push(reading);
         }
         Some(with)
     }
@@ -278,10 +334,11 @@ impl Reader<'_, '_> {
 /// So the answer's paths hold at most twice the bytes of the entries'
 /// own, or 1,048,576 more than them, however the links are laid, and the
 /// reading takes time and memory within a small multiple of the entries'
-/// bytes and of the answer's: it looks at no path past the bound, keeps
-/// one path while it reads, and looks each name up in its own folder. No
-/// bytes are read: [`Standing::bytes_of`] names the file to ask a tree
-/// for.
+/// bytes and of the answer's, its sorts apart: it looks at no path past
+/// the bound, keeps one path while it reads, and looks each name up in
+/// its own folder. Where its tests are built it counts its own steps and
+/// what its walk holds, and they hold the two to that multiple. No bytes
+/// are read: [`Standing::bytes_of`] names the file to ask a tree for.
 ///
 /// # Errors
 ///
@@ -322,7 +379,7 @@ pub fn read_through(entries: &[Entry]) -> Result<ReadThrough<'_>, NotATree> {
         reader.read.nested.truncate(kept.1);
         reader.read.left_out.truncate(kept.2);
         reader.read.cut = true;
-        let (path, why) = (entry.path.clone(), NotThrough::Bound);
+        let (path, why) = (entry.path.listed().clone(), NotThrough::Bound);
         reader.read.left_out.push(LeftOut { path, why });
     }
     let mut read = reader.read;

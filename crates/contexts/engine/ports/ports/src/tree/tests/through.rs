@@ -4,8 +4,9 @@
 //! a link leads is here and in `through/names.rs`; what stands at each path, and the links left
 //! out, in `through/standing.rs`; the bound, in `through/bound.rs`, and
 //! what it counts, in `through/counted.rs`; entries that are no tree's,
-//! in `through/refused.rs`; and the shapes whose links, read with no
-//! bound, would add more than a machine holds, in `through/shapes.rs`.
+//! in `through/refused.rs`; the shapes whose links, read with no
+//! bound, would add more than a machine holds, in `through/shapes.rs`;
+//! and what the reading costs, counted by itself, in `through/cost.rs`.
 //!
 //! Where Python has an answer for a tree, the test's doc states it:
 //! `CPython` 3.15.2 was asked, isolated, for the module at each link's path
@@ -16,6 +17,7 @@ use super::given::path;
 use crate::tree::{Entry, LeftOut, NotThrough, ReadThrough, Stands, TreePath, read_through};
 
 mod bound;
+mod cost;
 mod counted;
 mod names;
 mod refused;

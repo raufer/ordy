@@ -234,6 +234,18 @@ fn changed(family: &str, change: impl Fn(&mut Recording)) -> Vec<(&'static str, 
     files
 }
 
+/// Returns the committed files, all of them, with the text of the family
+/// that stands last made by `change` from its recording.
+fn changed_last(change: impl Fn(&mut Recording)) -> Vec<(&'static str, String)> {
+    let mut files = committed();
+    if let Some((_, text)) = files.last_mut() {
+        let mut recording = read(text).unwrap();
+        change(&mut recording);
+        *text = written(&recording);
+    }
+    files
+}
+
 /// Every tree of the grid and every tree made by hand is recorded as it is made, with an answer for every order and every file asked, by the interpreter that the hub names.
 ///
 /// Scenario: The eighteen committed files of `tests/python/` are read, and held to the families that the grid and the list of trees made by hand give. Seven are asked from a fourth root or made by hand: the trees of a first part, one for each choice of three of five things with repetition less the one of nothing; those of a part inside an outer package whose name 0, 1, 2 and 3 `__init__.py` bear, of the 220 choices of three of ten states, those of 2 in two files; and the trees made by hand. Ten hold the same trees of the grid asked from the places: those of a first part in one file, and those of a part inside an outer package in nine, of 18, 38, 25 and 18 trees at most for 0, 1, 2 and 3 `__init__.py`. The last holds the six trees whose fourth root stands in every place of an order. The hub of this part is read for the interpreter that it names as the one that answered.
@@ -334,7 +346,7 @@ fn a_recorded_text_whose_first_lines_are_gone_is_no_recorded_file() {
 
 /// What the grid and the trees made by hand do not hold, and what they hold that is not recorded, is owed.
 ///
-/// Scenario: The eighteen committed files are held to the families as they stand. Then the files of the trees of a first part and of the trees made by hand are held to their two families, one of the two changed, one way at a time, through what the reader gives of it, written again: the answer of one order is dropped from the first question of the first tree of a first part; that tree is given one more empty file; the last tree made by hand is dropped; the first answer of that file is given once more as the same module's; and in the text of the trees of a first part the first two lines of answers change places.
+/// Scenario: The eighteen committed files are held to the families as they stand. Then the files of the trees of a first part and of the trees made by hand are held to their two families, one of the two changed, one way at a time, through what the reader gives of it, written again: the answer of one order is dropped from the first question of the first tree of a first part; that tree is given one more empty file; the last tree made by hand is dropped; the first answer of that file is given once more as the same module's; and in the text of the trees of a first part the first two lines of answers change places. Last, all eighteen files are held to the families once more, the file of the family that stands last, the trees whose fourth root stands anywhere, written again without its last tree.
 ///
 /// Expected behavior:
 /// - the committed files owe nothing;
@@ -342,7 +354,8 @@ fn a_recorded_text_whose_first_lines_are_gone_is_no_recorded_file() {
 /// - the tree with one more file is not recorded as it is made, and is not made so;
 /// - the dropped tree is not recorded;
 /// - two answers as one module are owed by their order;
-/// - the text whose lines changed places is not as the recorder writes it.
+/// - the text whose lines changed places is not as the recorder writes it;
+/// - the tree dropped from the family that stands last is not recorded, and nothing else of the eighteen files is owed.
 #[test]
 fn what_the_grid_and_the_trees_made_by_hand_do_not_hold_is_owed() {
     let dropped = changed("first", |recording| {
@@ -370,6 +383,9 @@ fn what_the_grid_and_the_trees_made_by_hand_do_not_hold_is_owed() {
     let mut moved = lines.clone();
     moved.swap(answer, answer + 1);
     swapped[0].1 = format!("{}\n", moved.join("\n"));
+    let last = changed_last(|recording| {
+        recording.trees.pop();
+    });
     let made = families();
     let two: Vec<(&str, Vec<Tree>)> = made
         .iter()
@@ -403,6 +419,12 @@ fn what_the_grid_and_the_trees_made_by_hand_do_not_hold_is_owed() {
     assert_eq!(
         owed(&two, &swapped),
         ["first: the text is not as the recorder writes it"]
+    );
+    assert_eq!(
+        owed(&made, &last),
+        [
+            "anywhere: the trees are not those made, in their order: {\"anywhere-under-iR.iM.oE\"} are not recorded as they are made, and {} are not made so"
+        ]
     );
 }
 

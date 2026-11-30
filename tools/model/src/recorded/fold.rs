@@ -7,14 +7,16 @@
 //! ([`Tree::by_project`]), and the projects stand either in any order, or
 //! with the file's own project first ([`Tree::own`]) and the others after
 //! it in any order; under the second, the projects stand in any order for
-//! a statement whose name passes through a namespace package whose
-//! `__init__.py` files stand in roots of at least two projects: on one of
-//! the orders that have the own project first, Python holds, for a prefix
-//! of the name, an `__init__.py` that extends its path with no regular
-//! package above it, another root holds an `__init__.py` of that prefix,
-//! and at least two projects give a root that holds one. Several under
-//! the roots of one project alone leave the own project first: that
-//! project's own order of its roots says which of them runs.
+//! a statement whose name passes through a namespace package of which at
+//! least two roots hold an `__init__.py` and at least two projects give a
+//! root that holds one: on one of the orders that have the own project
+//! first, Python holds, for a prefix of the name, an `__init__.py` that
+//! extends its path with no regular package above it, another root holds
+//! an `__init__.py` of that prefix, and at least two projects give a root
+//! that holds one, whichever project's files they are. There the order
+//! of the projects can change which `__init__.py` a run takes. Several
+//! under roots that one project alone gives leave the own project first:
+//! that project's own order of its roots says which of them runs.
 //!
 //! **Recorded.** An allowed order is answered by the recorded order that
 //! has the same roots in the same order, the roots that stand last on
@@ -59,9 +61,9 @@ pub enum Policy {
     /// The roots are given: the path holds them in this order.
     Given(Vec<String>),
     /// No root is given, and a file's own project stands first, save for
-    /// a statement whose name passes through a namespace package whose
-    /// `__init__.py` files stand in roots of at least two projects: for it
-    /// the projects stand in any order.
+    /// a statement whose name passes through a namespace package of which
+    /// at least two roots hold an `__init__.py` and at least two projects
+    /// give a root that holds one: for it the projects stand in any order.
     OwnFirst,
     /// No root is given, and the projects stand in any order.
     AnyOrder,
@@ -179,12 +181,12 @@ fn counted<'answer>(
 }
 
 /// Returns whether, on `answer`, the name asked for passes through a
-/// namespace package whose `__init__.py` files stand in roots of at
-/// least two projects: Python holds, for a prefix of the name, an
-/// `__init__.py` that extends its path, every package above it being a
-/// namespace package, another root of `tree` holds an `__init__.py` of
-/// that prefix, and at least two projects of [`Tree::by_project`] give a
-/// root that holds one.
+/// namespace package of which at least two roots hold an `__init__.py`
+/// and at least two projects give a root that holds one: Python holds,
+/// for a prefix of the name, an `__init__.py` that extends its path,
+/// every package above it being a namespace package, another root of
+/// `tree` holds an `__init__.py` of that prefix, and at least two
+/// projects of [`Tree::by_project`] give a root that holds one.
 fn passes_through(tree: &Tree, answer: &Answer) -> bool {
     let projects = tree.by_project();
     for (above, held) in answer.loaded.iter().enumerate() {

@@ -11,6 +11,9 @@ use super::{FILES, linked_by_projects, recording};
 /// Returns what the reference model reads each file asked of `tree` as
 /// giving where no root is given, each project rooted as the tree's
 /// description says: what [`linked_by_projects`] returns of linking.
+/// The model's own tests read a tree the same way, in code that stands
+/// behind `cfg(test)` in the model's crate; it is repeated here so that
+/// test support is public in neither crate.
 fn modelled_by_projects(tree: &Tree) -> BTreeMap<String, Gives> {
     let codebase = tree.by_projects();
     let as_read = read_codebase(&codebase);

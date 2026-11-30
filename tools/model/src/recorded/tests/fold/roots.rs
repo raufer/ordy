@@ -6,7 +6,7 @@ use super::{answered, fold, gives, held};
 
 /// Of two `__init__.py` of one namespace package under two roots of one project, the earlier root's is certain, wherever another project stands.
 ///
-/// Scenario: One project gives two roots, `one/src` and then `one/lib`, and each holds a package `ns` whose `__init__.py` extends its path, the earlier root's with a module `x`; a file of a second project, whose root stands last on every recorded order, asks `import ns.x`. With `one/src` first Python runs that root's `__init__.py`, and with `one/lib` first the other's; either way it loads the one `x`. The fold is taken with the own project first, which the two `__init__.py`, both under roots of the one project, leave first, and with the projects in any order.
+/// Scenario: One project gives two roots, `one/src` and then `one/lib`, and each holds a package `ns` whose `__init__.py` extends its path, the earlier root's with a module `x`; a file of a second project, whose root stands last on every recorded order, asks `import ns.x`. With `one/src` first Python runs that root's `__init__.py`, and with `one/lib` first the other's; either way it loads the one `x`. The fold is taken with the own project first, which the two `__init__.py`, both under roots that the one project alone gives, leave first, and with the projects in any order.
 ///
 /// Expected behavior:
 /// - with the own project first, one order is allowed and counts, the second project before the first, answered by the recorded order that has `one/src` before `one/lib`;

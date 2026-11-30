@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Which orders the fold goes over: the one given, the own project first, and the projects in any order for a name that passes through a namespace package whose `__init__.py` files stand in roots of several projects.
+//! Which orders the fold goes over: the one given, the own project first, and the projects in any order for a name that passes through a namespace package of which several projects give a root that holds an `__init__.py`.
 
 use super::super::super::{Failing, Policy};
 use super::{answered, fold, gives, held, words};
@@ -114,7 +114,7 @@ fn a_regular_package_of_two_projects_is_the_own_project_s_where_that_one_stands_
     );
 }
 
-/// A name that passes through a namespace package of which two portions hold an `__init__.py` is read with the projects in any order, though the own project is taken to stand first.
+/// A name that passes through a namespace package of which two projects each give a root that holds an `__init__.py` is read with the projects in any order, though the own project is taken to stand first.
 ///
 /// Scenario: Two places, each a project, each hold a package `p` whose `__init__.py` extends its path; a file at the top of the first asks `import p`. Python runs the `__init__.py` of whichever place stands first. The fold is taken with the own project first.
 ///
@@ -313,7 +313,7 @@ fn two_init_files_under_two_roots_of_one_project_leave_the_own_project_first() {
 /// Scenario: The tree of two roots of one project that each hold an `__init__.py` of `ns`, beside a second project whose file asks `import ns.y`, gains a third project, whose root holds a package `ns` with an `__init__.py` that extends its path too. The answers are Python's on the six orders in which each project gives its roots together, the first project's in its own order. The fold is taken with the own project first.
 ///
 /// Expected behavior:
-/// - six orders are allowed and count, the three projects in any order, since `__init__.py` files of `ns` stand in roots of two projects;
+/// - six orders are allowed and count, the three projects in any order, since two projects each give a root that holds an `__init__.py` of `ns`;
 /// - the `__init__.py` of the first project's earlier root and the third project's are possible edges, and so is each `y`; no edge is certain, and the later root's `__init__.py` gets none.
 #[test]
 fn an_init_file_of_a_third_project_puts_the_projects_in_any_order() {
@@ -376,7 +376,7 @@ fn an_init_file_of_a_third_project_puts_the_projects_in_any_order() {
 /// Scenario: The top's project gives the roots `src` and then `inner/lib`, and a project inside it gives `inner/lib` alone; each root holds a package `ns` whose `__init__.py` extends its path, and a file at the top of `src` asks `import ns`. Python runs the `__init__.py` of whichever root stands first. A second tree is the same without the `__init__.py` of `src`: Python runs the one of `inner/lib` on either order. The fold of each is taken with the own project first.
 ///
 /// Expected behavior:
-/// - of the first tree, two orders are allowed and count, the top's project first and the inner project first, since the two `__init__.py` stand in roots of two projects;
+/// - of the first tree, two orders are allowed and count, the top's project first and the inner project first, since two projects give a root that holds one of the two `__init__.py`;
 /// - each `__init__.py` is a possible edge there, and none is certain;
 /// - of the second tree, one order is allowed, the top's project first, and the one `__init__.py` is a certain edge: no other root holds one, though two projects give its root.
 #[test]
@@ -426,4 +426,45 @@ fn two_init_files_of_which_a_second_project_gives_one_s_root_put_the_projects_in
     );
     let one = gives("u", "inner/lib/ns/__init__.py", "", "", "");
     assert_eq!(alone, Some(held(one, Failing::OnNone, 1, 1)));
+}
+
+/// The projects that give the roots count, and not those whose files the `__init__.py` are: two `__init__.py` of one project, under two roots of which a second project gives one too, put the projects in any order.
+///
+/// Scenario: The top's project gives the roots `src` and then `lib`, and a project `tools` gives its own folder and then `lib` too. Each of `src` and `lib` holds a package `ns` whose `__init__.py` extends its path, with a module `m`; both `__init__.py` are files of the top's project. A file at the top of `src` asks `import ns.m`, and so does a file of `tools`. On the two orders in which each project gives its roots together, Python runs the `__init__.py` of whichever of `src` and `lib` stands first, and loads the `m` beside it. The fold of each file is taken with its own project first.
+///
+/// Expected behavior:
+/// - the top's file is read on both orders, the top's project first and `tools` first: each `__init__.py` and each `m` is a possible edge, and none is certain;
+/// - the file of `tools` is read on both orders too, and gives the same.
+#[test]
+fn the_projects_that_give_the_roots_count_and_not_those_whose_files_the_init_files_are() {
+    let of_the_top: &[(&str, &str)] = &[
+        ("src>lib>tools", "[u] src/ns/__init__.py src/ns/m.py"),
+        ("tools>lib>src", "[u] lib/ns/__init__.py lib/ns/m.py"),
+    ];
+    let of_tools: &[(&str, &str)] = &[
+        ("src>lib>tools", "[t] src/ns/__init__.py src/ns/m.py"),
+        ("tools>lib>src", "[t] lib/ns/__init__.py lib/ns/m.py"),
+    ];
+    let recorded = answered(
+        "src lib tools",
+        "",
+        &[(".", "src lib"), ("tools", "tools lib")],
+        &[
+            ("src/ns/__init__.py", "path plain"),
+            ("src/ns/m.py", ""),
+            ("lib/ns/__init__.py", "path plain"),
+            ("lib/ns/m.py", ""),
+            ("src/u.py", "import ns.m"),
+            ("tools/t.py", "import ns.m"),
+        ],
+        &[("src/u.py", of_the_top), ("tools/t.py", of_tools)],
+    );
+
+    let top = fold(&recorded, "src/u.py", &Policy::OwnFirst);
+    let tools = fold(&recorded, "tools/t.py", &Policy::OwnFirst);
+
+    let each = "lib/ns/__init__.py lib/ns/m.py src/ns/__init__.py src/ns/m.py";
+    let possible = |module| held(gives(module, "", each, "", ""), Failing::OnNone, 2, 2);
+    assert_eq!(top, Some(possible("u")));
+    assert_eq!(tools, Some(possible("t")));
 }

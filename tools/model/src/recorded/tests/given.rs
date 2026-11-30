@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The model's reading under given roots held to each recorded answer (2.40 of `docs/spec/graph.md`), and the judge held to find, in a recorded answer and in a reading, each thing more and each thing less than the other gives, on an answer that a bound names as on one that none names.
+//! The model's reading under given roots held to each recorded answer (2.36 and 2.54 of `docs/spec/graph.md`), and the judge held to find, in a recorded answer and in a reading, each thing more and each thing less than the other gives, on an answer that a bound names as on one that none names.
 
 use std::collections::BTreeSet;
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, and the names that several files bear (2.21 to 2.27, 2.29 to 2.35, 2.41, 2.49 and 2.53 of `docs/spec/graph.md`).
+//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, and the names that several files bear: each import read on every order of the roots that counts, and the outcomes folded (2.21 to 2.27, 2.29 to 2.35, 2.53 and 2.56 to 2.58 of `docs/spec/graph.md`).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,10 +8,9 @@ use std::num::NonZeroU32;
 use crate::graph::{Certainty, Edge, File, IMPORT_STATEMENT, Loads};
 
 use super::borne::{Borne, borne};
-use super::certainty::{certainty, makes};
-use super::codebase::{Codebase, Import, Imported, Origin};
-use super::lookup::{Given, Looked, look_up};
-use super::names::package;
+use super::certainty::certainty;
+use super::codebase::{Codebase, Import, Imported};
+use super::lookup::{Given, Lookup, Reading, Walker};
 
 /// The label of an edge to a package that Python loads on the way to the
 /// module that a statement names (2.13, 2.22).
@@ -94,8 +93,8 @@ pub struct Writing {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AsRead {
     /// The edges between files, each once, in their order: each certain,
-    /// save the one that 2.24 gives as possible and those that 2.41 and 2.49 read
-    /// as possible.
+    /// save the one that 2.24 gives as possible and those to a file that
+    /// some order that counts does not load (2.57).
     pub edges: Vec<Edge>,
     /// The edges into external packages.
     pub external: BTreeSet<External>,
@@ -147,126 +146,56 @@ fn keep_line<K: Ord>(lines: &mut BTreeMap<K, NonZeroU32>, kept: K, line: NonZero
         .or_insert(line);
 }
 
-/// Returns the dotted name that `origin` names, written in `file`: the
-/// name itself where it is written from the top; and for a relative name
-/// the file's package, less one part fewer than the level's count, and
-/// then what follows the dots (2.23). `Err` holds the dots and the module
-/// named after them, where the file has no package or the level drops
-/// every part.
-pub(super) fn from_the_top(
-    origin: &Origin,
-    file: &str,
-    codebase: &Codebase,
-) -> Result<String, String> {
-    match origin {
-        Origin::Absolute { module } => Ok(module.clone()),
-        Origin::Relative { level, module } => {
-            let dots = usize::try_from(level.get()).unwrap_or(usize::MAX);
-            let written = || format!("{}{}", ".".repeat(dots), module.as_deref().unwrap_or(""));
-            let package = package(file, codebase).ok_or_else(written)?;
-            let parts: Vec<&str> = package.split('.').collect();
-            let kept = parts.len().checked_sub(dots - 1).filter(|kept| *kept > 0);
-            let mut name: Vec<&str> = parts
-                .get(..kept.ok_or_else(written)?)
-                .ok_or_else(written)?
-                .to_vec();
-            name.extend(module.as_deref());
-            Ok(name.join("."))
+/// What a statement that fails writes on one order (2.26, 2.27).
+enum Writes {
+    /// A missing import, by its name.
+    Missing(String),
+    /// An edge into an external package, by the package's name.
+    External(String),
+}
+
+/// What one outcome of an import gives (2.54): the files that it loads,
+/// each with the label of its edge and with how sure the outcome's
+/// orders are of it (2.24), and what the statement writes there, where
+/// it fails.
+struct Gave<'r> {
+    /// The files loaded.
+    loaded: Vec<(&'r File, &'static str, Certainty)>,
+    /// What the statement writes.
+    writes: Option<Writes>,
+}
+
+/// Returns what `imported` gives on the outcome `reading` (2.21, 2.22,
+/// 2.26, 2.27): an edge by an import statement to the file that it
+/// names, and an edge by a parent package to each file on the way; a
+/// statement that fails closed names the last file that its name gives
+/// on the way and writes a missing import, and one that fails open, or
+/// whose first part gives nothing, names an external package.
+fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> Gave<'r> {
+    let looked = &reading.looked;
+    let mut on_the_way: Vec<&File> = looked.on_the_way.iter().collect();
+    let mut loaded = Vec::new();
+    let writes = match (&looked.gives, &looked.outside) {
+        (Given::File(target), _) => {
+            let sure = certainty(walker, imported, reading, target);
+            loaded.push((target, IMPORT_STATEMENT, sure));
+            None
         }
-    }
-}
-
-/// One reading of an import: the name that is looked up, and what it gives.
-pub(super) type Reading = (String, Looked);
-
-/// Returns the files that `looked` gives: one, the several that bear a
-/// namespace package's name, or none.
-pub(super) fn given(looked: &Looked) -> &[File] {
-    match &looked.gives {
-        Given::File(file) => std::slice::from_ref(file),
-        Given::Several(files) => files,
-        Given::Package | Given::Nothing => &[],
-    }
-}
-
-/// Returns whether `from a.b import c`, whose name `whole` is looked up
-/// into `looked`, names what `package`, the lookup of `a.b`, gives (2.17,
-/// 2.21): where `whole` gives nothing and `a.b` gives a file or several,
-/// save where `a.b` is a namespace package that lacks `c`, every package
-/// above it being a namespace package too, and none of its
-/// `__init__.py` may make the name, which is then an external package's
-/// (2.26).
-fn names_its_package(
-    looked: &Looked,
-    package: &Looked,
-    whole: &str,
-    name: &str,
-    codebase: &Codebase,
-) -> bool {
-    let files = given(package);
-    if looked.gives != Given::Nothing || files.is_empty() {
-        return false;
-    }
-    match &looked.outside {
-        None => true,
-        Some(lacking) => lacking == whole && files.iter().any(|file| makes(file, name, codebase)),
-    }
-}
-
-/// Returns each reading of `imported`, written in `file`: the name that it
-/// is looked up by, and what that gives: the whole name of `import a.b.c`;
-/// for `from a.b import c`, `a.b.c`, or `a.b` where the first gives
-/// nothing and the statement names what `a.b` gives (2.17, 2.21); for a
-/// star, `a.b`. There is one reading, or one for each of the several
-/// places in which the statement is read once (2.44, 2.45, 2.48), under
-/// 2.44 also for a file whose own project holds one. `Err` holds a
-/// relative name that names nothing, by its dots, the module named after
-/// them and the name imported (2.23, 2.27).
-pub(super) fn targets(
-    imported: &Imported,
-    file: &str,
-    codebase: &Codebase,
-) -> Result<Vec<Reading>, String> {
-    let read = |name: String| -> Vec<Reading> {
-        look_up(&name, file, codebase)
-            .into_iter()
-            .map(|looked| (name.clone(), looked))
-            .collect()
+        (Given::Package, _) => None,
+        (Given::Nothing, Some(package)) => Some(Writes::External(package.clone())),
+        (Given::Nothing, None) if looked.first => {
+            let last = on_the_way.pop();
+            loaded.extend(last.map(|named| (named, IMPORT_STATEMENT, Certainty::Certain)));
+            Some(Writes::Missing(reading.name.clone()))
+        }
+        (Given::Nothing, None) => {
+            let root = reading.name.split('.').next().unwrap_or_default();
+            Some(Writes::External(root.to_owned()))
+        }
     };
-    match imported {
-        Imported::Module { module } => Ok(read(module.clone())),
-        Imported::Star { origin } => Ok(read(from_the_top(origin, file, codebase)?)),
-        Imported::Name { origin, name } => {
-            let module = from_the_top(origin, file, codebase)
-                .map_err(|written| format!("{written}{}{name}", dot(&written)))?;
-            let whole = format!("{module}.{name}");
-            let of_whole = look_up(&whole, file, codebase);
-            let of_module = look_up(&module, file, codebase);
-            let alike = of_module.len() == of_whole.len();
-            let readings = of_whole.into_iter().enumerate().map(|(at, looked)| {
-                let package = if alike {
-                    of_module.get(at)
-                } else {
-                    of_module.first()
-                };
-                match package {
-                    Some(package)
-                        if names_its_package(&looked, package, &whole, name, codebase) =>
-                    {
-                        (module.clone(), package.clone())
-                    }
-                    _ => (whole.clone(), looked),
-                }
-            });
-            Ok(readings.collect())
-        }
-    }
-}
-
-/// Returns the dot that joins a name to `written`, a relative name as
-/// written: none after its dots alone.
-fn dot(written: &str) -> &'static str {
-    if written.ends_with('.') { "" } else { "." }
+    let on_the_way = on_the_way.into_iter();
+    loaded.extend(on_the_way.map(|target| (target, PARENT_PACKAGE, Certainty::Certain)));
+    Gave { loaded, writes }
 }
 
 impl AsRead {
@@ -380,15 +309,17 @@ fn statements(codebase: &Codebase) -> Vec<Statement> {
 /// its external packages (2.26) and each file's missing imports (2.27),
 /// each with the line that it keeps (2.29 to 2.35), and the names that
 /// several files bear (2.53).
-/// Each import gives an edge by an import statement to each file that it
-/// names, and an edge by a parent package to each file on the way; a
-/// missing import names the last file that its name gives on the way; no
-/// edge goes from a file to itself, nor from one of the several
-/// `__init__.py` that bear a name to another of them (2.25); and an edge
-/// read once as certain and once as possible is certain (2.3). An edge to
-/// one of several files that bear one name is possible, and so is every
-/// edge of an import that is read once in each of several projects, which
-/// writes a missing import only where each reading writes one (2.49).
+/// Each import is read on every order of the roots that is allowed for
+/// its name (2.36) and counts for its file (2.56), and gives each edge
+/// that one of those orders gives: by an import statement to the file
+/// that it names there, and by a parent package to each file on the way;
+/// no edge goes from a file to itself (2.25). An edge is certain where
+/// every such order loads its file, and is sure of it (2.24), and
+/// possible otherwise (2.57); and an edge read once as certain and once
+/// as possible is certain (2.3). A statement that fails on every such
+/// order names each external package that one of them names, or, where
+/// none names any, writes its missing import; one that fails on some of
+/// them alone writes neither (2.58).
 /// Each edge keeps the line of the first statement that gives it as it is
 /// kept (2.32), and every import has a line, so every edge read keeps one
 /// (2.33).
@@ -396,74 +327,58 @@ fn statements(codebase: &Codebase) -> Vec<Statement> {
 pub fn read(codebase: &Codebase) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Kept> = BTreeMap::new();
     let mut read = AsRead::default();
+    let mut lookups: BTreeMap<&File, Lookup<'_>> = BTreeMap::new();
     let statements = statements(codebase);
     for ((file, import), statement) in codebase.imports.iter().zip(statements) {
-        let readings = match targets(&import.imported, file, codebase) {
-            Ok(readings) => readings,
+        let lookup = lookups
+            .entry(file)
+            .or_insert_with(|| Lookup::of(file, codebase));
+        let on_each = match lookup.read(&import.imported) {
+            Ok(on_each) => on_each,
             Err(written) => {
                 read.write(file, import, statement, written);
                 continue;
             }
         };
-        let apart = readings.len() > 1;
-        let unsure = |sure: Certainty| if apart { Certainty::Possible } else { sure };
-        let lacks = |looked: &Looked| {
-            looked.gives == Given::Nothing && looked.first && looked.outside.is_none()
+        let walker = lookup.walker(&on_each.allowed);
+        let outcomes = on_each.readings.iter();
+        let gave: Vec<Gave<'_>> = outcomes
+            .map(|reading| gave(&walker, &import.imported, reading))
+            .collect();
+        let sure = |target: &File| {
+            let loads = |(to, _, sure): &(&File, &str, Certainty)| {
+                *to == target && *sure == Certainty::Certain
+            };
+            gave.iter().all(|one| one.loaded.iter().any(loads))
         };
-        let missing = readings.iter().all(|(_, looked)| lacks(looked));
-        for (name, looked) in &readings {
-            let mut loaded: Vec<(&File, &str, Certainty)> = Vec::new();
-            let mut on_the_way: Vec<&Vec<File>> = looked.on_the_way.iter().collect();
-            match (&looked.gives, &looked.outside) {
-                (Given::File(target), _) => {
-                    let sure = certainty(&import.imported, file, target, codebase);
-                    loaded.push((target, IMPORT_STATEMENT, unsure(sure)));
-                }
-                (Given::Several(targets), _) => on_the_way.push(targets),
-                (Given::Package, _) => {}
-                (Given::Nothing, Some(package)) => {
-                    read.enter(file, import, statement, package.clone());
-                }
-                (Given::Nothing, None) if looked.first => {
-                    if missing {
-                        read.write(file, import, statement, name.clone());
-                    }
-                    let last = on_the_way.pop().into_iter().flatten();
-                    loaded.extend(
-                        last.map(|named| (named, IMPORT_STATEMENT, unsure(Certainty::Certain))),
-                    );
-                }
-                (Given::Nothing, None) => {
-                    let package = name.split('.').next().unwrap_or_default().to_owned();
-                    read.enter(file, import, statement, package);
-                }
+        for (target, mechanism, _) in gave.iter().flat_map(|one| &one.loaded) {
+            if *target == file {
+                continue;
             }
-            let named = matches!(looked.gives, Given::Several(_)).then(|| on_the_way.len() - 1);
-            for (at, files) in on_the_way.into_iter().enumerate() {
-                let several = files.len() > 1;
-                if several && files.contains(file) {
-                    continue;
-                }
-                let mechanism = if named == Some(at) {
-                    IMPORT_STATEMENT
-                } else {
-                    PARENT_PACKAGE
+            let certainty = if sure(target) {
+                Certainty::Certain
+            } else {
+                Certainty::Possible
+            };
+            let given = (certainty, import.line);
+            edges
+                .entry((file, (*target).clone(), import.loads, *mechanism))
+                .and_modify(|kept| *kept = first(*kept, given))
+                .or_insert(given);
+        }
+        if gave.iter().all(|one| one.writes.is_some()) {
+            let (mut external, mut missing) = (BTreeSet::new(), BTreeSet::new());
+            for writes in gave.iter().filter_map(|one| one.writes.as_ref()) {
+                match writes {
+                    Writes::External(package) => external.insert(package.clone()),
+                    Writes::Missing(name) => missing.insert(name.clone()),
                 };
-                let sure = if several {
-                    Certainty::Possible
-                } else {
-                    unsure(Certainty::Certain)
-                };
-                loaded.extend(files.iter().map(|target| (target, mechanism, sure)));
             }
-            for (target, mechanism, certainty) in loaded {
-                if target != file {
-                    let given = (certainty, import.line);
-                    edges
-                        .entry((file, target.clone(), import.loads, mechanism))
-                        .and_modify(|kept| *kept = first(*kept, given))
-                        .or_insert(given);
-                }
+            for package in &external {
+                read.enter(file, import, statement, package.clone());
+            }
+            for name in missing.into_iter().filter(|_| external.is_empty()) {
+                read.write(file, import, statement, name);
             }
         }
     }

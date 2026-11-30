@@ -240,16 +240,15 @@ answer = "a sketch"
 - **Sketch, [`graph.md`](graph.md) 2.6:** what the answer waits for.
 "#;
 
-/// The projects of a case are taken in the order given, which is the codebase's: the first of two projects that hold a name decides what it is for a file of a third.
+/// The order in which a case gives its projects is no part of its graph: a name that two of them hold is read the same whichever stands first.
 ///
-/// Scenario: the members are two cases of one graph: `a` holds a regular package `pkg` with the module `m`, `b` holds a package `pkg` whose `__init__.py` binds `__path__`, and `c/main.py`, whose own project holds neither, imports `pkg.m`. In the first the projects stand as `a`, `b`, `c`, and the case states that its forbid from `c/main.py` to `a/pkg/m.py` is possibly broken, by a possible breach; in the second they stand as `b`, `a`, `c`, and it states the forbid broken, by a certain breach.
+/// Scenario: the members are two cases of one graph: `a` holds a regular package `pkg` with the module `m`, `b` holds a package `pkg` whose `__init__.py` binds `__path__`, and `c/main.py`, whose own project holds neither, imports `pkg.m`. In the first the projects stand as `a`, `b`, `c`, and in the second as `b`, `a`, `c`. Each is given twice: stating that its forbid from `c/main.py` to `a/pkg/m.py` is broken, by a certain breach, and stating it possibly broken, by a possible one. On every order of a run's path the module loads: from the regular package where `a` stands first, and through the namespace package's path where `b` does.
 ///
 /// Expected behavior:
-/// - the first holds: the regular package of `a` comes first, the statement is read once in each project, and its edge to the module is possible;
-/// - the second holds: the package of `b` comes first, the name is one namespace package over both folders, and the edge to its module is certain;
-/// - each case fails with the other's verdict.
+/// - each of the two holds where it states the forbid broken, by a certain breach;
+/// - each fails where it states the forbid possibly broken.
 #[test]
-fn the_projects_of_a_case_are_taken_in_the_order_given() {
+fn the_order_in_which_a_case_gives_its_projects_changes_no_verdict() {
     let held = Ok(Held {
         judged: 1,
         selected: 0,
@@ -259,11 +258,8 @@ fn the_projects_of_a_case_are_taken_in_the_order_given() {
         checked.map(|(held, _)| held)
     };
 
-    assert_eq!(
-        judged(ordered("a", "b", "possibly broken", "possible")),
-        held
-    );
+    assert_eq!(judged(ordered("a", "b", "broken", "certain")), held);
     assert_eq!(judged(ordered("b", "a", "broken", "certain")), held);
-    assert!(judged(ordered("a", "b", "broken", "certain")).is_err());
+    assert!(judged(ordered("a", "b", "possibly broken", "possible")).is_err());
     assert!(judged(ordered("b", "a", "possibly broken", "possible")).is_err());
 }

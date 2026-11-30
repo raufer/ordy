@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A reading where no root is given, measured against the fold: each recorded statement on which the reading and the fold differ, by the classes in which they differ, and the one table of how many statements of each recorded file differ so, which only shrinks.
+//! A reading where no root is given, measured against the fold: each recorded statement on which the reading and the fold differ, by the classes in which they differ, and the one table of how many statements of each recorded file linking differs in so, which only shrinks. The model's own reading differs in none: it is held equal to the fold.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -115,13 +115,14 @@ impl Class {
 }
 
 /// The table of known differences: for each class, each recorded file,
-/// by its family's name, of which a reading where no root is given
+/// by its family's name, of which linking, where no root is given,
 /// differs so from the fold with the own project first
 /// ([`Policy::OwnFirst`]), with how many of its statements differ so; a
 /// file that a class does not name has none. One statement may differ in
 /// several classes. The table only shrinks: [`outside`] names a count
-/// that rises above it and an entry that a reading no longer reaches,
-/// and the model's reading and linking are each held to it.
+/// that rises above it and an entry that linking no longer reaches, and
+/// linking is held to it. The model's own reading has no such table: it
+/// is the fold on every recorded statement.
 pub const KNOWN: &[(Class, &[(&str, usize)])] = &[
     (
         Class::OwnName,

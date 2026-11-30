@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A tree as the model's own codebase: its roots given in one order (1.16 and 2.40 of `docs/spec/graph.md`), or none given and each of its projects rooted as the tree's description says (1.17, 2.36).
+//! A tree as the model's own codebase: its roots given in one order (1.16 and 2.36 of `docs/spec/graph.md`), or none given and each of its projects rooted as the tree's description says (1.17).
 
 use std::num::NonZeroU32;
 

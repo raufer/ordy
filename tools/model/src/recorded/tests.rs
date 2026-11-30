@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The recorded files of `tests/python/`: `census.rs` holds them to the grid and to the trees made by hand, and a text that is cut, opened otherwise or written otherwise to be no recorded file; `given.rs` and `asked.rs` hold the model's reading under given roots to each recorded answer, the judge to find what is planted, and the fold under given roots to that reading; `fold.rs` works the fold by hand; `classes.rs` tells each class of difference by hand; and `known.rs` holds the model's reading where no root is given to the fold and to the table of known differences.
+//! The recorded files of `tests/python/`: `census.rs` holds them to the grid and to the trees made by hand, and a text that is cut, opened otherwise or written otherwise to be no recorded file; `given.rs` and `asked.rs` hold the model's reading under given roots to each recorded answer, the judge to find what is planted, and the fold under given roots to that reading; `fold.rs` works the fold by hand; `classes.rs` tells each class of difference by hand; `exact.rs` holds the model's reading where no root is given equal to the fold, on every recorded statement; `consequences.rs` works each consequence of the rule on one small tree; and `known.rs` holds the check of the table of known differences, which is linking's.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,6 +11,8 @@ use super::{Gives, Recording, Tree, read};
 mod asked;
 mod census;
 mod classes;
+mod consequences;
+mod exact;
 mod fold;
 mod given;
 mod known;

@@ -1,98 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The model's reading where no root is given, measured against the fold with the own project first on every recorded file and held to the table of known differences; and the table's check held to name a count that rises and an entry that is stale.
+//! The table of known differences, which is linking's: its check held to name a count that rises and an entry that is stale, and the measure held to say what is of no class. The model's own reading has no entry: `exact.rs` holds it equal to the fold.
 
 use std::collections::BTreeSet;
 
-use super::super::{Class, Differing, KNOWN, Measured, Policy, Tree, families, measure, outside};
+use super::super::{Class, Differing, Measured, Policy, Tree, measure, outside};
 use super::{modelled_by_projects, recording};
 
-/// Returns what measuring the model's reading against the fold of the
-/// recorded file of `family`, with the own project first, finds.
-fn measured(family: &str) -> Measured {
-    measure(&recording(family), &Policy::OwnFirst, modelled_by_projects)
-}
-
-/// Returns, over the families whose name opens with one of `openings`:
-/// each line of what is outside the table; each statement that differs
-/// in a way of no class; and how many statements were measured.
-fn held(openings: &[&str]) -> (Vec<String>, Vec<String>, usize) {
-    let (mut beyond, mut unclassed, mut statements) = (Vec::new(), Vec::new(), 0);
-    let names = families().into_iter().map(|(name, _)| name);
-    for family in names.filter(|name| openings.iter().any(|opening| name.starts_with(opening))) {
-        let measured = measured(family);
-        beyond.extend(outside(KNOWN, family, &measured));
-        unclassed.extend(measured.unclassed);
-        statements += measured.statements;
-    }
-    (beyond, unclassed, statements)
-}
-
-/// Where no root is given, the model reads each statement asked from a fourth root, and each of the trees made by hand, as the fold says, or differs from it as the table of known differences counts.
+/// An external package of another name, added to a reading of a recorded statement, is of no class.
 ///
-/// Scenario: The seven recorded files whose trees are asked from a fourth root or made by hand are read. Each tree is read by the model with no root given, each of its projects rooted as the tree's description says, and what the model gives each file asked is measured against the fold of that file's recorded answers over the orders that are allowed with its own project first.
-///
-/// Expected behavior:
-/// - nothing is outside the table: in each class and each file, as many statements differ as the table counts, no more and no fewer;
-/// - no statement differs in a way that is of no class, and each has its reading and its fold;
-/// - every file asked of every tree is measured, 2,138 of them.
-#[test]
-fn where_no_root_is_given_the_model_differs_from_the_fold_as_the_table_counts_from_a_fourth_root() {
-    let (beyond, unclassed, statements) = held(&["first", "under-", "hand"]);
-
-    assert_eq!(beyond, Vec::<String>::new());
-    assert_eq!(unclassed, Vec::<String>::new());
-    assert_eq!(statements, 301 + 1760 + 77);
-}
-
-/// Where no root is given, the model reads each statement asked from the places, and each of the trees whose fourth root stands anywhere, as the fold says, or differs from it as the table of known differences counts.
-///
-/// Scenario: The eleven recorded files whose trees are asked from the places, or have their fourth root in every place of an order, are read. Each tree is read by the model with no root given, each root a project of its own, and what the model gives each file asked is measured against the fold of that file's recorded answers over the orders that are allowed with its own project first.
-///
-/// Expected behavior:
-/// - nothing is outside the table: in each class and each file, as many statements differ as the table counts, no more and no fewer;
-/// - no statement differs in a way that is of no class, and each has its reading and its fold;
-/// - every file asked of every tree is measured: 714 of a first part, 3,300 of a part inside an outer package, and 53 of the trees whose fourth root stands anywhere.
-#[test]
-fn where_no_root_is_given_the_model_differs_from_the_fold_as_the_table_counts_from_the_places() {
-    let (beyond, unclassed, statements) = held(&["own-", "anywhere"]);
-
-    assert_eq!(beyond, Vec::<String>::new());
-    assert_eq!(unclassed, Vec::<String>::new());
-    assert_eq!(statements, 714 + 3300 + 53);
-}
-
-/// The statement that each class names differs in that class.
-///
-/// Scenario: For each of the nine classes of difference, the recorded file, the tree and the file asked that the class names as one small statement that differs so are taken, and the model's reading of that recorded file, with no root given, is measured against the fold with the own project first.
-///
-/// Expected behavior:
-/// - the model's reading of the statement that each class names differs from the fold, and in that class.
-#[test]
-fn the_statement_that_each_class_names_differs_in_that_class() {
-    for class in Class::ALL {
-        let (family, tree, file) = class.shown();
-        let differing = measured(family).differing;
-        let named = differing
-            .iter()
-            .find(|one| one.tree == tree && one.file == file);
-
-        assert!(
-            named.is_some_and(|one| one.classes.contains(&class)),
-            "{class:?}: {named:?}"
-        );
-    }
-}
-
-/// An external package of another name, added to the model's reading of a recorded statement that writes a missing import, is of no class.
-///
-/// Scenario: The recorded file of the trees of two `__init__.py` whose third place holds `sub` is measured, with the own project first, against the model's reading with one thing added: the two statements `d/u3.py` of `under-iM.i0.oE`, whose missing import stands for an external package, and `d/u4.py` of `under-iM.iF.oE`, whose missing import is written where some order finds the module, each name the external package `other.name` too.
+/// Scenario: The recorded file of the trees of two `__init__.py` whose third place holds `sub` is measured, with the own project first, against the model's reading with one thing added: the two statements `d/u3.py` of `under-iM.i0.oE` and `d/u4.py` of `under-iM.iF.oE` each name the external package `other.name` too.
 ///
 /// Expected behavior:
 /// - each of the two statements, and no other, is said in one line to differ in a way that is of no class;
-/// - the first still differs as an external package for a missing import or the reverse, and the second as a missing import where some order finds the module;
-/// - nothing is outside the table, the two classes counting what they counted.
+/// - no statement of the file differs in a class.
 #[test]
-fn an_external_package_of_another_name_added_to_a_recorded_reading_is_of_no_class() {
+fn an_external_package_of_another_name_added_to_a_reading_is_of_no_class() {
     let named = [("under-iM.i0.oE", "d/u3.py"), ("under-iM.iF.oE", "d/u4.py")];
     let read = |tree: &Tree| {
         let mut gives = modelled_by_projects(tree);
@@ -112,17 +34,7 @@ fn an_external_package_of_another_name_added_to_a_recorded_reading_is_of_no_clas
         unclassed,
         BTreeSet::from(named.map(|(tree, file)| format!("{tree} {file}")))
     );
-    let differs_in = |(tree, file): (&str, &str), class| {
-        let differing = measured.differing.iter();
-        let mut at = differing.filter(|one| one.tree == tree && one.file == file);
-        at.any(|one| one.classes.contains(&class))
-    };
-    assert!(differs_in(named[0], Class::Swapped));
-    assert!(differs_in(named[1], Class::MissingThoughFound));
-    assert_eq!(
-        outside(KNOWN, "under-2-held", &measured),
-        Vec::<String>::new()
-    );
+    assert_eq!(measured.differing, []);
 }
 
 /// A count that rises above a table's and an entry that a reading no longer reaches are each outside the table.

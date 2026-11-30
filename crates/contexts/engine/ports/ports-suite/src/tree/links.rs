@@ -29,7 +29,7 @@ pub struct ThroughLinks {
 
 /// The files of [`Prepared::linked`] at paths through a link, each with
 /// the path of the file whose bytes it holds.
-const THROUGH: [(&str, &str); 14] = [
+const THROUGH: [(&str, &str); 15] = [
     ("links/accent.py", "lib/caf\u{e9}.py"),
     ("links/again/caf\u{e9}.py", "lib/caf\u{e9}.py"),
     ("links/again/core.py", "lib/core.py"),
@@ -40,6 +40,7 @@ const THROUGH: [(&str, &str); 14] = [
     ("links/folder/caf\u{e9}.py", "lib/caf\u{e9}.py"),
     ("links/folder/core.py", "lib/core.py"),
     ("links/folder/sub/deep.py", "lib/sub/deep.py"),
+    ("links/long.py", "lib/core.py"),
     ("links/slash/deep.py", "lib/sub/deep.py"),
     ("links/through.py", "lib/sub/deep.py"),
     ("ring/east/to_west/w.py", "ring/west/w.py"),
@@ -48,17 +49,23 @@ const THROUGH: [(&str, &str); 14] = [
 
 /// The links that [`Prepared::linked`] leaves out, each at a path and
 /// with why.
-const LEFT: [(&str, NotThrough); 16] = [
+const LEFT: [(&str, NotThrough); 22] = [
     ("links/backslash.py", NotThrough::Nothing),
     ("links/bytes.py", NotThrough::Nothing),
     ("links/climb", NotThrough::Outside),
+    ("links/decomposed.py", NotThrough::Nothing),
     ("links/fileslash.py", NotThrough::Nothing),
     ("links/gone.py", NotThrough::Nothing),
+    ("links/led.py", NotThrough::Nothing),
+    ("links/lined.py", NotThrough::Nothing),
     ("links/one", NotThrough::Loop),
     ("links/othercase.py", NotThrough::Nothing),
     ("links/own", NotThrough::Loop),
+    ("links/percent.py", NotThrough::Nothing),
     ("links/rooted", NotThrough::Outside),
     ("links/spaced.py", NotThrough::Nothing),
+    ("links/struck.py", NotThrough::Nothing),
+    ("links/tabbed.py", NotThrough::Nothing),
     ("links/two", NotThrough::Loop),
     ("links/under.py", NotThrough::Outside),
     ("links/up", NotThrough::Loop),
@@ -69,8 +76,10 @@ const LEFT: [(&str, NotThrough); 16] = [
 
 impl Prepared {
     /// Returns the tree that every adapter is given for the check of its
-    /// links: six files, one nested tree and twenty-four links, one of
-    /// each kind that a reading through links meets.
+    /// links: six files, one nested tree and thirty-one links, one of
+    /// each kind that a reading through links meets, and one for each
+    /// way in which an adapter of a disk may give a target otherwise than
+    /// the link holds it.
     ///
     /// The files are `app/main.py`, `lib/core.py`, `lib/café.py`, named
     /// with a composed letter, `lib/sub/deep.py`, `ring/east/e.py` and
@@ -88,7 +97,20 @@ impl Prepared {
     /// leads to `lib/core.py`. `fileslash.py` writes a `/` after a file;
     /// `gone.py` names a file that is not there; `othercase.py` names
     /// `lib` in another case; `bytes.py` names `lib/café.py` by a byte
-    /// that is no UTF-8. `climb` climbs above the top, `rooted` is
+    /// that is no UTF-8. Seven more hold what an adapter may change in
+    /// every target that it gives. `decomposed.py` names `lib/café.py`
+    /// by a plain letter and a combining accent, other bytes than the
+    /// file's name holds, and leads to nothing. `lined.py` ends in a line
+    /// feed, which is a byte of its last name, and leads to nothing.
+    /// `long.py` holds 36 bytes, eleven parts `.` before `../lib/core.py`,
+    /// and leads to that file. `struck.py` names `absent`, which the tree
+    /// does not hold, before a part `..`, and leads to nothing, where the
+    /// target with the name and the `..` struck would lead to a file.
+    /// `led.py` opens with a space, so that its first part is no `..` but
+    /// a name that the tree does not hold. `tabbed.py` writes a tab at
+    /// the start of its last name, and `percent.py` writes `%20` at the
+    /// end of a folder's: each is a name that the tree does not hold.
+    /// `climb` climbs above the top, `rooted` is
     /// written from a system's root, and `vendored` and `under.py` meet
     /// the nested tree. `up` leads to the top and `own` to its own
     /// folder; `one` and `two` lead to each other. And the two links of
@@ -105,18 +127,25 @@ impl Prepared {
             .link("links/backslash.py", "..\\lib\\core.py")
             .link("links/bytes.py", b"../lib/caf\xe9.py")
             .link("links/climb", "../../outside.txt")
+            .link("links/decomposed.py", "../lib/cafe\u{301}.py")
             .link("links/dotted.py", "./file.py")
             .link("links/doubled.py", "..//lib//core.py")
             .link("links/file.py", "../lib/core.py")
             .link("links/fileslash.py", "../lib/core.py/")
             .link("links/folder", "../lib")
             .link("links/gone.py", "../lib/absent.py")
+            .link("links/led.py", " ../lib/core.py")
+            .link("links/lined.py", "../lib/core.py\n")
+            .link("links/long.py", "./././././././././././../lib/core.py")
             .link("links/one", "two")
             .link("links/othercase.py", "../LIB/core.py")
             .link("links/own", ".")
+            .link("links/percent.py", "../lib%20/core.py")
             .link("links/rooted", "/outside/rooted.txt")
             .link("links/slash", "../lib/sub/")
             .link("links/spaced.py", "../lib/core.py ")
+            .link("links/struck.py", "../absent/../lib/core.py")
+            .link("links/tabbed.py", "../lib/\tcore.py")
             .link("links/through.py", "folder/sub/deep.py")
             .link("links/two", "one")
             .link("links/under.py", "../vendor/kept/inside.py")
@@ -132,9 +161,9 @@ impl Prepared {
     /// Returns [`Prepared::linked`] read through its links, written out
     /// by hand: each of its six files at its own path; under
     /// `links/folder` and under `links/again` the three files of `lib`;
-    /// `links/slash/deep.py`; a file at the path of each of the five
+    /// `links/slash/deep.py`; a file at the path of each of the six
     /// links that lead to one; under each link of `ring` the other
-    /// folder's file; the one nested tree; and the sixteen links left
+    /// folder's file; the one nested tree; and the twenty-two links left
     /// out, each with why, the two of `ring` each at its path under the
     /// other. The reading is not cut at the bound.
     #[must_use]

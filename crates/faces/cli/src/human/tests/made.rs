@@ -11,7 +11,11 @@ pub(super) fn profile(
     formats::Profile {
         producer: "ordy 1.2.3".to_owned(),
         revision: formats::Revision::Working,
-        files: formats::Files { source, test },
+        files: formats::Files {
+            source,
+            test,
+            through_links: 0,
+        },
         roots: formats::Roots {
             used: formats::Bounded::of(vec![top()]),
             dropped: formats::Bounded::of(Vec::new()),
@@ -28,6 +32,7 @@ pub(super) fn profile(
                 statements: 0,
                 names: 0,
             },
+            several: formats::Several { names: 0 },
         },
         cycles: formats::Cycles {
             count: cycles,
@@ -49,7 +54,7 @@ pub(super) fn top() -> formats::UsedRoot {
     }
 }
 
-/// Returns the project of the list by project whose file is `file`, none for the top that holds none, which gave `used`, dropped `dropped` and was passed over for `why`.
+/// Returns the project of the list by project whose file is `file`, none for the top that holds none, whose own roots are `used`, which dropped `dropped` and was passed over for `why`.
 pub(super) fn project(
     file: Option<&str>,
     used: Vec<formats::UsedRoot>,
@@ -87,16 +92,26 @@ pub(super) const fn none_of_the_library() -> formats::StandardLibrary {
     }
 }
 
-/// Returns what was not read whole: the files at `not_admitted` and at `capped`; nothing left out.
+/// Returns the links at `paths` as links left out, each as leading outside the tree.
+pub(super) fn outside(paths: &[String]) -> formats::Bounded<formats::LeftLink> {
+    let left = |path: &String| formats::LeftLink {
+        path: path.clone(),
+        why: formats::NotThrough::Outside,
+    };
+    formats::Bounded::of(paths.iter().map(left).collect())
+}
+
+/// Returns what was not read whole: the files at `not_admitted` and at `capped`; nothing left out, and the reading of the tree's links not cut at the bound.
 pub(super) fn unread(not_admitted: &[String], capped: &[String]) -> formats::Unread {
     formats::Unread {
         not_admitted: formats::Listed::of(not_admitted),
         capped: formats::Listed::of(capped),
         left_out: formats::LeftOut {
-            links: formats::Listed::of(&[]),
+            links: formats::Bounded::of(Vec::new()),
             nested: formats::Listed::of(&[]),
             not_text: formats::Listed::of(&[]),
         },
+        cut_at_bound: false,
     }
 }
 
@@ -173,6 +188,7 @@ pub(super) fn singular(mut profile: formats::Profile) -> formats::Profile {
             statements: 1,
             names: 1,
         },
+        several: formats::Several { names: 0 },
     };
     profile
 }

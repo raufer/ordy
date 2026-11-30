@@ -14,13 +14,14 @@ use crate::profile::args;
 /// The path of the leaf in the tree.
 pub(crate) const PATH: &str = "profile";
 
-/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph; and the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text.
-const REFUSING: [(Reason, &str); 9] = [
+/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, `torn` lists entries that are no tree's, and `odd` gives no graph; and the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text.
+const REFUSING: [(Reason, &str); 10] = [
     (Reason::UnknownFolder, "ordy profile nope"),
     (Reason::NoRepository, "ordy profile /tmp"),
     (Reason::InsideRepository, "ordy profile shop/billing"),
     (Reason::BareRepository, "ordy profile shop.git"),
     (Reason::UnreadableFolder, "ordy profile locked"),
+    (Reason::NotATree, "ordy profile torn"),
     (Reason::UnbuiltGraph, "ordy profile odd"),
     (Reason::UnknownOption, "ordy profile --nope"),
     (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
@@ -38,7 +39,7 @@ const REFUSING: [(Reason, &str); 9] = [
 /// use run::{Asked, Files, InMemory, Profile, Unread};
 ///
 /// let held = Profile::working(
-///     Files { source: 2, test: 1 },
+///     Files { source: 2, test: 1, through_links: 0 },
 ///     Vec::new(),
 ///     Unread::default(),
 /// );

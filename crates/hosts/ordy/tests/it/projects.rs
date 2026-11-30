@@ -311,7 +311,7 @@ fn the_program_drops_a_root_whose_package_holds_no_file_though_a_file_stands_und
 /// - each repository is made, and each profile exits `0`;
 /// - the first is rooted at the top, inferred, and passes `pyproject.toml` over for a form that is not read;
 /// - the second is rooted at `lib`, stated by `pyproject.toml`, and passes nothing over;
-/// - each leaves the link `setup.py` out.
+/// - each leaves the link `setup.py` out, as leading to nothing: its target, `tools/setup.py`, is not there.
 #[test]
 fn the_program_takes_a_link_for_setuptools_own_file_of_a_project_of_setuptools_alone() {
     let (room, home) = fresh("linked-setup").unwrap();
@@ -364,7 +364,14 @@ fn the_program_takes_a_link_for_setuptools_own_file_of_a_project_of_setuptools_a
     };
     assert_eq!(used(&second), [("lib".to_owned(), stated)]);
     assert_eq!(passed(&second), []);
+    let link = formats::LeftLink {
+        path: "setup.py".to_owned(),
+        why: formats::NotThrough::Nothing,
+    };
     for profile in [&first, &second] {
-        assert_eq!(profile.unread.left_out.links.files(), ["setup.py"]);
+        assert_eq!(
+            profile.unread.left_out.links.items(),
+            std::slice::from_ref(&link)
+        );
     }
 }

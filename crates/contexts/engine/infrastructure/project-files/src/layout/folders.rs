@@ -4,7 +4,7 @@
 use graph::TOP;
 use ports::{Reading, StatedRoot};
 
-use super::keys::{Table, Why, at, misread};
+use super::keys::{Table, Why, at, misread, quoted};
 use crate::value::Value;
 
 /// Returns the folder that `path` names from the project's `folder`, a path from the tree's top (1.24).
@@ -15,7 +15,8 @@ use crate::value::Value;
 pub(super) fn placed(folder: &str, path: &str) -> Result<String, Why> {
     if path.starts_with('/') {
         return Err(format!(
-            "the folder `{path}` is named from the system's root"
+            "the folder `{}` is named from the system's root",
+            quoted(path)
         ));
     }
     let mut parts: Vec<&str> = if folder == TOP {
@@ -28,7 +29,10 @@ pub(super) fn placed(folder: &str, path: &str) -> Result<String, Why> {
             "" | "." => {}
             ".." => {
                 if parts.pop().is_none() {
-                    return Err(format!("the folder `{path}` is above the tree's top"));
+                    return Err(format!(
+                        "the folder `{}` is above the tree's top",
+                        quoted(path)
+                    ));
                 }
             }
             name => parts.push(name),

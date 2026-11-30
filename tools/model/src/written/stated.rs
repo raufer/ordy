@@ -445,7 +445,7 @@ fn poetry(folder: &str, file: &Table) -> Result<Reading, Invalid> {
     Ok(stating(by_path(folders)))
 }
 
-/// Returns what the project at `folder` states of its roots, read from `file`, the table of its `pyproject.toml`, or none where the file is no TOML; `paths` are the paths of every file that the tree holds, from its top, and `beside` each file and each link that stands in the project's folder beside its file (1.23 to 1.31).
+/// Returns what the project at `folder` states of its roots, read from `file`, the table of its `pyproject.toml`, or none where the file is no TOML; `paths` are the paths of every file that stands in the tree as it is read through its links, from its top, and `beside` each file and each link that stands in the project's folder beside its file (1.23 to 1.31).
 ///
 /// The backend is the file's `build-system.build-backend`, setuptools'
 /// where it names none; the keys of that backend's own table are read and

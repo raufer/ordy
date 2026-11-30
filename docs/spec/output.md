@@ -106,6 +106,7 @@ The reasons:
 | `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
 | `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one | `folder` |
 | `unreadable_folder` | `generic` | the folder that `profile` is asked about, or what it holds, cannot be read | `folder`, `why` |
+| `not_a_tree` | `generic` | the tree of the folder that `profile` is asked about lists entries that are no tree's: a path twice, or a path beneath a path at which an entry stands (1.8 of [`profile.md`](profile.md)) | `folder`, `path`, `why` |
 | `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, or their roots cannot be found (1.19 of [`graph.md`](graph.md)), a fault of the program and none of the files | `folder`, `why` |
 
 How a command line's words are read, which decides the reason:
@@ -122,7 +123,7 @@ The next actions of each refusal:
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
+| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
 | `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the system resolved the top (8.5) and it is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
 | `invalid_word` | the list of every leaf |

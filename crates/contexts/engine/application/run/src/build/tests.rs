@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The build: which entries of a tree are the codebase's files and which are left out, what their facts say was not read, its projects, and the roots that the codebase is linked under.
 
-use std::cell::RefCell;
 use std::num::NonZeroU32;
 
 use facts::{
@@ -13,13 +12,19 @@ use ports::{
 };
 
 use super::{Linked, Stated, linked, profiled, read, roots_found};
-use crate::profile::Profile;
+use crate::profile::{NotThrough, Profile};
 
 mod beside;
 mod dropped;
+mod founding;
 mod judged;
+mod left;
 mod links;
 mod projects;
+mod recording;
+mod through;
+
+use recording::Recording;
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
 fn at(bytes: &[u8]) -> TreePath {
@@ -43,13 +48,13 @@ fn blank() -> Facts {
     }
 }
 
-/// The codebase's files are the tree's files whose name ends in `.py` and holds at least one character before it, and whose path is text, and a link, a nested tree and such a file whose path is no text are left out, each by its written path; a file named `.py` alone is neither, whatever its path.
+/// The codebase's files are the files that stand once the tree is read through its links, whose name ends in `.py` and holds at least one character before it, and whose path is text; a link that the reading leaves out, with why, a nested tree and such a file whose path is no text are left out, each by its written path; a file named `.py` alone is neither, whatever its path.
 ///
-/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `.py`, `pkg/.py` and `odd\xfd/.py`, each named `.py` alone, the last in a folder named by a byte that is no UTF-8, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, `alias.py` and `back\slash`, whose name holds a backslash; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
+/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `.py`, `pkg/.py` and `odd\xfd/.py`, each named `.py` alone, the last in a folder named by a byte that is no UTF-8, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv` and `odd\xfc.py`, whose name holds a byte that is no UTF-8, which each lead outside the tree, `back\slash`, whose name holds a backslash, which leads to nothing, and `alias.py`, which leads to `app.py`; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
 ///
 /// Expected behavior:
-/// - the codebase's files are `app.py` and `pkg/core.py`, in that order, each with the facts that the parser gives for its bytes;
-/// - the links left out are `alias.py`, `back\\slash` and `venv`, the backslash written as two;
+/// - the codebase's files are `alias.py`, at the path of a link that is read through, `app.py` and `pkg/core.py`, in that order, each with the facts that the parser gives for the bytes that it holds;
+/// - the links left out are `back\\slash`, the backslash written as two, as leading to nothing, and `odd\xfc.py`, its byte written as `\xfc`, and `venv`, each as leading outside, in that order, and the link that is read through is not left out;
 /// - the nested tree left out is `vendor/lib`;
 /// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt`, `bin/mypy`, `.py`, `pkg/.py` and `odd\xfd/.py` are neither read nor left out.
 #[test]
@@ -66,7 +71,8 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
         .and_then(|tree| tree.with_file(at(b"odd\xfe.txt"), "z\n"))
         .and_then(|tree| tree.with_link(at(b"venv"), "/opt/env"))
         .and_then(|tree| tree.with_link(at(b"alias.py"), "app.py"))
-        .and_then(|tree| tree.with_link(at(b"back\\slash"), "app.py"))
+        .and_then(|tree| tree.with_link(at(b"back\\slash"), "gone"))
+        .and_then(|tree| tree.with_link(at(b"odd\xfc.py"), "/opt/env"))
         .and_then(|tree| tree.with_nested(at(b"vendor/lib")))
         .unwrap();
     let parser = MemoryParser::new(blank());
@@ -74,11 +80,19 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     let read = read(&tree, &parser, &MemoryProjects::new()).unwrap();
 
     let expected = vec![
+        ("alias.py".to_owned(), parser.facts(b"x = 1\n")),
         ("app.py".to_owned(), parser.facts(b"x = 1\n")),
         ("pkg/core.py".to_owned(), parser.facts(b"import app\n")),
     ];
     assert_eq!(read.files, expected);
-    assert_eq!(read.left_out.links(), ["alias.py", "back\\\\slash", "venv"]);
+    assert_eq!(
+        read.left_out.links(),
+        [
+            ("back\\\\slash".to_owned(), NotThrough::Nothing),
+            ("odd\\xfc.py".to_owned(), NotThrough::Outside),
+            ("venv".to_owned(), NotThrough::Outside)
+        ]
+    );
     assert_eq!(read.left_out.nested(), ["vendor/lib"]);
     assert_eq!(read.left_out.not_text(), ["odd\\xff.py"]);
 }
@@ -234,39 +248,6 @@ fn the_codebase_is_linked_under_the_roots_given_or_inferred() {
     assert_eq!(cycles(&read, &["pk"]), Err(given("pk")));
 }
 
-/// Reads each project's file as a test says, and keeps what it was asked: each project's folder, the paths of the tree's files, and what stands beside the project's file.
-struct Recording {
-    /// The reader that answers.
-    answering: MemoryProjects,
-    /// Each folder asked, with the paths of the tree's files given with it.
-    asked: RefCell<Vec<(String, Vec<String>)>>,
-    /// Each folder asked, with what stands beside its file.
-    beside: RefCell<Vec<(String, Vec<Beside>)>>,
-}
-
-impl Recording {
-    /// Returns a reader that keeps what it is asked and answers as `answering` does.
-    fn of(answering: MemoryProjects) -> Self {
-        Self {
-            answering,
-            asked: RefCell::new(Vec::new()),
-            beside: RefCell::new(Vec::new()),
-        }
-    }
-}
-
-impl Projects for Recording {
-    fn reading(&self, folder: &str, file: &[u8], paths: &[String], beside: &[Beside]) -> Reading {
-        self.asked
-            .borrow_mut()
-            .push((folder.to_owned(), paths.to_vec()));
-        self.beside
-            .borrow_mut()
-            .push((folder.to_owned(), beside.to_vec()));
-        self.answering.reading(folder, file, paths, beside)
-    }
-}
-
 /// A folder that holds a `pyproject.toml` is a project, whose file is read for its roots: the folders that it states are roots, and a file of a form that is not read leaves the root inferred and is named.
 ///
 /// Scenario: a tree holds `pyproject.toml` at its top, which the reader reads as a form that is not read; `lib/pyproject.toml`, which it reads as stating `lib/src`; `odd\xff/pyproject.toml`, under a folder named by a byte that is no UTF-8; and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`. It is read, and linked with no root given. Then the same tree with no `pyproject.toml` is.
@@ -407,14 +388,14 @@ fn the_codebase_is_linked_under_the_roots_that_a_project_states_in_their_order()
     assert_eq!(cycles(&second, &[]), Ok(Vec::new()));
 }
 
-/// A project's file is read with what stands beside it in its own folder, each file and each link by its name, a link as a link; the paths of the tree's files hold no link.
+/// A project's file is read with what stands beside it in its own folder once the tree is read through its links, each file and each link by its name: a link that is read through to a file as a file, a link that is left out as a link, and a link that is read through to a folder as neither; the paths that it is read with are those of the files that stand, at paths through links too.
 ///
-/// Scenario: a tree holds `pyproject.toml`, `app.py` and `notes.txt` at its top, the links `alias.py` and `build.cfg` there, the nested tree `vendor`, and `odd\xff.txt`, named by a byte that is no UTF-8; and, in the folder `lib`, `lib/pyproject.toml`, `lib/core.py`, the link `lib/alias.cfg`, and `lib/deep/more.py`, in a folder of that project. It is read with a reader that keeps what it is asked.
+/// Scenario: a tree holds `pyproject.toml`, `app.py` and `notes.txt` at its top, and there the links `alias.py`, to `app.py`, `build.cfg`, to `/etc/build.cfg`, outside the tree, and `mirror`, to the folder `lib/deep`; the nested tree `vendor`, and `odd\xff.txt`, named by a byte that is no UTF-8; and, in the folder `lib`, `lib/pyproject.toml`, `lib/core.py`, the link `lib/alias.cfg`, to `../notes.txt`, and `lib/deep/more.py`, in a folder of that project. It is read with a reader that keeps what it is asked.
 ///
 /// Expected behavior:
-/// - the reader is asked of `lib` and then of `.`, each with the paths of the six files whose path is text, and of no link;
-/// - beside the file of `lib` stand the link `alias.cfg` and the file `core.py`, and nothing of its folder `deep` or of the top;
-/// - beside the top's file stand the link `alias.py`, the file `app.py`, the link `build.cfg` and the file `notes.txt`: not the project's own file, the nested tree, the file whose name is no text, or anything of the folder `lib`.
+/// - the reader is asked of `lib` and then of `.`, each with the paths of the nine files that stand and whose path is text, `alias.py`, `lib/alias.cfg` and `mirror/more.py` among them, and not `build.cfg`, which is left out;
+/// - beside the file of `lib` stand the files `alias.cfg` and `core.py`, and nothing of its folder `deep` or of the top;
+/// - beside the top's file stand the file `alias.py`, the file `app.py`, the link `build.cfg` and the file `notes.txt`: not the project's own file, the link `mirror`, the nested tree, the file whose name is no text, or anything of the folder `lib`.
 #[test]
 fn a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it() {
     let tree = MemoryTree::new(Revision::Working)
@@ -422,7 +403,8 @@ fn a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it()
         .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
         .and_then(|tree| tree.with_file(at(b"notes.txt"), "notes\n"))
         .and_then(|tree| tree.with_link(at(b"alias.py"), "app.py"))
-        .and_then(|tree| tree.with_link(at(b"build.cfg"), "lib/alias.cfg"))
+        .and_then(|tree| tree.with_link(at(b"build.cfg"), "/etc/build.cfg"))
+        .and_then(|tree| tree.with_link(at(b"mirror"), "lib/deep"))
         .and_then(|tree| tree.with_nested(at(b"vendor")))
         .and_then(|tree| tree.with_file(at(b"odd\xff.txt"), "odd\n"))
         .and_then(|tree| tree.with_file(at(b"lib/pyproject.toml"), "[lib]\n"))
@@ -435,10 +417,13 @@ fn a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it()
     read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
 
     let paths: Vec<String> = [
+        "alias.py",
         "app.py",
+        "lib/alias.cfg",
         "lib/core.py",
         "lib/deep/more.py",
         "lib/pyproject.toml",
+        "mirror/more.py",
         "notes.txt",
         "pyproject.toml",
     ]
@@ -453,14 +438,14 @@ fn a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it()
     let mut beside = recording.beside.into_inner();
     assert_eq!(
         beside.first(),
-        Some(&("lib".to_owned(), vec![link("alias.cfg"), file("core.py")]))
+        Some(&("lib".to_owned(), vec![file("alias.cfg"), file("core.py")]))
     );
     assert_eq!(
         beside.pop(),
         Some((
             ".".to_owned(),
             vec![
-                link("alias.py"),
+                file("alias.py"),
                 file("app.py"),
                 link("build.cfg"),
                 file("notes.txt")

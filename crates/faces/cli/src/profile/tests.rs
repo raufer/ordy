@@ -21,7 +21,15 @@ fn paths(names: &[&str]) -> Vec<String> {
 
 /// Returns a profile of `source` source files and nothing else, so that the folder a line asked of is told by the count.
 fn of(source: u64) -> Profile {
-    Profile::working(Files { source, test: 0 }, Vec::new(), Unread::default())
+    Profile::working(
+        Files {
+            source,
+            test: 0,
+            through_links: 0,
+        },
+        Vec::new(),
+        Unread::default(),
+    )
 }
 
 /// Returns the profile that the stand-in holds for the current folder: 6 source files and 1 test file, a cycle of three files and one of two, and one file not admitted.
@@ -36,7 +44,15 @@ fn counted() -> Profile {
         .unwrap(),
     ];
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new());
-    Profile::working(Files { source: 6, test: 1 }, cycles, unread)
+    Profile::working(
+        Files {
+            source: 6,
+            test: 1,
+            through_links: 0,
+        },
+        cycles,
+        unread,
+    )
 }
 
 /// Returns the program's tree over a stand-in that holds the current folder, `src`, `my project`, ` src ` with a space before and after, and a folder whose path is 300 times `d`; and that says that `inside` lies inside the repository whose top is `/work/shop`, `spaced` inside the one whose top is `/work/my shop`, `long` inside one whose top is `/` and 200 times `a`, each top resolved, and `unresolved` inside the one whose top is `/work/link`, which the system could not resolve.
@@ -82,7 +98,7 @@ fn answered(words: &[&str], setting: Option<&str>) -> Answered {
 /// - its examples are `ordy profile` and `ordy profile .`, each run where the folder that the program runs in is a repository's top;
 /// - its one parameter is `folder`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
-/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
+/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command(Arc::new(InMemory::new()));
@@ -122,6 +138,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             Reason::InsideRepository,
             Reason::BareRepository,
             Reason::UnreadableFolder,
+            Reason::NotATree,
             Reason::UnbuiltGraph,
             Reason::UnknownOption,
             Reason::InvalidSetting,
@@ -136,6 +153,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             (Reason::InsideRepository, "ordy profile shop/billing"),
             (Reason::BareRepository, "ordy profile shop.git"),
             (Reason::UnreadableFolder, "ordy profile locked"),
+            (Reason::NotATree, "ordy profile torn"),
             (Reason::UnbuiltGraph, "ordy profile odd"),
             (Reason::UnknownOption, "ordy profile --nope"),
             (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
@@ -157,7 +175,7 @@ fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_pro
 
     assert_eq!(
         here.output().line(),
-        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":0,"names":0}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}}}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1,"through_links":0},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":0,"names":0},"several":{"names":0}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"links":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"cut_at_bound":false}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
     );
     assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
 }
@@ -276,14 +294,14 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
     assert_eq!(
         result.text(),
         "7 files, 2 cycles at import, the largest of 3 files
-  6 source files, 1 test file
+  6 source files, 1 test file, 0 at paths through links
   the largest cycle:
     billing/invoice.py
     billing/ledger.py
     billing/totals.py
   no cycle that only possible edges close
   roots: none
-  imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports
+  imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports, 0 module names that several files bear
   not read whole: 1 file not admitted, 0 files capped
   not admitted:
     legacy/old.py

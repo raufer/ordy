@@ -6,8 +6,10 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 
+use super::imports::imports;
+use super::links;
 use super::listed::Listed;
-use super::parts::{imports, roots};
+use super::parts::roots;
 use super::result::{
     Cycles, Files, LeftOut, PROFILE_VERSION, Possible, Profile, Revision, Unread, WHEN,
 };
@@ -140,13 +142,10 @@ fn revision(fields: &Map<String, Value>) -> Result<Revision, ProfileError> {
     }
 }
 
-/// Returns what `fields` say the tree holds and the codebase leaves out: its links, its nested trees, and its files whose path is no text, each a list.
+/// Returns what `fields` say the tree holds and the codebase leaves out: the links that are left out, each with why, and its nested trees and its files whose path is no text, each a list of files.
 fn left_out(fields: &Map<String, Value>) -> Result<LeftOut, ProfileError> {
     Ok(LeftOut {
-        links: listed(
-            object(fields, "links", "unread.left_out.links")?,
-            "unread.left_out.links",
-        )?,
+        links: links::links(object(fields, "links", "unread.left_out.links")?)?,
         nested: listed(
             object(fields, "nested", "unread.left_out.nested")?,
             "unread.left_out.nested",
@@ -241,9 +240,12 @@ fn stand_among(lists: &[&Listed], files: u128) -> bool {
 /// the other lists name and that it provably lacks, is no more than the
 /// graph's files, which are added up with room to spare. The cycles that
 /// only possible edges close fit the source files as the certain ones do,
-/// and their largest is a list of the graph's files. What was left out,
-/// the roots, and each project's `pyproject.toml`, are no files of the
-/// graph, and are held to no count of files.
+/// and their largest is a list of the graph's files. The files at paths
+/// through links are files of the graph, and so no more than it holds;
+/// and each name that several files bear is borne by two of them at
+/// least, a file bearing one name at most. What was left out, the roots,
+/// and each project's `pyproject.toml`, are no files of the graph, and
+/// are held to no count of files.
 fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
     let fits = |count: u64, largest: Option<&Listed>| {
         largest.is_none_or(|largest| {
@@ -288,6 +290,18 @@ fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
             "as many files as each list counts with the paths that the other lists name and that it lacks, or more",
         ));
     }
+    if u128::from(profile.files.through_links) > files {
+        return Err(refuse(
+            "files.through_links",
+            "no more files at paths through links than `files.source` and `files.test` together",
+        ));
+    }
+    if u128::from(profile.imports.several.names) * 2 > files {
+        return Err(refuse(
+            "imports.several.names",
+            "no more names that several files bear than half of `files.source` and `files.test` together: two files or more bear each",
+        ));
+    }
     Ok(profile)
 }
 
@@ -320,7 +334,8 @@ impl Profile {
     ///   `docs/spec/profile.md`): a project that is not written as the
     ///   page writes one, projects out of their order, a later one with
     ///   no file, a project whose own roots, roots dropped or `why` do
-    ///   not hold together with it;
+    ///   not hold together with it, a `pyproject.toml` at a path through
+    ///   a link that is given a root (2.12 there);
     /// - a list by project that contradicts the other lists of the roots
     ///   (2.10 there): a root given beside a project; a root of
     ///   `roots.used`, the roots of `roots.dropped` or a project of
@@ -330,7 +345,8 @@ impl Profile {
     ///   not add up to; where the list names every project, an item
     ///   whose file is that of none; and, where neither that list nor
     ///   `roots.used` is truncated, roots of `roots.used` that are not
-    ///   the projects' own, in the list's order;
+    ///   the projects' own, in the list's order; and what a truncated
+    ///   list still shows (2.13 there);
     /// - packages out of their order, named twice, named by no statement
     ///   or by more statements than name any, or that do not say whether
     ///   they are of the standard library;
@@ -338,14 +354,20 @@ impl Profile {
     ///   the other way about, counts of the standard library that the
     ///   packages cannot hold, and statements that write a missing import
     ///   where there is none, or the other way about (2.11 there);
-    /// - a largest cycle of either kind that does not fit its count.
+    /// - a largest cycle of either kind that does not fit its count;
+    /// - links left out out of the order of their paths, a path twice, a
+    ///   `why` of another word, and a `cut_at_bound` that is absent, is
+    ///   no boolean or contradicts the links that the list names (2.14
+    ///   there).
     ///
     /// And last, once each field is read, for what does not hold across
     /// them: cycles of either kind that do not fit the source files, a
     /// list that counts more files unread than the graph holds, and a list
     /// of a largest cycle, of the files not admitted or of the capped
     /// files whose `total`, with the paths that the other such lists name
-    /// and that it provably lacks, is more than the graph holds files.
+    /// and that it provably lacks, is more than the graph holds files;
+    /// more files at paths through links than the graph holds; and more
+    /// names that several files bear than half the files (2.15 there).
     pub fn read(result: &Value) -> Result<Self, ProfileError> {
         let fields = result.as_object().ok_or(ProfileError::NotAnObject)?;
         let version = fields.get("format_version");
@@ -360,18 +382,23 @@ impl Profile {
         let files = Files {
             source: count(files, "source", "files.source")?,
             test: count(files, "test", "files.test")?,
+            through_links: count(files, "through_links", "files.through_links")?,
         };
         let roots = roots(object(fields, "roots", "roots")?)?;
         let imports = imports(object(fields, "imports", "imports")?)?;
         let cycles = cycles(object(fields, "cycles", "cycles")?)?;
         let unread = object(fields, "unread", "unread")?;
+        let not_admitted = listed(
+            object(unread, "not_admitted", "unread.not_admitted")?,
+            "unread.not_admitted",
+        )?;
+        let capped = listed(object(unread, "capped", "unread.capped")?, "unread.capped")?;
+        let left_out = left_out(object(unread, "left_out", "unread.left_out")?)?;
         let unread = Unread {
-            not_admitted: listed(
-                object(unread, "not_admitted", "unread.not_admitted")?,
-                "unread.not_admitted",
-            )?,
-            capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
-            left_out: left_out(object(unread, "left_out", "unread.left_out")?)?,
+            cut_at_bound: links::cut(unread, &left_out.links)?,
+            not_admitted,
+            capped,
+            left_out,
         };
         coherent(Self {
             producer,

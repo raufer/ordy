@@ -15,10 +15,12 @@ use super::reading::Reading;
 pub trait Projects {
     /// Returns what the project at `folder` states of its roots, a path
     /// from the tree's top or `.` for the top, read from `file`, the bytes
-    /// of its `pyproject.toml`. `paths` are the paths of every file that
-    /// the tree holds, from its top, and of no link; `beside` is each file
-    /// and each link that stands in the project's own folder beside its
-    /// file, by its name. Which of them a reading asks of is the
+    /// of its `pyproject.toml`. `paths` are the paths, from the top, of
+    /// every file that stands once the tree is read through its links, a
+    /// path through a link among them, and of no link that is left out;
+    /// `beside` is each file that stands in the project's own folder
+    /// beside its file, and each link that is left out there, by its
+    /// name. Which of them a reading asks of is the
     /// reader's own: the engine names none.
     fn reading(&self, folder: &str, file: &[u8], paths: &[String], beside: &[Beside]) -> Reading;
 }

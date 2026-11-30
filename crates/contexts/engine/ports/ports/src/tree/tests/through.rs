@@ -4,8 +4,9 @@
 //! a link leads is here and in `through/names.rs`; what stands at each path, and the links left
 //! out, in `through/standing.rs`; the bound, in `through/bound.rs`, and
 //! what it counts, in `through/counted.rs`; entries that are no tree's,
-//! in `through/refused.rs`; and the shapes whose links, read with no
-//! bound, would add more than a machine holds, in `through/shapes.rs`.
+//! in `through/refused.rs`; the shapes whose links, read with no
+//! bound, would add more than a machine holds, in `through/shapes.rs`;
+//! and what the reading costs, counted by itself, in `through/cost.rs`.
 //!
 //! Where Python has an answer for a tree, the test's doc states it:
 //! `CPython` 3.15.2 was asked, isolated, for the module at each link's path
@@ -16,6 +17,7 @@ use super::given::path;
 use crate::tree::{Entry, LeftOut, NotThrough, ReadThrough, Stands, TreePath, read_through};
 
 mod bound;
+mod cost;
 mod counted;
 mod names;
 mod refused;
@@ -216,7 +218,7 @@ fn a_link_to_what_the_tree_does_not_hold_by_its_exact_bytes_leads_to_nothing() {
 /// Scenario: the entries are `pkg/__init__.py`, a nested tree at `vendor/kept`, and seven links: `whole.py` to `/srv/far.py`; `dots.py` to `../far.py`, from the top; `back.py` to `../tree/pkg/__init__.py`, which climbs above the top and names the tree's own folder again; `pkg/deep.py` to `../../far.py`; `vendored` to `vendor/kept`; `under.py` to `vendor/kept/inside.py`; and `across.py` to `vendor/kept/../../pkg/__init__.py`, which comes back out of the nested tree. On the disk where such links were made, Python loads `dots`, `whole` and `back`, each from a file that the system reaches: this reading follows none of them.
 ///
 /// Expected behavior:
-/// - no file stands at a link's path;
+/// - no file stands at a path through a link;
 /// - each of the seven is left out as leading outside.
 #[test]
 fn a_link_that_leaves_the_tree_by_its_root_by_a_climb_or_by_a_nested_tree_leads_outside() {
@@ -256,7 +258,7 @@ fn a_link_that_leaves_the_tree_by_its_root_by_a_climb_or_by_a_nested_tree_leads_
 /// Expected behavior:
 /// - `one`, `two`, `self.py` and the three of `ring` are loops, and so is `third.py`, whose way meets one;
 /// - `out` and `via_out.py` lead outside, and `gone` and `via_gone.py` to nothing;
-/// - no file stands at a link's path.
+/// - no file stands at a path through a link.
 #[test]
 fn a_link_back_to_itself_is_a_loop_and_a_way_that_meets_a_link_leads_as_that_link() {
     let entries = [
@@ -301,7 +303,7 @@ fn a_link_back_to_itself_is_a_loop_and_a_way_that_meets_a_link_leads_as_that_lin
 ///
 /// Expected behavior:
 /// - each of the first four is left out as a loop, at its own path and at its path under `pkg/below`;
-/// - `pkg/below` is read through: `pkg/below/deep.py` holds the bytes of `pkg/sub/deep.py`, and no other file stands at a link's path.
+/// - `pkg/below` is read through: `pkg/below/deep.py` holds the bytes of `pkg/sub/deep.py`, and no other file stands at a path through a link.
 #[test]
 fn a_link_to_the_folder_in_which_it_stands_or_to_one_above_is_a_loop() {
     let entries = [

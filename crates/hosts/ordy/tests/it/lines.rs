@@ -16,8 +16,8 @@ use formats::{Outcome, Reason};
 use crate::profile::{Made, fresh, placed, ran};
 use crate::projects::repository;
 
-/// The reasons that no tree gives, each a fault of the program and none of the files (section 5 of `docs/spec/output.md`): the line that a leaf states for one is proven over the stand-in of `cli`'s census alone.
-const NO_TREE_GIVES: [Reason; 1] = [Reason::UnbuiltGraph];
+/// The reasons that no tree gives, each a fault of the program and none of the files (section 5 of `docs/spec/output.md`): entries that are no tree's, which the working tree of a repository never lists, and a graph that cannot be built. The line that a leaf states for one is proven over the stand-in of `cli`'s census alone.
+const NO_TREE_GIVES: [Reason; 2] = [Reason::NotATree, Reason::UnbuiltGraph];
 
 /// Holds a folder at the mode `000`, at which its owner neither lists nor enters it, and gives it a mode of its owner back when it is dropped, so that the folder can be removed whatever the test came to, but a kill: [`opened_up`] mends what a killed run left.
 struct Closed(PathBuf);
@@ -159,7 +159,7 @@ fn answered(printed: &Output) -> (Result<Option<String>, String>, Option<i32>) {
 /// - `/tmp`, which the line for `no_repository` names, is in no repository on this machine: no `.git` stands at it or above it, and `git` finds none;
 /// - each example exits `0` with a result;
 /// - each refusing line exits with its reason's class, and is refused with that reason;
-/// - the one line set apart is `ordy profile odd`, for `unbuilt_graph`.
+/// - the two lines set apart are `ordy profile torn`, for `not_a_tree`, and `ordy profile odd`, for `unbuilt_graph`.
 #[test]
 fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_prepared_tree() {
     let left = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lines");
@@ -204,7 +204,7 @@ fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_pre
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(examples, Vec::<String>::new());
     assert_eq!(refusals, Vec::<String>::new());
-    assert_eq!(set_apart, ["ordy profile odd"]);
+    assert_eq!(set_apart, ["ordy profile torn", "ordy profile odd"]);
 }
 
 /// What a killed run left, folders at the mode `000` among them, is given its owner's mode back, so that it can be removed; a link beneath it is not followed, and nothing standing is nothing to mend.

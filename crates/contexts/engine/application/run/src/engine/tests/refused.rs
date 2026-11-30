@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each refusal of a working tree, in the engine's own words: a folder that gives none, and a working tree that cannot be read.
+//! Each refusal of a working tree, in the engine's own words: a folder that gives none, a working tree that cannot be read, and one whose entries are no tree's.
 
 use ports::{
     Entry, MemoryParser, MemoryProjects, MemoryTree, Revision, Stands, Token, Tree, TreeError,
@@ -186,5 +186,92 @@ fn a_working_tree_whose_entries_or_bytes_cannot_be_read_is_a_folder_that_could_n
     assert_eq!(
         asked(false),
         unreadable("The file `app.py`: permission denied")
+    );
+}
+
+/// Gives at every folder a working tree that lists the entries that it holds, whether or not they are a tree's.
+struct Listing(Vec<Entry>);
+
+/// A working tree that lists what it was given, and holds no bytes.
+struct Listed(Vec<Entry>);
+
+impl Tree for Listed {
+    fn revision(&self) -> Revision {
+        Revision::Working
+    }
+
+    fn entries(&self) -> Result<Vec<Entry>, TreeError> {
+        Ok(self.0.clone())
+    }
+
+    fn tokens(&self, _: &[TreePath]) -> Result<Vec<Token>, TreeError> {
+        Ok(Vec::new())
+    }
+
+    fn bytes(&self, _: &TreePath) -> Result<Vec<u8>, TreeError> {
+        Ok(Vec::new())
+    }
+}
+
+impl WorkingTrees for Listing {
+    type Tree = Listed;
+
+    fn working_tree(&self, _: &std::path::Path) -> Result<Listed, TreeError> {
+        Ok(Listed(self.0.clone()))
+    }
+}
+
+/// A working tree whose entries are no tree's is unanswered as that, with the folder asked of and the path that shows it, written as the tree writes a path, and never as a folder that could not be read.
+///
+/// Scenario: an engine over working trees that list what they are given is asked the profile of `shop` twice: over a listing that gives `app.py` twice; and over one that gives the link `odd\xff`, named by a byte that is no UTF-8, and the file `odd\xff/core.py` beneath it.
+///
+/// Expected behavior:
+/// - the first is unanswered as entries that are no tree's, with the folder `shop`, the path `app.py`, and as listed twice;
+/// - the second is unanswered so, with the path written `odd\\xff/core.py`, and as listed beneath an entry;
+/// - in the engine's own words, the first says that the tree at `shop` lists `app.py` twice, and the second that it lists `odd\\xff/core.py` beneath a file, a link or a nested tree: exactly the two sentences below.
+#[test]
+fn a_working_tree_whose_entries_are_no_tree_s_is_unanswered_with_the_path_that_shows_it() {
+    let at = |path: &[u8], stands: Stands| Entry {
+        path: TreePath::new(path).unwrap(),
+        stands,
+    };
+    let asked = |entries: Vec<Entry>| {
+        let outside = Outside {
+            trees: Listing(entries),
+            parser: MemoryParser::new(importing(&[])),
+            projects: MemoryProjects::new(),
+        };
+        Building::new(outside).profile(&Asked::at("shop"))
+    };
+
+    let twice = asked(vec![
+        at(b"app.py", Stands::File),
+        at(b"app.py", Stands::File),
+    ]);
+    let beneath = asked(vec![
+        at(b"odd\xff", Stands::Link(b"app.py".to_vec())),
+        at(b"odd\xff/core.py", Stands::File),
+    ]);
+
+    let torn = |path: &str, twice: bool| Unanswered::NotATree {
+        folder: "shop".to_owned(),
+        path: path.to_owned(),
+        twice,
+    };
+    assert_eq!(twice, Err(torn("app.py", true)));
+    assert_eq!(beneath, Err(torn("odd\\xff/core.py", false)));
+    let said = [twice, beneath].map(|answer| answer.err().map(|refused| refused.to_string()));
+    assert_eq!(
+        said,
+        [
+            Some(
+                "The tree at `shop` lists `app.py` twice. Mend what lists it, and ask again."
+                    .to_owned()
+            ),
+            Some(
+                "The tree at `shop` lists `odd\\xff/core.py` beneath a file, a link or a nested tree. Mend what lists it, and ask again."
+                    .to_owned()
+            ),
+        ]
     );
 }

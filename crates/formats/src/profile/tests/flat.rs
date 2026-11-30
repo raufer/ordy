@@ -14,7 +14,8 @@ pub(super) const HELD_DROPPED: &str = "the roots of `roots.dropped` that name a 
 /// What it says where a project passed over is not carried so by the project of its file.
 pub(super) const HELD_PASSED: &str = "each project of `roots.passed_over` that names a project's `file`, with the `why` and the `detail` that this project carries";
 /// What it says where a project counts more roots than the codebase has.
-const WITHIN: &str = "projects none of whose `used` counts more roots than `roots.used` counts";
+pub(super) const WITHIN: &str =
+    "projects none of whose `used` counts more roots than `roots.used` counts";
 /// What it says where the projects do not add up to the other lists' totals.
 pub(super) const ADDS: &str = "projects that drop together as many roots as `roots.dropped` counts, of which as many carry `why` as `roots.passed_over` counts, and whose `used` count together as many roots as `roots.used` counts or more";
 /// What it says where a flat list names the file of no project, the list naming every project.
@@ -23,19 +24,25 @@ const NAMED: &str = "a project for the `file` of each `stated` root of `roots.us
 pub(super) const FIRST: &str = "the roots of `roots.used` that are not `given` as the projects' own roots, taken in the list's order, each folder once, as the first project that has it writes it";
 
 /// Returns `items`, a JSON list of 100 items at most, as a list of a profile that counts `total` items and names those under `key`.
-fn counting(key: &str, items: &[Value], total: usize) -> Value {
+pub(super) fn counting(key: &str, items: &[Value], total: usize) -> Value {
     json!({ "count": items.len(), "total": total, "truncated": total > items.len(), key: items })
 }
 
 /// Returns `count` roots, `<stem>000` onwards, each stated by `file`.
-fn run_of(stem: &str, count: usize, file: &str) -> Vec<Value> {
+pub(super) fn run_of(stem: &str, count: usize, file: &str) -> Vec<Value> {
     (0..count)
         .map(|at| stated(&format!("{stem}{at:03}"), file))
         .collect()
 }
 
-/// Says that the list by project of `profile`, the example's, counts 150 projects, and names 100: its two and 98 more, `v000` to `v097`, each with its inferred root.
-fn name_100_of_150(profile: &mut Value) {
+/// Says that the list by project of `profile`, the example's, counts 150 projects, and names 100: its two and 98 more, `v000` to `v097`, each with its inferred root; and that `roots.used` counts 150 roots, and names the 100 that those projects name, in the list's order.
+pub(super) fn name_100_of_150(profile: &mut Value) {
+    let mut used = profile["roots"]["used"]["roots"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    used.extend((0..98).map(|at| inferred(&format!("v{at:03}"))));
+    profile["roots"]["used"] = counting("roots", &used, 150);
     let more = (0..98).map(|at| {
         let folder = format!("v{at:03}");
         project(
@@ -75,7 +82,8 @@ fn a_reader_refuses_an_item_of_a_flat_list_whose_file_is_that_of_no_project() {
 ///
 /// Expected behavior:
 /// - the first is read;
-/// - the second and the third are refused at `roots.by_project`, for roots dropped that are not the first of their project's.
+/// - the second is refused at `roots.dropped`, where a root is dropped once for a file and a path judged;
+/// - the third is refused at `roots.by_project`, for roots dropped that are not the first of their project's.
 #[test]
 fn a_reader_refuses_roots_dropped_of_one_file_that_are_not_the_first_of_its_project_s() {
     let of_top = |folder: &str| json!({ "folder": folder, "file": "pyproject.toml" });
@@ -108,11 +116,18 @@ fn a_reader_refuses_roots_dropped_of_one_file_that_are_not_the_first_of_its_proj
         of_top("extras"),
         old
     ]))));
-    let twice = said(three(json!([of_top("plugins"), of_top("plugins"), old])));
+    let twice = super::example::expected_at(
+        "roots.dropped",
+        three(json!([of_top("plugins"), of_top("plugins"), old])),
+    );
     let swapped = said(three(json!([of_top("extras"), of_top("plugins"), old])));
 
     assert!(held.is_ok(), "{held:?}");
-    assert_eq!([twice, swapped], [Some(HELD_DROPPED); 2]);
+    assert_eq!(
+        twice,
+        Some("roots dropped each once for a file and a path judged")
+    );
+    assert_eq!(swapped, Some(HELD_DROPPED));
 }
 
 /// A reader refuses a root that a listed project's file is said to state where that project has the folder as its inferred root, though the list by project is truncated.
@@ -155,7 +170,7 @@ fn a_reader_refuses_a_project_passed_over_whose_detail_is_not_its_project_s() {
     assert_eq!([reworded, uncarried], [Some(HELD_PASSED); 2]);
 }
 
-/// Where `roots.used` is truncated and the list by project is not, a reader does not hold the roots to the projects' own in their order, and still holds each root that a listed project's file states to that project.
+/// Where `roots.used` is truncated and the list by project is not, a reader reads the roots that it names where they are the projects' own first roots in their order (2.13 of `docs/spec/profile.md`), and still holds each root that a listed project's file states to that project.
 ///
 /// Scenario: the example's profile is given 151 roots: its top's project states 75, `a000` to `a074`, in the place of `src`; `tools`' has `tools`, inferred; and a third project, of `web/pyproject.toml`, states 75, `b000` to `b074`. `roots.used` counts the 151 and names the first 100 in the projects' order: the top's 75, `tools`, and `b000` to `b023`. It is read so, and with the first root that it names said to be `zzz`, stated by `pyproject.toml`, which the top's project does not have.
 ///

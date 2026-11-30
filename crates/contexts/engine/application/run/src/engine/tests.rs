@@ -16,7 +16,9 @@ use ports::{
 use super::building::answered;
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 use crate::build::{AsRead, Stated};
-use crate::profile::{Cycle, Dropped, Files, LeftOut, Passed, Profile, Root, Source, Unread, Why};
+use crate::profile::{
+    Cycle, Dropped, Files, LeftOut, NotThrough, Passed, Profile, Root, Source, Unread, Why,
+};
 
 mod marked;
 mod possible;
@@ -24,7 +26,15 @@ mod refused;
 
 /// Returns a profile of `source` source files and nothing else.
 fn of(source: u64) -> Profile {
-    Profile::working(Files { source, test: 0 }, Vec::new(), Unread::default())
+    Profile::working(
+        Files {
+            source,
+            test: 0,
+            through_links: 0,
+        },
+        Vec::new(),
+        Unread::default(),
+    )
 }
 
 /// The engine in memory answers the profile that it was given for a folder, and the last one given.
@@ -242,7 +252,7 @@ fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
 /// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`, and neither the package's `__init__.py`, joined by the package that loads on the way, nor `totals.py`, joined by an import that loads later, nor `app.py`, joined to a test file, nor `tax.py` and `rates.py`, joined only on the possible graph;
 /// - the one cycle that only possible edges close holds `billing/rates.py` and `billing/tax.py`;
 /// - the file not admitted is `broken.py`, no file is capped, and the one missing import is `app.py`'s `billing.missing`, of one statement, and no statement names an external package;
-/// - the one link left out is `venv`, and nothing else is left out;
+/// - the one link left out is `venv`, as leading outside the tree, and nothing else is left out;
 /// - the one root is the top, inferred, and the top's project is passed over by its `pyproject.toml`, for a form that is not read.
 #[test]
 fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
@@ -251,7 +261,14 @@ fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
     let profile = engine.profile(&Asked::at("shop")).unwrap();
 
     assert_eq!(profile.revision(), &Revision::Working);
-    assert_eq!(profile.files(), Files { source: 8, test: 1 });
+    assert_eq!(
+        profile.files(),
+        Files {
+            source: 8,
+            test: 1,
+            through_links: 0
+        }
+    );
     let cycles: Vec<&[String]> = profile.cycles().iter().map(Cycle::files).collect();
     assert_eq!(cycles, [["billing/invoice.py", "billing/ledger.py"]]);
     assert_eq!(profile.unread().not_admitted(), ["broken.py"]);
@@ -269,7 +286,11 @@ fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
     );
     assert_eq!(
         profile.unread().left_out(),
-        &LeftOut::new(vec!["venv".to_owned()], Vec::new(), Vec::new())
+        &LeftOut::new(
+            vec![("venv".to_owned(), NotThrough::Outside)],
+            Vec::new(),
+            Vec::new()
+        )
     );
     assert_eq!(
         profile.roots().used(),
@@ -310,7 +331,14 @@ fn the_engine_answers_a_given_root_that_holds_no_file_as_a_graph_it_could_not_bu
             why: "The root `lib` was given, and no file of the codebase stands under it. Give a folder that holds a file that ends in `.py`, or give no root.".to_owned()
         })
     );
-    assert_eq!(billing.files(), Files { source: 8, test: 1 });
+    assert_eq!(
+        billing.files(),
+        Files {
+            source: 8,
+            test: 1,
+            through_links: 0
+        }
+    );
 }
 
 /// The engine passes over a project whose file is invalid, roots it where it infers, and names it with why; and drops each stated root that holds no file, naming it with the file that states it, rooting the project where it infers where none of its stated roots holds a file.
@@ -388,7 +416,10 @@ fn a_codebase_as_read_that_names_a_project_or_a_file_twice_is_a_graph_that_could
     let lib = || "lib".to_owned();
     let projects = AsRead {
         files: vec![(app(), importing(&[]))],
+        bytes_of: Vec::new(),
         left_out: LeftOut::default(),
+        cut: false,
+        unfounded: Vec::new(),
         projects: vec![
             Stated {
                 folder: lib(),
@@ -400,7 +431,10 @@ fn a_codebase_as_read_that_names_a_project_or_a_file_twice_is_a_graph_that_could
     };
     let files = AsRead {
         files: vec![(app(), importing(&[])), (app(), importing(&["os"]))],
+        bytes_of: Vec::new(),
         left_out: LeftOut::default(),
+        cut: false,
+        unfounded: Vec::new(),
         projects: Vec::new(),
     };
     let unbuilt = |why: String| {

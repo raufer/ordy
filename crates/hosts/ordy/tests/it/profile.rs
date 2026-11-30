@@ -75,7 +75,7 @@ pub(crate) fn profiled(printed: &Output) -> Result<Profile, String> {
 /// - the profile is of the files as they stand, and holds 5 source files and 1 test file;
 /// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`;
 /// - the file not admitted is `broken.py`, no file is capped, and one statement is missing one name;
-/// - the link `venv` is left out, and nothing else;
+/// - the link `venv` is left out, as leading outside the tree, and nothing else;
 /// - no project is passed over: the shop's `pyproject.toml` names no backend, and states nothing that setuptools would read.
 #[test]
 fn the_program_profiles_the_working_tree_of_a_repository() {
@@ -134,7 +134,11 @@ fn the_program_profiles_the_working_tree_of_a_repository() {
         (1, 1)
     );
     let left_out = &profile.unread.left_out;
-    assert_eq!(left_out.links.files(), ["venv"]);
+    let venv = formats::LeftLink {
+        path: "venv".to_owned(),
+        why: formats::NotThrough::Outside,
+    };
+    assert_eq!(left_out.links.items(), [venv]);
     assert_eq!((left_out.nested.total(), left_out.not_text.total()), (0, 0));
     assert_eq!(profile.roots.passed_over.total(), 0);
 }

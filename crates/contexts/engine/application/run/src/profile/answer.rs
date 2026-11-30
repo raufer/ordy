@@ -1,56 +1,73 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The profile of a graph, with how many files of each kind it holds, the roots it was read under, what its statements name outside it, its cycles, and what was not read whole.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ports::Revision;
 
 use super::cycle::Cycle;
 use super::found::{Imports, Roots};
 
-/// Holds how many files of each kind a graph holds.
+/// Holds how many files of each kind a graph holds, and how many of them stand at paths through links.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Files {
     /// How many source files.
     pub source: u64,
     /// How many test files.
     pub test: u64,
+    /// How many of the files stand at paths through links: each is counted in `source` or in `test` too.
+    pub through_links: u64,
 }
 
-/// Holds what of a tree was not read whole: each list by path, each path once.
+/// Holds what of a tree was not read whole: each list by path, each path once; and whether the reading of the tree's links is cut at the bound.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Unread {
     not_admitted: Vec<String>,
     capped: Vec<String>,
     left_out: LeftOut,
+    cut: bool,
 }
 
-/// Holds what a tree holds and its codebase leaves out, each entry by its written path: each list in the order of the written paths, each path once.
+/// Says why a link is left out at a path (1.64 of `docs/spec/graph.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotThrough {
+    /// It leads outside the tree.
+    Outside,
+    /// It leads to nothing.
+    Nothing,
+    /// It is a loop there.
+    Loop,
+    /// It is past the bound there.
+    Bound,
+}
+
+/// Holds what a tree holds and its codebase leaves out, each entry by its written path: each list in the order of the written paths, each path once, a link with why it is left out at that path.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LeftOut {
-    links: Vec<String>,
+    links: Vec<(String, NotThrough)>,
     nested: Vec<String>,
     not_text: Vec<String>,
 }
 
 impl LeftOut {
-    /// Returns what was left out: the links, the nested trees, and the files whose name ends in `.py` and whose path is no text, each by its written path, each once and in the order of the written paths.
+    /// Returns what was left out: the links that are left out, each at a path at which it stands, with why; the nested trees; and the files whose name ends in `.py` and whose path is no text, each by its written path, each once and in the order of the written paths.
     #[must_use]
     pub fn new(
-        links: impl IntoIterator<Item = String>,
+        links: impl IntoIterator<Item = (String, NotThrough)>,
         nested: impl IntoIterator<Item = String>,
         not_text: impl IntoIterator<Item = String>,
     ) -> Self {
+        let links: BTreeMap<String, NotThrough> = links.into_iter().collect();
         Self {
-            links: ordered(links),
+            links: links.into_iter().collect(),
             nested: ordered(nested),
             not_text: ordered(not_text),
         }
     }
 
-    /// Returns the written paths of the links, in their order.
+    /// Returns the links that are left out, each by the written path at which it is, with why, in the order of those paths.
     #[must_use]
-    pub fn links(&self) -> &[String] {
+    pub fn links(&self) -> &[(String, NotThrough)] {
         &self.links
     }
 
@@ -92,7 +109,20 @@ impl Unread {
             not_admitted: ordered(not_admitted),
             capped: ordered(capped),
             left_out: LeftOut::default(),
+            cut: false,
         }
+    }
+
+    /// Returns what was not read, said to be of a reading of the tree's links that is cut at the bound, as the reading itself says it.
+    #[must_use]
+    pub fn cut_at_the_bound(self) -> Self {
+        Self { cut: true, ..self }
+    }
+
+    /// Returns whether the reading of the tree's links is cut at the bound.
+    #[must_use]
+    pub const fn cut_at_bound(&self) -> bool {
+        self.cut
     }
 
     /// Returns what was not read, with `left_out` as what the tree holds and the codebase leaves out.

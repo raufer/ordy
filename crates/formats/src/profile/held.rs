@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What holds across the lists of one part of a profile, once each is read: the list by project against the other lists of the roots (2.10 of `docs/spec/profile.md`), and the counts of the imports against each other (2.11).
 
-use super::parts::{DroppedRoot, Imports, RootSource, Roots, UsedRoot};
+use super::imports::Imports;
+use super::parts::{DroppedRoot, RootSource, Roots, UsedRoot};
 use super::projects::Project;
 use super::read::{ProfileError, refuse};
 
@@ -126,31 +127,46 @@ fn named(roots: &Roots) -> bool {
     used && dropped.chain(passed).all(listed)
 }
 
-/// Returns whether the roots of `roots.used` that are not given are the projects' own roots, where neither that list nor the list by project is truncated: the roots of each project's `used`, taken in the list's order, each folder once, at its first place and as it is written there.
+/// Returns whether the roots of `roots.used` that are not given are the projects' own roots, as far as the list by project shows them: the roots of each project's `used`, taken in the list's order, each folder once, at its first place and as it is written there.
 ///
-/// Where neither is truncated, no project's `used` is ([`within`]), so
-/// the projects name every root that they have.
+/// The list names its first projects in the order in which the roots
+/// are found, so the roots that its projects name, up to and with the
+/// first project that does not name every root of its own, are the
+/// codebase's first roots, in their order. `roots.used` names its first
+/// roots too: so the two agree root by root as far as both go, and where
+/// `roots.used` names every root it goes as far as they do. Where the
+/// list names every project and each names every root of its own, they
+/// are every root of the codebase: `roots.used` counts as many, and
+/// names the first of them.
 fn first_found(roots: &Roots) -> bool {
-    if roots.by_project.truncated() || roots.used.truncated() {
-        return true;
-    }
-    let mut own: Vec<&UsedRoot> = Vec::new();
-    for root in roots
-        .by_project
-        .items()
-        .iter()
-        .flat_map(|project| project.used.items())
-    {
-        if own.iter().all(|held| held.folder != root.folder) {
-            own.push(root);
+    let mut shown: Vec<&UsedRoot> = Vec::new();
+    let mut every = !roots.by_project.truncated();
+    for project in roots.by_project.items() {
+        for root in project.used.items() {
+            if shown.iter().all(|held| held.folder != root.folder) {
+                shown.push(root);
+            }
+        }
+        if project.used.truncated() {
+            every = false;
+            break;
         }
     }
-    roots
+    let named: Vec<&UsedRoot> = roots
         .used
         .items()
         .iter()
         .filter(|root| root.source != RootSource::Given)
-        .eq(own)
+        .collect();
+    if every {
+        let counted = given(roots) || u64::try_from(shown.len()).ok() == Some(roots.used.total());
+        return counted && named.iter().eq(shown.iter().take(named.len()));
+    }
+    let agree = named
+        .iter()
+        .zip(&shown)
+        .all(|(named, shown)| named == shown);
+    agree && (roots.used.truncated() || named.len() >= shown.len())
 }
 
 /// Returns `Ok` where the list by project of `roots` contradicts none of its other lists, as 2.10 of `docs/spec/profile.md` lists what a reader refuses.
@@ -166,9 +182,9 @@ fn first_found(roots: &Roots) -> bool {
 /// such a `file`, with that project's `why` and `detail`; no project
 /// with more roots than `roots.used` counts; the totals that the
 /// projects add up to; where the list names every project, no item of a
-/// flat list with the `file` of none of them; and, where neither that
-/// list nor `roots.used` is truncated, the roots of `roots.used` as the
-/// projects' own, in the list's order.
+/// flat list with the `file` of none of them; the roots of `roots.used`
+/// as the projects' own, in the list's order, as far as the list shows
+/// them, whatever is truncated.
 pub(super) fn roots(roots: &Roots) -> Result<(), ProfileError> {
     let beside =
         roots.by_project.total() > 0 || roots.dropped.total() > 0 || roots.passed_over.total() > 0;

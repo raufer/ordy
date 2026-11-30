@@ -30,7 +30,7 @@ The files under [`upstream/`](../../../../upstream/AGENTS.md) are no tests of ou
 
 ## One integration binary
 
-**A crate has one integration binary, `tests/it/`,** because each binary costs a link. A concern is one file under `tests/it/`, declared by a `mod` line of its `main.rs`. A folder holds at most 15 Rust files directly (`STRUCT-006`), so a binary past that groups its concerns in folders, as [`tools/xtask/tests/verify/`](../../../../tools/xtask/tests/verify/main.rs) does. Nothing yet holds that a crate has one binary.
+**A crate has one integration binary, `tests/it/`,** because each binary costs a link, save a test that must have a process to itself, as the one that counts what a reading allocates has in [`crates/contexts/engine/ports/ports/tests/allocated/`](../../../../crates/contexts/engine/ports/ports/tests/allocated/main.rs), since an allocator's count is its whole process's. A concern is one file under `tests/it/`, declared by a `mod` line of its `main.rs`. A folder holds at most 15 Rust files directly (`STRUCT-006`), so a binary past that groups its concerns in folders, as [`tools/xtask/tests/verify/`](../../../../tools/xtask/tests/verify/main.rs) does. Nothing yet holds that a crate has one binary.
 
 An integration test may read a file that is committed beside it, as the goldens' test does, and a host's test starts the built program. A unit test does neither.
 

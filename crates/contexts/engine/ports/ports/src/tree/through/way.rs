@@ -68,6 +68,8 @@ impl Ways {
         let mut place = Place::Folder(TOP);
         let mut met = self.starts(listing, link, &mut reading, &mut place);
         while met.is_ok() {
+            #[cfg(test)]
+            super::cost::step(1);
             let Some(target) = reading.last_mut() else {
                 break;
             };
@@ -82,6 +84,8 @@ impl Ways {
             };
             let slash = rest.iter().position(|byte| *byte == b'/');
             let part = slash.and_then(|slash| rest.get(..slash)).unwrap_or(rest);
+            #[cfg(test)]
+            super::cost::step(part.len() + 1);
             target.rest = slash.and_then(|slash| rest.get(slash + 1..));
             met = self.steps(listing, part, &mut reading, &mut place);
         }
@@ -89,6 +93,8 @@ impl Ways {
             // Each link whose target is still being read met, at a name,
             // the link that does not lead inside: it leads as that one.
             for target in reading {
+                #[cfg(test)]
+                super::cost::step(1);
                 self.know(target.link, Known::Led(Err(why)));
             }
             return Err(why);
@@ -119,6 +125,8 @@ impl Ways {
             link,
             rest: Some(target),
         });
+        #[cfg(test)]
+        super::cost::hold(reading.capacity() * size_of::<Target<'tree>>());
         if target.is_empty() {
             return Err(NotThrough::Nothing);
         }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering's lines of the list by project: a line for each project with what it gave, each text of a repository's own file escaped, and no more than the first ten of a list.
+//! The rendering's lines of the list by project: a line for each project with its own roots, each text of a repository's own file escaped, and no more than the first ten of a list.
 
 use std::fmt::Write as _;
 
@@ -10,7 +10,7 @@ use super::made::{profile, project, top, unread};
 use crate::render;
 
 /// Returns the rendering of the result of `ordy profile` that carries `held`, with no next action.
-fn rendered(held: &formats::Profile) -> String {
+pub(super) fn rendered(held: &formats::Profile) -> String {
     render(&Output::new(
         "ordy profile",
         Outcome::Result {
@@ -39,14 +39,14 @@ fn stated(folder: &str, file: &str) -> UsedRoot {
     }
 }
 
-/// Each project is rendered on a line of its own: its file, or that it is the top with none; the roots that it gave and whether they are stated or inferred; the roots that it dropped, each with the path judged for it where it has one; and why it was passed over.
+/// Each project is rendered on a line of its own: its file, or that it is the top with none; its own roots and whether they are stated or inferred; the roots that it dropped, each with the path judged for it where it has one; and why it was passed over.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with no next action. Its top holds no file and gave the top, inferred; the project of `app/pyproject.toml` gave `app/src` and `app/lib`, stated, and dropped `app/data`, judged by `app/data/assets`, and `app/gone`; and the project of `lib/pyproject.toml` gave `lib/src`, inferred, and was passed over for a form that is not read, its backend being `maturin`.
+/// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with no next action. Its top holds no file and is rooted at the top, inferred; the project of `app/pyproject.toml` is rooted at `app/src` and `app/lib`, stated, and dropped `app/data`, judged by `app/data/assets`, and `app/gone`; and the project of `lib/pyproject.toml` is rooted at `lib/src`, inferred, and was passed over for a form that is not read, its backend being `maturin`.
 ///
 /// Expected behavior:
 /// - under `projects: 3` stand three lines, in the list's order, exactly as below: the top named as holding no `pyproject.toml`; `app`'s two roots and then `stated`, and after `dropped` its two roots, the first `through` the path judged; and `lib`'s root, `inferred`, and after `passed over` the why and its words.
 #[test]
-fn each_project_is_rendered_on_one_line_with_what_it_gave() {
+fn each_project_is_rendered_on_one_line_with_its_own_roots() {
     let by = "app/pyproject.toml";
     let form = Why::Form {
         detail: "the build backend `maturin` is not read".to_owned(),
@@ -100,7 +100,7 @@ fn each_project_is_rendered_on_one_line_with_what_it_gave() {
 
 /// A project's line writes its file, its roots, the roots that it dropped with their paths judged, and the words of its why each as a text of a repository's own file is written: a character that would move the terminal is escaped.
 ///
-/// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with no next action, with, after the top, two projects: that of `con\rf/pyproject.toml`, a carriage return in its folder's name, which gave that folder, inferred, and dropped `li\u{1b}[2Jb`, an escape character in it, judged by `li\u{1b}[2Jb/sh\nop`, a line feed in it; and that of `z\u{202e}/pyproject.toml`, a bidirectional override in its folder's name, which gave that folder, inferred, and was passed over for an invalid file, with the words `bad\u{7}key`, a bell in them.
+/// Scenario: the result of `ordy profile` for a graph of 2 source files is rendered with no next action, with, after the top, two projects: that of `con\rf/pyproject.toml`, a carriage return in its folder's name, which is rooted at that folder, inferred, and dropped `li\u{1b}[2Jb`, an escape character in it, judged by `li\u{1b}[2Jb/sh\nop`, a line feed in it; and that of `z\u{202e}/pyproject.toml`, a bidirectional override in its folder's name, which is rooted at that folder, inferred, and was passed over for an invalid file, with the words `bad\u{7}key`, a bell in them.
 ///
 /// Expected behavior:
 /// - the first project's line writes the carriage return as `\u000d`, the escape character as `\u001b` and the line feed as `\u000a`;

@@ -23,8 +23,20 @@ written.workspace = true
 # integration binary: a suite is a test's dependency alone (MAP-012). The
 # reference model, which the reading of a tree's links through is held equal
 # to on drawn trees, and the draws of those trees: `fastrand`'s generator,
-# fixed by the seed that each test states.
+# fixed by the seed that each test states. And `peak_alloc`, the allocator
+# of the test binary `allocated`, which counts the bytes that a reading
+# allocates: the `unsafe` that an allocator needs stands in that crate, and
+# none in this tree.
 [dev-dependencies]
 fastrand = { version = "2.5.0", default-features = false }
 model = { path = "../../../../../tools/model", version = "0.0.1" }
+peak_alloc = { version = "0.3.0", default-features = false }
 ports-suite.workspace = true
+
+# The one exception to a crate's one integration binary: what a reading
+# allocates is counted by a binary of its own, since an allocator is a
+# binary's and its count is the whole process's, which the one test that
+# reads it shares with no other.
+[[test]]
+name = "allocated"
+path = "tests/allocated/main.rs"

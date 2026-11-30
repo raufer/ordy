@@ -14,7 +14,7 @@ pub(super) type Why = String;
 /// How many characters the words of a form that is not read carry of a name that they quote, at most.
 const QUOTED: usize = 48;
 
-/// Returns `name` as the words of a form that is not read (1.31) quote it between their backticks: each backtick of it written as `\x60`, so that no name ends the words' own backticks, and no more than the first [`QUOTED`] characters of what is so written, never a part of one `\x60`, with `…` after them where the name is longer.
+/// Returns `name` as the reader's words quote it between their backticks, the words of a form that is not read (1.31) and of an invalid file (1.30): each backtick of it written as `\x60`, so that no name ends the words' own backticks, and each backslash as two, so that what is written gives the name back; and no more than the first [`QUOTED`] characters of what is so written, never a part of one `\x60` or of one doubled backslash, with `…` after them where the name is longer. The cut counts the characters as they are written, since it is the written words that an output bounds.
 ///
 /// The longest words around a name hold 68 characters, so the words
 /// with their name hold 117 at most, fewer than the 128 at which an
@@ -22,20 +22,26 @@ const QUOTED: usize = 48;
 /// the name is what is cut. Held by
 /// `a_long_name_is_cut_inside_the_words_of_a_form_that_is_not_read` and
 /// `a_backtick_in_a_name_is_written_so_that_it_ends_no_backticks_of_the_words`,
+/// and `a_backslash_in_a_name_is_written_as_two_so_that_the_name_reads_back`,
 /// in `src/tests/form.rs`.
 pub(super) fn quoted(name: &str) -> String {
     let mut written = String::new();
     let mut held = 0_usize;
     for character in name.chars() {
-        let size = if character == '`' { 4 } else { 1 };
+        let as_written: &str = match character {
+            '`' => "\\x60",
+            '\\' => "\\\\",
+            _ => "",
+        };
+        let size = as_written.len().max(1);
         if held + size > QUOTED {
             written.push('…');
             return written;
         }
-        if character == '`' {
-            written.push_str("\\x60");
-        } else {
+        if as_written.is_empty() {
             written.push(character);
+        } else {
+            written.push_str(as_written);
         }
         held += size;
     }

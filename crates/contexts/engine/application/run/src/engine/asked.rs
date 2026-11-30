@@ -88,6 +88,15 @@ pub enum Unanswered {
         /// Why it could not be read, in the words of what refused.
         why: String,
     },
+    /// The entries that the tree at the folder asked of lists are no tree's.
+    NotATree {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// The first path, in the order of paths, that is listed twice or beneath a path at which an entry stands, as the tree writes a path.
+        path: String,
+        /// Whether the path is listed twice; where it is not, it is listed beneath a path at which an entry stands.
+        twice: bool,
+    },
     /// The graph of the files that were read could not be built, or their roots could not be found: a fault of the engine's own, and none of the files.
     Unbuilt {
         /// The folder that was asked of, as it was given.
@@ -119,6 +128,19 @@ impl fmt::Display for Unanswered {
             Self::Unreadable { folder, why } => write!(
                 formatter,
                 "`{folder}`, or what it holds, could not be read: {why}. Mend what refused, and ask again."
+            ),
+            Self::NotATree {
+                folder,
+                path,
+                twice,
+            } => write!(
+                formatter,
+                "The tree at `{folder}` lists `{path}` {}. Mend what lists it, and ask again.",
+                if *twice {
+                    "twice"
+                } else {
+                    "beneath a file, a link or a nested tree"
+                }
             ),
             Self::Unbuilt { folder, why } => write!(
                 formatter,

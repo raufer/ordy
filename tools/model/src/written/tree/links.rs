@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reading of a tree through its links: where each link leads, read from the entries alone, what stands at each path, each link left out at a path with why, and whether the reading is cut at the bound (1.33 to 1.66 of `docs/spec/graph.md`). Nothing of the codebase's reading asks it.
+//! The reading of a tree through its links: where each link leads, read from the entries alone, what stands at each path, each link left out at a path with why, and whether the reading is cut at the bound (1.33 to 1.66 of `docs/spec/graph.md`). The model's reading of a codebase asks it.
 
 use super::{Entry, Stands};
 

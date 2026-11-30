@@ -12,9 +12,11 @@
 //! folder being read or for the open folders, and the room that
 //! `Walk::held` and `Reader::held` read. Not held: a loop over the
 //! listing's own tables or over bytes already in hand, which takes no
-//! step; a comparison on a name's `sorted()` bytes; the library's sorts;
-//! and what a reading keeps on the heap in a field, or behind a row,
-//! that those two do not read. `cost/roads.rs` holds the counted roads
+//! step; a comparison on a name's `sorted()` bytes; and the library's
+//! sorts. What a reading keeps on the heap in a field, or behind a row,
+//! that those two do not read is held, not here, by
+//! `a_reading_holds_at_most_half_its_listing_beyond_its_answer`, in the
+//! crate's integration binary. `cost/roads.rs` holds the counted roads
 //! one by one.
 //!
 //! The listing's bytes are those of its paths and its targets; the

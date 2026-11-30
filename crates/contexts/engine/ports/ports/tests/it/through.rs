@@ -8,6 +8,7 @@ use fastrand::Rng;
 use model::written as modelled;
 use ordy_ports::{Entry, NotATree, NotThrough, ReadThrough, Stands, TreePath, read_through};
 
+mod allocated;
 mod bound;
 mod codebase;
 mod near;

@@ -23,8 +23,13 @@
 //! takes, at each step of a walk, the room of the path that it writes,
 //! of the rows of the folders that it reads at once and of the open
 //! folders, and the targets that are read at once. It takes nothing
-//! that a row or another field keeps on the heap, and no test holds
-//! that. A build that is no test's holds no counter and counts nothing.
+//! that a row or another field keeps on the heap: that is held by what
+//! a reading allocates, in the crate's integration binary, by
+//! `a_reading_holds_at_most_half_its_listing_beyond_its_answer`, which
+//! takes the most bytes allocated at once while a reading runs, less
+//! the answer that it returns, and so sees what is kept where it passes
+//! what the answer still gains. A build that is no test's holds no
+//! counter and counts nothing.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -227,7 +232,8 @@ impl<T> Stack<T> {
     }
 
     /// Returns the room of the stack's own rows, and nothing that a row
-    /// keeps on the heap.
+    /// keeps on the heap, which the test of what a reading allocates
+    /// holds.
     #[cfg(test)]
     pub(super) fn held(&self) -> usize {
         self.0.capacity() * size_of::<T>()

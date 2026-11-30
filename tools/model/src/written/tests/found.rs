@@ -2,7 +2,8 @@
 //! The tests of which entries of a tree are the codebase's files, and of how its roots are found, each against a statement of section 1 of `docs/spec/graph.md`.
 
 use crate::written::{
-    Dropped, Entry, Left, Passed, Project, Root, Source, Stands, States, TOP, Unfound, Why, held,
+    Dropped, Entry, Left, NotThrough, Passed, Project, Root, Source, Stands, States, TOP, Unfound,
+    Why, held,
 };
 
 use super::{Lists, itself, lists, owned, project, stated};
@@ -26,13 +27,13 @@ fn inferred(folders: &[&str]) -> Vec<Root> {
         .collect()
 }
 
-/// The codebase's files are the tree's files that end in `.py`, and a link, a nested tree and such a file whose path is no text are left out, each with why, whatever order the entries were given in.
+/// The codebase's files are the files that stand in the tree and end in `.py`, one at the path of a link to a file among them, and a link that leads to nothing, a nested tree and such a file whose path is no text are left out, each with why, whatever order the entries were given in.
 ///
-/// Scenario: a tree gives twelve entries: the files `a.py`, `pkg/__init__.py`, `b.pyi`, `notes.txt` and `data.npy`, whose name ends in `py` with no dot before it; `.py` and `pkg/.py`, each named `.py` alone; a link at `link.py`, whose target is `a.py`; a nested tree at `vendor`; two files whose names are no UTF-8, one that ends in `.py` and one that ends in `.txt`; and a file named `.py` alone in a folder whose name is no UTF-8. They are read as given, and again in the reverse order.
+/// Scenario: a tree gives thirteen entries: the files `a.py`, `pkg/__init__.py`, `b.pyi`, `notes.txt` and `data.npy`, whose name ends in `py` with no dot before it; `.py` and `pkg/.py`, each named `.py` alone; a link at `link.py`, whose target is `a.py`, and one at `gone.py`, whose target, `absent.py`, names nothing of the tree; a nested tree at `vendor`; two files whose names are no UTF-8, one that ends in `.py` and one that ends in `.txt`; and a file named `.py` alone in a folder whose name is no UTF-8. They are read as given, and again in the reverse order.
 ///
 /// Expected behavior:
-/// - the codebase's files are `a.py` and `pkg/__init__.py`, in the order of their paths;
-/// - left out are the file whose path is no text and ends in `.py`, the link and the nested tree, in the order of their paths, each with which it is;
+/// - the codebase's files are `a.py`, `link.py`, which stands at the path of the link that leads to `a.py`, and `pkg/__init__.py`, in the order of their paths;
+/// - left out are the file whose path is no text and ends in `.py`, the link `gone.py`, as one that leads to nothing, and the nested tree, in the order of their paths, each with which it is;
 /// - the stub, the text file, `data.npy`, the three files named `.py` alone, the one whose path is no text among them, and the file of no text that ends in `.txt` are neither;
 /// - the entries given in the reverse order are read alike.
 #[test]
@@ -48,6 +49,7 @@ fn the_codebase_s_files_are_the_tree_s_files_that_end_in_py_and_a_link_and_a_nes
         Entry::at(".py", Stands::File),
         Entry::at("pkg/.py", Stands::File),
         Entry::at("link.py", Stands::Link(b"a.py".to_vec())),
+        Entry::at("gone.py", Stands::Link(b"absent.py".to_vec())),
         Entry::at("vendor", Stands::Nested),
         Entry {
             path: no_text(b".py"),
@@ -63,16 +65,16 @@ fn the_codebase_s_files_are_the_tree_s_files_that_end_in_py_and_a_link_and_a_nes
         },
     ];
 
-    let read = held(&entries);
+    let read = held(&entries).expect("the entries are a tree's");
     entries.reverse();
-    let otherwise = held(&entries);
+    let otherwise = held(&entries).expect("the entries are a tree's");
 
-    assert_eq!(read.files, owned(&["a.py", "pkg/__init__.py"]));
+    assert_eq!(read.files, owned(&["a.py", "link.py", "pkg/__init__.py"]));
     assert_eq!(
         read.left_out,
         [
             (no_text(b".py"), Left::NotText),
-            (b"link.py".to_vec(), Left::Link),
+            (b"gone.py".to_vec(), Left::Link(NotThrough::Nothing)),
             (b"vendor".to_vec(), Left::Nested),
         ]
     );

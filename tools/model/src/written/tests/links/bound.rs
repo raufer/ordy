@@ -152,7 +152,7 @@ fn a_link_read_through_under_another_counts_as_one_path_with_what_stands_under_i
 ///
 /// Expected behavior:
 /// - the first link in the order of the paths, `d00/to01`, is left out as past the bound, and the reading is cut at the bound;
-/// - each of the 132 links is left out at its own path as past the bound, and no file stands at a link's path.
+/// - each of the 132 links is left out at its own path as past the bound, and no file stands at a path through a link.
 #[test]
 fn folders_that_each_link_to_every_other_are_read_up_to_the_bound_and_no_further() {
     let mut tree = Vec::new();

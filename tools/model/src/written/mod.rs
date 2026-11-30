@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into its edges: which of a tree's entries are its files, how its roots are found, each file's kind and its module name, the file that a dotted name gives, and what each import names, and the line that each edge keeps (1.7 to 1.32 and 2.18 to 2.53 of `docs/spec/graph.md`).
+//! A codebase as written, read into its edges: which of a tree's entries are its files, how its roots are found, each file's kind and its module name, the file that a dotted name gives, and what each import names, and the line that each edge keeps (1.7 to 1.32, 1.67 to 1.78 and 2.18 to 2.53 of `docs/spec/graph.md`).
 //!
 //! `tree.rs` reads a tree's entries into the codebase's files and what is
-//! left out, and `tree/links.rs` holds the reading of a tree through its links (1.33 to 1.66), which the codebase's reading does not ask; `stated.rs` reads what a project's file states of its roots,
+//! left out, from the reading of the tree through its links (1.33 to 1.66), which `tree/links.rs` holds; `stated.rs` reads what a project's file states of its roots,
 //! its tables given as the values of `value.rs`, with what stands beside
 //! it, of `beside.rs`;
 //! `roots.rs` finds its roots, given, stated or inferred;
@@ -46,5 +46,7 @@ pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };
 pub use stated::{Reading, stated};
-pub use tree::{Entry, Held, Left, NotATree, NotThrough, Stands, Through, held, through};
+pub use tree::{
+    Entry, Held, Left, NotATree, NotThrough, Stands, Through, Unfounded, held, through,
+};
 pub use value::Value;

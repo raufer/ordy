@@ -6,6 +6,7 @@
 pub enum Beside {
     /// A file of this name.
     File(String),
-    /// A link of this name, which is not read through (1.12).
+    /// A link of this name that is left out at its path (1.14): one that
+    /// is read through is what stands there (1.78).
     Link(String),
 }

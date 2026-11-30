@@ -12,10 +12,10 @@ use crate::room::{room, working};
 
 /// The working tree of a checkout lists its links so that its listing, read through them, is the reading written out for the suite's tree of links.
 ///
-/// Scenario: the suite's tree of links, six files, a nested repository and twenty-four links, one of each kind that a reading through links meets, is recorded in a repository whose working tree is a clean checkout of it.
+/// Scenario: the suite's tree of links, six files, a nested repository and thirty-one links, one of each kind that a reading through links meets, is recorded in a repository whose working tree is a clean checkout of it.
 ///
 /// Expected behavior:
-/// - the working tree lists nothing beneath a link, and each link with its recorded target, byte for byte: a composed letter, a `\`, a space at the end, a `./` in front and a doubled `/` among them;
+/// - the working tree lists nothing beneath a link, and each link with its recorded target, byte for byte: a composed letter, a `\`, a space at the end, a `./` in front, a doubled `/`, a decomposed letter, a line feed at the end, a space at the start, a tab, `%20` and a target of 36 bytes among them;
 /// - its listing is a tree's, and read through its links it is the reading written out: each file with the path of the file whose bytes it holds, the nested tree, each link left out with why, and not cut at the bound;
 /// - it gives the recorded bytes at the path of the file whose bytes each file holds.
 #[test]

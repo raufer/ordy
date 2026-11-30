@@ -39,6 +39,22 @@ enum Lie {
     Twice,
     /// It gives the bytes of `lib/sub/deep.py` for those of `lib/core.py`.
     OtherBytes,
+    /// It gives every target with a plain letter and its combining accent
+    /// written as the one composed letter.
+    Composed,
+    /// It gives of every target its first line alone.
+    FirstLine,
+    /// It gives of every target its first 32 bytes alone.
+    Buffered,
+    /// It gives every target with each name and the part `..` after it
+    /// struck.
+    PairsStruck,
+    /// It gives every target without the white space at its start.
+    StartTrimmed,
+    /// It gives every target with a space for each tab.
+    TabAsSpace,
+    /// It gives every target with a space for each `%20`.
+    PercentDecoded,
 }
 
 /// A tree in memory that lies of its links in one way.
@@ -63,6 +79,40 @@ fn retarget(entries: &mut [Entry], link: &str, given: &str) {
     for entry in entries.iter_mut().filter(at) {
         entry.stands = Stands::Link(given.as_bytes().to_vec());
     }
+}
+
+/// Gives each link of `entries` the target that `rule` makes of its own.
+fn retarget_each(entries: &mut [Entry], rule: impl Fn(&[u8]) -> Vec<u8>) {
+    for entry in entries {
+        if let Stands::Link(target) = &entry.stands {
+            entry.stands = Stands::Link(rule(target));
+        }
+    }
+}
+
+/// Returns `bytes` with `to` for each `from`.
+fn replaced(bytes: &[u8], from: &str, to: &str) -> Vec<u8> {
+    let text = String::from_utf8_lossy(bytes);
+    if text.as_bytes() == bytes {
+        text.replace(from, to).into_bytes()
+    } else {
+        bytes.to_vec()
+    }
+}
+
+/// Returns `target` with each name and the part `..` after it struck, as
+/// a tidying of the text of a path does.
+fn pairs_struck(target: &[u8]) -> Vec<u8> {
+    let mut parts: Vec<&[u8]> = Vec::new();
+    for part in target.split(|byte| *byte == b'/') {
+        let named = |last: &&[u8]| !last.is_empty() && *last != b"." && *last != b"..";
+        if part == b".." && parts.last().is_some_and(named) {
+            parts.pop();
+        } else {
+            parts.push(part);
+        }
+    }
+    parts.join(&b'/')
 }
 
 impl Tree for Liar {
@@ -92,6 +142,26 @@ impl Tree for Liar {
                 entries.extend(beneath);
             }
             Lie::Twice => entries.push(file("lib/core.py")),
+            Lie::Composed => {
+                retarget_each(&mut entries, |target| {
+                    replaced(target, "e\u{301}", "\u{e9}")
+                });
+            }
+            Lie::FirstLine => retarget_each(&mut entries, |target| {
+                let line = target.split(|byte| *byte == b'\n').next();
+                line.unwrap_or(target).to_vec()
+            }),
+            Lie::Buffered => retarget_each(&mut entries, |target| {
+                target.get(..32).unwrap_or(target).to_vec()
+            }),
+            Lie::PairsStruck => retarget_each(&mut entries, pairs_struck),
+            Lie::StartTrimmed => {
+                retarget_each(&mut entries, |target| target.trim_ascii_start().to_vec());
+            }
+            Lie::TabAsSpace => retarget_each(&mut entries, |target| replaced(target, "\t", " ")),
+            Lie::PercentDecoded => {
+                retarget_each(&mut entries, |target| replaced(target, "%20", " "));
+            }
         }
         entries.sort();
         Ok(entries)
@@ -284,4 +354,102 @@ fn a_tree_that_lists_a_path_twice_fails_the_check_of_its_links() {
 #[should_panic(expected = "are those of `lib/core.py`")]
 fn a_tree_that_gives_other_bytes_fails_the_check_of_its_links() {
     check(Lie::OtherBytes);
+}
+
+/// A tree that gives each target with its letters composed fails the check of its links.
+///
+/// Scenario: the suite's tree of links, behind a tree that gives every target with a plain letter and its combining accent written as the one composed letter, as a system that composes names may, is held to the check. One prepared target holds such a pair: that of `links/decomposed.py`, which would then lead to `lib/café.py`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the link `links/decomposed.py` is listed with its prepared target, byte for byte.
+#[test]
+#[should_panic(
+    expected = "the link `links/decomposed.py` is listed with its prepared target, byte for byte"
+)]
+fn a_tree_that_gives_each_target_with_its_letters_composed_fails_the_check_of_its_links() {
+    check(Lie::Composed);
+}
+
+/// A tree that gives of each target its first line alone fails the check of its links.
+///
+/// Scenario: the suite's tree of links, behind a tree that gives of every target what stands before its first line feed, as a reader of a link that is written as a plain file may, is held to the check. One prepared target holds a line feed: that of `links/lined.py`, at its end, which would then lead to `lib/core.py`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the link `links/lined.py` is listed with its prepared target, byte for byte.
+#[test]
+#[should_panic(
+    expected = "the link `links/lined.py` is listed with its prepared target, byte for byte"
+)]
+fn a_tree_that_gives_of_each_target_its_first_line_alone_fails_the_check_of_its_links() {
+    check(Lie::FirstLine);
+}
+
+/// A tree that gives of each target its first 32 bytes alone fails the check of its links.
+///
+/// Scenario: the suite's tree of links, behind a tree that reads every target into 32 bytes, is held to the check. One prepared target holds more: that of `links/long.py`, 36 bytes, which would then name `cor` in `lib`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the link `links/long.py` is listed with its prepared target, byte for byte.
+#[test]
+#[should_panic(
+    expected = "the link `links/long.py` is listed with its prepared target, byte for byte"
+)]
+fn a_tree_that_gives_of_each_target_its_first_32_bytes_alone_fails_the_check_of_its_links() {
+    check(Lie::Buffered);
+}
+
+/// A tree that strikes each name and the part `..` after it from a target fails the check of its links.
+///
+/// Scenario: the suite's tree of links, behind a tree that gives every target tidied as text, each name struck with the part `..` after it, is held to the check. One prepared target holds such a pair: that of `links/struck.py`, `../absent/../lib/core.py`, which leads to nothing since the tree holds no `absent`, and which would then lead to `lib/core.py`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the link `links/struck.py` is listed with its prepared target, byte for byte.
+#[test]
+#[should_panic(
+    expected = "the link `links/struck.py` is listed with its prepared target, byte for byte"
+)]
+fn a_tree_that_strikes_a_name_and_the_part_after_it_from_a_target_fails_the_check_of_its_links() {
+    check(Lie::PairsStruck);
+}
+
+/// A tree that gives each target without the white space at its start fails the check of its links.
+///
+/// Scenario: the suite's tree of links, behind a tree that gives every target without the white space at its start, is held to the check. One prepared target opens with a space: that of `links/led.py`, which would then lead to `lib/core.py`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the link `links/led.py` is listed with its prepared target, byte for byte.
+#[test]
+#[should_panic(
+    expected = "the link `links/led.py` is listed with its prepared target, byte for byte"
+)]
+fn a_tree_that_gives_each_target_without_the_space_at_its_start_fails_the_check_of_its_links() {
+    check(Lie::StartTrimmed);
+}
+
+/// A tree that gives each target with a space for each tab fails the check of its links.
+///
+/// Scenario: the suite's tree of links, behind a tree that gives every target with a space for each tab, is held to the check. One prepared target holds a tab: that of `links/tabbed.py`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the link `links/tabbed.py` is listed with its prepared target, byte for byte.
+#[test]
+#[should_panic(
+    expected = "the link `links/tabbed.py` is listed with its prepared target, byte for byte"
+)]
+fn a_tree_that_gives_each_target_with_a_space_for_each_tab_fails_the_check_of_its_links() {
+    check(Lie::TabAsSpace);
+}
+
+/// A tree that gives each target with its `%20` decoded fails the check of its links.
+///
+/// Scenario: the suite's tree of links, behind a tree that gives every target with a space for each `%20`, as a reader of addresses does, is held to the check. One prepared target holds `%20`: that of `links/percent.py`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the link `links/percent.py` is listed with its prepared target, byte for byte.
+#[test]
+#[should_panic(
+    expected = "the link `links/percent.py` is listed with its prepared target, byte for byte"
+)]
+fn a_tree_that_gives_each_target_with_its_percent_20_decoded_fails_the_check_of_its_links() {
+    check(Lie::PercentDecoded);
 }

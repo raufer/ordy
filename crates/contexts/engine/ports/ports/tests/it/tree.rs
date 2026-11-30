@@ -5,8 +5,8 @@
 use std::path::Path;
 
 use ordy_ports::{
-    MemoryFolders, MemoryRevisions, MemoryTree, Revision, Revisions as _, Tree, TreeError,
-    WorkingTrees as _,
+    LeftOut, MemoryFolders, MemoryRevisions, MemoryTree, NotThrough, Revision, Revisions as _,
+    Tree, TreeError, TreePath, WorkingTrees as _,
 };
 use ports_suite::tree::{
     Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
@@ -50,7 +50,7 @@ fn the_in_memory_form_holds_what_it_was_given_in_the_order_of_the_paths() {
 
 /// The in-memory form lists its links so that its listing, read through them, is the reading written out for the suite's tree of links.
 ///
-/// Scenario: the suite's tree of links, six files, a nested tree and twenty-four links, one of each kind that a reading through links meets, stands in memory at the fixed revision `r1`.
+/// Scenario: the suite's tree of links, six files, a nested tree and thirty-one links, one of each kind that a reading through links meets and one for each way in which an adapter may give a target otherwise than the link holds it, stands in memory at the fixed revision `r1`.
 ///
 /// Expected behavior:
 /// - the tree lists nothing beneath a link, and each link with its prepared target, byte for byte;
@@ -64,6 +64,34 @@ fn the_in_memory_form_lists_its_links_so_that_they_are_read_through_to_the_readi
 
     let tree = tree.expect("a prepared tree stands in memory");
     assert_reads_links_through(&tree, &prepared, &Prepared::linked_read_through());
+}
+
+/// The in-memory form gives a target that no disk holds as it was put: one with a NUL byte, and an empty one.
+///
+/// Scenario: the suite's tree of links stands in memory with two links more, which no disk holds and so no adapter of a disk is given: `links/nul.py`, whose target is `../lib/core.py`, a NUL byte and `junk`, and `links/empty`, whose target is empty. The reading written out for the suite's tree is given the two, each left out as leading to nothing: a NUL byte is a byte of a name, and the tree holds no name `core.py` with one; and an empty target leads to nothing.
+///
+/// Expected behavior:
+/// - the tree lists nothing beneath a link, and each link with its target as it was put, byte for byte, the NUL byte and what follows it among them, and the empty one;
+/// - its listing is a tree's, and read through its links it is the reading written out with the two links left out, each as leading to nothing;
+/// - it gives the prepared bytes at the path of the file whose bytes each file holds.
+#[test]
+fn the_in_memory_form_gives_a_target_that_no_disk_holds_as_it_was_put() {
+    let prepared = Prepared::linked()
+        .link("links/nul.py", b"../lib/core.py\0junk")
+        .link("links/empty", b"");
+    let mut expected = Prepared::linked_read_through();
+    for at in ["links/nul.py", "links/empty"] {
+        expected.left_out.push(LeftOut {
+            path: TreePath::new(at).expect("the path names a place inside a tree"),
+            why: NotThrough::Nothing,
+        });
+    }
+    expected.left_out.sort();
+
+    let tree = held(&prepared, "r1");
+
+    let tree = tree.expect("a prepared tree stands in memory");
+    assert_reads_links_through(&tree, &prepared, &expected);
 }
 
 /// The in-memory form gives its tokens as they are asked.

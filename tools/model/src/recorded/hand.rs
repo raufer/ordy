@@ -9,25 +9,32 @@ use super::tree::{Text, Tree};
 type File = (&'static str, &'static str);
 
 /// Returns the tree `name` of `files`, under `roots` in every order and
-/// then `last`, with the `projects` that give those roots.
-fn made(
+/// then `last`, with the `projects` that give those roots; none where
+/// what a file is said to hold cannot be read, so that a description
+/// typed wrongly makes no tree, and the census misses it.
+pub(super) fn made(
     name: &str,
     roots: &[&str],
     last: &[&str],
     projects: &[(&str, &[&str])],
     files: &[File],
-) -> Tree {
+) -> Option<Tree> {
     let owned = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect();
     let mut asked = Vec::new();
     let mut held = Vec::new();
     for (path, written) in files {
         let statement = written.strip_prefix("? ");
         asked.extend(statement.map(|_| (*path).to_owned()));
-        let text = Text::read(statement.unwrap_or(written)).unwrap_or(Text::Nothing);
+        let written = statement.unwrap_or(written);
+        let text = if written.is_empty() {
+            Text::Nothing
+        } else {
+            Text::read(written)?
+        };
         held.push(((*path).to_owned(), text));
     }
     held.sort();
-    Tree {
+    Some(Tree {
         name: name.to_owned(),
         roots: owned(roots),
         last: owned(last),
@@ -37,11 +44,11 @@ fn made(
             .collect(),
         files: held,
         asked,
-    }
+    })
 }
 
 /// Returns the trees of several roots and projects.
-fn of_projects() -> Vec<Tree> {
+fn of_projects() -> Vec<Option<Tree>> {
     vec![
         made(
             "two-roots-of-one-project",
@@ -102,7 +109,7 @@ fn of_projects() -> Vec<Tree> {
 
 /// Returns the trees of the forms of a statement: each level of a
 /// relative name, and each form from the top.
-fn of_forms() -> Vec<Tree> {
+fn of_forms() -> Vec<Option<Tree>> {
     vec![
         made(
             "levels",
@@ -168,7 +175,7 @@ fn of_forms() -> Vec<Tree> {
 
 /// Returns the trees of what a package's file holds: a name that it
 /// makes, and an assignment to `__path__` in each place.
-fn of_a_package_file() -> Vec<Tree> {
+fn of_a_package_file() -> Vec<Option<Tree>> {
     vec![
         made(
             "what-an-init-makes",
@@ -244,7 +251,7 @@ fn of_a_package_file() -> Vec<Tree> {
 
 /// Returns the tree of a part that a namespace package lacks: inside a
 /// regular package, and at the top.
-fn of_a_part_lacking() -> Tree {
+fn of_a_part_lacking() -> Option<Tree> {
     made(
         "inside-a-regular-package",
         &["a", "b"],
@@ -280,7 +287,7 @@ fn of_a_part_lacking() -> Tree {
 /// by a `__getattr__` that answers for no name. A name that the file
 /// makes is asked of each, and of `ns` one that it does not make and
 /// that no portion holds, and a module of its other portion (2.21).
-fn of_a_namespace_file() -> Tree {
+fn of_a_namespace_file() -> Option<Tree> {
     made(
         "what-a-namespace-init-makes",
         &["a", "b"],
@@ -308,5 +315,5 @@ pub fn hand() -> Vec<Tree> {
     trees.extend(of_a_package_file());
     trees.push(of_a_part_lacking());
     trees.push(of_a_namespace_file());
-    trees
+    trees.into_iter().flatten().collect()
 }

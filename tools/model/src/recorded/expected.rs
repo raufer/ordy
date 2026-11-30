@@ -52,7 +52,7 @@ pub struct Gives {
 /// Returns whether what Python holds for a package, `held`, is a
 /// namespace package of `tree`: no file, or an `__init__.py` that extends
 /// its path.
-fn namespace(tree: &Tree, held: Option<&String>) -> bool {
+pub(super) fn namespace(tree: &Tree, held: Option<&String>) -> bool {
     let Some(path) = held else {
         return true;
     };

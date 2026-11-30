@@ -42,17 +42,15 @@ pub enum Differs {
     Less(Given),
 }
 
-/// One bound: a file asked of a tree, the orders on which its answer
-/// differs, the statement that says why, and the whole difference.
+/// One bound: a file asked of a tree, whose answer differs on every order
+/// of the tree's roots, the statement that says why, and the whole
+/// difference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bound {
     /// The tree's name.
     pub tree: &'static str,
     /// The file asked.
     pub file: &'static str,
-    /// The orders, as the text spells them, with a space between two, or
-    /// `*` for every order of the tree.
-    pub orders: &'static str,
     /// The statement.
     pub states: States,
     /// Each thing that the reading gives more or less than Python's
@@ -72,10 +70,15 @@ const fn possible(path: &'static str) -> Given {
 
 /// Every bound that a recorded answer meets. What [`super::expected`]
 /// gives of the recorded answer, with the entry's difference applied, is
-/// what a reading gives: a reading that differs otherwise, a recorded
-/// answer that is another, and an entry that names an answer on which the
-/// reading does not differ so, each fail the tests that hold a reading to
-/// the recorded answers.
+/// what a reading gives. The tests that hold a reading to the recorded
+/// answers fail for a reading that differs otherwise, for an entry that
+/// names an answer on which the reading does not differ so, and for a
+/// recorded answer that GIVES another thing: an answer is held by what
+/// [`super::expected`] makes of it, the files that Python holds as a set
+/// and the kind of its error with the name that the error carries, and
+/// not by its bytes, so that a file written twice, two files in another
+/// order, and one error for another that a reading takes alike, change
+/// nothing here. The recorder's check form alone holds an answer's bytes.
 pub const BOUNDS: &[Bound] = &[
     // `import p.__init__`: Python loads the package's file once more, under
     // that name, and raises nothing; the reading writes a missing import.
@@ -158,7 +161,7 @@ pub const BOUNDS: &[Bound] = &[
     ),
 ];
 
-/// Returns the bound that names `file` of `tree` on every order.
+/// Returns the bound that names `file` of `tree`.
 const fn of(
     tree: &'static str,
     file: &'static str,
@@ -168,7 +171,6 @@ const fn of(
     Bound {
         tree,
         file,
-        orders: "*",
         states,
         differs,
     }
@@ -208,12 +210,10 @@ impl Bound {
     }
 }
 
-/// Returns the bound that names the file `file` of the tree `tree` on the
-/// order that the text spells `order`, with its place in [`BOUNDS`].
+/// Returns the bound that names the file `file` of the tree `tree`, with
+/// its place in [`BOUNDS`].
 #[must_use]
-pub fn bound(tree: &str, file: &str, order: &str) -> Option<(usize, &'static Bound)> {
-    BOUNDS.iter().enumerate().find(|(_, bound)| {
-        let on_order = bound.orders == "*" || bound.orders.split(' ').any(|one| one == order);
-        bound.tree == tree && bound.file == file && on_order
-    })
+pub fn bound(tree: &str, file: &str) -> Option<(usize, &'static Bound)> {
+    let named = |(_, bound): &(usize, &Bound)| bound.tree == tree && bound.file == file;
+    BOUNDS.iter().enumerate().find(named)
 }

@@ -72,7 +72,7 @@ pub fn judge(
                     continue;
                 };
                 let python = expected(tree, file, answer);
-                let named = bound(&tree.name, file, &spelled);
+                let named = bound(&tree.name, file);
                 let stated = match named {
                     None => Some(python.clone()),
                     Some((_, bound)) => bound.applied(&python),

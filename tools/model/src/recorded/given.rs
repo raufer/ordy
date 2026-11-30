@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A tree as the model's own codebase, its roots given in one order (1.16 and 2.40 of `docs/spec/graph.md`).
+//! A tree as the model's own codebase: its roots given in one order (1.16 and 2.40 of `docs/spec/graph.md`), or none given and each of its projects rooted as the tree's description says (1.17, 2.36).
 
 use std::num::NonZeroU32;
 
 use crate::graph::Loads;
-use crate::written::{Codebase, Found, Import, Imported, Origin};
+use crate::written::{Codebase, Found, Import, Imported, Origin, Rooted};
 
 use super::tree::{Text, Tree};
 
@@ -30,12 +30,45 @@ fn bound(path: &str, imported: &Imported) -> Option<String> {
 
 impl Tree {
     /// Returns the tree as a codebase whose roots are given as `order`,
-    /// one of [`Tree::orders`]: each file, each import statement at import
-    /// on the first line of its file, and each name that a file binds at
-    /// its top level, `__path__` among them where 2.37 reads its
-    /// `__init__.py` as extending its path.
+    /// one of [`Tree::orders`].
     #[must_use]
-    pub fn given<'tree>(&'tree self, order: &[String]) -> Codebase {
+    pub fn given(&self, order: &[String]) -> Codebase {
+        self.found(Found::Given(order.to_vec()))
+    }
+
+    /// Returns the tree as a codebase for which no root is given: each
+    /// project of [`Tree::by_project`], in that order, rooted at the roots
+    /// that it gives, in its own order; as inferred where its one root is
+    /// its own folder, and as stated otherwise. A project that gives no
+    /// root is left out.
+    #[must_use]
+    pub fn by_projects(&self) -> Codebase {
+        let rooted = |(folder, roots): (String, Vec<String>)| {
+            let (root, more) = roots.split_first()?;
+            let how = if more.is_empty() && *root == folder {
+                Rooted::Inferred {
+                    root: root.clone(),
+                    dropped: Vec::new(),
+                }
+            } else {
+                Rooted::Stated {
+                    root: root.clone(),
+                    more: more.to_vec(),
+                    dropped: Vec::new(),
+                }
+            };
+            Some((folder, how))
+        };
+        let projects = self.by_project().into_iter().filter_map(rooted);
+        self.found(Found::Projects(projects.collect()))
+    }
+
+    /// Returns the tree as a codebase of whose roots `found` is found:
+    /// each file, each import statement at import on the first line of
+    /// its file, and each name that a file binds at its top level,
+    /// `__path__` among them where 2.37 reads its `__init__.py` as
+    /// extending its path.
+    fn found<'tree>(&'tree self, found: Found) -> Codebase {
         let mut imports = Vec::new();
         let mut binds = Vec::new();
         let statements = |(path, text): &'tree (String, Text)| {
@@ -65,7 +98,7 @@ impl Tree {
         }
         Codebase {
             files: self.files.iter().map(|(path, _)| path.clone()).collect(),
-            found: Found::Given(order.to_vec()),
+            found,
             imports,
             binds,
         }

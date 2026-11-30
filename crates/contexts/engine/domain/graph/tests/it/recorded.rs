@@ -8,19 +8,90 @@ use facts::{
     Body, Clause, ContentId, Defined, Definition, Enclosure, Extractor, Facts, Guard, Header,
     ParseStatus, Place, Within,
 };
-use model::recorded::{Assigned, BOUNDS, Gives, Judged, Text, Tree, families, judge, read};
+use model::recorded::{
+    Assigned, BOUNDS, Gives, Judged, Recording, Text, Tree, families, judge, read,
+};
 use model::{Imported, Origin};
-use ordy_graph::{Certainty, Codebase, Found, Graph, Head, LazyMode, Written, kind, link};
+use ordy_graph::{Certainty, Codebase, Found, Graph, Head, LazyMode, Rooted, Written, kind, link};
 
-/// The recorded files, in the order of the model's families.
-const FILES: [&str; 7] = [
-    include_str!("../../../../../../../tools/model/tests/python/first.txt"),
-    include_str!("../../../../../../../tools/model/tests/python/under-0.txt"),
-    include_str!("../../../../../../../tools/model/tests/python/under-1.txt"),
-    include_str!("../../../../../../../tools/model/tests/python/under-2-held.txt"),
-    include_str!("../../../../../../../tools/model/tests/python/under-2-bare.txt"),
-    include_str!("../../../../../../../tools/model/tests/python/under-3.txt"),
-    include_str!("../../../../../../../tools/model/tests/python/hand.txt"),
+mod asked;
+mod known;
+
+/// The recorded files, each with its family's name, in the order of the
+/// model's families.
+const FILES: [(&str, &str); 18] = [
+    (
+        "first",
+        include_str!("../../../../../../../tools/model/tests/python/first.txt"),
+    ),
+    (
+        "under-0",
+        include_str!("../../../../../../../tools/model/tests/python/under-0.txt"),
+    ),
+    (
+        "under-1",
+        include_str!("../../../../../../../tools/model/tests/python/under-1.txt"),
+    ),
+    (
+        "under-2-held",
+        include_str!("../../../../../../../tools/model/tests/python/under-2-held.txt"),
+    ),
+    (
+        "under-2-bare",
+        include_str!("../../../../../../../tools/model/tests/python/under-2-bare.txt"),
+    ),
+    (
+        "under-3",
+        include_str!("../../../../../../../tools/model/tests/python/under-3.txt"),
+    ),
+    (
+        "hand",
+        include_str!("../../../../../../../tools/model/tests/python/hand.txt"),
+    ),
+    (
+        "own-first",
+        include_str!("../../../../../../../tools/model/tests/python/own-first.txt"),
+    ),
+    (
+        "own-under-0-a",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-0-a.txt"),
+    ),
+    (
+        "own-under-0-b",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-0-b.txt"),
+    ),
+    (
+        "own-under-1-a",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-1-a.txt"),
+    ),
+    (
+        "own-under-1-b",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-1-b.txt"),
+    ),
+    (
+        "own-under-2-a",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-2-a.txt"),
+    ),
+    (
+        "own-under-2-b",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-2-b.txt"),
+    ),
+    (
+        "own-under-2-c",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-2-c.txt"),
+    ),
+    (
+        "own-under-3-a",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-3-a.txt"),
+    ),
+    (
+        "own-under-3-b",
+        include_str!("../../../../../../../tools/model/tests/python/own-under-3-b.txt"),
+    ),
+    (
+        "anywhere",
+        include_str!("../../../../../../../tools/model/tests/python/anywhere.txt"),
+    ),
 ];
 
 /// Where every statement of a recorded tree stands: on the first line.
@@ -148,14 +219,45 @@ fn facts_of(text: &Text) -> Facts {
 }
 
 /// Returns what linking gives each file asked of `tree`, its roots given
-/// in `order`, read from the frozen graph: its module name, the targets
-/// of its certain edges and of the edges that are possible alone, the
-/// external packages that it names and the missing imports that it
-/// writes; nothing where the tree is not linked or does not freeze.
+/// in `order`.
 fn linked(tree: &Tree, order: &[String]) -> BTreeMap<String, Gives> {
+    linked_as(tree, &Found::Given(order.to_vec()))
+}
+
+/// Returns what linking gives each file asked of `tree` where no root is
+/// given: each project that the tree's description names, the top first
+/// and then in the order of their folders, rooted at the roots that it
+/// gives, in its own order; as inferred where its one root is its own
+/// folder, and as stated otherwise.
+fn linked_by_projects(tree: &Tree) -> BTreeMap<String, Gives> {
+    let rooted = |(folder, roots): (String, Vec<String>)| {
+        let (root, more) = roots.split_first()?;
+        let (root, dropped) = (root.clone(), Vec::new());
+        let how = if more.is_empty() && root == folder {
+            Rooted::Inferred { root, dropped }
+        } else {
+            let more = more.to_vec();
+            Rooted::Stated {
+                root,
+                more,
+                dropped,
+            }
+        };
+        Some((folder, how))
+    };
+    let projects = tree.by_project().into_iter().filter_map(rooted);
+    linked_as(tree, &Found::Projects(projects.collect()))
+}
+
+/// Returns what linking gives each file asked of `tree`, with `found`
+/// found of its roots, read from the frozen graph: its module name, the
+/// targets of its certain edges and of the edges that are possible
+/// alone, the external packages that it names and the missing imports
+/// that it writes; nothing where the tree is not linked or does not
+/// freeze.
+fn linked_as(tree: &Tree, found: &Found) -> BTreeMap<String, Gives> {
     let facts: Vec<Facts> = tree.files.iter().map(|(_, text)| facts_of(text)).collect();
     let files = tree.files.iter().zip(&facts);
-    let found = Found::Given(order.to_vec());
     let codebase = Codebase {
         files: files
             .map(|((path, _), facts)| Written {
@@ -164,7 +266,7 @@ fn linked(tree: &Tree, order: &[String]) -> BTreeMap<String, Gives> {
                 facts,
             })
             .collect(),
-        found: &found,
+        found,
         lazy: LazyMode::Normal,
     };
     let Some(snapshot) = link(&codebase)
@@ -204,19 +306,29 @@ fn linked(tree: &Tree, order: &[String]) -> BTreeMap<String, Gives> {
     tree.asked.iter().filter_map(gives).collect()
 }
 
-/// Returns what holding linking to the recorded file at `at` among
-/// [`FILES`] finds, and how many statements its family asks: for each of
+/// Returns the recorded file of the family `family`, read; an empty one
+/// where no family has that name.
+fn recording(family: &str) -> Recording {
+    let text = FILES.iter().find(|(name, _)| *name == family);
+    let read = text.and_then(|(_, text)| read(text).ok());
+    read.unwrap_or_else(|| Recording {
+        interpreter: String::new(),
+        trees: Vec::new(),
+    })
+}
+
+/// Returns what holding linking to the recorded file of the family
+/// `family` finds, and how many statements that family asks: for each of
 /// its trees, one for each order of its roots and each file asked.
-fn held(at: usize) -> (Judged, usize) {
-    let text = FILES.get(at).copied().unwrap_or_default();
+fn held(family: &str) -> (Judged, usize) {
     let families = families();
-    let trees = families
-        .get(at)
-        .map_or(&[][..], |(_, trees)| trees.as_slice());
+    let made = families.iter().find(|(name, _)| *name == family);
+    let trees = made.map_or(&[][..], |(_, trees)| trees.as_slice());
     let asked = |tree: &Tree| tree.orders().len() * tree.asked.len();
-    let judged =
-        read(text).map_or_else(|_| Judged::default(), |recording| judge(&recording, linked));
-    (judged, trees.iter().map(asked).sum())
+    (
+        judge(&recording(family), linked),
+        trees.iter().map(asked).sum(),
+    )
 }
 
 /// Under roots given in each order, linking reads each recorded statement of a first part, and of the trees made by hand, as Python answered it, or as a bound of the model's list says.
@@ -231,8 +343,8 @@ fn held(at: usize) -> (Judged, usize) {
 #[test]
 fn linking_reads_each_recorded_statement_of_a_first_part_and_of_the_trees_made_by_hand_as_python_answered()
  {
-    let (first, asked_of_first) = held(0);
-    let (hand, asked_by_hand) = held(6);
+    let (first, asked_of_first) = held("first");
+    let (hand, asked_by_hand) = held("hand");
 
     assert_eq!(first.odds, Vec::<String>::new());
     assert_eq!((first.judged, asked_of_first), (1806, 1806));
@@ -251,7 +363,7 @@ fn linking_reads_each_recorded_statement_of_a_first_part_and_of_the_trees_made_b
 /// - none of the 75 trees, and each of the 3,600 is judged.
 #[test]
 fn linking_reads_each_recorded_statement_inside_a_package_of_one_init_at_most_as_python_answered() {
-    for (at, statements) in [(1, 1680), (2, 3600)] {
+    for (at, statements) in [("under-0", 1680), ("under-1", 3600)] {
         let (judged, asked) = held(at);
 
         assert_eq!(judged.odds, Vec::<String>::new(), "{at}");
@@ -269,7 +381,11 @@ fn linking_reads_each_recorded_statement_inside_a_package_of_one_init_at_most_as
 /// - none of the 35 trees of three, and each of the 1,680 is judged.
 #[test]
 fn linking_reads_each_recorded_statement_inside_a_package_of_several_inits_as_python_answered() {
-    for (at, statements) in [(3, 2160), (4, 1440), (5, 1680)] {
+    for (at, statements) in [
+        ("under-2-held", 2160),
+        ("under-2-bare", 1440),
+        ("under-3", 1680),
+    ] {
         let (judged, asked) = held(at);
 
         assert_eq!(judged.odds, Vec::<String>::new(), "{at}");

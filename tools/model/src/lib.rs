@@ -16,8 +16,10 @@
 //! statement names. [`laws`] holds each law of those pages
 //! as a property of any [`Implementation`], and the harness that runs a
 //! property over a range of seeds. [`recorded`] reads what Python itself
-//! loaded for the import statements of small trees, recorded as text, and
-//! holds a reading under given roots to it.
+//! loaded for the import statements of small trees, recorded as text,
+//! holds a reading under given roots to it, and, where no root is given,
+//! measures a reading against the fold of those answers over the orders
+//! of a run's path that are allowed.
 //!
 //! The model depends on nothing of the workspace, and outside it on
 //! Unicode's tables of identifiers alone, and every answer is a set or a sorted

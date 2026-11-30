@@ -355,7 +355,6 @@ impl Written {
                         .iter()
                         .flat_map(|looked| match &looked.gives {
                             Given::File(file) => std::slice::from_ref(file),
-                            Given::Several(files) => files.as_slice(),
                             Given::Package | Given::Nothing => &[],
                         })
                         .collect();

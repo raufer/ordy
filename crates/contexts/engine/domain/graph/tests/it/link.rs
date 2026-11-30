@@ -202,7 +202,6 @@ pub(crate) fn given_to_some_file(
             for looked in look_up(&name, asker, codebase) {
                 let files = match looked.gives {
                     Looked::File(file) => vec![file],
-                    Looked::Several(files) => files,
                     Looked::Package => Vec::new(),
                     Looked::Nothing => continue,
                 };

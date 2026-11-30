@@ -50,10 +50,16 @@ fn inside<'file>(folder: &str, file: &'file str) -> Option<&'file str> {
 }
 
 /// Returns the files that `looked` gives: one, several, or none.
+/// Returns the file of each prefix of the name that `looked` met on the
+/// way, each as a list of one.
+fn each(looked: &Looked) -> Vec<Vec<String>> {
+    let alone = |file: &String| vec![file.clone()];
+    looked.on_the_way.iter().map(alone).collect()
+}
+
 fn given(looked: &Looked) -> &[String] {
     match &looked.gives {
         Given::File(file) => std::slice::from_ref(file),
-        Given::Several(files) => files,
         Given::Package | Given::Nothing => &[],
     }
 }
@@ -121,7 +127,7 @@ impl Asked<'_> {
             let Given::File(file) = &looked.gives else {
                 return false;
             };
-            looked.on_the_way.iter().any(|inits| {
+            each(looked).iter().any(|inits| {
                 inits.iter().any(|init| self.binds(init, "__path__"))
                     && inits
                         .iter()
@@ -141,7 +147,7 @@ impl Asked<'_> {
         let (Given::File(file), Some(mine)) = (&looked.gives, own(self.projects, self.path)) else {
             return false;
         };
-        looked.on_the_way.iter().any(|inits| {
+        each(looked).iter().any(|inits| {
             let [init] = inits.as_slice() else {
                 return false;
             };
@@ -250,10 +256,7 @@ pub(crate) fn counted(
         };
         let several = |files: &Vec<String>| files.len() > 1;
         let among = |files: &Vec<String>| several(files) && files.contains(path);
-        let meets = |looked: &Looked| {
-            matches!(&looked.gives, Given::Several(files) if among(files))
-                || looked.on_the_way.iter().any(among)
-        };
+        let meets = |looked: &Looked| each(looked).iter().any(among);
         let apart = asked.looked.len() > 1;
         census[3] += usize::from(apart);
         census[4] += usize::from(asked.looked.iter().any(meets));
@@ -261,7 +264,7 @@ pub(crate) fn counted(
         census[7] += usize::from(asked.reads_a_copy_under_a_root_of_two_projects());
         census[8] += usize::from(asked.reaches_another_portion());
         census[10] += usize::from(asked.takes_the_first_portion_over_its_own());
-        let through = |looked: &Looked| looked.on_the_way.iter().any(several);
+        let through = |looked: &Looked| each(looked).iter().any(several);
         census[11] += usize::from(apart && asked.looked.iter().any(through));
         let Imported::Name { name: imported, .. } = &import.imported else {
             continue;

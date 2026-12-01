@@ -84,7 +84,8 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 /// # Examples
 ///
 /// ```
-/// ///
+/// use std::num::NonZeroU32;
+///
 /// use facts::{ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place};
 /// use ordy_graph::{Codebase, Found, Graph, Head, Kind, LazyMode, TOP, Written, link};
 ///

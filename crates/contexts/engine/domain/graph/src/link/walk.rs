@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a dotted name gives, looked up part by part as a tree of choices, with no order of the roots gone over: each way carries what it assumes of the order, and the ways that came to one place are one way, with the files that each of them met and those that some met (2.19, 2.20, 2.36, 2.38, 2.54 and 2.59 of `docs/spec/graph.md`).
+//!
+//! `walk/way.rs` holds one way and the ways that are alike made one;
+//! `walk/imported.rs` an import as the orders of a group take its name.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -7,155 +10,13 @@ use std::rc::Rc;
 use super::lookup::{Lookup, Path, Stands, Taken};
 use super::order::{Group, NOTHING, Orders};
 
-/// One way in which the orders of a group take a prefix of a dotted name
-/// (2.54): what the last part taken is, where the next is looked up, and
-/// what was met on the way.
-#[derive(Clone, Debug)]
-pub(super) struct Way {
-    /// Where the part after the last one taken is looked up.
-    pub(super) path: Path,
-    /// What the last part taken is; none before any is taken.
-    pub(super) part: Option<Stands>,
-    /// How many parts were taken, where the part after them gave
-    /// nothing; none while every part gives something.
-    pub(super) lacks: Option<usize>,
-    /// Whether every part taken is a namespace package, so that a folder
-    /// outside the codebase may hold a part that the last one lacks
-    /// (2.26, 2.55).
-    pub(super) open: bool,
-    /// Whether the name passes through a namespace package of which
-    /// several roots hold an `__init__.py`, which several projects give
-    /// (2.59).
-    pub(super) passes: bool,
-    /// The file of the longest prefix that gives one.
-    pub(super) last: Option<usize>,
-    /// The files that every order of the way loads, in their order.
-    pub(super) every: Rc<[usize]>,
-    /// The files that some of its orders load and others do not.
-    pub(super) some: Rc<[usize]>,
-    /// The orders of the way: what each assumes.
-    pub(super) group: Group,
-}
+mod imported;
+mod way;
 
-/// What tells two ways of one prefix apart: all but the files met and
-/// the orders.
-type Alike = (
-    Option<usize>,
-    Path,
-    Option<Stands>,
-    (bool, bool),
-    Option<usize>,
-);
-
-impl Way {
-    /// Returns the file that the last part taken is, where it is one:
-    /// also where the part after it gave nothing.
-    pub(super) fn file(&self) -> Option<usize> {
-        self.part.and_then(Stands::file)
-    }
-
-    /// Returns the file that the last part taken is, where the name gives
-    /// one on this way: none where a part gave nothing.
-    pub(super) fn gives(&self) -> Option<usize> {
-        self.file().filter(|_| self.lacks.is_none())
-    }
-
-    /// Returns whether every order of the way loads `file`.
-    pub(super) fn loads(&self, file: usize) -> bool {
-        self.every.binary_search(&file).is_ok()
-    }
-
-    /// Returns what tells this way from another of its prefix.
-    fn alike(&self) -> Alike {
-        let known = (self.open, self.passes);
-        let path = self.path.clone();
-        (self.lacks, path, self.part, known, self.last)
-    }
-
-    /// Returns this way with the part that `stands` taken on the orders
-    /// of `group`, the next looked up in `path`.
-    fn taking(&self, stands: Stands, path: Path, group: Group) -> Self {
-        let file = stands.file();
-        let mut every = self.every.to_vec();
-        every.extend(file);
-        every.sort_unstable();
-        Self {
-            path,
-            part: Some(stands),
-            lacks: None,
-            open: self.open && stands.namespace(),
-            passes: self.passes,
-            last: file.or(self.last),
-            every: every.into(),
-            some: Rc::clone(&self.some),
-            group,
-        }
-    }
-}
-
-/// Returns the ways of `ways` that are alike as one way each: with the
-/// files that each of them loads on every order, those that some of them
-/// load, and the orders of them all.
-fn merged(ways: Vec<Way>, orders: &mut Orders) -> Vec<Way> {
-    if ways.len() < 2 {
-        return ways;
-    }
-    let mut alike: BTreeMap<Alike, Vec<Way>> = BTreeMap::new();
-    for way in ways {
-        alike.entry(way.alike()).or_default().push(way);
-    }
-    let one = |same: Vec<Way>| {
-        let mut ways = same.iter();
-        let first = ways.next()?;
-        if same.len() == 1 {
-            return Some(first.clone());
-        }
-        let mut every: Vec<usize> = first.every.to_vec();
-        every.retain(|file| same.iter().all(|way| way.loads(*file)));
-        let mut some: BTreeSet<usize> = BTreeSet::new();
-        for way in &same {
-            some.extend(way.every.iter().chain(way.some.iter()));
-        }
-        let some = some.into_iter().filter(|file| !every.contains(file));
-        let groups: Vec<Group> = same.iter().map(|way| way.group).collect();
-        Some(Way {
-            every: every.clone().into(),
-            some: some.collect(),
-            group: orders.union(&groups),
-            ..first.clone()
-        })
-    };
-    alike.into_values().filter_map(one).collect()
-}
-
-/// A name read after each way of a prefix, apart for each of them: with
-/// each way of the longer name, the file that the last part of the prefix
-/// is on the way that it comes from, where it is one.
-pub(super) type After = Rc<[(Option<usize>, Way)]>;
-
-/// An import as the orders of a group take the name that it is looked up
-/// by (2.54): each way of the whole name; or, for `from a.b import c`,
-/// each way of `a.b.c` apart for each way of `a.b`.
-pub(super) struct Outcomes {
-    /// The project that stands first on those orders, or none where the
-    /// projects stand in any order.
-    pub(super) first: Option<u32>,
-    /// The ways of the whole name, for an import that is no `from a.b
-    /// import c`.
-    whole: Rc<[Way]>,
-    /// The ways of `a.b.c`, each with the file of `a.b` on it.
-    after: After,
-}
-
-impl Outcomes {
-    /// Returns each way, with the file that it gives for the name less
-    /// its last part where the import is `from a.b import c`.
-    pub(super) fn ways(&self) -> impl Iterator<Item = (Option<usize>, &Way)> {
-        let whole = self.whole.iter().map(|way| (None, way));
-        whole.chain(self.after.iter().map(|(module, way)| (*module, way)))
-    }
-}
-
+use imported::After;
+pub(super) use imported::Outcomes;
+pub(super) use way::Way;
+use way::merged;
 /// How the ways of a prefix are kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kept {
@@ -436,29 +297,6 @@ impl<'index, 'given> Lookups<'index, 'given> {
         Some(state)
     }
 
-    /// Returns each way in which the orders of the prefix `state` take
-    /// `name` after it, the part that ends the dotted `whole`, kept
-    /// apart for each way of the prefix: so that `from a.b import c` is
-    /// read with the file that each way gives for `a.b` (2.52).
-    pub(super) fn after(&mut self, state: usize, name: &str, whole: &str) -> After {
-        if let Some(known) = self.afters.get(&(state, name.into())) {
-            return Rc::clone(known);
-        }
-        let read = self
-            .states
-            .get(state)
-            .map(|state| (state.first, state.parts));
-        let (first, parts) = read.unwrap_or_default();
-        let mut after = Vec::new();
-        for way in self.ways(state).iter() {
-            let taken = self.taken(first, way, parts, name, whole);
-            after.extend(taken.into_iter().map(|taken| (way.file(), taken)));
-        }
-        let after: After = after.into();
-        self.afters.insert((state, name.into()), Rc::clone(&after));
-        after
-    }
-
     /// Returns the dotted `name` read on the orders of `group`, with the
     /// project `first` first, the ways that are alike as one.
     pub(super) fn look_up(&mut self, first: Option<u32>, group: Group, name: &str) -> usize {
@@ -472,73 +310,6 @@ impl<'index, 'given> Lookups<'index, 'given> {
     pub(super) fn each_way(&mut self, first: Option<u32>, group: Group, name: &str) -> usize {
         let read = self.read((first, group, Kept::Apart), name, Until::TheEnd);
         read.unwrap_or_default()
-    }
-
-    /// Returns the import that is looked up by the dotted `name`, `from`
-    /// being the name that it imports where it is `from a.b import c`,
-    /// as the orders of `start` take it, read as far as `until` says:
-    /// none where a reading until a prefix passes meets one that does.
-    fn import(
-        &mut self,
-        start: (Option<u32>, Group, Kept),
-        name: &str,
-        from: Option<&str>,
-        until: Until,
-    ) -> Option<Outcomes> {
-        let Some(last) = from else {
-            let state = self.read(start, name, until)?;
-            return Some(Outcomes {
-                first: start.0,
-                whole: self.ways(state),
-                after: Rc::from([]),
-            });
-        };
-        let module = name.rsplit_once('.').map_or(name, |(module, _)| module);
-        let state = self.read(start, module, until)?;
-        let after = self.after(state, last, name);
-        if until == Until::ItPasses && after.iter().any(|(_, way)| way.passes) {
-            return None;
-        }
-        Some(Outcomes {
-            first: start.0,
-            whole: Rc::from([]),
-            after,
-        })
-    }
-
-    /// Returns the import that is looked up by the dotted `name`, as the
-    /// orders of `group` take it with the project `first` first, or the
-    /// projects in any order where there is none.
-    pub(super) fn imported(
-        &mut self,
-        first: Option<u32>,
-        group: Group,
-        name: &str,
-        from: Option<&str>,
-    ) -> Outcomes {
-        let start = (first, group, Kept::AsOne);
-        let read = self.import(start, name, from, Until::TheEnd);
-        read.unwrap_or_else(|| Outcomes {
-            first,
-            whole: Rc::from([]),
-            after: Rc::from([]),
-        })
-    }
-
-    /// Returns the import that is looked up by the dotted `name`, as the
-    /// orders of `group` that have the project `first` first take it;
-    /// none where on one of them the name passes through a namespace
-    /// package of which several roots hold an `__init__.py`, so that it
-    /// is read with the projects in any order (2.59).
-    pub(super) fn imported_own_first(
-        &mut self,
-        first: u32,
-        group: Group,
-        name: &str,
-        from: Option<&str>,
-    ) -> Option<Outcomes> {
-        let start = (Some(first), group, Kept::AsOne);
-        self.import(start, name, from, Until::ItPasses)
     }
 
     /// Returns the orders that count for the file at `file` in the

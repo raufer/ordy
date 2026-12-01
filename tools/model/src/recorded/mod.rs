@@ -22,9 +22,8 @@
 //! Where no root is given, a run's path may hold a tree's roots in
 //! several orders. `fold` says, from a tree's recorded answers and what
 //! is taken as known of the order, what a reading of one file's statement
-//! must then give, and `known` measures a reading against it: the classes
-//! in which a reading differs, and the one table of how many statements
-//! of each recorded file differ so, which only shrinks.
+//! must then give: the model's reading and a fast path's are each held
+//! equal to it, statement by statement, in their own tests.
 //!
 //! A file whose path the roots give two names has an answer under each.
 //! `judge` holds a reading to the answer under the name by which that
@@ -40,7 +39,6 @@ mod given;
 mod grid;
 mod hand;
 mod judge;
-mod known;
 mod reader;
 mod statement;
 mod text;
@@ -55,7 +53,6 @@ pub use fold::{Failing, Folded, Policy, folded};
 pub use grid::{anywhere, first, own_first, own_under, under};
 pub use hand::hand;
 pub use judge::{Judged, judge};
-pub use known::{Class, Differing, KNOWN, Measured, counted, differs, measure, outside};
 pub use reader::read;
 pub use text::{Answer, Fails, Fault, Question, Recorded, Recording, written};
 pub use tree::{Assigned, Text, Tree, families};

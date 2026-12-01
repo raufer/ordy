@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `names.rs` the module names and what the dotted names give under several roots; `kinds.rs` a regular package, a namespace package and its portions under roots that are given; `projects.rs` each file's search order and the names that several files bear where projects give the roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
+//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `counted.rs` holds the lookups to asking few questions of the order; `names.rs` the module names and what the dotted names give under several roots; `kinds.rs` a regular package, a namespace package and its portions under roots that are given; `projects.rs` each file's search order and the names that several files bear where projects give the roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
 
 use std::num::NonZeroU32;
 
@@ -13,6 +13,7 @@ use crate::Found;
 use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
 mod bounds;
+mod counted;
 mod given;
 mod hop;
 mod lazy;

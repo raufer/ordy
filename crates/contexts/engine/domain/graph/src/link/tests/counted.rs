@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The lookups held to asking few questions of the order on a tree whose orders no program could go over: a name that passes through a package of many `__init__.py` (2.36, 2.57 and 2.59 of `docs/spec/graph.md`).
+
+use super::super::lookup::Lookup;
+use super::super::order::{NOTHING, counted};
+use super::super::walk::Lookups;
+use super::super::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, Written, link};
+use super::{defines, loaded, may, module, says, stated, sure};
+use crate::{Graph, Head, Kind};
+
+/// A name that passes through a package of 112 `__init__.py` is read with a few hundred questions of the order, and no order is gone over.
+///
+/// Scenario: A codebase of 112 projects is made, each of one root that holds a package `air` whose `__init__.py` binds `__path__`. Three of them hold a package `air.providers` that binds it too, and the first of those its module `x`. A file of a fourth project holds `import air.providers.x`, with no root given. The questions that the lookups put of the order, one for each way and each holder that it is asked to take first, are counted: while the name is read with that file's own project first, up to the prefix at which it passes through a package of several `__init__.py`; while it is read with the projects in any order, the ways that are alike as one and then each apart; and while the whole codebase is linked.
+///
+/// Expected behavior:
+/// - with the file's own project first the name passes at its first part, after 112 questions: one for each `__init__.py` of `air`;
+/// - with the projects in any order it is read with 439 more: 112 for `air`, and three for each of the 109 ways whose `__init__.py` of `air` stands beside no `air.providers`;
+/// - the ways are 330 where each is kept apart, one for each of the three `__init__.py` of both packages that may run first and three for each of the 109 others, and three as one: one for each `__init__.py` of `air.providers`, each giving the module;
+/// - the file has a possible edge by a parent package to each of the 112 `__init__.py` of `air` and of the three of `air.providers`, and a certain edge by an import statement to the module;
+/// - linking the whole codebase, each file's module name and every name that gives something among it, puts fewer than 120,000 questions, where the projects stand in more than 10 to the 182 orders.
+#[test]
+fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the_order() {
+    let folder = |at: usize| format!("p{at:03}");
+    let extending = || says(vec![], vec![defines("__path__", &[])]);
+    let mut files = Vec::new();
+    for at in 0..112 {
+        files.push((format!("{}/air/__init__.py", folder(at)), extending()));
+    }
+    for at in 0..3 {
+        let init = format!("{}/air/providers/__init__.py", folder(at));
+        files.push((init, extending()));
+    }
+    files.push(("p000/air/providers/x.py".to_owned(), says(vec![], vec![])));
+    let asks = says(vec![module("air.providers.x")], vec![]);
+    files.push(("p005/u.py".to_owned(), asks));
+    let folders: Vec<String> = (0..112).map(folder).collect();
+    let roots: Vec<[&str; 1]> = folders.iter().map(|name| [name.as_str()]).collect();
+    let projects: Vec<(&str, &[&str])> = folders
+        .iter()
+        .zip(&roots)
+        .map(|(name, roots)| (name.as_str(), roots.as_slice()))
+        .collect();
+    let found = stated(&projects);
+    let mut written = Vec::new();
+    for (path, facts) in &files {
+        written.push(Written {
+            path,
+            kind: Kind::Source,
+            facts,
+        });
+    }
+    let codebase = Codebase {
+        files: written,
+        found: &found,
+        lazy: LazyMode::Normal,
+    };
+    let (index, orders) = Lookup::of(&codebase);
+    let mut lookups = Lookups::new(&index, orders);
+    counted::taken();
+
+    let own_first = lookups.own_first(5, NOTHING, "air.providers.x");
+    let of_the_own_first = counted::taken();
+    let as_one = lookups.look_up(None, NOTHING, "air.providers.x");
+    let in_any_order = counted::taken();
+    let apart = lookups.each_way(None, NOTHING, "air.providers.x");
+    counted::taken();
+    let snapshot = link(&codebase).unwrap().freeze().unwrap();
+    let of_the_codebase = counted::taken();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    assert_eq!((own_first, of_the_own_first), (None, 112));
+    assert_eq!(in_any_order, 112 + 109 * 3);
+    let x = index.first("p000/air/providers/x.py");
+    let ways = lookups.ways(as_one);
+    assert_eq!((lookups.ways(apart).len(), ways.len()), (330, 3));
+    assert!(ways.iter().all(|way| way.gives() == x));
+    let edges = loaded(&graph, "p005/u.py");
+    let air = (0..112).map(|at| format!("{}/air/__init__.py", folder(at)));
+    let providers = (0..3).map(|at| format!("{}/air/providers/__init__.py", folder(at)));
+    let inits: Vec<String> = air.chain(providers).collect();
+    let mut expected: Vec<_> = inits.iter().map(|init| may(init, PARENT_PACKAGE)).collect();
+    expected.push(sure("p000/air/providers/x.py", IMPORT_STATEMENT));
+    expected.sort_unstable();
+    assert_eq!(edges, expected);
+    assert!(of_the_codebase < 120_000, "{of_the_codebase}");
+}

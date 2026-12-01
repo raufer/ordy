@@ -46,13 +46,13 @@ fn a_root_that_two_projects_give_is_each_one_s_own_at_its_own_place() {
     assert_eq!(lacks(&graph, "third/main.py"), [""; 0]);
 }
 
-/// A root that two projects give is tried once in a file's search order, so a module that one portion under it holds is found once, and for certain.
+/// A root that two projects give stands once on a run's path, where the first of them has it, so a module that one portion under another root holds is found once, and for certain.
 ///
-/// Scenario: the project `left` states the roots `shared` and `left`, and the project `right` states `shared` alone. `shared` and `left` each hold a package `crate` whose `__init__.py` binds `__path__`, and `left/crate/tag.py` is the one module of the name. `left/app.py` holds `import crate.tag`.
+/// Scenario: the project `left` states the roots `shared` and `left`, and the project `right` states `shared` alone. `shared` and `left` each hold a package `crate` whose `__init__.py` binds `__path__`, and `left/crate/tag.py` is the one module of the name. `left/app.py` holds `import crate.tag`. Whichever project brings `shared`, it stands before `left` on every allowed order, also with the projects in any order.
 ///
 /// Expected behavior:
 /// - `left/app.py` names `left/crate/tag.py` for certain;
-/// - it has a possible edge to each `__init__.py` on the way, and no other edge.
+/// - it has a certain edge to the `__init__.py` of `shared` on the way, none to the one of `left`, and no other edge.
 #[test]
 fn a_root_that_two_projects_give_is_tried_once() {
     let extending = || says(vec![], vec![defines("__path__", &[])]);
@@ -69,9 +69,8 @@ fn a_root_that_two_projects_give_is_tried_once() {
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
     let expected = [
-        may("left/crate/__init__.py", PARENT_PACKAGE),
         sure("left/crate/tag.py", IMPORT_STATEMENT),
-        may("shared/crate/__init__.py", PARENT_PACKAGE),
+        sure("shared/crate/__init__.py", PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "left/app.py"), expected);
 }

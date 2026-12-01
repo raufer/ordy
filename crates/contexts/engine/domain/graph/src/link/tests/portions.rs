@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A part that several portions of a namespace package hold, looked up in the portions' order as far as it is known, at one level and at two; the `__init__.py` files of one project that bear one name; and what extends a path (1.11, 2.37, 2.38, 2.41 to 2.46 and 2.50 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files under each order of its path.
+//! A part that several portions of a namespace package hold, looked up in the portions' order on each allowed order, at one level and at two; the `__init__.py` files under two roots of one project; and what extends a path (1.11, 2.36 to 2.38 and 2.57 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files under each order of its path.
 
 use facts::{Body, Clause, Guard, Within};
 
@@ -102,16 +102,16 @@ fn a_module_of_several_portions_is_each_one_s_where_several_inits_bear_the_packa
     assert_eq!(loaded(&graph, "rb/app.py"), expected);
 }
 
-/// Where the portion of the one `__init__.py` lacks a module, the other portions hold it in the search order: the own project's for certain, and each as possible for a file whose own project holds none, at one level and through a folder with no `__init__.py`.
+/// Where the portion of the one `__init__.py` lacks a module, the other portions stand as their roots do: the own project's module for certain, and each as possible for a file whose own project holds none, at one level and through a folder with no `__init__.py`.
 ///
 /// Scenario: `rb` alone holds an `__init__.py` of `crate`, which binds `__path__`, and holds `crate/far/other.py`; `ra` and `rc` each hold `crate/item.py` and `crate/far/item.py`. `ra/app.py` and `rb/app.py` each hold `import crate.item` and `import crate.far.item`. Python loads, of each, the one of whichever of `ra` and `rc` its path gives first.
 ///
 /// Expected behavior:
 /// - `ra/app.py` names its own project's two modules for certain, and has no edge to those of `rc`;
 /// - `rb/app.py`, whose own project holds neither, has a possible edge to each of the four;
-/// - each has an edge by a parent package to the one `__init__.py`: certain for `ra/app.py`, and possible for `rb/app.py`, each of whose statements has two readings.
+/// - each has a certain edge by a parent package to the one `__init__.py`, which every order runs.
 #[test]
-fn a_module_that_the_first_portion_lacks_is_looked_up_in_the_search_order() {
+fn a_module_that_the_first_portion_lacks_is_looked_up_as_the_roots_stand() {
     let app = || {
         let imports = vec![module("crate.item"), module("crate.far.item")];
         says(imports, vec![])
@@ -140,22 +140,22 @@ fn a_module_that_the_first_portion_lacks_is_looked_up_in_the_search_order() {
     let expected = [
         may("ra/crate/far/item.py", IMPORT_STATEMENT),
         may("ra/crate/item.py", IMPORT_STATEMENT),
-        may("rb/crate/__init__.py", PARENT_PACKAGE),
+        sure("rb/crate/__init__.py", PARENT_PACKAGE),
         may("rc/crate/far/item.py", IMPORT_STATEMENT),
         may("rc/crate/item.py", IMPORT_STATEMENT),
     ];
     assert_eq!(loaded(&graph, "rb/app.py"), expected);
 }
 
-/// Each `__init__.py` that bears a namespace package's name is possible where no root is given, two of one project among them, while of a module in two roots of one project the first is taken.
+/// Of two `__init__.py` of one namespace package under two roots of one project, the earlier root's runs on every allowed order, as the earlier root's module is taken.
 ///
-/// Scenario: one project states two roots, `p/one` and `p/two`, in that order; each holds a package `crate` whose `__init__.py` binds `__path__`, and each holds `tool.py`. `p/one/app.py` holds `import crate` and `import tool`. Python runs the `__init__.py` of whichever of the two roots its path gives first.
+/// Scenario: one project states two roots, `p/one` and `p/two`, in that order; each holds a package `crate` whose `__init__.py` binds `__path__`, and each holds `tool.py`. `p/one/app.py` holds `import crate` and `import tool`. A project gives its roots together and in its own order, so Python runs the `__init__.py` of `p/one` on every allowed order.
 ///
 /// Expected behavior:
-/// - the name `crate` gives both `__init__.py`, and `app.py` has a possible edge to each;
+/// - the name `crate` gives the `__init__.py` of `p/one` alone, and `app.py` names it for certain, with no edge to the one of `p/two`;
 /// - `app.py` names `p/one/tool.py` for certain, and `p/two/tool.py` has no module name.
 #[test]
-fn two_inits_of_one_project_each_get_a_possible_edge_and_the_first_of_two_modules_is_taken() {
+fn of_two_inits_under_two_roots_of_one_project_the_earlier_root_s_runs_on_every_order() {
     let app = says(vec![module("crate"), module("tool")], vec![]);
     let empty = || says(vec![], vec![]);
     let files = [
@@ -171,17 +171,11 @@ fn two_inits_of_one_project_each_get_a_possible_edge_and_the_first_of_two_module
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
     let file = |path: &str| graph.file(path).unwrap();
-    let both = vec![
-        file("p/one/crate/__init__.py"),
-        file("p/two/crate/__init__.py"),
-    ];
-    let given = graph.gives("crate");
-    assert!(matches!(given, Given::Several(_)));
-    assert_eq!(graph.files_of(given), both);
+    let earlier = file("p/one/crate/__init__.py");
+    assert_eq!(graph.gives("crate"), Given::File(earlier));
     let expected = [
-        may("p/one/crate/__init__.py", IMPORT_STATEMENT),
+        sure("p/one/crate/__init__.py", IMPORT_STATEMENT),
         sure("p/one/tool.py", IMPORT_STATEMENT),
-        may("p/two/crate/__init__.py", IMPORT_STATEMENT),
     ];
     assert_eq!(loaded(&graph, "p/one/app.py"), expected);
     assert_eq!(graph.module(file("p/two/tool.py")), None);
@@ -225,15 +219,15 @@ fn an_assignment_of_the_path_in_a_class_body_or_under_type_checking_extends_noth
     assert_eq!(read(&[]), (vec!["r2/crate/far.py".to_owned()], 0));
 }
 
-/// Where each of two roots of one project holds an `__init__.py` of a namespace package and a module of one name in it, the module of each root gets a possible edge, and the first root's is not taken alone.
+/// Where each of two roots of one project holds an `__init__.py` of a namespace package and a module of one name in it, the earlier root's `__init__.py` and its module are taken on every allowed order.
 ///
-/// Scenario: the project `app` states the roots `app/core` and `app/plug`, in that order. Each holds a package `suite` whose `__init__.py` binds `__path__`, and `suite/gear.py`. `app/core/run.py` holds `import suite.gear`. Python loads the `__init__.py` and the `gear.py` of whichever of the two roots its path gives first.
+/// Scenario: the project `app` states the roots `app/core` and `app/plug`, in that order. Each holds a package `suite` whose `__init__.py` binds `__path__`, and `suite/gear.py`. `app/core/run.py` holds `import suite.gear`. A project gives its roots together and in its own order, so Python loads the `__init__.py` and the `gear.py` of `app/core` on every allowed order.
 ///
 /// Expected behavior:
-/// - `app/core/run.py` has a possible edge to each `gear.py` and, on the way, to each `__init__.py`, and no certain edge;
-/// - each `gear.py` has the module name `suite.gear`.
+/// - `app/core/run.py` names the `gear.py` of `app/core` for certain, with its `__init__.py` on the way for certain, and has no edge to a file of `app/plug`;
+/// - the `gear.py` of `app/core` has the module name `suite.gear`, and the one of `app/plug`, which no allowed order gives, has none.
 #[test]
-fn a_module_in_the_portions_of_two_roots_of_one_project_is_each_one_s_where_each_holds_an_init() {
+fn a_module_in_two_roots_of_one_project_that_each_hold_an_init_is_the_earlier_root_s() {
     let empty = || says(vec![], vec![]);
     let files = [
         ("app/core/run.py", says(vec![module("suite.gear")], vec![])),
@@ -248,15 +242,13 @@ fn a_module_in_the_portions_of_two_roots_of_one_project_is_each_one_s_where_each
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
     let expected = [
-        may("app/core/suite/__init__.py", PARENT_PACKAGE),
-        may("app/core/suite/gear.py", IMPORT_STATEMENT),
-        may("app/plug/suite/__init__.py", PARENT_PACKAGE),
-        may("app/plug/suite/gear.py", IMPORT_STATEMENT),
+        sure("app/core/suite/__init__.py", PARENT_PACKAGE),
+        sure("app/core/suite/gear.py", IMPORT_STATEMENT),
     ];
     assert_eq!(loaded(&graph, "app/core/run.py"), expected);
     let name = |path| graph.file(path).and_then(|file| graph.module(file));
     assert_eq!(name("app/core/suite/gear.py"), Some("suite.gear"));
-    assert_eq!(name("app/plug/suite/gear.py"), Some("suite.gear"));
+    assert_eq!(name("app/plug/suite/gear.py"), None);
 }
 
 /// A regular package that one portion alone holds is taken over a folder with no `__init__.py` of its name, also where that folder stands in the portion of the one `__init__.py`.
@@ -291,15 +283,15 @@ fn a_regular_package_of_one_portion_is_taken_over_a_folder_of_the_one_init_s_por
     assert_eq!(graph.module(hidden), None);
 }
 
-/// A folder with no `__init__.py` that the portion of the one `__init__.py` lacks has no first portion that is known: a module that two of its portions hold is the own project's for a file of a project that holds one, and each one's, as possible, for a file of a project that holds none.
+/// A folder with no `__init__.py` that the portion of the one `__init__.py` lacks has its portions as their roots stand: a module that two of them hold is the own project's for a file of a project that holds one, and each one's, as possible, for a file of a project that holds none.
 ///
 /// Scenario: of four projects, `pa` alone holds an `__init__.py` of `suite`, which binds `__path__`, and nothing else of it; `pb` and `pc` each hold `suite/gear/cog.py`, in a folder with no `__init__.py`. `pb/run.py` and `pd/run.py` each hold `import suite.gear.cog`. Python loads `pa/suite/__init__.py` and the `cog.py` of whichever of `pb` and `pc` its path gives first.
 ///
 /// Expected behavior:
 /// - `pb/run.py` names its own project's `cog.py` for certain, with `pa/suite/__init__.py` on the way for certain, and has no edge to the one of `pc`;
-/// - `pd/run.py` has a possible edge to each `cog.py`, and a possible one to `pa/suite/__init__.py` on the way, though each time it is read gives that edge.
+/// - `pd/run.py` has a possible edge to each `cog.py`, and a certain one to `pa/suite/__init__.py` on the way, which every order runs.
 #[test]
-fn a_folder_that_the_one_init_s_portion_lacks_has_no_known_first_portion() {
+fn a_folder_that_the_one_init_s_portion_lacks_has_its_portions_as_their_roots_stand() {
     let run = || says(vec![module("suite.gear.cog")], vec![]);
     let files = [
         ("pa/suite/__init__.py", extending()),
@@ -324,7 +316,7 @@ fn a_folder_that_the_one_init_s_portion_lacks_has_no_known_first_portion() {
     ];
     assert_eq!(loaded(&graph, "pb/run.py"), own);
     let each = [
-        may("pa/suite/__init__.py", PARENT_PACKAGE),
+        sure("pa/suite/__init__.py", PARENT_PACKAGE),
         may("pb/suite/gear/cog.py", IMPORT_STATEMENT),
         may("pc/suite/gear/cog.py", IMPORT_STATEMENT),
     ];

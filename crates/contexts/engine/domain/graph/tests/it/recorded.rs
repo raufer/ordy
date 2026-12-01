@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking held to Python's own answers: the recorded files of the reference model's `tests/python/`, each tree linked with its roots given in each order (2.40 of `docs/spec/graph.md`), so that linking is held by what Python loaded and not by the model's reading.
+//! Linking held to Python's own answers: the recorded files of the reference model's `tests/python/`, each tree linked with its roots given in each order, and, in `recorded/exact.rs`, with no root given (2.36 and 2.54 to 2.59 of `docs/spec/graph.md`), so that linking is held by what Python loaded and not by the model's reading.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -15,7 +15,7 @@ use model::{Imported, Origin};
 use ordy_graph::{Certainty, Codebase, Found, Graph, Head, LazyMode, Rooted, Written, kind, link};
 
 mod asked;
-mod known;
+mod exact;
 
 /// The recorded files, each with its family's name, in the order of the
 /// model's families.

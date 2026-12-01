@@ -2,6 +2,7 @@
 //! A file's name under a root, its module name and its package (1.8 to 1.11 and 2.23 of `docs/spec/graph.md`).
 
 use super::codebase::TOP;
+use super::order::NOTHING;
 use super::walk::Lookups;
 
 /// The keywords of Python, which no import statement can write as a part
@@ -39,55 +40,56 @@ fn under<'file>(root: &str, file: &'file str) -> Option<&'file str> {
     }
 }
 
-/// Returns the parts of the name of the file at `path` from a root, and
-/// whether the file is an `__init__.py` (1.8); none where it has no name
-/// under that root (1.9).
-fn name_at(path: &str) -> Option<(Vec<&str>, bool)> {
-    let stem = path.strip_suffix(".py")?;
-    let mut parts: Vec<&str> = stem.split('/').collect();
-    let init = parts.last() == Some(&"__init__");
-    if init {
-        parts.pop();
-    }
-    (!parts.is_empty() && parts.iter().all(|part| writable(part))).then_some((parts, init))
-}
-
-/// A file's module name, in its parts, and whether the file is an
-/// `__init__.py`.
+/// A file's name under a root, in its parts, and whether the file is an
+/// `__init__.py` (1.8): its module name, where the lookup gives the file
+/// for it (1.10).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Named<'file> {
-    /// The parts of the module name.
+    /// The parts of the name.
     parts: Vec<&'file str>,
     /// Whether the file is an `__init__.py`, which names its folder.
     init: bool,
 }
 
 impl<'file> Named<'file> {
-    /// Returns the module name of the file at `path`, the file `file` of
-    /// the codebase of `lookups`: its name under the deepest root by which
-    /// the lookup, in the file's own search order, gives that file, alone
-    /// or among several (1.10, 2.41, 2.49); none where no root's name gives it
-    /// (1.11).
-    pub(super) fn of(path: &'file str, file: usize, lookups: &mut Lookups<'_, '_>) -> Option<Self> {
-        let index = lookups.index();
-        let order = index.order_of(file);
-        let mut paths: Vec<&str> = index
-            .roots()
-            .iter()
-            .filter_map(|root| under(root, path))
-            .collect();
-        paths.sort_by_key(|from_root| from_root.len());
-        paths
-            .into_iter()
-            .filter_map(name_at)
-            .find(|(parts, _)| {
-                let looked = lookups.look_up(order, &parts.join("."));
-                looked.iter().any(|looked| looked.given().contains(&file))
-            })
-            .map(|(parts, init)| Self { parts, init })
+    /// Returns the name of the file at `path` from a root (1.8); none
+    /// where it has no name under that root (1.9).
+    fn at(path: &'file str) -> Option<Self> {
+        let stem = path.strip_suffix(".py")?;
+        let mut parts: Vec<&str> = stem.split('/').collect();
+        let init = parts.last() == Some(&"__init__");
+        if init {
+            parts.pop();
+        }
+        let named = !parts.is_empty() && parts.iter().all(|part| writable(part));
+        named.then_some(Self { parts, init })
     }
 
-    /// Returns the module name, its parts joined by dots.
+    /// Returns each name that a root of `roots` gives the file at `path`
+    /// (1.8, 1.9), the name under the deepest root first.
+    pub(super) fn under(path: &'file str, roots: &[String]) -> Vec<Self> {
+        let mut paths: Vec<&str> = roots.iter().filter_map(|root| under(root, path)).collect();
+        paths.sort_by_key(|from_root| from_root.len());
+        paths.into_iter().filter_map(Self::at).collect()
+    }
+
+    /// Returns the module name of the file at `path`, the file `file` of
+    /// the codebase of `lookups`: its name under the deepest root by which
+    /// the lookup gives that file on an order that has its own project
+    /// first, or on the order given (1.10, 2.36); none where no such
+    /// order gives the file by a root's name (1.11).
+    pub(super) fn of(path: &'file str, file: usize, lookups: &mut Lookups<'_, '_>) -> Option<Self> {
+        let index = lookups.index();
+        let first = index.stands_first(file);
+        let mut names = Self::under(path, index.roots()).into_iter();
+        names.find(|named| {
+            let state = lookups.look_up(first, NOTHING, &named.module());
+            let ways = lookups.ways(state);
+            ways.iter().any(|way| way.gives() == Some(file))
+        })
+    }
+
+    /// Returns the name, its parts joined by dots.
     pub(super) fn module(&self) -> String {
         self.parts.join(".")
     }

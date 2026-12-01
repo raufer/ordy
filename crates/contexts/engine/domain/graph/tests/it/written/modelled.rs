@@ -158,16 +158,15 @@ impl Statement {
 /// gives them: stated where there are several, and inferred where there
 /// is one, by `stated` and `inferred`.
 fn rooted<R>(
-    roots: &[&str],
+    roots: &[String],
     stated: impl Fn(String, Vec<String>) -> R,
     inferred: impl Fn(String) -> R,
 ) -> Option<R> {
     let (first, more) = roots.split_first()?;
-    let more: Vec<String> = more.iter().map(|root| (*root).to_owned()).collect();
     Some(if more.is_empty() {
-        inferred((*first).to_owned())
+        inferred(first.clone())
     } else {
-        stated((*first).to_owned(), more)
+        stated(first.clone(), more.to_vec())
     })
 }
 
@@ -184,15 +183,13 @@ impl Written {
             root,
             dropped: Vec::new(),
         };
-        match self.layout {
-            Layout::Given(roots) => {
-                Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
-            }
+        match &self.layout {
+            Layout::Given(roots) => Found::Given(roots.clone()),
             Layout::Projects(projects) => Found::Projects(
                 projects
                     .iter()
                     .filter_map(|(folder, roots)| {
-                        Some(((*folder).to_owned(), rooted(roots, stated, inferred)?))
+                        Some((folder.clone(), rooted(roots, stated, inferred)?))
                     })
                     .collect(),
             ),
@@ -210,15 +207,13 @@ impl Written {
             root,
             dropped: Vec::new(),
         };
-        match self.layout {
-            Layout::Given(roots) => {
-                ordy_graph::Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
-            }
+        match &self.layout {
+            Layout::Given(roots) => ordy_graph::Found::Given(roots.clone()),
             Layout::Projects(projects) => ordy_graph::Found::Projects(
                 projects
                     .iter()
                     .filter_map(|(folder, roots)| {
-                        Some(((*folder).to_owned(), rooted(roots, stated, inferred)?))
+                        Some((folder.clone(), rooted(roots, stated, inferred)?))
                     })
                     .collect(),
             ),

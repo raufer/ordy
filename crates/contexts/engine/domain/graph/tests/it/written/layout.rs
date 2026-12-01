@@ -1,19 +1,56 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! How the roots of a drawn codebase are found: the lists of given roots and of projects that one is drawn with, the roots that projects give, and paths written again under a second project.
 
+/// The projects of a drawn codebase: each by its folder, with the roots
+/// that it gives in its order, in the order in which the codebase lists
+/// them.
+pub(crate) type Projects = Vec<(String, Vec<String>)>;
+
 use std::collections::BTreeSet;
 
 use fastrand::Rng;
 
 /// How the roots of a drawn codebase are found.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Layout {
     /// They are given, in this order.
-    Given(&'static [&'static str]),
-    /// Each project gives its own: the projects' folders, the top first
-    /// and then in the order of their paths, each with its roots in its
+    Given(Vec<String>),
+    /// Each project gives its own: the projects' folders, in the order
+    /// in which the codebase lists them, each with its roots in its
     /// order.
-    Projects(&'static [(&'static str, &'static [&'static str])]),
+    Projects(Projects),
+}
+
+impl Layout {
+    /// Returns the roots `roots` as given, in their order.
+    pub(super) fn given(roots: &[&str]) -> Self {
+        Self::Given(roots.iter().map(|root| (*root).to_owned()).collect())
+    }
+
+    /// Returns `projects` as the projects that give the roots, each a
+    /// folder with its roots in its order.
+    pub(super) fn projects(projects: &[(&str, &[&str])]) -> Self {
+        let owned = |(folder, roots): &(&str, &[&str])| {
+            let roots = roots.iter().map(|root| (*root).to_owned());
+            ((*folder).to_owned(), roots.collect())
+        };
+        Self::Projects(projects.iter().map(owned).collect())
+    }
+
+    /// Returns the roots, in the codebase's order, each once.
+    pub(super) fn roots(&self) -> Vec<String> {
+        let mut roots: Vec<String> = Vec::new();
+        let given: Vec<&String> = match self {
+            Self::Given(given) => given.iter().collect(),
+            Self::Projects(projects) => projects.iter().flat_map(|(_, roots)| roots).collect(),
+        };
+        for root in given {
+            if !roots.contains(root) {
+                roots.push(root.clone());
+            }
+        }
+        roots
+    }
 }
 
 /// The lists of roots that a codebase is drawn with.
@@ -46,18 +83,6 @@ pub(super) const PROJECTS: [&[(&str, &[&str])]; 6] = [
         ("src/ns", &["src/ns"]),
     ],
 ];
-
-/// Returns the roots that `projects` give, in the codebase's order, each
-/// once.
-pub(super) fn roots_of(projects: &[(&'static str, &'static [&'static str])]) -> Vec<&'static str> {
-    let mut roots = Vec::new();
-    for root in projects.iter().flat_map(|(_, roots)| roots.iter()) {
-        if !roots.contains(root) {
-            roots.push(*root);
-        }
-    }
-    roots
-}
 
 /// Returns `paths` and, for one in two of them, drawn from `rng`, the same
 /// path under the other of `src` and `lib`, or under `src` for a path

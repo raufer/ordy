@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a codebase holds in each folder, and what one part of a dotted name is in the places where it is looked up, by what it is in each (2.19, 2.20 and 2.38 to 2.50 of `docs/spec/graph.md`).
+//! What a codebase holds in each folder, and what one part of a dotted name is in the places where it is looked up, as far as their order is known: the one holder that decides on every order, or each holder that some order may take first (2.19, 2.20, 2.37 and 2.38 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -8,7 +8,7 @@ use facts::{Defined, Facts, Guard, Within};
 
 use super::codebase::{Codebase, TOP};
 use super::names::writable;
-use super::order::{Givers, Order, Place, Searched, orders};
+use super::order::{Orders, Place, Searched, searched};
 
 /// The name that an `__init__.py` binds where it extends its path (2.37).
 const PATH: &str = "__path__";
@@ -25,9 +25,10 @@ struct Held {
     folder: Option<u32>,
 }
 
-/// What a part is in one place (2.19).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Stands {
+/// What a part is in one place (2.19), a file by its place in the
+/// codebase's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Stands {
     /// A package whose `__init__.py` does not extend its path.
     Regular(usize),
     /// A package whose `__init__.py` extends its path (2.37).
@@ -38,63 +39,92 @@ enum Stands {
     Folder,
 }
 
-/// What a part is in one place, with the place of its own folder.
-type Standing = (Place, Stands);
-
-/// How far the order of a namespace package's portions is known (2.40,
-/// 2.43 to 2.46).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum First {
-    /// Its first place stands first on every path: it is the portion of
-    /// the one `__init__.py` that decided the part, or, for folders with
-    /// no `__init__.py`, the one inside such a first portion.
-    Decided,
-    /// Which portion stands first is not known: several `__init__.py`
-    /// bear the name of the package, or of a namespace package around it,
-    /// and Python runs one of them by the order of its path, which is not
-    /// taken.
-    NotKnown,
-    /// No `__init__.py` decides: the places stand in the search order.
-    Searched,
-}
-
-/// One part of a dotted name, as one reading takes it (2.20, 2.38, 2.41 to 2.48).
-#[derive(Clone, Debug)]
-pub(super) struct Part {
-    /// Where the next part is looked up: a regular package's folder, a
-    /// namespace package's portions in their order, and nowhere for a
-    /// module.
-    pub(super) places: Rc<[Place]>,
-    /// The files that the part gives, by their places in the codebase's
-    /// list.
-    pub(super) files: Rc<[usize]>,
-    /// Whether the part is a namespace package.
-    pub(super) namespace: bool,
-    /// How far the order of its places is known.
-    pub(super) first: First,
-    /// Whether a folder outside the codebase may hold a part that it
-    /// lacks: it is a namespace package, and so is each package above it,
-    /// up to the first part of the name (2.26). Inside a regular package
-    /// every portion stands in that package's one folder, and none does.
-    pub(super) reaches_outside: bool,
-}
-
-impl Part {
-    /// Returns the roots as what a first part is looked up in: `places`,
-    /// a file's search order.
-    pub(super) fn roots(places: Rc<[Place]>) -> Self {
-        Self {
-            places,
-            files: Rc::from([]),
-            namespace: false,
-            first: First::Searched,
-            reaches_outside: true,
+impl Stands {
+    /// Returns the file that holds the part: none for a folder with no
+    /// `__init__.py`.
+    pub(super) const fn file(self) -> Option<usize> {
+        match self {
+            Self::Regular(file) | Self::Extends(file) | Self::Module(file) => Some(file),
+            Self::Folder => None,
         }
+    }
+
+    /// Returns whether the part is a namespace package (2.20): one whose
+    /// `__init__.py` extends its path, or a package with no file.
+    pub(super) const fn namespace(self) -> bool {
+        matches!(self, Self::Extends(_) | Self::Folder)
     }
 }
 
-/// The files and the folders of a codebase, and each file's search order:
-/// what a dotted name is looked up in.
+/// What a part is in one place, with the place of its own folder.
+type Standing = (Place, Stands);
+
+/// The places in which a part is looked up, as far as their order is
+/// known (2.38): those that stand first on every order that a way
+/// assumes, in their order, each the folder of an `__init__.py` that ran
+/// or a folder that such a package's path holds before the rest; and the
+/// rest, which stand after them as their roots do. One place alone is
+/// known to stand first.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Path {
+    /// The places known to stand first, in their order.
+    first: Rc<[Place]>,
+    /// The other places.
+    rest: Rc<[Place]>,
+}
+
+impl Path {
+    /// Returns the path of `first` and then `rest`.
+    fn of(first: Vec<Place>, rest: Vec<Place>) -> Self {
+        if first.is_empty() && rest.len() == 1 {
+            return Self::of(rest, first);
+        }
+        Self {
+            first: first.into(),
+            rest: rest.into(),
+        }
+    }
+
+    /// Returns the path that holds no place: where a part is looked up in
+    /// a module, or after one that gave nothing.
+    pub(super) fn nowhere() -> Self {
+        Self::of(Vec::new(), Vec::new())
+    }
+
+    /// Returns whether this path is `other` itself, and no copy of it.
+    pub(super) fn same(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.first, &other.first) && Rc::ptr_eq(&self.rest, &other.rest)
+    }
+
+    /// Returns the places, those known to stand first and then the rest.
+    pub(super) fn places(&self) -> impl Iterator<Item = &Place> {
+        self.first.iter().chain(self.rest.iter())
+    }
+
+    /// Returns whether no order is left to assume below: the path holds
+    /// one place at most.
+    pub(super) fn closed(&self) -> bool {
+        self.first.len() + self.rest.len() < 2
+    }
+}
+
+/// What a part is in the places of a path (2.19, 2.20).
+#[derive(Clone, Debug)]
+pub(super) enum Taken {
+    /// Nothing: no place holds it.
+    Nothing,
+    /// One thing on every order, with where the next part is looked up:
+    /// the first holder among the places known to stand first, the one
+    /// holder among the rest, or the folders with no `__init__.py`, one
+    /// package with no file.
+    One(Stands, Path),
+    /// One of several: each holder among the rest, by its root, on the
+    /// orders that have that root before the roots of the others.
+    Choices(Vec<(u32, Stands, Path)>),
+}
+
+/// The files and the folders of a codebase: what a dotted name is looked
+/// up in.
 pub(super) struct Lookup<'given> {
     /// Each file's place in the codebase's list, by its path: the first
     /// place of a path given twice.
@@ -102,18 +132,17 @@ pub(super) struct Lookup<'given> {
     /// For each folder under which a file stands, the top first, what it
     /// holds under each name.
     folders: Vec<BTreeMap<&'given str, Held>>,
+    /// Whether each folder, by its number, holds an `__init__.py`.
+    inits: Vec<bool>,
     /// Whether each file, by its place, binds `__path__` at its top level
     /// by an assignment (2.37).
     extends: Vec<bool>,
     /// The codebase's roots, in their order.
     roots: Vec<String>,
-    /// The search orders: one where roots are given, and else one for
-    /// each project that holds a file.
-    orders: Vec<Order>,
-    /// Each file's search order, by the file's place.
-    own: Vec<usize>,
-    /// Who gives each root.
-    givers: Givers,
+    /// The roots that hold a file, each once, in the codebase's order.
+    places: Rc<[Place]>,
+    /// The project that stands first for each file, by the file's place.
+    first: Vec<Option<u32>>,
 }
 
 /// Returns whether the file of `facts` binds `__path__` at its top level
@@ -138,6 +167,8 @@ struct Folders<'given> {
     numbers: BTreeMap<&'given str, u32>,
     /// What each folder holds under each name.
     held: Vec<BTreeMap<&'given str, Held>>,
+    /// Whether each folder holds an `__init__.py`.
+    inits: Vec<bool>,
 }
 
 impl<'given> Folders<'given> {
@@ -161,6 +192,7 @@ impl<'given> Folders<'given> {
             let number = *self.numbers.entry(here).or_insert(fresh);
             if number == fresh {
                 self.held.push(BTreeMap::new());
+                self.inits.push(false);
             }
             if let Some(held) = self.held(folder, name) {
                 held.folder = Some(number);
@@ -170,6 +202,10 @@ impl<'given> Folders<'given> {
             rest = after;
         }
         if rest == "__init__.py" {
+            let at = usize::try_from(folder).ok();
+            if let Some(init) = at.and_then(|at| self.inits.get_mut(at)) {
+                *init = true;
+            }
             if let Some(held) = above.and_then(|(above, name)| self.held(above, name)) {
                 held.init = Some(place);
             }
@@ -182,12 +218,14 @@ impl<'given> Folders<'given> {
 }
 
 impl<'given> Lookup<'given> {
-    /// Returns the lookup of `codebase`.
-    pub(super) fn of(codebase: &Codebase<'given>) -> Self {
+    /// Returns the lookup of `codebase`, and what is known of the order
+    /// of its roots.
+    pub(super) fn of(codebase: &Codebase<'given>) -> (Self, Orders) {
         let mut files = BTreeMap::new();
         let mut folders = Folders::default();
         folders.numbers.insert("", 0);
         folders.held.push(BTreeMap::new());
+        folders.inits.push(false);
         for (place, file) in codebase.files.iter().enumerate() {
             if *files.entry(file.path).or_insert(place) == place {
                 folders.put(file.path, place);
@@ -198,28 +236,25 @@ impl<'given> Lookup<'given> {
             folders.numbers.get(path).copied()
         };
         let Searched {
+            places,
+            first,
             orders,
-            own,
-            givers,
-        } = orders(codebase, &number);
-        Self {
+        } = searched(codebase, &number);
+        let found = codebase.found.roots().into_iter();
+        let index = Self {
             files,
             extends: codebase
                 .files
                 .iter()
                 .map(|file| extends(file.facts))
                 .collect(),
-            roots: codebase
-                .found
-                .roots()
-                .into_iter()
-                .map(|root| root.folder)
-                .collect(),
-            orders,
-            own,
-            givers,
+            roots: found.map(|root| root.folder).collect(),
+            places,
+            first,
+            inits: folders.inits,
             folders: folders.held,
-        }
+        };
+        (index, orders)
     }
 
     /// Returns the place in the codebase's list of the file at `path`:
@@ -233,27 +268,59 @@ impl<'given> Lookup<'given> {
         &self.roots
     }
 
-    /// Returns the search orders, each the order of one project's files,
-    /// or the one order given.
-    pub(super) fn orders(&self) -> &[Order] {
-        &self.orders
+    /// Returns the roots that hold a file, each once, in the codebase's
+    /// order, as the path in which a first part is looked up: none of
+    /// them is known to stand first.
+    pub(super) fn at_the_roots(&self) -> Path {
+        Path::of(Vec::new(), self.places.to_vec())
     }
 
-    /// Returns which of the search orders is that of the file at `place`
-    /// in the codebase's list.
-    pub(super) fn order_of(&self, place: usize) -> usize {
-        self.own.get(place).copied().unwrap_or_default()
+    /// Returns the project that stands first on every order that is
+    /// allowed for the file at `place` in the codebase's list (2.36).
+    pub(super) fn stands_first(&self, place: usize) -> Option<u32> {
+        self.first.get(place).copied().flatten()
     }
 
-    /// Returns the names that the folders of `places` hold, each once, in
+    /// Returns what the folder of `place` holds under each name.
+    fn folder(&self, place: Place) -> Option<&BTreeMap<&'given str, Held>> {
+        self.folders.get(usize::try_from(place.folder).ok()?)
+    }
+
+    /// Returns the names that the folders of `path` hold, each once, in
     /// order: every part that may be something in one of them.
-    pub(super) fn held_in(&self, places: &[Place]) -> BTreeSet<&'given str> {
-        places
-            .iter()
-            .filter_map(|place| self.folders.get(usize::try_from(place.folder).ok()?))
-            .flat_map(BTreeMap::keys)
-            .copied()
-            .collect()
+    pub(super) fn held_in(&self, path: &Path) -> BTreeSet<&'given str> {
+        let folders = path.places().filter_map(|place| self.folder(*place));
+        folders.flat_map(BTreeMap::keys).copied().collect()
+    }
+
+    /// Returns how many places of `path` hold an `__init__.py` in their
+    /// own folder: the portions of a namespace package that hold one
+    /// (2.38).
+    pub(super) fn with_an_init(&self, path: &Path) -> usize {
+        let holds = |place: &&Place| {
+            let at = usize::try_from(place.folder).ok();
+            at.and_then(|at| self.inits.get(at)).copied() == Some(true)
+        };
+        path.places().filter(holds).count()
+    }
+
+    /// Returns each root, by its place, that holds an `__init__.py` at
+    /// the path that the dotted `name` spells under it (2.59).
+    pub(super) fn bearing(&self, name: &str) -> Vec<u32> {
+        let bears = |root: &&Place| {
+            let mut place = **root;
+            let mut init = None;
+            for part in name.split('.') {
+                let Some(held) = self.folder(place).and_then(|folder| folder.get(part)) else {
+                    return false;
+                };
+                init = held.init;
+                place.folder = held.folder.unwrap_or(u32::MAX);
+            }
+            init.is_some()
+        };
+        let roots = self.places.iter().filter(bears);
+        roots.map(|root| root.root).collect()
     }
 
     /// Returns what `part` is in `place` (2.19): the package
@@ -262,10 +329,7 @@ impl<'given> Lookup<'given> {
     /// and none where the place holds none of them. With it stands the
     /// place of the part's own folder, under the same root.
     fn stands(&self, place: Place, part: &str) -> Option<Standing> {
-        let held = self
-            .folders
-            .get(usize::try_from(place.folder).ok()?)?
-            .get(part)?;
+        let held = self.folder(place)?.get(part)?;
         let stands = if let Some(init) = held.init {
             if self.extends.get(init).copied().unwrap_or_default() {
                 Stands::Extends(init)
@@ -282,124 +346,39 @@ impl<'given> Lookup<'given> {
         Some((Place { folder, root }, stands))
     }
 
-    /// Returns the place of the root of `place` among the roots that
-    /// `project` gives, or none where that project does not give it.
-    fn place_in(&self, place: Place, project: u32) -> Option<u32> {
-        let givers = self.givers.get(usize::try_from(place.root).ok()?)?;
-        let given = givers.iter().find(|(giver, _)| *giver == project);
-        given.map(|(_, at)| *at)
-    }
-
-    /// Returns, for each project that gives the root of one of `holders`,
-    /// the one that the project's own roots give first, in their order, each
-    /// once, in the projects' order (2.48): a root that two projects give
-    /// counts for each, where its own order of roots has it.
-    fn copies(&self, holders: &[Standing]) -> Vec<Standing> {
-        let givers = |held: &Standing| {
-            let root = usize::try_from(held.0.root).ok();
-            root.and_then(|root| self.givers.get(root))
-        };
-        let projects: BTreeSet<u32> = holders
-            .iter()
-            .filter_map(givers)
-            .flat_map(|givers| givers.iter().map(|(project, _)| *project))
-            .collect();
-        let mut copies: Vec<Standing> = Vec::new();
-        for project in projects {
-            let at = |held: &Standing| self.place_in(held.0, project);
-            let own = holders.iter().copied().filter(|held| at(held).is_some());
-            if let Some(first) = own.min_by_key(at)
-                && !copies.contains(&first)
-            {
-                copies.push(first);
-            }
-        }
-        copies
-    }
-
-    /// Returns the readings of a part that `holders` hold as a package or
-    /// a module, none of them in a first portion that is known, `top`
-    /// being the first of them in the order of the places and `within`
-    /// what is known of that order (2.20, 2.44 to 2.48). The own project's first
-    /// holder decides what the part is, or `top` where it holds none, and
-    /// a package that extends its path is a namespace package over
-    /// `seen`. A module or a regular package is read once, closed there;
-    /// save where which portion stands first is not known, and then once
-    /// for each holder, the own project's first; and save where the own
-    /// project holds none, and then once for each project's own first.
-    fn among(&self, order: &Order, within: First, seen: &[Standing], top: Standing) -> Vec<Part> {
-        let holders: Vec<Standing> = seen.iter().copied().filter(holds).collect();
-        let of_own = |held: &Standing| order.own.and_then(|own| self.place_in(held.0, own));
-        let mine = || {
-            holders
-                .iter()
-                .copied()
-                .filter(|held| of_own(held).is_some())
-        };
-        let own = mine().min_by_key(of_own);
-        let decides = own.unwrap_or(top);
-        if matches!(decides.1, Stands::Extends(_)) {
-            let package = namespace(seen, decides);
-            return vec![if order.given { alone(package) } else { package }];
-        }
-        let each: Vec<Standing> = if within == First::NotKnown {
-            let others = holders
-                .iter()
-                .copied()
-                .filter(|held| of_own(held).is_none());
-            mine().chain(others).collect()
-        } else if own.is_none() {
-            self.copies(&holders)
-        } else {
-            Vec::new()
-        };
-        match each.as_slice() {
-            [] => vec![closed(decides)],
-            [one] => vec![closed(*one)],
-            _ => each.into_iter().map(closed).collect(),
-        }
-    }
-
-    /// Returns what `part` is in the places of `within`, the roots or the
-    /// package that the part before it gave, one part for each reading
-    /// (2.19, 2.20, 2.38, 2.42 to 2.46). Where the first portion of `within` is
-    /// known and holds a package or a module of the part, that one is
-    /// taken, alone. Otherwise the readings are those of `among`; where
-    /// no place holds a package or a module, the folders are one package
-    /// with no file; and where no place holds anything, or the part is
-    /// `__init__` or one that no import statement can write, there is no
-    /// reading.
-    pub(super) fn part_in(&self, order: &Order, within: &Part, part: &str) -> Vec<Part> {
+    /// Returns what `part` is in the places of `path`, the roots or the
+    /// package that the part before it gave (2.19, 2.20, 2.38). The
+    /// first place known to stand first that holds a package or a module
+    /// decides, on every order. Where none does, each of the other
+    /// places that holds one decides on the orders that have its root
+    /// before the roots of the others that hold one: a choice, where
+    /// they are several. Where no place holds a package or a module, the
+    /// folders with no `__init__.py` are one package with no file, in
+    /// the places' order. Nothing where no place holds anything, and for
+    /// the part `__init__` and one that no import statement can write.
+    pub(super) fn part_in(&self, path: &Path, part: &str) -> Taken {
         if part == "__init__" || !writable(part) {
-            return Vec::new();
+            return Taken::Nothing;
         }
         let held = |place: &Place| self.stands(*place, part);
-        let seen: Vec<Standing> = within.places.iter().filter_map(held).collect();
-        let lead = match (within.first, within.places.first()) {
-            (First::Decided, Some(place)) => held(place),
-            _ => None,
-        };
-        let mut taken = if let Some(lead) = lead.filter(holds) {
-            vec![if matches!(lead.1, Stands::Extends(_)) {
-                alone(namespace(&seen, lead))
-            } else {
-                closed(lead)
-            }]
-        } else if let Some(top) = seen.iter().copied().find(holds) {
-            self.among(order, within.first, &seen, top)
-        } else if seen.is_empty() {
-            Vec::new()
-        } else {
-            // Folders inside a package stand in the order of its portions:
-            // their first is known where that package's is and holds one.
-            let unled = within.first == First::Decided && lead.is_none();
-            let first = if unled { First::Searched } else { within.first };
-            vec![folders(&seen, first)]
-        };
-        for part in &mut taken {
-            part.reaches_outside = part.namespace && within.reaches_outside;
+        let first: Vec<Standing> = path.first.iter().filter_map(held).collect();
+        let rest: Vec<Standing> = path.rest.iter().filter_map(held).collect();
+        if let Some(lead) = first.iter().find(|held| holds(held)) {
+            return Taken::One(lead.1, below(*lead, &first, &rest));
         }
-        taken
+        let holders: Vec<&Standing> = rest.iter().filter(|held| holds(held)).collect();
+        match holders.as_slice() {
+            [] if first.is_empty() && rest.is_empty() => Taken::Nothing,
+            [] => {
+                let folders = Path::of(portions(&first, None), portions(&rest, None));
+                Taken::One(Stands::Folder, folders)
+            }
+            [one] => Taken::One(one.1, below(**one, &first, &rest)),
+            several => {
+                let choice = |held: &&Standing| (held.0.root, held.1, below(**held, &first, &rest));
+                Taken::Choices(several.iter().map(choice).collect())
+            }
+        }
     }
 }
 
@@ -409,75 +388,30 @@ fn holds(held: &Standing) -> bool {
     held.1 != Stands::Folder
 }
 
-/// Returns the part that closes its name in the one place of `held`
-/// (2.20): a module, or a package read as its one folder.
-fn closed(held: Standing) -> Part {
-    let (place, stands) = held;
-    let (places, files): (Rc<[Place]>, Rc<[usize]>) = match stands {
-        Stands::Regular(init) | Stands::Extends(init) => (Rc::from([place]), Rc::from([init])),
-        Stands::Module(module) => (Rc::from([]), Rc::from([module])),
-        Stands::Folder => (Rc::from([place]), Rc::from([])),
-    };
-    Part {
-        places,
-        files,
-        namespace: stands == Stands::Folder,
-        first: First::Searched,
-        reaches_outside: false,
-    }
+/// Returns the places of `held` in which a package of several folders has
+/// a portion (2.38), other than `but`: those that hold a package or a
+/// folder with no `__init__.py`, and none that holds a module.
+fn portions(held: &[Standing], but: Option<Place>) -> Vec<Place> {
+    let portion =
+        |(place, stands): &&Standing| Some(*place) != but && !matches!(stands, Stands::Module(_));
+    let portions = held.iter().filter(portion);
+    portions.map(|(place, _)| *place).collect()
 }
 
-/// Returns the namespace package whose `__init__.py` in `decides` extends
-/// its path (2.38): its portion there first, and then its portion in each
-/// other place of `seen` where the part is a package or a folder with no
-/// `__init__.py`, in their order. It gives each `__init__.py` of its
-/// portions (2.41), and its own first portion is known where one
-/// `__init__.py` bears its name.
-fn namespace(seen: &[Standing], decides: Standing) -> Part {
-    let mut places = Vec::new();
-    let mut files = Vec::new();
-    let others = seen.iter().copied().filter(|held| *held != decides);
-    for (place, stands) in std::iter::once(decides).chain(others) {
-        match stands {
-            Stands::Regular(init) | Stands::Extends(init) => files.push(init),
-            Stands::Folder => {}
-            Stands::Module(_) => continue,
+/// Returns where the part after one that `chosen` holds is looked up
+/// (2.20, 2.38): nowhere for a module; in the one folder of a regular
+/// package; and, for a package that extends its path, in its own folder
+/// first and then in each other portion, those of `first` before those of
+/// `rest`.
+fn below(chosen: Standing, first: &[Standing], rest: &[Standing]) -> Path {
+    let (place, stands) = chosen;
+    match stands {
+        Stands::Module(_) => Path::nowhere(),
+        Stands::Regular(_) | Stands::Folder => Path::of(vec![place], Vec::new()),
+        Stands::Extends(_) => {
+            let mut leads = vec![place];
+            leads.extend(portions(first, Some(place)));
+            Path::of(leads, portions(rest, Some(place)))
         }
-        places.push(place);
-    }
-    Part {
-        places: places.into(),
-        first: if files.len() == 1 {
-            First::Decided
-        } else {
-            First::NotKnown
-        },
-        files: files.into(),
-        namespace: true,
-        reaches_outside: false,
-    }
-}
-
-/// Returns the namespace package `package` as it is where the one
-/// `__init__.py` that decided it is known to run, as on a path that is
-/// given or in a first portion that is known: it gives that file alone,
-/// and its portion stands first (2.40, 2.43).
-fn alone(mut package: Part) -> Part {
-    package.files = package.files.iter().copied().take(1).collect();
-    package.first = First::Decided;
-    package
-}
-
-/// Returns the package with no file that the folders of `seen` are, none
-/// of them a package or a module (2.20): one namespace package over them,
-/// in the order of the places that they stand in, of which `first` says
-/// what is known.
-fn folders(seen: &[Standing], first: First) -> Part {
-    Part {
-        places: seen.iter().map(|held| held.0).collect(),
-        files: Rc::from([]),
-        namespace: true,
-        first,
-        reaches_outside: false,
     }
 }

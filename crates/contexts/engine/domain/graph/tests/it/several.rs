@@ -1,22 +1,129 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking held equal to the reference model's reading where several projects give the roots and several files bear one name, on codebases drawn from seeds (2.36 to 2.53 of `docs/spec/graph.md`).
+//! Linking held equal to the reference model's reading where several projects give the roots and several files bear one name, on codebases drawn from seeds (2.36 and 2.53 to 2.59 of `docs/spec/graph.md`).
 
 use std::collections::BTreeMap;
 
 use fastrand::Rng;
-use model::written::{Way, module_name, read};
+use model::graph::Edge;
+use model::written::{AsRead, Way, module_name, read};
 use ordy_graph::{Graph, Head};
 
 use crate::link::{Outside, built, edges, given_to_some_file, outside};
-use crate::written::in_projects;
+use crate::written::{Written, in_projects, small};
 
 mod census;
 
-use census::{COUNTS, FLOORS, counted};
+use census::{COUNTS, NAMES, counted};
+
+/// The least that the first 300 codebases of `in_projects` must hold of
+/// each count, in the order of `several/census.rs`.
+const FLOORS_IN_PROJECTS: [usize; COUNTS] = [
+    200, 115, 6, 3, 38, 360, 1800, 1100, 30, 300, 980, 1060, 39, 190, 144, 109, 190,
+];
+
+/// The least that the 300 codebases more of `in_projects` must hold.
+const FLOORS_IN_MORE_PROJECTS: [usize; COUNTS] = [
+    210, 120, 5, 5, 60, 480, 1780, 1120, 25, 330, 970, 990, 48, 190, 150, 118, 190,
+];
+
+/// The least that the 300 codebases of `small` must hold of each count.
+const FLOORS_OF_SMALL: [usize; COUNTS] = [
+    490, 250, 66, 36, 84, 140, 60, 140, 52, 780, 240, 280, 134, 580, 59, 30, 24,
+];
+
+/// What a reading tells of a drawn codebase: its edges, its edges into
+/// external packages and its missing imports, each file's module name,
+/// what each dotted name gives, and the names that several files bear,
+/// each with whether its files are those of a namespace package.
+#[derive(Debug, PartialEq, Eq)]
+struct Told {
+    /// The edges between files, in the model's order.
+    edges: Vec<Edge>,
+    /// The edges into external packages, and the missing imports.
+    outside: (Outside, Outside),
+    /// Each file's module name, in the order of the paths drawn.
+    modules: Vec<Option<String>>,
+    /// Each dotted name that gives something, with its files.
+    given: BTreeMap<String, Vec<String>>,
+    /// Each name that several files bear, with its way and its files.
+    borne: BTreeMap<String, (bool, Vec<String>)>,
+}
+
+/// Returns what `link` tells of `drawn`, its files given in an order
+/// drawn from `rng`, and whether the codebase linked again, in another
+/// order, freezes to the same bytes; none where it does not link or
+/// freeze.
+fn linked(drawn: &Written, rng: &mut Rng) -> Option<(Told, bool)> {
+    let builder = built(drawn, rng)?;
+    let borne = builder.borne().into_iter();
+    let snapshot = builder.freeze().ok()?;
+    let again = built(drawn, rng)?.freeze().ok()?;
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let named = |path: &String| {
+        let module = graph.file(path).and_then(|file| graph.module(file));
+        module.map(str::to_owned)
+    };
+    let given = |(name, given): (&str, ordy_graph::Given<Head>)| {
+        let files = graph.files_of(given).into_iter();
+        let paths = files.filter_map(|file| graph.path(file)).map(str::to_owned);
+        (name.to_owned(), paths.collect())
+    };
+    let way = |(name, borne): (String, ordy_graph::Borne)| {
+        let namespace = borne.way == ordy_graph::Way::NamespacePackage;
+        (name, (namespace, borne.files))
+    };
+    let told = Told {
+        edges: edges(&graph),
+        outside: outside(&graph),
+        modules: drawn.paths.iter().map(named).collect(),
+        given: graph.given().map(given).collect(),
+        borne: borne.map(way).collect(),
+    };
+    Some((told, snapshot.as_bytes() == again.as_bytes()))
+}
+
+/// Returns what the model tells of `drawn`, read as `as_read` from
+/// `codebase`.
+fn modelled(drawn: &Written, codebase: &model::Codebase, as_read: &AsRead) -> Told {
+    let external = as_read.external.iter();
+    let missing = as_read.missing.iter();
+    let way = |(name, borne): (&String, &model::written::Borne)| {
+        let namespace = borne.way == Way::NamespacePackage;
+        (name.clone(), (namespace, borne.files.clone()))
+    };
+    Told {
+        edges: as_read.edges.clone(),
+        outside: (
+            external
+                .map(|edge| (edge.file.clone(), edge.package.clone(), edge.loads))
+                .collect(),
+            missing
+                .map(|import| (import.file.clone(), import.name.clone(), import.loads))
+                .collect(),
+        ),
+        modules: drawn
+            .paths
+            .iter()
+            .map(|path| module_name(path, codebase))
+            .collect(),
+        given: given_to_some_file(drawn, codebase),
+        borne: as_read.borne.iter().map(way).collect(),
+    }
+}
+
+/// Returns each count of `census` that is below its floor in `floors`,
+/// by what it is of, with the count and the floor.
+fn below(census: &[usize; COUNTS], floors: &[usize; COUNTS]) -> Vec<(&'static str, usize, usize)> {
+    let counts = NAMES.iter().zip(census.iter().zip(floors));
+    let below = counts.filter(|(_, (count, floor))| count < floor);
+    below
+        .map(|(name, (count, floor))| (*name, *count, *floor))
+        .collect()
+}
 
 /// Linking reads a codebase of several projects, and each name that several files bear, as the reference model reads them.
 ///
-/// Scenario: 600 codebases are drawn from the seeds 0 to 599 by `in_projects`: as `written` draws them, under the roots of one of six lists of projects, among them three projects that each give their own folder, a project inside a project, a root that two projects give, and one project of two roots; their folders drawn from few names, and one path in two written again under the other of `src` and `lib`, so that two projects often hold a package or a module of one name; and one `__init__.py` in two binding `__path__` at its top level. Each is given to the model, and to `link` as files with their facts and with what is found of its roots, twice, each time in a shuffled order, and what `link` gives is asked the names that several files bear, frozen and opened.
+/// Scenario: 300 codebases are drawn from the seeds 0 to 299 by `in_projects`: as `written` draws them, under the roots of one of six lists of projects, among them three projects that each give their own folder, a project inside a project, a root that two projects give, and one project of two roots; their folders drawn from few names, and one path in two written again under the other of `src` and `lib`, so that two projects often hold a package or a module of one name; and one `__init__.py` in two binding `__path__` at its top level. Each is given to the model, and to `link` as files with their facts and with what is found of its roots, twice, each time in a shuffled order, and what `link` gives is asked the names that several files bear, frozen and opened.
 ///
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
@@ -24,74 +131,94 @@ use census::{COUNTS, FLOORS, counted};
 /// - each file has the module name that the model gives it, or none;
 /// - the dotted names that give something are those that the model gives some file something for, each with every file that it gives one of them;
 /// - the names that several files bear are the model's, each with its files in the order of their paths and with its way;
-/// - the draws hold at least the floor of each count of `several/census.rs`, in its order: 100 names that the `__init__.py` files of a namespace package bear and 400 that a regular package or a module of several places bears; 600 possible edges to an `__init__.py` of a namespace package; 230 imports read once in each of several places; 130 imports of an `__init__.py` that meet the several of its own package; 600 edges into an external package of a dotted name; 50 imports whose reading turns on their file's project standing inside another; 75 read in a copy under a root that two projects give; 30 that reach a portion with none of the package's `__init__.py`; 20 missing imports of a part that a namespace package lacks under a regular package; 120 imports that take the first portion's file over their own project's; 160 read once in each of several portions of a package that several `__init__.py` bear; 45 `from` statements that name a namespace package's files since one of them makes the name; and 125 that name a module of a package that several `__init__.py` bear.
+/// - no consequence of the rule that `several/census.rs` counts is drawn less often than its floor.
 #[test]
 fn linking_reads_several_projects_and_each_name_that_several_files_bear_as_the_model_reads_them() {
     let mut census = [0_usize; COUNTS];
-    for seed in 0..600 {
+    for seed in 0..300 {
         let mut rng = Rng::with_seed(seed);
         let drawn = in_projects(&mut rng);
         let codebase = drawn.modelled();
         let as_read = read(&codebase);
+        let expected = modelled(&drawn, &codebase, &as_read);
 
-        let builder = built(&drawn, &mut rng).unwrap();
-        let borne = builder.borne();
-        let snapshot = builder.freeze().unwrap();
-        let again = built(&drawn, &mut rng).unwrap().freeze().unwrap();
-        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let (told, same_bytes) = linked(&drawn, &mut rng).unwrap();
 
-        assert_eq!(snapshot.as_bytes(), again.as_bytes(), "seed {seed}");
-        assert_eq!(edges(&graph), as_read.edges, "seed {seed}: {drawn:?}");
-        let (external, missing) = outside(&graph);
-        let expected: Outside = as_read
-            .external
-            .iter()
-            .map(|edge| (edge.file.clone(), edge.package.clone(), edge.loads))
-            .collect();
-        assert_eq!(external, expected, "seed {seed}: {drawn:?}");
-        let expected: Outside = as_read
-            .missing
-            .iter()
-            .map(|import| (import.file.clone(), import.name.clone(), import.loads))
-            .collect();
-        assert_eq!(missing, expected, "seed {seed}: {drawn:?}");
-        for path in &drawn.paths {
-            let named = graph.file(path).and_then(|file| graph.module(file));
-            let expected = module_name(path, &codebase);
-            assert_eq!(named, expected.as_deref(), "seed {seed}: {path}");
-        }
-        let given: BTreeMap<String, Vec<String>> = graph
-            .given()
-            .map(|(name, given)| {
-                let files = graph.files_of(given).into_iter();
-                let paths = files.filter_map(|file| graph.path(file)).map(str::to_owned);
-                (name.to_owned(), paths.collect())
-            })
-            .collect();
-        assert_eq!(
-            given,
-            given_to_some_file(&drawn, &codebase),
-            "seed {seed}: {drawn:?}"
-        );
-        let borne: BTreeMap<String, (bool, Vec<String>)> = borne
-            .into_iter()
-            .map(|(name, borne)| {
-                let namespace = borne.way == ordy_graph::Way::NamespacePackage;
-                (name, (namespace, borne.files))
-            })
-            .collect();
-        let expected: BTreeMap<String, (bool, Vec<String>)> = as_read
-            .borne
-            .iter()
-            .map(|(name, borne)| {
-                let namespace = borne.way == Way::NamespacePackage;
-                (name.clone(), (namespace, borne.files.clone()))
-            })
-            .collect();
-        assert_eq!(borne, expected, "seed {seed}: {drawn:?}");
+        assert!(same_bytes, "seed {seed}");
+        assert_eq!(told.edges, expected.edges, "seed {seed}: {drawn:?}");
+        assert_eq!(told.outside, expected.outside, "seed {seed}: {drawn:?}");
+        assert_eq!(told.modules, expected.modules, "seed {seed}: {drawn:?}");
+        assert_eq!(told.given, expected.given, "seed {seed}: {drawn:?}");
+        assert_eq!(told.borne, expected.borne, "seed {seed}: {drawn:?}");
         counted(&mut census, &drawn, &codebase, &as_read);
     }
-    for (count, floor) in census.iter().zip(FLOORS) {
-        assert!(*count >= floor, "{census:?}");
+    assert_eq!(below(&census, &FLOORS_IN_PROJECTS), [], "{census:?}");
+}
+
+/// Linking reads 300 more codebases of several projects, and each name that several files bear, as the reference model reads them.
+///
+/// Scenario: 300 codebases more are drawn by `in_projects`, from the seeds 300 to 599, as those of the first 300 are. Each is given to the model, and to `link` as files with their facts and with what is found of its roots, twice, each time in a shuffled order, and what `link` gives is asked the names that several files bear, frozen and opened.
+///
+/// Expected behavior:
+/// - the codebase linked again, its files in another order, freezes to the same bytes;
+/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages, each by its package's dotted name, and the missing imports;
+/// - each file has the module name that the model gives it, or none;
+/// - the dotted names that give something are those that the model gives some file something for, each with every file that it gives one of them;
+/// - the names that several files bear are the model's, each with its files in the order of their paths and with its way;
+/// - no consequence of the rule that `several/census.rs` counts is drawn less often than its floor.
+#[test]
+fn linking_reads_more_codebases_of_several_projects_as_the_model_reads_them() {
+    let mut census = [0_usize; COUNTS];
+    for seed in 300..600 {
+        let mut rng = Rng::with_seed(seed);
+        let drawn = in_projects(&mut rng);
+        let codebase = drawn.modelled();
+        let as_read = read(&codebase);
+        let expected = modelled(&drawn, &codebase, &as_read);
+
+        let (told, same_bytes) = linked(&drawn, &mut rng).unwrap();
+
+        assert!(same_bytes, "seed {seed}");
+        assert_eq!(told.edges, expected.edges, "seed {seed}: {drawn:?}");
+        assert_eq!(told.outside, expected.outside, "seed {seed}: {drawn:?}");
+        assert_eq!(told.modules, expected.modules, "seed {seed}: {drawn:?}");
+        assert_eq!(told.given, expected.given, "seed {seed}: {drawn:?}");
+        assert_eq!(told.borne, expected.borne, "seed {seed}: {drawn:?}");
+        counted(&mut census, &drawn, &codebase, &as_read);
     }
+    assert_eq!(below(&census, &FLOORS_IN_MORE_PROJECTS), [], "{census:?}");
+}
+
+/// Linking reads small codebases of two to four projects, whose names and listing are drawn, as the reference model reads them.
+///
+/// Scenario: 300 codebases are drawn from the seeds 0 to 299 by `small`, as the reference model draws those that it reads on every order of their roots: two to four projects under drawn names and listed in a drawn order, each giving its own folder as its root, save that in three of eight one project gives two roots, two projects give one root, or one project stands inside another. Each root holds one first part as nothing, a folder with no `__init__.py`, a module, a regular package or a package that extends its path, one part under it as one of the five, and files that each ask one import statement, at the top of the root, inside the packages and in an `__init__.py`, which one in four binds the name that a statement imports. Each is given to the model, and to `link` as files with their facts and with what is found of its roots, twice, each time in a shuffled order, and what `link` gives is asked the names that several files bear, frozen and opened.
+///
+/// Expected behavior:
+/// - the codebase linked again, its files in another order, freezes to the same bytes;
+/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages and the missing imports;
+/// - each file has the module name that the model gives it, or none;
+/// - the dotted names that give something are those that the model gives some file something for, each with every file that it gives one of them;
+/// - the names that several files bear are the model's, each with its files and with its way;
+/// - no consequence of the rule that `several/census.rs` counts is drawn less often than its floor.
+#[test]
+fn linking_reads_small_codebases_of_shuffled_projects_as_the_model_reads_them() {
+    let mut census = [0_usize; COUNTS];
+    for seed in 0..300 {
+        let mut rng = Rng::with_seed(seed);
+        let drawn = small(&mut rng);
+        let codebase = drawn.modelled();
+        let as_read = read(&codebase);
+        let expected = modelled(&drawn, &codebase, &as_read);
+
+        let (told, same_bytes) = linked(&drawn, &mut rng).unwrap();
+
+        assert!(same_bytes, "seed {seed}");
+        assert_eq!(told.edges, expected.edges, "seed {seed}: {drawn:?}");
+        assert_eq!(told.outside, expected.outside, "seed {seed}: {drawn:?}");
+        assert_eq!(told.modules, expected.modules, "seed {seed}: {drawn:?}");
+        assert_eq!(told.given, expected.given, "seed {seed}: {drawn:?}");
+        assert_eq!(told.borne, expected.borne, "seed {seed}: {drawn:?}");
+        counted(&mut census, &drawn, &codebase, &as_read);
+    }
+    assert_eq!(below(&census, &FLOORS_OF_SMALL), [], "{census:?}");
 }

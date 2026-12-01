@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Codebases as written, drawn from seeds, under roots that are given or under the roots of several projects; `written/modelled.rs` gives each to `link` as files with their facts, and to the reference model as its own codebase, with the hop word of each statement and the names that each file binds stated by its own table.
+//! Codebases as written, drawn from seeds, under roots that are given or under the roots of several projects; `written/small.rs` draws small ones of two to four projects, as the reference model draws those that it reads on every order; `written/modelled.rs` gives each to `link` as files with their facts, and to the reference model as its own codebase, with the hop word of each statement and the names that each file binds stated by its own table.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -12,9 +12,11 @@ use ordy_graph::LazyMode;
 
 mod layout;
 pub(crate) mod modelled;
+mod small;
 
-pub(crate) use layout::Layout;
-use layout::{PROJECTS, ROOTS, mirrored, roots_of};
+pub(crate) use layout::{Layout, Projects};
+use layout::{PROJECTS, ROOTS, mirrored};
+pub(crate) use small::small;
 
 /// Where a drawn statement stands in its file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,7 +131,7 @@ pub(crate) struct Written {
     /// How the roots are found.
     pub(crate) layout: Layout,
     /// The roots, in the codebase's order, each once.
-    pub(crate) roots: Vec<&'static str>,
+    pub(crate) roots: Vec<String>,
     /// Each file's imports.
     pub(crate) imports: Vec<Vec<Statement>>,
     /// Each file's definitions: the name and where its statement stands.
@@ -206,11 +208,11 @@ fn path(rng: &mut Rng, folder: &str) -> String {
 /// folders from a root that holds it, one after the other, and then its
 /// file's name less its ending `.py`, an `__init__.py` adding none; and
 /// of those names, the ones that an import statement can write.
-fn spelled(paths: &[String], roots: &[&str]) -> Vec<String> {
+fn spelled(paths: &[String], roots: &[String]) -> Vec<String> {
     let mut names = BTreeSet::new();
     for path in paths {
         for root in roots {
-            let rest = if *root == "." {
+            let rest = if root == "." {
                 Some(path.as_str())
             } else {
                 path.strip_prefix(root)
@@ -406,14 +408,11 @@ fn drawn(rng: &mut Rng, under: Under) -> Written {
         paths.into_iter().collect()
     };
     let layout = if under == Under::Projects {
-        Layout::Projects(rng.choice(PROJECTS).unwrap_or_default())
+        Layout::projects(rng.choice(PROJECTS).unwrap_or_default())
     } else {
-        Layout::Given(rng.choice(ROOTS).unwrap_or_default())
+        Layout::given(rng.choice(ROOTS).unwrap_or_default())
     };
-    let roots = match layout {
-        Layout::Given(roots) => roots.to_vec(),
-        Layout::Projects(projects) => roots_of(projects),
-    };
+    let roots = layout.roots();
     let spelled = spelled(&paths, &roots);
     let imports = paths
         .iter()

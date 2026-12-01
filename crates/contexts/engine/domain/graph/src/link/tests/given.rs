@@ -343,3 +343,41 @@ fn under_given_roots_a_module_of_two_portions_is_the_first_portion_s() {
     let hidden = graph.file("pb/suite/gear.py").unwrap();
     assert_eq!(graph.module(hidden), None);
 }
+
+/// Under given roots a package two levels down keeps the order of the path above it: the folder of the `__init__.py` that ran above stands before the roots' order.
+///
+/// Scenario: the members are the six orders of the given roots `r0`, `r1` and `r2`. `r2/ns/__init__.py` binds `__path__`, and so does `r1/ns/sub/__init__.py`; `r0/ns/sub/x.py` and `r2/ns/sub/x.py` are two modules; `r0/u.py` holds `import ns.sub.x`. On every order Python puts the folder `r2/ns` first on the path of `ns`, and so, after the folder of the `__init__.py` of `ns.sub`, the folder `r2/ns/sub` on the path of `ns.sub`.
+///
+/// Expected behavior:
+/// - on each order `r0/u.py` names `r2/ns/sub/x.py` for certain, with the two `__init__.py` on the way, and has no edge to `r0/ns/sub/x.py`, also where `r0` is given first.
+#[test]
+fn under_given_roots_a_package_two_levels_down_keeps_the_order_of_the_path_above_it() {
+    let extending = || says(vec![], vec![defines("__path__", &[])]);
+    let files = [
+        ("r0/ns/sub/x.py", says(vec![], vec![])),
+        ("r0/u.py", says(vec![module("ns.sub.x")], vec![])),
+        ("r1/ns/sub/__init__.py", extending()),
+        ("r2/ns/__init__.py", extending()),
+        ("r2/ns/sub/x.py", says(vec![], vec![])),
+    ];
+    let orders = [
+        ["r0", "r1", "r2"],
+        ["r0", "r2", "r1"],
+        ["r1", "r0", "r2"],
+        ["r1", "r2", "r0"],
+        ["r2", "r0", "r1"],
+        ["r2", "r1", "r0"],
+    ];
+
+    for order in orders {
+        let snapshot = built(&files, &given(&order)).freeze().unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+        let expected = [
+            certain("r1/ns/sub/__init__.py", PARENT_PACKAGE),
+            certain("r2/ns/__init__.py", PARENT_PACKAGE),
+            certain("r2/ns/sub/x.py", IMPORT_STATEMENT),
+        ];
+        assert_eq!(loaded(&graph, "r0/u.py"), expected, "{order:?}");
+    }
+}

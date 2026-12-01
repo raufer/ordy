@@ -28,9 +28,10 @@
 //!
 //! A file whose path the roots give two names has an answer under each.
 //! `judge` holds a reading to the answer under the name by which that
-//! reading reads the file, and `fold` reads the answers under the name of
-//! the deeper root; the answer under the other name is recorded, held to
-//! its form by the census, and read by no test yet.
+//! reading reads the file, and `fold` reads the answers under the file's
+//! one module name, that of the deeper root by which an order that says
+//! it gives the file; the answer under the other name is recorded and
+//! held to its form by the census.
 
 mod bounds;
 mod expected;

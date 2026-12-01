@@ -5,7 +5,7 @@
 //! top; or, in its place, `projects` is the list of the projects, each a
 //! table of `folder`, its folder, `.` for the top, and `roots`, the roots
 //! that it gives, one at least, in their order, so that each file is read
-//! in its own search order. The list is taken as it is given: the projects
+//! on the orders allowed for it. The list is taken as it is given: the projects
 //! in its order, which is the codebase's, and no project beside them, so a
 //! case that does not list the top reads its graph under no root of the
 //! top. Each project's folder holds a file of the graph, and each file

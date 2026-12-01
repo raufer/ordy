@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Which orders the fold goes over: the one given, the own project first, and the projects in any order for a name that passes through a namespace package of which several projects give a root that holds an `__init__.py`.
 
-use super::super::super::{Failing, Policy};
+use super::super::super::{Failing, Policy, Recorded};
 use super::{answered, fold, gives, held, words};
 
 /// Under given roots the fold is what the one order given answers, whatever another order answers.
@@ -225,15 +225,10 @@ const OF_ONE_PROJECT: [(&str, &str); 5] = [
     ("two/u.py", "import ns.y"),
 ];
 
-/// Two `__init__.py` of one namespace package under two roots of one project leave the own project first, for a file of another project and for a file of that one.
-///
-/// Scenario: One project gives two roots, `one/src` and then `one/lib`, and each holds a package `ns` whose `__init__.py` extends its path, the later root's with a module `y`; a second project holds a folder `ns` with a module `y` and no `__init__.py`. A file at the top of the second project asks `import ns.y`, and so does a file at the top of `one/src`. On each of the six orders of the three roots, Python runs the `__init__.py` of whichever of the two roots stands first, and loads the `y` of that file's own portion, or else of the first root that holds one. The fold of each file is taken with its own project first.
-///
-/// Expected behavior:
-/// - the second project's file is read on the one order that has its project first and then the first project's roots in their order: the earlier root's `__init__.py` and its own project's `y` are certain edges, and it has no other;
-/// - the first project's file is read on the one order that has its project's roots first, in their order: the earlier root's `__init__.py` and the later root's `y` are certain edges, and it has no other.
-#[test]
-fn two_init_files_under_two_roots_of_one_project_leave_the_own_project_first() {
+/// Returns the tree of [`OF_ONE_PROJECT`] with a file at the top of
+/// `one/src` that asks the same, and what Python answered each of the two
+/// files on each of the six orders of the three roots.
+pub(in crate::recorded::tests) fn of_one_project() -> Recorded {
     let of_two: &[(&str, &str)] = &[
         (
             "one/src>one/lib>two",
@@ -291,13 +286,25 @@ fn two_init_files_under_two_roots_of_one_project_leave_the_own_project_first() {
         &[("one/src/v.py", "import ns.y")],
     ]
     .concat();
-    let recorded = answered(
+    answered(
         "one/src one/lib two",
         "",
         &[("one", "one/src one/lib"), ("two", "two")],
         &files,
         &[("two/u.py", of_two), ("one/src/v.py", of_one)],
-    );
+    )
+}
+
+/// Two `__init__.py` of one namespace package under two roots of one project leave the own project first, for a file of another project and for a file of that one.
+///
+/// Scenario: One project gives two roots, `one/src` and then `one/lib`, and each holds a package `ns` whose `__init__.py` extends its path, the later root's with a module `y`; a second project holds a folder `ns` with a module `y` and no `__init__.py`. A file at the top of the second project asks `import ns.y`, and so does a file at the top of `one/src`. On each of the six orders of the three roots, Python runs the `__init__.py` of whichever of the two roots stands first, and loads the `y` of that file's own portion, or else of the first root that holds one. The fold of each file is taken with its own project first.
+///
+/// Expected behavior:
+/// - the second project's file is read on the one order that has its project first and then the first project's roots in their order: the earlier root's `__init__.py` and its own project's `y` are certain edges, and it has no other;
+/// - the first project's file is read on the one order that has its project's roots first, in their order: the earlier root's `__init__.py` and the later root's `y` are certain edges, and it has no other.
+#[test]
+fn two_init_files_under_two_roots_of_one_project_leave_the_own_project_first() {
+    let recorded = of_one_project();
 
     let of_another = fold(&recorded, "two/u.py", &Policy::OwnFirst);
     let of_its_own = fold(&recorded, "one/src/v.py", &Policy::OwnFirst);

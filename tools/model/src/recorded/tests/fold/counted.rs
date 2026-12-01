@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Which of the allowed orders count, by the name under which the file ran, and what is folded of a statement that fails on every order or on some.
 
-use super::super::super::{Failing, Policy};
+use super::super::super::{Failing, Policy, Recorded};
 use super::{NO_PACKAGE, answered, fold, gives, held};
 
 /// Only the orders on which Python runs the file under its module name count.
@@ -276,4 +276,103 @@ fn a_statement_that_fails_open_on_one_order_and_not_on_another_names_no_external
 
     let either = gives("u", "", "b/p/__init__.py c/p/__init__.py", "", "");
     assert_eq!(folded, Some(held(either, Failing::OnSome, 6, 6)));
+}
+
+/// Returns the tree of a file that an order with another project first
+/// gives a name under a deeper root, with `more` files beside it and
+/// with `answers`, what Python answered the file on each of the six
+/// orders of the three roots. The project `a` gives its own folder, and
+/// the project `b` its own and then `a/sub`, a folder of `a`. Each of
+/// `a` and `b` holds a package `ns` whose `__init__.py` extends its
+/// path. `a/sub/m.py` asks `import ns`: it is `sub.m` under `a` and `m`
+/// under `a/sub`, and a module `m` stands at the top of `a`.
+pub(in crate::recorded::tests) fn under_a_deeper_root(
+    more: &[(&str, &str)],
+    answers: &[(&str, &str)],
+) -> Recorded {
+    let files = [
+        ("a/m.py", ""),
+        ("a/sub/m.py", "import ns"),
+        ("a/ns/__init__.py", "path plain"),
+        ("b/ns/__init__.py", "path plain"),
+    ];
+    answered(
+        "a b a/sub",
+        "",
+        &[("a", "a"), ("b", "b a/sub")],
+        &[files.as_slice(), more].concat(),
+        &[("a/sub/m.py", answers)],
+    )
+}
+
+/// What Python answered `a/sub/m.py` of [`under_a_deeper_root`] on each
+/// order of the three roots: as `sub.m` on every order, and as `m` too
+/// where `a/sub` stands before `a`.
+pub(in crate::recorded::tests) const OF_TWO_NAMES: [(&str, &str); 9] = [
+    ("a>b>a/sub", "[sub.m] a/ns/__init__.py"),
+    ("a>a/sub>b", "[sub.m] a/ns/__init__.py"),
+    ("b>a>a/sub", "[sub.m] b/ns/__init__.py"),
+    ("b>a/sub>a", "[m] b/ns/__init__.py"),
+    ("b>a/sub>a", "[sub.m] b/ns/__init__.py"),
+    ("a/sub>a>b", "[m] a/ns/__init__.py"),
+    ("a/sub>a>b", "[sub.m] a/ns/__init__.py"),
+    ("a/sub>b>a", "[m] b/ns/__init__.py"),
+    ("a/sub>b>a", "[sub.m] b/ns/__init__.py"),
+];
+
+/// What Python answered the same file with a module `sub` at the top of
+/// `a`, which hides the folder `a/sub` from the name `sub.m`: by its
+/// path where `a` stands before `a/sub`, and as `m` where it stands
+/// after.
+pub(in crate::recorded::tests) const OF_ONE_NAME: [(&str, &str); 6] = [
+    ("a>b>a/sub", "[-] a/ns/__init__.py"),
+    ("a>a/sub>b", "[-] a/ns/__init__.py"),
+    ("b>a>a/sub", "[-] b/ns/__init__.py"),
+    ("b>a/sub>a", "[m] b/ns/__init__.py"),
+    ("a/sub>a>b", "[m] a/ns/__init__.py"),
+    ("a/sub>b>a", "[m] b/ns/__init__.py"),
+];
+
+/// A file's module name is the one that the orders with its own project first give it, also for a statement for which the projects stand in any order.
+///
+/// Scenario: The project `a` gives its own folder as its root, and the project `b` gives its own and then `a/sub`, a folder of `a`. `a/sub/m.py` is of the project `a`: its name is `sub.m` under `a` and `m` under the deeper root `a/sub`, and a module `m` stands at the top of `a`. Each project holds a package `ns` whose `__init__.py` extends its path, and the file asks `import ns`. On each of the six orders of the three roots, `CPython` 3.15.2, asked through the repository's asker, ran the file as `sub.m`, and as `m` too where `a/sub` stands before `a`, and loaded the `__init__.py` of whichever of `a` and `b` stands first. The fold is taken with the own project first, and with the projects in any order.
+///
+/// Expected behavior:
+/// - with the own project first, the file's module name is `sub.m`: on the one order that has `a` first, the name `m` gives the module at the top of `a`;
+/// - the name `ns` passes through a namespace package of two `__init__.py` that two projects give, so both orders of the projects are allowed, and both count, each giving the file for `sub.m`;
+/// - each `__init__.py` is a possible edge, and none is certain;
+/// - with the projects in any order as what is known, the name of fewest parts on those orders is `m`, the one order that has `b` first counts, and the `__init__.py` of `b` is a certain edge.
+#[test]
+fn a_file_keeps_the_name_of_its_own_project_s_orders_where_the_projects_stand_in_any_order() {
+    let recorded = under_a_deeper_root(&[], &OF_TWO_NAMES);
+
+    let own_first = fold(&recorded, "a/sub/m.py", &Policy::OwnFirst);
+    let any_order = fold(&recorded, "a/sub/m.py", &Policy::AnyOrder);
+
+    let each = gives("sub.m", "", "a/ns/__init__.py b/ns/__init__.py", "", "");
+    assert_eq!(own_first, Some(held(each, Failing::OnNone, 2, 2)));
+    let of_b = gives("m", "b/ns/__init__.py", "", "", "");
+    assert_eq!(any_order, Some(held(of_b, Failing::OnNone, 2, 1)));
+}
+
+/// A file that no order with its own project first names has no module name, though an order with another project first gives it one, and every allowed order counts.
+///
+/// Scenario: The same tree holds a module `sub` at the top of `a` beside the folder `a/sub`, so that the name `sub.m` gives nothing on any order, and `a/sub/m.py` is a module only where `a/sub` stands before `a`, as `m`. On each of the six orders of the three roots, `CPython` 3.15.2, asked through the repository's asker, ran the file by its path where `a` stands before `a/sub` and as `m` where it stands after, and loaded the `__init__.py` of whichever of `a` and `b` stands first. The fold is taken with the own project first, and with the projects in any order.
+///
+/// Expected behavior:
+/// - with the own project first, the file has no module name: the one order that has `a` first gives it by no name;
+/// - both orders of the projects are allowed, and both count, the one that has `b` first by the one answer recorded on it;
+/// - each `__init__.py` is a possible edge, and none is certain;
+/// - with the projects in any order as what is known, the file's name is `m`, the one order that has `b` first counts, and the `__init__.py` of `b` is a certain edge.
+#[test]
+fn a_file_that_its_own_project_s_orders_do_not_name_has_no_name_on_another_project_s_order() {
+    let recorded = under_a_deeper_root(&[("a/sub.py", "")], &OF_ONE_NAME);
+
+    let own_first = fold(&recorded, "a/sub/m.py", &Policy::OwnFirst);
+    let any_order = fold(&recorded, "a/sub/m.py", &Policy::AnyOrder);
+
+    let each = gives("", "", "a/ns/__init__.py b/ns/__init__.py", "", "");
+    assert_eq!(own_first, Some(held(each, Failing::OnNone, 2, 2)));
+    let of_b = gives("m", "b/ns/__init__.py", "", "", "");
+    assert_eq!(any_order, Some(held(of_b, Failing::OnNone, 2, 1)));
 }

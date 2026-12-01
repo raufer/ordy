@@ -85,6 +85,6 @@ fn held(gives: Gives, fails: Failing, allowed: usize, counted: usize) -> Folded 
     }
 }
 
-mod allowed;
-mod counted;
+pub(super) mod allowed;
+pub(super) mod counted;
 mod roots;

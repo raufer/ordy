@@ -26,13 +26,16 @@
 //! root stands in every place show.
 //!
 //! **Counted.** The file's module name is its name under the deepest
-//! root by which some allowed order gives the file: of the names under
-//! which it ran on those orders, the one of fewest parts. The orders that
-//! count are those on which it ran under that name. Where no allowed
-//! order gives the file by any name, it has no module name and every
-//! allowed order counts, the file read there as Python runs a file with
-//! no package: a name from the top is looked up as on any order, and a
-//! statement with a level names nothing.
+//! root by which an order gives the file (1.10): of the names under which
+//! it ran, the one of fewest parts, on the one order given, on the orders
+//! that have the projects in any order, or, with the own project first,
+//! on the orders that have it first, also for a statement for which the
+//! projects then stand in any order, so that a file has one name whatever
+//! statement of it is read. The orders that count are the allowed orders
+//! on which it ran under that name (2.56). Where it has no module name,
+//! every allowed order counts, each by the first answer recorded on it:
+//! a name from the top is looked up as on any order, and a statement with
+//! a level names nothing.
 //!
 //! **Folded.** Each order that counts gives what [`expected`] makes of
 //! its answer, with the difference of the entry of [`super::BOUNDS`] that
@@ -154,29 +157,52 @@ fn answers_on<'answer>(
     on_order.map(|(_, answer)| answer).collect()
 }
 
-/// Returns the file's module name over `orders` and the answer of each
-/// order that counts: the name of fewest parts under which the file ran
-/// on one of them, with the answers that ran under it; or no name, with
-/// every answer, where it ran under none. None where an order has no
-/// recorded answer.
+/// How a file's module name is found over the orders that are gone
+/// over.
+enum Named {
+    /// It is the name of fewest parts under which the file ran on one of
+    /// those orders, or none where it ran under no name.
+    OnThem,
+    /// It is this name, or none: the one that other orders give the file.
+    As(Option<String>),
+}
+
+/// Returns the file's module name, found as `named` says, and the answer
+/// of each of `orders` that counts. An
+/// order counts where the file ran on it under that name, by that
+/// answer; and each order counts for a file of no name, by the first
+/// answer recorded on it. None where an order has no recorded answer.
 fn counted<'answer>(
     tree: &Tree,
     question: &'answer Question,
     orders: &[Vec<String>],
+    named: Named,
 ) -> Option<(Option<String>, Vec<&'answer Answer>)> {
-    let mut answers = Vec::new();
+    let mut by_order = Vec::new();
     for order in orders {
         let on_order = answers_on(tree, question, order);
         if on_order.is_empty() {
             return None;
         }
-        answers.extend(on_order);
+        by_order.push(on_order);
     }
-    let names = answers.iter().filter_map(|answer| answer.module.as_ref());
-    let module = names.min_by_key(|name| name.split('.').count()).cloned();
-    if module.is_some() {
-        answers.retain(|answer| answer.module == module);
-    }
+    let fewest = || {
+        let answers = by_order.iter().flatten();
+        let ran_as = answers.filter_map(|answer| answer.module.as_ref());
+        ran_as.min_by_key(|name| name.split('.').count()).cloned()
+    };
+    let module = match named {
+        Named::OnThem => fewest(),
+        Named::As(name) => name,
+    };
+    let counts = |on_order: Vec<&'answer Answer>| {
+        let mut answers = on_order.into_iter();
+        match &module {
+            Some(_) => answers.find(|answer| answer.module == module),
+            None => answers.next(),
+        }
+    };
+    let answers = by_order.into_iter().filter_map(counts).collect();
     Some((module, answers))
 }
 
@@ -241,20 +267,20 @@ pub fn folded(recorded: &Recorded, file: &str, policy: &Policy) -> Option<Folded
     let tree = &recorded.tree;
     let question = recorded.questions.iter().find(|one| one.file == file)?;
     let own = tree.own(file);
-    let allowed = match policy {
-        Policy::Given(order) => vec![order.clone()],
-        Policy::AnyOrder => of_projects(tree, None),
+    let (allowed, named) = match policy {
+        Policy::Given(order) => (vec![order.clone()], Named::OnThem),
+        Policy::AnyOrder => (of_projects(tree, None), Named::OnThem),
         Policy::OwnFirst => {
             let first = of_projects(tree, own.as_deref());
-            let (_, answers) = counted(tree, question, &first)?;
+            let (module, answers) = counted(tree, question, &first, Named::OnThem)?;
             if answers.iter().any(|answer| passes_through(tree, answer)) {
-                of_projects(tree, None)
+                (of_projects(tree, None), Named::As(module))
             } else {
-                first
+                (first, Named::OnThem)
             }
         }
     };
-    let (module, answers) = counted(tree, question, &allowed)?;
+    let (module, answers) = counted(tree, question, &allowed, named)?;
     let on_each: Option<Vec<Gives>> = answers
         .iter()
         .map(|answer| on_one_order(tree, file, answer))

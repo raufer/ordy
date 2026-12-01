@@ -266,37 +266,49 @@ fn a_name_held_as_different_things_is_what_each_order_takes_it_for() {
     assert_eq!(python, model);
 }
 
-/// No edge goes from one `__init__.py` of a namespace package to another: on the orders on which the first is the package's file, the other never runs.
+/// No edge goes from one `__init__.py` of a namespace package to another: on the order on which the first is the package's file, Python never runs the other.
 ///
-/// Scenario: A tree made here holds a package `ns` in two projects. The `__init__.py` of `a` extends its path and then holds `from . import m`; that of `b` extends its path, beside a module `m`. With `a` first Python runs the file of `a` as `ns` and loads `ns.m` from the portion of `b`; with `b` first it runs the file of `b`, and the file of `a` is no module. The answers are lines of the recorded text, the first as `CPython` 3.15.2 gave it for these files; the repository's asker takes files of one statement, so this file was asked apart.
+/// Scenario: A tree made here holds a package `ns` in two projects, and a third project whose file asks `import ns`. The `__init__.py` of `a` extends its path and then holds `from . import m`; that of `b` extends its path, beside a module `m`. The answers are those that `CPython` 3.15.2 gave through the repository's asker. Asked of the third project's file on both orders, it took the `__init__.py` of whichever project stands first. Asked of the `__init__.py` of `a` with `a` first, the one order whose path gives that file by a name, it ran the file as `ns` and loaded `ns.m` from the portion of `b`. The model reads the tree with no root given, and under the roots given with `b` first.
 ///
 /// Expected behavior:
-/// - the file of `a` bears the name `ns`, and its statement is read on the one order that counts, the one on which it is the package's file;
-/// - its edge to the module of `b` is certain;
-/// - no edge goes to the `__init__.py` of `b`;
-/// - that is what the fold of the two answers gives.
+/// - with no root given, the `__init__.py` of `a` bears the name `ns`, its edge to the module of `b` is certain, and no edge goes to the `__init__.py` of `b`, which is what Python's answer gives on the order that has `a` first;
+/// - under the roots given with `b` first, the model gives the file no module name, so that this order does not count for it;
+/// - the third project's file has a possible edge to each `__init__.py`, as the fold of Python's two answers gives: where `b` stands first, the package's file is that of `b`.
 #[test]
 fn no_edge_goes_from_one_init_of_a_namespace_package_to_another() {
-    let script = "[-] ! ImportError \"attempted relative import with no known parent package\"";
+    let of_the_init: &[(&str, &str)] = &[("a>b", "[ns] a/ns/__init__.py b/ns/m.py")];
+    let of_another: &[(&str, &str)] = &[
+        ("a>b", "[u] a/ns/__init__.py"),
+        ("b>a", "[u] b/ns/__init__.py"),
+    ];
     let recorded = answered(
         "a b",
-        "",
+        "d",
         &[],
         &[
             ("a/ns/__init__.py", "path plain; from . import m"),
             ("b/ns/__init__.py", "path plain"),
             ("b/ns/m.py", ""),
+            ("d/u.py", "import ns"),
         ],
-        &[(
-            "a/ns/__init__.py",
-            &[("a>b", "[ns] a/ns/__init__.py b/ns/m.py"), ("b>a", script)],
-        )],
+        &[("a/ns/__init__.py", of_the_init), ("d/u.py", of_another)],
     );
+    let order = |roots: &str| -> Vec<String> { roots.split(' ').map(str::to_owned).collect() };
+    let init = "a/ns/__init__.py";
 
-    let (model, python) = both(&recorded, "a/ns/__init__.py");
+    let model = modelled_by_projects(&recorded.tree).remove(init).unwrap();
+    let first = folded(&recorded, init, &Policy::Given(order("a b d")));
+    let hidden = modelled(&recorded.tree, &order("b a d"))
+        .remove(init)
+        .unwrap();
+    let (another, of_both) = both(&recorded, "d/u.py");
 
     assert_eq!(model, gives("ns", "b/ns/m.py", "", "", ""));
-    assert_eq!(python, model);
+    assert_eq!(first.map(|fold| fold.gives), Some(model));
+    assert_eq!(hidden.module, None);
+    let inits = "a/ns/__init__.py b/ns/__init__.py";
+    assert_eq!(another, gives("u", "", inits, "", ""));
+    assert_eq!(of_both, another);
 }
 
 /// A namespace package of several `__init__.py` inside a regular package that two projects hold is read with the importing file's own project first: the regular package closes the name.

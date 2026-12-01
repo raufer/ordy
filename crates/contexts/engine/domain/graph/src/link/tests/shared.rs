@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A root that two projects give: each one's own, where its own order of roots has it, and tried once in a file's search order (2.36 and 2.48 of `docs/spec/graph.md`). Beside the first stands what `CPython` 3.15.2 answered, isolated, on each project's own path.
+//! A root that two projects give: each one's own, where its own order of roots has it, and standing once on a run's path, where the first of them has it (2.36 and 2.57 of `docs/spec/graph.md`). Beside the first stands what `CPython` 3.15.2 answered, isolated, on each project's own path.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{built, defines, lacks, loaded, may, module, says, stated, sure};

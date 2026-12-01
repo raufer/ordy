@@ -21,8 +21,8 @@
 //! [`link`] reads a [`Codebase`] as written, its files with their facts,
 //! what is found of its roots and its [`LazyMode`], into a [`Builder`]:
 //! each file's module name, every file that each dotted name gives, and
-//! each import, its name looked up in its file's own search order, by
-//! what each part is there, as its edges, an edge into an external package
+//! each import, its name looked up on every order of the roots that
+//! counts for its file, by what each part is there, as its edges, an edge into an external package
 //! or a missing import, each with the line on which its statement starts.
 //!
 //! A [`Builder`] takes a graph's content in any order: each file with its

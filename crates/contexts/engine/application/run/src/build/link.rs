@@ -50,7 +50,7 @@ pub(crate) fn roots_found(read: &AsRead, given: &[String]) -> Result<Found, Unfo
     roots(&files, &given, &projects)
 }
 
-/// Returns the content of the graph of `read` under the roots that `found` holds, each file's names read in its own search order, ready to freeze, each file of the kind that the graph reads from its path.
+/// Returns the content of the graph of `read` under the roots that `found` holds, each file's names read on the orders of the roots that are allowed for it, ready to freeze, each file of the kind that the graph reads from its path.
 ///
 /// # Errors
 ///

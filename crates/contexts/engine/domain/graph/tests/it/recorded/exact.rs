@@ -80,14 +80,14 @@ fn compared(openings: &[&str]) -> (Vec<String>, usize, Vec<String>) {
 ///
 /// Expected behavior:
 /// - linking gives each file asked exactly what the fold gives it, and each has its reading and its fold;
-/// - every file asked of every tree is compared, 2,138 of them;
+/// - every file asked of every tree is compared, 2,145 of them;
 /// - linking gives each file asked of each tree what the model gives it.
 #[test]
 fn where_no_root_is_given_linking_reads_as_the_fold_says_from_a_fourth_root() {
     let (apart, statements, otherwise) = compared(&["first", "under-", "hand"]);
 
     assert_eq!(apart, Vec::<String>::new());
-    assert_eq!(statements, 301 + 1760 + 77);
+    assert_eq!(statements, 301 + 1760 + 84);
     assert_eq!(otherwise, Vec::<String>::new());
 }
 

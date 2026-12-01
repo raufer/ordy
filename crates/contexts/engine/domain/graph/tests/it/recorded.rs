@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking held to Python's own answers: the recorded files of the reference model's `tests/python/`, each tree linked with its roots given in each order, and, in `recorded/exact.rs`, with no root given (2.36 and 2.54 to 2.59 of `docs/spec/graph.md`), so that linking is held by what Python loaded and not by the model's reading.
+//! Linking held to Python's own answers: the recorded files of the reference model's `tests/python/`, each tree linked with its roots given in each order, and, in `recorded/exact.rs` and `recorded/consequences.rs`, with no root given (2.36 and 2.54 to 2.59 of `docs/spec/graph.md`), so that linking is held by what Python loaded and not by the model's reading.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -15,6 +15,7 @@ use model::{Imported, Origin};
 use ordy_graph::{Certainty, Codebase, Found, Graph, Head, LazyMode, Rooted, Written, kind, link};
 
 mod asked;
+mod consequences;
 mod exact;
 
 /// The recorded files, each with its family's name, in the order of the
@@ -333,7 +334,7 @@ fn held(family: &str) -> (Judged, usize) {
 
 /// Under roots given in each order, linking reads each recorded statement of a first part, and of the trees made by hand, as Python answered it, or as a bound of the model's list says.
 ///
-/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python loaded for each file asked of the 34 trees of the grid in which a first part is held in each of three places as one of five things, and of the 9 trees made by hand, on each order of each tree's roots. Each tree is given to `link` as files with their facts, written from what the tree says each file holds, with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer and to the model's list of bounds.
+/// Scenario: Two recorded files of the reference model's `tests/python/` are read: what Python loaded for each file asked of the 34 trees of the grid in which a first part is held in each of three places as one of five things, and of the 12 trees made by hand, on each order of each tree's roots. Each tree is given to `link` as files with their facts, written from what the tree says each file holds, with its roots given in that order, and what the frozen graph gives each file asked is held to Python's answer and to the model's list of bounds.
 ///
 /// Expected behavior:
 /// - no statement of a first part is at odds: its file's module name is the name that Python ran it as, or none; its certain edges go to the files that Python loaded, each package's file on the way among them, and to no other; no edge is possible; and it names the external package, or writes the missing import, that Python's error gives, or neither;

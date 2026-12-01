@@ -45,8 +45,8 @@ pub struct Codebase<'given> {
     pub files: Vec<Written<'given>>,
     /// What is found of its roots: those given, in the order given, or
     /// each project with how it is rooted. The codebase's roots in their
-    /// order, and each file's search order, are read from it (1.7 and
-    /// 2.36 of `docs/spec/graph.md`).
+    /// order, and the orders of them that are allowed for each file, are
+    /// read from it (1.7 and 2.36 of `docs/spec/graph.md`).
     pub found: &'given Found,
     /// The lazy mode that the project declares for its runs.
     pub lazy: LazyMode,

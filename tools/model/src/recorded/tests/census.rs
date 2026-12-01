@@ -252,7 +252,7 @@ fn changed_last(change: impl Fn(&mut Recording)) -> Vec<(&'static str, String)> 
 ///
 /// Expected behavior:
 /// - nothing is owed: each file is a recorded file, written as the recorder writes it, its trees are those made, in their order, with their roots, their files and the files asked, and on each order of its tree each file asked has its answers, each under a name that the roots give its path or one alone as a script, no two under one name, and one under each name that is that path's alone;
-/// - the families asked from a fourth root or made by hand hold 34, 35, 75, 45, 30, 35 and 9 trees;
+/// - the families asked from a fourth root or made by hand hold 34, 35, 75, 45, 30, 35 and 12 trees;
 /// - those asked from the places hold 34 trees, then 18 and 17, 38 and 37, three times 25, and 18 and 17; and the last family holds 6;
 /// - the hub names one interpreter by its implementation and its version, and each of the eighteen files names that one.
 #[test]
@@ -263,7 +263,7 @@ fn every_tree_order_and_question_of_the_grid_and_of_the_trees_made_by_hand_has_i
 
     assert_eq!(owed, Vec::<String>::new());
     let counts: Vec<usize> = families().iter().map(|(_, trees)| trees.len()).collect();
-    assert_eq!(counts[..7], [34, 35, 75, 45, 30, 35, 9]);
+    assert_eq!(counts[..7], [34, 35, 75, 45, 30, 35, 12]);
     assert_eq!(counts[7..], [34, 18, 17, 38, 37, 25, 25, 25, 18, 17, 6]);
     let hub = named_by_the_hub().unwrap();
     let words: Vec<&str> = hub.split(' ').collect();

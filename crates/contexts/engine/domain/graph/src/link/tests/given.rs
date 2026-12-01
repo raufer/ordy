@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A regular package, a module, a namespace package and its portions, under roots that are given, so that the search order is given whole and each name gives what Python takes first on that path (2.19, 2.20, 2.26, 2.27, 2.37, 2.38 and 2.40 of `docs/spec/graph.md`).
+//! A regular package, a module, a namespace package and its portions, under roots that are given, so that the one order given is the one allowed and each name gives what Python takes first on that path (2.19, 2.20, 2.26, 2.27 and 2.36 to 2.38 of `docs/spec/graph.md`).
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{built, defines, from, given, linked, loaded, module, says};

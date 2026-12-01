@@ -40,13 +40,13 @@ fn compared(openings: &[&str]) -> (Vec<String>, usize) {
 ///
 /// Expected behavior:
 /// - the model gives each file asked exactly what the fold gives it, and each has its reading and its fold;
-/// - every file asked of every tree is compared, 2,138 of them.
+/// - every file asked of every tree is compared, 2,145 of them.
 #[test]
 fn where_no_root_is_given_the_model_reads_as_the_fold_says_from_a_fourth_root() {
     let (apart, statements) = compared(&["first", "under-", "hand"]);
 
     assert_eq!(apart, Vec::<String>::new());
-    assert_eq!(statements, 301 + 1760 + 77);
+    assert_eq!(statements, 301 + 1760 + 84);
 }
 
 /// Where no root is given, the model reads each statement asked from the places, and each of the trees whose fourth root stands anywhere, exactly as the fold of Python's answers says.

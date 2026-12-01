@@ -13,11 +13,10 @@ use super::makes::Makes;
 use super::names::Named;
 use super::order::Group;
 use super::statement::{Asked, Reader, Statement, asked};
-use super::sure::{Asking, Sure};
+use super::sure::{Asking, Sure, may_make};
 use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
-use crate::edge::Loads;
 
 /// The label of an edge that an import statement gives to the file that
 /// it names.
@@ -145,7 +144,6 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
     }
     let mut builder = Builder::default();
     let mut linking = Linking::of(codebase, Lookups::new(&index, orders), &mut builder);
-    linking.bind();
     let askers = linking.askers();
     for (name, files) in given(&mut linking.lookups, &askers) {
         if files.is_empty() {
@@ -180,7 +178,7 @@ struct Linking<'index, 'given> {
     /// Each file's imports, as they are written; none for a path given
     /// before.
     statements: Vec<Vec<Statement<'given>>>,
-    /// What each file makes at its top level (2.24).
+    /// What each file makes at its top level whatever the order (2.24).
     makes: Vec<Makes<'given>>,
     /// Which file loads which, as asked so far (2.24).
     sure: Sure,
@@ -199,7 +197,7 @@ impl<'index, 'given> Linking<'index, 'given> {
         let files = codebase.files.len();
         let mut named = Vec::with_capacity(files);
         let mut own = Vec::with_capacity(files);
-        let mut statements = Vec::with_capacity(files);
+        let mut statements: Vec<Vec<Statement<'given>>> = Vec::with_capacity(files);
         for (place, file) in codebase.files.iter().enumerate() {
             builder.file(file.path, file.kind);
             let name = Named::of(file.path, place, &mut lookups);
@@ -222,6 +220,8 @@ impl<'index, 'given> Linking<'index, 'given> {
             statements.push(imports.map(read).collect());
             named.push(name);
         }
+        let made = codebase.files.iter().zip(&statements);
+        let makes = made.map(|(file, own)| Makes::of(file.facts, own)).collect();
         Self {
             codebase,
             lookups,
@@ -229,11 +229,7 @@ impl<'index, 'given> Linking<'index, 'given> {
             own,
             any: vec![None; files],
             statements,
-            makes: codebase
-                .files
-                .iter()
-                .map(|file| Makes::defined(file.facts))
-                .collect(),
+            makes,
             sure: Sure::default(),
         }
     }
@@ -291,45 +287,24 @@ impl<'index, 'given> Linking<'index, 'given> {
     /// Returns what the import of `asked` gives over `outcomes`, its
     /// ways on the orders that count (2.57, 2.58).
     fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
-        let makes = &self.makes;
-        let may_make =
-            |file: usize, name: &str| makes.get(file).is_some_and(|file| file.may_make(name));
+        let (makes, statements) = (&self.makes, &self.statements);
+        let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
         let sure = &mut self.sure;
         let mut asking = Asking {
             first: outcomes.first,
             lookups: &mut self.lookups,
             codebase: self.codebase,
-            statements: &self.statements,
+            statements,
+            makes,
         };
-        let mut loads = |binder: usize, target: usize, group: Group| {
-            sure.loads(&mut asking, binder, target, group)
+        let mut unsure = |binder: usize, name: &str, target: usize, group: Group| {
+            sure.unsure(&mut asking, binder, name, target, group)
         };
         let mut asks = Asks {
             may_make: &may_make,
-            loads: &mut loads,
+            unsure: &mut unsure,
         };
         folded(outcomes.ways(), asked, &mut asks)
-    }
-
-    /// Returns the files that the import `statement` of the file at
-    /// `file` names on an order that counts, read alone in the codebase
-    /// with its definitions: no import binds a name yet.
-    fn names_alone(&mut self, file: usize, statement: &Statement<'given>) -> Vec<usize> {
-        let named = self.named.get(file).and_then(Option::as_ref);
-        let Ok(asked) = asked(&statement.import.imported, named) else {
-            return Vec::new();
-        };
-        let outcomes = self.outcomes(file, &asked);
-        let makes = &self.makes;
-        let may_make =
-            |file: usize, name: &str| makes.get(file).is_some_and(|file| file.may_make(name));
-        let mut asks = Asks {
-            may_make: &may_make,
-            loads: &mut |_, _, _| true,
-        };
-        let edges = folded(outcomes.ways(), &asked, &mut asks).edges.into_iter();
-        let named = edges.filter(|edge| edge.1 == IMPORT_STATEMENT && edge.0 != file);
-        named.map(|edge| edge.0).collect()
     }
 
     /// Returns the dotted `name` as the orders that count for the file
@@ -340,49 +315,6 @@ impl<'index, 'given> Linking<'index, 'given> {
             from: None,
         };
         self.outcomes(file, &asked)
-    }
-
-    /// Returns the files that the module of the name `bound` in the own
-    /// package of the file at `file` is on an order that counts; none
-    /// for a file with no package.
-    fn own_module(&mut self, file: usize, bound: &str) -> Vec<usize> {
-        let named = self.named.get(file).and_then(Option::as_ref);
-        let Some(package) = named.and_then(Named::package) else {
-            return Vec::new();
-        };
-        let name = format!("{}.{bound}", package.join("."));
-        let outcomes = self.named(file, &name);
-        outcomes.ways().filter_map(|(_, way)| way.gives()).collect()
-    }
-
-    /// Adds to what each file makes at its top level what its imports
-    /// make (2.24): each name that one binds there, unless, read alone
-    /// in the codebase with its definitions, it names a file that the
-    /// module of that name in the file's own package is; and whether a
-    /// star import of the file stands at import.
-    fn bind(&mut self) {
-        let mut bound = Vec::with_capacity(self.statements.len());
-        for file in 0..self.statements.len() {
-            let own = self.statements.get(file).cloned().unwrap_or_default();
-            let mut names = Vec::new();
-            for statement in &own {
-                let binds = !statement.in_a_body && statement.loads != Loads::ForTypes;
-                let Some(name) = statement.binds.filter(|_| binds) else {
-                    continue;
-                };
-                let module = self.own_module(file, name);
-                let targets = self.names_alone(file, statement);
-                if !targets.iter().any(|file| module.contains(file)) {
-                    names.push(name);
-                }
-            }
-            let star =
-                |statement: &Statement<'_>| statement.star && statement.loads == Loads::AtImport;
-            bound.push((names, own.iter().any(star)));
-        }
-        for (makes, bound) in self.makes.iter_mut().zip(bound) {
-            makes.bind(bound);
-        }
     }
 
     /// Says to `builder` which of the names that several files bear the

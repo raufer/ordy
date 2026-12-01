@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The names that are kept as a namespace package's, a statement read with the projects in any order on the word of one order, and an order of three projects that no run has (2.36, 2.53 and 2.59 of `docs/spec/graph.md`). Beside the last two stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
+
+use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
+use super::{built, defines, loaded, may, module, says, stated};
+use crate::{Borne, Graph, Head, Way};
+
+/// Returns the facts of an `__init__.py` that binds `__path__` at its top
+/// level.
+fn extending() -> facts::Facts {
+    says(vec![], vec![defines("__path__", &[])])
+}
+
+/// Returns the name `name` kept as a namespace package's, borne by `files`.
+fn namespace(name: &str, files: &[&str]) -> (String, Borne) {
+    let borne = Borne {
+        way: Way::NamespacePackage,
+        files: files.iter().map(|file| (*file).to_owned()).collect(),
+    };
+    (name.to_owned(), borne)
+}
+
+/// A name is kept as a namespace package's where one order that counts for one of its files gives it so, though another order that counts gives that file as the package's one file.
+///
+/// Scenario: the projects `r1`, `r2`, `r2/a/b` and `r3` each state their own folder as their root. `r1/a/__init__.py` binds `__path__` and `r2/a/__init__.py` does not; `r2/a/b/__init__.py` binds `__path__`, a file of the project that stands inside `r2`, and `r3/a/b/__init__.py` does not. Where `r1` stands before `r2`, `a` is the package of `r1`, whose path takes the folders `r2/a` and `r3/a`, and where `r2` stands before `r3` the name `a.b` gives the `__init__.py` of `r2`, whose path takes the folder `r3/a/b` with its `__init__.py`. Where `r2` stands before `r1`, `a` is the regular package of `r2`, and `a.b` its one folder's.
+///
+/// Expected behavior:
+/// - the names that several files bear are `a` and `a.b`, each kept as a namespace package's, with its two files.
+#[test]
+fn a_name_is_kept_as_a_namespace_package_s_where_one_order_that_counts_gives_it_so() {
+    let empty = || says(vec![], vec![]);
+    let files = [
+        ("r1/a/__init__.py", extending()),
+        ("r2/a/__init__.py", empty()),
+        ("r2/a/b/__init__.py", extending()),
+        ("r3/a/b/__init__.py", empty()),
+    ];
+    let found = stated(&[
+        ("r1", &["r1"]),
+        ("r2", &["r2"]),
+        ("r2/a/b", &["r2/a/b"]),
+        ("r3", &["r3"]),
+    ]);
+
+    let borne = built(&files, &found).borne();
+
+    let expected = [
+        namespace("a", &["r1/a/__init__.py", "r2/a/__init__.py"]),
+        namespace("a.b", &["r2/a/b/__init__.py", "r3/a/b/__init__.py"]),
+    ];
+    assert_eq!(borne, expected.into_iter().collect());
+}
+
+/// A name is kept as a namespace package's where it is one for one of the files that bear it, though it is a regular package for another.
+///
+/// Scenario: the projects `a` and `b` each state their own folder as their root. `a/p/__init__.py` binds `__path__`, and `b/p/__init__.py` does not. For the file of `a`, where `a` stands first, the name `p` gives that file and its path takes the folder `b/p` with its `__init__.py`; for the file of `b`, the name gives a regular package.
+///
+/// Expected behavior:
+/// - the one name that several files bear is `p`, kept as a namespace package's, with its two files.
+#[test]
+fn a_name_is_kept_as_a_namespace_package_s_where_it_is_one_for_one_of_its_files() {
+    let files = [
+        ("a/p/__init__.py", extending()),
+        ("b/p/__init__.py", says(vec![], vec![])),
+    ];
+    let found = stated(&[("a", &["a"]), ("b", &["b"])]);
+
+    let borne = built(&files, &found).borne();
+
+    let expected = [namespace("p", &["a/p/__init__.py", "b/p/__init__.py"])];
+    assert_eq!(borne, expected.into_iter().collect());
+}
+
+/// A statement is read with the projects in any order where its name passes through a namespace package of several `__init__.py` on one order that has its file's own project first, though on another such order it does not.
+///
+/// Scenario: the projects `a`, `b`, `c`, `e` and `z` each state their own folder as their root. `b/p/__init__.py` and `c/p/__init__.py` each bind `__path__`; `e/p.py` is a module; and `a/p/x.py` and `z/p/x.py` each stand in a folder with no `__init__.py`. `a/u.py` holds `import p.x`. With `a` first, the name passes through the package of two `__init__.py` where `b` or `c` stands before `e`, and gives the module of `e`, in which nothing is looked up, where `e` stands before both. Through the repository's asker `CPython` 3.15.2 answered, on the 120 orders of the five roots: the `__init__.py` of whichever of `b` and `c` stands first among `b`, `c` and `e`, and then the `x.py` of whichever of `a` and `z` stands first, on 80 of them, 20 for each pair; and `[u] e/p.py ! ModuleNotFoundError p.x` on the 40 that have `e` before `b` and `c`.
+///
+/// Expected behavior:
+/// - `a/u.py` has a possible edge to each `__init__.py` on the way, to its own project's `x.py`, to the `x.py` of `z`, which only an order that has `z` before `a` loads, and to the module of `e`, which the statement names where it fails;
+/// - it writes no missing import, since the statement fails on some orders alone.
+#[test]
+fn a_statement_is_read_in_any_order_where_its_name_passes_on_one_order_with_its_own_project_first()
+{
+    let empty = || says(vec![], vec![]);
+    let files = [
+        ("a/p/x.py", empty()),
+        ("a/u.py", says(vec![module("p.x")], vec![])),
+        ("b/p/__init__.py", extending()),
+        ("c/p/__init__.py", extending()),
+        ("e/p.py", empty()),
+        ("z/p/x.py", empty()),
+    ];
+    let own =
+        |folder: &'static str| -> (&'static str, Vec<&'static str>) { (folder, vec![folder]) };
+    let projects = ["a", "b", "c", "e", "z"].map(own);
+    let projects: Vec<(&str, &[&str])> = projects
+        .iter()
+        .map(|(folder, roots)| (*folder, roots.as_slice()))
+        .collect();
+
+    let snapshot = built(&files, &stated(&projects)).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let expected = [
+        may("a/p/x.py", IMPORT_STATEMENT),
+        may("b/p/__init__.py", PARENT_PACKAGE),
+        may("c/p/__init__.py", PARENT_PACKAGE),
+        may("e/p.py", IMPORT_STATEMENT),
+        may("z/p/x.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(loaded(&graph, "a/u.py"), expected);
+    assert_eq!(super::lacks(&graph, "a/u.py"), [""; 0]);
+}
+
+/// An order that three projects could stand in only round a ring is no allowed order: a file that only such an order would load gets no edge.
+///
+/// Scenario: the project `pa` states the roots `pa/a` and then `s`; the project `pb` states `s` alone; the project `pc` states `pc/c0` and then `pc/c1`; and the project `pe` its own folder. `pa/a/ns/__init__.py` binds `__path__`; `pc/c0/ns.py` is a module; and `s/ns/x.py` and `pc/c1/ns/x.py` each stand in a folder with no `__init__.py`. `pe/use.py` holds `import ns.x`. For the `x.py` of `pc` to be loaded, `pa/a` would stand before `pc/c0`, so `pa` before `pc`, and `pc/c1` before `s`, so `pc` before whichever of `pa` and `pb` brings `s`: with `pa` bringing it, `pa` before itself; with `pb`, `pb` before `pa`, `pa` before `pc` and `pc` before `pb`. Through the repository's asker `CPython` 3.15.2 answered, on the 24 orders of the four projects, `[use] pa/a/ns/__init__.py s/ns/x.py` on the 12 that have `pa` before `pc`, and `[use] pc/c0/ns.py ! ModuleNotFoundError ns.x` on the 12 others.
+///
+/// Expected behavior:
+/// - `pe/use.py` has a possible edge to the `__init__.py` on the way, to the `x.py` of `s` and to the module of `pc`, which the statement names where it fails, and no edge to `pc/c1/ns/x.py`.
+#[test]
+fn an_order_that_three_projects_could_stand_in_only_round_a_ring_is_no_allowed_order() {
+    let empty = || says(vec![], vec![]);
+    let files = [
+        ("pa/a/ns/__init__.py", extending()),
+        ("pc/c0/ns.py", empty()),
+        ("pc/c1/ns/x.py", empty()),
+        ("pe/use.py", says(vec![module("ns.x")], vec![])),
+        ("s/ns/x.py", empty()),
+    ];
+    let found = stated(&[
+        ("pa", &["pa/a", "s"]),
+        ("pb", &["s"]),
+        ("pc", &["pc/c0", "pc/c1"]),
+        ("pe", &["pe"]),
+    ]);
+
+    let snapshot = built(&files, &found).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let expected = [
+        may("pa/a/ns/__init__.py", PARENT_PACKAGE),
+        may("pc/c0/ns.py", IMPORT_STATEMENT),
+        may("s/ns/x.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(loaded(&graph, "pe/use.py"), expected);
+}

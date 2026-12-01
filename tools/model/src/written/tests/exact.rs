@@ -57,12 +57,19 @@ struct Census {
     shared: usize,
     /// Those of a codebase in which one project stands inside another.
     inside: usize,
+    /// Those with an edge that one order that counts reads as certain
+    /// and another as possible (2.24, 2.52).
+    sure_on_some: usize,
+    /// Those with an edge that is possible since an import of the
+    /// package's file binds the name that the statement imports to
+    /// another thing than the module, on an order that counts.
+    by_an_import: usize,
 }
 
 impl Census {
     /// Counts the statement of `file` in `drawn`, which gives `gives`
     /// and of which going over the orders told `told`.
-    fn count(&mut self, drawn: &Drawn, file: &str, gives: &Folded, told: &Told) {
+    fn count(&mut self, drawn: &Drawn, file: &str, gives: &Folded, told: &Told, unbound: &Folded) {
         let to = |ending: &str| gives.edges.keys().any(|(to, _)| to.ends_with(ending));
         let sure = |sure: Certainty| gives.edges.values().any(|one| *one == sure);
         let fails = told.open + told.closed;
@@ -89,6 +96,8 @@ impl Census {
             (&mut self.two_roots, drawn.layout == Layout::TwoRoots),
             (&mut self.shared, drawn.layout == Layout::Shared),
             (&mut self.inside, drawn.layout == Layout::Inside),
+            (&mut self.sure_on_some, told.sure_on_some),
+            (&mut self.by_an_import, unbound.edges != gives.edges),
         ];
         for (count, met) in counts {
             *count += usize::from(met);
@@ -110,6 +119,11 @@ fn law(seeds: Range<u64>) -> (Outcome, Census) {
         let orders = Orders::of(&drawn);
         let codebase = drawn.by_projects();
         let as_read = read(&codebase);
+        let mut no_import_binds = codebase.clone();
+        for (_, import) in &mut no_import_binds.imports {
+            import.binds = None;
+        }
+        let unbound = read(&no_import_binds);
         let mut telling = false;
         for file in &drawn.files {
             let (brute, told) = folded(&drawn, &orders, file);
@@ -123,7 +137,10 @@ fn law(seeds: Range<u64>) -> (Outcome, Census) {
                 ));
             }
             if drawn.imports.iter().any(|(holder, _)| holder == file) {
-                census.borrow_mut().count(&drawn, file, &brute, &told);
+                let unbound = on_one(&unbound, file);
+                census
+                    .borrow_mut()
+                    .count(&drawn, file, &brute, &told, &unbound);
                 telling |= told.outcomes > 1 || told.counted < told.allowed;
             }
         }
@@ -161,6 +178,12 @@ impl Census {
             ("two roots", self.two_roots, floors.two_roots),
             ("a root of two projects", self.shared, floors.shared),
             ("a project inside a project", self.inside, floors.inside),
+            (
+                "sure on some orders",
+                self.sure_on_some,
+                floors.sure_on_some,
+            ),
+            ("by an import", self.by_an_import, floors.by_an_import),
         ];
         let below = counts.into_iter().filter(|(_, count, floor)| count < floor);
         below.collect()
@@ -186,15 +209,17 @@ const FLOORS: Census = Census {
     two_roots: 200,
     shared: 200,
     inside: 150,
+    sure_on_some: 2,
+    by_an_import: 5,
 };
 
 /// On three hundred drawn codebases of two to four projects, the model's reading where no root is given is what going over every allowed order gives.
 ///
-/// Scenario: Three hundred codebases are drawn, each of two to four projects under drawn names and listed in a drawn order, each project giving its own folder as its root, save that in three of eight one project gives two roots, two projects give one root, or one project stands inside another. Each root holds one first part as nothing, a folder with no `__init__.py`, a module, a regular package or a package that extends its path, one part under it as one of the five, and files that each ask one import statement, at the top of the root, inside the packages and in an `__init__.py`. Each file is read by the model with no root given, and by going over every order of the roots: the codebase read under the roots given in each order, the orders that are allowed and that count for the file found, and their outcomes folded.
+/// Scenario: Three hundred codebases are drawn, each of two to four projects under drawn names and listed in a drawn order, each project giving its own folder as its root, save that in four of eight one project gives two roots, two projects give one root, or, twice as often, one project stands inside another. Each root holds one first part as nothing, a folder with no `__init__.py`, a module, a regular package or a package that extends its path, one part under it as one of the five, and files that each ask one import statement, at the top of the root, inside the packages and in an `__init__.py`, each import binding the name that Python binds for it; where one project stands inside another, a file may ask the inner project's package by its name under the outer project's root, and an `__init__.py` may hold `from p import x`, which names the module of its own package on one order and another project's on another. Each file is read by the model with no root given, and by going over every order of the roots: the codebase read under the roots given in each order, the orders that are allowed and that count for the file found, and their outcomes folded.
 ///
 /// Expected behavior:
 /// - the law holds on each of the three hundred codebases, and at least a hundred and fifty of them could have failed: each file's module name, each edge of its statement with its label and its certainty, its external packages and its missing imports are the same by both readings;
-/// - no kind of statement that the rule tells apart is drawn less often than its floor: read with the projects in any order, given several outcomes, of a file for which an order does not count, of a file with no module name, with a certain edge over several orders, with a possible edge, naming an external package, writing a missing import, failing on some orders alone, failing open on some orders and closed on others, with a name held as different things, written in an `__init__.py`, and of each of the three layouts.
+/// - no kind of statement that the rule tells apart is drawn less often than its floor: read with the projects in any order, given several outcomes, of a file for which an order does not count, of a file with no module name, with a certain edge over several orders, with a possible edge, naming an external package, writing a missing import, failing on some orders alone, failing open on some orders and closed on others, with a name held as different things, written in an `__init__.py`, of each of the three layouts, with an edge that one order reads as certain and another as possible, and with an edge that is possible since an import of the package's file binds the name to another thing than the module.
 #[test]
 fn the_model_reads_drawn_codebases_as_going_over_every_allowed_order_does() {
     let (outcome, census) = law(0..300);

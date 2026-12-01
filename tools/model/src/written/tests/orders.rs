@@ -88,3 +88,113 @@ fn a_module_beside_an_extending_package_of_another_project_is_kept_as_several_pr
         )]
     );
 }
+
+/// Returns the edges that go from `from` in `codebase` as it is read, each as its target, whether it is certain, and its label.
+fn edges_from(codebase: &crate::written::Codebase, from: &str) -> Vec<(String, bool, String)> {
+    let edges = read(codebase).edges.into_iter();
+    let own = edges.filter(|edge| edge.from == from);
+    let told = own.map(|edge| {
+        let certain = edge.certainty == crate::graph::Certainty::Certain;
+        (edge.to, certain, edge.mechanism)
+    });
+    told.collect()
+}
+
+/// A statement is read with the projects in any order where its name passes through a namespace package of several `__init__.py` on one order that has its file's own project first, though on another such order it does not.
+///
+/// Scenario: the projects `a`, `b`, `c`, `e` and `z` each give their own folder as their root. `b/p/__init__.py` and `c/p/__init__.py` each extend their path; `e/p.py` is a module; and `a/p/x.py` and `z/p/x.py` each stand in a folder with no `__init__.py`. `a/u.py` holds `import p.x`. With `a` first, the name passes through the package of two `__init__.py` where `b` or `c` stands before `e`, and gives the module of `e`, in which nothing is looked up, where `e` stands before both. Through the repository's asker `CPython` 3.15.2 answered, on the 120 orders of the five roots: the `__init__.py` of whichever of `b` and `c` stands first among `b`, `c` and `e`, and then the `x.py` of whichever of `a` and `z` stands first, on 80 of them, 20 for each pair; and `[u] e/p.py ! ModuleNotFoundError p.x` on the 40 that have `e` before `b` and `c`.
+///
+/// Expected behavior:
+/// - `a/u.py` has a possible edge to each `__init__.py` on the way, to its own project's `x.py`, to the `x.py` of `z`, which only an order that has `z` before `a` loads, and to the module of `e`, which the statement names where it fails;
+/// - it writes no missing import, since the statement fails on some orders alone.
+#[test]
+fn a_statement_is_read_in_any_order_where_its_name_passes_on_one_order_with_its_own_project_first()
+{
+    let files = [
+        "a/p/x.py",
+        "a/u.py",
+        "b/p/__init__.py",
+        "c/p/__init__.py",
+        "e/p.py",
+        "z/p/x.py",
+    ];
+    let binds = [
+        ("b/p/__init__.py", "__path__"),
+        ("c/p/__init__.py", "__path__"),
+    ];
+    let own =
+        |folder: &'static str| -> (&'static str, Vec<&'static str>) { (folder, vec![folder]) };
+    let projects = ["a", "b", "c", "e", "z"].map(own);
+    let projects: Vec<(&str, &[&str])> = projects
+        .iter()
+        .map(|(folder, roots)| (*folder, roots.as_slice()))
+        .collect();
+    let imports = [(
+        "a/u.py",
+        crate::written::Import::module("p.x", crate::graph::Loads::AtImport),
+    )];
+    let codebase = by_project(&files, &projects, &imports, &binds);
+
+    let edges = edges_from(&codebase, "a/u.py");
+    let missing = read(&codebase).missing;
+
+    let (named, parent) = (
+        crate::graph::IMPORT_STATEMENT,
+        crate::written::PARENT_PACKAGE,
+    );
+    let possible = |to: &str, label: &str| (to.to_owned(), false, label.to_owned());
+    let expected = [
+        possible("a/p/x.py", named),
+        possible("b/p/__init__.py", parent),
+        possible("c/p/__init__.py", parent),
+        possible("e/p.py", named),
+        possible("z/p/x.py", named),
+    ];
+    assert_eq!(edges, expected);
+    assert!(missing.is_empty());
+}
+
+/// An order that three projects could stand in only round a ring is no allowed order: a file that only such an order would load gets no edge.
+///
+/// Scenario: the project `pa` gives the roots `pa/a` and then `s`; the project `pb` gives `s` alone; the project `pc` gives `pc/c0` and then `pc/c1`; and the project `pe` its own folder. `pa/a/ns/__init__.py` extends its path; `pc/c0/ns.py` is a module; and `s/ns/x.py` and `pc/c1/ns/x.py` each stand in a folder with no `__init__.py`. `pe/use.py` holds `import ns.x`. For the `x.py` of `pc` to be loaded, `pa/a` would stand before `pc/c0`, so `pa` before `pc`, and `pc/c1` before `s`, so `pc` before whichever of `pa` and `pb` brings `s`: with `pa` bringing it, `pa` before itself; with `pb`, `pb` before `pa`, `pa` before `pc` and `pc` before `pb`. Through the repository's asker `CPython` 3.15.2 answered, on the 24 orders of the four projects, `[use] pa/a/ns/__init__.py s/ns/x.py` on the 12 that have `pa` before `pc`, and `[use] pc/c0/ns.py ! ModuleNotFoundError ns.x` on the 12 others.
+///
+/// Expected behavior:
+/// - `pe/use.py` has a possible edge to the `__init__.py` on the way, to the `x.py` of `s` and to the module of `pc`, which the statement names where it fails, and no edge to `pc/c1/ns/x.py`.
+#[test]
+fn an_order_that_three_projects_could_stand_in_only_round_a_ring_is_no_allowed_order() {
+    let files = [
+        "pa/a/ns/__init__.py",
+        "pc/c0/ns.py",
+        "pc/c1/ns/x.py",
+        "pe/use.py",
+        "s/ns/x.py",
+    ];
+    let projects: [(&str, &[&str]); 4] = [
+        ("pa", &["pa/a", "s"]),
+        ("pb", &["s"]),
+        ("pc", &["pc/c0", "pc/c1"]),
+        ("pe", &["pe"]),
+    ];
+    let imports = [(
+        "pe/use.py",
+        crate::written::Import::module("ns.x", crate::graph::Loads::AtImport),
+    )];
+    let binds = [("pa/a/ns/__init__.py", "__path__")];
+
+    let edges = edges_from(
+        &by_project(&files, &projects, &imports, &binds),
+        "pe/use.py",
+    );
+
+    let (named, parent) = (
+        crate::graph::IMPORT_STATEMENT,
+        crate::written::PARENT_PACKAGE,
+    );
+    let possible = |to: &str, label: &str| (to.to_owned(), false, label.to_owned());
+    let expected = [
+        possible("pa/a/ns/__init__.py", parent),
+        possible("pc/c0/ns.py", named),
+        possible("s/ns/x.py", named),
+    ];
+    assert_eq!(edges, expected);
+}

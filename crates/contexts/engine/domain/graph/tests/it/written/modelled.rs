@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A drawn codebase given to `link`, as files with their facts, and to the reference model, as its own codebase: the hop word of each statement, read by a table of this file from where it stands, and the names that each file binds.
+//! A drawn codebase given to `link`, as files with their facts, and to the reference model, as its own codebase: the hop word of each statement, read by a table of this file from where it stands, the name that each import binds, and the names that each file binds by a definition.
 
 use std::num::NonZeroU32;
 
@@ -7,8 +7,8 @@ use facts::{
     Body, Change, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts, Header,
     Names, ParseStatus, Place, Within,
 };
-use model::graph::{IMPORT_STATEMENT, Loads};
-use model::written::{Found, Given, Rooted, look_up, package, read};
+use model::graph::Loads;
+use model::written::{Found, Rooted, package};
 use model::{Imported, Origin};
 use ordy_graph::{Kind, LazyMode};
 
@@ -127,14 +127,16 @@ impl Statement {
         }
     }
 
-    /// Returns the import as the model takes it, with its hop word and the
-    /// line on which its statement starts.
+    /// Returns the import as the model takes it, with its hop word, the
+    /// line on which its statement starts, and the name that it binds at
+    /// the top level of its file.
     pub(crate) fn as_modelled(&self) -> model::Import {
         model::Import {
             imported: self.imported.clone(),
             loads: self.loads(),
             statement: None,
             line: self.line,
+            binds: self.binds().map(str::to_owned),
         }
     }
 
@@ -331,34 +333,11 @@ impl Written {
         }
     }
 
-    /// Returns the codebase as the model takes it: each import with its
-    /// hop word, and each name that a file binds at its top level, by a
-    /// definition or by an import other than one that names the module of
-    /// that name in the file's own package: one that, read alone in the
-    /// codebase with its definitions, gives an edge by an import
-    /// statement to a file that the name of that module gives the file.
+    /// Returns the codebase as the model takes it: each name that a file
+    /// binds at its top level by a definition, and each import with its
+    /// hop word and with the name that it binds there.
     pub(crate) fn modelled(&self) -> model::Codebase {
         let mut codebase = self.defined();
-        let mut binds = Vec::new();
-        for (path, imports) in self.paths.iter().zip(&self.imports) {
-            for import in imports {
-                let own = import.binds().filter(|bound| {
-                    let module = package(path, &codebase).map_or_default(|package| {
-                        look_up(&format!("{package}.{bound}"), path, &codebase)
-                    });
-                    let module: Vec<&String> = module
-                        .iter()
-                        .flat_map(|looked| match &looked.gives {
-                            Given::File(file) => std::slice::from_ref(file),
-                            Given::Package | Given::Nothing => &[],
-                        })
-                        .collect();
-                    let named = named(&codebase, path, &import.as_modelled());
-                    !named.iter().any(|file| module.contains(&file))
-                });
-                binds.extend(own.map(|bound| (path.clone(), bound.to_owned())));
-            }
-        }
         codebase.imports = self
             .paths
             .iter()
@@ -369,23 +348,6 @@ impl Written {
                     .map(move |import| (path.clone(), import.as_modelled()))
             })
             .collect();
-        codebase.binds.extend(binds);
         codebase
     }
-}
-
-/// Returns the files that `import`, written in `file`, names by the model:
-/// the target of each edge by an import statement that the model reads
-/// from that import alone.
-fn named(codebase: &model::Codebase, file: &str, import: &model::Import) -> Vec<String> {
-    let alone = model::Codebase {
-        imports: vec![(file.to_owned(), import.clone())],
-        ..codebase.clone()
-    };
-    read(&alone)
-        .edges
-        .into_iter()
-        .filter(|edge| edge.mechanism == IMPORT_STATEMENT)
-        .map(|edge| edge.to)
-        .collect()
 }

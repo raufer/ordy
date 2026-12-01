@@ -6,6 +6,7 @@ use std::num::NonZeroU32;
 use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
 use crate::written::{Import, Imported, Origin, PARENT_PACKAGE};
 
+use super::namespace::{by_project, certain, given, possible};
 use super::reading::{bound, edge, module, name, relative, sorted};
 
 /// The file of the package `p`.
@@ -32,6 +33,7 @@ fn star() -> Import {
         loads: Loads::AtImport,
         statement: None,
         line: NonZeroU32::MIN,
+        binds: None,
     }
 }
 
@@ -173,4 +175,216 @@ fn an_edge_read_certain_and_possible_is_certain_whichever_statement_stands_first
             .concat()
         )
     );
+}
+
+/// Returns the edges that go from `from` in `codebase` as it is read, in their order.
+fn from_the_file(codebase: &crate::written::Codebase, from: &str) -> Vec<Edge> {
+    let edges = crate::written::read(codebase).edges.into_iter();
+    edges.filter(|edge| edge.from == from).collect()
+}
+
+/// An import of the package's file binds the name that a `from` statement imports wherever, on the order read, it names another file than the module: the edge to the module is then possible, also where the same import names the module on another order.
+///
+/// Scenario: the top gives itself as a root, the project `pa` states the roots `pa/r1` and then `pa/r2`, and the project `pb` its own folder. `pa/r1/ns/sub/user.py` holds `from . import common`, beside the module `common.py` and the package's file, which holds `from ns.sub import common`. Under `pa/r2` a package `ns`, whose `__init__.py` extends its path, holds a package `sub` whose file binds `common`. The members are two codebases: in the first `pb/ns/__init__.py` extends its path too, so that the import of the package's file is read with the projects in any order, and names the module `common.py` where `pb` stands before `pa`; in the second `pb` holds no `ns`. The file `user.py` is `pa.r1.ns.sub.user`, by the top's root, and its statement is read with its own project first. On each of those two orders, the roots of `pa` and then the top and `pb` either way, `CPython` 3.15.2 answered through the repository's asker `[pa.r1.ns.sub.user] - - - pa/r1/ns/sub/__init__.py` in both codebases: it ran the package's file, whose import took the name that the package under `pa/r2` binds, and loaded `common.py` under no name.
+///
+/// Expected behavior:
+/// - in the first codebase the edge of `user.py` to `common.py` is possible, and its edge to the package's file certain;
+/// - in the second, the same.
+#[test]
+fn an_import_of_the_package_s_file_binds_the_name_where_it_names_another_file_on_that_order() {
+    let (init, user) = ("pa/r1/ns/sub/__init__.py", "pa/r1/ns/sub/user.py");
+    let read = |of_pb: &str, extends: &[(&str, &str)]| {
+        let files = [
+            init,
+            "pa/r1/ns/sub/common.py",
+            user,
+            "pa/r2/ns/__init__.py",
+            "pa/r2/ns/sub/__init__.py",
+            of_pb,
+        ];
+        let imports = [
+            (init, name("ns.sub", "common").binding("common")),
+            (user, relative(1, "", "common").binding("common")),
+        ];
+        let binds = [
+            ("pa/r2/ns/__init__.py", "__path__"),
+            ("pa/r2/ns/sub/__init__.py", "common"),
+        ];
+        let binds = [binds.as_slice(), extends].concat();
+        let projects: [(&str, &[&str]); 3] =
+            [(".", &["."]), ("pa", &["pa/r1", "pa/r2"]), ("pb", &["pb"])];
+        from_the_file(&by_project(&files, &projects, &imports, &binds), user)
+    };
+
+    let any_order = read("pb/ns/__init__.py", &[("pb/ns/__init__.py", "__path__")]);
+    let own_first = read("pb/keep.py", &[]);
+
+    let expected = [
+        certain(user, init, PARENT_PACKAGE),
+        possible(user, "pa/r1/ns/sub/common.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(any_order, expected);
+    assert_eq!(own_first, expected);
+}
+
+/// The files of the package `a.b` whose file is `r/a/b/__init__.py`, under the roots `r/a` and `r`, beside a module `b` under a root `x`: the package's file and its module `c`.
+const NEXT_OUT: [&str; 3] = ["r/a/b/__init__.py", "r/a/b/c.py", "x/b.py"];
+
+/// The package's file is read as the module that the order runs it as: where its name under the deepest root gives another file on that order, as the module of its name under the next root out.
+///
+/// Scenario: the roots `x`, `r/a` and `r` are given, in that order. `r/a/b/__init__.py` holds `from . import c` and binds `__getattr__`, beside the module `c.py`; `x/b.py` is a module, which the bare name `b` gives on that order, so that the package's file is `a.b`, by the root `r`, and its statement names `a.b.c`. `r/u.py` holds `from a.b import c`. `CPython` 3.15.2 answered through the repository's asker `[u] - r/a/b/__init__.py r/a/b/c.py`.
+///
+/// Expected behavior:
+/// - the edge of `r/u.py` to the module is certain, and so is its edge to the package's file: that file loads the module, read as `a.b`.
+#[test]
+fn the_package_s_file_is_read_as_the_module_of_its_name_under_the_next_root_out() {
+    let (init, user) = ("r/a/b/__init__.py", "r/u.py");
+    let files = [NEXT_OUT.as_slice(), &[user]].concat();
+    let imports = [
+        (init, relative(1, "", "c").binding("c")),
+        (user, name("a.b", "c").binding("c")),
+    ];
+    let binds = [(init, "__getattr__")];
+
+    let edges = from_the_file(&given(&files, &["x", "r/a", "r"], &imports, &binds), user);
+
+    let expected = [
+        certain(user, init, PARENT_PACKAGE),
+        certain(user, "r/a/b/c.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(edges, expected);
+}
+
+/// The projects `d`, `r`, `r/a` and `x`, each rooted at its own folder.
+const FOUR: [(&str, &[&str]); 4] = [
+    ("d", &["d"]),
+    ("r", &["r"]),
+    ("r/a", &["r/a"]),
+    ("x", &["x"]),
+];
+
+/// Where 2.24 asks whether the package's file loads the module, that file is read on each order as the module that this order runs it as, whatever its own module name is.
+///
+/// Scenario: the projects `d`, `r`, `r/a` and `x` each give their own folder as their root. `r/a/b/__init__.py` holds `from . import c` and binds `__getattr__`, beside the module `c.py`; its own module name is `b`, by its own project's root. `x/b.py` is a module, and `d/u.py` holds `from a.b import c`. On an order that has `x` before `r/a`, the bare name `b` gives the module of `x`, a run loads the package's file as `a.b`, and its statement names `a.b.c`. On each of the six orders that have `d` first, `CPython` 3.15.2 answered through the repository's asker `[u] - r/a/b/__init__.py r/a/b/c.py`.
+///
+/// Expected behavior:
+/// - the edge of `d/u.py` to the module is certain, and so is its edge to the package's file: on every order that file loads the module, as `b.c` or as `a.b.c`.
+#[test]
+fn the_package_s_file_is_read_on_each_order_as_the_module_that_the_order_runs_it_as() {
+    let (init, user) = ("r/a/b/__init__.py", "d/u.py");
+    let files = [NEXT_OUT.as_slice(), &[user]].concat();
+    let imports = [
+        (init, relative(1, "", "c").binding("c")),
+        (user, name("a.b", "c").binding("c")),
+    ];
+    let binds = [(init, "__getattr__")];
+
+    let edges = from_the_file(&by_project(&files, &FOUR, &imports, &binds), user);
+
+    let expected = [
+        certain(user, init, PARENT_PACKAGE),
+        certain(user, "r/a/b/c.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(edges, expected);
+}
+
+/// The edge to the module is possible where the package's file loads it on some orders alone, each order read by the module that it runs that file as.
+///
+/// Scenario: the files are those of the test before, save that `r/a/b/__init__.py` binds `c` and holds `import b.c`. Where `r/a` stands before `x`, the bare name `b` gives the package's file, and its statement loads the module, as `b.c`; where `x` stands first, `b` is the module of `x`, in which nothing is looked up, and the statement loads nothing. The codebase is read with no root given, and under the roots given in each of the six orders that have `d` first. Through the repository's asker `CPython` 3.15.2 answered `[u] - r/a/b/__init__.py` on each order that has `r/a` before `x`: the package's file ran and bound `c`, and the asker names no file for `a.b.c`, the module's file being loaded there as `b.c`, which it does not show. On each order that has `x` first the package's file itself raises, and the asker has no answer: the values of those orders are worked from 2.24.
+///
+/// Expected behavior:
+/// - with no root given the edge of `d/u.py` to the module is possible, and its edge to the package's file certain;
+/// - under the three orders given that have `r/a` before `x` the edge to the module is certain, and under the three that have `x` first it is possible.
+#[test]
+fn the_edge_is_possible_where_the_package_s_file_loads_the_module_on_some_orders_alone() {
+    let (init, user) = ("r/a/b/__init__.py", "d/u.py");
+    let files = [NEXT_OUT.as_slice(), &[user]].concat();
+    let imports = [
+        (init, module("b.c").binding("b")),
+        (user, name("a.b", "c").binding("c")),
+    ];
+    let binds = [(init, "c")];
+    let under = |roots: [&str; 4]| {
+        let edges = from_the_file(&given(&files, &roots, &imports, &binds), user);
+        let to_the_module = edges.into_iter().find(|edge| edge.to == "r/a/b/c.py");
+        to_the_module.map(|edge| edge.certainty)
+    };
+
+    let by_projects = from_the_file(&by_project(&files, &FOUR, &imports, &binds), user);
+    let loaded = [
+        ["d", "r", "r/a", "x"],
+        ["d", "r/a", "r", "x"],
+        ["d", "r/a", "x", "r"],
+    ]
+    .map(under);
+    let not_loaded = [
+        ["d", "r", "x", "r/a"],
+        ["d", "x", "r", "r/a"],
+        ["d", "x", "r/a", "r"],
+    ]
+    .map(under);
+
+    let expected = [
+        certain(user, init, PARENT_PACKAGE),
+        possible(user, "r/a/b/c.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(by_projects, expected);
+    assert_eq!(loaded, [Some(Certainty::Certain); 3]);
+    assert_eq!(not_loaded, [Some(Certainty::Possible); 3]);
+}
+
+/// The edge to the module is certain where two statements of the package's file load it between them, each on the orders on which the other does not.
+///
+/// Scenario: the top project gives the roots `.` and then `c1`; the project `a` its own folder; the project `a/p` the roots `a/p` and then `c2`; and the project `d` its own folder. `a/p/__init__.py` binds the name `sub` and holds `import sub` and `import a.p.sub`, beside the package `a/p/sub`. The bare name `sub` is that package where the root `a/p` stands before `c1`, which holds a module `sub`; and `a.p.sub` is that package where the top stands before `c2`, which holds a package `a` with its own `a.p.sub`. The top's project brings `c1` and the project `a/p` brings `c2`, so on every allowed order one of the two statements loads the package. `d/u.py` holds `from p import sub`.
+///
+/// Expected behavior:
+/// - the edge of `d/u.py` to `a/p/sub/__init__.py` is certain, and so is its edge to `a/p/__init__.py`, though neither statement of that file loads the package on every order.
+#[test]
+fn the_edge_is_certain_where_two_statements_of_the_package_s_file_load_the_module_between_them() {
+    let (init, user) = ("a/p/__init__.py", "d/u.py");
+    let files = [
+        "a/__init__.py",
+        init,
+        "a/p/sub/__init__.py",
+        "c1/sub.py",
+        "c2/a/__init__.py",
+        "c2/a/p/__init__.py",
+        "c2/a/p/sub.py",
+        user,
+    ];
+    let imports = [
+        (init, module("sub").binding("sub")),
+        (init, module("a.p.sub").binding("a")),
+        (user, name("p", "sub").binding("sub")),
+    ];
+    let projects: [(&str, &[&str]); 4] = [
+        (".", &[".", "c1"]),
+        ("a", &["a"]),
+        ("a/p", &["a/p", "c2"]),
+        ("d", &["d"]),
+    ];
+
+    let codebase = by_project(&files, &projects, &imports, &[(init, "sub")]);
+    let edges = from_the_file(&codebase, user);
+
+    let expected = [
+        certain(user, init, PARENT_PACKAGE),
+        certain(user, "a/p/sub/__init__.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(edges, expected);
+}
+
+/// A statement of the package's file that names nothing is passed over, and the statement after it is asked whether it loads the module.
+///
+/// Scenario: the top is the one root given. `p/__init__.py` binds `n` and holds `from ... import q`, whose level leaves no part of its package, so that it names nothing, and then `import p.n`, beside the module `p/n.py`. `q.py` holds `from p import n`.
+///
+/// Expected behavior:
+/// - the edge of `q.py` to `p/n.py` is certain: the second statement of the package's file loads the module.
+#[test]
+fn a_statement_of_the_package_s_file_that_names_nothing_is_passed_over() {
+    let own = [relative(3, "", "q"), module("p.n")];
+
+    let edges = asked(&own, &["n"]);
+
+    assert!(edges.contains(&to_n("q.py", Certainty::Certain, Loads::AtImport)));
 }

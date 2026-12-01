@@ -45,6 +45,9 @@ pub(super) struct Told {
     pub(super) closed: usize,
     /// On how many of them it fails open.
     pub(super) open: usize,
+    /// Whether some file is the target of an edge that one order that
+    /// counts reads as certain and another as possible (2.24).
+    pub(super) sure_on_some: bool,
 }
 
 /// One order of the roots, with the codebase read under the roots given
@@ -336,7 +339,15 @@ pub(super) fn folded(drawn: &Drawn, orders: &Orders, file: &str) -> (Folded, Tol
             outcomes.push(one);
         }
     }
+    let reads = |target: &(String, String), sure: Certainty| {
+        each.iter().any(|one| one.edges.get(target) == Some(&sure))
+    };
+    let targets = each.iter().flat_map(|one| one.edges.keys());
+    let sure_on_some = targets
+        .filter(|target| reads(target, Certainty::Certain))
+        .any(|target| reads(target, Certainty::Possible));
     let told = Told {
+        sure_on_some,
         allowed: allowed.len(),
         counted: each.len(),
         outcomes: outcomes.len(),

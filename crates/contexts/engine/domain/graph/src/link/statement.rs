@@ -139,6 +139,15 @@ impl Reader<'_, '_> {
 }
 
 impl<'given> Statement<'given> {
+    /// Returns the name that the statement binds at the top level of its
+    /// file, where it makes one there (2.24): none for a statement in
+    /// the body of a class, a function or a method, and none in the body
+    /// of an `if TYPE_CHECKING:`.
+    pub(super) fn makes(&self) -> Option<&'given str> {
+        let at_the_top = !self.in_a_body && self.loads != Loads::ForTypes;
+        self.binds.filter(|_| at_the_top)
+    }
+
     /// Returns `import` as it is written in the file of `reader`: with
     /// the hop word of where its statement stands, read under the lazy
     /// mode and the file's list of lazy modules (2.6).

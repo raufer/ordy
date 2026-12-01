@@ -163,6 +163,7 @@ fn statement(
                     loads,
                     statement: Some(line),
                     line,
+                    binds: None,
                 },
             )
         })

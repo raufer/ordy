@@ -12,8 +12,10 @@ use super::{Codebase, LazyMode, TOP, Twice, Written, link};
 use crate::Found;
 use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
+mod any_order;
 mod bounds;
 mod counted;
+mod each_order;
 mod given;
 mod hop;
 mod lazy;

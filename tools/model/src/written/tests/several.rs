@@ -118,3 +118,57 @@ fn a_root_that_an_earlier_project_gives_too_is_the_own_project_s_for_its_files()
         [certain("b/main.py", "lib/utils.py", IMPORT_STATEMENT)]
     );
 }
+
+/// Returns the names that the reading of `codebase` keeps as borne by several files, each with its way.
+fn ways_kept(codebase: &crate::written::Codebase) -> Vec<(String, Way)> {
+    let borne = read(codebase).borne.into_iter();
+    borne.map(|(name, borne)| (name, borne.way)).collect()
+}
+
+/// A name is kept as a namespace package's where one order that counts for one of its files gives it so, though another order that counts gives that file as the package's one file.
+///
+/// Scenario: the projects `r1`, `r2`, `r2/a/b` and `r3` each give their own folder as their root. `r1/a/__init__.py` extends its path and `r2/a/__init__.py` does not; `r2/a/b/__init__.py` extends its path, a file of the project that stands inside `r2`, and `r3/a/b/__init__.py` does not. Where `r1` stands before `r2`, `a` is the package of `r1`, whose path takes the folders `r2/a` and `r3/a`, and where `r2` stands before `r3` the name `a.b` gives the `__init__.py` of `r2`, whose path takes the folder `r3/a/b` with its `__init__.py`. Where `r2` stands before `r1`, `a` is the regular package of `r2`, and `a.b` its one folder's.
+///
+/// Expected behavior:
+/// - the names that several files bear are `a` and `a.b`, each kept as a namespace package's.
+#[test]
+fn a_name_is_kept_as_a_namespace_package_s_where_one_order_that_counts_gives_it_so() {
+    let files = [
+        "r1/a/__init__.py",
+        "r2/a/__init__.py",
+        "r2/a/b/__init__.py",
+        "r3/a/b/__init__.py",
+    ];
+    let binds = [
+        ("r1/a/__init__.py", "__path__"),
+        ("r2/a/b/__init__.py", "__path__"),
+    ];
+    let projects: [(&str, &[&str]); 4] = [
+        ("r1", &["r1"]),
+        ("r2", &["r2"]),
+        ("r2/a/b", &["r2/a/b"]),
+        ("r3", &["r3"]),
+    ];
+
+    let kept = ways_kept(&by_project(&files, &projects, &[], &binds));
+
+    let namespace = |name: &str| (name.to_owned(), Way::NamespacePackage);
+    assert_eq!(kept, [namespace("a"), namespace("a.b")]);
+}
+
+/// A name is kept as a namespace package's where it is one for one of the files that bear it, though it is a regular package for another.
+///
+/// Scenario: the projects `a` and `b` each give their own folder as their root. `a/p/__init__.py` extends its path, and `b/p/__init__.py` does not. For the file of `a`, where `a` stands first, the name `p` gives that file and its path takes the folder `b/p` with its `__init__.py`; for the file of `b`, the name gives a regular package.
+///
+/// Expected behavior:
+/// - the one name that several files bear is `p`, kept as a namespace package's.
+#[test]
+fn a_name_is_kept_as_a_namespace_package_s_where_it_is_one_for_one_of_its_files() {
+    let files = ["a/p/__init__.py", "b/p/__init__.py"];
+    let binds = [("a/p/__init__.py", "__path__")];
+    let projects: [(&str, &[&str]); 2] = [("a", &["a"]), ("b", &["b"])];
+
+    let kept = ways_kept(&by_project(&files, &projects, &[], &binds));
+
+    assert_eq!(kept, [("p".to_owned(), Way::NamespacePackage)]);
+}

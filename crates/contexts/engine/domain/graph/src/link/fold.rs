@@ -45,50 +45,37 @@ struct Gave {
 
 /// What the files of a codebase are asked while an import is folded.
 pub(super) struct Asks<'asks> {
-    /// Whether a file may make a name at its top level (2.24).
+    /// Whether a file may make a name at its top level, where no module
+    /// of that name is named (2.21).
     pub(super) may_make: &'asks dyn Fn(usize, &str) -> bool,
-    /// Whether, on every order of a group, the first file loads the
-    /// second: a statement of its own that stands at import names it or
-    /// loads it on the way (2.24).
-    pub(super) loads: &'asks mut dyn FnMut(usize, usize, Group) -> bool,
+    /// Whether, on some order of a group, the first file makes the name
+    /// at its top level without loading the second file (2.24, 2.52).
+    pub(super) unsure: &'asks mut dyn FnMut(usize, &str, usize, Group) -> bool,
 }
 
-/// Returns what the import of `asked` gives on `way`, a way of the name
-/// that it is looked up by, where `module` is the file that the way gives
-/// for the name less its last part (2.21, 2.26, 2.27, 2.52). A name that gives a file
-/// names it; `from a.b import c` whose name gives nothing at `c` alone
-/// names the file of `a.b`, save where the failure is open and that file
-/// may not make the name, which is then an external package's; a
-/// statement that fails closed names the last file that its name gives
-/// on the way and writes a missing import; and one that fails open, or
-/// whose first part gives nothing, names an external package. The edge
-/// of `from a.b import c` to the file of `a.b.c` is not sure where the
-/// file of `a.b` may make `c` and does not load `a.b.c` on each order.
-fn gave(way: &Way, module: Option<usize>, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
-    let named = |named: Option<usize>| Gave {
-        named,
-        sure: true,
-        writes: None,
-    };
+/// Returns what the import of `asked` names and writes on `way`, a way
+/// of the name that it is looked up by (2.21, 2.26, 2.27). A name that
+/// gives a file names it; `from a.b import c` whose name gives nothing
+/// at `c` alone names the file of `a.b`, save where the failure is open
+/// and that file may not make the name, which is then an external
+/// package's; a statement that fails closed names the last file that
+/// its name gives on the way and writes a missing import; and one that
+/// fails open, or whose first part gives nothing, names an external
+/// package.
+fn on_a_way(
+    way: &Way,
+    asked: &Asked<'_>,
+    may_make: &dyn Fn(usize, &str) -> bool,
+) -> (Option<usize>, Option<Writes>) {
     let Some(taken) = way.lacks else {
-        let target = way.gives();
-        let made = match (asked.from, target, module) {
-            (Some(name), Some(target), Some(binder)) => {
-                (asks.may_make)(binder, name) && !(asks.loads)(binder, target, way.group)
-            }
-            _ => false,
-        };
-        return Gave {
-            sure: !made,
-            ..named(target)
-        };
+        return (way.gives(), None);
     };
     let parts = asked.name.split('.').count();
     if let (Some(name), Some(binder)) = (asked.from, way.file())
         && taken + 1 == parts
-        && (!way.open || (asks.may_make)(binder, name))
+        && (!way.open || may_make(binder, name))
     {
-        return named(Some(binder));
+        return (Some(binder), None);
     }
     let first = taken > 0 || asked.name.split('.').next() == Some("");
     let writes = if !first {
@@ -100,9 +87,34 @@ fn gave(way: &Way, module: Option<usize>, asked: &Asked<'_>, asks: &mut Asks<'_>
         Writes::Missing
     };
     let last = way.last.filter(|_| matches!(writes, Writes::Missing));
+    (last, Some(writes))
+}
+
+/// Returns the file that the import of `asked` names on `way`, by an
+/// import statement (2.21, 2.27); none where it names no file.
+pub(super) fn named(
+    way: &Way,
+    asked: &Asked<'_>,
+    may_make: &dyn Fn(usize, &str) -> bool,
+) -> Option<usize> {
+    on_a_way(way, asked, may_make).0
+}
+
+/// Returns what the import of `asked` gives on `way`, where `module` is
+/// the file that the way gives for the name less its last part (2.52).
+/// The edge of `from a.b import c` to the file of `a.b.c` is not sure
+/// where, on some order of the way, the file of `a.b` makes `c` and
+/// does not load `a.b.c` (2.24).
+fn gave(way: &Way, module: Option<usize>, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
+    let (named, writes) = on_a_way(way, asked, asks.may_make);
+    let unsure = match (asked.from, way.gives(), module) {
+        (Some(name), Some(target), Some(binder)) => (asks.unsure)(binder, name, target, way.group),
+        _ => false,
+    };
     Gave {
-        writes: Some(writes),
-        ..named(last)
+        named,
+        sure: !unsure,
+        writes,
     }
 }
 

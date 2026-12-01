@@ -376,3 +376,38 @@ fn a_file_that_its_own_project_s_orders_do_not_name_has_no_name_on_another_proje
     let of_b = gives("m", "b/ns/__init__.py", "", "", "");
     assert_eq!(any_order, Some(held(of_b, Failing::OnNone, 2, 1)));
 }
+
+/// A name passes through a namespace package of several `__init__.py` also where a package with no file stands above it.
+///
+/// Scenario: Two projects each hold a folder `ns` with no `__init__.py`, and in it a package `sub` whose `__init__.py` extends its path. A file at the top of the first asks `import ns.sub`. `CPython` 3.15.2 answered through the repository's asker: with the first project's root first, its own `__init__.py`, and with the second's first, the other. Two roots hold an `__init__.py` of `ns.sub`, two projects give them, and what stands above is a package with no file.
+///
+/// Expected behavior:
+/// - with the own project first as what is known, the projects stand in any order: both orders are allowed and count, and each `__init__.py` is a possible edge;
+/// - the model reads the tree so with no root given.
+#[test]
+fn a_name_passes_through_several_inits_also_under_a_package_with_no_file() {
+    let recorded = answered(
+        "a b",
+        "",
+        &[],
+        &[
+            ("a/ns/sub/__init__.py", "path plain"),
+            ("b/ns/sub/__init__.py", "path plain"),
+            ("a/u.py", "import ns.sub"),
+        ],
+        &[(
+            "a/u.py",
+            &[
+                ("a>b", "[u] - a/ns/sub/__init__.py"),
+                ("b>a", "[u] - b/ns/sub/__init__.py"),
+            ],
+        )],
+    );
+
+    let folded = fold(&recorded, "a/u.py", &Policy::OwnFirst);
+    let model = super::super::modelled_by_projects(&recorded.tree).remove("a/u.py");
+
+    let each = gives("u", "", "a/ns/sub/__init__.py b/ns/sub/__init__.py", "", "");
+    assert_eq!(folded, Some(held(each.clone(), Failing::OnNone, 2, 2)));
+    assert_eq!(model, Some(each));
+}

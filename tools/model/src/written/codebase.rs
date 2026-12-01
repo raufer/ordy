@@ -23,11 +23,13 @@ pub struct Codebase {
     /// Each import, with the file whose statement writes it, in the order
     /// given.
     pub imports: Vec<(File, Import)>,
-    /// Each name that a file binds at its top level, with the file: by a
-    /// definition, by an assignment, or by an import other than one that
-    /// names the module of that name in the file's own package, and none
-    /// bound in the body of an `if TYPE_CHECKING:`. A function
-    /// `__getattr__` there is the name `__getattr__` (2.24).
+    /// Each name that a file binds at its top level by a definition or by
+    /// an assignment, with the file, and none bound in the body of an
+    /// `if TYPE_CHECKING:`. A function `__getattr__` there is the name
+    /// `__getattr__` (2.24). A name that an import binds is given with
+    /// the import, as [`Import::binds`], since whether that import names
+    /// the module of the name is asked on each order; a name given here
+    /// is bound on every order.
     pub binds: Vec<(File, String)>,
 }
 
@@ -51,6 +53,12 @@ pub struct Import {
     /// written (2.30). Every import has one, as every statement of a file
     /// has.
     pub line: NonZeroU32,
+    /// The name that the import binds at the top level of its file, where
+    /// its statement stands where it binds one and not in the body of an
+    /// `if TYPE_CHECKING:`: the name after `as`, else the first part of
+    /// `import a.b`, else the name that a `from` statement imports; none
+    /// for a star, and none where the caller gives none (2.24).
+    pub binds: Option<String>,
 }
 
 /// What an import names, in its statement's form (2.18).
@@ -120,6 +128,7 @@ impl Import {
             loads,
             statement: None,
             line: NonZeroU32::MIN,
+            binds: None,
         }
     }
 
@@ -137,6 +146,7 @@ impl Import {
             loads,
             statement: None,
             line: NonZeroU32::MIN,
+            binds: None,
         }
     }
 
@@ -156,6 +166,7 @@ impl Import {
             loads,
             statement: None,
             line: NonZeroU32::MIN,
+            binds: None,
         }
     }
 
@@ -165,6 +176,16 @@ impl Import {
     pub fn in_statement(self, statement: NonZeroU32) -> Self {
         Self {
             statement: Some(statement),
+            ..self
+        }
+    }
+
+    /// Returns this import as one that binds `name` at the top level of
+    /// its file (2.24).
+    #[must_use]
+    pub fn binding(self, name: &str) -> Self {
+        Self {
+            binds: Some(name.to_owned()),
             ..self
         }
     }

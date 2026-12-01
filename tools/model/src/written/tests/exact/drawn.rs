@@ -117,9 +117,25 @@ fn relative(level: u32, module: &str, name: &str) -> Imported {
     }
 }
 
+/// Returns the name that `imported` binds at the top level of its file,
+/// as Python binds it: the first part of `import a.b`, the name that a
+/// `from` statement imports, and none for a star.
+fn bound(imported: &Imported) -> Option<String> {
+    match imported {
+        Imported::Module { module } => module.split('.').next().map(str::to_owned),
+        Imported::Name { name, .. } => Some(name.clone()),
+        Imported::Star { .. } => None,
+    }
+}
+
 /// Returns one statement of a file that stands at the top of a root, of
-/// a codebase of `roots` roots.
-fn at_the_top(random: &mut Random, roots: usize) -> Imported {
+/// a codebase of `roots` roots; where `layout` has one project inside
+/// another, one in three asks the inner project's package by its name
+/// under the outer project's root.
+fn at_the_top(random: &mut Random, roots: usize, layout: Layout) -> Imported {
+    if layout == Layout::Inside && random.one_in(3) {
+        return name("inner.p", "x");
+    }
     let only = format!("only{}", random.below(roots));
     let under = format!("p.s.y{}", random.below(roots));
     match random.below(14) {
@@ -158,6 +174,7 @@ impl Drawn {
     /// the files that ask.
     fn fill(&mut self, random: &mut Random, root: &str, at: usize, roots: usize) {
         let holds = *random.pick(&FIRST).unwrap();
+        let layout = self.layout;
         let file = |drawn: &mut Self, path: String, asks: Option<Imported>| {
             drawn.imports.extend(asks.map(|asks| (path.clone(), asks)));
             drawn.files.push(path);
@@ -165,13 +182,13 @@ impl Drawn {
         file(
             self,
             format!("{root}/u0.py"),
-            Some(at_the_top(random, roots)),
+            Some(at_the_top(random, roots, layout)),
         );
         if random.one_in(2) {
             file(
                 self,
                 format!("{root}/u1.py"),
-                Some(at_the_top(random, roots)),
+                Some(at_the_top(random, roots, layout)),
             );
         }
         let package = format!("{root}/p");
@@ -184,6 +201,7 @@ impl Drawn {
                 let asks = match random.below(8) {
                     0 | 1 => Some(relative(1, "", "x")),
                     2 => Some(module("p")),
+                    3..=5 => Some(name("p", "x")),
                     _ => None,
                 };
                 if holds == Holds::Extends {
@@ -262,6 +280,7 @@ impl Drawn {
                 loads: Loads::AtImport,
                 statement: None,
                 line: NonZeroU32::MIN,
+                binds: bound(imported),
             };
             (file.clone(), import)
         };
@@ -299,7 +318,7 @@ pub(super) fn drawn(random: &mut Random) -> Drawn {
     let layout = match random.below(8) {
         0 => Layout::TwoRoots,
         1 => Layout::Shared,
-        2 => Layout::Inside,
+        2 | 3 => Layout::Inside,
         _ => Layout::Plain,
     };
     let own = |name: &str| (name.to_owned(), vec![name.to_owned()]);

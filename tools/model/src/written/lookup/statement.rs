@@ -28,6 +28,18 @@ pub(in crate::written) struct Reading {
 }
 
 impl Reading {
+    /// Returns the file that the import names on this outcome (2.21,
+    /// 2.27): the file that its name gives, or, where the statement
+    /// fails closed, the last file that its name gives on the way; none
+    /// where it names an external package or a package with no file.
+    pub(in crate::written) fn names(&self) -> Option<&File> {
+        match (&self.looked.gives, &self.looked.outside) {
+            (Given::File(file), _) => Some(file),
+            (Given::Nothing, None) if self.looked.first => self.looked.on_the_way.last(),
+            (Given::Package | Given::Nothing, _) => None,
+        }
+    }
+
     /// Returns whether the import loads `file` on this outcome: it names
     /// that file, or loads it on the way.
     pub(in crate::written) fn loads(&self, file: &File) -> bool {

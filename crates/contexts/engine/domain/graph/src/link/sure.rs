@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Whether the file of `a.b` loads the file of `a.b.c` on every order of a way: a statement of its own that stands at import names that file or loads it on the way, the file read as the module that each order runs it as (2.24 and 2.52 of `docs/spec/graph.md`).
+//! Whether, on some order of a way, the file of `a.b` makes the name `c` without loading the file of `a.b.c`: it makes the name where it defines it, or where an import of its own that binds it names another file on that order; and it loads the module where a statement of its own that stands at import names that file or loads it on the way, the file read as the module that each order runs it as (2.24 and 2.52 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use facts::Imported;
 
 use super::codebase::Codebase;
+use super::fold::named;
+use super::makes::Makes;
 use super::names::Named;
 use super::order::{Assumed, Group};
 use super::statement::{Statement, asked};
-use super::walk::Lookups;
+use super::walk::{Lookups, Way};
 use crate::edge::Loads;
 
 /// The answers given so far to whether one file loads another.
@@ -30,9 +32,26 @@ pub(super) struct Asking<'asking, 'index, 'given> {
     pub(super) codebase: &'asking Codebase<'given>,
     /// Each file's imports, by the file's place.
     pub(super) statements: &'asking [Vec<Statement<'given>>],
+    /// What each file makes whatever the order, by the file's place.
+    pub(super) makes: &'asking [Makes<'given>],
     /// The project that stands first on the orders asked of, or none
     /// where the projects stand in any order.
     pub(super) first: Option<u32>,
+}
+
+/// Returns whether the file at `file` may make the name `name` at its
+/// top level, where no module of that name is named (2.21, 2.24): it
+/// defines the name, as `makes` says, or one of its imports, among
+/// `statements`, binds it.
+pub(super) fn may_make(
+    makes: &[Makes<'_>],
+    statements: &[Vec<Statement<'_>>],
+    file: usize,
+    name: &str,
+) -> bool {
+    let own = statements.get(file).map_or_default(Vec::as_slice);
+    let defines = makes.get(file).is_some_and(|file| file.defines(name));
+    defines || own.iter().any(|statement| statement.makes() == Some(name))
 }
 
 /// One file asked whether it loads another: the names that the roots give
@@ -47,6 +66,108 @@ struct Binder<'given> {
 }
 
 impl<'given> Asking<'_, '_, 'given> {
+    /// Returns each import of the file at `file` that binds the name
+    /// `name` at its top level (2.24).
+    fn binding(&self, file: usize, name: &str) -> Vec<&'given Imported> {
+        let own = self.statements.get(file).map(Vec::as_slice);
+        let own = own.unwrap_or_default().iter();
+        let binding = own.filter(|statement| statement.makes() == Some(name));
+        binding
+            .map(|statement| &statement.import.imported)
+            .collect()
+    }
+
+    /// Returns whether each import of `binding`, written in `binder`,
+    /// names the file `target` on every order of `group`, where the ways
+    /// that are alike say so as one: true where each names it on each
+    /// way, false where one of them names it on no way, so that the
+    /// file makes the name on every order, and none where the ways do
+    /// not say, or where the orders run the file as more than the module
+    /// of its first name.
+    fn each_names(
+        &mut self,
+        binder: &Binder<'given>,
+        binding: &[&'given Imported],
+        target: usize,
+        group: Group,
+    ) -> Option<bool> {
+        let module = binder.names.first();
+        if let Some(named) = module {
+            let state = self.lookups.look_up(self.first, group, &named.module());
+            let ways = self.lookups.ways(state);
+            if !ways.iter().all(|way| way.gives() == Some(binder.file)) {
+                return None;
+            }
+        }
+        let (makes, statements) = (self.makes, self.statements);
+        let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
+        let mut each = true;
+        for imported in binding {
+            let Ok(asked) = asked(imported, module) else {
+                return Some(false);
+            };
+            let outcomes = self
+                .lookups
+                .imported(self.first, group, &asked.name, asked.from);
+            let names =
+                |(_, way): &(Option<usize>, &Way)| named(way, &asked, &may_make) == Some(target);
+            let naming = outcomes.ways().filter(names).count();
+            if naming == 0 {
+                return Some(false);
+            }
+            each &= naming == outcomes.ways().count();
+        }
+        each.then_some(true)
+    }
+
+    /// Returns whether, on every order that assumes `assumed`, each
+    /// import of `binding`, written in `binder`, names the file
+    /// `target`, or else a statement of the file that stands at import
+    /// names that file or loads it on the way: each way of an import
+    /// that names another file owes the load to the file's statements,
+    /// on the orders of that way, and each that names the file passes
+    /// its orders to the import after it.
+    fn names_or_loads(
+        &mut self,
+        binder: &Binder<'given>,
+        binding: &[&'given Imported],
+        target: usize,
+        assumed: Assumed,
+    ) -> bool {
+        let (makes, statements) = (self.makes, self.statements);
+        let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
+        for (run, assumed) in self.runs_as(binder, assumed) {
+            let module = run.and_then(|at| binder.names.get(at));
+            let mut left = vec![(0_usize, assumed)];
+            while let Some((at, assumed)) = left.pop() {
+                let Some(imported) = binding.get(at) else {
+                    continue;
+                };
+                let Ok(asked) = asked(imported, module) else {
+                    if !self.one_loads(binder, module, target, assumed) {
+                        return false;
+                    }
+                    continue;
+                };
+                let only = self.lookups.orders.only(assumed);
+                let outcomes = self
+                    .lookups
+                    .imported(self.first, only, &asked.name, asked.from);
+                for (_, way) in outcomes.ways() {
+                    let names = named(way, &asked, &may_make) == Some(target);
+                    for member in self.lookups.orders.members(way.group).iter() {
+                        if names {
+                            left.push((at + 1, *member));
+                        } else if !self.one_loads(binder, module, target, *member) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        true
+    }
+
     /// Returns the file at `file` as one that is asked what it loads.
     fn binder(&self, file: usize) -> Binder<'given> {
         let path = self.codebase.files.get(file).map(|file| file.path);
@@ -90,7 +211,7 @@ impl<'given> Asking<'_, '_, 'given> {
             if ways.iter().all(|way| way.loads(target)) {
                 return Some(true);
             }
-            let met = |way: &super::walk::Way| way.loads(target) || way.some.contains(&target);
+            let met = |way: &Way| way.loads(target) || way.some.contains(&target);
             on_some |= ways.iter().any(met);
         }
         (!on_some).then_some(false)
@@ -167,11 +288,47 @@ impl<'given> Asking<'_, '_, 'given> {
 }
 
 impl Sure {
+    /// Returns whether, on some order of `group`, the file `binder`
+    /// makes the name `name` at its top level without loading the file
+    /// `target` (2.24, 2.52): it makes the name on every order where it
+    /// defines it, and on the orders on which an import of its own that
+    /// binds the name names another file than `target`.
+    pub(super) fn unsure(
+        &mut self,
+        asking: &mut Asking<'_, '_, '_>,
+        binder: usize,
+        name: &str,
+        target: usize,
+        group: Group,
+    ) -> bool {
+        if asking
+            .makes
+            .get(binder)
+            .is_some_and(|file| file.defines(name))
+        {
+            return !self.loads(asking, binder, target, group);
+        }
+        let binding = asking.binding(binder, name);
+        if binding.is_empty() {
+            return false;
+        }
+        let held = asking.binder(binder);
+        match asking.each_names(&held, &binding, target, group) {
+            Some(true) => false,
+            Some(false) => !self.loads(asking, binder, target, group),
+            None => {
+                let members = asking.lookups.orders.members(group);
+                let mut members = members.iter();
+                members.any(|assumed| !asking.names_or_loads(&held, &binding, target, *assumed))
+            }
+        }
+    }
+
     /// Returns whether the file `binder` loads the file `target` on
     /// every order of `group` (2.24): where a statement of its own that
     /// stands at import names that file or loads it on the way, the
     /// file read as the module that the order runs it as.
-    pub(super) fn loads(
+    fn loads(
         &mut self,
         asking: &mut Asking<'_, '_, '_>,
         binder: usize,

@@ -26,22 +26,33 @@ pub(super) type Givers = Vec<Vec<(u32, u32)>>;
 
 /// One root standing before another on a run's path, each by its place
 /// among the roots.
-pub(super) type Before = (u32, u32);
+type Before = (u32, u32);
 
 /// What one way of a lookup assumes of the order of the roots, a set of
 /// pairs, by its number among those that the lookups of a codebase came
-/// to.
+/// to: the choices that the way took, one after the other.
 pub(super) type Assumed = usize;
+
+/// The last choice that a way took: one root before each other root that
+/// holds a part, after what the way assumed before it. The pairs of an
+/// [`Assumed`] are those of its choices, each kept as its root and the
+/// holders, so that a way through many holders keeps as many choices as
+/// it took and not as many pairs.
+#[derive(Clone, Copy, Debug)]
+struct Choice {
+    /// What the way assumed before the choice.
+    before: Assumed,
+    /// The root that the choice puts first.
+    root: u32,
+    /// The roots that hold the part, the one chosen among them, by the
+    /// number of their list.
+    holders: usize,
+}
 
 /// The orders on which something is read, as the sets of pairs that the
 /// ways to it assume, each an [`Assumed`]: a group, by its number among
 /// those that the lookups of a codebase came to.
 pub(super) type Group = usize;
-
-/// A set of pairs that a way assumes, twice: in the order of the roots
-/// that stand before, and as pairs turned round, in the order of the
-/// roots that stand after.
-type Pairs = (Rc<[Before]>, Rc<[Before]>);
 
 /// The group of every allowed order: its one member assumes nothing.
 pub(super) const NOTHING: Group = 0;
@@ -51,10 +62,20 @@ pub(super) const NOTHING: Group = 0;
 pub(super) struct Orders {
     /// Who gives each root.
     givers: Givers,
-    /// Each set of pairs that a way assumes.
-    assumed: Vec<Pairs>,
-    /// The number of each such set.
-    numbered: BTreeMap<Rc<[Before]>, Assumed>,
+    /// The last choice of each thing assumed; none for the first, which
+    /// assumes nothing.
+    assumed: Vec<Option<Choice>>,
+    /// Each list of roots that hold a part, in their order.
+    holders: Vec<Rc<[u32]>>,
+    /// The number of each such list.
+    listed: BTreeMap<Rc<[u32]>, usize>,
+    /// What each choice asked gave, by the project that stands first,
+    /// what was assumed before it, the root chosen and the holders: what
+    /// is then assumed, or none where no allowed order stands so.
+    chosen: BTreeMap<(Option<u32>, Assumed, u32, usize), Option<Assumed>>,
+    /// The number of what is assumed after each choice taken, by what
+    /// was assumed before it, the root chosen and the holders.
+    numbered: BTreeMap<(Assumed, u32, usize), Assumed>,
     /// The members of each group, in their order.
     groups: Vec<Rc<[Assumed]>>,
     /// The number of each group.
@@ -93,13 +114,15 @@ impl Orders {
     fn of(givers: Givers) -> Self {
         let mut orders = Self {
             givers,
-            assumed: Vec::new(),
+            assumed: vec![None],
+            holders: Vec::new(),
+            listed: BTreeMap::new(),
+            chosen: BTreeMap::new(),
             numbered: BTreeMap::new(),
             groups: Vec::new(),
             grouped: BTreeMap::new(),
         };
-        let nothing = orders.assume(Vec::new());
-        orders.group(vec![nothing]);
+        orders.group(vec![0]);
         orders
     }
 
@@ -118,20 +141,30 @@ impl Orders {
         projects.len()
     }
 
-    /// Returns the number of the set of `pairs`, which stand in their
-    /// order, each once.
-    fn assume(&mut self, pairs: Vec<Before>) -> Assumed {
-        let pairs: Rc<[Before]> = pairs.into();
-        if let Some(known) = self.numbered.get(&pairs) {
-            return *known;
+    /// Returns each choice that `assumed` holds, the last first.
+    fn choices(&self, assumed: Assumed) -> impl Iterator<Item = Choice> {
+        let last = self.assumed.get(assumed).copied().flatten();
+        std::iter::successors(last, |choice| {
+            self.assumed.get(choice.before).copied().flatten()
+        })
+    }
+
+    /// Returns the roots of the list numbered `holders`.
+    fn held(&self, holders: usize) -> &[u32] {
+        self.holders.get(holders).map_or(&[], |held| held)
+    }
+
+    /// Returns the pairs that `assumed` holds, in their order, each once.
+    fn pairs(&self, assumed: Assumed) -> Vec<Before> {
+        let mut pairs = Vec::new();
+        for choice in self.choices(assumed) {
+            let others = self.held(choice.holders).iter();
+            let others = others.filter(|other| **other != choice.root);
+            pairs.extend(others.map(|other| (choice.root, *other)));
         }
-        let turned = pairs.iter().map(|(first, then)| (*then, *first));
-        let mut after: Vec<Before> = turned.collect();
-        after.sort_unstable();
-        let number = self.assumed.len();
-        self.assumed.push((Rc::clone(&pairs), after.into()));
-        self.numbered.insert(pairs, number);
-        number
+        pairs.sort_unstable();
+        pairs.dedup();
+        pairs
     }
 
     /// Returns the number of the group of `members`.
@@ -175,10 +208,10 @@ impl Orders {
 
     /// Returns the orders of `group` on which the root `root` stands
     /// before each other of `holders`, which stand in their order, as a
-    /// group: each member with those
-    /// pairs added, where an allowed order that has the project `first`
-    /// first, or the projects in any order where there is none, stands
-    /// so; and none where no member does.
+    /// group: each member with that choice after it, where an allowed
+    /// order that has the project `first` first, or the projects in any
+    /// order where there is none, stands so; and none where no member
+    /// does.
     pub(super) fn choose(
         &mut self,
         first: Option<u32>,
@@ -186,45 +219,74 @@ impl Orders {
         root: u32,
         holders: &[u32],
     ) -> Option<Group> {
+        let fresh = self.holders.len();
+        let known = self.listed.get(holders).copied();
+        let list = known.unwrap_or_else(|| {
+            let held: Rc<[u32]> = holders.into();
+            self.holders.push(Rc::clone(&held));
+            self.listed.insert(held, fresh);
+            fresh
+        });
         let mut chosen = Vec::new();
         for assumed in self.members(group).iter() {
             #[cfg(test)]
             counted::count();
-            chosen.extend(self.with(first, *assumed, root, holders));
+            let asked = (first, *assumed, root, list);
+            let known = self.chosen.get(&asked).copied();
+            let with = known.unwrap_or_else(|| {
+                let with = self.with(first, *assumed, root, list);
+                self.chosen.insert(asked, with);
+                with
+            });
+            chosen.extend(with);
         }
         (!chosen.is_empty()).then(|| self.group(chosen))
     }
 
-    /// Returns `assumed` with the root `root` before each other of
-    /// `holders`, where an allowed order stands so. A member that has one
-    /// of them before the root stands so on none, and one that holds
-    /// each pair already is itself.
+    /// Returns `assumed` with the root `root` before each other of the
+    /// holders numbered `list`, where an allowed order stands so. What
+    /// has one of them before the root stands so on none, and what holds
+    /// each of those pairs already is itself.
     fn with(
         &mut self,
         first: Option<u32>,
         assumed: Assumed,
         root: u32,
-        holders: &[u32],
+        list: usize,
     ) -> Option<Assumed> {
-        let (pairs, after) = self.assumed.get(assumed)?;
-        let from = after.partition_point(|(later, _)| *later < root);
-        let before_it = after.iter().skip(from);
-        let mut before_it = before_it.take_while(|(later, _)| *later == root);
-        if before_it.any(|(_, earlier)| holders.binary_search(earlier).is_ok()) {
-            return None;
-        }
-        let others = holders.iter().filter(|other| **other != root);
-        let more = others.map(|other| (root, *other));
-        let more: Vec<Before> = more
-            .filter(|pair| pairs.binary_search(pair).is_err())
+        let holders = self.holders.get(list).map(Rc::clone)?;
+        let holds = |held: &[u32], root: u32| held.binary_search(&root).is_ok();
+        let mut lacking: Vec<u32> = holders
+            .iter()
+            .copied()
+            .filter(|other| *other != root)
             .collect();
-        if more.is_empty() {
+        for choice in self.choices(assumed) {
+            let held = self.held(choice.holders);
+            if choice.root == root {
+                lacking.retain(|other| !holds(held, *other));
+            } else if holds(&holders, choice.root) && holds(held, root) {
+                return None;
+            }
+        }
+        if lacking.is_empty() {
             return Some(assumed);
         }
-        let mut all: Vec<Before> = pairs.iter().copied().chain(more).collect();
-        all.sort_unstable();
-        all.dedup();
-        self.admits(first, &all).then(|| self.assume(all))
+        let mut all = self.pairs(assumed);
+        all.extend(lacking.into_iter().map(|other| (root, other)));
+        if !self.admits(first, &all) {
+            return None;
+        }
+        let fresh = self.assumed.len();
+        let number = *self.numbered.entry((assumed, root, list)).or_insert(fresh);
+        if number == fresh {
+            self.assumed.push(Some(Choice {
+                before: assumed,
+                root,
+                holders: list,
+            }));
+        }
+        Some(number)
     }
 
     /// Returns whether an allowed order puts the first root of each pair

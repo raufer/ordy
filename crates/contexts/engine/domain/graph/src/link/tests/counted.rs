@@ -15,7 +15,7 @@ use crate::{Graph, Head, Kind};
 /// Expected behavior:
 /// - with the file's own project first the name passes at its first part, after 112 questions: one for each `__init__.py` of `air`;
 /// - with the projects in any order it is read with 439 more: 112 for `air`, and three for each of the 109 ways whose `__init__.py` of `air` stands beside no `air.providers`;
-/// - the ways are 330 where each is kept apart, one for each of the three `__init__.py` of both packages that may run first and three for each of the 109 others, and three as one: one for each `__init__.py` of `air.providers`, each giving the module;
+/// - the ways are 330 where each is kept apart, one for each of the three `__init__.py` of both packages that may run first and three for each of the 109 others, and one where those that are alike are one, which gives the module;
 /// - the file has a possible edge by a parent package to each of the 112 `__init__.py` of `air` and of the three of `air.providers`, and a certain edge by an import statement to the module;
 /// - linking the whole codebase, each file's module name and every name that gives something among it, puts fewer than 120,000 questions, where the projects stand in more than 10 to the 182 orders.
 #[test]
@@ -58,7 +58,7 @@ fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the
     let mut lookups = Lookups::new(&index, orders);
     counted::taken();
 
-    let own_first = lookups.own_first(5, NOTHING, "air.providers.x");
+    let own_first = lookups.imported_own_first(5, NOTHING, "air.providers.x", None);
     let of_the_own_first = counted::taken();
     let as_one = lookups.look_up(None, NOTHING, "air.providers.x");
     let in_any_order = counted::taken();
@@ -68,11 +68,11 @@ fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the
     let of_the_codebase = counted::taken();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
-    assert_eq!((own_first, of_the_own_first), (None, 112));
+    assert_eq!((own_first.is_none(), of_the_own_first), (true, 112));
     assert_eq!(in_any_order, 112 + 109 * 3);
     let x = index.first("p000/air/providers/x.py");
     let ways = lookups.ways(as_one);
-    assert_eq!((lookups.ways(apart).len(), ways.len()), (330, 3));
+    assert_eq!((lookups.ways(apart).len(), ways.len()), (330, 1));
     assert!(ways.iter().all(|way| way.gives() == x));
     let edges = loaded(&graph, "p005/u.py");
     let air = (0..112).map(|at| format!("{}/air/__init__.py", folder(at)));

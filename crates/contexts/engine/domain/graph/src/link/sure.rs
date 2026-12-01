@@ -71,15 +71,14 @@ impl<'given> Asking<'_, '_, 'given> {
     /// more than the module of its first name.
     fn on_every(&mut self, binder: &Binder<'given>, target: usize, group: Group) -> Option<bool> {
         let module = binder.names.first();
-        let mut group = group;
         if let Some(named) = module {
             let state = self.lookups.look_up(self.first, group, &named.module());
             let ways = self.lookups.ways(state);
+            // The ways part the orders of the group among them: where
+            // each gives the file, each order runs it as that module.
             if !ways.iter().all(|way| way.gives() == Some(binder.file)) {
                 return None;
             }
-            let groups: Vec<Group> = ways.iter().map(|way| way.group).collect();
-            group = self.lookups.orders.union(&groups);
         }
         let mut on_some = false;
         for imported in &binder.at_import {

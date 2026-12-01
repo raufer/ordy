@@ -54,7 +54,8 @@ pub(super) struct Asks<'asks> {
 }
 
 /// Returns what the import of `asked` gives on `way`, a way of the name
-/// that it is looked up by (2.21, 2.26, 2.27). A name that gives a file
+/// that it is looked up by, where `module` is the file that the way gives
+/// for the name less its last part (2.21, 2.26, 2.27, 2.52). A name that gives a file
 /// names it; `from a.b import c` whose name gives nothing at `c` alone
 /// names the file of `a.b`, save where the failure is open and that file
 /// may not make the name, which is then an external package's; a
@@ -63,7 +64,7 @@ pub(super) struct Asks<'asks> {
 /// whose first part gives nothing, names an external package. The edge
 /// of `from a.b import c` to the file of `a.b.c` is not sure where the
 /// file of `a.b` may make `c` and does not load `a.b.c` on each order.
-fn gave(way: &Way, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
+fn gave(way: &Way, module: Option<usize>, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
     let named = |named: Option<usize>| Gave {
         named,
         sure: true,
@@ -71,7 +72,7 @@ fn gave(way: &Way, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
     };
     let Some(taken) = way.lacks else {
         let target = way.gives();
-        let made = match (asked.from, target, way.before) {
+        let made = match (asked.from, target, module) {
             (Some(name), Some(target), Some(binder)) => {
                 (asks.may_make)(binder, name) && !(asks.loads)(binder, target, way.group)
             }
@@ -83,8 +84,7 @@ fn gave(way: &Way, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
         };
     };
     let parts = asked.name.split('.').count();
-    let binder = way.part.and_then(super::lookup::Stands::file);
-    if let (Some(name), Some(binder)) = (asked.from, binder)
+    if let (Some(name), Some(binder)) = (asked.from, way.file())
         && taken + 1 == parts
         && (!way.open || (asks.may_make)(binder, name))
     {
@@ -114,13 +114,17 @@ fn gave(way: &Way, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
 /// statement that fails on every way names each external package that
 /// one of them names, or, where none names any, writes its missing
 /// import; one that fails on some of them alone writes neither.
-pub(super) fn folded(ways: &[Way], asked: &Asked<'_>, asks: &mut Asks<'_>) -> Folded {
+pub(super) fn folded<'ways>(
+    ways: impl Iterator<Item = (Option<usize>, &'ways Way)>,
+    asked: &Asked<'_>,
+    asks: &mut Asks<'_>,
+) -> Folded {
     let mut loaded: BTreeSet<(usize, &'static str)> = BTreeSet::new();
     let mut sure: Option<Vec<usize>> = None;
     let mut fails = true;
     let (mut external, mut missing) = (BTreeSet::new(), false);
-    for way in ways {
-        let gave = gave(way, asked, asks);
+    for (module, way) in ways {
+        let gave = gave(way, module, asked, asks);
         let met = way.every.iter().chain(way.some.iter());
         let on_the_way = met.filter(|file| Some(**file) != gave.named);
         loaded.extend(on_the_way.map(|file| (*file, PARENT_PACKAGE)));

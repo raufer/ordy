@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::order::{Group, Place};
+use super::order::{Group, NOTHING, Place};
 use super::walk::{Lookups, Way};
 
 /// One file that asks names: the project that stands first for it, its
@@ -26,8 +26,9 @@ struct Visit {
     name: String,
     /// The name as the orders that it is read on take it.
     state: usize,
-    /// Whether it is read with the projects in any order (2.59).
-    any: bool,
+    /// The orders that it is read on with the projects in any order
+    /// (2.59); none where it is read with a project first.
+    any: Option<Group>,
     /// The walk under one folder that it is read in, by its number.
     under: Option<usize>,
 }
@@ -53,6 +54,10 @@ struct Table {
     /// For each walk of `walked`, the names under it that pass through a
     /// namespace package of which several roots hold an `__init__.py`.
     passing: Vec<Vec<String>>,
+    /// The names read on every order, with the projects in any order:
+    /// what such a name gives, and each longer name, holds whatever any
+    /// fewer orders give.
+    on_every_order: BTreeSet<String>,
     /// The names whose longer names are still to read.
     pending: Vec<Visit>,
     /// The orders that count, with the projects in any order, for the
@@ -71,7 +76,7 @@ impl Table {
                 format!("{}.{part}", visit.name)
             };
             let (state, passes) = lookups.longer(visit.state, part, &name);
-            if passes && !visit.any {
+            if passes && visit.any.is_none() {
                 let passing = visit.under.and_then(|under| self.passing.get_mut(under));
                 if let Some(passing) = passing {
                     passing.push(name.clone());
@@ -97,11 +102,12 @@ impl Table {
             Some(groups) => groups.clone(),
             None => class.iter().map(counted).collect(),
         };
-        for group in &groups {
+        let covered = self.on_every_order.contains(name);
+        for group in groups.iter().filter(|group| **group == NOTHING || !covered) {
             let read = Visit {
                 name: name.to_owned(),
                 state: lookups.look_up(None, *group, name),
-                any: true,
+                any: Some(*group),
                 under: None,
             };
             self.arrive(lookups, class, read);
@@ -123,6 +129,9 @@ impl Table {
             .entry(visit.name.clone())
             .or_default()
             .extend(files);
+        if visit.any == Some(NOTHING) {
+            self.on_every_order.insert(visit.name.clone());
+        }
         if !self.seen.insert(visit.state) {
             return;
         }
@@ -132,7 +141,7 @@ impl Table {
             places.sort_unstable();
             places.dedup();
             let under = (visit.name.clone(), places);
-            if visit.any {
+            if visit.any.is_some() {
                 if self.walked.contains_key(&under) || !self.walked_in_any_order.insert(under) {
                     return;
                 }
@@ -159,23 +168,25 @@ impl Table {
 /// them with their own project first; and, from the first name that
 /// passes through a namespace package of which several roots hold an
 /// `__init__.py`, on those that count with the projects in any order
-/// (2.59). A name with no file gives a package with no file.
+/// (2.59). The files for which every allowed order counts ask first:
+/// a name that they read on every order needs no reading on fewer.
+/// A name with no file gives a package with no file.
 pub(super) fn given(
     lookups: &mut Lookups<'_, '_>,
     askers: &[Asker],
 ) -> BTreeMap<String, BTreeSet<usize>> {
-    let mut classes: BTreeMap<(Option<u32>, Group), Vec<&Asker>> = BTreeMap::new();
+    let mut classes: BTreeMap<(Group, Option<u32>), Vec<&Asker>> = BTreeMap::new();
     for asker in askers {
-        let class = classes.entry((asker.first, asker.own)).or_default();
+        let class = classes.entry((asker.own, asker.first)).or_default();
         class.push(asker);
     }
     let mut table = Table::default();
-    for ((first, own), class) in &classes {
+    for ((own, first), class) in &classes {
         table.any = None;
         let top = Visit {
             name: String::new(),
             state: lookups.top(*first, *own),
-            any: first.is_none(),
+            any: first.is_none().then_some(*own),
             under: None,
         };
         table.pending.push(top);

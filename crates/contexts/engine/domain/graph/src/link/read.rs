@@ -5,8 +5,6 @@ use std::fmt;
 
 use std::collections::BTreeMap;
 
-use std::rc::Rc;
-
 use super::codebase::{Codebase, Written};
 use super::fold::{Asks, Edges, Folded, folded};
 use super::lazy::LazyModules;
@@ -17,7 +15,7 @@ use super::order::Group;
 use super::statement::{Asked, Reader, Statement, asked};
 use super::sure::{Asking, Sure};
 use super::table::{Asker, given};
-use super::walk::{Lookups, Way};
+use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
 use crate::edge::Loads;
 
@@ -183,9 +181,6 @@ struct Linking<'index, 'given> {
     statements: Vec<Vec<Statement<'given>>>,
     /// What each file makes at its top level (2.24).
     makes: Vec<Makes<'given>>,
-    /// What each name read gives as an import, by the name as its orders
-    /// take it and by whether a `from` statement imports its last part.
-    folded: BTreeMap<(usize, bool), Rc<Folded>>,
     /// Which file loads which, as asked so far (2.24).
     sure: Sure,
 }
@@ -238,7 +233,6 @@ impl<'index, 'given> Linking<'index, 'given> {
                 .iter()
                 .map(|file| Makes::defined(file.facts))
                 .collect(),
-            folded: BTreeMap::new(),
             sure: Sure::default(),
         }
     }
@@ -267,17 +261,19 @@ impl<'index, 'given> Linking<'index, 'given> {
         files.map(asker).collect()
     }
 
-    /// Returns the dotted `name` as the orders that count for the file
-    /// at `file` take it (2.56): those that have the file's own project
-    /// first; or, where on one of them the name passes through a
-    /// namespace package of which several roots hold an `__init__.py`,
-    /// those that have the projects in any order (2.59).
-    fn outcomes(&mut self, file: usize, name: &str) -> usize {
+    /// Returns the import of `asked` as the orders that count for the
+    /// file at `file` take the name that it is looked up by (2.56): those
+    /// that have the file's own project first; or, where on one of them
+    /// the name passes through a namespace package of which several
+    /// roots hold an `__init__.py`, those that have the projects in any
+    /// order (2.59).
+    fn outcomes(&mut self, file: usize, asked: &Asked<'_>) -> Outcomes {
         let own = self.own.get(file).copied().unwrap_or_default();
+        let (name, from) = (asked.name.as_str(), asked.from);
         let Some(first) = self.lookups.index().stands_first(file) else {
-            return self.lookups.look_up(None, own, name);
+            return self.lookups.imported(None, own, name, from);
         };
-        if let Some(read) = self.lookups.own_first(first, own, name) {
+        if let Some(read) = self.lookups.imported_own_first(first, own, name, from) {
             return read;
         }
         let any = self.any.get(file).copied().flatten().unwrap_or_else(|| {
@@ -288,24 +284,18 @@ impl<'index, 'given> Linking<'index, 'given> {
         if let Some(kept) = self.any.get_mut(file) {
             *kept = Some(any);
         }
-        self.lookups.look_up(None, any, name)
+        self.lookups.imported(None, any, name, from)
     }
 
-    /// Returns what the import of `asked`, read as the name `state`,
-    /// gives over its ways (2.57, 2.58): folded once for each name and
-    /// each of the two forms of statement, whichever file writes it.
-    fn gives(&mut self, state: usize, asked: &Asked<'_>) -> Rc<Folded> {
-        let key = (state, asked.from.is_some());
-        if let Some(known) = self.folded.get(&key) {
-            return Rc::clone(known);
-        }
-        let ways = self.lookups.ways(state);
+    /// Returns what the import of `asked` gives over `outcomes`, its
+    /// ways on the orders that count (2.57, 2.58).
+    fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
         let makes = &self.makes;
         let may_make =
             |file: usize, name: &str| makes.get(file).is_some_and(|file| file.may_make(name));
         let sure = &mut self.sure;
         let mut asking = Asking {
-            first: self.lookups.stands_first(state),
+            first: outcomes.first,
             lookups: &mut self.lookups,
             codebase: self.codebase,
             statements: &self.statements,
@@ -317,9 +307,7 @@ impl<'index, 'given> Linking<'index, 'given> {
             may_make: &may_make,
             loads: &mut loads,
         };
-        let gives = Rc::new(folded(&ways, asked, &mut asks));
-        self.folded.insert(key, Rc::clone(&gives));
-        gives
+        folded(outcomes.ways(), asked, &mut asks)
     }
 
     /// Returns the files that the import `statement` of the file at
@@ -330,8 +318,7 @@ impl<'index, 'given> Linking<'index, 'given> {
         let Ok(asked) = asked(&statement.import.imported, named) else {
             return Vec::new();
         };
-        let state = self.outcomes(file, &asked.name);
-        let ways = self.lookups.ways(state);
+        let outcomes = self.outcomes(file, &asked);
         let makes = &self.makes;
         let may_make =
             |file: usize, name: &str| makes.get(file).is_some_and(|file| file.may_make(name));
@@ -339,9 +326,19 @@ impl<'index, 'given> Linking<'index, 'given> {
             may_make: &may_make,
             loads: &mut |_, _, _| true,
         };
-        let edges = folded(&ways, &asked, &mut asks).edges.into_iter();
+        let edges = folded(outcomes.ways(), &asked, &mut asks).edges.into_iter();
         let named = edges.filter(|edge| edge.1 == IMPORT_STATEMENT && edge.0 != file);
         named.map(|edge| edge.0).collect()
+    }
+
+    /// Returns the dotted `name` as the orders that count for the file
+    /// at `file` take it.
+    fn named(&mut self, file: usize, name: &str) -> Outcomes {
+        let asked = Asked {
+            name: name.to_owned(),
+            from: None,
+        };
+        self.outcomes(file, &asked)
     }
 
     /// Returns the files that the module of the name `bound` in the own
@@ -353,9 +350,8 @@ impl<'index, 'given> Linking<'index, 'given> {
             return Vec::new();
         };
         let name = format!("{}.{bound}", package.join("."));
-        let state = self.outcomes(file, &name);
-        let ways = self.lookups.ways(state);
-        ways.iter().filter_map(Way::gives).collect()
+        let outcomes = self.named(file, &name);
+        outcomes.ways().filter_map(|(_, way)| way.gives()).collect()
     }
 
     /// Adds to what each file makes at its top level what its imports
@@ -404,9 +400,8 @@ impl<'index, 'given> Linking<'index, 'given> {
         }
         for (name, files) in bearers.iter().filter(|(_, files)| files.len() > 1) {
             let together = files.values().any(|place| {
-                let state = self.outcomes(*place, name);
-                let ways = self.lookups.ways(state);
-                ways.iter().any(|way| {
+                let outcomes = self.named(*place, name);
+                outcomes.ways().any(|(_, way)| {
                     let extends = matches!(way.part, Some(Stands::Extends(_)));
                     let inits = self.lookups.index().with_an_init(&way.path);
                     way.lacks.is_none() && extends && inits > 1
@@ -432,13 +427,13 @@ impl<'index, 'given> Linking<'index, 'given> {
                 let named = self.named.get(file).and_then(Option::as_ref);
                 let gives = match asked(&statement.import.imported, named) {
                     Ok(asked) => {
-                        let state = self.outcomes(file, &asked.name);
-                        self.gives(state, &asked)
+                        let outcomes = self.outcomes(file, &asked);
+                        self.gives(&outcomes, &asked)
                     }
-                    Err(written) => Rc::new(Folded {
+                    Err(written) => Folded {
                         missing: vec![written],
                         ..Folded::default()
-                    }),
+                    },
                 };
                 gives.put(builder, &mut edges, (from, file), statement);
             }

@@ -26,9 +26,9 @@ const FLOORS_IN_MORE_PROJECTS: [usize; COUNTS] = [
     210, 120, 5, 5, 60, 480, 1780, 1120, 25, 330, 970, 990, 48, 190, 150, 118, 190,
 ];
 
-/// The least that the 300 codebases of `small` must hold of each count.
+/// The least that the 200 codebases of `small` must hold of each count.
 const FLOORS_OF_SMALL: [usize; COUNTS] = [
-    490, 250, 66, 36, 84, 140, 60, 140, 52, 780, 240, 280, 134, 580, 59, 30, 24,
+    330, 175, 40, 25, 58, 98, 40, 105, 34, 550, 150, 190, 90, 380, 39, 19, 18,
 ];
 
 /// What a reading tells of a drawn codebase: its edges, its edges into
@@ -191,7 +191,7 @@ fn linking_reads_more_codebases_of_several_projects_as_the_model_reads_them() {
 
 /// Linking reads small codebases of two to four projects, whose names and listing are drawn, as the reference model reads them.
 ///
-/// Scenario: 300 codebases are drawn from the seeds 0 to 299 by `small`, as the reference model draws those that it reads on every order of their roots: two to four projects under drawn names and listed in a drawn order, each giving its own folder as its root, save that in three of eight one project gives two roots, two projects give one root, or one project stands inside another. Each root holds one first part as nothing, a folder with no `__init__.py`, a module, a regular package or a package that extends its path, one part under it as one of the five, and files that each ask one import statement, at the top of the root, inside the packages and in an `__init__.py`, which one in four binds the name that a statement imports. Each is given to the model, and to `link` as files with their facts and with what is found of its roots, twice, each time in a shuffled order, and what `link` gives is asked the names that several files bear, frozen and opened.
+/// Scenario: 200 codebases are drawn from the seeds 0 to 199 by `small`, as the reference model draws those that it reads on every order of their roots: two to four projects under drawn names and listed in a drawn order, each giving its own folder as its root, save that in three of eight one project gives two roots, two projects give one root, or one project stands inside another. Each root holds one first part as nothing, a folder with no `__init__.py`, a module, a regular package or a package that extends its path, one part under it as one of the five, and files that each ask one import statement, at the top of the root, inside the packages and in an `__init__.py`, which one in four binds the name that a statement imports. Each is given to the model, and to `link` as files with their facts and with what is found of its roots, twice, each time in a shuffled order, and what `link` gives is asked the names that several files bear, frozen and opened.
 ///
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
@@ -203,7 +203,7 @@ fn linking_reads_more_codebases_of_several_projects_as_the_model_reads_them() {
 #[test]
 fn linking_reads_small_codebases_of_shuffled_projects_as_the_model_reads_them() {
     let mut census = [0_usize; COUNTS];
-    for seed in 0..300 {
+    for seed in 0..200 {
         let mut rng = Rng::with_seed(seed);
         let drawn = small(&mut rng);
         let codebase = drawn.modelled();

@@ -2,7 +2,7 @@
 //! A regular package, a module, a namespace package and its portions, under roots that are given, so that the one order given is the one allowed and each name gives what Python takes first on that path (2.19, 2.20, 2.26, 2.27 and 2.36 to 2.38 of `docs/spec/graph.md`).
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
-use super::{built, defines, from, given, linked, loaded, module, says};
+use super::{built, defines, from, given, lacks, linked, loaded, module, says};
 use crate::{Certainty, Given, Graph, Head, Loads};
 
 /// The edge that a statement at the top level gives as certain, to `to`,
@@ -380,4 +380,29 @@ fn under_given_roots_a_package_two_levels_down_keeps_the_order_of_the_path_above
         ];
         assert_eq!(loaded(&graph, "r0/u.py"), expected, "{order:?}");
     }
+}
+
+/// The part `__init__` gives nothing, also where a folder bears that name.
+///
+/// Scenario: the top is the one root given. `pkg/__init__.py` is a regular package, and a folder `pkg/__init__` holds `x.py`. `app.py` holds `import pkg.__init__.x`.
+///
+/// Expected behavior:
+/// - `app.py` writes the missing import `pkg.__init__.x`, and names the package's file, the last that the name gives on the way, with no edge to `pkg/__init__/x.py`;
+/// - `pkg/__init__/x.py` has no module name.
+#[test]
+fn the_part_init_gives_nothing_also_where_a_folder_bears_that_name() {
+    let files = [
+        ("app.py", says(vec![module("pkg.__init__.x")], vec![])),
+        ("pkg/__init__.py", says(vec![], vec![])),
+        ("pkg/__init__/x.py", says(vec![], vec![])),
+    ];
+
+    let snapshot = linked(&files, &["."]);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    assert_eq!(lacks(&graph, "app.py"), ["pkg.__init__.x"]);
+    let expected = [certain("pkg/__init__.py", IMPORT_STATEMENT)];
+    assert_eq!(loaded(&graph, "app.py"), expected);
+    let folder = graph.file("pkg/__init__/x.py").unwrap();
+    assert_eq!(graph.module(folder), None);
 }

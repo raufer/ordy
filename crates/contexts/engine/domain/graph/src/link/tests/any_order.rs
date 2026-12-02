@@ -145,3 +145,34 @@ fn an_order_that_three_projects_could_stand_in_only_round_a_ring_is_no_allowed_o
     ];
     assert_eq!(loaded(&graph, "pe/use.py"), expected);
 }
+
+/// A name that passes through a namespace package of several `__init__.py` gives each of them also where one stands under a root that only a project with no file of its own gives.
+///
+/// Scenario: the project `a` states its own folder as its root, and the project `b`, which holds no file, states the root `a/alt`, a folder of `a`. `a/ns/__init__.py` and `a/alt/ns/__init__.py` each bind `__path__`, and `a/u.py` holds `import ns`. Every file is of the project `a`. With `a` first the name `ns` gives `a/ns/__init__.py`; two roots hold an `__init__.py` of `ns` and two projects give them, so the name is read with the projects in any order, and with `b` first it gives `a/alt/ns/__init__.py`. Through the repository's asker `CPython` 3.15.2 answered `[u] a/ns/__init__.py` with the root `a` before `a/alt`, and `[u] a/alt/ns/__init__.py` with `a/alt` first.
+///
+/// Expected behavior:
+/// - the name `ns` gives both `__init__.py`, in the order of their paths;
+/// - `a/alt/ns/__init__.py`, which no order that has its own project first gives for `ns`, has the module name `alt.ns`, by the root `a`;
+/// - `a/u.py` has a possible edge to each `__init__.py`.
+#[test]
+fn a_name_that_passes_gives_each_init_also_under_a_root_of_a_project_with_no_file() {
+    let files = [
+        ("a/alt/ns/__init__.py", extending()),
+        ("a/ns/__init__.py", extending()),
+        ("a/u.py", says(vec![module("ns")], vec![])),
+    ];
+    let found = stated(&[("a", &["a"]), ("b", &["a/alt"])]);
+
+    let snapshot = built(&files, &found).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let file = |path: &str| graph.file(path).unwrap();
+    let (other, own) = (file("a/alt/ns/__init__.py"), file("a/ns/__init__.py"));
+    assert_eq!(graph.files_of(graph.gives("ns")), [other, own]);
+    assert_eq!(graph.module(other), Some("alt.ns"));
+    let expected = [
+        may("a/alt/ns/__init__.py", IMPORT_STATEMENT),
+        may("a/ns/__init__.py", IMPORT_STATEMENT),
+    ];
+    assert_eq!(loaded(&graph, "a/u.py"), expected);
+}

@@ -5,19 +5,20 @@ use super::super::lookup::Lookup;
 use super::super::order::{NOTHING, counted};
 use super::super::walk::Lookups;
 use super::super::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, Written, link};
-use super::{defines, loaded, may, module, says, stated, sure};
+use super::{defines, from, loaded, may, module, says, stated, sure};
 use crate::{Graph, Head, Kind};
 
 /// A name that passes through a package of 112 `__init__.py` is read with a few hundred questions of the order, and no order is gone over.
 ///
-/// Scenario: A codebase of 112 projects is made, each of one root that holds a package `air` whose `__init__.py` binds `__path__`. Three of them hold a package `air.providers` that binds it too, and the first of those its module `x`. A file of a fourth project holds `import air.providers.x`, with no root given. The questions that the lookups put of the order, one for each way and each holder that it is asked to take first, are counted: while the name is read with that file's own project first, up to the prefix at which it passes through a package of several `__init__.py`; while it is read with the projects in any order, the ways that are alike as one and then each apart; and while the whole codebase is linked.
+/// Scenario: A codebase of 112 projects is made, each of one root that holds a package `air` whose `__init__.py` binds `__path__`. Three of them hold a package `air.providers` that binds it too, and the first of those its module `x`. A file of a fourth project holds `import air.providers.x`, with no root given. The first project also holds a regular package `air.providers.reg`, whose file binds `y` and holds `import air.providers.reg.y`, beside the module `y`; and a file of a fifth project holds `from air.providers.reg import y`, so that whether the package's file loads the module is asked of a way that came through every `__init__.py` above it. The questions that the lookups put of the order, one for each way and each holder that it is asked to take first, are counted: while the name is read with that file's own project first, up to the prefix at which it passes through a package of several `__init__.py`; while it is read with the projects in any order, the ways that are alike as one and then each apart; and while the whole codebase is linked.
 ///
 /// Expected behavior:
 /// - with the file's own project first the name passes at its first part, after 112 questions: one for each `__init__.py` of `air`;
 /// - with the projects in any order it is read with 439 more: 112 for `air`, and three for each of the 109 ways whose `__init__.py` of `air` stands beside no `air.providers`;
 /// - the ways are 330 where each is kept apart, one for each of the three `__init__.py` of both packages that may run first and three for each of the 109 others, and one where those that are alike are one, which gives the module;
 /// - the file has a possible edge by a parent package to each of the 112 `__init__.py` of `air` and of the three of `air.providers`, and a certain edge by an import statement to the module;
-/// - linking the whole codebase, each file's module name and every name that gives something among it, puts fewer than 120,000 questions, where the projects stand in more than 10 to the 182 orders.
+/// - the file of the fifth project names the module `y` for certain, with the regular package's file on the way for certain;
+/// - linking the whole codebase, each file's module name and every name that gives something among it, puts fewer than 30,000 questions, where the projects stand in more than 10 to the 182 orders: the one way that the ways to the regular package are made is asked on the orders that the name was read on, and not once more for each of the 330 things that those ways assume.
 #[test]
 fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the_order() {
     let folder = |at: usize| format!("p{at:03}");
@@ -33,6 +34,14 @@ fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the
     files.push(("p000/air/providers/x.py".to_owned(), says(vec![], vec![])));
     let asks = says(vec![module("air.providers.x")], vec![]);
     files.push(("p005/u.py".to_owned(), asks));
+    let regular = says(vec![module("air.providers.reg.y")], vec![defines("y", &[])]);
+    files.push(("p000/air/providers/reg/__init__.py".to_owned(), regular));
+    files.push((
+        "p000/air/providers/reg/y.py".to_owned(),
+        says(vec![], vec![]),
+    ));
+    let through = says(vec![from("air.providers.reg", "y")], vec![]);
+    files.push(("p006/v.py".to_owned(), through));
     let folders: Vec<String> = (0..112).map(folder).collect();
     let roots: Vec<[&str; 1]> = folders.iter().map(|name| [name.as_str()]).collect();
     let projects: Vec<(&str, &[&str])> = folders
@@ -82,5 +91,8 @@ fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the
     expected.push(sure("p000/air/providers/x.py", IMPORT_STATEMENT));
     expected.sort_unstable();
     assert_eq!(edges, expected);
-    assert!(of_the_codebase < 120_000, "{of_the_codebase}");
+    let through = loaded(&graph, "p006/v.py");
+    assert!(through.contains(&sure("p000/air/providers/reg/__init__.py", PARENT_PACKAGE)));
+    assert!(through.contains(&sure("p000/air/providers/reg/y.py", IMPORT_STATEMENT)));
+    assert!(of_the_codebase < 30_000, "{of_the_codebase}");
 }

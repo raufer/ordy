@@ -9,6 +9,7 @@ use crate::written::{Import, Imported, Origin, PARENT_PACKAGE};
 use super::namespace::{by_project, certain, given, possible};
 use super::reading::{BELOW, bound, edge, module, name, relative, sorted};
 
+mod binders;
 mod bound_first;
 
 /// The file of the package `p`.

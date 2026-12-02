@@ -2,7 +2,9 @@
 //! What the file of `a.b` makes and what it loads, asked on each order that counts for a statement `from a.b import c`: the name that an import of that file binds, and the module that each order runs that file as (2.24, 2.52 and 2.57 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
-use super::{built, defines, from, given, loaded, may, module, says, stated, sure};
+use super::{
+    built, defines, from, given, loaded, may, module, on_line, said_of, says, stated, sure,
+};
 use crate::{Certainty, Found, Graph, Head};
 
 /// Returns the facts of an `__init__.py` that binds `__path__` at its top
@@ -227,4 +229,107 @@ fn a_package_s_file_run_by_its_second_name_loads_the_module_that_it_names_by_tha
     assert_eq!(loaded(&graph, "top.py"), expected);
     let own = [sure("pb/r2/ns/sub.py", IMPORT_STATEMENT)];
     assert_eq!(loaded(&graph, "pb/r2/ns/__init__.py"), own);
+}
+
+/// A statement of the package's file that names nothing is passed over also where the file is asked on each order, and the statement after it loads the module.
+///
+/// Scenario: the top states itself as a root, and the project `pb` the roots `pb/r1` and then `pb/r2`. Each of the two holds a package `ns`. The file of the second holds `from ..... import q`, whose level leaves no part of its package, then `from . import sub`, and under them binds `sub`, beside the module `pb/r2/ns/sub.py`. The bare name `ns` gives the package of `pb/r1` on every allowed order, so the file of the second is `pb.r2.ns`, and is asked on each order what it loads. `top.py` holds `from pb.r2.ns import sub`. On each of the two orders `CPython` 3.15.2, with the first statement in a `try`, answered through the repository's asker `[top] - - pb/r2/ns/__init__.py pb/r2/ns/sub.py`.
+///
+/// Expected behavior:
+/// - `top.py` names the module for certain, with the package's file on the way for certain.
+#[test]
+fn a_statement_that_names_nothing_is_passed_over_where_the_file_is_asked_on_each_order() {
+    let init = says(
+        vec![from(".....", "q"), on_line(from(".", "sub"), 2)],
+        vec![on_line(defines("sub", &[]), 3)],
+    );
+    let files = [
+        ("pb/r1/ns/__init__.py", says(vec![], vec![])),
+        ("pb/r2/ns/__init__.py", init),
+        ("pb/r2/ns/sub.py", says(vec![], vec![])),
+        ("top.py", says(vec![from("pb.r2.ns", "sub")], vec![])),
+    ];
+    let found = stated(&[(".", &["."]), ("pb", &["pb/r1", "pb/r2"])]);
+
+    let of_the_top = said_of(&files, &found, "top.py");
+
+    let expected = [
+        format!("pb/r2/ns/__init__.py Certain {PARENT_PACKAGE}"),
+        format!("pb/r2/ns/sub.py Certain {IMPORT_STATEMENT}"),
+    ];
+    assert_eq!(of_the_top, expected);
+}
+
+/// An import of the package's file that names the module on some ways of its name, and another file on others, is asked on each order: the edge is possible where one order that counts has it name the other file.
+///
+/// Scenario: the top states itself as a root, the project `pa` the roots `pa`, `pa/ns` and `pa/ns/sub`, and the project `pb` its own folder. `pa/ns/sub/__init__.py` holds `import x`, beside `pa/ns/sub/x.py`, and `pb/x.py` stands under the other project. `use.py`, `pa/use_a.py` and `pb/use_b.py` each hold `from ns.sub import x`. Asked with each of the three on each of the six orders that keep a project's roots together, `CPython` 3.15.2 ran the package's file and held no module `ns.sub.x`; asked with the package's file, its `import x` took `pa/ns/sub/x.py` on the three orders that have the roots of `pa` before `pb`, and `pb/x.py` on the other three.
+///
+/// Expected behavior:
+/// - the edge of `use.py` to `pa/ns/sub/x.py` is possible: of its two orders, one has `pb` first of the two;
+/// - the edge of `pb/use_b.py` is possible: on its orders the import names `pb/x.py`;
+/// - the edge of `pa/use_a.py` is certain: on its orders the import names that file;
+/// - each has the package's file on the way for certain.
+#[test]
+fn an_import_that_names_the_module_on_some_ways_alone_is_asked_on_each_order() {
+    let asks = || says(vec![from("ns.sub", "x")], vec![]);
+    let files = [
+        ("pa/ns/sub/__init__.py", says(vec![module("x")], vec![])),
+        ("pa/ns/sub/x.py", says(vec![], vec![])),
+        ("pa/use_a.py", asks()),
+        ("pb/use_b.py", asks()),
+        ("pb/x.py", says(vec![], vec![])),
+        ("use.py", asks()),
+    ];
+    let roots_of_a: &[&str] = &["pa", "pa/ns", "pa/ns/sub"];
+    let found = stated(&[(".", &["."]), ("pa", roots_of_a), ("pb", &["pb"])]);
+
+    let of_the_top = said_of(&files, &found, "use.py");
+    let of_a = said_of(&files, &found, "pa/use_a.py");
+    let of_b = said_of(&files, &found, "pb/use_b.py");
+
+    let with = |certainty: Certainty| {
+        [
+            format!("pa/ns/sub/__init__.py Certain {PARENT_PACKAGE}"),
+            format!("pa/ns/sub/x.py {certainty:?} {IMPORT_STATEMENT}"),
+        ]
+    };
+    assert_eq!(of_the_top, with(Certainty::Possible));
+    assert_eq!(of_b, with(Certainty::Possible));
+    assert_eq!(of_a, with(Certainty::Certain));
+}
+
+/// An import of the package's file that names the module on the ways that give one package for its name, and a name of another file on the others, leaves the edge possible.
+///
+/// Scenario: the projects `d`, `pa`, `pa/inner` and `pc` each state their own folder as their root. `pa/inner/q/__init__.py` holds `from inner.q import x`, beside `pa/inner/q/x.py`; `pa/inner/__init__.py` and `pc/inner/__init__.py` say nothing, and `pc/inner/q.py` binds `x`. `d/u.py` holds `from q import x`. Asked with `d/u.py` on each of the 24 orders, `CPython` 3.15.2 ran `pa/inner/q/__init__.py` and held no module `q.x`; asked with that file, run as `q`, it loaded `pa/inner/q/x.py` on the 12 orders that have `pa` before `pc`, and took `x` from `pc/inner/q.py` on the other 12.
+///
+/// Expected behavior:
+/// - the edge of `d/u.py` to `pa/inner/q/x.py` is possible, and its edge to the package's file, on the way, certain.
+#[test]
+fn an_import_that_names_the_module_through_one_of_two_packages_leaves_the_edge_possible() {
+    let empty = || says(vec![], vec![]);
+    let files = [
+        ("d/u.py", says(vec![from("q", "x")], vec![])),
+        ("pa/inner/__init__.py", empty()),
+        (
+            "pa/inner/q/__init__.py",
+            says(vec![from("inner.q", "x")], vec![]),
+        ),
+        ("pa/inner/q/x.py", empty()),
+        ("pc/inner/__init__.py", empty()),
+        ("pc/inner/q.py", says(vec![], vec![defines("x", &[])])),
+    ];
+    let found = stated(&[
+        ("d", &["d"]),
+        ("pa", &["pa"]),
+        ("pa/inner", &["pa/inner"]),
+        ("pc", &["pc"]),
+    ]);
+
+    let of_the_user = said_of(&files, &found, "d/u.py");
+
+    let expected = [
+        format!("pa/inner/q/__init__.py Certain {PARENT_PACKAGE}"),
+        format!("pa/inner/q/x.py Possible {IMPORT_STATEMENT}"),
+    ];
+    assert_eq!(of_the_user, expected);
 }

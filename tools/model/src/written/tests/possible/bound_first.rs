@@ -15,12 +15,12 @@ const INIT: &str = "pkg/__init__.py";
 /// The file of the module `pkg.core`.
 const CORE: &str = "pkg/core.py";
 
-/// Returns how sure the edges to `pkg/core.py` are, of `user.py`, which
-/// holds `from pkg import core`, and of `pkg/__init__.py`, in that order:
-/// that file holds the imports `own`, each on its line, and binds each
-/// name of `made` on the line given with it; `other.py`, which binds
-/// `core`, stands beside them.
-fn of_both(own: &[Import], made: &[(&str, u32)]) -> (Certainty, Certainty) {
+/// Returns how sure the edge from `from` to `pkg/core.py` is, where
+/// `user.py` holds `from pkg import core` and `pkg/__init__.py` holds the
+/// imports `own`, each on its line, and binds each name of `made` on the
+/// line given with it; `other.py`, which binds `core`, stands beside
+/// them.
+pub(super) fn to_core(from: &str, own: &[Import], made: &[(&str, u32)]) -> Certainty {
     let line = |line: u32| NonZeroU32::new(line).unwrap();
     let asks = ("user.py".to_owned(), name("pkg", "core").binding("core"));
     let own = own.iter().map(|import| (INIT.to_owned(), import.clone()));
@@ -35,11 +35,14 @@ fn of_both(own: &[Import], made: &[(&str, u32)]) -> (Certainty, Certainty) {
             .collect(),
     };
     let edges = read(&codebase).edges;
-    let to_core = |from: &str| {
-        let to_core = |edge: &&crate::graph::Edge| edge.from == from && edge.to == CORE;
-        edges.iter().find(to_core).unwrap().certainty
-    };
-    (to_core("user.py"), to_core(INIT))
+    let to_core = |edge: &&crate::graph::Edge| edge.from == from && edge.to == CORE;
+    edges.iter().find(to_core).unwrap().certainty
+}
+
+/// Returns how sure the edges to `pkg/core.py` are, of `user.py` and of
+/// `pkg/__init__.py`, in that order, read as `to_core` reads them.
+fn of_both(own: &[Import], made: &[(&str, u32)]) -> (Certainty, Certainty) {
+    (to_core("user.py", own, made), to_core(INIT, own, made))
 }
 
 /// One file `pkg/__init__.py`: its imports, and each name that it binds

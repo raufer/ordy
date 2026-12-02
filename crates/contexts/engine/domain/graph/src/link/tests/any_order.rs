@@ -2,7 +2,7 @@
 //! The names that are kept as a namespace package's, a statement read with the projects in any order on the word of one order, and an order of three projects that no run has (2.36, 2.53 and 2.59 of `docs/spec/graph.md`). Beside the last two stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
-use super::{built, defines, loaded, may, module, says, stated, sure};
+use super::{built, defines, from, loaded, may, module, on_line, said_of, says, stated, sure};
 use crate::{Borne, Graph, Head, Way};
 
 /// Returns the facts of an `__init__.py` that binds `__path__` at its top
@@ -234,4 +234,114 @@ fn a_file_that_two_prefixes_give_is_loaded_on_the_way_also_where_two_ways_are_ma
         sure("r/p/p/p/__init__.py", PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "r/u.py"), expected);
+}
+
+/// A file that a statement names, and that the same statement loads on the way, is loaded for certain, though it makes the name that the statement imports.
+///
+/// Scenario: the top states itself as a root, the project `pa` the roots `pa/p` and then `pa`, and the project `pb` its own folder. `pa/p/p/__init__.py` binds `__path__` and `p`, beside `pa/p/p/m.py`; `pa/p/m.py` and `pb/m.py` stand by. The name `p` gives that `__init__.py`, whose path takes the folder `pa/p` too, so that `p.p` gives the same file again. `pa/use.py` holds `from p import p`. On each of the six orders that keep a project's roots together `CPython` 3.15.2 answered through the repository's asker `pa/p/p/__init__.py`, and held no module `p.p`: the file makes the name, and is loaded as the package.
+///
+/// Expected behavior:
+/// - each edge of `pa/use.py` goes to `pa/p/p/__init__.py` and is certain: the one by its import statement, and the one by a parent package.
+#[test]
+fn a_file_named_and_loaded_on_the_way_is_certain_though_it_makes_the_name() {
+    let init = says(vec![], vec![defines("__path__", &[]), defines("p", &[])]);
+    let binds = || says(vec![], vec![defines("p", &[])]);
+    let files = [
+        ("pa/p/m.py", binds()),
+        ("pa/p/p/__init__.py", init),
+        ("pa/p/p/m.py", binds()),
+        ("pa/use.py", says(vec![from("p", "p")], vec![])),
+        ("pb/m.py", says(vec![], vec![])),
+    ];
+    let found = stated(&[(".", &["."]), ("pa", &["pa/p", "pa"]), ("pb", &["pb"])]);
+
+    let of_the_user = said_of(&files, &found, "pa/use.py");
+
+    let expected = [
+        format!("pa/p/p/__init__.py Certain {IMPORT_STATEMENT}"),
+        format!("pa/p/p/__init__.py Certain {PARENT_PACKAGE}"),
+    ];
+    assert_eq!(of_the_user, expected);
+}
+
+/// A lazy import of the package's file that names the module hands the question on to the import under it, which binds the name from elsewhere: the edge to the module is possible.
+///
+/// Scenario: the top states itself as a root, the project `pa` the roots `pa/r1` and then `pa/r2`, and the project `pb` its own folder. `pa/r1/ns/sub/__init__.py` holds `lazy from . import x` and under it `from .y import x`, beside `x.py`, `y.py`, which binds `x`, and `user.py`. `pa/r2/ns/__init__.py` and `pb/ns/__init__.py` bind `__path__`, and `pa/r2/ns/sub/__init__.py` binds `x`. `use_top.py`, `pb/use.py` and `user.py` each hold `from ns.sub import x`. Asked with each of the three on each of the six orders that keep a project's roots together, `CPython` 3.15.2 ran `pa/r2/ns/sub/__init__.py` where the roots of `pa` stand before `pb`, and `pa/r1/ns/sub/__init__.py` otherwise, and held `pa/r1/ns/sub/x.py` among its modules on none.
+///
+/// Expected behavior:
+/// - no edge of the three files to `pa/r1/ns/sub/x.py` is certain, and each of the three has one that is possible.
+#[test]
+fn a_lazy_import_that_names_the_module_hands_on_to_the_import_that_binds_the_name_elsewhere() {
+    let mut lazy = from(".", "x");
+    lazy.item.lazy = true;
+    let asks = || says(vec![from("ns.sub", "x")], vec![]);
+    let binds = || says(vec![], vec![defines("x", &[])]);
+    let files = [
+        (
+            "pa/r1/ns/sub/__init__.py",
+            says(vec![lazy, on_line(from(".y", "x"), 2)], vec![]),
+        ),
+        ("pa/r1/ns/sub/user.py", asks()),
+        ("pa/r1/ns/sub/x.py", says(vec![], vec![])),
+        ("pa/r1/ns/sub/y.py", binds()),
+        ("pa/r2/ns/__init__.py", extending()),
+        ("pa/r2/ns/sub/__init__.py", binds()),
+        ("pb/ns/__init__.py", extending()),
+        ("pb/use.py", asks()),
+        ("use_top.py", asks()),
+    ];
+    let found = stated(&[(".", &["."]), ("pa", &["pa/r1", "pa/r2"]), ("pb", &["pb"])]);
+
+    for path in ["use_top.py", "pb/use.py", "pa/r1/ns/sub/user.py"] {
+        let said = said_of(&files, &found, path);
+        let module = format!("pa/r1/ns/sub/x.py Possible {IMPORT_STATEMENT}");
+        let to_the_module: Vec<&String> = said
+            .iter()
+            .filter(|edge| edge.starts_with("pa/r1/ns/sub/x.py "))
+            .collect();
+        assert_eq!(to_the_module, [&module], "{path}");
+    }
+}
+
+/// A name under a package that two projects extend gives the file of each, also where one file is both that package and, by its own path, the name under it.
+///
+/// Scenario: the top and the project `pa` each have their own folder as their inferred root, and the project `pb` states the roots `pb/p` and then `pb`. `pa/p/__init__.py` and `pb/p/p/__init__.py` bind `__path__`; `pa/p/p/__init__.py` says nothing; the codebase holds no other file. Asked through a file `pa/u.py` put beside them, which holds `import p.p`, on each of the six orders that keep a project's roots together, `CPython` 3.15.2 answered `pa/p/__init__.py pa/p/p/__init__.py` on the three that have `pa` before `pb`, and `pb/p/p/__init__.py pb/p/p/__init__.py` on the other three: there the one file is the package `p`, by the root `pb/p`, and the package `p.p` again, by its own path.
+///
+/// Expected behavior:
+/// - the name `p` gives `pa/p/__init__.py` and `pb/p/p/__init__.py`;
+/// - the name `p.p` gives `pa/p/p/__init__.py` and `pb/p/p/__init__.py`.
+#[test]
+fn a_name_under_a_package_that_two_projects_extend_gives_the_file_of_each() {
+    let inferred = |root: &str| crate::Rooted::Inferred {
+        root: root.to_owned(),
+        dropped: Vec::new(),
+    };
+    let stated = crate::Rooted::Stated {
+        root: "pb/p".to_owned(),
+        more: vec!["pb".to_owned()],
+        dropped: Vec::new(),
+    };
+    let found = crate::Found::Projects(vec![
+        (".".to_owned(), inferred(".")),
+        ("pa".to_owned(), inferred("pa")),
+        ("pb".to_owned(), stated),
+    ]);
+    let files = [
+        ("pa/p/__init__.py", extending()),
+        ("pa/p/p/__init__.py", says(vec![], vec![])),
+        ("pb/p/p/__init__.py", extending()),
+    ];
+
+    let snapshot = built(&files, &found).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let given = |name: &str| -> Vec<&str> {
+        let files = graph.files_of(graph.gives(name));
+        files
+            .into_iter()
+            .filter_map(|file| graph.path(file))
+            .collect()
+    };
+
+    assert_eq!(given("p"), ["pa/p/__init__.py", "pb/p/p/__init__.py"]);
+    assert_eq!(given("p.p"), ["pa/p/p/__init__.py", "pb/p/p/__init__.py"]);
 }

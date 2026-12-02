@@ -320,6 +320,19 @@ fn loaded<'bytes>(
         .collect()
 }
 
+/// Returns the edges that go from the file at `path` of the codebase of
+/// `files`, of whose roots `found` is found, each as the path that it
+/// goes to, how sure it is and its label.
+fn said_of(files: &[(&str, Facts)], found: &Found, path: &str) -> Vec<String> {
+    let snapshot = built(files, found).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let edges = loaded(&graph, path);
+    let said = edges
+        .iter()
+        .map(|edge| format!("{} {:?} {}", edge.0, edge.1, edge.3));
+    said.collect()
+}
+
 /// A path given twice, of one kind and with the same facts, is one file, and one given with another kind or other facts is refused.
 ///
 /// Scenario: a codebase under the top holds `first.py`, `second.py` and `m.py`, and gives `app.py` twice. The members are 5 codebases: both `app.py` a source file that holds `import first`, the second from facts written out again, with a package `pkg` whose module `pkg/a.py`, given twice too, holds `from . import b`; the second `app.py` holding `import second`; the second a test file with the same facts; the first pair again with `m.py` given twice too, the second time holding an import; and `z.py`, then `app.py`, each given twice with facts that differ, the pair of `z.py` first in the list.

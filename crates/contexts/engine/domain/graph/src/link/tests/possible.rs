@@ -178,3 +178,33 @@ fn a_from_statement_of_the_package_s_file_loads_the_module_only_where_the_name_i
         assert_eq!(found, certain, "loaded first, member {member}");
     }
 }
+
+/// An import of the package's file that binds the name is read by what it names: one that names nothing, or another file, makes the name, and one that names the module, or a statement under it that loads the module, leaves the edge certain.
+///
+/// Scenario: `user.py` holds `from pkg import core`, beside `pkg/core.py` and `other.py`, which binds `core`. The members are 4 files `pkg/__init__.py`: one that holds `from ... import core`, whose level leaves no part of its package; one that holds `lazy from . import core` and under it `from other import core`; one that holds `from other import core` and under it `import pkg.core`; and one that holds `lazy from pkg.core.zz import core`, a missing import that loads `pkg/core.py` on the way. Asked with `user.py`, `CPython` 3.15.2 held `pkg/core.py` among its modules after the first, where the statement stands in a `try`, after the third, and after the fourth, where the statement of `user.py` raised for `pkg.core.zz`; and not after the second.
+///
+/// Expected behavior:
+/// - with the first, the edge from `user.py` to `pkg/core.py` is possible: 2.24 reads an import that names no file as one that names another file than the module, wider than the run in which a `try` holds it;
+/// - with the second, it is possible: the lazy import names the module and loads nothing, and the import under it binds the name from elsewhere;
+/// - with the third and with the fourth, it is certain.
+#[test]
+fn an_import_of_the_package_s_file_that_binds_the_name_is_read_by_what_it_names() {
+    let lazy = |module: &str| {
+        let mut lazy = from(module, "core");
+        lazy.item.lazy = true;
+        lazy
+    };
+    let under = |import: Placed<Import>| on_line(import, 2);
+
+    let names_nothing = certainty(vec![from("...", "core")], vec![]);
+    let elsewhere = vec![lazy("."), under(from("other", "core"))];
+    let lazy_then_elsewhere = certainty(elsewhere, vec![]);
+    let loaded = vec![from("other", "core"), under(module("pkg.core"))];
+    let elsewhere_then_loaded = certainty(loaded, vec![]);
+    let fails_closed = certainty(vec![lazy("pkg.core.zz")], vec![]);
+
+    assert_eq!(names_nothing, Certainty::Possible);
+    assert_eq!(lazy_then_elsewhere, Certainty::Possible);
+    assert_eq!(elsewhere_then_loaded, Certainty::Certain);
+    assert_eq!(fails_closed, Certainty::Certain);
+}

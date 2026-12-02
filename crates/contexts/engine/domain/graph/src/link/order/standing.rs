@@ -48,9 +48,9 @@ fn waits(givers: &Givers, pairs: &[Before]) -> Option<BTreeMap<u32, BTreeSet<u32
 
 /// Returns whether an allowed order puts the first root of each pair of
 /// `pairs` before its second, where the projects of `givers` give the
-/// roots and the project `first` stands first, or the projects stand in
-/// any order where there is none (2.36). Each project waits for the
-/// roots that [`waits`] gives it: each must be brought by another
+/// roots and the project `first` stands first (2.36), or the projects
+/// stand in any order where there is none (2.59). Each project waits for
+/// the roots that [`waits`] gives it: each must be brought by another
 /// project that stands before it. A project that waits for nothing may
 /// stand at once, the project `first` among these or no order stands
 /// so; and then any project all of whose roots are brought by those

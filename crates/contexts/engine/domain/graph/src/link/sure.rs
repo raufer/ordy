@@ -106,10 +106,10 @@ impl<'given> Asking<'_, '_, 'given> {
     /// Returns whether each import of `binding`, written in `binder`,
     /// names the file `target` on every order of `group`, where the ways
     /// that are alike say so as one: true where each names it on each
-    /// way, false where one of them names it on no way, so that the
-    /// file makes the name on every order, and none where the ways do
-    /// not say, or where the orders run the file as more than the module
-    /// of its first name.
+    /// way, false where one of them names nothing, so that the file is
+    /// read as making the name on every order, and none where one of
+    /// them names the file on some ways alone or on none, or where the
+    /// orders run the file as more than the module of its first name.
     fn each_names(
         &mut self,
         binder: &Binder<'given>,

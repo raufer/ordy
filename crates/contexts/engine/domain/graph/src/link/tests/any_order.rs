@@ -266,10 +266,10 @@ fn a_file_named_and_loaded_on_the_way_is_certain_though_it_makes_the_name() {
 
 /// A lazy import of the package's file that names the module hands the question on to the import under it, which binds the name from elsewhere: the edge to the module is possible.
 ///
-/// Scenario: the top states itself as a root, the project `pa` the roots `pa/r1` and then `pa/r2`, and the project `pb` its own folder. `pa/r1/ns/sub/__init__.py` holds `lazy from . import x` and under it `from .y import x`, beside `x.py`, `y.py`, which binds `x`, and `user.py`. `pa/r2/ns/__init__.py` and `pb/ns/__init__.py` bind `__path__`, and `pa/r2/ns/sub/__init__.py` binds `x`. `use_top.py`, `pb/use.py` and `user.py` each hold `from ns.sub import x`. Asked with each of the three on each of the six orders that keep a project's roots together, `CPython` 3.15.2 ran `pa/r2/ns/sub/__init__.py` where the roots of `pa` stand before `pb`, and `pa/r1/ns/sub/__init__.py` otherwise, and held `pa/r1/ns/sub/x.py` among its modules on none.
+/// Scenario: the top states itself as a root, the project `pa` the roots `pa/r1` and then `pa/r2`, and the project `pb` its own folder. `pa/r1/ns/sub/__init__.py` holds `lazy from . import x` and under it `from .y import x`, beside `x.py`, `y.py`, which binds `x`, and `user.py`. `pa/r2/ns/__init__.py` and `pb/ns/__init__.py` bind `__path__`. `use_top.py`, `pb/use.py` and `user.py` each hold `from ns.sub import x`. Asked with each of the three on each of the six orders that keep a project's roots together, `CPython` 3.15.2 ran `pa/r2/ns/__init__.py` where the roots of `pa` stand before `pb`, and `pb/ns/__init__.py` otherwise, then `pa/r1/ns/sub/__init__.py` on all six, and held `pa/r1/ns/sub/x.py` among its modules on none.
 ///
 /// Expected behavior:
-/// - no edge of the three files to `pa/r1/ns/sub/x.py` is certain, and each of the three has one that is possible.
+/// - each of the three files has one edge to `pa/r1/ns/sub/x.py`, and it is possible: the lazy import names the module and loads nothing, and the import under it makes the name from `y.py`.
 #[test]
 fn a_lazy_import_that_names_the_module_hands_on_to_the_import_that_binds_the_name_elsewhere() {
     let mut lazy = from(".", "x");
@@ -285,7 +285,6 @@ fn a_lazy_import_that_names_the_module_hands_on_to_the_import_that_binds_the_nam
         ("pa/r1/ns/sub/x.py", says(vec![], vec![])),
         ("pa/r1/ns/sub/y.py", binds()),
         ("pa/r2/ns/__init__.py", extending()),
-        ("pa/r2/ns/sub/__init__.py", binds()),
         ("pb/ns/__init__.py", extending()),
         ("pb/use.py", asks()),
         ("use_top.py", asks()),

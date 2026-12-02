@@ -333,3 +333,42 @@ fn an_import_that_names_the_module_through_one_of_two_packages_leaves_the_edge_p
     ];
     assert_eq!(of_the_user, expected);
 }
+
+/// A package's file is read as the module that each order runs it as, and not as the module that the statement reached it by: the edge is possible where every run loads the module.
+///
+/// Scenario: five projects each have their own folder as their one root: `d`, `r`, `r/a`, `x` and `y`. `d/u.py` holds `from a.b import c`. `r/a/b/__init__.py` binds `__path__`, holds `from . import c` under it and, under that, defines a `__getattr__`. `y/a/b/c.py` is the one module of that name, and `x/b/k.py` makes `x/b` a folder of the name `b`. Asked with `d/u.py` on each of the 120 orders of the five roots, `CPython` 3.15.2 ran `r/a/b/__init__.py` as `a.b` and loaded `y/a/b/c.py` on every one: run as `a.b`, the file's `from . import c` asks for `a.b.c`. The page reads the file as the module that each order runs it as (2.52): its name under the deeper root `r/a` is `b`, every order gives the file for `b`, and as `b` its statement asks for `b.c`, which nothing gives.
+///
+/// Expected behavior:
+/// - the edge from `d/u.py` to `r/a/b/__init__.py` is certain, by a parent package;
+/// - its edge to `y/a/b/c.py` is possible: the file makes the name `c` by its `__getattr__`, and read as `b` it loads no `y/a/b/c.py`.
+#[test]
+fn a_package_s_file_is_read_as_the_module_that_each_order_runs_it_as() {
+    let init = says(
+        vec![on_line(from(".", "c"), 2)],
+        vec![
+            defines("__path__", &[]),
+            on_line(defines("__getattr__", &[]), 3),
+        ],
+    );
+    let files = [
+        ("d/u.py", says(vec![from("a.b", "c")], vec![])),
+        ("r/a/b/__init__.py", init),
+        ("x/b/k.py", says(vec![], vec![])),
+        ("y/a/b/c.py", says(vec![], vec![])),
+    ];
+    let found = stated(&[
+        ("d", &["d"]),
+        ("r", &["r"]),
+        ("r/a", &["r/a"]),
+        ("x", &["x"]),
+        ("y", &["y"]),
+    ]);
+
+    let of_the_user = said_of(&files, &found, "d/u.py");
+
+    let expected = [
+        format!("r/a/b/__init__.py Certain {PARENT_PACKAGE}"),
+        format!("y/a/b/c.py Possible {IMPORT_STATEMENT}"),
+    ];
+    assert_eq!(of_the_user, expected);
+}

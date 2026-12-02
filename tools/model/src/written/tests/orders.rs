@@ -233,3 +233,47 @@ fn a_file_s_own_statements_give_no_edge_on_an_order_that_does_not_count_for_it()
     let expected = [("pa/ns/__init__.py".to_owned(), true, named.to_owned())];
     assert_eq!(edges, expected);
 }
+
+/// A file that two prefixes of a name give is loaded on the way, for certain, where the name gives it too.
+///
+/// Scenario: the project `r` gives the roots `r` and `r/p`, in that order, and the projects `b` and `c` each give their own folder. `b/p/__init__.py`, `c/p/__init__.py` and `r/p/p/p/__init__.py` each bind `__path__`, `b/p/p/keep.py` and `c/p/p/keep.py` stand in folders with no `__init__.py`, and `r/u.py` holds `import p.p.p`. Two roots hold an `__init__.py` of `p` and two projects give them, so the name is read with the projects in any order (2.59): `p` gives the `__init__.py` of `b` or that of `c`, whichever of the two projects stands first, and on each order `p.p` gives `r/p/p/p/__init__.py`, under the root `r/p`, and `p.p.p` gives that same file, under the root `r`. Through the repository's asker `CPython` 3.15.2 answered `[u] b/p/__init__.py r/p/p/p/__init__.py r/p/p/p/__init__.py` on the three orders that have `b` before `c`, and the same with `c/p/__init__.py` on the three others.
+///
+/// Expected behavior:
+/// - `r/u.py` has two certain edges to `r/p/p/p/__init__.py`: one by an import statement, for the name, and one by a parent package, for the prefix `p.p`;
+/// - it has a possible edge by a parent package to each `__init__.py` of `p`.
+#[test]
+fn a_file_that_two_prefixes_give_is_loaded_on_the_way_where_the_name_gives_it_too() {
+    let files = [
+        "b/p/__init__.py",
+        "b/p/p/keep.py",
+        "c/p/__init__.py",
+        "c/p/p/keep.py",
+        "r/p/p/p/__init__.py",
+        "r/u.py",
+    ];
+    let projects: [(&str, &[&str]); 3] = [("b", &["b"]), ("c", &["c"]), ("r", &["r", "r/p"])];
+    let imports = [(
+        "r/u.py",
+        crate::written::Import::module("p.p.p", crate::graph::Loads::AtImport),
+    )];
+    let binds = [
+        ("b/p/__init__.py", "__path__"),
+        ("c/p/__init__.py", "__path__"),
+        ("r/p/p/p/__init__.py", "__path__"),
+    ];
+
+    let edges = edges_from(&by_project(&files, &projects, &imports, &binds), "r/u.py");
+
+    let (named, parent) = (
+        crate::graph::IMPORT_STATEMENT,
+        crate::written::PARENT_PACKAGE,
+    );
+    let edge = |to: &str, certain: bool, label: &str| (to.to_owned(), certain, label.to_owned());
+    let expected = [
+        edge("b/p/__init__.py", false, parent),
+        edge("c/p/__init__.py", false, parent),
+        edge("r/p/p/p/__init__.py", true, named),
+        edge("r/p/p/p/__init__.py", true, parent),
+    ];
+    assert_eq!(edges, expected);
+}

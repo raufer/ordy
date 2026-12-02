@@ -204,3 +204,34 @@ fn a_file_s_own_statements_give_no_edge_on_an_order_that_does_not_count_for_it()
     assert_eq!(edges, [sure("pa/ns/__init__.py", IMPORT_STATEMENT)]);
     assert!(!edges.iter().any(|edge| edge.0 == "pb/ns/__init__.py"));
 }
+
+/// A file that two prefixes of a name give is loaded on the way, for certain, also where the ways that come to it are made one.
+///
+/// Scenario: the project `r` states the roots `r` and `r/p`, in that order, and the projects `b` and `c` each state their own folder. `b/p/__init__.py`, `c/p/__init__.py` and `r/p/p/p/__init__.py` each bind `__path__`, `b/p/p/keep.py` and `c/p/p/keep.py` stand in folders with no `__init__.py`, and `r/u.py` holds `import p.p.p`. Two roots hold an `__init__.py` of `p` and two projects give them, so the name is read with the projects in any order: `p` gives the `__init__.py` of `b` or that of `c`, whichever of the two projects stands first, and on each order `p.p` gives `r/p/p/p/__init__.py`, under the root `r/p`, and `p.p.p` gives that same file, under the root `r`. The path of `p.p` holds the folders `b/p/p` and `c/p/p` in the order of the two projects, so the two ways stay apart until the whole name is read, each having met the file twice; there they come to one place, and are one way. Through the repository's asker `CPython` 3.15.2 answered `[u] b/p/__init__.py r/p/p/p/__init__.py r/p/p/p/__init__.py` on the three orders that have `b` before `c`, and the same with `c/p/__init__.py` on the three others.
+///
+/// Expected behavior:
+/// - `r/u.py` has two certain edges to `r/p/p/p/__init__.py`: one by an import statement, for the name, and one by a parent package, for the prefix `p.p`;
+/// - it has a possible edge by a parent package to each `__init__.py` of `p`.
+#[test]
+fn a_file_that_two_prefixes_give_is_loaded_on_the_way_also_where_two_ways_are_made_one() {
+    let files = [
+        ("b/p/__init__.py", extending()),
+        ("b/p/p/keep.py", says(vec![], vec![])),
+        ("c/p/__init__.py", extending()),
+        ("c/p/p/keep.py", says(vec![], vec![])),
+        ("r/p/p/p/__init__.py", extending()),
+        ("r/u.py", says(vec![module("p.p.p")], vec![])),
+    ];
+    let found = stated(&[("b", &["b"]), ("c", &["c"]), ("r", &["r", "r/p"])]);
+
+    let snapshot = built(&files, &found).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let expected = [
+        may("b/p/__init__.py", PARENT_PACKAGE),
+        may("c/p/__init__.py", PARENT_PACKAGE),
+        sure("r/p/p/p/__init__.py", IMPORT_STATEMENT),
+        sure("r/p/p/p/__init__.py", PARENT_PACKAGE),
+    ];
+    assert_eq!(loaded(&graph, "r/u.py"), expected);
+}

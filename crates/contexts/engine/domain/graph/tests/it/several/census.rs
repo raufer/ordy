@@ -11,7 +11,7 @@ use crate::written::modelled::asked;
 use crate::written::{Layout, Projects, Written};
 
 /// How many consequences are counted.
-pub(crate) const COUNTS: usize = 17;
+pub(crate) const COUNTS: usize = 19;
 
 /// What each count is of, in the order of [`counted`].
 pub(crate) const NAMES: [&str; COUNTS] = [
@@ -32,6 +32,8 @@ pub(crate) const NAMES: [&str; COUNTS] = [
     "codebases in which one project gives two roots",
     "codebases in which two projects give one root",
     "codebases in which one project stands inside another",
+    "codebases in which two roots are each given by several projects",
+    "edges that are possible since an import of the package's file binds the name",
 ];
 
 /// Returns whether `path` stands under `folder`, the top holding every
@@ -175,8 +177,36 @@ fn of_the_layout(census: &mut [usize; COUNTS], projects: &Projects) {
         projects.iter().any(around)
     };
     census[14] += usize::from(projects.iter().any(two));
-    census[15] += usize::from(roots.into_iter().any(|root| givers(root) > 1));
+    let shared: BTreeSet<&String> = roots.filter(|root| givers(root) > 1).collect();
+    census[15] += usize::from(!shared.is_empty());
+    census[17] += usize::from(shared.len() > 1);
     census[16] += usize::from(projects.iter().any(inside));
+}
+
+/// Returns how many edges of `as_read`, the model's reading of
+/// `codebase`, are possible where a reading that takes no import as
+/// binding a name reads them as certain: the edges that are possible
+/// since an import of the package's file binds the name that a `from`
+/// statement imports to another thing than the module, on an order that
+/// counts (2.24, 2.52).
+fn possible_by_an_import(codebase: &model::Codebase, as_read: &AsRead) -> usize {
+    let mut unbound = codebase.clone();
+    for (_, import) in &mut unbound.imports {
+        import.binds = None;
+    }
+    let certain: BTreeSet<model::graph::Edge> = model::written::read(&unbound)
+        .edges
+        .into_iter()
+        .filter(|edge| edge.certainty == Certainty::Certain)
+        .collect();
+    let possible = as_read.edges.iter().filter(|edge| {
+        let sure = model::graph::Edge {
+            certainty: Certainty::Certain,
+            ..(*edge).clone()
+        };
+        edge.certainty == Certainty::Possible && certain.contains(&sure)
+    });
+    possible.count()
 }
 
 /// Adds to `census` what `drawn`, read by the model as `as_read` from
@@ -198,6 +228,7 @@ pub(crate) fn counted(
     census[12] += of(Way::NamespacePackage).count();
     census[13] += of(Way::SeveralProjects).count();
     of_the_layout(census, projects);
+    census[18] += possible_by_an_import(codebase, as_read);
     for (path, import) in &codebase.imports {
         let Some(module) = asked(&import.imported, path, codebase) else {
             continue;

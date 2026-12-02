@@ -68,9 +68,11 @@ pub(super) const ROOTS: [&[&str]; 8] = [
 /// The projects that a codebase is drawn with: three that each give their
 /// own folder; a project inside a project; a root that the top and a
 /// project under it both give; one project of two roots; a root that two
-/// projects give, the second after its own; and a project inside a
-/// project whose root the outer one gives too.
-pub(super) const PROJECTS: [&[(&str, &[&str])]; 6] = [
+/// projects give, the second after its own; a project inside a project
+/// whose root the outer one gives too; and two roots that the top and a
+/// project each give, in opposite orders, one of them a third project's
+/// too.
+pub(super) const PROJECTS: [&[(&str, &[&str])]; 7] = [
     &[(".", &["."]), ("lib", &["lib"]), ("src", &["src"])],
     &[(".", &["."]), ("src", &["src"]), ("src/a", &["src/a"])],
     &[(".", &[".", "lib"]), ("lib", &["lib"]), ("src", &["src"])],
@@ -81,6 +83,11 @@ pub(super) const PROJECTS: [&[(&str, &[&str])]; 6] = [
         ("lib", &["lib"]),
         ("src", &["src", "src/ns"]),
         ("src/ns", &["src/ns"]),
+    ],
+    &[
+        (".", &["src", "lib"]),
+        ("lib", &["lib", "src"]),
+        ("src", &["src"]),
     ],
 ];
 

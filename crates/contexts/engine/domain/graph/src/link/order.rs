@@ -7,6 +7,10 @@ use std::rc::Rc;
 use super::codebase::{Codebase, TOP, Written};
 use crate::roots::{Found, Rooted};
 
+mod standing;
+
+pub(super) use standing::admits;
+
 /// One place in which a part is looked up: a root or a package's folder,
 /// by its number among the folders, with the root that it stands under,
 /// by that root's place among the roots that are given at all.
@@ -26,7 +30,7 @@ pub(super) type Givers = Vec<Vec<(u32, u32)>>;
 
 /// One root standing before another on a run's path, each by its place
 /// among the roots.
-type Before = (u32, u32);
+pub(super) type Before = (u32, u32);
 
 /// What one way of a lookup assumes of the order of the roots, a set of
 /// pairs, by its number among those that the lookups of a codebase came
@@ -80,31 +84,6 @@ pub(super) struct Orders {
     groups: Vec<Rc<[Assumed]>>,
     /// The number of each group.
     grouped: BTreeMap<Rc<[Assumed]>, Group>,
-}
-
-/// Returns whether some order of the projects puts the first of each pair
-/// of `before` before its second: whether the pairs hold no cycle.
-fn ordered(before: &BTreeSet<(u32, u32)>) -> bool {
-    let mut waits: BTreeMap<u32, usize> = BTreeMap::new();
-    for (earlier, later) in before {
-        waits.entry(*earlier).or_default();
-        *waits.entry(*later).or_default() += 1;
-    }
-    let free = waits.iter().filter(|(_, count)| **count == 0);
-    let mut free: Vec<u32> = free.map(|(project, _)| *project).collect();
-    let mut placed = 0;
-    while let Some(project) = free.pop() {
-        placed += 1;
-        for (_, later) in before.range((project, 0)..=(project, u32::MAX)) {
-            if let Some(count) = waits.get_mut(later) {
-                *count = count.saturating_sub(1);
-                if *count == 0 {
-                    free.push(*later);
-                }
-            }
-        }
-    }
-    placed == waits.len()
 }
 
 impl Orders {
@@ -274,7 +253,7 @@ impl Orders {
         }
         let mut all = self.pairs(assumed);
         all.extend(lacking.into_iter().map(|other| (root, other)));
-        if !self.admits(first, &all) {
+        if !admits(&self.givers, first, &all) {
             return None;
         }
         let fresh = self.assumed.len();
@@ -287,81 +266,6 @@ impl Orders {
             }));
         }
         Some(number)
-    }
-
-    /// Returns whether an allowed order puts the first root of each pair
-    /// of `pairs` before its second. A root that several projects give
-    /// stands where the first of them stands, so each of them is tried as
-    /// the one that brings it.
-    fn admits(&self, first: Option<u32>, pairs: &[Before]) -> bool {
-        let several = |root: &u32| self.givers(*root).len() > 1;
-        let named = pairs.iter().flat_map(|(earlier, later)| [*earlier, *later]);
-        let shared: BTreeSet<u32> = named.filter(several).collect();
-        let shared: Vec<u32> = shared.into_iter().collect();
-        let mut brought = vec![0_usize; shared.len()];
-        loop {
-            let brings = |(root, at): (&u32, &usize)| {
-                let (project, _) = self.givers(*root).get(*at)?;
-                Some((*root, *project))
-            };
-            let brings = shared.iter().zip(&brought).filter_map(brings).collect();
-            if self.stands(first, pairs, &brings) {
-                return true;
-            }
-            let mut next = shared.iter().zip(brought.iter_mut());
-            let turned = next.find_map(|(root, at)| {
-                *at += 1;
-                if *at < self.givers(*root).len() {
-                    return Some(());
-                }
-                *at = 0;
-                None
-            });
-            if turned.is_none() {
-                return false;
-            }
-        }
-    }
-
-    /// Returns whether an allowed order stands as `pairs`, each root of
-    /// `brings` brought by its project and every other root by the one
-    /// project that gives it. A project brings the roots that no earlier
-    /// project gives, together and in its own order: so two roots that
-    /// one project brings stand in that project's order, and two that
-    /// two projects bring stand as those projects do. The projects can
-    /// stand so where no cycle is asked of them: the one that brings a
-    /// root before each other that gives it, each pair that `pairs` ask,
-    /// and the project `first` before every other, which holds where no
-    /// pair asks a project before it.
-    fn stands(&self, first: Option<u32>, pairs: &[Before], brings: &BTreeMap<u32, u32>) -> bool {
-        let sole = |root: u32| self.givers(root).first().map(|(project, _)| *project);
-        let bringer = |root: u32| brings.get(&root).copied().or_else(|| sole(root));
-        let place = |root: u32, project: u32| {
-            let mut givers = self.givers(root).iter();
-            let given = givers.find(|(giver, _)| *giver == project);
-            given.map(|(_, at)| *at)
-        };
-        let mut before: BTreeSet<(u32, u32)> = BTreeSet::new();
-        for (root, project) in brings {
-            let givers = self.givers(*root).iter();
-            let others = givers.filter(|(other, _)| other != project);
-            before.extend(others.map(|(other, _)| (*project, *other)));
-        }
-        for (earlier, later) in pairs {
-            let (Some(one), Some(other)) = (bringer(*earlier), bringer(*later)) else {
-                return false;
-            };
-            if one != other {
-                before.insert((one, other));
-                continue;
-            }
-            match (place(*earlier, one), place(*later, one)) {
-                (Some(earlier), Some(later)) if earlier < later => {}
-                _ => return false,
-            }
-        }
-        let before_the_first = |(_, later): &(u32, u32)| Some(*later) == first;
-        !before.iter().any(before_the_first) && ordered(&before)
     }
 }
 
@@ -471,9 +375,11 @@ pub(super) fn searched(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<
     }
 }
 
-/// A count of the questions put of the order on this thread, one for each
-/// way and each choice that it is asked to take, so that a test can hold
-/// the lookups to asking few of them.
+/// Two counts of this thread, so that a test can hold the lookups to
+/// asking little of the order: the questions put, one for each way and
+/// each choice that it is asked to take; and the steps taken to answer
+/// them, one for each project that a pair of roots asks of and each
+/// time a project that waits is looked at.
 #[cfg(test)]
 pub(super) mod counted {
     use std::cell::Cell;
@@ -492,5 +398,21 @@ pub(super) mod counted {
     /// the count again.
     pub(in crate::link) fn taken() -> usize {
         ASKED.with(Cell::take)
+    }
+
+    thread_local! {
+        /// How many steps were taken on this thread.
+        static STEPS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Counts one step.
+    pub(in crate::link) fn step() {
+        STEPS.with(|steps| steps.set(steps.get() + 1));
+    }
+
+    /// Returns how many steps were taken on this thread, and starts the
+    /// count again.
+    pub(in crate::link) fn steps() -> usize {
+        STEPS.with(Cell::take)
     }
 }

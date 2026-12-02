@@ -137,12 +137,21 @@ pub(super) fn folded<'ways>(
     let (mut external, mut missing) = (BTreeSet::new(), false);
     for (module, way) in ways {
         let gave = gave(way, module, asked, asks);
-        let met = way.every.iter().chain(way.some.iter());
-        let on_the_way = met.filter(|file| Some(**file) != gave.named);
-        loaded.extend(on_the_way.map(|file| (*file, PARENT_PACKAGE)));
+        // The file named is the file of one prefix, and of the others a
+        // package on the way: where a shorter prefix gives it too, it is
+        // loaded on the way as well.
+        let mut its_own = gave.named;
+        for file in way.every.iter().chain(way.some.iter()) {
+            if its_own == Some(*file) {
+                its_own = None;
+            } else {
+                loaded.insert((*file, PARENT_PACKAGE));
+            }
+        }
         loaded.extend(gave.named.map(|file| (file, IMPORT_STATEMENT)));
         let unsure = gave.named.filter(|_| !gave.sure);
-        let surely = |file: &usize| Some(*file) != unsure && way.loads(*file);
+        let twice = |file: usize| way.every.iter().filter(|met| **met == file).count() > 1;
+        let surely = |file: &usize| way.loads(*file) && (Some(*file) != unsure || twice(*file));
         sure = Some(match sure {
             None => way.every.iter().copied().filter(surely).collect(),
             Some(so_far) => so_far.into_iter().filter(surely).collect(),

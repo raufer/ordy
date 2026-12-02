@@ -29,9 +29,12 @@ pub(in crate::link) struct Way {
     pub(in crate::link) passes: bool,
     /// The file of the longest prefix that gives one.
     pub(in crate::link) last: Option<usize>,
-    /// The files that every order of the way loads, in their order.
+    /// The files that every order of the way loads, in their order: one
+    /// for each prefix that gives a file on every order, so that a file
+    /// that two prefixes give stands twice.
     pub(in crate::link) every: Rc<[usize]>,
-    /// The files that some of its orders load and others do not.
+    /// The files that some of its orders load and others do not, or
+    /// load for one prefix more than the others.
     pub(in crate::link) some: Rc<[usize]>,
     /// The orders of the way: what each assumes.
     pub(in crate::link) group: Group,
@@ -94,8 +97,9 @@ impl Way {
 }
 
 /// Returns the ways of `ways` that are alike as one way each: with the
-/// files that each of them loads on every order, those that some of them
-/// load, and the orders of them all.
+/// files that each of them loads on every order, each as many times as
+/// the fewest of them, those that some of them load, or load once more,
+/// and the orders of them all.
 pub(super) fn merged(ways: Vec<Way>, orders: &mut Orders) -> Vec<Way> {
     if ways.len() < 2 {
         return ways;
@@ -110,17 +114,22 @@ pub(super) fn merged(ways: Vec<Way>, orders: &mut Orders) -> Vec<Way> {
         if same.len() == 1 {
             return Some(first.clone());
         }
-        let mut every: Vec<usize> = first.every.to_vec();
-        every.retain(|file| same.iter().all(|way| way.loads(*file)));
-        let mut some: BTreeSet<usize> = BTreeSet::new();
+        let mut files: BTreeSet<usize> = BTreeSet::new();
         for way in &same {
-            some.extend(way.every.iter().chain(way.some.iter()));
+            files.extend(way.every.iter().chain(way.some.iter()));
         }
-        let some = some.into_iter().filter(|file| !every.contains(file));
+        let (mut every, mut some) = (Vec::new(), Vec::new());
+        for file in files {
+            let times = |way: &Way| way.every.iter().filter(|met| **met == file).count();
+            let least = same.iter().map(times).min().unwrap_or_default();
+            every.extend(std::iter::repeat_n(file, least));
+            let more = |way: &Way| times(way) > least || way.some.contains(&file);
+            some.extend(same.iter().any(more).then_some(file));
+        }
         let groups: Vec<Group> = same.iter().map(|way| way.group).collect();
         Some(Way {
-            every: every.clone().into(),
-            some: some.collect(),
+            every: every.into(),
+            some: some.into(),
             group: orders.union(&groups),
             ..first.clone()
         })

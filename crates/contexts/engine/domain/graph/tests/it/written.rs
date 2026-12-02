@@ -346,7 +346,7 @@ pub(crate) fn written(rng: &mut Rng) -> Written {
 }
 
 /// Returns a codebase drawn from `rng` as [`written`] draws one, under
-/// the roots of one of six lists of projects, its folders drawn so that
+/// the roots of one of seven lists of projects, its folders drawn so that
 /// two projects often hold a folder of one name.
 pub(crate) fn in_projects(rng: &mut Rng) -> Written {
     drawn(rng, Under::Projects)

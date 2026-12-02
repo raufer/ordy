@@ -212,8 +212,9 @@ impl Files {
 
 /// Returns the projects of one drawn codebase: two to four under names
 /// drawn from four, each giving its own folder as its root, save that in
-/// three of eight one project gives two roots, in an order of its own,
-/// two projects give one root, or one project stands inside another;
+/// four of eight one project gives two roots, in an order of its own,
+/// two projects give one root, one project stands inside another, or
+/// two projects each give both their folders, each in a drawn order;
 /// listed in a drawn order.
 fn projects(rng: &mut Rng) -> Projects {
     let mut names = ["pa", "pb", "pc", "pd"];
@@ -227,6 +228,15 @@ fn projects(rng: &mut Rng) -> Projects {
         let mut roots = vec![format!("{first}/src"), format!("{first}/lib")];
         rng.shuffle(&mut roots);
         project.1 = roots;
+    }
+    if let [one, two, ..] = projects.as_mut_slice()
+        && layout == 3
+    {
+        let mut both = vec![one.0.clone(), two.0.clone()];
+        rng.shuffle(&mut both);
+        one.1.clone_from(&both);
+        rng.shuffle(&mut both);
+        two.1 = both;
     }
     if let Some(project) = projects.get_mut(1) {
         if layout == 1 {

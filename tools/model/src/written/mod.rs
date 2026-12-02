@@ -37,7 +37,7 @@ mod tests;
 
 pub use beside::Beside;
 pub use borne::{Borne, Way};
-pub use codebase::{Codebase, Import, Imported, Origin, TOP};
+pub use codebase::{Bound, Codebase, Import, Imported, Origin, TOP};
 pub use kind::kind;
 pub use lookup::{Given, Looked, look_up};
 pub use names::{KEYWORDS, module_name, package, writable};

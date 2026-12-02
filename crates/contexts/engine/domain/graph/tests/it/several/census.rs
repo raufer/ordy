@@ -69,8 +69,7 @@ struct Asked<'drawn> {
 impl Asked<'_> {
     /// Returns whether `file` binds `__path__` at its top level.
     fn extends(&self, file: &str) -> bool {
-        let bound = (file.to_owned(), "__path__".to_owned());
-        self.codebase.binds.contains(&bound)
+        self.codebase.binds(file, "__path__")
     }
 
     /// Returns whether at least two roots hold an `__init__.py` at the

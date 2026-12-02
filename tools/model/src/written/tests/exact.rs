@@ -2,13 +2,14 @@
 //! The lookup where no root is given, held to a second reading that goes over every allowed order: `exact/drawn.rs` draws small codebases of several projects, and `exact/brute.rs` reads each on every order of its roots alone and folds the orders that count; and the lookup held to asking few questions of the order on a tree whose orders no program could go over.
 
 use std::cell::RefCell;
+use std::num::NonZeroU32;
 use std::ops::Range;
 
 use crate::graph::{Certainty, IMPORT_STATEMENT};
 use crate::laws::{Case, Outcome, check};
 
 use super::super::order::counted;
-use super::super::{Given, Imported, Origin, PARENT_PACKAGE, look_up, module_name, read};
+use super::super::{Bound, Given, Imported, Origin, PARENT_PACKAGE, look_up, module_name, read};
 use super::namespace::by_project;
 use super::reading::module;
 
@@ -276,7 +277,7 @@ fn an_edge_is_possible_where_the_package_s_file_loads_the_module_on_one_order_al
             .map(str::to_owned)
             .to_vec(),
         imports: vec![("d/u.py".to_owned(), name("x")), (init.clone(), bare)],
-        binds: vec![(init, "x".to_owned())],
+        binds: vec![Bound::on_line(&init, "x", NonZeroU32::MIN)],
     };
 
     let (brute, told) = folded(&drawn, &Orders::of(&drawn), "d/u.py");

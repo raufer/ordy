@@ -163,8 +163,7 @@ impl Walker<'_> {
         let from = (Bound::Included(inside.as_str()), Bound::Unbounded);
         let mut under = self.files.range::<str, _>(from);
         let held = if self.files.contains(&init) {
-            let path = (init.clone(), PATH.to_owned());
-            let extends = self.codebase.binds.contains(&path);
+            let extends = self.codebase.binds(&init, PATH);
             let kind = if extends {
                 Kind::Extends
             } else {

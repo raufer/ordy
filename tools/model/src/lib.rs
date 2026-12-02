@@ -43,4 +43,4 @@ pub use rules::{
     Proof, Rule, Side, State, Subject, Universe, Unmatched, Verdict,
 };
 pub use selector::{Binding, Own, Reading, Selector, Unbound};
-pub use written::{Codebase, Import, Imported, Origin};
+pub use written::{Bound, Codebase, Import, Imported, Origin};

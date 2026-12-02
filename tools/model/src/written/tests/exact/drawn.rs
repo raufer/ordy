@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use crate::graph::Loads;
 use crate::laws::Random;
 
-use super::super::super::{Codebase, Found, Import, Imported, Origin, Rooted};
+use super::super::super::{Bound, Codebase, Found, Import, Imported, Origin, Rooted};
 
 /// How the projects of a drawn codebase are rooted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +82,7 @@ pub(super) struct Drawn {
     /// Each file's one import statement, for the files that hold one.
     pub(super) imports: Vec<(String, Imported)>,
     /// Each name that a file binds at its top level.
-    pub(super) binds: Vec<(String, String)>,
+    pub(super) binds: Vec<Bound>,
 }
 
 /// Returns `import <module>`.
@@ -116,6 +116,13 @@ fn relative(level: u32, module: &str, name: &str) -> Imported {
         name: name.to_owned(),
     }
 }
+
+/// The first line of a drawn file, on which its statement starts: a name
+/// bound on it is read as bound before the statement.
+const LINE_ONE: NonZeroU32 = NonZeroU32::MIN;
+
+/// The line below it: a name bound there is bound after the statement.
+const LINE_TWO: NonZeroU32 = NonZeroU32::MIN.saturating_add(1);
 
 /// Returns the name that `imported` binds at the top level of its file,
 /// as Python binds it: the first part of `import a.b`, the name that a
@@ -205,10 +212,11 @@ impl Drawn {
                     _ => None,
                 };
                 if holds == Holds::Extends {
-                    self.binds.push((init.clone(), "__path__".to_owned()));
+                    self.binds.push(Bound::on_line(&init, "__path__", LINE_ONE));
                 }
                 if random.one_in(4) {
-                    self.binds.push((init.clone(), "x".to_owned()));
+                    let line = if random.one_in(2) { LINE_ONE } else { LINE_TWO };
+                    self.binds.push(Bound::on_line(&init, "x", line));
                 }
                 file(self, init, asks);
             }
@@ -229,7 +237,7 @@ impl Drawn {
             Holds::Regular | Holds::Extends => {
                 let init = format!("{below}/__init__.py");
                 if under == Holds::Extends {
-                    self.binds.push((init.clone(), "__path__".to_owned()));
+                    self.binds.push(Bound::on_line(&init, "__path__", LINE_ONE));
                 }
                 file(self, init, None);
             }

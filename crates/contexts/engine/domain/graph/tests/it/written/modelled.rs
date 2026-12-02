@@ -44,6 +44,19 @@ const PLACE: Place = Place {
     column: NonZeroU32::MIN,
 };
 
+/// Returns the place of each definition of the file at `file` of a drawn
+/// codebase: the first line for one file, above every import, which
+/// stand on the lines 2 to 10, and the line 11 for the next, under them
+/// all, so that a `from` statement of a package's file finds the name
+/// bound in the one and not in the other (2.24).
+fn defined_on(file: usize) -> Place {
+    let line = if file.is_multiple_of(2) { 1 } else { 11 };
+    Place {
+        line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
+        column: NonZeroU32::MIN,
+    }
+}
+
 /// Returns the innermost of `chain` as its index among `enclosures`, to
 /// which each body and guard of the chain is added once, after the one
 /// that it stands in; none for a chain of nothing.
@@ -260,7 +273,7 @@ impl Written {
                 .map(|(name, stands)| Definition {
                     defined: Defined::Assignment,
                     name: (*name).to_owned(),
-                    place: PLACE,
+                    place: defined_on(file),
                     within: enclosed(enclosures, stands.within()),
                 })
                 .collect()
@@ -318,12 +331,13 @@ impl Written {
     /// at its top level by a definition, `__path__` among them, by which
     /// an `__init__.py` extends its path.
     fn defined(&self) -> model::Codebase {
-        let binds = self.paths.iter().zip(&self.definitions);
-        let binds = binds.flat_map(|(path, definitions)| {
+        let binds = self.paths.iter().zip(&self.definitions).enumerate();
+        let binds = binds.flat_map(|(file, (path, definitions))| {
             let bound = definitions
                 .iter()
                 .filter(|(_, stands)| stands.binds_in_the_module());
-            bound.map(move |(name, _)| (path.clone(), (*name).to_owned()))
+            let line = defined_on(file).line;
+            bound.map(move |(name, _)| model::Bound::on_line(path, name, line))
         });
         model::Codebase {
             files: self.paths.clone(),

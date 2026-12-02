@@ -7,7 +7,9 @@ use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
 use crate::written::{Import, Imported, Origin, PARENT_PACKAGE};
 
 use super::namespace::{by_project, certain, given, possible};
-use super::reading::{bound, edge, module, name, relative, sorted};
+use super::reading::{BELOW, bound, edge, module, name, relative, sorted};
+
+mod bound_first;
 
 /// The file of the package `p`.
 const PACKAGE: &str = "p/__init__.py";
@@ -75,7 +77,7 @@ fn expected(certainty: Certainty, own: &[Edge]) -> Vec<Edge> {
 fn the_edge_of_from_p_import_n_is_possible_where_the_file_of_p_makes_n_without_loading_p_n() {
     let none = asked(&[], &[]);
     let defined = asked(&[], &["n"]);
-    let elsewhere = asked(&[relative(1, "other", "n")], &["n"]);
+    let elsewhere = asked(&[relative(1, "other", "n").binding("n")], &[]);
     let starred = asked(&[star()], &[]);
     let answered = asked(&[], &["__getattr__"]);
     let lazy = asked(
@@ -100,7 +102,7 @@ fn the_edge_of_from_p_import_n_is_possible_where_the_file_of_p_makes_n_without_l
 
 /// A statement of the file of `p` that itself loads `p.n` at import leaves the edge of `from p import n` certain, whatever the file makes, and its own edge to the file of `p.n` is certain; one that stands later leaves the edge possible.
 ///
-/// Scenario: on the same codebase, `p/__init__.py` binds `n` and `__getattr__` and holds `from .other import *`, so that it makes `n` in three ways, and `q.py` holds `from p import n`. The codebase is read with one statement more in `p/__init__.py`, in turn: `from . import n`; `import p.n`; `from .n import thing`; `import p.n.nothing`, a missing import, which loads `p.n` on the way; and `from . import n` standing later.
+/// Scenario: on the same codebase, `p/__init__.py` binds `n` and `__getattr__` and holds `from .other import *`, so that it makes `n` in three ways, and `q.py` holds `from p import n`. The codebase is read with one statement more on the first line of `p/__init__.py`, above the star import and the two names, in turn: `from . import n`; `import p.n`; `from .n import thing`; `import p.n.nothing`, a missing import, which loads `p.n` on the way; and `from . import n` standing later.
 ///
 /// Expected behavior:
 /// - with each of the four statements that stand at import, the edge from `q.py` to `p/n.py` is certain, and so is the edge from `p/__init__.py` to `p/n.py`;
@@ -108,7 +110,7 @@ fn the_edge_of_from_p_import_n_is_possible_where_the_file_of_p_makes_n_without_l
 #[test]
 fn a_statement_of_the_file_of_p_that_loads_p_n_at_import_leaves_the_edge_certain() {
     let made = ["n", "__getattr__"];
-    let with = |own: Import| asked(&[star(), own], &made);
+    let with = |own: Import| asked(&[star().on_line(BELOW), own], &made);
     let later = Import::relative(NonZeroU32::MIN, "", "n", Loads::Later);
 
     let read = [

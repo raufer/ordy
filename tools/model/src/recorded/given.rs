@@ -4,7 +4,7 @@
 use std::num::NonZeroU32;
 
 use crate::graph::Loads;
-use crate::written::{Codebase, Found, Import, Imported, Rooted};
+use crate::written::{Bound, Codebase, Found, Import, Imported, Rooted};
 
 use super::tree::{Text, Tree};
 
@@ -60,14 +60,20 @@ impl Tree {
     /// its file with the name that it binds, and each name that a file
     /// binds at its top level by an assignment or a definition,
     /// `__path__` among them where 2.37 reads its `__init__.py` as
-    /// extending its path.
+    /// extending its path. A name bound above the file's import, or in a
+    /// file with none, is given on the first line, and one bound under
+    /// the import on the line below, as 2.24 reads which comes first.
     fn found<'tree>(&'tree self, found: Found) -> Codebase {
         let mut imports = Vec::new();
         let mut binds = Vec::new();
         let statements = |(path, text): &'tree (String, Text)| {
             text.statements().into_iter().map(move |text| (path, text))
         };
+        let mut above: Option<&String> = None;
         for (path, text) in self.files.iter().flat_map(statements) {
+            let under = above == Some(path)
+                && matches!(text, Text::Path(_) | Text::Binds(_) | Text::Defines(_));
+            let line = NonZeroU32::MIN.saturating_add(u32::from(under));
             let names: Vec<String> = match text {
                 Text::Nothing | Text::Two(..) => Vec::new(),
                 Text::Import(imported) => {
@@ -79,6 +85,7 @@ impl Tree {
                         binds: bound(imported),
                     };
                     imports.push((path.clone(), import));
+                    above = Some(path);
                     Vec::new()
                 }
                 Text::Path(assigned) => {
@@ -88,7 +95,7 @@ impl Tree {
                 }
                 Text::Binds(name) | Text::Defines(name) => vec![name.clone()],
             };
-            binds.extend(names.into_iter().map(|name| (path.clone(), name)));
+            binds.extend(names.iter().map(|name| Bound::on_line(path, name, line)));
         }
         Codebase {
             files: self.files.iter().map(|(path, _)| path.clone()).collect(),

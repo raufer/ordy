@@ -16,6 +16,10 @@ use super::{Given, Looked, Lookup};
 pub(in crate::written) struct Reading {
     /// The dotted name that the import is looked up by.
     pub(in crate::written) name: String,
+    /// Whether the last part of that name is the name that `from a.b
+    /// import c` imports: it is looked up as `a.b.c`, and not as `a.b`
+    /// alone.
+    pub(in crate::written) ends_with_the_imported: bool,
     /// What that name gives.
     pub(in crate::written) looked: Looked,
     /// For `from a.b import c` that names the file of `a.b.c`, the file
@@ -43,7 +47,15 @@ impl Reading {
     /// Returns whether the import loads `file` on this outcome: it names
     /// that file, or loads it on the way.
     pub(in crate::written) fn loads(&self, file: &File) -> bool {
-        self.looked.gives == Given::File(file.clone()) || self.looked.on_the_way.contains(file)
+        self.looked.gives == Given::File(file.clone()) || self.loads_before_the_last(file)
+    }
+
+    /// Returns whether `from a.b import c` loads `file` otherwise than as
+    /// the module `a.b.c`: on the way to what `a.b.c` gives, or as what
+    /// `a.b` gives where the import is looked up by that name alone.
+    pub(in crate::written) fn loads_before_the_last(&self, file: &File) -> bool {
+        let given = !self.ends_with_the_imported && self.looked.gives == Given::File(file.clone());
+        given || self.looked.on_the_way.contains(file)
     }
 }
 
@@ -122,6 +134,7 @@ impl Walker<'_> {
     fn reading(&self, module: &str, name: Option<&str>, parts: &[&str], way: &Way) -> Reading {
         let looked = Looked::of(parts, way);
         let alone = |name: String, looked: Looked, binder: Option<File>| Reading {
+            ends_with_the_imported: name.len() > module.len(),
             name,
             looked,
             binder,

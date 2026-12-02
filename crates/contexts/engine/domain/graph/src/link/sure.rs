@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Whether, on some order of a way, the file of `a.b` makes the name `c` without loading the file of `a.b.c`: it makes the name where it defines it, or where an import of its own that binds it names another file on that order; and it loads the module where a statement of its own that stands at import names that file or loads it on the way, the file read as the module that each order runs it as (2.24 and 2.52 of `docs/spec/graph.md`).
+//! Whether, on some order of a way, the file of `a.b` makes the name `c` without loading the file of `a.b.c`: it makes the name where it defines it, or where an import of its own that binds it names another file on that order; and it loads the module where a statement of its own that stands at import names that file or loads it on the way, the file read as the module that each order runs it as; a statement `from a.b import c` of its own by whose line the file may have made the name `c` loads only what it loads before the last part of its name (2.24 and 2.52 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -62,7 +62,33 @@ struct Binder<'given> {
     /// The names that the roots give it.
     names: Vec<Named<'given>>,
     /// Its imports that stand at import.
-    at_import: Vec<&'given Imported>,
+    at_import: Vec<AtImport<'given>>,
+}
+
+/// One import of a file that stands at import, as it is asked whether it
+/// loads a file.
+struct AtImport<'given> {
+    /// What the import names.
+    imported: &'given Imported,
+    /// Whether it is `from a.b import c` in a file that may have made the
+    /// name `c` by the line on which its statement starts: Python then
+    /// takes the name from the module and does not load what the whole
+    /// name gives (2.24).
+    bound_before: bool,
+}
+
+impl AtImport<'_> {
+    /// Returns whether every order of `way`, a way of the name that the
+    /// import is looked up by, loads the file `target` by it: before the
+    /// last part alone, where the name imported may be bound before the
+    /// statement.
+    fn loads(&self, way: &Way, target: usize) -> bool {
+        if self.bound_before {
+            way.loads_before_the_last(target)
+        } else {
+            way.loads(target)
+        }
+    }
 }
 
 impl<'given> Asking<'_, '_, 'given> {
@@ -172,14 +198,28 @@ impl<'given> Asking<'_, '_, 'given> {
     fn binder(&self, file: usize) -> Binder<'given> {
         let path = self.codebase.files.get(file).map(|file| file.path);
         let roots = self.lookups.index().roots();
-        let own = self.statements.get(file).map(Vec::as_slice);
-        let at_import = own.unwrap_or_default().iter();
+        let own = self.statements.get(file).map_or_default(Vec::as_slice);
+        let makes = self.makes.get(file);
+        let bound_before = |statement: &Statement<'given>| {
+            let Imported::Name { name, .. } = &statement.import.imported else {
+                return false;
+            };
+            let line = statement.at.0;
+            let binds = |other: &Statement<'_>| {
+                !std::ptr::eq(other, statement) && other.at.0 <= line && other.makes() == Some(name)
+            };
+            makes.is_some_and(|makes| makes.defines_by(name, line)) || own.iter().any(binds)
+        };
+        let at_import = own.iter();
         let at_import = at_import.filter(|statement| statement.loads == Loads::AtImport);
         Binder {
             file,
             names: path.map_or_default(|path| Named::under(path, roots)),
             at_import: at_import
-                .map(|statement| &statement.import.imported)
+                .map(|statement| AtImport {
+                    imported: &statement.import.imported,
+                    bound_before: bound_before(statement),
+                })
                 .collect(),
         }
     }
@@ -202,16 +242,16 @@ impl<'given> Asking<'_, '_, 'given> {
             }
         }
         let mut on_some = false;
-        for imported in &binder.at_import {
-            let Ok(asked) = asked(imported, module) else {
+        for import in &binder.at_import {
+            let Ok(asked) = asked(import.imported, module) else {
                 continue;
             };
             let state = self.lookups.look_up(self.first, group, &asked.name);
             let ways = self.lookups.ways(state);
-            if ways.iter().all(|way| way.loads(target)) {
+            if ways.iter().all(|way| import.loads(way, target)) {
                 return Some(true);
             }
-            let met = |way: &Way| way.loads(target) || way.some.contains(&target);
+            let met = |way: &Way| import.loads(way, target) || way.some.contains(&target);
             on_some |= ways.iter().any(met);
         }
         (!on_some).then_some(false)
@@ -254,7 +294,9 @@ impl<'given> Asking<'_, '_, 'given> {
     /// `target` or loads it on the way, each read in a file that those
     /// orders run as the module `module`: each way of the first that
     /// does not load the file owes it to the imports after it, on the
-    /// orders of that way.
+    /// orders of that way. An import by whose line the file may have
+    /// made the name that it imports loads what it loads before the last
+    /// part of its name alone.
     fn one_loads(
         &mut self,
         binder: &Binder<'given>,
@@ -268,17 +310,17 @@ impl<'given> Asking<'_, '_, 'given> {
             if !seen.insert((at, assumed)) {
                 continue;
             }
-            let Some(imported) = binder.at_import.get(at) else {
+            let Some(import) = binder.at_import.get(at) else {
                 return false;
             };
-            let Ok(asked) = asked(imported, module) else {
+            let Ok(asked) = asked(import.imported, module) else {
                 owed.push((at + 1, assumed));
                 continue;
             };
             let only = self.lookups.orders.only(assumed);
             let state = self.lookups.each_way(self.first, only, &asked.name);
             let ways = self.lookups.ways(state);
-            for way in ways.iter().filter(|way| !way.loads(target)) {
+            for way in ways.iter().filter(|way| !import.loads(way, target)) {
                 let members = self.lookups.orders.members(way.group);
                 owed.extend(members.iter().map(|member| (at + 1, *member)));
             }

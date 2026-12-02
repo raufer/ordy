@@ -3,7 +3,7 @@
 
 use crate::graph::{Certainty, File, Loads};
 
-use super::codebase::{Codebase, Import, Imported};
+use super::codebase::{Bound, Codebase, Import, Imported};
 use super::lookup::{Reading, Walker};
 use super::names::{Named, names};
 use super::order::Assumed;
@@ -14,13 +14,39 @@ use super::order::Assumed;
 /// `__getattr__`, and where it holds a star import that stands at
 /// import.
 fn defines(file: &File, name: &str, codebase: &Codebase) -> bool {
-    let binds = |bound: &str| codebase.binds.contains(&(file.clone(), bound.to_owned()));
     let star = codebase.imports.iter().any(|(holder, import)| {
         holder == file
             && import.loads == Loads::AtImport
             && matches!(import.imported, Imported::Star { .. })
     });
-    binds(name) || binds("__getattr__") || star
+    codebase.binds(file, name) || codebase.binds(file, "__getattr__") || star
+}
+
+/// Returns whether `file` may have made the name that `import`, a
+/// statement of its own, imports from a module, by the line on which
+/// that statement starts: on a line above it, or on that line, the file
+/// binds the name or `__getattr__`, or holds a star import that stands
+/// at import, or another import of it binds the name. Python
+/// then takes the name from the module and does not load what the whole
+/// name gives (2.24).
+fn bound_before(file: &File, import: &Import, codebase: &Codebase) -> bool {
+    let Imported::Name { name, .. } = &import.imported else {
+        return false;
+    };
+    let by_a_definition = |binding: &Bound| {
+        binding.file == *file
+            && binding.line <= import.line
+            && (binding.name == *name || binding.name == "__getattr__")
+    };
+    let by_an_import = |(holder, other): &(File, Import)| {
+        let star =
+            other.loads == Loads::AtImport && matches!(other.imported, Imported::Star { .. });
+        holder == file
+            && other.line <= import.line
+            && !std::ptr::eq(other, import)
+            && (star || other.binds.as_deref() == Some(name))
+    };
+    codebase.binds.iter().any(by_a_definition) || codebase.imports.iter().any(by_an_import)
 }
 
 /// Returns each import of `file` that binds the name `name` at its top
@@ -41,6 +67,11 @@ fn binding<'c>(file: &File, name: &str, codebase: &'c Codebase) -> Vec<&'c Impor
 pub(super) fn makes(file: &File, name: &str, codebase: &Codebase) -> bool {
     defines(file, name, codebase) || !binding(file, name, codebase).is_empty()
 }
+
+/// One import of a file that stands at import: what it names, and whether
+/// the file may have made the name that it imports by its line, so that
+/// it loads only what it loads before the last part of its name.
+type AtImport<'c> = (&'c Imported, bool);
 
 /// Returns each way in which an order of `assumed` runs `file`, whose
 /// names under the roots are `names`, the deepest root's first: as the
@@ -68,22 +99,29 @@ fn runs_as<'n, 'f>(
 
 /// Returns whether, on every order of `assumed`, one of `statements`
 /// names the file `named` or loads it on the way, each written in a file
-/// that those orders run as the module `module`.
+/// that those orders run as the module `module`; one by whose line the
+/// file may have made the name that it imports loads only what it loads
+/// before the last part of its name.
 fn one_loads(
     walker: &Walker<'_>,
-    statements: &[&Imported],
+    statements: &[AtImport<'_>],
     module: Option<&Named<'_>>,
     named: &File,
     assumed: &Assumed,
 ) -> bool {
-    let Some((first, later)) = statements.split_first() else {
+    let Some(((first, bound_before), later)) = statements.split_first() else {
         return false;
     };
     let Ok(readings) = walker.read_on(first, module, assumed) else {
         return one_loads(walker, later, module, named, assumed);
     };
     readings.iter().all(|reading| {
-        reading.loads(named) || one_loads(walker, later, module, named, &reading.assumed)
+        let loads = if *bound_before {
+            reading.loads_before_the_last(named)
+        } else {
+            reading.loads(named)
+        };
+        loads || one_loads(walker, later, module, named, &reading.assumed)
     })
 }
 
@@ -96,7 +134,7 @@ fn one_loads(
 fn each_names_or_one_loads(
     walker: &Walker<'_>,
     binding: &[&Imported],
-    statements: &[&Imported],
+    statements: &[AtImport<'_>],
     module: Option<&Named<'_>>,
     named: &File,
     assumed: &Assumed,
@@ -130,7 +168,11 @@ fn sure(walker: &Walker<'_>, binder: &File, name: &str, named: &File, assumed: &
     let binding = binding(binder, name, codebase);
     let own = codebase.imports.iter();
     let own = own.filter(|(holder, import)| holder == binder && import.loads == Loads::AtImport);
-    let statements: Vec<&Imported> = own.map(|(_, import)| &import.imported).collect();
+    let mut statements: Vec<AtImport<'_>> = Vec::new();
+    for (_, import) in own {
+        let bound_before = bound_before(binder, import, codebase);
+        statements.push((&import.imported, bound_before));
+    }
     let under_roots = names(binder, codebase);
     let runs = runs_as(walker, binder, &under_roots, assumed);
     runs.iter().all(|(module, assumed)| {

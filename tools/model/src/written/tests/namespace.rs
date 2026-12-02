@@ -2,23 +2,23 @@
 //! The tests of a namespace package: the `__init__.py` that extends its path, its portions, and the part that it lacks, as the lookup gives them, each against a statement of `docs/spec/graph.md` (2.20, 2.26, 2.36 to 2.38); `namespace/edges.rs` holds those of the edges that it gives, and the helpers here make a codebase under given roots or by project.
 
 use crate::graph::{Certainty, Edge, Loads};
-use crate::written::{Codebase, Found, Given, Import, Rooted, look_up};
+use crate::written::{Bound, Codebase, Found, Given, Import, Rooted, look_up};
 
 use super::owned;
-use super::reading::edge;
+use super::reading::{BELOW, edge};
 
 mod edges;
 
 /// Returns the codebase of `files` with `imports` and the names that files
-/// bind at their top level, `binds`, where `found` is what is found of its
-/// roots.
+/// bind at their top level, `binds`, each on the second line of its file,
+/// where `found` is what is found of its roots.
 fn written(
     files: &[&str],
     found: Found,
     imports: &[(&str, Import)],
     binds: &[(&str, &str)],
 ) -> Codebase {
-    let pair = |(file, bound): &(&str, &str)| ((*file).to_owned(), (*bound).to_owned());
+    let pair = |(file, bound): &(&str, &str)| Bound::on_line(file, bound, BELOW);
     Codebase {
         files: owned(files),
         found,

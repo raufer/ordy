@@ -12,7 +12,7 @@ use crate::graph::Certainty;
 use crate::recorded::orders_of;
 
 use super::super::super::{
-    AsRead, Codebase, Found, Given, Import, Imported, Origin, look_up, module_name, read,
+    AsRead, Bound, Codebase, Found, Given, Import, Imported, Origin, look_up, module_name, read,
 };
 use super::drawn::Drawn;
 
@@ -205,7 +205,8 @@ fn passes_through(drawn: &Drawn, parts: &[String], file: &str, run: &Run) -> boo
             Some(Given::Package) => continue,
             Some(Given::File(path)) => path.clone(),
         };
-        let extends = drawn.binds.contains(&(init.clone(), "__path__".to_owned()));
+        let extends = |binding: &Bound| binding.file == init && binding.name == "__path__";
+        let extends = drawn.binds.iter().any(extends);
         if !init.ends_with("/__init__.py") || !extends {
             return false;
         }

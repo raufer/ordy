@@ -108,13 +108,42 @@ fn standing(mut import: Placed<Import>, within: &[Within]) -> Placed<Import> {
     import
 }
 
+/// Returns `placed`, an import or a definition, with its statement on the
+/// line `line` of its file.
+fn on_line<T: Lined>(mut placed: Placed<T>, line: u32) -> Placed<T> {
+    placed.item.put_on(NonZeroU32::new(line).unwrap());
+    placed
+}
+
+/// An item of a file's facts that a test puts on a line.
+trait Lined {
+    /// Puts the item's statement on `line`.
+    fn put_on(&mut self, line: NonZeroU32);
+}
+
+impl Lined for Import {
+    fn put_on(&mut self, line: NonZeroU32) {
+        self.place.line = line;
+    }
+}
+
+impl Lined for Definition {
+    fn put_on(&mut self, line: NonZeroU32) {
+        self.place.line = line;
+    }
+}
+
 /// Returns a definition of `name` by an assignment that stands in
-/// `within`, from the outside in.
+/// `within`, from the outside in, on the line below the first, where
+/// the imports of a file stand unless a test puts them elsewhere.
 fn defines(name: &str, within: &[Within]) -> Placed<Definition> {
     let item = Definition {
         defined: Defined::Assignment,
         name: name.to_owned(),
-        place: PLACE,
+        place: Place {
+            line: PLACE.line.saturating_add(1),
+            ..PLACE
+        },
         within: None,
     };
     Placed {

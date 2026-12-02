@@ -30,7 +30,44 @@ pub struct Codebase {
     /// the import, as [`Import::binds`], since whether that import names
     /// the module of the name is asked on each order; a name given here
     /// is bound on every order.
-    pub binds: Vec<(File, String)>,
+    pub binds: Vec<Bound>,
+}
+
+/// One name that a file binds at its top level by a definition or by an
+/// assignment.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Bound {
+    /// The file that binds the name.
+    pub file: File,
+    /// The name, as written.
+    pub name: String,
+    /// The line of the file on which the name is written, counted from 1,
+    /// as [`Import::line`] counts: a statement `from a.b import c` of the
+    /// file finds the name bound where this line is above the line on
+    /// which the statement starts, or is that line (2.24).
+    pub line: NonZeroU32,
+}
+
+impl Bound {
+    /// Returns the name `name` as `file` binds it on the line `line`.
+    #[must_use]
+    pub fn on_line(file: &str, name: &str, line: NonZeroU32) -> Self {
+        Self {
+            file: file.to_owned(),
+            name: name.to_owned(),
+            line,
+        }
+    }
+}
+
+impl Codebase {
+    /// Returns whether `file` binds the name `name` at its top level by a
+    /// definition or by an assignment, on any line.
+    #[must_use]
+    pub fn binds(&self, file: &str, name: &str) -> bool {
+        let named = |binding: &Bound| binding.file == file && binding.name == name;
+        self.binds.iter().any(named)
+    }
 }
 
 /// One import: one name that an import statement imports, as written, with

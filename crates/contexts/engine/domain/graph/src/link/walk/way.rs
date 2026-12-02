@@ -68,6 +68,15 @@ impl Way {
         self.every.binary_search(&file).is_ok()
     }
 
+    /// Returns whether every order of the way loads `file` before the
+    /// last part of the name: for a part other than the one that the
+    /// whole name gives.
+    pub(in crate::link) fn loads_before_the_last(&self, file: usize) -> bool {
+        let given = usize::from(self.gives() == Some(file));
+        let times = self.every.iter().filter(|loaded| **loaded == file);
+        times.count() > given
+    }
+
     /// Returns what tells this way from another of its prefix.
     fn alike(&self) -> Alike {
         let known = (self.open, self.passes);

@@ -49,6 +49,8 @@ mod tests;
 
 pub use bounds::{BOUNDS, Bound, Differs, Given, States, bound};
 pub use expected::{Gives, expected};
+#[cfg(test)]
+pub(crate) use fold::orders_of;
 pub use fold::{Failing, Folded, Policy, folded};
 pub use grid::{anywhere, first, own_first, own_under, under};
 pub use hand::hand;

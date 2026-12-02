@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a namespace package: the `__init__.py` that extends its path, its portions, and the part that it lacks, as the lookup gives them, each against a statement of `docs/spec/graph.md` (2.20, 2.26, 2.37, 2.38 and 2.40); `namespace/edges.rs` holds those of the edges that it gives, and the helpers here make a codebase under given roots or by project.
+//! The tests of a namespace package: the `__init__.py` that extends its path, its portions, and the part that it lacks, as the lookup gives them, each against a statement of `docs/spec/graph.md` (2.20, 2.26, 2.36 to 2.38); `namespace/edges.rs` holds those of the edges that it gives, and the helpers here make a codebase under given roots or by project.
 
 use crate::graph::{Certainty, Edge, Loads};
 use crate::written::{Codebase, Found, Given, Import, Rooted, look_up};
@@ -136,7 +136,7 @@ fn an_init_that_binds_its_path_takes_every_folder_of_its_name() {
 /// - where every portion holds `m`, the name gives the one of `r2`, whose `__init__.py` decides, though `r1` is tried first;
 /// - where the deciding portion holds none, it gives the one of `r1`, the first of the others in the order given.
 #[test]
-fn the_portion_of_the_init_that_decides_stands_first_and_the_others_in_the_search_order() {
+fn the_portion_of_the_init_that_decides_stands_first_and_the_others_in_the_order_given() {
     let binds = [("r2/pkg/__init__.py", "__path__")];
     let roots = ["r1", "r2", "r3"];
     let every = [

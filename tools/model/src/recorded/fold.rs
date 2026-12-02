@@ -97,8 +97,11 @@ pub struct Folded {
     pub counted: usize,
 }
 
-/// Returns each order of `count` things, as their places.
-fn orders_of(count: usize) -> Vec<Vec<usize>> {
+/// Returns each order of `count` things, as their places: the one
+/// enumerator of orders of the readings that go over every order, this
+/// fold and the drawn law of `written`'s tests. The model's own lookup
+/// goes over no order, and does not call it.
+pub(crate) fn orders_of(count: usize) -> Vec<Vec<usize>> {
     let mut orders = vec![Vec::new()];
     for _ in 0..count {
         orders = orders

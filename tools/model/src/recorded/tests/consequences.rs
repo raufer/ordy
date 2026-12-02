@@ -15,13 +15,6 @@ fn of_a_recorded_tree(family: &str, tree: &str, file: &str) -> (Gives, Gives) {
     both(recording.trees.iter().find(named).unwrap(), file)
 }
 
-/// Returns `answers`, each an order with what Python said on it, as
-/// borrowed lines.
-fn lines<'said>(answers: &'said [(&'static str, String)]) -> Vec<(&'static str, &'said str)> {
-    let line = |(order, said): &'said (&'static str, String)| (*order, said.as_str());
-    answers.iter().map(line).collect()
-}
-
 /// Returns, for the file `file` asked of the tree of `recorded`: what
 /// the model reads with no root given, and what the fold of Python's
 /// answers gives with the own project first.
@@ -313,172 +306,72 @@ fn no_edge_goes_from_one_init_of_a_namespace_package_to_another() {
 
 /// A namespace package of several `__init__.py` inside a regular package that two projects hold is read with the importing file's own project first: the regular package closes the name.
 ///
-/// Scenario: A tree made here holds a regular package `top` in the projects `a` and `b`, each with a package `ns` inside it whose `__init__.py` extends its path, and a module `y` in that of `b` alone. A file of `a` asks `import top.ns.y`, and files of a third project ask that and `import top.ns.zz`. Two roots hold an `__init__.py` of `top.ns`, but a regular package stands above it, so its path is that package's one folder. The answers are those that `CPython` 3.15.2 gave through the repository's asker.
+/// Scenario: A recorded tree holds a regular package `top` in the projects `a` and `b`, each with a package `ns` inside it whose `__init__.py` extends its path, and a module `y` in that of `b` alone. A file of `a` asks `import top.ns.y`, and files of a third project ask that and `import top.ns.zz`. Two roots hold an `__init__.py` of `top.ns`, but a regular package stands above it, so its path is that package's one folder.
 ///
 /// Expected behavior:
 /// - for the file of `a`, its own project's two files are certain, and the module is a missing import, though the package of `b` holds it;
 /// - for the third project's file, the files of both projects and the module are possible, and nothing is written;
 /// - a module that neither holds is a missing import there, never an external package's;
-/// - each is what the fold of those answers gives.
+/// - each is what the fold of Python's recorded answers gives.
 #[test]
 fn several_inits_inside_a_regular_package_leave_the_own_project_first() {
-    let lacks = |file: &str, name: &str| {
-        format!("[{file}] a/top/__init__.py a/top/ns/__init__.py ! ModuleNotFoundError {name}")
-    };
-    let found =
-        |file: &str| format!("[{file}] b/top/__init__.py b/top/ns/__init__.py b/top/ns/y.py");
-    let closed = "[u3] b/top/__init__.py b/top/ns/__init__.py ! ModuleNotFoundError top.ns.zz";
-    let (own, third) = (lacks("u1", "top.ns.y"), lacks("u2", "top.ns.y"));
-    let (of_b, by_b, neither) = (found("u1"), found("u2"), lacks("u3", "top.ns.zz"));
-    let recorded = answered(
-        "a b",
-        "d",
-        &[],
-        &[
-            ("a/top/__init__.py", ""),
-            ("a/top/ns/__init__.py", "path plain"),
-            ("a/top/ns/x.py", ""),
-            ("b/top/__init__.py", ""),
-            ("b/top/ns/__init__.py", "path plain"),
-            ("b/top/ns/y.py", ""),
-            ("a/u1.py", "import top.ns.y"),
-            ("d/u2.py", "import top.ns.y"),
-            ("d/u3.py", "import top.ns.zz"),
-        ],
-        &[
-            ("a/u1.py", &[("a>b", own.as_str()), ("b>a", of_b.as_str())]),
-            (
-                "d/u2.py",
-                &[("a>b", third.as_str()), ("b>a", by_b.as_str())],
-            ),
-            ("d/u3.py", &[("a>b", neither.as_str()), ("b>a", closed)]),
-        ],
-    );
+    let tree = "several-inits-inside-a-regular-package";
+    let asked = |file: &str| of_a_recorded_tree("hand", tree, file);
 
-    let ((first, of_first), (each, of_each)) =
-        (both(&recorded, "a/u1.py"), both(&recorded, "d/u2.py"));
-    let (lacking, of_lacking) = both(&recorded, "d/u3.py");
+    let ((first, of_first), (each, of_each)) = (asked("a/u1.py"), asked("d/u2.py"));
+    let (lacking, of_lacking) = asked("d/u3.py");
 
     let inits = "a/top/__init__.py a/top/ns/__init__.py b/top/__init__.py b/top/ns/__init__.py";
-    assert_eq!(
-        first,
-        gives(
-            "u1",
-            "a/top/__init__.py a/top/ns/__init__.py",
-            "",
-            "",
-            "top.ns.y"
-        )
-    );
-    assert_eq!(
-        each,
-        gives("u2", "", &format!("{inits} b/top/ns/y.py"), "", "")
-    );
+    let own = "a/top/__init__.py a/top/ns/__init__.py";
+    assert_eq!(first, gives("u1", own, "", "", "top.ns.y"));
+    let found = format!("{inits} b/top/ns/y.py");
+    assert_eq!(each, gives("u2", "", &found, "", ""));
     assert_eq!(lacking, gives("u3", "", inits, "", "top.ns.zz"));
     assert_eq!((of_first, of_each, of_lacking), (first, each, lacking));
 }
 
 /// Where a root that two projects give holds a name as a package, and a root that one of them alone gives holds it as a module, each project's file reads the name as its own project's order has it.
 ///
-/// Scenario: A tree made here has a top project that gives the roots `lib` and then `inner/src`, a project inside it that gives `inner/src` alone, and a third project. `lib` holds a module `p`, and `inner/src` a package `p` whose `__init__.py` extends its path, with a module `x`. A file of each project asks `import p.x`. The answers are those that `CPython` 3.15.2 gave through the repository's asker, on each order of the three roots.
+/// Scenario: A recorded tree has a top project that gives the roots `lib` and then `inner/src`, a project inside it that gives `inner/src` alone, and a third project. `lib` holds a module `p`, and `inner/src` a package `p` whose `__init__.py` extends its path, with a module `x`. A file of each project asks `import p.x`.
 ///
 /// Expected behavior:
 /// - for the top's file, `lib` stands before `inner/src`: the module `p` is named, for certain, and the statement writes a missing import;
 /// - for the inner project's file, `inner/src` stands first: the package's file and its module are certain;
 /// - for the third project's file, the two stand in either order: each of the three files is possible, and nothing is written;
-/// - each is what the fold of those answers gives.
+/// - each is what the fold of Python's recorded answers gives.
 #[test]
 fn a_root_of_two_projects_stands_where_each_importing_file_s_project_has_it() {
-    let module = |file: &str| format!("[{file}] lib/p.py ! ModuleNotFoundError p.x");
-    let package = |file: &str| format!("[{file}] inner/src/p/__init__.py inner/src/p/x.py");
-    let on_each = |file: &str| {
-        let orders = [
-            "lib>inner/src>other",
-            "lib>other>inner/src",
-            "other>lib>inner/src",
-        ];
-        let later = [
-            "inner/src>lib>other",
-            "inner/src>other>lib",
-            "other>inner/src>lib",
-        ];
-        let closed = orders.map(|order| (order, module(file)));
-        let found = later.map(|order| (order, package(file)));
-        [closed, found].concat()
-    };
-    let (top, inner, other) = (on_each("u1"), on_each("u2"), on_each("u3"));
-    let (top, inner, other) = (lines(&top), lines(&inner), lines(&other));
-    let recorded = answered(
-        "lib inner/src other",
-        "",
-        &[
-            (".", "lib inner/src"),
-            ("inner", "inner/src"),
-            ("other", "other"),
-        ],
-        &[
-            ("lib/p.py", ""),
-            ("inner/src/p/__init__.py", "path plain"),
-            ("inner/src/p/x.py", ""),
-            ("lib/u1.py", "import p.x"),
-            ("inner/src/u2.py", "import p.x"),
-            ("other/u3.py", "import p.x"),
-        ],
-        &[
-            ("lib/u1.py", top.as_slice()),
-            ("inner/src/u2.py", inner.as_slice()),
-            ("other/u3.py", other.as_slice()),
-        ],
-    );
+    let tree = "a-root-of-two-projects-and-a-name-as-two-things";
+    let asked = |file: &str| of_a_recorded_tree("hand", tree, file);
 
-    let ((first, of_first), (second, of_second)) = (
-        both(&recorded, "lib/u1.py"),
-        both(&recorded, "inner/src/u2.py"),
-    );
-    let (third, of_third) = both(&recorded, "other/u3.py");
+    let ((first, of_first), (second, of_second)) = (asked("lib/u1.py"), asked("inner/src/u2.py"));
+    let (third, of_third) = asked("other/u3.py");
 
     let package = "inner/src/p/__init__.py inner/src/p/x.py";
     assert_eq!(first, gives("u1", "lib/p.py", "", "", "p.x"));
     assert_eq!(second, gives("u2", package, "", "", ""));
-    assert_eq!(
-        third,
-        gives("u3", "", &format!("{package} lib/p.py"), "", "")
-    );
+    let each = format!("{package} lib/p.py");
+    assert_eq!(third, gives("u3", "", &each, "", ""));
     assert_eq!((of_first, of_second, of_third), (first, second, third));
 }
 
 /// Under given roots, the folders of a package's path keep the order of the path above them, the folder of an `__init__.py` that ran standing before the roots' order.
 ///
-/// Scenario: A tree made here has three roots. The third holds a package `ns` whose `__init__.py` extends its path; the second a package `ns.sub` whose `__init__.py` extends its path; and the first and the third each a module `x` under their folder `ns/sub`. A file of the first root asks `import ns.sub.x`. Python puts the third root's folder first on the path of `ns`, and so, after the folder of the `__init__.py` of `ns.sub`, on the path of `ns.sub`. The answer is the one that `CPython` 3.15.2 gave through the repository's asker, the same on every order; the model reads the tree under the roots given with the first root first.
+/// Scenario: A recorded tree has three roots. The third holds a package `ns` whose `__init__.py` extends its path; the second a package `ns.sub` whose `__init__.py` extends its path; and the first and the third each a module `x` under their folder `ns/sub`. A file of the first root asks `import ns.sub.x`. Python puts the third root's folder first on the path of `ns`, and so, after the folder of the `__init__.py` of `ns.sub`, on the path of `ns.sub`. The model reads the tree under the roots given with the first root first.
 ///
 /// Expected behavior:
 /// - the two `__init__.py` are certain, and so is the module of the third root, which stands before the first root's on the path of `ns.sub`;
 /// - the module of the first root gets no edge, though its root stands first;
-/// - that is what Python's answer on that order gives.
+/// - that is what Python's recorded answer on that order gives.
 #[test]
 fn under_given_roots_a_package_two_levels_down_keeps_the_order_of_the_path_above() {
-    let said = "[u] r2/ns/__init__.py r1/ns/sub/__init__.py r2/ns/sub/x.py";
-    let orders = [
-        "r0>r1>r2", "r0>r2>r1", "r1>r0>r2", "r1>r2>r0", "r2>r0>r1", "r2>r1>r0",
-    ];
-    let answers = orders.map(|order| (order, said));
-    let recorded = answered(
-        "r0 r1 r2",
-        "",
-        &[],
-        &[
-            ("r2/ns/__init__.py", "path plain"),
-            ("r1/ns/sub/__init__.py", "path plain"),
-            ("r0/ns/sub/x.py", ""),
-            ("r2/ns/sub/x.py", ""),
-            ("r0/u.py", "import ns.sub.x"),
-        ],
-        &[("r0/u.py", answers.as_slice())],
-    );
+    let recording = recording("hand");
+    let named = |one: &&Recorded| one.tree.name == "a-package-two-levels-down";
+    let recorded = recording.trees.iter().find(named).unwrap();
     let order: Vec<String> = ["r0", "r1", "r2"].map(str::to_owned).to_vec();
 
     let model = modelled(&recorded.tree, &order).remove("r0/u.py").unwrap();
-    let python = folded(&recorded, "r0/u.py", &Policy::Given(order))
+    let python = folded(recorded, "r0/u.py", &Policy::Given(order))
         .unwrap()
         .gives;
 

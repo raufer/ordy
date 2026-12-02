@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A graph given as its codebase is written, by its projects: each file read in its own search order by the reference model, and a list of projects that cannot be read refused at its line.
+//! A graph given as its codebase is written, by its projects: each file's statements read by the reference model on the orders of the roots that are allowed for them, and a list of projects that cannot be read refused at its line.
 
 use model::Model;
 
@@ -82,14 +82,14 @@ fn changed(from: &str, to: &str) -> String {
     PROJECTS.replacen(from, to, 1)
 }
 
-/// A graph given by its projects is read in each file's own search order: a module that two projects hold is its own project's for a file of either, and each is possible for a file of a third.
+/// A graph given by its projects is read with each file's own project first: a module that two projects hold is its own project's for a file of either, and each is possible for a file of a third.
 ///
 /// Scenario: a case gives its graph as four files of three projects, each rooted at its own folder: `a` and `b` each hold `utils.py`, and `a/main.py` and `c/main.py` each import `utils`. It judges a forbid of `a/main.py` to the other project's `utils.py`, and a forbid of `c/main.py` to both, and asks the imports of `a/main.py`.
 ///
 /// Expected behavior:
 /// - the case holds, having compared two judgments and one set: the first forbid is kept, since `a/main.py` names its own project's module alone; the second is possibly broken, by a possible breach to each module; and `a/main.py` names `a/utils.py`.
 #[test]
-fn a_graph_given_by_its_projects_is_read_in_each_file_s_search_order() {
+fn a_graph_given_by_its_projects_is_read_with_each_file_s_own_project_first() {
     let checked = checked("projects.md", PROJECTS, &Model, &pages());
 
     assert_eq!(

@@ -5,14 +5,14 @@ use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{built, defines, lacks, loaded, may, module, says, stated, sure};
 use crate::{Graph, Head};
 
-/// A root that two projects give is each one's own, where its own order of roots has it, so a file of a third project gets a possible edge to the first copy of each.
+/// A root that two projects give is each one's own, where its own order of roots has it, so a file of a third project, whose statements are read on each order of the two, gets a possible edge to what each order gives.
 ///
 /// Scenario: the project `left` states the roots `left` and `shared`, in that order, the project `right` states `shared` and `right`, and `third` states its own folder. `left` and `shared` each hold `tool.py` and a regular package `pack`, of which the one in `shared` alone holds `deep.py`; `right` holds `other.py`. `third/main.py` holds `import tool` and `import pack.deep`. Python loads `left/tool.py` on the path of `left`, and `shared/tool.py` on the path of `right`.
 ///
 /// Expected behavior:
 /// - `third/main.py` has a possible edge to each `tool.py`, and no certain one;
-/// - it writes no missing import: the reading in the copy of `right` gives `pack.deep`;
-/// - its edges of `import pack.deep` are possible: to `left/pack/__init__.py`, which the reading in `left` names, and to `shared/pack/deep.py`, with `shared/pack/__init__.py` on the way.
+/// - it writes no missing import: the order that has `right` before `left` gives `pack.deep`;
+/// - its edges of `import pack.deep` are possible: to `left/pack/__init__.py`, which the order that has `left` before `right` names, and to `shared/pack/deep.py`, with `shared/pack/__init__.py` on the way.
 #[test]
 fn a_root_that_two_projects_give_is_each_one_s_own_at_its_own_place() {
     let main = vec![module("tool"), module("pack.deep")];
@@ -75,7 +75,7 @@ fn a_root_that_two_projects_give_is_tried_once() {
     assert_eq!(loaded(&graph, "left/app.py"), expected);
 }
 
-/// The copy of each other project is the first that the project's own order gives, wherever its roots stand in the importing file's order.
+/// A module that two roots hold is, for a file of a third project, the one of the root that stands first on each order of the other two projects, each of which gives its roots in its own order.
 ///
 /// Scenario: the project `left` states the roots `shared` and `left`, the project `right` states `right` and then `shared`, and `third` states its own folder. `shared` and `right` each hold `gear.py`. `third/main.py` holds `import gear`. Python loads `shared/gear.py` on the path of `left`, and `right/gear.py` on the path of `right`.
 ///

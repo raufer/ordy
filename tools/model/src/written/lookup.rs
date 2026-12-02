@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a dotted name gives a file: each outcome that an order of the roots gives it, over the orders that are allowed for the name and that count for the file (2.19, 2.20, 2.36 and 2.54 to 2.56 of `docs/spec/graph.md`).
+//! What a dotted name gives a file: each outcome that an order of the roots gives it, over the orders that are allowed for the name and that count for the file (2.19, 2.20, 2.36, 2.54 to 2.56 and 2.59 of `docs/spec/graph.md`).
 //!
 //! `lookup/walk.rs` looks one name up as a tree of choices, with no order
 //! gone over, and `lookup/statement.rs` reads one import on each way so
@@ -166,7 +166,7 @@ impl<'c> Lookup<'c> {
 
     /// Returns whether the name of `parts` passes, on `way`, through a
     /// namespace package of which at least two roots hold an
-    /// `__init__.py` and at least two projects give such a root (2.36):
+    /// `__init__.py` and at least two projects give such a root (2.59):
     /// for a prefix of the name the way takes an `__init__.py` that
     /// extends its path, with no regular package and no module before
     /// it, and the roots that hold an `__init__.py` of that prefix are
@@ -191,7 +191,7 @@ impl<'c> Lookup<'c> {
     }
 
     /// Returns the outcomes of the name of `parts`, written in the file
-    /// (2.36, 2.56): over the orders that have the file's own project
+    /// (2.36, 2.56, 2.59): over the orders that have the file's own project
     /// first, or, where on one of them that counts the name passes
     /// through a namespace package of which at least two roots hold an
     /// `__init__.py` and at least two projects give such a root, over

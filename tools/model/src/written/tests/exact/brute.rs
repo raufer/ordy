@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::graph::Certainty;
+use crate::recorded::orders_of;
 
 use super::super::super::{
     AsRead, Codebase, Found, Given, Import, Imported, Origin, look_up, module_name, read,
@@ -68,21 +69,6 @@ pub(super) struct Orders {
     of_projects: Vec<(usize, usize)>,
     /// One run for each order of the roots.
     runs: Vec<Run>,
-}
-
-/// Returns each order of `count` things, as their places.
-fn each_order(count: usize) -> Vec<Vec<usize>> {
-    let mut orders = vec![Vec::new()];
-    for _ in 0..count {
-        let mut longer = Vec::new();
-        for order in orders {
-            for place in (0..count).filter(|place| !order.contains(place)) {
-                longer.push([order.as_slice(), &[place]].concat());
-            }
-        }
-        orders = longer;
-    }
-    orders
 }
 
 /// Returns what the statement of `file` gives in `read`, a codebase read
@@ -169,7 +155,7 @@ impl Orders {
     pub(super) fn of(drawn: &Drawn) -> Self {
         let mut flat: Vec<Vec<String>> = Vec::new();
         let mut of_projects = Vec::new();
-        for order in each_order(drawn.projects.len()) {
+        for order in orders_of(drawn.projects.len()) {
             let mut roots: Vec<String> = Vec::new();
             for root in order.iter().flat_map(|project| &drawn.projects[*project].1) {
                 if !roots.contains(root) {
@@ -207,7 +193,7 @@ impl Orders {
 /// Returns whether, on the order of `run`, the name of `parts` passes
 /// through a namespace package of which at least two roots of `drawn`
 /// hold an `__init__.py` and at least two projects give such a root
-/// (2.36): a prefix of the name gives an `__init__.py` that extends its
+/// (2.59): a prefix of the name gives an `__init__.py` that extends its
 /// path, with only such files and packages with no file before it, and
 /// so many roots hold an `__init__.py` of that prefix.
 fn passes_through(drawn: &Drawn, parts: &[String], file: &str, run: &Run) -> bool {
@@ -271,7 +257,7 @@ fn on_order(run: &Run, file: &str, imported: &Imported, module: Option<&str>) ->
 /// those by which an order with its own project first gives it (1.10).
 /// The orders allowed are those with its own project first, or every
 /// order where the name passes through a namespace package of several
-/// `__init__.py` on one of those that counts (2.36); an order counts
+/// `__init__.py` on one of those that counts (2.59); an order counts
 /// where it gives the file for its module name, and every order for a
 /// file that has none (2.56). An edge is certain where every order that
 /// counts gives a certain edge to its file, and possible otherwise

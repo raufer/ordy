@@ -198,3 +198,38 @@ fn an_order_that_three_projects_could_stand_in_only_round_a_ring_is_no_allowed_o
     ];
     assert_eq!(edges, expected);
 }
+
+/// A file's own statements give no edge on an allowed order that does not count for the file.
+///
+/// Scenario: the projects `pa` and `pb` each give their own folder as their root. `pa/ns/__init__.py` and `pb/ns/__init__.py` each bind `__path__`; `pa/ns/m.py` holds `import ns`, and `pb/ns/m.py` holds nothing. Two roots hold an `__init__.py` of `ns` and two projects give them, so the statement is read with the projects in any order (2.59). With `pa` first the name `ns.m` gives `pa/ns/m.py`, which is its module name; with `pb` first it gives `pb/ns/m.py`, so that order does not count for `pa/ns/m.py` (2.56). Through the repository's asker `CPython` 3.15.2 answered `[ns.m] pa/ns/__init__.py` with `pa` first; with `pb` first, where it runs the file by its path and as no module, it answered `[-] pb/ns/__init__.py`.
+///
+/// Expected behavior:
+/// - `pa/ns/m.py` has the module name `ns.m`;
+/// - its one edge is to `pa/ns/__init__.py`, for certain: the one order that counts gives it, and no edge goes to `pb/ns/__init__.py`.
+#[test]
+fn a_file_s_own_statements_give_no_edge_on_an_order_that_does_not_count_for_it() {
+    let files = [
+        "pa/ns/__init__.py",
+        "pa/ns/m.py",
+        "pb/ns/__init__.py",
+        "pb/ns/m.py",
+    ];
+    let projects: [(&str, &[&str]); 2] = [("pa", &["pa"]), ("pb", &["pb"])];
+    let imports = [(
+        "pa/ns/m.py",
+        crate::written::Import::module("ns", crate::graph::Loads::AtImport),
+    )];
+    let binds = [
+        ("pa/ns/__init__.py", "__path__"),
+        ("pb/ns/__init__.py", "__path__"),
+    ];
+    let codebase = by_project(&files, &projects, &imports, &binds);
+
+    let name = module_name("pa/ns/m.py", &codebase);
+    let edges = edges_from(&codebase, "pa/ns/m.py");
+
+    assert_eq!(name.as_deref(), Some("ns.m"));
+    let named = crate::graph::IMPORT_STATEMENT;
+    let expected = [("pa/ns/__init__.py".to_owned(), true, named.to_owned())];
+    assert_eq!(edges, expected);
+}

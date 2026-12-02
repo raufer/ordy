@@ -2,7 +2,7 @@
 //! The names that are kept as a namespace package's, a statement read with the projects in any order on the word of one order, and an order of three projects that no run has (2.36, 2.53 and 2.59 of `docs/spec/graph.md`). Beside the last two stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
-use super::{built, defines, loaded, may, module, says, stated};
+use super::{built, defines, loaded, may, module, says, stated, sure};
 use crate::{Borne, Graph, Head, Way};
 
 /// Returns the facts of an `__init__.py` that binds `__path__` at its top
@@ -175,4 +175,32 @@ fn a_name_that_passes_gives_each_init_also_under_a_root_of_a_project_with_no_fil
         may("a/ns/__init__.py", IMPORT_STATEMENT),
     ];
     assert_eq!(loaded(&graph, "a/u.py"), expected);
+}
+
+/// A file's own statements give no edge on an allowed order that does not count for the file.
+///
+/// Scenario: the projects `pa` and `pb` each state their own folder as their root, and the top holds no project. `pa/ns/__init__.py` and `pb/ns/__init__.py` each bind `__path__`; `pa/ns/m.py` holds `import ns`, and `pb/ns/m.py` holds nothing. Two roots hold an `__init__.py` of `ns` and two projects give them, so the statement is read with the projects in any order. With `pa` first the name `ns.m` gives `pa/ns/m.py`, which is its module name; with `pb` first it gives `pb/ns/m.py`, so that order does not count for `pa/ns/m.py`. Through the repository's asker `CPython` 3.15.2 answered `[ns.m] pa/ns/__init__.py` with `pa` first; with `pb` first, where it runs the file by its path and as no module, it answered `[-] pb/ns/__init__.py`.
+///
+/// Expected behavior:
+/// - `pa/ns/m.py` has the module name `ns.m`;
+/// - its one edge is to `pa/ns/__init__.py`, for certain: the one order that counts gives it;
+/// - it has no edge to `pb/ns/__init__.py`, which Python loads from it only on the order that does not count.
+#[test]
+fn a_file_s_own_statements_give_no_edge_on_an_order_that_does_not_count_for_it() {
+    let files = [
+        ("pa/ns/__init__.py", extending()),
+        ("pa/ns/m.py", says(vec![module("ns")], vec![])),
+        ("pb/ns/__init__.py", extending()),
+        ("pb/ns/m.py", says(vec![], vec![])),
+    ];
+    let found = stated(&[("pa", &["pa"]), ("pb", &["pb"])]);
+
+    let snapshot = built(&files, &found).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let from = graph.file("pa/ns/m.py").unwrap();
+    assert_eq!(graph.module(from), Some("ns.m"));
+    let edges = loaded(&graph, "pa/ns/m.py");
+    assert_eq!(edges, [sure("pa/ns/__init__.py", IMPORT_STATEMENT)]);
+    assert!(!edges.iter().any(|edge| edge.0 == "pb/ns/__init__.py"));
 }

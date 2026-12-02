@@ -96,3 +96,70 @@ fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the
     assert!(through.contains(&sure("p000/air/providers/reg/y.py", IMPORT_STATEMENT)));
     assert!(of_the_codebase < 30_000, "{of_the_codebase}");
 }
+
+/// A package that every project lists among its roots is walked once for them all, and not once for each project.
+///
+/// Scenario: A codebase of six projects is made beside the top. Each project `proj/pN` states three roots: its own `src`, which holds a package `appN` with a `main.py`, and the two shared folders `shared/s0` and `shared/s1`, each of which holds a package `company` whose `__init__.py` binds `__path__`, and under it ten packages `libN`, each with a module `m.py`. Each `main.py` holds `import company.lib0.m`. The whole codebase is linked, and the names that the walk of the names goes below are counted: one for each name that it keeps to read what stands under it.
+///
+/// Expected behavior:
+/// - each `main.py` loads `shared/s0/company/lib0/m.py` for certain;
+/// - the walk goes below fewer than 150 names: the 40 names under the shared package, met again under the one folder that each is on every order, are not walked again for each of the six projects, which would be more than 300.
+#[test]
+fn a_package_that_every_project_lists_is_walked_once_for_them_all() {
+    let empty = || says(vec![], vec![]);
+    let extending = || says(vec![], vec![defines("__path__", &[])]);
+    let mut files = Vec::new();
+    for shared in 0..2 {
+        let company = format!("shared/s{shared}/company");
+        files.push((format!("{company}/__init__.py"), extending()));
+        for lib in 0..10 {
+            let folder = format!("{company}/lib{}", shared * 10 + lib);
+            files.push((format!("{folder}/__init__.py"), empty()));
+            files.push((format!("{folder}/m.py"), empty()));
+        }
+    }
+    for at in 0..6 {
+        let app = format!("proj/p{at}/src/app{at}");
+        let main = says(vec![module("company.lib0.m")], vec![]);
+        files.push((format!("{app}/__init__.py"), empty()));
+        files.push((format!("{app}/main.py"), main));
+    }
+    let folders: Vec<String> = (0..6).map(|at| format!("proj/p{at}")).collect();
+    let sources: Vec<String> = folders
+        .iter()
+        .map(|folder| format!("{folder}/src"))
+        .collect();
+    let roots: Vec<[&str; 3]> = sources
+        .iter()
+        .map(|source| [source.as_str(), "shared/s0", "shared/s1"])
+        .collect();
+    let mut projects: Vec<(&str, &[&str])> = vec![(".", &["."])];
+    let stating = folders.iter().zip(&roots);
+    projects.extend(stating.map(|(folder, roots)| (folder.as_str(), roots.as_slice())));
+    let found = stated(&projects);
+    let mut written = Vec::new();
+    for (path, facts) in &files {
+        written.push(Written {
+            path,
+            kind: Kind::Source,
+            facts,
+        });
+    }
+    let codebase = Codebase {
+        files: written,
+        found: &found,
+        lazy: LazyMode::Normal,
+    };
+    counted::walked();
+
+    let snapshot = link(&codebase).unwrap().freeze().unwrap();
+    let of_the_shared = counted::walked();
+
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    for at in 0..6 {
+        let edges = loaded(&graph, &format!("proj/p{at}/src/app{at}/main.py"));
+        let module = sure("shared/s0/company/lib0/m.py", IMPORT_STATEMENT);
+        assert!(edges.contains(&module), "{at}");
+    }
+    assert!(of_the_shared < 150, "{of_the_shared}");
+}

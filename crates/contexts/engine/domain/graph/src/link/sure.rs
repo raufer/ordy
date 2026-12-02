@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Whether, on some order of a way, the file of `a.b` makes the name `c` without loading the file of `a.b.c`: it makes the name where it defines it, or where an import of its own that binds it names another file on that order; and it loads the module where a statement of its own that stands at import names that file or loads it on the way, the file read as the module that each order runs it as; a statement `from a.b import c` of its own by whose line the file may have made the name `c` loads only what it loads before the last part of its name (2.24 and 2.52 of `docs/spec/graph.md`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use facts::Imported;
 
@@ -138,9 +138,6 @@ impl<'given> Asking<'_, '_, 'given> {
             let names =
                 |(_, way): &(Option<usize>, &Way)| named(way, &asked, &may_make) == Some(target);
             let naming = outcomes.ways().filter(names).count();
-            if naming == 0 {
-                return Some(false);
-            }
             each &= naming == outcomes.ways().count();
         }
         each.then_some(true)
@@ -305,11 +302,7 @@ impl<'given> Asking<'_, '_, 'given> {
         assumed: Assumed,
     ) -> bool {
         let mut owed = vec![(0_usize, assumed)];
-        let mut seen = BTreeSet::new();
         while let Some((at, assumed)) = owed.pop() {
-            if !seen.insert((at, assumed)) {
-                continue;
-            }
             let Some(import) = binder.at_import.get(at) else {
                 return false;
             };

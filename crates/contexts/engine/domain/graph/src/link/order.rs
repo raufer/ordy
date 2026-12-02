@@ -375,11 +375,12 @@ pub(super) fn searched(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<
     }
 }
 
-/// Two counts of this thread, so that a test can hold the lookups to
+/// Three counts of this thread, so that a test can hold the lookups to
 /// asking little of the order: the questions put, one for each way and
-/// each choice that it is asked to take; and the steps taken to answer
+/// each choice that it is asked to take; the steps taken to answer
 /// them, one for each project that a pair of roots asks of and each
-/// time a project that waits is looked at.
+/// time a project that waits is looked at; and the names that the walk
+/// of the names goes below.
 #[cfg(test)]
 pub(super) mod counted {
     use std::cell::Cell;
@@ -414,5 +415,22 @@ pub(super) mod counted {
     /// count again.
     pub(in crate::link) fn steps() -> usize {
         STEPS.with(Cell::take)
+    }
+
+    thread_local! {
+        /// How many names the walk of the names went below on this
+        /// thread.
+        static WALKED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Counts one name that the walk of the names goes below.
+    pub(in crate::link) fn walk() {
+        WALKED.with(|walked| walked.set(walked.get() + 1));
+    }
+
+    /// Returns how many names the walk of the names went below on this
+    /// thread, and starts the count again.
+    pub(in crate::link) fn walked() -> usize {
+        WALKED.with(Cell::take)
     }
 }

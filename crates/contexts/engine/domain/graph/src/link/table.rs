@@ -29,22 +29,10 @@ struct Visit {
     /// The orders that it is read on with the projects in any order
     /// (2.59); none where it is read with a project first.
     any: Option<Group>,
-    /// Whether it is read in a walk under one folder.
-    under: Walk,
 }
 
-/// Whether a name is read in a walk under one folder.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Walk {
-    /// It is read from the roots, or below a name that is several
-    /// folders.
-    Open,
-    /// It is read below a name that is one folder on each of its orders.
-    UnderOneFolder,
-}
-
-/// What one walk under one folder is known by: the name that it starts
-/// at, and each folder that the name is there, with whether a folder
+/// What one walk under one folder is known by: the name that it is at,
+/// and each folder that the name is there, with whether a folder
 /// outside the codebase may hold a part that it lacks.
 type Under = (String, Vec<(Option<Place>, bool)>);
 
@@ -55,18 +43,17 @@ struct Table {
     given: BTreeMap<String, BTreeSet<usize>>,
     /// The names read, as the orders that each was read on take it.
     seen: BTreeSet<usize>,
-    /// Each walk under one folder made with a project first, by what it
-    /// is known by: what stands under one folder alone is the same on
-    /// every order, and is walked once. A name beneath it that passes
-    /// through a namespace package of which several roots hold an
-    /// `__init__.py` is read in any order by the walk that first meets
-    /// it: a name that is one folder, with every part above it a
-    /// namespace package, is a module in each other place that holds it,
-    /// so what stands beneath it is on every order what that one folder
-    /// gives, or nothing.
+    /// Each walk under one folder made, with a project first or with the
+    /// projects in any order, by what it is known by: what stands under
+    /// one folder alone is the same on every order, and is walked once,
+    /// which the count of names walked in `tests/counted.rs` holds. A
+    /// name beneath it that passes through a namespace package of which
+    /// several roots hold an `__init__.py` is read in any order by the
+    /// walk that first meets it: a name that is one folder, with every
+    /// part above it a namespace package, is a module in each other
+    /// place that holds it, so what stands beneath it is on every order
+    /// what that one folder gives, or nothing.
     walked: BTreeSet<Under>,
-    /// Those made with the projects in any order.
-    walked_in_any_order: BTreeSet<Under>,
     /// The names read on every order, with the projects in any order:
     /// what such a name gives, and each longer name, holds whatever any
     /// fewer orders give.
@@ -97,7 +84,6 @@ impl Table {
                 name,
                 state,
                 any: visit.any,
-                under: visit.under,
             };
             self.arrive(lookups, read);
         }
@@ -120,7 +106,6 @@ impl Table {
                 name: name.to_owned(),
                 state: lookups.look_up(None, *group, name),
                 any: Some(*group),
-                under: Walk::Open,
             };
             self.arrive(lookups, read);
         }
@@ -130,7 +115,7 @@ impl Table {
     /// Keeps what the name of `visit` gives, and its longer names to
     /// read, unless they were read: as the same orders take it, or under
     /// the one folder that the name is on each of them.
-    fn arrive(&mut self, lookups: &Lookups<'_, '_>, mut visit: Visit) {
+    fn arrive(&mut self, lookups: &Lookups<'_, '_>, visit: Visit) {
         let ways = lookups.ways(visit.state);
         let live: Vec<&Way> = ways.iter().filter(|way| way.lacks.is_none()).collect();
         if live.is_empty() {
@@ -147,22 +132,18 @@ impl Table {
         if !self.seen.insert(visit.state) {
             return;
         }
-        if visit.under == Walk::Open && live.iter().all(|way| way.path.closed()) {
+        if live.iter().all(|way| way.path.closed()) {
             let place = |way: &&Way| (way.path.places().next().copied(), way.open);
             let mut places: Vec<(Option<Place>, bool)> = live.iter().map(place).collect();
             places.sort_unstable();
             places.dedup();
             let under = (visit.name.clone(), places);
-            let walked = if visit.any.is_some() {
-                self.walked.contains(&under) || !self.walked_in_any_order.insert(under)
-            } else {
-                !self.walked.insert(under)
-            };
-            if walked {
+            if !self.walked.insert(under) {
                 return;
             }
-            visit.under = Walk::UnderOneFolder;
         }
+        #[cfg(test)]
+        super::order::counted::walk();
         self.pending.push(visit);
     }
 }
@@ -193,7 +174,6 @@ pub(super) fn given(
             name: String::new(),
             state: lookups.top(*first, *own),
             any: first.is_none().then_some(*own),
-            under: Walk::Open,
         };
         table.pending.push(top);
         while let Some(visit) = table.pending.pop() {

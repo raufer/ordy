@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The questions `why`, `reach` and `dependents`: an engine's answer, spelled as the published chain or set, or as its refusal (`docs/spec/questions.md`).
+
+use formats::{Edge, HopWord as Word, Member, PROGRAM, Refusal, Revision, Selection, echo};
+
+use crate::engine::{Asked, Engine};
+use crate::question::{Chain, Found, Hop, HopWord, Members, Part, Question, Sure, Unasked};
+
+use super::refused::Refused;
+
+/// What a face is handed for a question that is answered: the answer in
+/// the published language, and what its sets name where each is one node,
+/// which a next action may name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answered<T> {
+    /// The answer, in the published language.
+    pub answer: T,
+    /// What the sets name, where each is one node.
+    pub found: Found,
+}
+
+/// Names the question spelled, which names its parts in its own way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Of {
+    /// `why`.
+    Why,
+    /// `reach`.
+    Reach,
+    /// `dependents`.
+    Dependents,
+}
+
+impl Of {
+    /// Returns `part` as the published refusal names it: the set asked of
+    /// as `<from>`, or `<to>` for `dependents`, and every other part by its
+    /// option.
+    const fn part(self, part: Part) -> &'static str {
+        match part {
+            Part::Asked => match self {
+                Self::Why | Self::Reach => "<from>",
+                Self::Dependents => "<to>",
+            },
+            Part::To => "--to",
+            Part::Avoiding => "--avoiding",
+            Part::Only => "--only",
+            Part::Exclude => "--exclude",
+        }
+    }
+}
+
+/// The option that gives a question's point.
+const WHEN: &str = "--when";
+
+/// Returns how surely, as a format writes it.
+const fn edge(sure: Sure) -> Edge {
+    match sure {
+        Sure::Certain => Edge::Certain,
+        Sure::Possible => Edge::Possible,
+    }
+}
+
+/// Returns a hop word, as a format writes it.
+const fn word(word: HopWord) -> Word {
+    match word {
+        HopWord::AtImport => Word::AtImport,
+        HopWord::Later => Word::Later,
+        HopWord::ForTypes => Word::ForTypes,
+    }
+}
+
+/// Returns `hop` in the published language.
+fn hop(hop: &Hop) -> formats::Hop {
+    formats::Hop {
+        file: hop.file.clone(),
+        line: hop.line.map(u64::from),
+        imports: hop.imports.clone(),
+        edge: edge(hop.sure),
+        when: word(hop.when),
+        mechanism: hop.mechanism.clone(),
+    }
+}
+
+/// Returns the producer of the program at `version`.
+fn producer(version: &str) -> String {
+    format!("{PROGRAM} {version}")
+}
+
+/// Returns `chain` in the published language, as the program at `version` wrote it.
+fn chain(chain: &Chain, version: &str) -> formats::Chain {
+    formats::Chain {
+        producer: producer(version),
+        revision: Revision::Working,
+        from: chain.from.clone(),
+        to: chain.to.clone(),
+        when: chain.when.clone(),
+        avoiding: chain.avoiding.clone(),
+        chain: chain.witness.as_ref().map(|witness| formats::Proof {
+            certainty: edge(witness.sure),
+            weakest: witness.weakest.map(word),
+            start: witness.start.clone(),
+            end: witness.end.clone(),
+            hops: witness.hops.iter().map(hop).collect(),
+        }),
+    }
+}
+
+/// Returns `members` in the published language, as the program at `version` wrote it.
+fn selection(members: &Members, version: &str) -> Selection {
+    let listed = |members: &[(String, Sure)]| {
+        formats::Members::of(
+            members
+                .iter()
+                .map(|(name, sure)| Member {
+                    name: name.clone(),
+                    certainty: edge(*sure),
+                })
+                .collect(),
+        )
+    };
+    Selection {
+        producer: producer(version),
+        revision: Revision::Working,
+        selector: members.selector.clone(),
+        when: members.when.clone(),
+        files: listed(&members.files),
+        packages: listed(&members.packages),
+    }
+}
+
+/// Returns the refusal of the question `of` asked from `folder`, as
+/// `unasked` says why it is not answered, each text that it carries cut
+/// as an output cuts a caller's text.
+fn refused(of: Of, folder: &str, unasked: Unasked) -> Box<Refused> {
+    let (refusal, nearest) = match unasked {
+        Unasked::Unanswered(unanswered) => return Box::new(Refused::of(folder, unanswered)),
+        Unasked::NoPoint { value } => (Refusal::invalid_point(WHEN, &echo(&value)), Vec::new()),
+        Unasked::NoSelector { part, at, why } => (
+            Refusal::invalid_selector(of.part(part), &at.to_string(), &echo(&why)),
+            Vec::new(),
+        ),
+        Unasked::NamesNothing {
+            part,
+            selector,
+            nearest,
+        } => (
+            Refusal::names_nothing(of.part(part), &echo(&selector)),
+            nearest,
+        ),
+    };
+    Box::new(Refused {
+        refusal,
+        found: None,
+        nearest,
+    })
+}
+
+/// Returns the witness that `question` asks from the folder that `asked`
+/// names, as `engine` answers it, in the published language, for the
+/// program at `version`, with what its sets name where each is one node.
+///
+/// # Errors
+///
+/// The refusal of the reason that the engine's answer names, in the order
+/// of 4.7 of `docs/spec/questions.md`: `invalid_point`; the refusals of
+/// `profile` that finding the repository gives; `invalid_selector`; the
+/// refusals of reading and building the graph; `names_nothing`, with the
+/// nearest files where its set is one path. A refusal is handed in a box.
+pub fn why(
+    engine: &dyn Engine,
+    asked: &Asked,
+    question: &Question,
+    version: &str,
+) -> Result<Answered<formats::Chain>, Box<Refused>> {
+    match engine.why(asked, question) {
+        Ok(answer) => Ok(Answered {
+            answer: chain(&answer, version),
+            found: answer.found,
+        }),
+        Err(unasked) => Err(refused(Of::Why, asked.folder(), unasked)),
+    }
+}
+
+/// Returns what the set of `question` reaches, asked from the folder that
+/// `asked` names, as `engine` answers it, in the published language, for
+/// the program at `version`.
+///
+/// # Errors
+///
+/// Those of [`why`].
+pub fn reach(
+    engine: &dyn Engine,
+    asked: &Asked,
+    question: &Question,
+    version: &str,
+) -> Result<Answered<Selection>, Box<Refused>> {
+    match engine.reach(asked, question) {
+        Ok(answer) => Ok(Answered {
+            answer: selection(&answer, version),
+            found: answer.found,
+        }),
+        Err(unasked) => Err(refused(Of::Reach, asked.folder(), unasked)),
+    }
+}
+
+/// Returns what reaches the set of `question`, asked from the folder that
+/// `asked` names, as `engine` answers it, in the published language, for
+/// the program at `version`.
+///
+/// # Errors
+///
+/// Those of [`why`].
+pub fn dependents(
+    engine: &dyn Engine,
+    asked: &Asked,
+    question: &Question,
+    version: &str,
+) -> Result<Answered<Selection>, Box<Refused>> {
+    match engine.dependents(asked, question) {
+        Ok(answer) => Ok(Answered {
+            answer: selection(&answer, version),
+            found: answer.found,
+        }),
+        Err(unasked) => Err(refused(Of::Dependents, asked.folder(), unasked)),
+    }
+}

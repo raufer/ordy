@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal; `projects.rs`, the list by project and the two totals of the standard library.
+//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal; `projects.rs`, the list by project and the two totals of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`.
 
 use formats::{Code, Reason};
 
@@ -9,12 +9,14 @@ use crate::profile::{
     Cycle, Dropped, Files, Imports, LeftOut, NotThrough, Passed, Profile, Root, Roots, Source,
     Unread, Why,
 };
+use crate::question::{Chain, Members, Question, Unasked};
 
 mod links;
 mod projects;
+mod questions;
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
-const AT: &str = "1.2.3";
+pub(super) const AT: &str = "1.2.3";
 
 /// Returns the paths `<stem>000.py` to the one numbered `count` less one, in order.
 fn numbered(stem: &str, count: usize) -> Vec<String> {
@@ -252,11 +254,30 @@ fn a_profile_of_a_fixed_revision_is_spelled_with_its_id_and_the_producer_with_th
 /// Answers every question as unanswered, for a folder that the caller never gave: the path that an engine knows a folder by.
 struct Elsewhere;
 
+impl Elsewhere {
+    /// Returns the refusal of every question: the folder unknown, by the engine's own path.
+    fn unknown() -> Unanswered {
+        Unanswered::NoSuchFolder {
+            folder: "/srv/checkouts/known-by-another-path".to_owned(),
+        }
+    }
+}
+
 impl Engine for Elsewhere {
     fn profile(&self, _: &Asked) -> Result<Profile, Unanswered> {
-        Err(Unanswered::NoSuchFolder {
-            folder: "/srv/checkouts/known-by-another-path".to_owned(),
-        })
+        Err(Self::unknown())
+    }
+
+    fn why(&self, _: &Asked, _: &Question) -> Result<Chain, Unasked> {
+        Err(Self::unknown().into())
+    }
+
+    fn reach(&self, _: &Asked, _: &Question) -> Result<Members, Unasked> {
+        Err(Self::unknown().into())
+    }
+
+    fn dependents(&self, _: &Asked, _: &Question) -> Result<Members, Unasked> {
+        Err(Self::unknown().into())
     }
 }
 

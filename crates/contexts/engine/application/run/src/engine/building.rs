@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The engine that builds the graph asked: from the working tree at a folder, read by a parser, to the profile of its graph.
+//! The engine that builds the graph asked: from the working tree at a folder, read by a parser, to the profile of its graph and the answers of the questions.
 
 use std::path::Path;
 
+use graph::{Direction, Graph, Snapshot};
 use ports::{NotATree, Parser, Projects, Revision, Tree, TreeError, WorkingTrees};
 
-use super::asked::{Asked, Unanswered};
+use super::asked::Asked;
 use super::port::Engine;
 use crate::build::{self, AsRead, NotRead};
 use crate::profile::Profile;
+use crate::question::{self as questions, Chain, Members, Question, Read, Unanswered, Unasked};
 
 /// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, and `projects`, which reads a project's file into what it states of its roots.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,7 +92,7 @@ fn unbuilt(folder: &str, why: &impl ToString) -> Unanswered {
     }
 }
 
-/// Returns the profile of the codebase `read` from the files at `revision` under `folder`, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, a project passed over named with why.
+/// Returns the graph of the codebase `read` from the files under `folder`, frozen, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with how they were found and its statements: the one step that every question shares, and that a kept graph would take the place of.
 ///
 /// # Errors
 ///
@@ -98,24 +100,70 @@ fn unbuilt(folder: &str, why: &impl ToString) -> Unanswered {
 /// the engine's own, a root given that holds no file or a project's folder
 /// found twice, neither of which a command line gives, or when what it
 /// links makes no graph.
-pub(super) fn answered(
+fn frozen(
     folder: &str,
     read: &AsRead,
     given: &[String],
-    revision: Revision,
-) -> Result<Profile, Unanswered> {
+) -> Result<(Snapshot, build::Linked), Unanswered> {
     let found = build::roots_found(read, given).map_err(|unfound| unbuilt(folder, &unfound))?;
     let builder = build::linked(read, &found).map_err(|twice| unbuilt(folder, &twice))?;
     let statements = builder.statements();
     let snapshot = builder
         .freeze()
         .map_err(|refused| unbuilt(folder, &refused))?;
-    Ok(build::profiled(
-        &snapshot,
-        read,
-        &build::Linked { found, statements },
-        revision,
-    ))
+    Ok((snapshot, build::Linked { found, statements }))
+}
+
+/// Returns the profile of the codebase `read` from the files at `revision` under `folder`, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, a project passed over named with why.
+///
+/// # Errors
+///
+/// Those of [`frozen`].
+pub(super) fn answered(
+    folder: &str,
+    read: &AsRead,
+    given: &[String],
+    revision: Revision,
+) -> Result<Profile, Unanswered> {
+    let (snapshot, linked) = frozen(folder, read, given)?;
+    Ok(build::profiled(&snapshot, read, &linked, revision))
+}
+
+impl<W, P, J> Building<W, P, J>
+where
+    W: WorkingTrees,
+    P: Parser,
+    J: Projects,
+{
+    /// Returns the graph that `question` asks of, frozen, and the question
+    /// read: its point first, then the working tree of the repository that
+    /// holds the folder that `asked` names, then its parts read from the
+    /// folder's path from that tree's top, then the graph built.
+    fn asked_of(&self, asked: &Asked, question: &Question) -> Result<(Snapshot, Read), Unasked> {
+        let folder = asked.folder();
+        questions::point(question)?;
+        let (tree, home) = self
+            .outside
+            .trees
+            .holding(Path::new(folder))
+            .map_err(|refused| unanswered(folder, refused))?;
+        let words = Read::of(question, &home)?;
+        let read = build::read(&tree, &self.outside.parser, &self.outside.projects)
+            .map_err(|refused| not_read(folder, refused))?;
+        let (snapshot, _) = frozen(folder, &read, asked.roots())?;
+        Ok((snapshot, words))
+    }
+
+    /// Returns what `reach` or `dependents` answers, as `direction` says.
+    fn reached(
+        &self,
+        asked: &Asked,
+        question: &Question,
+        direction: Direction,
+    ) -> Result<Members, Unasked> {
+        let (snapshot, words) = self.asked_of(asked, question)?;
+        questions::reached(&Graph::of(&snapshot), &words, direction)
+    }
 }
 
 impl<W, P, J> Engine for Building<W, P, J>
@@ -134,5 +182,18 @@ where
         let read = build::read(&tree, &self.outside.parser, &self.outside.projects)
             .map_err(|refused| not_read(folder, refused))?;
         answered(folder, &read, asked.roots(), tree.revision())
+    }
+
+    fn why(&self, asked: &Asked, question: &Question) -> Result<Chain, Unasked> {
+        let (snapshot, words) = self.asked_of(asked, question)?;
+        questions::why(&Graph::of(&snapshot), &words)
+    }
+
+    fn reach(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {
+        self.reached(asked, question, Direction::Reach)
+    }
+
+    fn dependents(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {
+        self.reached(asked, question, Direction::Dependents)
     }
 }

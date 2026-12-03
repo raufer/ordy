@@ -14,7 +14,8 @@ mod port;
 #[cfg(test)]
 mod tests;
 
-pub use asked::{Asked, Unanswered};
+pub use crate::question::Unanswered;
+pub use asked::Asked;
 pub use building::{Building, Outside};
 pub use memory::InMemory;
 pub use port::Engine;

@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The spelling of the questions `why`, `reach` and `dependents`: the published chain and set with what a next action may name, and each refusal by the part as its leaf's template writes it.
+
+use formats::{Code, Reason};
+
+use super::AT;
+use crate::engine::{Asked, InMemory, Unanswered};
+use crate::question::{
+    Chain, Found, Hop, HopWord, Members, Part, Question, Sure, Unasked, Witness,
+};
+use crate::spell::{dependents, reach, why};
+
+/// Returns the question asked of `asked`.
+fn asking(asked: &str) -> Question {
+    Question {
+        asked: asked.to_owned(),
+        ..Question::default()
+    }
+}
+
+/// A chain is spelled as the published result of `why`, each hop with its hop word and mechanism, and with what its sets name.
+///
+/// Scenario: an engine in memory answers `why a.py` with a possible witness of one hop from `a.py` to `b.py`, later, by `parent package`, with no line, and its first set found as `//a.py`.
+///
+/// Expected behavior:
+/// - the result is the chain, its hop holding no `line`, its `when` `later` and its `mechanism` `parent package`;
+/// - what is found is handed beside it, `//a.py`.
+#[test]
+fn a_chain_is_spelled_with_its_hops_and_what_its_sets_name() {
+    let found = Found {
+        asked: Some("//a.py".to_owned()),
+        to: None,
+    };
+    let answer = Chain {
+        from: "//a.py".to_owned(),
+        to: "//b.py".to_owned(),
+        when: "mentioned".to_owned(),
+        avoiding: None,
+        witness: Some(Witness {
+            sure: Sure::Possible,
+            weakest: Some(HopWord::Later),
+            start: "a.py".to_owned(),
+            end: "b.py".to_owned(),
+            hops: vec![Hop {
+                file: "a.py".to_owned(),
+                line: None,
+                imports: "b.py".to_owned(),
+                sure: Sure::Possible,
+                when: HopWord::Later,
+                mechanism: "parent package".to_owned(),
+            }],
+        }),
+        found: found.clone(),
+    };
+    let engine = InMemory::new().with_why(".", asking("a.py"), Ok(answer));
+
+    let answered = why(&engine, &Asked::here(), &asking("a.py"), AT).unwrap();
+
+    assert_eq!(
+        answered.answer.value()["chain"].to_string(),
+        r#"{"certainty":"possible","weakest":"later","start":"a.py","end":"b.py","hops":[{"file":"a.py","imports":"b.py","edge":"possible","when":"later","mechanism":"parent package"}]}"#
+    );
+    assert_eq!(answered.found, found);
+}
+
+/// Members are spelled as the published set, files and packages each with how surely and counted.
+///
+/// Scenario: an engine in memory answers `reach a.py` with `a.py` certain and `b.py` possible, and the package `httpx` possible.
+///
+/// Expected behavior:
+/// - the result's `files` counts 2 of 2, 1 certain and none cut, and lists `a.py` certain and `b.py` possible;
+/// - its `packages` counts 1 of 1, none certain and none cut, and lists `httpx` possible.
+#[test]
+fn members_are_spelled_as_the_published_set() {
+    let answer = Members {
+        selector: "reach(//a.py)".to_owned(),
+        when: "mentioned".to_owned(),
+        files: vec![
+            ("a.py".to_owned(), Sure::Certain),
+            ("b.py".to_owned(), Sure::Possible),
+        ],
+        packages: vec![("httpx".to_owned(), Sure::Possible)],
+        found: Found::default(),
+    };
+    let engine = InMemory::new().with_reach(".", asking("a.py"), Ok(answer));
+
+    let value = reach(&engine, &Asked::here(), &asking("a.py"), AT)
+        .unwrap()
+        .answer
+        .value();
+
+    assert_eq!(
+        value["files"].to_string(),
+        r#"{"count":2,"total":2,"certain":1,"truncated":false,"members":[{"path":"a.py","certainty":"certain"},{"path":"b.py","certainty":"possible"}]}"#
+    );
+    assert_eq!(
+        value["packages"].to_string(),
+        r#"{"count":1,"total":1,"certain":0,"truncated":false,"members":[{"name":"httpx","certainty":"possible"}]}"#
+    );
+}
+
+/// Each refusal of a question is spelled by its reason, naming the part as its leaf's template writes it, with the nearest files handed beside a set that names nothing.
+///
+/// Scenario: an engine in memory refuses `why a.py`'s point `soon`; `why a.py`'s second set at byte 4; `reach a.py`'s set to avoid, as naming nothing; `dependents a.py`'s set, as naming nothing, offering `a.py`; and `dependents b.py` as a graph that could not be built.
+///
+/// Expected behavior:
+/// - the point is `invalid_point`, under `invalid_input`, its `option` `--when` and its `value` `soon`;
+/// - the second set is `invalid_selector`, its `option` `--to` and its `at` `4`;
+/// - the set to avoid is `names_nothing`, under `invalid_input`, its `option` `--avoiding`, with no nearest file;
+/// - the set of `dependents` is `names_nothing`, its `option` `<to>`, handing `a.py` beside it;
+/// - the graph is `unbuilt_graph`, with the folder `.` asked.
+#[test]
+fn each_refusal_of_a_question_names_the_part_as_its_template_writes_it() {
+    let nothing = |part, nearest: &[&str]| Unasked::NamesNothing {
+        part,
+        selector: "//a.py".to_owned(),
+        nearest: nearest.iter().map(|path| (*path).to_owned()).collect(),
+    };
+    let engine = InMemory::new()
+        .with_why(
+            ".",
+            asking("a.py"),
+            Err(Unasked::NoPoint {
+                value: "soon".to_owned(),
+            }),
+        )
+        .with_why(
+            ".",
+            asking("b.py"),
+            Err(Unasked::NoSelector {
+                part: Part::To,
+                at: 4,
+                why: "A `)` is missing.".to_owned(),
+            }),
+        )
+        .with_reach(".", asking("a.py"), Err(nothing(Part::Avoiding, &[])))
+        .with_dependents(".", asking("a.py"), Err(nothing(Part::Asked, &["a.py"])))
+        .with_dependents(
+            ".",
+            asking("b.py"),
+            Err(Unasked::Unanswered(Unanswered::Unbuilt {
+                folder: ".".to_owned(),
+                why: "No graph.".to_owned(),
+            })),
+        );
+    let here = Asked::here();
+
+    let point = why(&engine, &here, &asking("a.py"), AT).unwrap_err();
+    let selector = why(&engine, &here, &asking("b.py"), AT).unwrap_err();
+    let avoided = reach(&engine, &here, &asking("a.py"), AT).unwrap_err();
+    let asked = dependents(&engine, &here, &asking("a.py"), AT).unwrap_err();
+    let unbuilt = dependents(&engine, &here, &asking("b.py"), AT).unwrap_err();
+
+    assert_eq!(
+        (point.refusal.known(), point.refusal.code()),
+        (Some(Reason::InvalidPoint), Code::InvalidInput)
+    );
+    assert_eq!(point.refusal.details()["option"], "--when");
+    assert_eq!(point.refusal.details()["value"], "soon");
+    assert_eq!(selector.refusal.known(), Some(Reason::InvalidSelector));
+    assert_eq!(selector.refusal.details()["option"], "--to");
+    assert_eq!(selector.refusal.details()["at"], "4");
+    assert_eq!(
+        (avoided.refusal.known(), avoided.refusal.code()),
+        (Some(Reason::NamesNothing), Code::InvalidInput)
+    );
+    assert_eq!(avoided.refusal.details()["option"], "--avoiding");
+    assert_eq!(avoided.nearest, Vec::<String>::new());
+    assert_eq!(asked.refusal.details()["option"], "<to>");
+    assert_eq!(asked.nearest, ["a.py"]);
+    assert_eq!(unbuilt.refusal.known(), Some(Reason::UnbuiltGraph));
+    assert_eq!(unbuilt.refusal.details()["folder"], ".");
+}

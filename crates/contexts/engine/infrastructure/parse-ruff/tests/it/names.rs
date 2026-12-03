@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The statements at a module's top level that change `__all__` or
-//! `__lazy_modules__`. Each expected change is what the statement does to a
+//! The statements at a module's top level that change `__all__`,
+//! `__lazy_modules__` or pytest's plugin list, `pytest_plugins`. Each expected change is what the statement does to a
 //! list or a set in Python: an assignment sets it, `+=`, `|=`, `extend`,
 //! `update`, `append`, `add` and `insert` add to it, `-=`, `remove`,
 //! `discard`, `difference_update` and `pop` take from it, `clear` empties
@@ -287,4 +287,39 @@ fn a_name_list_s_value_gives_its_literals_whole_only_where_written_out() {
         assert_eq!(changed, &expected, "{list}");
         assert_eq!(other, &[], "{list}");
     }
+}
+
+/// Each statement that changes `pytest_plugins` is read as one of `__all__` is, and one string literal assigned alone gives the names that pytest reads in it, split at its commas.
+///
+/// Scenario: a file of nine statements on `pytest_plugins`, one to a line: `= "app.plugin"`, a string alone; `= ["a.b", "c.d"]`; `+= ["e"]`; `: str = "f.g"`, annotated; `= "h" "i"`, joined by the parser; `= name`; `= "k.one,k.two"`, two names in one string; `= "m, n,"`, with a space after a comma and a comma at the end; and `= ""`; then a function whose body assigns `pytest_plugins = "j"`; then `del pytest_plugins` under an `if`. pytest splits a string at each comma and trims nothing, and reads no name in an empty one.
+///
+/// Expected behavior:
+/// - the plugin lists are exactly the ten statements at the top, in the order written: set to `app.plugin` whole; set to `a.b` and `c.d` whole; extended with `e`; set to `f.g` whole; set to `hi` whole; set to no name in part; set to `k.one` and `k.two` whole; set to `m`, ` n` and the empty name whole, as written between the commas; set to no name whole; and deleted, in the `if`;
+/// - the assignment in the function's body is not read;
+/// - no statement of `__all__` or of `__lazy_modules__` is read.
+#[test]
+fn each_statement_that_changes_pytest_plugins_is_read_a_lone_string_split_at_its_commas() {
+    let source = "pytest_plugins = \"app.plugin\"\npytest_plugins = [\"a.b\", \"c.d\"]\npytest_plugins += [\"e\"]\npytest_plugins: str = \"f.g\"\npytest_plugins = \"h\" \"i\"\npytest_plugins = name\npytest_plugins = \"k.one,k.two\"\npytest_plugins = \"m, n,\"\npytest_plugins = \"\"\ndef f():\n    pytest_plugins = \"j\"\nif x:\n    del pytest_plugins\n";
+
+    let facts = read(source);
+
+    let mut deleted = names(13, Change::Deletes, &[], Extent::Whole);
+    deleted.place = at(13, 5);
+    deleted.guards = vec![Guard::If];
+    assert_eq!(
+        facts.pytest_plugins,
+        [
+            names(1, Change::Sets, &["app.plugin"], Extent::Whole),
+            names(2, Change::Sets, &["a.b", "c.d"], Extent::Whole),
+            names(3, Change::Extends, &["e"], Extent::Whole),
+            names(4, Change::Sets, &["f.g"], Extent::Whole),
+            names(5, Change::Sets, &["hi"], Extent::Whole),
+            names(6, Change::Sets, &[], Extent::Partial),
+            names(7, Change::Sets, &["k.one", "k.two"], Extent::Whole),
+            names(8, Change::Sets, &["m", " n", ""], Extent::Whole),
+            names(9, Change::Sets, &[], Extent::Whole),
+            deleted,
+        ]
+    );
+    assert_eq!((facts.all.len(), facts.lazy_modules.len()), (0, 0));
 }

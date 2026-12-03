@@ -22,6 +22,10 @@ workspace = true
 postcard = { version = "1.1.3", default-features = false, features = ["alloc"] }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 sha2 = { version = "0.11.1", default-features = false }
+# Unicode's rule of what may start an identifier and what may continue one,
+# at the version of the table that Ruff's parser reads names with: the one
+# home of what a name of Python is, `identifier`.
+unicode-ident = { version = "1.0.27", default-features = false }
 
 # The seeded fuzz's draws: `fastrand`'s generator, fixed by the seed that
 # each test states, which the lock holds already.

@@ -48,7 +48,12 @@ pub(super) fn imported(statements: &[Stmt]) -> Vec<&str> {
                     for alias in &import.names {
                         let name = alias.name.id.as_str();
                         if name != "*" {
-                            names.push(alias.asname.as_ref().map_or(name, |asname| asname.id.as_str()));
+                            names.push(
+                                alias
+                                    .asname
+                                    .as_ref()
+                                    .map_or(name, |asname| asname.id.as_str()),
+                            );
                         }
                     }
                 }
@@ -56,7 +61,12 @@ pub(super) fn imported(statements: &[Stmt]) -> Vec<&str> {
                 Stmt::ClassDef(class) => bodies.push(&class.body),
                 Stmt::If(branches) => {
                     bodies.push(&branches.body);
-                    bodies.extend(branches.elif_else_clauses.iter().map(|clause| clause.body.as_slice()));
+                    bodies.extend(
+                        branches
+                            .elif_else_clauses
+                            .iter()
+                            .map(|clause| clause.body.as_slice()),
+                    );
                 }
                 Stmt::Try(attempt) => {
                     bodies.extend([attempt.body.as_slice(), &attempt.orelse, &attempt.finalbody]);

@@ -6,11 +6,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::chain::Chain;
 use super::definition::Definition;
 use super::header::{Extractor, Header, ParseStatus};
 use super::import::Import;
 use super::names::Names;
-use super::chain::Chain;
 use super::pragma::Pragma;
 use super::pytest::{Fixture, Request};
 use super::string::Literal;

@@ -320,10 +320,22 @@ fn every_alternative_of_minor_1_s_sums_is_written_as_its_index() {
     let values = [FixtureValue::Named(String::new()), FixtureValue::Computed];
 
     let mut seen: Vec<(u8, u8)> = Vec::new();
-    seen.extend(names.iter().map(|value| (written(value), fixture_name(value))));
+    seen.extend(
+        names
+            .iter()
+            .map(|value| (written(value), fixture_name(value))),
+    );
     seen.extend(autouses.map(|value| (written(&value), autouse(value))));
-    seen.extend(requesteds.iter().map(|value| (written(value), requested(value))));
-    seen.extend(values.iter().map(|value| (written(value), fixture_value(value))));
+    seen.extend(
+        requesteds
+            .iter()
+            .map(|value| (written(value), requested(value))),
+    );
+    seen.extend(
+        values
+            .iter()
+            .map(|value| (written(value), fixture_value(value))),
+    );
 
     assert_eq!((VERSION.major, VERSION.minor), (2, 1));
     let indices: Vec<u8> = seen.iter().map(|(_, index)| *index).collect();

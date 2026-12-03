@@ -165,7 +165,10 @@ fn imports_from_typing() -> Vec<u8> {
 /// are `minor_0`: the same fields under version 2.1, then six empty lists,
 /// sealed as the codec seals them.
 fn under_minor_1(minor_0: &[u8]) -> Vec<u8> {
-    sealed(&[0x02, 0x01], &joined(&[minor_0.get(10..).unwrap(), &[0x00; 6]]))
+    sealed(
+        &[0x02, 0x01],
+        &joined(&[minor_0.get(10..).unwrap(), &[0x00; 6]]),
+    )
 }
 
 /// Returns the bytes of [`PLUGIN`]'s facts, as minor 0 wrote them.
@@ -281,10 +284,14 @@ fn each_parse_status_and_a_cap_are_written_as_their_index_and_their_fields() {
     let minor_0 = [latin_bytes, open_bytes, nested_bytes, declared_bytes];
     assert_eq!(minor_0.each_ref().map(Vec::len), [51, 75, 53, 58]);
     let read_0 = minor_0.each_ref().map(|bytes| Facts::decode(bytes));
-    assert_eq!(read_0, [Ok(latin()), Ok(open()), Ok(nested()), Ok(declared())]);
-    for (member, (encoded, minor_0)) in encoded.iter().zip(&minor_0).enumerate() {
-        assert_eq!(encoded, &under_minor_1(minor_0), "member {member}");
-    }
+    assert_eq!(
+        read_0,
+        [Ok(latin()), Ok(open()), Ok(nested()), Ok(declared())]
+    );
+    assert_eq!(encoded[0], under_minor_1(&minor_0[0]));
+    assert_eq!(encoded[1], under_minor_1(&minor_0[1]));
+    assert_eq!(encoded[2], under_minor_1(&minor_0[2]));
+    assert_eq!(encoded[3], under_minor_1(&minor_0[3]));
     assert_eq!(encoded.each_ref().map(Vec::len), [57, 81, 59, 64]);
     assert_eq!(Facts::decode(&encoded[0]), Ok(latin()));
     assert_eq!(Facts::decode(&encoded[1]), Ok(open()));

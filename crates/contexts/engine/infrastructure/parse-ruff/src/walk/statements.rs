@@ -10,8 +10,8 @@ use facts::{
     Place, Pragma, Request, Within,
 };
 use ruff_python_ast::{
-    Expr, ExceptHandler, Stmt, StmtAugAssign, StmtClassDef, StmtFor, StmtFunctionDef, StmtIf, StmtMatch,
-    StmtTry, StmtWhile, StmtWith,
+    ExceptHandler, Expr, Stmt, StmtAugAssign, StmtClassDef, StmtFor, StmtFunctionDef, StmtIf,
+    StmtMatch, StmtTry, StmtWhile, StmtWith,
 };
 
 use super::chains::imported;

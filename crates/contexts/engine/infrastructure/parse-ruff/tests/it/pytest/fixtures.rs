@@ -51,7 +51,13 @@ fn requests(facts: &Facts) -> Vec<(Requested, Place, Vec<Within>)> {
     facts
         .requests
         .iter()
-        .map(|each| (each.requested.clone(), each.place, around(facts, each.within)))
+        .map(|each| {
+            (
+                each.requested.clone(),
+                each.place,
+                around(facts, each.within),
+            )
+        })
         .collect()
 }
 
@@ -224,10 +230,7 @@ fn a_nested_fixture_keeps_its_parameters_and_a_guarded_def_keeps_its_own() {
             (
                 parameter("c"),
                 at(8, 17),
-                vec![
-                    Within::Guard(facts::Guard::If),
-                    function("guarded")
-                ]
+                vec![Within::Guard(facts::Guard::If), function("guarded")]
             ),
             (
                 parameter("self"),

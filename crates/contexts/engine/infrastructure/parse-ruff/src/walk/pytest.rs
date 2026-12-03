@@ -24,9 +24,7 @@
 //! name is the last name of what is called, as written; the whole of it is
 //! kept where it is a plain chain.
 
-use facts::{
-    Autouse, Extent, Fixture, FixtureName, FixtureValue, Request, Requested, Within,
-};
+use facts::{Autouse, Extent, Fixture, FixtureName, FixtureValue, Request, Requested, Within};
 use ruff_python_ast::{AnyParameterRef, Decorator, Expr, ExprCall, StmtFunctionDef};
 
 use super::chains::plain;
@@ -131,7 +129,11 @@ impl<'a> Walk<'a> {
     /// fixture where it is one, and each named parameter as a request where
     /// the `def` is kept so. Returns the index of `body` among the
     /// enclosures, where something of these stands in it.
-    pub(super) fn signature(&mut self, function: &'a StmtFunctionDef, body: &Within) -> Option<u32> {
+    pub(super) fn signature(
+        &mut self,
+        function: &'a StmtFunctionDef,
+        body: &Within,
+    ) -> Option<u32> {
         for decorator in &function.decorator_list {
             self.every(&decorator.expression);
         }

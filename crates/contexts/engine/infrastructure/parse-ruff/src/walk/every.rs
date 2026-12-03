@@ -130,10 +130,14 @@ impl<'a> Walk<'a> {
 
     /// Adds a step for each argument of `arguments`, in the order written.
     fn look_arguments(&mut self, arguments: &'a Arguments) {
-        self.look_gathered(arguments.iter_source_order().map(|argument| match argument {
-            ArgOrKeyword::Arg(value) => value,
-            ArgOrKeyword::Keyword(keyword) => &keyword.value,
-        }));
+        self.look_gathered(
+            arguments
+                .iter_source_order()
+                .map(|argument| match argument {
+                    ArgOrKeyword::Arg(value) => value,
+                    ArgOrKeyword::Keyword(keyword) => &keyword.value,
+                }),
+        );
     }
 
     /// Adds the steps of a comprehension or a generator expression: its

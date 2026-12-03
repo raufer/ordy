@@ -5,8 +5,8 @@
 
 use super::plugin::at;
 use crate::{
-    Autouse, Body, Chain, Change, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts,
-    Fixture, FixtureName, FixtureValue, Header, Import, Imported, Literal, Names, Origin,
+    Autouse, Body, Chain, Change, ContentId, Defined, Definition, Enclosure, Extent, Extractor,
+    Facts, Fixture, FixtureName, FixtureValue, Header, Import, Imported, Literal, Names, Origin,
     ParseStatus, Pragma, Request, Requested, Within,
 };
 

@@ -121,9 +121,7 @@ impl Walk<'_> {
             return;
         }
         let within = self.stands();
-        if self.kept_strings
-            .first(text, within, &self.found.strings)
-        {
+        if self.kept_strings.first(text, within, &self.found.strings) {
             self.found.strings.push(Literal {
                 text: text.to_owned(),
                 place: self.lines.place(literal.range.start().to_usize()),

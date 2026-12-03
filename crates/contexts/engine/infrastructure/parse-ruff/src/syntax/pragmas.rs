@@ -77,8 +77,7 @@ pub(crate) fn pragmas(
             if at < past {
                 continue;
             }
-            let Some((tool, verb, arguments, length)) =
-                written.get(at + 1..).and_then(directive)
+            let Some((tool, verb, arguments, length)) = written.get(at + 1..).and_then(directive)
             else {
                 continue;
             };

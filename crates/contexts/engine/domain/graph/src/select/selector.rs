@@ -135,6 +135,24 @@ impl Selector {
         }
     }
 
+    /// Returns the dotted name of the external package that the selector
+    /// is, where it is one written `ext:` and its name, and nothing
+    /// otherwise: what a question that names nothing offers the nearest
+    /// packages to.
+    #[must_use]
+    pub fn package(&self) -> Option<&str> {
+        match &self.0 {
+            Node::External(name) => Some(name),
+            Node::Path(_)
+            | Node::Unit(_)
+            | Node::Kind(_)
+            | Node::Member
+            | Node::Siblings
+            | Node::Operation(..)
+            | Node::Call(..) => None,
+        }
+    }
+
     /// Returns the selector's node.
     pub(super) const fn node(&self) -> &Node {
         &self.0

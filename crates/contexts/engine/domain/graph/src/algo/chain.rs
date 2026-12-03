@@ -155,10 +155,15 @@ struct Search<'s, 'bytes, R: Role> {
     file_layer: Vec<u32>,
     /// The layer of each external package reached, by its index, from 1.
     package_layer: Vec<u32>,
-    /// The files of each layer, the first set's in the first.
+    /// The files of each layer, the first set's in the first, each in the
+    /// order in which it was reached: no reading of a layer depends on its
+    /// order.
     layers: Vec<Vec<FileId<R>>>,
     /// The external packages of the first set.
     packages: Vec<ExternalId<R>>,
+    /// Whether a node of the second set has been reached, which ends the
+    /// search at the layer that reached it.
+    ended: bool,
 }
 
 impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
@@ -179,6 +184,7 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
             package_layer: vec![0; graph.externals().len()],
             layers: vec![from.0.iter().collect()],
             packages: from.1.iter().collect(),
+            ended: false,
         };
         for file in from.0.iter() {
             search.mark(Node::File(file), 1);
@@ -186,27 +192,38 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
         for package in from.1.iter() {
             search.mark(Node::External(package), 1);
         }
-        let mut ended = search.ends(0);
-        while !ended && search.layers.last().is_some_and(|layer| !layer.is_empty()) {
+        while !search.ended && search.layers.last().is_some_and(|layer| !layer.is_empty()) {
             search.grow();
-            ended = search.ends(search.layers.len() - 1);
         }
         search
     }
 
     /// Marks `node` as reached at `layer`, counted from 1, where it is not
-    /// yet; returns whether it was not.
+    /// yet, and notes whether it is of the second set; returns whether it
+    /// was not reached.
     fn mark(&mut self, node: Node<R>, layer: u32) -> bool {
         let slot = match node {
             Node::File(file) => self.file_layer.get_mut(at(file.index())),
             Node::External(package) => self.package_layer.get_mut(at(package.index())),
         };
-        match slot {
+        let marked = match slot {
             Some(slot) if *slot == 0 => {
                 *slot = layer;
                 true
             }
             Some(_) | None => false,
+        };
+        if marked && self.ending(node) {
+            self.ended = true;
+        }
+        marked
+    }
+
+    /// Returns whether `node` is of the second set.
+    fn ending(&self, node: Node<R>) -> bool {
+        match node {
+            Node::File(file) => self.to.0.contains(file),
+            Node::External(package) => self.to.1.contains(package),
         }
     }
 
@@ -227,7 +244,7 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
     /// only from the first layer.
     fn grow(&mut self) {
         let depth = self.layers.len();
-        let next_layer = u32::try_from(depth + 1).unwrap_or(u32::MAX);
+        let next_layer = layer_of(depth);
         let last = self.layers.last().cloned().unwrap_or_default();
         let mut next = Vec::new();
         for file in last {
@@ -243,51 +260,32 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
                 self.mark(Node::External(package), next_layer);
             }
         }
-        next.sort_unstable();
         self.layers.push(next);
     }
 
-    /// Returns whether the layer at `depth`, counted from 0, holds a node of
-    /// the second set.
-    fn ends(&self, depth: usize) -> bool {
-        let layer = u32::try_from(depth + 1).unwrap_or(u32::MAX);
-        self.to
-            .0
-            .iter()
-            .any(|file| self.layer(Node::File(file)) == layer)
-            || self
-                .to
-                .1
-                .iter()
-                .any(|package| self.layer(Node::External(package)) == layer)
-    }
-
-    /// Returns the nodes that a node of the layer at `depth` steps to on a
-    /// followed edge, which the next layer holds.
-    fn steps(&self, file: FileId<R>, depth: usize) -> Vec<Node<R>> {
-        let next = u32::try_from(depth + 2).unwrap_or(u32::MAX);
+    /// Returns the nodes that `file`, of the layer at `depth`, steps to on
+    /// a followed edge and that the next layer holds, each as often as an
+    /// edge joins them.
+    fn steps(
+        &self,
+        file: FileId<R>,
+        depth: usize,
+    ) -> impl Iterator<Item = Node<R>> + use<'_, 's, 'bytes, R> {
+        let next = layer_of(depth + 1);
         let files = self
             .ways
             .view
             .edges_from(file)
             .map(|edge| Node::File(edge.to));
         let packages = self.ways.out_of(file).map(Node::External);
-        let mut steps: Vec<Node<R>> = files
+        files
             .chain(packages)
-            .filter(|node| self.layer(*node) == next)
-            .collect();
-        steps.sort_unstable();
-        steps.dedup();
-        steps
+            .filter(move |node| self.layer(*node) == next)
     }
 
     /// Returns the nodes of the second set that the layer at `last`, the
-    /// search's last, holds, in their order.
+    /// search's last, holds.
     fn ends_at(&self, last: usize) -> Vec<Node<R>> {
-        let ending = |node: &Node<R>| match node {
-            Node::File(file) => self.to.0.contains(*file),
-            Node::External(package) => self.to.1.contains(*package),
-        };
         let files = self
             .layers
             .get(last)
@@ -307,21 +305,25 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
                 .map(Node::External)
                 .collect()
         };
-        files.chain(packages).filter(ending).collect()
+        files
+            .chain(packages)
+            .filter(|node| self.ending(*node))
+            .collect()
     }
 
     /// Returns, back from `ends`, the nodes of the second set in the layer
-    /// at `last`, the files of each layer that lie on a shortest route,
-    /// none avoided past the first layer.
-    fn useful(&self, last: usize, ends: &[Node<R>]) -> Option<Useful<R>> {
+    /// at `last`, the files that lie on a shortest route, none avoided past
+    /// the first layer: one row for the whole search, since each file
+    /// stands in one layer alone.
+    fn useful(&self, last: usize, ends: &[Node<R>]) -> Useful<R> {
         let mut useful = Useful {
-            files: vec![Row::none(); last + 1],
+            files: Row::none(),
             packages: Row::none(),
         };
         for node in ends {
             match node {
                 Node::File(file) => {
-                    useful.files.get_mut(last)?.insert(*file);
+                    useful.files.insert(*file);
                 }
                 Node::External(package) => {
                     useful.packages.insert(*package);
@@ -331,39 +333,42 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
         for depth in (0..last).rev() {
             let on: Vec<FileId<R>> = self
                 .layers
-                .get(depth)?
-                .iter()
+                .get(depth)
+                .into_iter()
+                .flatten()
                 .copied()
                 .filter(|file| depth == 0 || !self.avoided.0.contains(*file))
-                .filter(|file| {
-                    self.steps(*file, depth)
-                        .iter()
-                        .any(|node| useful.holds(*node, depth + 1))
-                })
+                .filter(|file| self.steps(*file, depth).any(|node| useful.holds(node)))
                 .collect();
-            let row = useful.files.get_mut(depth)?;
             for file in on {
-                row.insert(file);
+                useful.files.insert(file);
             }
         }
-        Some(useful)
+        useful
     }
 
     /// Returns the witness that the search found: from the least node of
     /// the first layer that lies on a shortest route, at each layer the
     /// least that the one before steps to and that lies on one (3.5, 3.6,
-    /// 3.18); each hop the first edge that joins its two nodes (3.11).
+    /// 3.18); each hop the edge that it shows (3.11).
     fn witness(&self) -> Option<Witness<R>> {
         let last = self.layers.len().checked_sub(1)?;
         let ends = self.ends_at(last);
         if ends.is_empty() {
             return None;
         }
-        let useful = self.useful(last, &ends)?;
+        let useful = self.useful(last, &ends);
         let start = if last == 0 {
             ends.iter().min().copied()?
         } else {
-            Node::File(useful.files.first()?.iter().next()?)
+            let first = self.layers.first()?;
+            Node::File(
+                first
+                    .iter()
+                    .copied()
+                    .filter(|file| useful.files.contains(*file))
+                    .min()?,
+            )
         };
         let mut hops = Vec::with_capacity(last);
         let mut at = start;
@@ -373,8 +378,8 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
             };
             let next = self
                 .steps(file, depth)
-                .into_iter()
-                .find(|node| useful.holds(*node, depth + 1))?;
+                .filter(|node| useful.holds(*node))
+                .min()?;
             hops.push(self.shown(file, next)?);
             at = next;
         }
@@ -382,9 +387,10 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
     }
 
     /// Returns the hop from `file` to `next`: of the followed edges that
-    /// join them, the first, a certain one before a possible one, then by
-    /// hop word, then by the mechanism's label; into a package, the edge of
-    /// the first hop word (3.11, 3.17).
+    /// join them, the first by hop word, at import before later before for
+    /// types only, then a certain one before a possible one, then by the
+    /// mechanism's label; into a package, the edge of the first hop word
+    /// (3.11, 3.17). On the certain view every edge is certain.
     fn shown(&self, file: FileId<R>, next: Node<R>) -> Option<Hop<R>> {
         match next {
             Node::File(to) => self
@@ -392,7 +398,7 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
                 .view
                 .edges_from(file)
                 .filter(|edge| edge.to == to)
-                .min_by_key(|edge| (edge.certainty, edge.loads, edge.mechanism))
+                .min_by_key(|edge| (edge.loads, edge.certainty, edge.mechanism))
                 .map(Hop::File),
             Node::External(package) => self
                 .ways
@@ -404,20 +410,20 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
     }
 }
 
-/// The nodes of each layer of a search that lie on a shortest route.
+/// The nodes of a search that lie on a shortest route.
 struct Useful<R: Role> {
-    /// The files, of each layer by its depth.
-    files: Vec<Row<FileId<R>>>,
+    /// The files, of every layer.
+    files: Row<FileId<R>>,
     /// The external packages, each of the last layer.
     packages: Row<ExternalId<R>>,
 }
 
 impl<R: Role> Useful<R> {
-    /// Returns whether `node`, of the layer at `depth`, lies on a shortest
-    /// route.
-    fn holds(&self, node: Node<R>, depth: usize) -> bool {
+    /// Returns whether `node`, of the layer that a step reaches, lies on a
+    /// shortest route.
+    fn holds(&self, node: Node<R>) -> bool {
         match node {
-            Node::File(file) => self.files.get(depth).is_some_and(|row| row.contains(file)),
+            Node::File(file) => self.files.contains(file),
             Node::External(package) => self.packages.contains(package),
         }
     }

@@ -254,3 +254,25 @@ fn a_selector_that_is_one_path_gives_that_path() {
         assert_eq!(path(other), None, "{other}");
     }
 }
+
+/// A selector that is one external package gives its dotted name; any other gives none.
+///
+/// Scenario: the selectors `ext:httpx` and `ext:google.cloud`, and `cart.py`, `ext:httpx union ext:os` and `reach(ext:httpx)`.
+///
+/// Expected behavior:
+/// - the first two give `httpx` and `google.cloud`;
+/// - each of the other three gives none.
+#[test]
+fn a_selector_that_is_one_package_gives_its_name() {
+    let package = |text: &str| {
+        Selector::read(text, "")
+            .ok()
+            .and_then(|selector| selector.package().map(str::to_owned))
+    };
+
+    assert_eq!(package("ext:httpx"), Some("httpx".to_owned()));
+    assert_eq!(package("ext:google.cloud"), Some("google.cloud".to_owned()));
+    for other in ["cart.py", "ext:httpx union ext:os", "reach(ext:httpx)"] {
+        assert_eq!(package(other), None, "{other}");
+    }
+}

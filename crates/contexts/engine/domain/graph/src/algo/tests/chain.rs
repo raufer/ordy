@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The witness on small graphs written out: two shortest routes tied by path, a certain route longer than a possible one, a step avoided, a start and an end avoided, a package as the end, an edge of four manners, and a hop whose edge keeps no line (3.11 to 3.18 of `docs/spec/graph.md`).
+//! The witness on small graphs written out: two shortest routes tied by path, a certain route longer than a possible one, a step avoided, a start and an end avoided, a package as the end, an edge of four manners, a possible chain whose hop shows the edge that loads first, and a hop whose edge keeps no line (3.11 to 3.18 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
@@ -230,6 +230,71 @@ fn a_hop_shows_the_first_edge_that_joins_its_files_with_its_line() {
         ))
     );
     assert_eq!(at_import.certainty(), Certainty::Possible);
+}
+
+/// A hop of a possible chain shows the edge that loads first, a possible edge at import before a certain one for types only, so that the chain never says that its end loads later than the code may load it.
+///
+/// Scenario: `w.py` imports `pkg/u.py` perhaps, at import, on line 1; `pkg/u.py` imports `a/b/c.py` perhaps at import on line 2, as `from a.b import c` may, and surely for types only on line 3, as `import a.b.c` under `TYPE_CHECKING` does. The witness from `w.py` to `a/b/c.py`, up to `mentioned`.
+///
+/// Expected behavior:
+/// - there is no certain route, and the witness is possible, by `pkg/u.py`;
+/// - its second hop shows the possible edge at import, on line 2, and not the certain one for types only;
+/// - its weakest hop word is at import.
+#[test]
+fn a_hop_of_a_possible_chain_shows_the_edge_that_loads_first() {
+    let snapshot = snapshot(
+        &["w.py", "pkg/u.py", "a/b/c.py"],
+        &[
+            (
+                "w.py",
+                "pkg/u.py",
+                Certainty::Possible,
+                Loads::AtImport,
+                "import statement",
+            ),
+            (
+                "pkg/u.py",
+                "a/b/c.py",
+                Certainty::Possible,
+                Loads::AtImport,
+                "import statement",
+            ),
+            (
+                "pkg/u.py",
+                "a/b/c.py",
+                Certainty::Certain,
+                Loads::ForTypes,
+                "import statement",
+            ),
+        ],
+        &[],
+    );
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let found = witness(&graph, (&["w.py"], &["a/b/c.py"], &[]), Point::Mentioned).unwrap();
+    let second = found.hops.get(1).map(|hop| match hop {
+        Hop::File(edge) => (
+            edge.certainty,
+            edge.loads,
+            graph.line(*edge).map(NonZeroU32::get),
+        ),
+        Hop::External(edge) => (Certainty::Certain, edge.loads, None),
+    });
+
+    assert_eq!(found.certainty(), Certainty::Possible);
+    assert_eq!(
+        route(&graph, Some(&found)),
+        Some(vec![
+            "w.py".to_owned(),
+            "pkg/u.py".to_owned(),
+            "a/b/c.py".to_owned()
+        ])
+    );
+    assert_eq!(
+        second,
+        Some((Certainty::Possible, Loads::AtImport, Some(2)))
+    );
+    assert_eq!(found.weakest(), Some(Loads::AtImport));
 }
 
 /// A question's reach and dependents hold the possible graph's answer, each member with its certainty.

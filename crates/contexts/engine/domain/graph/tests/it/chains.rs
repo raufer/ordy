@@ -27,12 +27,15 @@ type Written = (
 );
 
 /// The lines that the drawn graph gives its edges, by what tells two edges
-/// apart, and its edges into packages, each the least given.
+/// apart and by how surely each was given, and its edges into packages,
+/// each the least given: an edge kept as certain keeps the least line that
+/// it was given with as certain, and one kept as possible the least of all
+/// (2.32 of `docs/spec/graph.md`).
 #[derive(Default)]
 struct Lines {
-    /// Of each edge between files: its two files, its mechanism and its hop
-    /// word.
-    inside: BTreeMap<(String, String, String, model::graph::Loads), NonZeroU32>,
+    /// Of each edge between files: its two files, its mechanism, its hop
+    /// word and how surely it was given.
+    inside: BTreeMap<(String, String, String, model::graph::Loads, Sure), NonZeroU32>,
     /// Of each edge into a package: its file, the package and its hop word.
     outside: BTreeMap<(String, String, model::graph::Loads), NonZeroU32>,
 }
@@ -117,6 +120,7 @@ fn frozen(graph: &model::Graph) -> Result<(Snapshot, Lines), BuildError> {
             edge.to.clone(),
             edge.mechanism.clone(),
             edge.loads,
+            edge.certainty,
         );
         lines.inside.entry(key).or_insert(line);
     }
@@ -196,6 +200,7 @@ fn model_hops(lines: &Lines, hops: &[model::Hop]) -> Vec<Written> {
                         to.clone(),
                         hop.mechanism.clone(),
                         hop.loads,
+                        hop.certainty,
                     ))
                     .copied(),
                 Named::External(package) => lines
@@ -212,6 +217,34 @@ fn model_hops(lines: &Lines, hops: &[model::Hop]) -> Vec<Written> {
                 line,
             )
         })
+        .collect()
+}
+
+/// Returns one step of the model's witness from `from` to `to` that
+/// avoids nothing, drawn among its steps, its nodes between its first and
+/// its last; nothing where it has none.
+fn on_route(
+    graph: &model::Graph,
+    (from, to): (&Nodes, &Nodes),
+    follows: &Follows,
+    random: &mut Random,
+) -> Nodes {
+    let Some(chain) = Model.witness(graph, from, to, follows, &Nodes::new()) else {
+        return Nodes::new();
+    };
+    let steps: Vec<Named> = chain
+        .hops
+        .iter()
+        .take(chain.hops.len().saturating_sub(1))
+        .map(|hop| hop.to.clone())
+        .collect();
+    if steps.is_empty() {
+        return Nodes::new();
+    }
+    steps
+        .get(random.below(steps.len()))
+        .cloned()
+        .into_iter()
         .collect()
 }
 
@@ -233,8 +266,10 @@ struct Case {
 impl Case {
     /// Returns the case of `seed`: a tree of certain and possible edges,
     /// grown by certain edges and frozen; two sets drawn as selectors and
-    /// named by the model, and a set to avoid, none once in two; and what
-    /// is followed.
+    /// named by the model; what is followed; and a set to avoid, none once
+    /// in three, one drawn as a selector once in three, and else a step of
+    /// the model's witness that avoids nothing, so that a set avoided often
+    /// stands on the route that it must turn.
     fn drawn(seed: u64) -> Result<Self, String> {
         let mut random = Random::new(seed);
         let drawn = tree(&mut random, Mix::Mixed);
@@ -249,12 +284,12 @@ impl Case {
         };
         let from = of(&mut random);
         let to = of(&mut random);
-        let avoided = if random.one_in(2) {
-            Nodes::new()
-        } else {
-            of(&mut random)
-        };
         let follows = followed(&mut random);
+        let avoided = match random.below(3) {
+            0 => Nodes::new(),
+            1 => of(&mut random),
+            _ => on_route(&modelled, (&from, &to), &follows, &mut random),
+        };
         Ok(Self {
             modelled,
             snapshot,
@@ -291,6 +326,15 @@ impl Case {
             by_engine.map(|chain| (named(graph, chain.start), engine_hops(graph, &chain.hops))),
             by_model.map(|chain| (chain.start.clone(), model_hops(&self.lines, &chain.hops))),
         ]
+    }
+
+    /// Returns whether the set avoided turns the model's witness: whether
+    /// the witness avoiding it differs from the one avoiding nothing.
+    fn turned(&self) -> bool {
+        let [from, to, avoided] = &self.sets;
+        !avoided.is_empty()
+            && Model.witness(&self.modelled, from, to, &self.follows, avoided)
+                != Model.witness(&self.modelled, from, to, &self.follows, &Nodes::new())
     }
 
     /// Returns what the reach of the first set and the dependents of the
@@ -330,20 +374,15 @@ impl Case {
 /// What a set holds by the model, and by the engine: each member with how surely.
 type Both = (Vec<(Named, Sure)>, Vec<(Named, Sure)>);
 
-/// A drawn question's witness, and what its reach and its dependents hold, are the model's, hop by hop with each hop's manner and line.
-///
-/// Scenario: over the seeds 0 to 3,999, a tree of certain and possible edges is drawn and grown by certain edges, so that some pairs of files are joined by edges of several manners, and frozen, each edge given a line; two sets and a set to avoid, none once in two, are drawn as selectors and named by the model; and what is followed is drawn, up to each point and of some mechanisms. The engine and the model each give the witness from the first set to the second, and the reach of the first and the dependents of the second.
-///
-/// Expected behavior:
-/// - the engine's witness is the model's: the same start, and each hop from the same file to the same node with the same certainty, hop word and mechanism; or neither gives one;
-/// - each hop's line is the least line that the drawn graph gave its edge;
-/// - the engine's reach and dependents hold the model's files and packages, each with the model's certainty;
-/// - of the 4,000 questions, 300 or more have a witness of a hop or more, 25 or more a witness that is possible, 100 or more one that ends at a package, and 450 or more a reach that holds a possible member.
-#[test]
-fn a_drawn_question_answers_what_the_model_answers() {
-    let mut held = [0_usize; 4];
-    for seed in 0..4000 {
-        let case = Case::drawn(seed).unwrap();
+/// Asks the drawn question of each of `seeds` of the engine and of the
+/// model, asserts that both answer alike, and returns how many have a
+/// witness of a hop or more, one that is possible, one that ends at a
+/// package, a reach that holds a possible member, and a set avoided that
+/// turns the witness; the fault of a graph drawn that does not freeze.
+fn asked_over(seeds: std::ops::Range<u64>) -> Result<[usize; 5], String> {
+    let mut held = [0_usize; 5];
+    for seed in seeds {
+        let case = Case::drawn(seed)?;
         let graph: Graph<'_, Head> = Graph::of(&case.snapshot);
 
         let [by_engine, by_model] = case.witnesses(&graph);
@@ -364,10 +403,75 @@ fn a_drawn_question_answers_what_the_model_answers() {
             );
         }
         held[3] += usize::from(reached[0].0.iter().any(|(_, sure)| *sure == Sure::Possible));
+        held[4] += usize::from(case.turned());
     }
+    Ok(held)
+}
 
+/// Asserts that `held`, what [`asked_over`] counts over 2,500 seeds, holds
+/// enough of each sort of question to fail where the engine is wrong.
+fn enough(held: [usize; 5]) {
+    let least = [180, 15, 60, 280, 15];
     assert!(
-        held[0] >= 300 && held[1] >= 25 && held[2] >= 100 && held[3] >= 450,
+        held.iter().zip(least).all(|(held, least)| *held >= least),
         "{held:?}"
     );
+}
+
+/// A drawn question's witness, and what its reach and its dependents hold, are the model's, hop by hop with each hop's manner and line, over the first quarter of the seeds.
+///
+/// Scenario: over the seeds 0 to 2,499, a tree of certain and possible edges is drawn and grown by certain edges, so that some pairs of files are joined by edges of several manners, and frozen, each edge given a line; two sets are drawn as selectors and named by the model; what is followed is drawn, up to each point and of some mechanisms; and a set to avoid: none, one drawn as a selector, or a step of the witness that avoids nothing, a third of the time each. The engine and the model each give the witness from the first set to the second, and the reach of the first and the dependents of the second.
+///
+/// Expected behavior:
+/// - the engine's witness is the model's: the same start, and each hop from the same file to the same node with the same certainty, hop word and mechanism; or neither gives one;
+/// - each hop's line is the least line that the drawn graph gave its edge as it is kept, by its certainty;
+/// - the engine's reach and dependents hold the model's files and packages, each with the model's certainty;
+/// - of the 2,500 questions, 180 or more have a witness of a hop or more, 15 or more a witness that is possible, 60 or more one that ends at a package, 280 or more a reach that holds a possible member, and 15 or more a set avoided that turns the witness from the route that it takes avoiding nothing.
+#[test]
+fn a_drawn_question_answers_what_the_model_answers() {
+    let held = asked_over(0..2500).unwrap();
+
+    enough(held);
+}
+
+/// A drawn question answers as the model does over the second quarter of the seeds, the seed 4,246 among them, whose hop's line a key with no certainty misread.
+///
+/// Scenario: as the first quarter's test, over the seeds 2,500 to 4,999.
+///
+/// Expected behavior:
+/// - each engine's answer is the model's, as in the first quarter;
+/// - the questions hold as many of each sort as in the first quarter.
+#[test]
+fn a_drawn_question_of_the_second_quarter_answers_what_the_model_answers() {
+    let held = asked_over(2500..5000).unwrap();
+
+    enough(held);
+}
+
+/// A drawn question answers as the model does over the third quarter of the seeds.
+///
+/// Scenario: as the first quarter's test, over the seeds 5,000 to 7,499.
+///
+/// Expected behavior:
+/// - each engine's answer is the model's, as in the first quarter;
+/// - the questions hold as many of each sort as in the first quarter.
+#[test]
+fn a_drawn_question_of_the_third_quarter_answers_what_the_model_answers() {
+    let held = asked_over(5000..7500).unwrap();
+
+    enough(held);
+}
+
+/// A drawn question answers as the model does over the last quarter of the seeds.
+///
+/// Scenario: as the first quarter's test, over the seeds 7,500 to 9,999.
+///
+/// Expected behavior:
+/// - each engine's answer is the model's, as in the first quarter;
+/// - the questions hold as many of each sort as in the first quarter.
+#[test]
+fn a_drawn_question_of_the_last_quarter_answers_what_the_model_answers() {
+    let held = asked_over(7500..10_000).unwrap();
+
+    enough(held);
 }

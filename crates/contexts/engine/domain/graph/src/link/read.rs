@@ -18,6 +18,14 @@ use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
 
+/// The number of what linking gives: raised with every change to what
+/// [`link`], [`roots`](crate::roots), [`kind`](crate::kind) and a freeze
+/// of what `link` builds give for the same input, so that what a cache
+/// keeps under it is never read for what another linking gives. The pin
+/// of `tests/it/link/pinned.rs` fails where what they give over its inputs
+/// moves and this number does not.
+pub const LINKER: u32 = 1;
+
 /// The label of an edge that an import statement gives to the file that
 /// it names.
 pub const IMPORT_STATEMENT: &str = "import statement";

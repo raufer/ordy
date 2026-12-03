@@ -4,7 +4,7 @@
 
 use std::num::NonZeroU32;
 
-use facts::{Binding, Import, Imported, Origin, Place};
+use facts::{Import, ImportText, Imported, Origin, Place};
 use ruff_python_ast::{Alias, Stmt, StmtImport, StmtImportFrom};
 
 use super::spelled::Spelled;
@@ -16,7 +16,7 @@ const STAR: &str = "*";
 /// The module that pytest's `fixture` is imported from, and its name there.
 const PYTEST: &str = "pytest";
 /// See `PYTEST`.
-const FIXTURE: &str = "fixture";
+pub(super) const FIXTURE: &str = "fixture";
 
 /// What the imports of one statement share.
 #[derive(Clone, Copy)]
@@ -43,7 +43,7 @@ impl<'a> Walk<'a> {
                 module: module.to_owned(),
                 alias: given(alias),
             };
-            let binds = Binding::Module {
+            let binds = ImportText::Module {
                 module,
                 alias: written_as(alias),
             }
@@ -84,7 +84,7 @@ impl<'a> Walk<'a> {
                 self.imported(Imported::Star { origin }, None, written);
                 continue;
             }
-            let binds = Binding::Name {
+            let binds = ImportText::Name {
                 name,
                 alias: written_as(alias),
             }
@@ -146,24 +146,24 @@ fn given(alias: &Alias) -> Option<String> {
 }
 
 /// The names that the imports of a module bind, at any depth, each as
-/// `Binding::binds` states the name that an import binds; and those of
+/// `ImportText::binds` states the name that an import binds; and those of
 /// them that a `from pytest import fixture` binds, under its alias or not.
 /// Each list is sorted, once each, so that a name is looked up among the
 /// few that a file binds by halving; each name is the text's own, so that
 /// reading them allocates nothing but the lists.
 #[derive(Default)]
-pub(super) struct Bound<'a> {
+pub(super) struct BoundNames<'a> {
     /// Every name that an import binds.
     pub(super) names: Vec<&'a str>,
     /// The names that bind pytest's `fixture`.
     pub(super) fixtures: Vec<&'a str>,
 }
 
-impl<'a> Bound<'a> {
+impl<'a> BoundNames<'a> {
     /// Adds the names that `import`, an `import` statement, binds.
     fn import(&mut self, import: &'a StmtImport) {
         self.names.extend(import.names.iter().filter_map(|alias| {
-            Binding::Module {
+            ImportText::Module {
                 module: alias.name.id.as_str(),
                 alias: written_as(alias),
             }
@@ -182,9 +182,9 @@ impl<'a> Bound<'a> {
         for alias in &import.names {
             let name = alias.name.id.as_str();
             let binding = if name == STAR {
-                Binding::Star
+                ImportText::Star
             } else {
-                Binding::Name {
+                ImportText::Name {
                     name,
                     alias: written_as(alias),
                 }
@@ -201,8 +201,8 @@ impl<'a> Bound<'a> {
 }
 
 /// Returns what the imports among `statements` bind, at any depth.
-pub(super) fn bound(statements: &[Stmt]) -> Bound<'_> {
-    let mut bound = Bound::default();
+pub(super) fn bound(statements: &[Stmt]) -> BoundNames<'_> {
+    let mut bound = BoundNames::default();
     let mut bodies = vec![statements];
     while let Some(body) = bodies.pop() {
         for statement in body {

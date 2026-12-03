@@ -125,25 +125,25 @@ impl Import {
 
 impl Imported {
     /// Returns the name that an import of this form binds in its module,
-    /// by the rule of [`Binding::binds`].
+    /// by the rule of [`ImportText::binds`].
     #[must_use]
     pub fn binds(&self) -> Option<&str> {
-        self.binding().binds()
+        self.text().binds()
     }
 
     /// Returns what the import's statement writes of it, as borrowed text.
     #[must_use]
-    pub fn binding(&self) -> Binding<'_> {
+    pub fn text(&self) -> ImportText<'_> {
         match self {
-            Imported::Module { module, alias } => Binding::Module {
+            Imported::Module { module, alias } => ImportText::Module {
                 module,
                 alias: alias.as_deref(),
             },
-            Imported::Name { name, alias, .. } => Binding::Name {
+            Imported::Name { name, alias, .. } => ImportText::Name {
                 name,
                 alias: alias.as_deref(),
             },
-            Imported::Star { .. } => Binding::Star,
+            Imported::Star { .. } => ImportText::Star,
         }
     }
 }
@@ -152,7 +152,7 @@ impl Imported {
 /// that the rule of a bound name reads, so that a reader of the statement
 /// asks the rule without making an [`Imported`]. It is no part of the facts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Binding<'text> {
+pub enum ImportText<'text> {
     /// `import a.b.c`, with its alias, if it writes one.
     Module {
         /// The module, as written.
@@ -171,7 +171,7 @@ pub enum Binding<'text> {
     Star,
 }
 
-impl<'text> Binding<'text> {
+impl<'text> ImportText<'text> {
     /// Returns the name that an import binds in its module: its alias,
     /// else the first part of its module for `import a.b.c`, else the name
     /// that it imports; none for a star import. The one rule of a bound
@@ -180,27 +180,27 @@ impl<'text> Binding<'text> {
     /// # Examples
     ///
     /// ```
-    /// use ordy_facts::Binding;
+    /// use ordy_facts::ImportText;
     ///
-    /// assert_eq!(Binding::Module { module: "os.path", alias: None }.binds(), Some("os"));
-    /// assert_eq!(Binding::Name { name: "fixture", alias: Some("fx") }.binds(), Some("fx"));
-    /// assert_eq!(Binding::Star.binds(), None);
+    /// assert_eq!(ImportText::Module { module: "os.path", alias: None }.binds(), Some("os"));
+    /// assert_eq!(ImportText::Name { name: "fixture", alias: Some("fx") }.binds(), Some("fx"));
+    /// assert_eq!(ImportText::Star.binds(), None);
     /// ```
     #[must_use]
     pub fn binds(self) -> Option<&'text str> {
         match self {
-            Binding::Module {
+            ImportText::Module {
                 alias: Some(alias), ..
             }
-            | Binding::Name {
+            | ImportText::Name {
                 alias: Some(alias), ..
             } => Some(alias),
-            Binding::Module {
+            ImportText::Module {
                 module,
                 alias: None,
             } => module.split('.').next(),
-            Binding::Name { name, alias: None } => Some(name),
-            Binding::Star => None,
+            ImportText::Name { name, alias: None } => Some(name),
+            ImportText::Star => None,
         }
     }
 }

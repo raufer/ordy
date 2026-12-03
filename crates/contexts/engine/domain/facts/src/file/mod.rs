@@ -28,7 +28,7 @@ pub use content::ContentId;
 pub use definition::{Defined, Definition};
 pub use facts::Facts;
 pub use header::{Cap, Extractor, Header, ParseStatus, Unparsed};
-pub use import::{Binding, Import, Imported, Origin};
+pub use import::{Import, ImportText, Imported, Origin};
 pub use names::{Change, Extent, Names};
 pub use place::Place;
 pub use pragma::Pragma;

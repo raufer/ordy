@@ -15,7 +15,7 @@ A crate of the engine's `domain`, which depends on nothing of the workspace, in 
 - **A reader asks `Facts::whole` whether facts are the whole file's: a valid parse, no cap, and the extractor that it asks for.** Held by `facts_are_whole_only_where_valid_uncapped_and_of_the_extractor_asked`.
 - **No bytes make the reader panic, and every facts that the writer accepts reads back as written,** so that a store can read whatever it holds. Held by the seeded fuzz of `src/codec/tests/fuzz.rs`, whose draws come from `fastrand` and whose census of what it drew, in `src/codec/tests/census.rs`, is held whole, so that a generator that stops drawing a shape is red.
 - **Nothing of postcard's or `sha2`'s own types leaves the crate:** a caller meets `Facts`, `Version`, `seal`, which returns 8 plain bytes, and `DecodeError` and `EncodeError`, whose texts carry the codec's own words where it gives them. Held by nothing yet, for a signature; by `src/codec/tests/versions.rs`, for the texts.
-- **Every public type of the facts and the codec's `Version` derive serde's traits, for the export that agents read, and the two refusals, `DecodeError` and `EncodeError`, derive neither; the bytes of the cache are `encode`'s alone,** so that another encoding of the same traits is never taken for the facts' bytes. Held by the goldens, which read `encode`.
+- **Every public type of the facts and the codec's `Version` derive serde's traits, for the export that agents read, and the two refusals, `DecodeError` and `EncodeError`, derive neither, nor does `ImportText`, a borrowed view of an import's text that is no part of the stored facts; the bytes of the cache are `encode`'s alone,** so that another encoding of the same traits is never taken for the facts' bytes. Held by the goldens, which read `encode`.
 
 ## Language
 
@@ -30,7 +30,7 @@ Owns:
 - **definition**: a name that a `class` statement, a `def` statement or an assignment binds at the module's top level or in a class's body, as written, `Definition`: every such assignment, to a name list's name too.
 - **import**: one name that an import statement imports, `Import`, with what it names, `Imported`, in the form of its statement.
 - **origin**: the module that a `from` statement names: from the top, or by its level of dots, `Origin`.
-- **bound name**: the name that an import binds in its module: its alias, else the first part of its module, else the name it imports; a star import binds none, `Binding::binds`.
+- **bound name**: the name that an import binds in its module: its alias, else the first part of its module, else the name it imports; a star import binds none, `ImportText::binds`.
 - **identifier**: a name as Python reads one, by Unicode's table, `identifier`.
 - **body**: the body of a class, a function or a method that a statement stands in, `Body`.
 - **guard**: a block that a statement stands in: under `TypeChecking`, a clause of a `try` statement, or an `if`, a `with`, a `for`, a `while` or a `match`, `Guard`.

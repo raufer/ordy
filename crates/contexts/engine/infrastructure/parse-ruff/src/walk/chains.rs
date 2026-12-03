@@ -9,7 +9,7 @@
 //! stands on anything else, a call or an item, the chains inside that are
 //! kept in their turn: `a.b().c` keeps `a.b`. The names that the imports
 //! bind are read before the statements, from every import at any depth,
-//! as `facts::Binding::binds` gives them, so that a chain written before its
+//! as `facts::ImportText::binds` gives them, so that a chain written before its
 //! import is kept too. What the name refers to where the chain stands is
 //! not followed, and a chain on a name that something else binds as well
 //! is kept.

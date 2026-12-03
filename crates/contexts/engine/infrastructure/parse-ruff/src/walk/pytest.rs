@@ -31,6 +31,7 @@ use facts::{Autouse, Extent, Fixture, FixtureName, FixtureValue, Request, Reques
 use ruff_python_ast::{AnyParameterRef, Decorator, Expr, ExprCall, StmtFunctionDef};
 
 use super::chains::plain;
+use super::imports::FIXTURE;
 use super::shape::{Shape, shape};
 use super::statements::Walk;
 
@@ -73,7 +74,7 @@ fn declared(decorators: &[Decorator], fixtures: &[&str]) -> Option<Declared> {
             (&decorator.expression, None)
         };
         let called = called_name(target)?;
-        let fixture = called == "fixture"
+        let fixture = called == FIXTURE
             || matches!(target, Expr::Name(_)) && fixtures.binary_search(&called).is_ok();
         fixture.then(|| {
             let mut declared = Declared {

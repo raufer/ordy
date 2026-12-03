@@ -143,14 +143,14 @@ fn a_group_of_edges_into_no_file_gives_nothing() {
     assert_eq!(graph.mechanisms().count(), 0);
 }
 
-/// A set of files given in another order, or with a file twice, is kept as the same set.
+/// A group's files given in another order, or with a file twice, are kept as one target set.
 ///
 /// Scenario: a builder of three files is given, from the first, a group of edges into the third, the second and the third again; and, from the second, a group into the second and the third, by another mechanism and on another line.
 ///
 /// Expected behavior:
 /// - the builder keeps two groups and one set of files.
 #[test]
-fn a_set_given_in_another_order_or_with_a_file_twice_is_kept_as_the_same_set() {
+fn a_group_s_files_given_in_another_order_or_twice_are_kept_as_one_target_set() {
     let mut builder = given(3);
 
     builder.edges(

@@ -88,9 +88,9 @@ impl Bits {
 /// Returns [`OpenError::Malformed`] with the first section, in the order
 /// of the checks, that holds what the layout does not admit.
 pub(super) fn checked(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
-    sets(sections, counts)?;
+    target_sets(sections, counts)?;
     let mut bits = Bits::of(counts.sets.max(counts.files));
-    rows(sections, counts, &mut bits)?;
+    edge_rows(sections, counts, &mut bits)?;
     bits.0.fill(0);
     once(sections, counts, &mut bits)
 }
@@ -105,7 +105,7 @@ fn files_of<'bytes>(sections: &Sections<'bytes>, set: usize) -> &'bytes [U32] {
 /// Holds the target sets: each holds one file or more, each a file of the
 /// snapshot, rising; and the target sets stand in the order of their files, as
 /// lists of numbers compare, so that no target set is there twice.
-fn sets(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
+fn target_sets(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
     let mut before: Option<&[U32]> = None;
     for set in 0..counts.sets {
         let files = files_of(sections, set);
@@ -142,7 +142,7 @@ fn sets(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
 /// row's target set is a target set of the snapshot, and its manner one of a
 /// label that the snapshot holds; and every target set is an edge row's, which
 /// `used` marks.
-fn rows(sections: &Sections<'_>, counts: &Counts, used: &mut Bits) -> Result<(), OpenError> {
+fn edge_rows(sections: &Sections<'_>, counts: &Counts, used: &mut Bits) -> Result<(), OpenError> {
     let offsets = sections.numbers(Section::RowOffsets);
     let sets = sections.numbers(Section::RowTargets);
     let manners = sections.numbers(Section::RowManners);

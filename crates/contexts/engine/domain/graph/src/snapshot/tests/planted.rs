@@ -61,11 +61,11 @@ pub(super) fn assert_each_is_refused(fault: Fault, planted: &[Planted]) {
 
 /// A section that holds another count than those beside it is refused as miscounted.
 ///
-/// Scenario: the members are 12 changes of the small graph's sections, each one number or one byte removed, a section of offsets left empty, or, for the rows' lines, one number added, each sealed again: one for each section of the files, the rows, the sets and the units whose count is held to the files', the rows', the sets' or the units'.
+/// Scenario: the members are 12 changes of the small graph's sections, each one number or one byte removed, a section of offsets left empty, or, for the edge rows' lines, one number added, each sealed again: one for each section of the files, the edge rows, the target sets and the units whose count is held to the files', the edge rows', the target sets' or the units'.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `Miscounted`, at the section that it shortened or lengthened, or, for a kind or a row's set removed, at the first section that is held to that count.
+/// - each change is refused as `Miscounted`, at the section that it shortened or lengthened, or, for a kind or an edge row's target set removed, at the first section that is held to that count.
 #[test]
 fn a_section_that_holds_another_count_than_those_beside_it_is_refused_as_miscounted() {
     let planted: [Planted; 12] = [
@@ -96,7 +96,7 @@ fn a_section_that_holds_another_count_than_those_beside_it_is_refused_as_miscoun
 
 /// Offsets that do not start at 0, that fall, or that end elsewhere than their items are refused.
 ///
-/// Scenario: the members are 8 changes of one number of a section of offsets of the small graph, each sealed again: the paths' offsets made to start at 1, to fall, and to end one byte early; and the last number of each of five other sections of offsets, the rows', the sets', the labels', the units' names' and the units' files', made one less than where its items end.
+/// Scenario: the members are 8 changes of one number of a section of offsets of the small graph, each sealed again: the paths' offsets made to start at 1, to fall, and to end one byte early; and the last number of each of five other sections of offsets, the edge rows', the target sets', the labels', the units' names' and the units' files', made one less than where its items end.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
@@ -205,11 +205,11 @@ fn a_text_out_of_its_order_or_there_twice_is_refused() {
 
 /// A byte that stands for no kind, no certainty or no hop word is refused.
 ///
-/// Scenario: the members are 3 changes of the small graph, each sealed again: the kind of the first file made 2, the first byte that stands for no kind; and the manner of the first row given a certainty of 2, and a hop word of 3, the first bytes that stand for none.
+/// Scenario: the members are 3 changes of the small graph, each sealed again: the kind of the first file made 2, the first byte that stands for no kind; and the manner of the first edge row given a certainty of 2, and a hop word of 3, the first bytes that stand for none.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `Unknown`, at the kinds or at the rows' manners.
+/// - each change is refused as `Unknown`, at the kinds or at the edge rows' manners.
 #[test]
 fn a_byte_that_stands_for_no_kind_no_certainty_or_no_hop_word_is_refused() {
     let planted: [Planted; 3] = [
@@ -229,15 +229,15 @@ fn a_byte_that_stands_for_no_kind_no_certainty_or_no_hop_word_is_refused() {
     assert_each_is_refused(Fault::Unknown, &planted);
 }
 
-/// A number that names no file, no set or no label is refused as out of range.
+/// A number that names no file, no target set or no label is refused as out of range.
 ///
-/// Scenario: the members are 4 changes of one number of the small graph, of 3 files, 2 sets and 2 labels, each sealed again: a set's file and a unit's file made 3, the first number past the files; the set of the first row made 2, the first past the sets; and the manner of the first row given the mechanism 2, the first past the labels.
+/// Scenario: the members are 4 changes of one number of the small graph, of 3 files, 2 target sets and 2 labels, each sealed again: a target set's file and a unit's file made 3, the first number past the files; the target set of the first edge row made 2, the first past the target sets; and the manner of the first edge row given the mechanism 2, the first past the labels.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
 /// - each change is refused as `OutOfRange`, at the section that it changed.
 #[test]
-fn a_number_that_names_no_file_no_set_or_no_label_is_refused_as_out_of_range() {
+fn a_number_that_names_no_file_no_target_set_or_no_label_is_refused_as_out_of_range() {
     let planted: [Planted; 4] = [
         ("a set's file of 3", &[Set(TargetFiles, 0, 3)], TargetFiles),
         ("a row's set of 2", &[Set(RowTargets, 0, 2)], RowTargets),
@@ -252,7 +252,7 @@ fn a_number_that_names_no_file_no_set_or_no_label_is_refused_as_out_of_range() {
     assert_each_is_refused(Fault::OutOfRange, &planted);
 }
 
-/// The changes that make the small graph's two sets one set of `a.py` and `b.py`, which its four rows all go to, and then make that set's files fall.
+/// The changes that make the small graph's two target sets one target set of `a.py` and `b.py`, which its four edge rows all go to, and then make that target set's files fall.
 const FALLING_FILES: [Change; 8] = [
     Set(TargetOffsets, 1, 2),
     Pop(TargetOffsets),
@@ -264,7 +264,7 @@ const FALLING_FILES: [Change; 8] = [
     Set(TargetFiles, 1, 0),
 ];
 
-/// The changes that make the small graph's two sets one set, as in [`FALLING_FILES`], of `a.py` twice.
+/// The changes that make the small graph's two target sets one target set, as in [`FALLING_FILES`], of `a.py` twice.
 const A_FILE_TWICE: [Change; 7] = [
     Set(TargetOffsets, 1, 2),
     Pop(TargetOffsets),
@@ -275,15 +275,15 @@ const A_FILE_TWICE: [Change; 7] = [
     Set(TargetFiles, 1, 0),
 ];
 
-/// Rows, sets, or files of a set or of a unit, out of their order or there twice, are refused.
+/// Edge rows, target sets, or files of a target set or of a unit, out of their order or there twice, are refused.
 ///
-/// Scenario: the members are 9 changes of the small graph, each sealed again. Of the rows of a file: the two rows of `a.py` swapped, by their manner, so that they fall; the second row of `a.py` given the first's manner and line, so that one row stands twice; and the two rows of `t.py` swapped. Of the sets: the files of the two sets swapped, so that the sets fall; and the second set made the first again. Of a set's files: the two sets made one of both files, as the files fall, and as the first file twice. Of the unit `lib`: its two files swapped, and its second file made its first again.
+/// Scenario: the members are 9 changes of the small graph, each sealed again. Of the edge rows of a file: the two edge rows of `a.py` swapped, by their manner, so that they fall; the second edge row of `a.py` given the first's manner and line, so that one edge row stands twice; and the two edge rows of `t.py` swapped. Of the target sets: the files of the two target sets swapped, so that the target sets fall; and the second target set made the first again. Of a target set's files: the two target sets made one of both files, as the files fall, and as the first file twice. Of the unit `lib`: its two files swapped, and its second file made its first again.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `Unsorted`, at the rows' manners, at the sets' offsets, at the sets' files or at the units' files.
+/// - each change is refused as `Unsorted`, at the edge rows' manners, at the target sets' offsets, at the target sets' files or at the units' files.
 #[test]
-fn rows_sets_or_files_out_of_their_order_or_there_twice_are_refused() {
+fn edge_rows_target_sets_or_files_out_of_their_order_or_there_twice_are_refused() {
     let planted: [Planted; 9] = [
         (
             "the rows of `a.py` falling",
@@ -322,15 +322,15 @@ fn rows_sets_or_files_out_of_their_order_or_there_twice_are_refused() {
     assert_each_is_refused(Fault::Unsorted, &planted);
 }
 
-/// A set of no file is refused as empty.
+/// A target set of no file is refused as empty.
 ///
-/// Scenario: the first set of the small graph, of `a.py`, is made to end where it starts, so that it holds no file and the second set holds both, and the snapshot is sealed again.
+/// Scenario: the first target set of the small graph, of `a.py`, is made to end where it starts, so that it holds no file and the second target set holds both, and the snapshot is sealed again.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - the change is refused as `Empty`, at the sets' offsets.
+/// - the change is refused as `Empty`, at the target sets' offsets.
 #[test]
-fn a_set_of_no_file_is_refused_as_empty() {
+fn a_target_set_of_no_file_is_refused_as_empty() {
     let planted: [Planted; 1] = [(
         "a set of no file",
         &[Set(TargetOffsets, 1, 0)],
@@ -340,15 +340,15 @@ fn a_set_of_no_file_is_refused_as_empty() {
     assert_each_is_refused(Fault::Empty, &planted);
 }
 
-/// An edge that one file's rows of one mechanism and one hop word hold twice is refused.
+/// An edge that one file's edge rows of one mechanism and one hop word hold twice is refused.
 ///
-/// Scenario: the members are 2 changes of the second row of `a.py`, which goes to `b.py`'s set as the first does, each sealed again: it is given the first row's mechanism and hop word as possible, on its own line, so that the two rows differ only in certainty and line; and it is given the first row's manner on the next line, so that they differ only in line.
+/// Scenario: the members are 2 changes of the second edge row of `a.py`, which goes to `b.py`'s target set as the first does, each sealed again: it is given the first edge row's mechanism and hop word as possible, on its own line, so that the two edge rows differ only in certainty and line; and it is given the first edge row's manner on the next line, so that they differ only in line.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `Twice`, at the rows' sets.
+/// - each change is refused as `Twice`, at the edge rows' target sets.
 #[test]
-fn an_edge_that_one_file_s_rows_of_one_mechanism_and_hop_word_hold_twice_is_refused() {
+fn an_edge_that_one_file_s_edge_rows_of_one_mechanism_and_hop_word_hold_twice_is_refused() {
     let planted: [Planted; 2] = [
         (
             "the edge to `b.py` certain and possible",
@@ -365,15 +365,15 @@ fn an_edge_that_one_file_s_rows_of_one_mechanism_and_hop_word_hold_twice_is_refu
     assert_each_is_refused(Fault::Twice, &planted);
 }
 
-/// A label that is the mechanism of no row, or a set that is the set of no row, is refused as unused.
+/// A label that is the mechanism of no edge row, or a target set that is the target set of no edge row, is refused as unused.
 ///
-/// Scenario: the members are 2 changes of the small graph, each sealed again: the one row known by the label 1 given the label 0, later, so that it stands in its order still; and the one row into the set of `a.py` given the set of `b.py`.
+/// Scenario: the members are 2 changes of the small graph, each sealed again: the one edge row known by the label 1 given the label 0, later, so that it stands in its order still; and the one edge row into the target set of `a.py` given the target set of `b.py`.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
-/// - each change is refused as `Unused`, at the labels' offsets or at the sets' offsets.
+/// - each change is refused as `Unused`, at the labels' offsets or at the target sets' offsets.
 #[test]
-fn a_label_or_a_set_that_no_row_uses_is_refused_as_unused() {
+fn a_label_or_a_target_set_that_no_edge_row_uses_is_refused_as_unused() {
     let planted: [Planted; 2] = [
         (
             "no row by the label 1",
@@ -427,7 +427,7 @@ fn a_file_and_its_unit_or_its_module_name_that_do_not_agree_are_refused_as_unpai
 
 /// A module name that is empty or has an empty part is refused.
 ///
-/// Scenario: the members are 2 changes of the small graph's dotted names, `a`, `pkg` and `pkg.b`, each sealed again: the last letter of `pkg.b` made a dot, so that the name is `pkg..`; and the first name's end set to where it starts, so that the names are the empty name, `apkg` and `pkg.b`.
+/// Scenario: the members are 2 changes of the small graph's dotted names, `a`, `pkg` and `pkg.b`, each sealed again: the last letter of `pkg.b` made a dot, so that the name is `pkg..`; and the first name's end target set to where it starts, so that the names are the empty name, `apkg` and `pkg.b`.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;

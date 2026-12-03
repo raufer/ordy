@@ -57,7 +57,7 @@ fn one_long_run(rows: u32) -> Vec<u8> {
 /// file of one shared target set of `shared` files, and, on line 2, to a file of
 /// their own: each a run of two edge rows, the first of which goes to the one
 /// target set that every run shares.
-fn runs_sharing_a_set(files: usize, shared: usize) -> Vec<u8> {
+fn runs_sharing_a_target_set(files: usize, shared: usize) -> Vec<u8> {
     let mut builder = Builder::default();
     for at in 0..shared {
         builder.file(&format!("shared/{at:03}.py"), Kind::Source);
@@ -82,7 +82,7 @@ fn runs_sharing_a_set(files: usize, shared: usize) -> Vec<u8> {
 /// - each file of the run's target sets is marked once: 256, 512 and 1,024 marks, as many as the run's edge rows, and not their square;
 /// - the snapshot's bytes grow as the edge rows do.
 #[test]
-fn a_run_of_many_rows_of_one_file_is_held_in_time_linear_in_its_rows() {
+fn a_run_of_many_edge_rows_of_one_file_is_held_in_time_linear_in_its_edge_rows() {
     let mut marks = Vec::new();
     let mut sizes = Vec::new();
     for rows in [256, 512, 1_024] {
@@ -104,11 +104,11 @@ fn a_run_of_many_rows_of_one_file_is_held_in_time_linear_in_its_rows() {
 /// - each run's files are marked once: 16 × 17, 32 × 33 and 64 × 65 marks, 272, 1,056 and 4,160, exactly the graph's edges;
 /// - the bytes grow as the files do, while the marks grow as their square.
 #[test]
-fn runs_that_share_one_set_read_it_once_each_as_many_marks_as_their_edges() {
+fn runs_that_share_one_target_set_read_it_once_each_as_many_marks_as_their_edges() {
     let mut marks = Vec::new();
     let mut sizes = Vec::new();
     for files in [16, 32, 64] {
-        let bytes = runs_sharing_a_set(files, files);
+        let bytes = runs_sharing_a_target_set(files, files);
         sizes.push(bytes.len());
         let ((marked, _), snapshot) = opened(bytes);
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
@@ -128,11 +128,11 @@ fn runs_that_share_one_set_read_it_once_each_as_many_marks_as_their_edges() {
 /// - each allocates one bit for each target set or each file, whichever are more, in words of 8 bytes: 8 bytes for the small graph's 3 files and 2 target sets, 136 for 1,025 files and 1,024 target sets, and 24 for 192 files and 65 target sets;
 /// - so no more than one byte for each 8 bytes of the kinds or each 32 of the target sets' offsets, and one word more.
 #[test]
-fn opening_allocates_one_bit_for_each_set_or_each_file_and_nothing_else() {
+fn opening_allocates_one_bit_for_each_target_set_or_each_file_and_nothing_else() {
     let snapshots = [
         frozen().into_bytes(),
         one_long_run(1_024),
-        runs_sharing_a_set(64, 64),
+        runs_sharing_a_target_set(64, 64),
     ];
 
     let mut allocated = Vec::new();

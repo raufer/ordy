@@ -228,9 +228,9 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         }
     }
 
-    /// Returns the edges that go to `file`, what can load it: by the target set
-    /// of files that holds it, in the order of the target sets, then by the
-    /// edge row that goes to the target set, which is by the file that the edge
+    /// Returns the edges that go to `file`, what can load it: by the target
+    /// set that holds it, in the order of the target sets, then by the edge
+    /// row that goes to the target set, which is by the file that the edge
     /// row goes from, then its manner, then its line. None for a file that the
     /// graph does not hold. A source that several edges go from arrives once
     /// for each edge. The first ask of a graph's snapshot derives these edges

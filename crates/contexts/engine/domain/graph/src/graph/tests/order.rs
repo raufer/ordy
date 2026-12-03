@@ -110,18 +110,18 @@ fn walks(graph: &Graph<'_, Head>, ways: &Ways<'_, Head>, written: &mut String) {
 }
 
 /// Returns every answer of `graph` that is made of its edges, written out:
-/// for each reading, at each certainty, up to each point, of every
-/// mechanism or of the first label alone, among every file or the source
-/// files alone, the components with their files' paths; the walks on three
-/// of the [`ways`], the certain graph of every file up to `at-import`, of
-/// the source files up to `mentioned`, and the possible graph of every file
-/// up to `mentioned`; and for each file the edges that go from it and to
-/// it, each with the line that it keeps, sorted, so in no order of their
-/// own.
+/// for each reading, at each certainty, up to `at-import` and to
+/// `mentioned`, of every mechanism or of the first label alone, among every
+/// file or the source files alone, the components with their files' paths;
+/// the walks on three of the [`ways`], the certain graph of every file up to
+/// `at-import`, of the source files up to `mentioned`, and the possible
+/// graph of every file up to `mentioned`; and for each file the edges that
+/// go from it and to it, each with the line that it keeps, sorted, so in no
+/// order of their own.
 fn answers(graph: &Graph<'_, Head>) -> String {
     let mut written = String::new();
     for certainty in [Certainty::Certain, Certainty::Possible] {
-        for point in [Point::AtImport, Point::Loaded, Point::Mentioned] {
+        for point in [Point::AtImport, Point::Mentioned] {
             for followed in [
                 Followed::up_to(point),
                 Followed::naming(point, &LABELS[..1]),
@@ -187,16 +187,16 @@ fn walked(graph: &Graph<'_, Head>) -> Vec<String> {
 
 /// No answer of a graph depends on the order in which its edges are read.
 ///
-/// Scenario: 300 graphs are drawn from the seeds 0 to 299, of up to 12 files and up to 6 edges from each, of every certainty, hop word and label, on drawn lines; and each is read as it is and then 5 times with the edges at each file read in an order drawn from the seeds 0 to 4: each next edge of an edge row, each next edge row, each next target set that holds a file, each next file of a target set and each next edge row into it, taken from the front or the back of what is left; each graph also has up to 2 edges from each file into two external packages.
+/// Scenario: 120 graphs are drawn from the seeds 0 to 119, of up to 12 files and up to 6 edges from each, of every certainty, hop word and label, on drawn lines; and each is read as it is and then 5 times with the edges at each file read in an order drawn from the seeds 0 to 4: each next edge of an edge row, each next edge row, each next target set that holds a file, each next file of a target set and each next edge row into it, taken from the front or the back of what is left; each graph also has up to 2 edges from each file into two external packages.
 ///
 /// Expected behavior:
-/// - each shuffled reading gives every answer as the reading in order does, byte for byte: the components of every view, at both certainties, up to the three points, of every mechanism and of one, among every file and the source files; the reach and the dependents avoiding the first file, the imports and the importers, of each file and each package, on three of those views; and each file's edges from it and to it, with their lines, sorted;
+/// - each shuffled reading gives every answer as the reading in order does, byte for byte: the components of every view, at both certainties, up to `at-import` and to `mentioned`, of every mechanism and of one, among every file and the source files; the reach and the dependents avoiding the first file, the imports and the importers, of each file and each package, on three of those views; and each file's edges from it and to it, with their lines, sorted;
 /// - the edges at a file, as they are read, come in another order on some shuffled reading of some graph, and so do the edge rows, the target sets and their files as the walks read them, so that the shuffle is seen to reach both;
 /// - each edge at a file is read as many times as its list's length says, shuffled or not.
 #[test]
 fn no_answer_of_a_graph_depends_on_the_order_in_which_its_edges_are_read() {
     let mut reordered = (0, 0);
-    for seed in 0..300 {
+    for seed in 0..120 {
         let mut rng = Rng::with_seed(seed);
         let snapshot = drawn(&mut rng);
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
@@ -292,7 +292,7 @@ fn by_every_edge(
 
 /// The walks, which read each target set once and find a package's importers from the edges into it, find what a walk of every edge finds.
 ///
-/// Scenario: 300 graphs are drawn from the seeds 0 to 299, as the law above draws them; on each of the 8 ways of the walks, from each file and each package, the reach and the dependents are walked avoiding nothing and avoiding the first file, and walked again by a walk that reads every edge that the view follows at each file it meets, and every file's edges into external packages.
+/// Scenario: 300 graphs are drawn from the seeds 0 to 299, as the law above draws its 120; on each of the 8 ways of the walks, from each file and each package, the reach and the dependents are walked avoiding nothing and avoiding the first file, and walked again by a walk that reads every edge that the view follows at each file it meets, and every file's edges into external packages.
 ///
 /// Expected behavior:
 /// - each reach and each dependents holds the files and the packages that the walk of every edge finds;

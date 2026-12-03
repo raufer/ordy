@@ -34,13 +34,13 @@ pub mod selector;
 pub mod written;
 
 pub use graph::{
-    Certainty, EVERY, Edge, Edges, File, Files, Followed, Graph, Kind, Loads, Malformed, Mechanism,
-    Point, Unit,
+    Certainty, EVERY, Edge, Edges, External, File, Files, Followed, Graph, Kind, Loads, Malformed,
+    Mechanism, Point, Unit,
 };
 pub use laws::{Implementation, Model};
 pub use rules::{
     Breach, Declared, Forbids, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Plain,
     Proof, Rule, Side, State, Subject, Universe, Unmatched, Verdict,
 };
-pub use selector::{Binding, Own, Reading, Selector, Unbound};
+pub use selector::{Binding, Node, Nodes, Own, Reading, Selector, Set, Unbound};
 pub use written::{Bound, Codebase, Import, Imported, Origin};

@@ -202,11 +202,11 @@ fn own(random: &mut Random) -> Own {
         0 => Own::of(followed(random)),
         1 => Own {
             when: Some(followed(random).up_to),
-            mechanisms: None,
+            ..Own::default()
         },
         2 => Own {
-            when: None,
             mechanisms: Some(mechanisms(random)),
+            ..Own::default()
         },
         _ => Own::default(),
     }

@@ -3,13 +3,13 @@
 
 use crate::graph::{Files, Graph};
 use crate::rules::{self, Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
-use crate::selector::{self, Selector, Unbound};
+use crate::selector::{self, Selector, Set, Unbound};
 
 /// What an implementation of the three pages answers. Each law of
 /// [`crate::laws`] is a property of these answers, so that the model and
 /// every faster implementation are held by one text.
 pub trait Implementation {
-    /// Returns the set that `selector` names on `graph`, asked outside a
+    /// Returns the files of the set that `selector` names on `graph`, asked outside a
     /// rule: on its strict reading, every edge followed where its reach and
     /// dependents are given no point, with no member in hand.
     ///
@@ -18,6 +18,16 @@ pub trait Implementation {
     /// Returns [`Unbound`] where the selector holds `self` or
     /// `siblings(self)`.
     fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound>;
+
+    /// Returns the set that `selector` names on `graph`, of either sort, asked
+    /// as [`Implementation::select`] asks for its files.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] as [`Implementation::select`] does.
+    fn set(&self, graph: &Graph, selector: &Selector) -> Result<Set, Unbound> {
+        selector::set(selector, graph, rules::strict(), None)
+    }
 
     /// Returns the judgment of `rule` on `graph`.
     ///

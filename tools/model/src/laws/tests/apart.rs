@@ -25,12 +25,13 @@ const HOPS: &str = include_str!("hops.rs");
 /// from it.
 const SETS: &str = include_str!("sets.rs");
 
-/// The three files of the brute-force reading, each with its module as a
+/// The four files of the brute-force reading, each with its module as a
 /// path from the crate's root.
-const READING: [(&str, [&str; 3]); 3] = [
+const READING: [(&str, [&str; 3]); 4] = [
     (BRUTE, ["laws", "tests", "brute"]),
     (HOPS, ["laws", "tests", "hops"]),
     (SETS, ["laws", "tests", "sets"]),
+    (include_str!("spelled.rs"), ["laws", "tests", "spelled"]),
 ];
 
 /// The two readings that each fault's test runs: the brute-force reading,
@@ -425,12 +426,12 @@ fn reaches_into_the_model(text: &str, here: [&str; 3]) -> Vec<String> {
     faults
 }
 
-/// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in any of its three files.
+/// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in any of its four files.
 ///
-/// Scenario: the texts of `brute.rs`, `hops.rs` and `sets.rs`, as the crate is built from them, are read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from each file's own module; then the reading of `brute.rs` is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
+/// Scenario: the texts of `brute.rs`, `hops.rs`, `sets.rs` and `spelled.rs`, as the crate is built from them, are read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from each file's own module; then the reading of `brute.rs` is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
 ///
 /// Expected behavior:
-/// - the three files take types from each of the three modules, and none has a fault: no alias of a module, no function and no path into them outside a `use`;
+/// - the four files take types from each of the three modules, and none has a fault: no alias of a module, no function and no path into them outside a `use`;
 /// - each of the four planted lines is a fault.
 #[test]
 fn the_brute_force_reading_reaches_nothing_of_the_model_but_types() {

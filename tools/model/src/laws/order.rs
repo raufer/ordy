@@ -5,7 +5,7 @@ use crate::graph::{Edges, File, Graph};
 use crate::rules::{
     Breach, Forbids, Form, Identity, Member, Plain, Proof, Rule, Subject, Universe,
 };
-use crate::selector::Selector;
+use crate::selector::{Own, Selector};
 
 use super::harness::Case;
 use super::held::{law, met, refused};
@@ -227,6 +227,8 @@ fn shuffled_plain(random: &mut Random, plain: &Plain) -> Plain {
         Plain::Union(first, second) => Plain::Union(part(first), part(second)),
         Plain::Intersection(first, second) => Plain::Intersection(part(first), part(second)),
         Plain::Difference(first, second) => Plain::Difference(part(first), part(second)),
+        Plain::Units(set) => Plain::Units(part(set)),
+        Plain::Files(set) => Plain::Files(part(set)),
     }
 }
 
@@ -238,9 +240,11 @@ fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
             random.shuffle(&mut paths);
             Selector::Paths(paths)
         }
-        Selector::Unit(_) | Selector::Kind(_) | Selector::Member | Selector::Siblings => {
-            selector.clone()
-        }
+        Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::External(_)
+        | Selector::Member
+        | Selector::Siblings => selector.clone(),
         Selector::Union(first, second) => Selector::Union(
             Box::new(shuffled_selector(random, first)),
             Box::new(shuffled_selector(random, second)),
@@ -254,10 +258,12 @@ fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
             Box::new(shuffled_selector(random, second)),
         ),
         Selector::Reach(set, own) => {
-            Selector::Reach(Box::new(shuffled_selector(random, set)), own.clone())
+            let set = Box::new(shuffled_selector(random, set));
+            Selector::Reach(set, shuffled_own(random, own))
         }
         Selector::Dependents(set, own) => {
-            Selector::Dependents(Box::new(shuffled_selector(random, set)), own.clone())
+            let set = Box::new(shuffled_selector(random, set));
+            Selector::Dependents(set, shuffled_own(random, own))
         }
         Selector::Imports(set, own) => {
             Selector::Imports(Box::new(shuffled_selector(random, set)), *own)
@@ -265,5 +271,19 @@ fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
         Selector::Importers(set, own) => {
             Selector::Importers(Box::new(shuffled_selector(random, set)), *own)
         }
+        Selector::Units(set) => Selector::Units(Box::new(shuffled_selector(random, set))),
+        Selector::Files(set) => Selector::Files(Box::new(shuffled_selector(random, set))),
+    }
+}
+
+/// Returns `own` with each list of paths of its set to avoid in a random
+/// order.
+fn shuffled_own(random: &mut Random, own: &Own) -> Own {
+    Own {
+        avoiding: own
+            .avoiding
+            .as_ref()
+            .map(|set| Box::new(shuffled_selector(random, set))),
+        ..own.clone()
     }
 }

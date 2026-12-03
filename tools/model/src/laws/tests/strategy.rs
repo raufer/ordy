@@ -18,7 +18,7 @@ const RANGES: [Range<u64>; 3] = [0..300, 0..1000, 0..2000];
 fn names_a_member_at_a_negative_place(selector: &Selector, sign: Sign) -> bool {
     match selector {
         Selector::Member | Selector::Siblings => sign == Sign::Negative,
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => false,
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) | Selector::External(_) => false,
         Selector::Union(one, other) | Selector::Intersection(one, other) => {
             names_a_member_at_a_negative_place(one, sign)
                 || names_a_member_at_a_negative_place(other, sign)
@@ -30,7 +30,9 @@ fn names_a_member_at_a_negative_place(selector: &Selector, sign: Sign) -> bool {
         Selector::Reach(set, _)
         | Selector::Dependents(set, _)
         | Selector::Imports(set, _)
-        | Selector::Importers(set, _) => names_a_member_at_a_negative_place(set, sign),
+        | Selector::Importers(set, _)
+        | Selector::Units(set)
+        | Selector::Files(set) => names_a_member_at_a_negative_place(set, sign),
     }
 }
 
@@ -41,10 +43,12 @@ fn reads_the_graph(selector: &Selector) -> bool {
         | Selector::Siblings
         | Selector::Paths(_)
         | Selector::Unit(_)
-        | Selector::Kind(_) => false,
+        | Selector::Kind(_)
+        | Selector::External(_) => false,
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => reads_the_graph(one) || reads_the_graph(other),
+        Selector::Units(set) | Selector::Files(set) => reads_the_graph(set),
         Selector::Reach(..)
         | Selector::Dependents(..)
         | Selector::Imports(..)
@@ -364,13 +368,18 @@ fn parts(selector: &Selector) -> [u64; 5] {
     let add = |one: [u64; 5], other: [u64; 5]| [0, 1, 2, 3, 4].map(|at| one[at] + other[at]);
     match selector {
         Selector::Kind(_) => [0, 0, 1, 1, 0],
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Member | Selector::Siblings => {
-            [0, 0, 1, 0, 0]
-        }
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::External(_)
+        | Selector::Member
+        | Selector::Siblings => [0, 0, 1, 0, 0],
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => add(add(parts(one), parts(other)), [1, 0, 0, 0, 0]),
-        Selector::Reach(set, _) | Selector::Dependents(set, _) => add(parts(set), [1, 0, 0, 0, 0]),
+        Selector::Reach(set, _)
+        | Selector::Dependents(set, _)
+        | Selector::Units(set)
+        | Selector::Files(set) => add(parts(set), [1, 0, 0, 0, 0]),
         Selector::Imports(set, own) | Selector::Importers(set, own) => {
             add(parts(set), [1, 1, 0, 0, u64::from(own.is_some())])
         }

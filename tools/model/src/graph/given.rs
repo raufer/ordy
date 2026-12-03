@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A graph as it is given: its files and the kind of each, edges and units in the order given, what makes no graph, the graph followed up to a point, what its files name, and its source files or some of its files alone (1.1, 1.5, 2.3, 2.4, 2.11, 2.12, 2.15, 4.1 and 4.2 of `docs/spec/graph.md`, 1.10 of `docs/spec/rules.md`).
+//! A graph as it is given: its files and the kind of each, edges and units in the order given, what makes no graph, the graph followed up to a point, what its files name, its edges into external packages, and its source files or some of its files alone (1.1, 1.5, 2.3, 2.4, 2.11, 2.12, 2.15, 4.1 and 4.2 of `docs/spec/graph.md`, 1.10 of `docs/spec/rules.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::edges::{Certainty, EVERY, Edge, Edges, Followed, IMPORT_STATEMENT, Point};
+use super::edges::{Certainty, EVERY, Edge, Edges, External, Followed, IMPORT_STATEMENT, Point};
 
 /// A file, by its path from the codebase's top, its parts joined by `/`.
 pub type File = String;
@@ -53,10 +53,13 @@ pub enum Malformed {
     Named(String),
     /// A path given as a test file is no file of the graph.
     Test(File),
+    /// An edge into an external package goes from a path that is no file of
+    /// the graph.
+    External(File),
 }
 
-/// A graph: its files, edges, units and test files, each list kept in the
-/// order given, so that an implementation that reads the order can be told
+/// A graph: its files, edges, units and test files, and its edges into
+/// external packages, each list kept in the order given, so that an implementation that reads the order can be told
 /// from one that does not; and, for a unit graph, that each file is joined
 /// to every file of its own unit, whatever is followed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,6 +68,7 @@ pub struct Graph {
     edges: Vec<Edge>,
     units: Vec<Unit>,
     tests: Vec<File>,
+    externals: Vec<External>,
     joined: bool,
 }
 
@@ -124,6 +128,21 @@ impl Graph {
         Ok(self.tested(tests))
     }
 
+    /// Returns the same graph with `externals` as its edges into external
+    /// packages, and no other (2.26).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Malformed::External`] where one goes from a path that is no
+    /// file of the graph.
+    pub fn with_externals(self, externals: Vec<External>) -> Result<Self, Malformed> {
+        let known = self.file_set();
+        if let Some(stray) = externals.iter().find(|edge| !known.contains(&edge.file)) {
+            return Err(Malformed::External(stray.file.clone()));
+        }
+        Ok(Self { externals, ..self })
+    }
+
     /// Returns the graph of parts already known to make one, each file a
     /// source file.
     pub(crate) const fn unchecked(files: Vec<File>, edges: Vec<Edge>, units: Vec<Unit>) -> Self {
@@ -132,6 +151,7 @@ impl Graph {
             edges,
             units,
             tests: Vec::new(),
+            externals: Vec::new(),
             joined: false,
         }
     }
@@ -166,6 +186,7 @@ impl Graph {
             edges,
             units,
             tests,
+            externals: Vec::new(),
             joined: true,
         }
     }
@@ -186,6 +207,12 @@ impl Graph {
     #[must_use]
     pub fn units(&self) -> &[Unit] {
         &self.units
+    }
+
+    /// Returns the edges into external packages, in the order given.
+    #[must_use]
+    pub fn externals(&self) -> &[External] {
+        &self.externals
     }
 
     /// Returns the files of the kind test, in the order given.
@@ -231,8 +258,8 @@ impl Graph {
 
     /// Returns the graph of its files that are in `files` alone: those
     /// files, each of its kind, the edges between them, and each unit with
-    /// its files among them, a unit graph still one (1.10 of
-    /// `docs/spec/rules.md`).
+    /// its files among them, a unit graph still one, and no edge into an
+    /// external package (1.10 of `docs/spec/rules.md`).
     #[must_use]
     pub fn within(&self, files: &Files) -> Self {
         let held = |file: &File| files.contains(file);
@@ -254,6 +281,7 @@ impl Graph {
                 })
                 .collect(),
             tests: kept(&self.tests),
+            externals: Vec::new(),
             joined: self.joined,
         }
     }

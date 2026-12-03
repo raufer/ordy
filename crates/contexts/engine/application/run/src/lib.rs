@@ -55,7 +55,7 @@ pub use profile::{
     Roots, Source, Unread, Why,
 };
 pub use question::{
-    Chain, Found, Given, Hop, HopWord, Listed, Members, Part, Posed, Question, Sure, Unasked,
+    Chain, Counted, Found, Given, Hop, HopWord, Members, Part, Posed, Question, Sure, Unasked,
     Witness,
 };
 pub use spell::{Answered, Refused, dependents, profile, reach, why};

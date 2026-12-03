@@ -9,7 +9,7 @@ use graph::{
 
 use super::{asked_reached, asked_why, asking, nothing, shop};
 use crate::question::read::strict;
-use crate::question::{Listed, Part, Question, Read, Sure, Unasked, reached};
+use crate::question::{Counted, Part, Question, Read, Sure, Unasked, reached};
 
 /// Returns the part, the canonical form and the nearest names of a refusal
 /// as a set that names nothing; nothing for any other outcome.
@@ -42,7 +42,7 @@ fn written_out(text: &str) -> Vec<String> {
 }
 
 /// Returns the paths that `listed` names.
-fn paths(listed: &Listed) -> Vec<String> {
+fn paths(listed: &Counted) -> Vec<String> {
     listed.first.iter().map(|(path, _)| path.clone()).collect()
 }
 
@@ -114,6 +114,82 @@ fn a_set_that_narrows_and_names_nothing_is_refused_with_the_nearest_names() {
         ))
     );
     assert!(tests.is_ok(), "{tests:?}");
+}
+
+/// A set to avoid or to drop is judged to name something on the possible graph, which the question answers over, though it is then read on the certain graph, as a set taken away is.
+///
+/// Scenario: on the shop, where `shop/cart.py` imports `shop/price.py` surely and `shop/tax.py` perhaps: `reach tests/test_cart.py` asked with `--avoiding`, and again with `--exclude`, each `imports(//shop/cart.py) except //shop/price.py`, which names `shop/tax.py` on the possible graph and nothing on the certain one; and `reach tests/test_cart.py --avoiding 'imports(//shop/tax.py)'`, which names nothing on either.
+///
+/// Expected behavior:
+/// - the first is answered, avoiding nothing, its files the four of the shop;
+/// - the second is answered, dropping nothing, its files the four of the shop;
+/// - the third is refused for its set to avoid.
+#[test]
+fn a_set_taken_away_is_judged_on_the_possible_graph_that_the_question_answers_over() {
+    let set = "imports(//shop/cart.py) except //shop/price.py";
+    let avoiding = asked_reached(
+        &Question {
+            avoiding: Some(set.to_owned()),
+            ..asking("tests/test_cart.py", None)
+        },
+        Direction::Reach,
+    );
+    let exclude = asked_reached(
+        &Question {
+            exclude: Some(set.to_owned()),
+            ..asking("tests/test_cart.py", None)
+        },
+        Direction::Reach,
+    );
+    let nowhere = asked_reached(
+        &Question {
+            avoiding: Some("imports(//shop/tax.py)".to_owned()),
+            ..asking("tests/test_cart.py", None)
+        },
+        Direction::Reach,
+    );
+
+    let every = [
+        "shop/cart.py",
+        "shop/price.py",
+        "shop/tax.py",
+        "tests/test_cart.py",
+    ];
+    assert_eq!(
+        avoiding.map(|members| paths(&members.files)),
+        Ok(every.map(str::to_owned).to_vec())
+    );
+    assert_eq!(
+        exclude.map(|members| paths(&members.files)),
+        Ok(every.map(str::to_owned).to_vec())
+    );
+    assert_eq!(
+        nothing_named(nowhere).map(|(part, selector, _)| (part, selector)),
+        Some((Part::Avoiding, "imports(//shop/tax.py)".to_owned()))
+    );
+}
+
+/// An `ext:` name below the one that the graph keeps of an imported package names nothing, and is refused with the graph's nearest package.
+///
+/// Scenario: on the shop, whose graph keeps `httpx`, the import root, of `shop/price.py`'s import: `why shop/cart.py --to ext:httpx.client` and `why shop/cart.py --to ext:httpx`.
+///
+/// Expected behavior:
+/// - the first is refused for its second set, `ext:httpx.client`, offering `ext:httpx`;
+/// - the second is answered.
+#[test]
+fn an_external_name_below_the_one_that_the_graph_keeps_names_nothing() {
+    let below = asked_why(&asking("shop/cart.py", Some("ext:httpx.client")), "");
+    let root = asked_why(&asking("shop/cart.py", Some("ext:httpx")), "");
+
+    assert_eq!(
+        nothing_named(below),
+        Some((
+            Part::To,
+            "ext:httpx.client".to_owned(),
+            vec!["ext:httpx".to_owned()]
+        ))
+    );
+    assert!(root.is_ok(), "{root:?}");
 }
 
 /// A call within a set that gives no point of its own follows every edge, whatever point the question asks up to, so that a set given to a question names what it names written out.

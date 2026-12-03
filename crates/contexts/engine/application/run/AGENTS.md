@@ -32,6 +32,7 @@ Owns:
 - **members**: what `reach` and `dependents` answer, `Members`, each with how surely.
 - **refused**: a question that is not answered, as a face is handed it, `Refused`: the refusal, and the folder that a next action may name.
 - **found**: what a next action may name, and so no word of the caller's: the folder, `found` of `Refused`, a repository's top that the engine gave as the system gives it, every link resolved; and the file or package of the graph that each set of a question names where it names one, `Found`.
+- **counted**: the members of one sort that an answer lists, `Counted`: how many, how many certain, and the first 100 by name.
 - **posed**: a question as the program wrote it, `Posed`: its sets' canonical forms and its other parts, `Given`, which an action asking it again carries.
 - **building**: the engine that builds the graph asked from the outside, `Building`.
 - **outside**: what the engine reads through, the working trees, the parser and the reader of projects' files, `Outside`.
@@ -39,7 +40,7 @@ Owns:
 - **spelling**: an answer in the engine's own words written in the published language.
 - **build**: the reading of a tree of files into what its codebase says, `read`, the codebase as read, `AsRead`.
 
-Reads from below: refusal, reason, listed (`Listed`), the published profile, chain and set, from `formats`; selector, sign, witness and reached, from `graph`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view and component, from `graph`.
+Reads from below: refusal, reason, the published profile, chain and set, from `formats`; selector, sign, witness and reached, from `graph`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view and component, from `graph`.
 
 Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 

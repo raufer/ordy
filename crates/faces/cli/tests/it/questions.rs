@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use formats::{CHAIN_SCHEMA, SET_SCHEMA};
 use ordy_cli::{Form, Stream, answer};
 use run::{
-    Chain, Found, Given, Hop, HopWord, InMemory, Listed, Members, Part, Posed, Question, Sure,
+    Chain, Counted, Found, Given, Hop, HopWord, InMemory, Members, Part, Posed, Question, Sure,
     Unasked, Witness,
 };
 use serde_json::Value;
@@ -120,12 +120,12 @@ fn members(selector: &str, when: &str, asked: Option<&str>) -> Members {
     Members {
         selector: selector.to_owned(),
         when: when.to_owned(),
-        files: Listed::of(vec![
+        files: Counted::of(vec![
             ("app.py".to_owned(), Sure::Certain),
             ("shop/cart.py".to_owned(), Sure::Certain),
             ("shop/tax.py".to_owned(), Sure::Possible),
         ]),
-        packages: Listed::of(vec![("httpx".to_owned(), Sure::Certain)]),
+        packages: Counted::of(vec![("httpx".to_owned(), Sure::Certain)]),
         found: Found {
             given: given(when, None),
             ..found(asked, None)
@@ -138,8 +138,8 @@ fn sources() -> Members {
     Members {
         selector: "dependents(//app.py) intersect kind:source".to_owned(),
         when: "mentioned".to_owned(),
-        files: Listed::of(vec![("app.py".to_owned(), Sure::Certain)]),
-        packages: Listed::of(Vec::new()),
+        files: Counted::of(vec![("app.py".to_owned(), Sure::Certain)]),
+        packages: Counted::of(Vec::new()),
         found: Found {
             given: Given {
                 only: Some("kind:source".to_owned()),

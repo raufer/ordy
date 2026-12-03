@@ -8,8 +8,8 @@ use graph::{Builder, Certainty, Direction, Graph, Head, Kind, Loads, Snapshot};
 mod narrowing;
 
 use super::{
-    Chain, Found, Given, Hop, HopWord, Listed, Members, Part, Posed, Question, Read, Sure, Unasked,
-    Witness, reached, why,
+    Chain, Counted, Found, Given, Hop, HopWord, Members, Part, Posed, Question, Read, Sure,
+    Unasked, Witness, reached, why,
 };
 
 /// Returns the graph of a shop: `shop/cart.py` imports `shop/price.py`
@@ -281,7 +281,7 @@ fn a_set_that_names_nothing_is_refused_with_the_nearest_files() {
 #[test]
 fn a_reach_lists_every_member_with_how_surely() {
     let owned = |members: &[(&str, Sure)]| {
-        Listed::of(
+        Counted::of(
             members
                 .iter()
                 .map(|(name, sure)| ((*name).to_owned(), *sure))

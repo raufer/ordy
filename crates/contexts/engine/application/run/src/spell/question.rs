@@ -4,7 +4,9 @@
 use formats::{Edge, HopWord as Word, Member, PROGRAM, Refusal, Revision, Selection, echo};
 
 use crate::engine::{Asked, Engine};
-use crate::question::{Chain, Found, Hop, HopWord, Listed, Members, Part, Question, Sure, Unasked};
+use crate::question::{
+    Chain, Counted, Found, Hop, HopWord, Members, Part, Question, Sure, Unasked,
+};
 
 use super::refused::Refused;
 
@@ -106,11 +108,11 @@ fn chain(chain: &Chain, version: &str) -> formats::Chain {
 
 /// The members that an answer lists by name are as many as a published
 /// list names.
-const _: () = assert!(Listed::FIRST == formats::LISTED);
+const _: () = assert!(Counted::FIRST == formats::LISTED);
 
 /// Returns `members` in the published language, as the program at `version` wrote it.
 fn selection(members: &Members, version: &str) -> Selection {
-    let listed = |members: &Listed| {
+    let listed = |members: &Counted| {
         formats::Members::counted(
             members
                 .first

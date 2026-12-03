@@ -49,7 +49,7 @@ Owns:
 - **selection**: what `reach` and `dependents` return, `Selection`.
 - **member**: one file or package of the answer of `reach` or `dependents`, with its certainty: `certain` where a chain of certain edges joins it.
 - **echo**: a text that the caller gave as an output carries it, `echo`: whole up to `ECHO`, 128 characters, and else cut there with `…`.
-- **listed**: the files of a part of a profile, `Listed`, or an answer's members: how many in all, and the first `LISTED`, 100.
+- **listed**: the files of a part of a profile, `Listed`: how many in all, and the first `LISTED`, 100.
 - **bounded**: the items other than files of a part of a profile, `Bounded`: how many in all, and the first `LISTED`, in the order that whoever made it gave.
 
 Reads from below: nothing.

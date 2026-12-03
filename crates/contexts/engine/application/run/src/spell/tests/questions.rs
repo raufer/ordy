@@ -6,7 +6,7 @@ use formats::{Code, Reason};
 use super::AT;
 use crate::engine::{Asked, InMemory, Unanswered};
 use crate::question::{
-    Chain, Found, Hop, HopWord, Listed, Members, Part, Question, Sure, Unasked, Witness,
+    Chain, Counted, Found, Hop, HopWord, Members, Part, Question, Sure, Unasked, Witness,
 };
 use crate::spell::{dependents, reach, why};
 
@@ -75,11 +75,11 @@ fn members_are_spelled_as_the_published_set() {
     let answer = Members {
         selector: "reach(//a.py)".to_owned(),
         when: "mentioned".to_owned(),
-        files: Listed::of(vec![
+        files: Counted::of(vec![
             ("a.py".to_owned(), Sure::Certain),
             ("b.py".to_owned(), Sure::Possible),
         ]),
-        packages: Listed::of(vec![("httpx".to_owned(), Sure::Possible)]),
+        packages: Counted::of(vec![("httpx".to_owned(), Sure::Possible)]),
         found: Found::default(),
     };
     let engine = InMemory::new().with_reach(".", asking("a.py"), Ok(answer));

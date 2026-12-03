@@ -129,10 +129,10 @@ pub struct Members {
     /// The point, as a selector writes it.
     pub when: String,
     /// The files, by their paths from the top, in the order of the paths.
-    pub files: Listed,
+    pub files: Counted,
     /// The external packages, by their dotted names, in the order of the
     /// names.
-    pub packages: Listed,
+    pub packages: Counted,
     /// What the set asked of names, where it is one file.
     pub found: Found,
 }
@@ -141,8 +141,8 @@ pub struct Members {
 /// many are certain, and the first of them, each with how surely, so that
 /// a name is written for a member listed alone.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Listed {
-    /// The first members, at most [`Listed::FIRST`], in their order.
+pub struct Counted {
+    /// The first members, at most [`Counted::FIRST`], in their order.
     pub first: Vec<(String, Sure)>,
     /// How many members there are.
     pub total: usize,
@@ -150,13 +150,13 @@ pub struct Listed {
     pub certain: usize,
 }
 
-impl Listed {
+impl Counted {
     /// How many members an answer lists by name, at most: as many as a
     /// published list names, which the spelling holds equal at build.
     pub const FIRST: usize = 100;
 
     /// Returns every member of `all`, in its order, counted, the first
-    /// [`Listed::FIRST`] kept.
+    /// [`Counted::FIRST`] kept.
     #[must_use]
     pub fn of(all: Vec<(String, Sure)>) -> Self {
         let total = all.len();

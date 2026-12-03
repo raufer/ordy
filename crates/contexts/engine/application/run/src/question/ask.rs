@@ -9,7 +9,7 @@ use graph::{
 };
 use spelling::distance;
 
-use super::answer::{Chain, Found, Given, Hop, HopWord, Listed, Members, Posed, Sure, Witness};
+use super::answer::{Chain, Counted, Found, Given, Hop, HopWord, Members, Posed, Sure, Witness};
 use super::asked::{Part, Unasked};
 use super::read::{Read, spelled, strict};
 
@@ -178,11 +178,16 @@ impl<'g, 'bytes> On<'g, 'bytes> {
     }
 
     /// Returns the set that `selector`, the part `part`, names at `place`,
-    /// refused where it names no file and no package.
+    /// refused where it names no file and no package of the graph that the
+    /// question answers over, the possible graph, as a set kept is read,
+    /// wherever it is given.
     fn named(&self, selector: &Selector, part: Part, place: Place) -> Result<Set<Head>, Unasked> {
-        let set = self.set(selector, place);
-        if set.files(self.graph).next().is_some() || set.externals().next().is_some() {
-            return Ok(set);
+        let kept = self.set(selector, Place::Kept);
+        if kept.files(self.graph).next().is_some() || kept.externals().next().is_some() {
+            return Ok(match place {
+                Place::Kept => kept,
+                Place::Turned => self.set(selector, place),
+            });
         }
         Err(Unasked::NamesNothing {
             part,
@@ -315,7 +320,7 @@ pub(crate) fn reached(
     let all = graph.reached(&asked, &on.followed, &avoided, direction);
     let kept_packages: Option<BTreeSet<_>> = kept.as_ref().map(|kept| kept.externals().collect());
     let dropped_packages: BTreeSet<_> = dropped.externals().collect();
-    let files = listed(
+    let files = counted(
         &all.files,
         |file| {
             kept.as_ref()
@@ -324,7 +329,7 @@ pub(crate) fn reached(
         },
         |file| named(graph, Node::File(file)),
     );
-    let packages = listed(
+    let packages = counted(
         &all.externals,
         |package| {
             kept_packages
@@ -360,22 +365,22 @@ pub(crate) fn reached(
 }
 
 /// Returns the members of `all` that `kept` keeps, in their order,
-/// counted, each of the first [`Listed::FIRST`] named by `name`, so that
+/// counted, each of the first [`Counted::FIRST`] named by `name`, so that
 /// no name is written for a member past them.
-fn listed<T: Copy>(
+fn counted<T: Copy>(
     all: &[(T, Certainty)],
     kept: impl Fn(T) -> bool,
     name: impl Fn(T) -> String,
-) -> Listed {
-    let mut listed = Listed::default();
+) -> Counted {
+    let mut counted = Counted::default();
     for (member, certainty) in all.iter().copied().filter(|(member, _)| kept(*member)) {
-        listed.total += 1;
+        counted.total += 1;
         if certainty == Certainty::Certain {
-            listed.certain += 1;
+            counted.certain += 1;
         }
-        if listed.first.len() < Listed::FIRST {
-            listed.first.push((name(member), sure(certainty)));
+        if counted.first.len() < Counted::FIRST {
+            counted.first.push((name(member), sure(certainty)));
         }
     }
-    listed
+    counted
 }

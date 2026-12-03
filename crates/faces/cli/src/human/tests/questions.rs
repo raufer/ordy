@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use ::run::{Chain, Found, Hop, HopWord, InMemory, Listed, Members, Question, Sure, Witness};
+use ::run::{Chain, Counted, Found, Hop, HopWord, InMemory, Members, Question, Sure, Witness};
 
 use crate::{answer, tree};
 
@@ -135,8 +135,8 @@ fn a_list_of_members_renders_as_its_counts_and_a_line_for_each_member() {
     let members = Members {
         selector: "reach(//a.py)".to_owned(),
         when: "mentioned".to_owned(),
-        files: Listed::of(files),
-        packages: Listed::of(vec![("httpx".to_owned(), Sure::Possible)]),
+        files: Counted::of(files),
+        packages: Counted::of(vec![("httpx".to_owned(), Sure::Possible)]),
         found: Found::default(),
     };
     let engine = InMemory::new().with_reach(".", asking(None), Ok(members));

@@ -14,7 +14,7 @@ mod unanswered;
 #[cfg(test)]
 mod tests;
 
-pub use answer::{Chain, Found, Given, Hop, HopWord, Listed, Members, Posed, Sure, Witness};
+pub use answer::{Chain, Counted, Found, Given, Hop, HopWord, Members, Posed, Sure, Witness};
 pub(crate) use ask::{reached, why};
 pub use asked::{Part, Question, Unasked};
 pub(crate) use read::{Read, point};

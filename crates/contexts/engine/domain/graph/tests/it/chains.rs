@@ -408,14 +408,11 @@ fn asked_over(seeds: std::ops::Range<u64>) -> Result<[usize; 5], String> {
     Ok(held)
 }
 
-/// Asserts that `held`, what [`asked_over`] counts over 2,500 seeds, holds
-/// enough of each sort of question to fail where the engine is wrong.
-fn enough(held: [usize; 5]) {
+/// Returns whether `held`, what [`asked_over`] counts over 2,500 seeds,
+/// holds enough of each sort of question to fail where the engine is wrong.
+fn enough(held: [usize; 5]) -> bool {
     let least = [180, 15, 60, 280, 15];
-    assert!(
-        held.iter().zip(least).all(|(held, least)| *held >= least),
-        "{held:?}"
-    );
+    held.iter().zip(least).all(|(held, least)| *held >= least)
 }
 
 /// A drawn question's witness, and what its reach and its dependents hold, are the model's, hop by hop with each hop's manner and line, over the first quarter of the seeds.
@@ -431,7 +428,7 @@ fn enough(held: [usize; 5]) {
 fn a_drawn_question_answers_what_the_model_answers() {
     let held = asked_over(0..2500).unwrap();
 
-    enough(held);
+    assert!(enough(held), "{held:?}");
 }
 
 /// A drawn question answers as the model does over the second quarter of the seeds, the seed 4,246 among them, whose hop's line a key with no certainty misread.
@@ -445,7 +442,7 @@ fn a_drawn_question_answers_what_the_model_answers() {
 fn a_drawn_question_of_the_second_quarter_answers_what_the_model_answers() {
     let held = asked_over(2500..5000).unwrap();
 
-    enough(held);
+    assert!(enough(held), "{held:?}");
 }
 
 /// A drawn question answers as the model does over the third quarter of the seeds.
@@ -459,7 +456,7 @@ fn a_drawn_question_of_the_second_quarter_answers_what_the_model_answers() {
 fn a_drawn_question_of_the_third_quarter_answers_what_the_model_answers() {
     let held = asked_over(5000..7500).unwrap();
 
-    enough(held);
+    assert!(enough(held), "{held:?}");
 }
 
 /// A drawn question answers as the model does over the last quarter of the seeds.
@@ -473,5 +470,5 @@ fn a_drawn_question_of_the_third_quarter_answers_what_the_model_answers() {
 fn a_drawn_question_of_the_last_quarter_answers_what_the_model_answers() {
     let held = asked_over(7500..10_000).unwrap();
 
-    enough(held);
+    assert!(enough(held), "{held:?}");
 }

@@ -22,6 +22,8 @@ mod text;
 mod walk;
 
 #[cfg(test)]
+mod pinned;
+#[cfg(test)]
 mod tests;
 
 pub use extract::{EXTRACTOR, extract};

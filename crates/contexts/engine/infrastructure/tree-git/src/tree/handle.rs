@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The type of a repository's tree.
 
-use std::cell::{RefCell, RefMut};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
-use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
+use ports::{Entry, Place, Revision, Stamp, Token, Tree, TreeError, TreePath};
 
 use super::disk::{Disk, Links};
 use super::failure::unreadable;
@@ -48,9 +49,23 @@ use super::working;
 /// token is as strong as git's own ids of its objects, and decides only
 /// whether a file changed: what is known of a file is kept under the
 /// content id of its bytes.
+///
+/// The tree stands at its repository's common folder, the one that git
+/// keeps for all its worktrees, and at its top, each as the system writes
+/// it with no link in it. A file's stamp is what the system said of it
+/// when the listing looked at it, or, for a file that no listing held,
+/// when it is asked.
+///
+/// A tree answers several threads at once. Where a file stands is found
+/// in the tree's memory of the disk, one request at a time; the bytes are
+/// read outside it, so that files are read side by side.
 pub struct GitTree {
-    /// The library's handle of the repository.
-    repository: gix::Repository,
+    /// How the repository names its objects, which a token is made by.
+    hash: gix::hash::Kind,
+    /// The repository's folder of objects, with the objects that stand
+    /// for others, which a listing opens where it enters a folder whose
+    /// rules a sparse checkout left off the disk.
+    objects: (PathBuf, Vec<(gix::ObjectId, gix::ObjectId)>),
     /// The repository's index, as it stood when the tree was made.
     index: gix::index::File,
     /// The exclude rules that stand outside the working tree's folders,
@@ -58,8 +73,13 @@ pub struct GitTree {
     rules: gix::ignore::Search,
     /// Which spellings of a name the repository holds to be one.
     fold: Fold,
-    /// What the tree remembers of the disk's folders.
-    disk: RefCell<Disk>,
+    /// Where the tree stands.
+    place: Place,
+    /// The stamp of each file of the last listing.
+    stamps: Mutex<BTreeMap<TreePath, Stamp>>,
+    /// What the tree remembers of the disk's folders, one request at a
+    /// time.
+    disk: Mutex<Disk>,
 }
 
 impl GitTree {
@@ -69,17 +89,29 @@ impl GitTree {
     /// under the top, beside what its own files name, and in which a
     /// link stands as `links` says.
     pub(super) fn working(
-        repository: gix::Repository,
+        repository: &gix::Repository,
         top: PathBuf,
         fold: Fold,
         stated: Option<&Path>,
         links: Links,
     ) -> Result<Self, TreeError> {
-        let index = index::judged(&repository)?;
-        let rules = rules::outside(&repository, &top, stated)?;
-        let disk = RefCell::new(Disk::under(top, fold, &index, links));
+        let index = index::judged(repository)?;
+        let rules = rules::outside(repository, &top, stated)?;
+        let written =
+            |folder: &Path| std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+        let place = Place {
+            repository: written(repository.common_dir()),
+            tree: written(&top),
+        };
+        let disk = Mutex::new(Disk::under(top, fold, &index, links));
         Ok(Self {
-            repository,
+            place,
+            stamps: Mutex::default(),
+            hash: repository.object_hash(),
+            objects: (
+                repository.objects.store_ref().path().to_path_buf(),
+                repository.objects.store_ref().replacements().collect(),
+            ),
             index,
             rules,
             fold,
@@ -87,11 +119,12 @@ impl GitTree {
         })
     }
 
-    /// Returns the tree's memory of the disk, for one request.
-    fn disk(&self) -> Result<RefMut<'_, Disk>, TreeError> {
+    /// Returns the tree's memory of the disk, for one request, once the
+    /// request before it is done.
+    fn disk(&self) -> Result<MutexGuard<'_, Disk>, TreeError> {
         let mut disk = self
             .disk
-            .try_borrow_mut()
+            .lock()
             .map_err(|error| unreadable("The working tree", &error))?;
         disk.afresh();
         Ok(disk)
@@ -104,16 +137,47 @@ impl Tree for GitTree {
     }
 
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
-        let left_off = |file: &[u8]| rules::left_off(&self.repository, &self.index, file);
+        // The rules of a folder that a sparse checkout left off the disk are
+        // read when the listing enters it, and of no other folder; the
+        // index says which, and the objects are opened for the first of
+        // them, on this thread, so that a listing with none opens no object.
+        let objects = std::cell::OnceCell::new();
+        let left_off = |file: &[u8]| {
+            rules::read_left_off(&self.index, file, &objects, || {
+                let (folder, replaced) = &self.objects;
+                gix::odb::at_opts(
+                    folder.clone(),
+                    self.hash,
+                    replaced.iter().copied(),
+                    gix::odb::store::init::Options::default(),
+                )
+            })
+        };
         let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
-        working::entries(&self.index, &mut rules, &mut *self.disk()?)
+        let mut stamps = BTreeMap::new();
+        let entries = working::entries(&self.index, &mut rules, &mut *self.disk()?, &mut stamps)?;
+        if let Ok(mut kept) = self.stamps.lock() {
+            *kept = stamps;
+        }
+        Ok(entries)
     }
 
     fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
-        working::tokens(&self.repository, &mut *self.disk()?, paths)
+        working::tokens(self.hash, &mut *self.disk()?, paths)
     }
 
     fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError> {
-        working::bytes(&mut *self.disk()?, path)
+        // The memory of the disk is let go before the bytes are read.
+        let place = working::place(&mut *self.disk()?, path)?;
+        working::read(&place, path)
+    }
+
+    fn place(&self) -> Option<Place> {
+        Some(self.place.clone())
+    }
+
+    fn stamp(&self, path: &TreePath) -> Option<Stamp> {
+        let listed = self.stamps.lock().ok()?.get(path).copied();
+        listed.or_else(|| self.disk().ok()?.stands(path).ok()??.stamp)
     }
 }

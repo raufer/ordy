@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of; `refused.rs`, each refusal of a working tree; `marked.rs`, the external packages of the standard library.
+//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of; `refused.rs`, each refusal of a working tree; `marked.rs`, the external packages of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`; `kept.rs`, what a profile keeps for the next run.
 
 use std::num::NonZeroU32;
 
@@ -9,19 +9,21 @@ use facts::{
 };
 use graph::Twice;
 use ports::{
-    MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, StatedRoot,
-    TreePath,
+    MemoryCaches, MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision,
+    StatedRoot, TreePath,
 };
 
 use super::building::answered;
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
-use crate::build::{AsRead, Stated};
+use crate::build::{AsRead, Stated, Threads};
 use crate::profile::{
     Cycle, Dropped, Files, LeftOut, NotThrough, Passed, Profile, Root, Source, Unread, Why,
 };
 
+mod kept;
 mod marked;
 mod possible;
+mod questions;
 mod refused;
 
 /// Returns a profile of `source` source files and nothing else.
@@ -189,7 +191,7 @@ fn said() -> [Facts; 4] {
 }
 
 /// Returns the outside of a shop: at `shop`, a working tree with a `pyproject.toml` at its top and a package `billing` whose `invoice.py` and `ledger.py` import each other; whose `invoice.py` also imports `billing.totals`, and whose `totals.py` imports `billing.invoice` in the body of its function `total`, which loads later; and whose `__init__.py` imports `billing.invoice`, which loads the package on the way, and binds the name `rates`, so that `tax.py`'s `from billing import rates` may take the name and never load `rates.py`, which imports `billing.tax`. Beside it, `app.py` imports `billing.missing` and `tests.test_app`; `tests/test_app.py` imports `app`; `broken.py` is refused by the grammar; and a link `venv`. Each file's bytes are its own, and the parser reads each as its facts say; the reader of projects' files reads the shop's `pyproject.toml` as a form that this version does not read.
-fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
+fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects, MemoryCaches> {
     let [package, tax, later, refused] = said();
     let files: [(&str, &str, Facts); 9] = [
         (
@@ -245,6 +247,8 @@ fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
             b"[project]\n",
             Reading::NotRead("`setup.py` stands beside the file".to_owned()),
         ),
+        threads: Threads::ONE,
+        caches: MemoryCaches::new(),
     }
 }
 

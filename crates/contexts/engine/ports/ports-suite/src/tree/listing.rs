@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The checks of what a tree lists and gives: its entries, the bytes of
-//! its files, and their tokens. Each panics where the tree fails it, and
-//! its doc lists what it checks, which a test that calls it lists as its
-//! outcomes.
+//! its files, to one thread and to several at once, and their tokens. Each
+//! panics where the tree fails it, and its doc lists what it checks, which
+//! a test that calls it lists as its outcomes.
+
+use std::sync::Barrier;
 
 use ports::{Entry, Stands, Token, Tree, TreeError, TreePath};
 
@@ -149,5 +151,64 @@ pub fn assert_tokens_as_asked<T: Tree>(tree: &T, prepared: &Prepared) {
             Err(TreeError::NotAFile { path: unfollowed }),
             "the refusal is for what is no file, asked before a file"
         );
+    }
+}
+
+/// How many threads ask a tree for its files' bytes at once.
+const THREADS: usize = 4;
+
+/// What one thread was given: each path that it asked for, in the order
+/// asked, with the bytes or the refusal that the tree gave.
+type Given = Vec<(TreePath, Result<Vec<u8>, TreeError>)>;
+
+/// Asserts that `tree`, which holds what `prepared` says, gives its files'
+/// bytes to several threads at once. It checks that:
+///
+/// - the prepared tree holds two files or more, so that the threads ask
+///   in orders of their own;
+/// - each of four threads, which start together and each ask once for
+///   every file, from a file of its own on in the order of the paths and
+///   round to the first, is given an answer for every file, and stops at
+///   none;
+/// - and each answer is the file's prepared bytes.
+///
+/// # Panics
+///
+/// Where the tree fails one of these.
+pub fn assert_gives_bytes_to_threads<T: Tree + Sync>(tree: &T, prepared: &Prepared) {
+    let files = files(prepared);
+    assert!(files.len() > 1, "the prepared tree holds two files or more");
+    let start = Barrier::new(THREADS);
+    let given: Vec<Given> = std::thread::scope(|scope| {
+        let asking: Vec<_> = (0..THREADS)
+            .map(|first| {
+                let (files, start) = (&files, &start);
+                scope.spawn(move || {
+                    start.wait();
+                    let order = files.iter().cycle().skip(first).take(files.len());
+                    let asked = order.map(|(place, _)| (place.clone(), tree.bytes(place)));
+                    asked.collect::<Given>()
+                })
+            })
+            .collect();
+        asking
+            .into_iter()
+            .map(|thread| thread.join().unwrap_or_default())
+            .collect()
+    });
+    for asked in &given {
+        assert_eq!(
+            asked.len(),
+            files.len(),
+            "each thread is given an answer for every file"
+        );
+        for (place, bytes) in asked {
+            let prepared = files.iter().find(|(file, _)| file == place);
+            assert_eq!(
+                bytes.as_ref().ok(),
+                prepared.map(|(_, content)| *content),
+                "the bytes of {place:?}, asked from several threads at once"
+            );
+        }
     }
 }

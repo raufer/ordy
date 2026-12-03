@@ -66,12 +66,19 @@ A stable surface is promised from the first release on, and a pre-release is a r
 | `import ordy` | the names that the Python package gives a caller | `python/src/ordy/__init__.py` | preview |
 | `profile.v0` | what `ordy profile` returns: how many files of each kind a codebase's graph holds, the roots it was read under and each project with its own roots, what its statements name outside it, its cycles at import, and what was not read whole | `crates/formats/schemas/profile.v0.json` | preview |
 | `ordy profile` | the command that profiles the graph of a folder's files: how many files of each kind it holds, the roots it was read under and each project with its own roots, what its statements name outside it, its cycles at import, and what was not read whole | `crates/faces/cli/tests/it/goldens/profile/json/*.json` | preview |
+| `chain.v0` | what `ordy why` returns: the witness that one set of files reaches another, hop by hop, or none | `crates/formats/schemas/chain.v0.json` | preview |
+| `set.v0` | what `ordy reach` and `ordy dependents` return: a set's files and external packages, each with its certainty | `crates/formats/schemas/set.v0.json` | preview |
+| `ordy why` | the command that answers whether one set of files can load another, and by which chain | `crates/faces/cli/tests/it/goldens/questions/json/why-*.json` | preview |
+| `ordy reach` | the command that lists what a set of files can load, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/reach*.json` | preview |
+| `ordy dependents` | the command that lists what can load a set of files, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/dependents*.json` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `ordy` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `ordy describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
 
 **The tools hold what a file states, and nothing else.** `cargo xtask verify` holds the files of the third column: a change to one of them is recorded, as the last section of this page says. A part of what is covered that no committed file states is held by the tests and by review: the class that a command exits with is one. "Not built yet" lists each.
 
 The options `--human`, `--help` and `--version`, and the variable `ORDY_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
+
+The variables `ORDY_CACHE_DIR`, the folder that ordy keeps its cache in, and `ORDY_THREADS`, the most threads that read a codebase's files at once, are stable as names and as what they set; neither changes an answer. A value of `ORDY_THREADS` that is not a whole number above zero, in digits alone, is not taken, and ordy reads on as many threads as the machine runs at once. The cache's folder is the user's own: a relative path is not taken, and, on Unix, a folder, or its `facts`, that another user owns or that the group or others may write is not used, as git reads no repository that is not the user's own; ordy then runs with no cache and says nothing of it in its line. ordy marks as a cache, and prunes, only a folder that it made. A file's stamp is trusted only where the file was last changed 2 s or more before the run that kept it began, by the machine's clock against the times that the file system records: on a network file system whose server's clock runs more than 2 s behind the machine's, a file changed again within that lag can keep its stamp, and the cache can give its earlier facts: a tree on such a file system is not covered by the promise that the cache never changes an answer.
 
 Not covered, in any release:
 
@@ -215,7 +222,7 @@ Parts of this page describe what the tools do not do yet:
 - ordy holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
 - no committed file states the class that a command exits with: the registry's data states the seven classes, and the tests and review hold which one a command gives;
 - the Python package states its version and nothing else, and has no plugin: what this page says of its hooks binds from the release that brings them;
-- the program takes no `--preview`: no behaviour is in preview, and each of the four surfaces that are, `import ordy`, `record.v0`, `profile.v0` and `ordy profile`, is so as a whole;
+- the program takes no `--preview`: no behaviour is in preview, and each of the nine surfaces that are, `record.v0`, `import ordy`, `profile.v0`, `ordy profile`, `chain.v0`, `set.v0`, `ordy why`, `ordy reach` and `ordy dependents`, is so as a whole;
 - nothing is deprecated, and no command writes a warning of removal;
 - ordy reads no configuration, and so no `required-version`;
 - each format has one version, and no option offers another;

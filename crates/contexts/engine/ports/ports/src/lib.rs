@@ -9,8 +9,11 @@
 //! trait of a tree today ([`Tree`], with [`WorkingTrees`], which gives the
 //! working tree at a folder, and [`Revisions`], which gives the tree at a
 //! revision that a caller names), and [`read_through`], the reading of a
-//! tree through its links, from its entries alone; the cache, recordings
-//! and the worker each arrive as a folder beside it. It holds the trait of a parser too
+//! tree through its links, from its entries alone; and the trait of a
+//! cache ([`Cache`], with [`Caches`], which gives the cache of a tree's
+//! [`Place`]), what an earlier run kept of a tree's facts, found by a
+//! file's [`Stamp`] or by its bytes' content id. Recordings and the worker
+//! each arrive as a folder beside them. It holds the trait of a parser too
 //! ([`Parser`]), which reads one file's bytes into its facts, with the
 //! encoding that a file declares ([`declared_encoding`]), and the
 //! trait of what reads a project's file ([`Projects`]) into what it states
@@ -39,15 +42,17 @@
 //! # Ok::<(), ordy_ports::TreeError>(())
 //! ```
 
+mod cache;
 mod parser;
 mod project;
 mod tree;
 
+pub use cache::{Cache, Caches, Kept, MemoryCache, MemoryCaches, Stored};
 pub use parser::{MemoryParser, Parser, declared_encoding};
 pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot};
 
 pub use tree::{
     Carried, Changes, Entry, LeftOut, MemoryFolders, MemoryRevisions, MemoryTree, Moved, NotATree,
-    NotThrough, ReadThrough, Revision, Revisions, Standing, Stands, Token, Tree, TreeError,
-    TreePath, WorkingTrees, read_through,
+    NotThrough, Place, ReadThrough, Revision, Revisions, SETTLED, Stamp, Standing, Stands, Token,
+    Tree, TreeError, TreePath, WorkingTrees, nanoseconds, read_through,
 };

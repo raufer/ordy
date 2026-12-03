@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "set.v0",
+  "title": "Set",
+  "description": "What `reach` and `dependents` return: what wrote it, which state of the files it read, the canonical form of the set answered, the point, and the set's files and external packages, each with whether a chain of certain edges joins it. Version 0.",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 0
+    },
+    "producer": {
+      "type": "string",
+      "pattern": "^ordy [^ ]+$"
+    },
+    "revision": {
+      "$ref": "#/$defs/Revision"
+    },
+    "selector": {
+      "type": "string",
+      "minLength": 1
+    },
+    "when": {
+      "type": "string",
+      "minLength": 1
+    },
+    "files": {
+      "description": "The set's files, each by its path from the top: how many are named, how many there are, how many are certain, and the first of them in the order of their paths.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "certain": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "members": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "certainty": {
+                "enum": [
+                  "certain",
+                  "possible"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "certainty"
+            ]
+          }
+        }
+      },
+      "required": [
+        "count",
+        "total",
+        "certain",
+        "truncated",
+        "members"
+      ]
+    },
+    "packages": {
+      "description": "The set's external packages, each by its dotted name: how many are named, how many there are, how many are certain, and the first of them in the order of their names.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "certain": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "members": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "certainty": {
+                "enum": [
+                  "certain",
+                  "possible"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "certainty"
+            ]
+          }
+        }
+      },
+      "required": [
+        "count",
+        "total",
+        "certain",
+        "truncated",
+        "members"
+      ]
+    }
+  },
+  "required": [
+    "format_version",
+    "producer",
+    "revision",
+    "selector",
+    "when",
+    "files",
+    "packages"
+  ],
+  "$defs": {
+    "Revision": {
+      "description": "Which state of the files was read, under the one key that names it: a revision that a history holds, by its id, or the files as they stand in a folder.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "fixed": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          "required": [
+            "fixed"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "working": {
+              "type": "object",
+              "properties": {},
+              "required": []
+            }
+          },
+          "required": [
+            "working"
+          ]
+        }
+      ],
+      "not": {
+        "required": [
+          "fixed",
+          "working"
+        ]
+      }
+    }
+  }
+}

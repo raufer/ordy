@@ -8,30 +8,14 @@
 //! `ordy_cli::tree()`, the one list, so a leaf that is added is held from
 //! the change that adds it.
 
-use std::ffi::{OsStr, OsString};
+use std::collections::BTreeSet;
+use std::ffi::OsStr;
 
 use formats::{DEPTH, OUTPUT_SCHEMA, Outcome, Reason};
 use ordy_cli::{Answered, OUTPUT, Tree, answer};
 use serde_json::{Map, Value};
 
-use crate::spelt::word;
-
-/// Returns the words and the setting of `line`, a command as a leaf writes one: variables first, each `NAME=value`, then the program's name, then the words, one space apart, each as [`word`] reads it. `None` when the line is not of that form or sets a variable that the program does not read.
-fn stated(line: &str) -> Option<(Vec<OsString>, Option<String>)> {
-    let mut setting = None;
-    let mut tokens = line.split(' ');
-    loop {
-        let token = tokens.next()?;
-        if token == "ordy" {
-            return Some((tokens.map(word).collect::<Option<_>>()?, setting));
-        }
-        let (name, value) = token.split_once('=')?;
-        if name != OUTPUT {
-            return None;
-        }
-        setting = Some(value.to_owned());
-    }
-}
+use crate::spelt::{stated, unquoted};
 
 /// The version of the program in the census: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -153,14 +137,19 @@ pub(crate) fn refusals(tree: &Tree) -> Vec<String> {
     for command in tree.commands() {
         let leaf = command.leaf();
         let path = leaf.path.as_str();
-        let stated_reasons: Vec<_> = command
+        let met: Vec<&str> = command
             .refusing_lines()
             .iter()
             .map(|(reason, _)| *reason)
+            .chain(command.met_here().iter().copied())
+            .map(Reason::name)
             .collect();
-        if leaf.errors != stated_reasons {
+        let listed: BTreeSet<&str> = leaf.errors.iter().map(|reason| reason.name()).collect();
+        let lines_met: BTreeSet<&str> = met.iter().copied().collect();
+        if listed != lines_met || listed.len() != leaf.errors.len() || lines_met.len() != met.len()
+        {
             found.push(format!(
-                "`{path}`: the reasons it lists are not the reasons of the lines it states."
+                "`{path}`: the reasons it lists are not, each once, the reasons of the lines it states and those that the current folder meets."
             ));
         }
         for (reason, line) in command.refusing_lines() {
@@ -231,7 +220,7 @@ pub(crate) fn next_actions(tree: &Tree) -> Vec<String> {
         }
         for next in next_actions {
             let written = next.command.as_str();
-            let runs = !written.contains(['<', '='])
+            let runs = !unquoted(written).contains(['<', '='])
                 && run(tree, written).is_some_and(|followed| {
                     matches!(followed.output().outcome(), Outcome::Result { .. })
                 });
@@ -295,7 +284,7 @@ pub(crate) fn depths(tree: &Tree) -> Vec<String> {
 ///
 /// Expected behavior:
 /// - nothing is found: each path is lower-case words one space apart, each description a sentence, each template and example begins with the program's name and the path, each leaf has an example and two JSON Schemas, and no two leaves share a path;
-/// - the tree's paths are `describe` and then `profile`.
+/// - the tree's paths are `describe`, `profile`, `why`, `reach` and `dependents`.
 #[test]
 fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
     let tree = crate::profile::program();
@@ -306,7 +295,7 @@ fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
         .iter()
         .map(|command| command.leaf().path.as_str())
         .collect();
-    assert_eq!(paths, ["describe", "profile"]);
+    assert_eq!(paths, ["describe", "profile", "why", "reach", "dependents"]);
 }
 
 /// Every leaf's real result meets the schema that its description gives, and its real arguments the schema of its parameters.
@@ -326,7 +315,7 @@ fn every_leaf_s_real_result_meets_the_schema_that_its_description_gives() {
 /// Scenario: each line that each leaf of the program's tree states will be refused is run as it is written.
 ///
 /// Expected behavior:
-/// - nothing is found: the reasons that a leaf lists in `errors` are exactly the reasons of the lines it states, in order;
+/// - nothing is found: the reasons that a leaf lists in `errors` are exactly, each once, the reasons of the lines it states and those that the current folder alone meets;
 /// - each line calls the leaf's own path and is refused with the reason stated for it, that reason's code and exactly its declared keys;
 /// - the arguments, when the refusal has some, meet the leaf's `parameters`, and the line the committed schema of an output.
 #[test]

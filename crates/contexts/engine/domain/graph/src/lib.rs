@@ -7,8 +7,8 @@
 //! view of a graph as it is followed, the components of a view, linking,
 //! the roots of a codebase, a file's kind, the names of Python's standard
 //! library, a selector's text and the set that it names on a graph, and
-//! the walk: reach, dependents, imports and importers. It holds no
-//! alignment of two graphs, and no chain.
+//! the walk: reach, dependents, imports and importers, and the chain
+//! that proves an answer. It holds no alignment of two graphs.
 //!
 //! [`roots`] gives what finding a codebase's roots gives, a [`Found`]:
 //! the roots as given, or else each [`Project`]'s folder with how it is
@@ -78,6 +78,14 @@
 //! edges that a view follows and those into external packages, by the
 //! routes that avoid a set's steps, never their ends.
 //!
+//! [`Graph::witness`] gives the [`Witness`] from one set to another: the
+//! chain on the certain graph followed, and else on the possible one, from
+//! its first [`Node`], each [`Hop`] the first of the edges that join its
+//! two nodes, ending at a file or at an external package.
+//! [`Graph::reached`] gives what a question's reach or dependents holds,
+//! by its [`Direction`]: [`Reached`], every file and external package of
+//! the possible graph's answer, each with its [`Certainty`].
+//!
 //! A graph is of one [`Role`], [`Base`] or [`Head`], and so is each
 //! [`FileId`], [`MechanismId`], [`UnitId`] and [`ExternalId`] that it
 //! gives, so that an id of one role is never given to the graph of the
@@ -136,6 +144,7 @@ mod snapshot;
 mod stdlib;
 mod view;
 
+pub use algo::{Direction, Hop, Node, Reached, Witness};
 pub use build::{Borne, BuildError, Builder, Statements, Way};
 pub use edge::{Certainty, Edge, Loads};
 pub use graph::{Edges, External, Given, Graph, Missing, Resolved, Several};

@@ -8,6 +8,7 @@
 //! panics where the adapter fails it, as an assertion does, and each is
 //! named `assert_…`. Only tests depend on this crate.
 
+pub mod cache;
 pub mod parser;
 pub mod project;
 pub mod tree;

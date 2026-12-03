@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The planted leaf `reach`: made well, and each way of running it that one case of `planted.rs` needs.
+//! The planted leaf `sample`: made well, and each way of running it that one case of `planted.rs` needs.
 
 use formats::{Effect, Leaf, NextAction, Outcome, Output, Reason, Refusal};
 use ordy_cli::{Command, Ran, Resolve, Run, Tree};
@@ -7,9 +7,9 @@ use serde_json::{Map, Value, json};
 
 /// The three lines that every leaf states, since a line to any leaf can meet their reasons: the last holds a word whose bytes are `a` and `0xff`, which is no UTF-8.
 const SHARED: [(Reason, &str); 3] = [
-    (Reason::UnknownOption, "ordy reach --nope"),
-    (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy reach"),
-    (Reason::InvalidWord, "ordy reach $'a\\xff'"),
+    (Reason::UnknownOption, "ordy sample --nope"),
+    (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy sample"),
+    (Reason::InvalidWord, "ordy sample $'a\\xff'"),
 ];
 
 /// The command that lists the tree, which a well-made answer offers next.
@@ -25,15 +25,15 @@ fn object(schema: Value) -> Map<String, Value> {
     }
 }
 
-/// Returns the leaf `reach`, well made: it takes no argument, returns a whole number, gives one example, and lists the two reasons that a line to any leaf can meet.
+/// Returns the leaf `sample`, well made: it takes no argument, returns a whole number, gives one example, and lists the two reasons that a line to any leaf can meet.
 pub(crate) fn leaf() -> Leaf {
     Leaf {
-        path: "reach".to_owned(),
+        path: "sample".to_owned(),
         description: "A planted leaf.".to_owned(),
-        template: "ordy reach".to_owned(),
+        template: "ordy sample".to_owned(),
         parameters: object(json!({ "type": "object", "additionalProperties": false })),
         result: object(json!({ "type": "integer" })),
-        examples: vec!["ordy reach".to_owned()],
+        examples: vec!["ordy sample".to_owned()],
         effect: Effect::Read,
         errors: SHARED.iter().map(|(reason, _)| *reason).collect(),
     }
@@ -47,7 +47,7 @@ pub(crate) fn command(leaf: Leaf, resolve: Resolve, run: Run) -> Command {
     )
 }
 
-/// Returns `reach` as a command that takes a name, also lists `unknown_name`, and states that `line` provokes it, run by `run`.
+/// Returns `sample` as a command that takes a name, also lists `unknown_name`, and states that `line` provokes it, run by `run`.
 pub(crate) fn refusing_on(line: &'static str, run: Run) -> Command {
     let mut listing = leaf();
     listing.template.push_str(" [<name>]");
@@ -60,9 +60,9 @@ pub(crate) fn refusing_on(line: &'static str, run: Run) -> Command {
     command(listing, named, run).refusing(Reason::UnknownName, line)
 }
 
-/// Returns `reach` as [`refusing_on`] makes it, stating that `ordy reach nope` provokes `unknown_name`.
+/// Returns `sample` as [`refusing_on`] makes it, stating that `ordy sample nope` provokes `unknown_name`.
 pub(crate) fn refusing(run: Run) -> Command {
-    refusing_on("ordy reach nope", run)
+    refusing_on("ordy sample nope", run)
 }
 
 /// Returns the program's tree with `planted` added after its own leaves.
@@ -86,7 +86,7 @@ fn named(words: &[String]) -> Map<String, Value> {
     }
 }
 
-/// Returns an argument that `reach` does not declare.
+/// Returns an argument that `sample` does not declare.
 pub(crate) fn undeclared(_: &[String]) -> Map<String, Value> {
     object(json!({ "x": 1 }))
 }
@@ -101,37 +101,37 @@ fn seven(args: Map<String, Value>, next_actions: &[&str]) -> Ran {
     (Outcome::Result { args, result }, next_actions)
 }
 
-/// Runs `reach` well: the number 7, and a next action that lists the tree.
+/// Runs `sample` well: the number 7, and a next action that lists the tree.
 pub(crate) fn well(_: &Tree, args: Map<String, Value>) -> Ran {
     seven(args, &[LISTING])
 }
 
-/// Runs `reach` with no next action.
+/// Runs `sample` with no next action.
 pub(crate) fn no_next(_: &Tree, args: Map<String, Value>) -> Ran {
     seven(args, &[])
 }
 
-/// Runs `reach` with a next action that names no leaf.
+/// Runs `sample` with a next action that names no leaf.
 pub(crate) fn next_names_no_leaf(_: &Tree, args: Map<String, Value>) -> Ran {
     seven(args, &["ordy nope"])
 }
 
-/// Runs `reach` with a next action that holds a placeholder, and would run all the same.
+/// Runs `sample` with a next action that holds a placeholder, and would run all the same.
 pub(crate) fn next_holds_a_placeholder(_: &Tree, args: Map<String, Value>) -> Ran {
     seven(args, &["ordy describe --help <name>"])
 }
 
-/// Runs `reach` with a next action that sets a variable, and would run all the same.
+/// Runs `sample` with a next action that sets a variable, and would run all the same.
 pub(crate) fn next_sets_a_variable(_: &Tree, args: Map<String, Value>) -> Ran {
     seven(args, &["ORDY_OUTPUT=human ordy describe"])
 }
 
-/// Runs `reach` with a next action that does not begin with the program's name, so that the line fails the schema of an output.
+/// Runs `sample` with a next action that does not begin with the program's name, so that the line fails the schema of an output.
 pub(crate) fn next_without_the_program(_: &Tree, args: Map<String, Value>) -> Ran {
     seven(args, &["describe"])
 }
 
-/// Runs `reach` with a result of 70 lists, one inside the other.
+/// Runs `sample` with a result of 70 lists, one inside the other.
 pub(crate) fn deep(_: &Tree, args: Map<String, Value>) -> Ran {
     let result = (0..70).fold(json!(7), |inner, _| json!([inner]));
     let (_, next_actions) = seven(Map::new(), &[LISTING]);
@@ -141,7 +141,7 @@ pub(crate) fn deep(_: &Tree, args: Map<String, Value>) -> Ran {
 /// Returns a refusal as a line carries it, with `reason`, `code` and `details` as given, which no constructor would make.
 fn read_refusal(reason: &str, code: &str, details: &str) -> Refusal {
     let line = format!(
-        r#"{{"format_version":1,"ok":false,"command":"ordy reach","error":{{"code":"{code}","reason":"{reason}","message":"A planted refusal.","details":{details}}},"fix":"A planted fix.","next_actions":[]}}"#
+        r#"{{"format_version":1,"ok":false,"command":"ordy sample","error":{{"code":"{code}","reason":"{reason}","message":"A planted refusal.","details":{details}}},"fix":"A planted fix.","next_actions":[]}}"#
     );
     match Output::read(&line).as_ref().map(Output::outcome) {
         Ok(Outcome::Refusal { refusal, .. }) => refusal.clone(),
@@ -149,7 +149,7 @@ fn read_refusal(reason: &str, code: &str, details: &str) -> Refusal {
     }
 }
 
-/// Returns what a `reach` that takes a name gives: with no name, what [`well`] gives, as its example needs; with a name, `refusal`, carrying `carried` as its arguments and offering `next`.
+/// Returns what a `sample` that takes a name gives: with no name, what [`well`] gives, as its example needs; with a name, `refusal`, carrying `carried` as its arguments and offering `next`.
 fn refused(
     args: Map<String, Value>,
     refusal: Refusal,
@@ -190,7 +190,7 @@ pub(crate) fn refuses_with_other_keys(_: &Tree, args: Map<String, Value>) -> Ran
     refused(args, refusal, None, LISTING)
 }
 
-/// Refuses a name `unknown_name` with an argument that `reach` does not declare.
+/// Refuses a name `unknown_name` with an argument that `sample` does not declare.
 pub(crate) fn refuses_with_undeclared_args(_: &Tree, args: Map<String, Value>) -> Ran {
     let carried = Some(undeclared(&[]));
     refused(args, Refusal::unknown_name("nope"), carried, LISTING)

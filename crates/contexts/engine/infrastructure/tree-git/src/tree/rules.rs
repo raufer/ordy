@@ -93,10 +93,57 @@ pub(super) fn outside(
 /// file's path, where a sparse checkout left that file off the disk.
 pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeError> + 'tree;
 
+/// What a refusal of the rules that the index holds for a folder names.
+const LEFT_OFF: &str = "The rules of a folder that a sparse checkout left off the disk";
+
 /// Returns the rules that `index` holds for the file `rules`, a folder's
+/// `.gitignore`, where a sparse checkout left that file off the disk, read
+/// from the objects that `opened` holds: `open` opens them, where
+/// `opened` holds none yet, so that one listing opens them once, for the
+/// first such file, and a listing with none opens nothing. None where the
+/// index holds the file on disk, or does not hold it.
+///
+/// # Errors
+///
+/// [`TreeError::Unreadable`], when the objects cannot be opened, in the
+/// system's own words where it gave them and never in the library's; and
+/// as [`left_off`] says.
+pub(super) fn read_left_off<O: gix::objs::Find + gix::objs::FindHeader>(
+    index: &gix::index::State,
+    rules: &[u8],
+    opened: &std::cell::OnceCell<std::io::Result<O>>,
+    open: impl FnOnce() -> std::io::Result<O>,
+) -> Result<Option<Vec<u8>>, TreeError> {
+    let Some(id) = left_off_at(index, rules) else {
+        return Ok(None);
+    };
+    match opened.get_or_init(open) {
+        Ok(objects) => left_off(objects, &id).map(Some),
+        Err(error) => Err(unreadable(
+            LEFT_OFF,
+            &error.raw_os_error().map_or_else(
+                || "the git library does not give them".to_owned(),
+                |_| error.to_string(),
+            ),
+        )),
+    }
+}
+
+/// Returns the object that `index` holds for the file `rules`, a folder's
 /// `.gitignore`, where a sparse checkout left that file off the disk, as
-/// git reads them there, with a full index. A sparse index holds such a
-/// folder as one entry, and gives no rules of it here.
+/// git reads it there, with a full index: none where the index holds the
+/// file on disk, or does not hold it. A sparse index holds such a folder
+/// as one entry, and gives no object of it here.
+fn left_off_at(index: &gix::index::State, rules: &[u8]) -> Option<gix::ObjectId> {
+    index
+        .entry_by_path(rules.as_bstr())
+        .filter(|entry| entry.flags.contains(Flags::SKIP_WORKTREE))
+        .map(|entry| entry.id)
+}
+
+/// Returns the rules that `objects` holds as the object `id`, that of a
+/// folder's `.gitignore` that a sparse checkout left off the disk, as
+/// [`left_off_at`] gives it.
 ///
 /// # Errors
 ///
@@ -105,38 +152,32 @@ pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeEr
 /// never in the library's, which may hold a piece of what it read; and
 /// when the object holds more than [`MOST`] bytes, which is asked before
 /// it is read.
-pub(super) fn left_off(
-    repository: &gix::Repository,
-    index: &gix::index::State,
-    rules: &[u8],
-) -> Result<Option<Vec<u8>>, TreeError> {
-    let skipped = index
-        .entry_by_path(rules.as_bstr())
-        .filter(|entry| entry.flags.contains(Flags::SKIP_WORKTREE));
-    let Some(entry) = skipped else {
-        return Ok(None);
-    };
-    let refused = |why: &dyn std::fmt::Display| {
-        let what = "The rules of a folder that a sparse checkout left off the disk";
-        unreadable(what, why)
-    };
+fn left_off(
+    objects: &(impl gix::objs::Find + gix::objs::FindHeader),
+    id: &gix::ObjectId,
+) -> Result<Vec<u8>, TreeError> {
+    let refused = |why: &dyn std::fmt::Display| unreadable(LEFT_OFF, why);
     let ungiven = |error: &gix::Error| {
         refused(&in_no_words_of_a_file(
             error,
             "the git library does not give them",
         ))
     };
-    let size = repository
-        .find_header(entry.id)
+    let missing = || refused(&"the git library does not give them");
+    let size = objects
+        .try_header(id)
         .map_err(|error| ungiven(&error))?
-        .size();
+        .ok_or_else(missing)?
+        .size;
     if usize::try_from(size).map_or(true, |size| size > MOST) {
         return Err(refused(&format!(
             "they hold more than {MOST} bytes, the most that is read of one file"
         )));
     }
-    match repository.find_object(entry.id) {
-        Ok(object) => Ok(Some(object.data.clone())),
+    let mut bytes = Vec::new();
+    match objects.try_find(id, &mut bytes) {
+        Ok(Some(object)) => Ok(object.data.to_vec()),
+        Ok(None) => Err(missing()),
         Err(error) => Err(ungiven(&error)),
     }
 }

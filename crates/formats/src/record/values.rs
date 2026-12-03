@@ -133,3 +133,35 @@ impl Edge {
         Self::ALL.into_iter().find(|edge| edge.name() == name)
     }
 }
+
+/// When the target of an edge of a chain loads, by its hop word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum HopWord {
+    /// At import.
+    AtImport,
+    /// Later.
+    Later,
+    /// For types only.
+    ForTypes,
+}
+
+impl HopWord {
+    /// The three hop words, in the order of the page.
+    pub const ALL: [Self; 3] = [Self::AtImport, Self::Later, Self::ForTypes];
+
+    /// Returns the hop word as an answer spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::AtImport => "at import",
+            Self::Later => "later",
+            Self::ForTypes => "for types only",
+        }
+    }
+
+    /// Returns the hop word that `name` spells, or `None` for a name that is no hop word.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|word| word.name() == name)
+    }
+}

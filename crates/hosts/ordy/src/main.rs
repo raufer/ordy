@@ -4,7 +4,10 @@
 //! This is the one place that writes to standard output or standard error
 //! (OUT-001). It composes the engine from its adapters, the working trees
 //! of git's repositories, which no variable of the process changes,
-//! Ruff's parser and the reader of projects' files, and hands the command
+//! Ruff's parser, the reader of projects' files and the cache on disk, in
+//! the folder that [`CACHE_DIR`] names or else the user's own place for
+//! caches, with as many threads as the machine runs at once, fewer where
+//! [`THREADS`] asks for fewer, and hands the command
 //! tree over that engine the words after the program's name and the value
 //! of the variable that asks for a form, each as the process gives it with
 //! no byte replaced, and its own version, the one that its manifest states.
@@ -19,6 +22,28 @@ use std::io::Write as _;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+/// The variable of the process that lowers the number of threads that read a codebase's files.
+const THREADS: &str = "ORDY_THREADS";
+
+/// The variable of the process that names the cache's folder.
+const CACHE_DIR: &str = "ORDY_CACHE_DIR";
+
+/// Returns the caches of the folder that the process's variables place, for a run that begins now: none where they place none, as for a process given no `HOME`, so that the cache is placed by the variables alone.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the host reads the clock once, the time at which the run began, which the cache trusts a file's stamp by"
+)]
+fn caches() -> cache_disk::DiskCaches {
+    let variables = cache_disk::Variables {
+        cache_dir: std::env::var_os(CACHE_DIR),
+        xdg_cache_home: std::env::var_os("XDG_CACHE_HOME"),
+        local_app_data: std::env::var_os("LOCALAPPDATA"),
+        home: std::env::var_os("HOME").map(std::path::PathBuf::from),
+    };
+    let folder = cache_disk::folder(&variables, cache_disk::System::THIS);
+    cache_disk::DiskCaches::new(folder, std::time::SystemTime::now())
+}
+
 /// Runs the program, and returns the exit status: the answer's own, or `1` when the answer could not be written.
 #[expect(
     clippy::disallowed_methods,
@@ -27,10 +52,13 @@ use std::sync::Arc;
 fn main() -> ExitCode {
     let words: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let setting = std::env::var_os(cli::OUTPUT);
+    let available = std::thread::available_parallelism().ok();
     let engine = run::Building::new(run::Outside {
         trees: tree_git::Repositories,
         parser: parse_ruff::Ruff,
         projects: project_files::ProjectFiles,
+        caches: caches(),
+        threads: run::Threads::of(available, std::env::var_os(THREADS).as_deref()),
     });
     let answered = cli::answer(
         &cli::tree(Arc::new(engine)),

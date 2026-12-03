@@ -424,6 +424,18 @@ impl<'bytes, R: Role> Onward<'bytes, R> {
         )
     }
 
+    /// Returns the files that an edge row into `target` goes to: the one
+    /// file, or the files of the target set, rising.
+    pub(crate) fn into(&self, target: Target) -> impl Iterator<Item = FileId<R>> + use<'bytes, R> {
+        let rows = *self;
+        let (file, set) = match target {
+            Target::File(file) => (u32::try_from(file).ok().map(FileId::new), None),
+            Target::Set(set) => (None, Some(set)),
+        };
+        file.into_iter()
+            .chain(set.into_iter().flat_map(move |set| rows.files(set)))
+    }
+
     /// Returns the files of the target set `set`, rising; none past the
     /// graph's target sets.
     pub(crate) fn files(

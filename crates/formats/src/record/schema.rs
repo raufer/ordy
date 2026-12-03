@@ -6,7 +6,29 @@
 
 use serde_json::{Value, json};
 
-use crate::{Edge, Mode, RECORD_VERSION, State, Verdict};
+use crate::{Edge, HopWord, Mode, RECORD_VERSION, State, Verdict};
+
+/// The fields that a record's hop always holds: each of a hop's, its `line` among them, since every edge read from a codebase keeps its line.
+pub(crate) const LINED: [&str; 6] = ["file", "line", "imports", "edge", "when", "mechanism"];
+
+/// Returns the schema of one edge of a chain, as a record and an answer to `why` write it, with the fields `required`.
+pub(crate) fn hop_schema(required: &[&str]) -> Value {
+    let edges: Vec<&str> = Edge::ALL.iter().map(|edge| edge.name()).collect();
+    let words: Vec<&str> = HopWord::ALL.iter().map(|word| word.name()).collect();
+    json!({
+        "description": "One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word and its mechanism.",
+        "type": "object",
+        "properties": {
+            "file": text(),
+            "line": line(),
+            "imports": text(),
+            "edge": one_of(&edges),
+            "when": one_of(&words),
+            "mechanism": text()
+        },
+        "required": required
+    })
+}
 
 /// The committed JSON Schema of a record, version 0, as its file holds it.
 pub const RECORD_SCHEMA: &str = include_str!("../../schemas/record.v0.json");
@@ -35,7 +57,6 @@ pub fn record_schema() -> Value {
     let modes: Vec<&str> = Mode::ALL.iter().map(|mode| mode.name()).collect();
     let verdicts: Vec<&str> = Verdict::ALL.iter().map(|verdict| verdict.name()).collect();
     let states: Vec<&str> = State::ALL.iter().map(|state| state.name()).collect();
-    let edges: Vec<&str> = Edge::ALL.iter().map(|edge| edge.name()).collect();
     json!({
         "$schema": DIALECT,
         "$id": format!("record.v{RECORD_VERSION}"),
@@ -85,17 +106,7 @@ pub fn record_schema() -> Value {
                 "properties": { "file": text(), "line": line() },
                 "required": ["file", "line"]
             },
-            "Hop": {
-                "description": "One edge of a chain.",
-                "type": "object",
-                "properties": {
-                    "file": text(),
-                    "line": line(),
-                    "imports": text(),
-                    "edge": one_of(&edges)
-                },
-                "required": ["file", "line", "imports", "edge"]
-            }
+            "Hop": hop_schema(&LINED)
         }
     })
 }

@@ -74,7 +74,7 @@ fn versioned(version: &str) -> Output {
     Output::new(PROGRAM.to_owned(), outcome, vec![Tree::listing()])
 }
 
-/// Returns the answer to a command line that calls a leaf, under `setting`, for the program at `version`.
+/// Returns the answer to a command line that calls a leaf, under `setting`, for the program at `version`: its arguments are those that its words give, and each of its own options, under the option's name less its `--`, carried as an output carries a caller's text.
 fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) -> Answered {
     let described = line.asks == Asks::Help;
     let (path, args) = if described {
@@ -85,10 +85,12 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
         }
         (DESCRIBE, args)
     } else {
-        (
-            line.command.leaf().path.as_str(),
-            line.command.resolve(&line.words),
-        )
+        let mut args = line.command.resolve(&line.words);
+        for (name, value) in &line.options {
+            let key = name.trim_start_matches('-').to_owned();
+            args.insert(key, Value::from(echo(value)));
+        }
+        (line.command.leaf().path.as_str(), args)
     };
     let command = format!("{PROGRAM} {path}");
     let form = |set: Option<Form>| {
@@ -117,11 +119,19 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
         Ok(set) => {
             let (outcome, next_actions) = if described {
                 describe::run(tree, args)
+            } else if let Some(refusal) = line.misused.clone() {
+                let path = line.command.leaf().path.as_str();
+                let outcome = Outcome::Refusal {
+                    args: Some(args),
+                    refusal,
+                };
+                (outcome, vec![Tree::describing(path), Tree::listing()])
             } else {
                 let asking = Asking {
                     tree,
                     version,
                     words: &line.words,
+                    options: &line.options,
                 };
                 line.command.run(asking, args)
             };

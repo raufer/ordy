@@ -215,7 +215,7 @@ impl Repository {
     pub fn working_tree(&self) -> Result<GitTree, TreeError> {
         match &self.top {
             Some(top) => GitTree::working(
-                self.inner.clone(),
+                &self.inner,
                 top.clone(),
                 self.fold,
                 self.stated.as_deref(),
@@ -287,5 +287,35 @@ impl WorkingTrees for Repositories {
 
     fn working_tree(&self, folder: &Path) -> Result<GitTree, TreeError> {
         Repository::open(folder)?.working_tree()
+    }
+
+    /// Gives, for a folder inside a repository, the working tree at the
+    /// top that the refusal of the folder names, and the folder's path
+    /// from there: the folder resolved by the system, and the top found
+    /// among the folders above it. A top that the system could not
+    /// resolve, or a path from it that is no text, keeps the refusal.
+    fn holding(&self, folder: &Path) -> Result<(GitTree, String), TreeError> {
+        let refused = match Repository::open(folder) {
+            Ok(repository) => return Ok((repository.working_tree()?, String::new())),
+            Err(refused @ TreeError::InsideRepository { resolved: true, .. }) => refused,
+            Err(refused) => return Err(refused),
+        };
+        let TreeError::InsideRepository { top, .. } = &refused else {
+            return Err(refused);
+        };
+        let Ok(resolved) = std::fs::canonicalize(folder) else {
+            return Err(refused);
+        };
+        let Some(found) = resolved.ancestors().find(|above| written(above) == *top) else {
+            return Err(refused);
+        };
+        let names: Option<Vec<&str>> = resolved.strip_prefix(found).map_or_else(
+            |_| None,
+            |rest| rest.iter().map(std::ffi::OsStr::to_str).collect(),
+        );
+        match names {
+            Some(names) => Ok((Repository::open(found)?.working_tree()?, names.join("/"))),
+            None => Err(refused),
+        }
     }
 }

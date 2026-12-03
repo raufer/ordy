@@ -27,7 +27,12 @@ Owns:
 - **token**: what stands for a file's bytes, so that a file whose token is known is not read again, `Token`.
 - **changed**: said of a path that two trees of files both hold, where what stands there differs, `Changes`.
 - **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
-- **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser` and `MemoryProjects`.
+- **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser`, `MemoryProjects` and `MemoryCaches`.
+- **tree's place**: where a tree of files stands on the machine, its repository's folder and its own, which names its cache, `Place`.
+- **stamp**: what the system says of a file without its bytes: its size, the times of its last change of bytes and of record, its device, record and mode, `Stamp`; trusted only once settled, `SETTLED` before the start of the run that kept it, and not after that of the run that asks.
+- **cache**: what earlier runs kept of a tree's facts at its place, read by stamp and by content id, `Cache`, given by `Caches`: it changes a run's cost and never its answer.
+- **kept**: said of a file's facts that a run gives its cache for the next run, `Kept`, and of what its write did, `Stored`.
+- **pack**: the file that holds what a run kept of one tree, sealed whole, in `cache-disk`.
 - **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
 - **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree's files and what stands beside the file, into a reading, `Projects`; `ProjectFiles` of `project-files` implements it.
 - **beside**: said of a file or a link that stands in a project's own folder with its `pyproject.toml`, by its name, `Beside`: a link is one that is left out there; one read through is what stands there.

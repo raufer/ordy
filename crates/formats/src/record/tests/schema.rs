@@ -78,7 +78,7 @@ fn the_example_record_of_the_page_is_read_and_meets_the_schema() {
 /// - a record's fields are those of section 2, all required but `base`;
 /// - a rule's record holds `id`, `mode` and `verdict`, all required;
 /// - a finding's fields are those of section 4, all required but `why` and `fix`;
-/// - a span holds `file` and `line`, and a hop `file`, `line`, `imports` and `edge`, all required;
+/// - a span holds `file` and `line`, and a hop `file`, `line`, `imports`, `edge`, `when` and `mechanism`, all required;
 /// - the line of a span and of a hop is a whole number from 1.
 #[test]
 fn the_schema_gives_each_table_of_the_page_its_fields_and_requires_those_always_present() {
@@ -138,8 +138,8 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_requires_those_always_
     assert_eq!(
         table("/$defs/Hop"),
         json!([
-            ["file", "line", "imports", "edge"],
-            ["file", "line", "imports", "edge"]
+            ["file", "line", "imports", "edge", "when", "mechanism"],
+            ["file", "line", "imports", "edge", "when", "mechanism"]
         ])
     );
     assert_eq!(schema["$defs"]["Span"]["properties"]["line"], line);

@@ -3,6 +3,8 @@
 
 use super::walk::read;
 use super::{Nodes, Ways, dependents, importers, imports, reach};
+
+mod chain;
 use crate::row::Row;
 use crate::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Snapshot};
 

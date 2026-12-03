@@ -110,9 +110,9 @@ fn the_words_of_a_path_may_be_given_apart_and_a_long_name_is_carried_cut() {
 /// Scenario: `describe` runs on the program's tree with no argument.
 ///
 /// Expected behavior:
-/// - the result is the tree: its two leaves, `describe` and `profile`, each with its description, and the three options that every command takes, `--human`, `--help` and `--version`;
+/// - the result is the tree: its five leaves, `describe`, `profile`, `why`, `reach` and `dependents`, each with its description, and the three options that every command takes, `--human`, `--help` and `--version`;
 /// - the arguments are returned as they were given: none;
-/// - the next actions describe `describe` and then `profile`.
+/// - the next actions describe each leaf, in the tree's order.
 #[test]
 fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_leaf() {
     let (outcome, next_actions) = run(&program(), Map::new());
@@ -131,7 +131,10 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
                         {
                             "path": "profile",
                             "description": "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole."
-                        }
+                        },
+                        { "path": "why", "description": "Prove whether one set of files can load another: the shortest chain of imports from the first set to the second, certain where certain edges make it, each hop with its line, its hop word and its mechanism; or no chain, where none joins them." },
+                        { "path": "reach", "description": "List every file and external package that a set of files can load, each certain where certain edges reach it and possible otherwise, so that nothing that the code could load is missed." },
+                        { "path": "dependents", "description": "List every file that can load a set of files or external packages, each certain where certain edges reach the set from it and possible otherwise, so that nothing that could load it is missed." }
                     ],
                     "options": [
                         {
@@ -161,6 +164,18 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
             NextAction::new(
                 "ordy describe profile",
                 "Describe `profile`: its template, its parameters and its refusals."
+            ),
+            NextAction::new(
+                "ordy describe why",
+                "Describe `why`: its template, its parameters and its refusals."
+            ),
+            NextAction::new(
+                "ordy describe reach",
+                "Describe `reach`: its template, its parameters and its refusals."
+            ),
+            NextAction::new(
+                "ordy describe dependents",
+                "Describe `dependents`: its template, its parameters and its refusals."
             ),
         ]
     );
@@ -221,7 +236,7 @@ fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_
 ///
 /// Expected behavior:
 /// - the outcome is a refusal whose reason is `unknown_name`, with the name in its details, and the arguments as they were given;
-/// - the next actions describe `profile`, the nearest leaf, then `describe`, the next nearest, and then list the tree.
+/// - the next actions describe `why`, the nearest leaf, then `profile` and `reach`, the next nearest, and then list the tree.
 #[test]
 fn a_name_that_is_the_path_of_no_leaf_is_refused_unknown_name_with_the_nearest_leaf_next() {
     let (outcome, next_actions) = run(&program(), asked("nope"));
@@ -239,12 +254,16 @@ fn a_name_that_is_the_path_of_no_leaf_is_refused_unknown_name_with_the_nearest_l
         next_actions,
         [
             NextAction::new(
+                "ordy describe why",
+                "Describe `why`, the leaf nearest to what was asked."
+            ),
+            NextAction::new(
                 "ordy describe profile",
                 "Describe `profile`, the leaf nearest to what was asked."
             ),
             NextAction::new(
-                "ordy describe describe",
-                "Describe `describe`, the leaf nearest to what was asked."
+                "ordy describe reach",
+                "Describe `reach`, the leaf nearest to what was asked."
             ),
             NextAction::new(
                 "ordy describe",

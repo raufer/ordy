@@ -131,6 +131,32 @@ fn the_rules_of_a_folder_that_a_sparse_checkout_left_off_the_disk_are_read_from_
     assert_eq!(others, b"out/y.py\0");
 }
 
+/// A listing whose index leaves no folder's rules off the disk opens none of the repository's objects.
+///
+/// Scenario: a repository records `a.py` and `pkg/b.py`, no folder's rules among them, and its working tree is opened; then its objects' folder is moved aside, so that opening it fails, and the tree is listed.
+///
+/// Expected behavior:
+/// - the tree lists `a.py` and `pkg/b.py`, and refuses nothing.
+#[test]
+fn a_listing_with_no_folder_s_rules_left_off_the_disk_opens_no_object() {
+    let recorded = Prepared::new()
+        .file("a.py", "a = 1\n")
+        .file("pkg/b.py", "b = 1\n");
+    let folder = checkout(room(), "rules-no-objects", &recorded);
+    let tree = working(&folder).expect("the repository has a working tree");
+    let objects = folder.path().join(".git/objects");
+    std::fs::rename(&objects, objects.with_extension("aside"))
+        .expect("the objects are moved aside");
+
+    let listed = paths(&tree);
+
+    assert_eq!(
+        listed,
+        Ok(vec![b"a.py".to_vec(), b"pkg/b.py".to_vec()]),
+        "the tree lists both files and refuses nothing"
+    );
+}
+
 /// A folder's rules in a file named in another case are read exactly where the disk folds case, whatever the repository states.
 ///
 /// Scenario: the members are two repositories that record `a.py`, in each of which `.GITIGNORE`, which names `*.log`, and `x.log` are made, unrecorded: the first states that it ignores case, and the second that it does not. Git opens a folder's rules by the name `.gitignore`: a disk that folds case gives the file under that name too, and a disk that keeps case apart gives nothing there.

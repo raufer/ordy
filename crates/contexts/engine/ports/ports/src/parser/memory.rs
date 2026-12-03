@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use facts::{ContentId, Facts, ParseStatus};
+use facts::{ContentId, Extractor, Facts, ParseStatus};
 
 use super::declared::declared_encoding;
 use super::port::Parser;
@@ -36,7 +36,13 @@ pub struct MemoryParser {
     blank: Facts,
     /// The facts given for each file, by the content id of its bytes.
     given: BTreeMap<ContentId, Facts>,
+    /// The bytes of stack that it states its reading takes.
+    stack: usize,
 }
+
+/// The bytes of stack that the in-memory parser states, until a test gives
+/// another: 2 MiB, what the system gives a thread that asks for none.
+const MEMORY_STACK: usize = 2 << 20;
 
 impl MemoryParser {
     /// Returns a parser that reads every file as `blank` says, under the
@@ -46,7 +52,16 @@ impl MemoryParser {
         Self {
             blank,
             given: BTreeMap::new(),
+            stack: MEMORY_STACK,
         }
+    }
+
+    /// Returns the parser stating that its reading takes `stack` bytes of
+    /// stack.
+    #[must_use]
+    pub const fn with_stack(mut self, stack: usize) -> Self {
+        self.stack = stack;
+        self
     }
 
     /// Returns the parser with `facts` as what the file of `bytes` says.
@@ -62,6 +77,13 @@ impl MemoryParser {
 }
 
 impl Parser for MemoryParser {
+    fn extractor(&self) -> Extractor {
+        self.blank.header.extractor
+    }
+    fn stack(&self) -> usize {
+        self.stack
+    }
+
     fn facts(&self, bytes: &[u8]) -> Facts {
         let content = ContentId::of(bytes);
         let mut facts = self.given.get(&content).unwrap_or(&self.blank).clone();

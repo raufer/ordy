@@ -16,7 +16,8 @@
 //! file of a user's and no variable of git's own takes part, `names.rs`
 //! the names that it lists, `nested.rs` which folders are nested
 //! repositories, `links/` a checkout on a system without links, and
-//! `reading.rs` what one tree remembers and what it looks at again;
+//! `reading.rs` what one tree remembers and what it looks at again,
+//! `stamp.rs` where a tree stands and each file's stamp;
 //! `home.rs` writes a user's files and lists a working tree, `git.rs`
 //! runs the program, and `room.rs` says where the folders are made. The
 //! prepared trees hold links, which the tests make on Unix.
@@ -47,6 +48,8 @@ mod repository;
 mod room;
 #[cfg(unix)]
 mod rules;
+#[cfg(unix)]
+mod stamp;
 #[cfg(unix)]
 mod stated;
 #[cfg(unix)]

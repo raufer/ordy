@@ -10,6 +10,7 @@ use super::changes::Changes;
 use super::entry::{Entry, Token};
 use super::error::TreeError;
 use super::path::TreePath;
+use super::place::{Place, Stamp};
 use super::revision::Revision;
 
 /// Is a tree of files at a revision: what stands in it, each file's token
@@ -83,6 +84,25 @@ pub trait Tree {
     /// [`TreeError::Unreadable`], when it cannot be read.
     fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError>;
 
+    /// Returns where the tree stands, by which a cache of what an earlier
+    /// run read of it is found: none, as for a tree in memory that was
+    /// given no place, where no cache is kept of it.
+    fn place(&self) -> Option<Place> {
+        None
+    }
+
+    /// Returns the stamp of the file at `path`, what the system says of it
+    /// without reading it: none where the tree gives no stamps, or where
+    /// no file stands there.
+    ///
+    /// A caller that finds the stamp that it kept for the path, in a cache
+    /// of this tree's place, may take what it kept for the file's bytes
+    /// without reading them, as [`Stamp`] says.
+    fn stamp(&self, path: &TreePath) -> Option<Stamp> {
+        let _ = path;
+        None
+    }
+
     /// Returns what changed from `base` to this tree: what was added,
     /// removed, changed and moved.
     ///
@@ -138,6 +158,26 @@ pub trait WorkingTrees {
     /// has none; and [`TreeError::NoRepository`], where no repository is
     /// there or above.
     fn working_tree(&self, folder: &Path) -> Result<Self::Tree, TreeError>;
+
+    /// Returns the working tree of the repository that holds `folder`, and
+    /// the folder's path from that tree's top, its names joined by `/`:
+    /// empty where `folder` is the top. A question reads its paths from
+    /// there, so that it may be asked from any folder of a repository.
+    ///
+    /// By default it is the working tree at `folder` itself, as
+    /// [`WorkingTrees::working_tree`] gives it, with an empty path; an
+    /// adapter that can find the top of the repository that holds a folder
+    /// gives that top's tree instead.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`WorkingTrees::working_tree`], save that a folder inside a
+    /// repository is given, and not refused: an adapter refuses one as
+    /// [`TreeError::InsideRepository`] only where it cannot write the
+    /// folder's path from the top as text.
+    fn holding(&self, folder: &Path) -> Result<(Self::Tree, String), TreeError> {
+        self.working_tree(folder).map(|tree| (tree, String::new()))
+    }
 }
 
 /// Gives the tree at a revision that a caller names.

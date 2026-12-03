@@ -19,6 +19,7 @@ workspace = true
 dist = true
 
 [dependencies]
+cache-disk.workspace = true
 cli.workspace = true
 parse-ruff.workspace = true
 project-files.workspace = true

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The trait of an engine: one method for each question, answered in the engine's own words.
 
-use super::asked::{Asked, Unanswered};
+use super::asked::Asked;
 use crate::profile::Profile;
+use crate::question::{Chain, Members, Question, Unanswered, Unasked};
 
 /// Answers the questions of a run, each in the engine's own words.
 ///
@@ -24,4 +25,36 @@ pub trait Engine: Send + Sync {
     /// lists are no tree's; and [`Unanswered::Unbuilt`], when no graph is
     /// built of what was read, a fault of the engine's own.
     fn profile(&self, asked: &Asked) -> Result<Profile, Unanswered>;
+
+    /// Returns the witness that `question` asks of the graph of the
+    /// repository that holds the folder that `asked` names: from its set
+    /// to its second set, narrowed, avoiding its set to avoid.
+    ///
+    /// # Errors
+    ///
+    /// [`Unasked::NoPoint`], where its point is none; the refusals of
+    /// [`Engine::profile`] that finding the repository gives, as
+    /// [`Unasked::Unanswered`], save that a folder inside one is asked
+    /// from; [`Unasked::NoSelector`], where a part writes no selector; the
+    /// refusals of reading and building the graph; and
+    /// [`Unasked::NamesNothing`], where its set or its second set names
+    /// nothing of the graph: in this order.
+    fn why(&self, asked: &Asked, question: &Question) -> Result<Chain, Unasked>;
+
+    /// Returns what the set of `question` reaches on that graph: every
+    /// file and package that the code could load from it, each with how
+    /// surely, narrowed.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::why`], save that only its set may name nothing.
+    fn reach(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked>;
+
+    /// Returns what reaches the set of `question` on that graph: every
+    /// file that could load it, each with how surely, narrowed.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::reach`].
+    fn dependents(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked>;
 }

@@ -3,7 +3,7 @@
 
 use ports::{Beside, MemoryParser, MemoryProjects, MemoryTree, Revision};
 
-use super::{Recording, at, blank, read};
+use super::{NO_CACHE, Recording, Threads, at, blank, read};
 
 /// What stands beside a project's file is what stands in that project's own folder: nothing of a project nested in it, of the folder that holds it, or of a folder whose name only begins with its own.
 ///
@@ -33,7 +33,14 @@ fn what_stands_beside_a_project_s_file_is_of_its_own_folder_alone() {
     }
     let recording = Recording::of(MemoryProjects::new());
 
-    read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
+    read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &recording,
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
 
     let mut beside = recording.beside.into_inner();
     beside.sort_by(|one, other| one.0.cmp(&other.0));

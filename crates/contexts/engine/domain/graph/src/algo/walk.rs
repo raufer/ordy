@@ -12,11 +12,13 @@
 #[cfg(test)]
 use std::cell::Cell;
 
-use crate::graph::{Back, Graph, Onward};
+use crate::edge::Certainty;
+use crate::graph::{Back, External, Graph, Onward};
 use crate::id::{ExternalId, FileId, Role};
+use crate::link::IMPORT_STATEMENT;
 use crate::row::Row;
 use crate::snapshot::Target;
-use crate::view::{Point, View};
+use crate::view::{Followed, Point, View};
 
 #[cfg(test)]
 thread_local! {
@@ -42,11 +44,11 @@ fn counted() {
 /// the walk meets a target set further on: a walk that meets few target
 /// sets allocates little, whatever the graph holds.
 #[derive(Default)]
-struct Walked(Vec<u64>);
+pub(super) struct Walked(Vec<u64>);
 
 impl Walked {
     /// Marks `set`; returns whether it was not marked yet.
-    fn first(&mut self, set: usize) -> bool {
+    pub(super) fn first(&mut self, set: usize) -> bool {
         let word = set / 64;
         if self.0.len() <= word {
             self.0.resize(word + 1, 0);
@@ -76,18 +78,46 @@ pub(crate) struct Ways<'bytes, R: Role> {
 }
 
 impl<'bytes, R: Role> Ways<'bytes, R> {
+    /// Returns what a reach or a dependents follows on `graph` read at
+    /// `certainty` where it is given nothing of its own: the edges that
+    /// `followed` follows, and the edges into external packages up to its
+    /// point where it names no mechanism or names the import statement
+    /// (3.7 and 3.17 of `docs/spec/selector.md`).
+    pub(crate) fn following(
+        graph: &Graph<'bytes, R>,
+        certainty: Certainty,
+        followed: &Followed,
+    ) -> Self {
+        let outward = followed.labels().len() == 0
+            || followed.labels().any(|label| label == IMPORT_STATEMENT);
+        Self {
+            view: graph.view(certainty, followed),
+            outward: outward.then_some(followed.point()),
+        }
+    }
+
     /// Returns the graph that the edges are of.
     const fn graph(&self) -> &Graph<'bytes, R> {
         self.view.graph_borrowed()
     }
 
-    /// Returns the external packages that `file` has a followed edge into.
-    fn out_of(&self, file: FileId<R>) -> impl Iterator<Item = ExternalId<R>> + use<'bytes, R> {
+    /// Returns the followed edges from `file` into external packages.
+    pub(super) fn followed_out(
+        &self,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
         let outward = self.outward;
         self.graph()
             .externals_from(file)
             .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
-            .map(|edge| edge.package)
+    }
+
+    /// Returns the external packages that `file` has a followed edge into.
+    pub(super) fn out_of(
+        &self,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = ExternalId<R>> + use<'bytes, R> {
+        self.followed_out(file).map(|edge| edge.package)
     }
 
     /// Returns the files that have a followed edge into a package of
@@ -110,7 +140,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
     /// by `rows`: by the edge rows into one file and those whose target sets
     /// `walked` does not mark yet, and marks those: one mark for each target
     /// set of the graph.
-    fn onward(
+    pub(super) fn onward(
         &self,
         rows: &Onward<'bytes, R>,
         file: FileId<R>,
@@ -145,6 +175,20 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
                 }
             }
         }
+    }
+
+    /// Returns the files that `file` has a followed edge into, read by
+    /// `rows`, one for each edge: no target set is marked.
+    pub(super) fn into_files<'w>(
+        &'w self,
+        rows: &'w Onward<'bytes, R>,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = FileId<R>> + use<'w, 'bytes, R> {
+        let held = self.view.holds(file);
+        rows.rows(file)
+            .filter(move |(manner, _)| held && self.view.reads_manner(*manner))
+            .flat_map(|(_, target)| rows.into(target))
+            .filter(|to| self.view.holds(*to))
     }
 
     /// Gives `each` the files that have a followed edge into `file`, read

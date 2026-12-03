@@ -75,7 +75,8 @@ const OWN: [&[u8]; 6] = [
 /// - each of the check's own two files that declare `latin-1`, the one on
 ///   its first line and the one on its second, is read as encoded in
 ///   `latin-1`, the one whose bytes are not UTF-8 too;
-/// - the header of every file's facts states one extractor.
+/// - the header of every file's facts states one extractor, the one that
+///   the parser says that it reads with.
 ///
 /// What it does not hold, of a file of the caller's: that a file which
 /// declares an encoding is read as encoded. A parser that reads such a
@@ -126,6 +127,11 @@ pub fn assert_reads_by_content<P: Parser>(fresh: impl Fn() -> P, files: &[&[u8]]
             |pair| matches!(pair, [one, other] if one.header.extractor == other.header.extractor)
         ),
         "every file's facts state one extractor"
+    );
+    assert!(
+        read.iter()
+            .all(|facts| facts.header.extractor == seasoned.extractor()),
+        "every file's facts state the extractor that the parser says"
     );
 }
 

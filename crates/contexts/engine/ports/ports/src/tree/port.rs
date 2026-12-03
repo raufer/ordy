@@ -10,6 +10,7 @@ use super::changes::Changes;
 use super::entry::{Entry, Token};
 use super::error::TreeError;
 use super::path::TreePath;
+use super::place::{Place, Stamp};
 use super::revision::Revision;
 
 /// Is a tree of files at a revision: what stands in it, each file's token
@@ -82,6 +83,25 @@ pub trait Tree {
     /// [`TreeError::NotAFile`], for a link or a nested tree;
     /// [`TreeError::Unreadable`], when it cannot be read.
     fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError>;
+
+    /// Returns where the tree stands, by which a cache of what an earlier
+    /// run read of it is found: none, as for a tree in memory that was
+    /// given no place, where no cache is kept of it.
+    fn place(&self) -> Option<Place> {
+        None
+    }
+
+    /// Returns the stamp of the file at `path`, what the system says of it
+    /// without reading it: none where the tree gives no stamps, or where
+    /// no file stands there.
+    ///
+    /// A caller that finds the stamp that it kept for the path, in a cache
+    /// of this tree's place, may take what it kept for the file's bytes
+    /// without reading them, as [`Stamp`] says.
+    fn stamp(&self, path: &TreePath) -> Option<Stamp> {
+        let _ = path;
+        None
+    }
 
     /// Returns what changed from `base` to this tree: what was added,
     /// removed, changed and moved.

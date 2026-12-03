@@ -3,7 +3,7 @@
 
 use ports::{MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, StatedRoot};
 
-use super::{at, blank, profile_of};
+use super::{NO_CACHE, at, blank, profile_of};
 use crate::build::{Threads, read};
 use crate::profile::{Dropped, NotThrough, Root, Source};
 
@@ -34,7 +34,14 @@ fn stating_a_link(target: &str) -> (MemoryTree, MemoryProjects) {
 fn a_stated_root_at_a_link_that_is_left_out_is_dropped_as_one_that_holds_no_file() {
     let (tree, projects) = stating_a_link("/opt/plugins");
 
-    let read = read(&tree, &MemoryParser::new(blank()), &projects, Threads::ONE).unwrap();
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &projects,
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
     let profile = profile_of(&read, &[]).unwrap();
 
     let file = || "pyproject.toml".to_owned();
@@ -76,7 +83,14 @@ fn a_stated_root_at_a_link_that_is_left_out_is_dropped_as_one_that_holds_no_file
 fn a_stated_root_at_a_link_that_is_read_through_is_a_root() {
     let (tree, projects) = stating_a_link("vendor/plugins");
 
-    let read = read(&tree, &MemoryParser::new(blank()), &projects, Threads::ONE).unwrap();
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &projects,
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
     let profile = profile_of(&read, &[]).unwrap();
 
     let stated = |folder: &str| Root {

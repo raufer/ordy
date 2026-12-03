@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use facts::{ContentId, Facts, ParseStatus};
+use facts::{ContentId, Extractor, Facts, ParseStatus};
 
 use super::declared::declared_encoding;
 use super::port::Parser;
@@ -77,6 +77,9 @@ impl MemoryParser {
 }
 
 impl Parser for MemoryParser {
+    fn extractor(&self) -> Extractor {
+        self.blank.header.extractor
+    }
     fn stack(&self) -> usize {
         self.stack
     }

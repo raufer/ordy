@@ -2,10 +2,10 @@
 //! The extractor as the engine asks for a parser: the trait of `ports`,
 //! held by a value that keeps nothing.
 
-use facts::Facts;
+use facts::{Extractor, Facts};
 use ports::Parser;
 
-use crate::extract::{STACK, extract};
+use crate::extract::{EXTRACTOR, STACK, extract};
 
 /// Ruff's parser, as the engine asks for a parser: what [`extract`] gives
 /// for a file's bytes, under the trait of `ports`.
@@ -31,6 +31,10 @@ pub struct Ruff;
 impl Parser for Ruff {
     fn facts(&self, bytes: &[u8]) -> Facts {
         extract(bytes)
+    }
+
+    fn extractor(&self) -> Extractor {
+        EXTRACTOR
     }
 
     fn stack(&self) -> usize {

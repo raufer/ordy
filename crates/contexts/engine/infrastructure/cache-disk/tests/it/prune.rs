@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the prune removes, and what a run that reads and writes nothing
+//! refreshes.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use ordy_cache_disk::DiskCaches;
+use ports::{Cache, Caches, Kept, Place, Stored, TreePath};
+use ports_suite::cache::EXTRACTOR;
+
+use crate::{at, files, fresh};
+
+/// A day, in seconds.
+const DAY: u64 = 24 * 60 * 60;
+
+/// The second at which the first run begins, in 2004.
+const FIRST: u64 = 1_100_000_000;
+
+/// Returns the place of the tree `tree` of the repository `repository`.
+fn place(repository: &str, tree: &str) -> Place {
+    Place {
+        repository: PathBuf::from(repository),
+        tree: PathBuf::from(tree),
+    }
+}
+
+/// Writes, by a run that began at `begun`, one file's facts for the tree at
+/// `place`: not written where the caches give no cache.
+fn written(root: &Path, place: &Place, begun: SystemTime) -> Stored {
+    let caches = DiskCaches::new(Some(root.to_path_buf()), begun);
+    let Some(cache) = caches.at(place, EXTRACTOR) else {
+        return Stored::NotWritten("no cache is given".to_owned());
+    };
+    let content = facts::ContentId::of(place.tree.as_os_str().as_encoded_bytes());
+    if let Ok(path) = TreePath::new("a.py") {
+        cache.keep(&path, None, content, Kept::Made(b"facts".to_vec()));
+    }
+    cache.write()
+}
+
+/// Sets the time of every file under `root` to `when`.
+fn aged(root: &Path, when: SystemTime) {
+    for place in files(root) {
+        let set = fs::File::options()
+            .write(true)
+            .open(&place)
+            .and_then(|file| file.set_modified(when));
+        assert!(
+            set.is_ok(),
+            "the time of {} is set: {set:?}",
+            place.display()
+        );
+    }
+}
+
+/// Returns the names of the files under `root`, from `root`.
+fn names(root: &Path) -> Vec<String> {
+    files(root)
+        .iter()
+        .filter_map(|place| place.strip_prefix(root).ok())
+        .map(|place| place.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// The prune removes, once a day at most, the packs that no run wrote for 30 days, and the folders it leaves empty.
+///
+/// Scenario: in a folder that the first run makes, two repositories' trees are written and every file is aged to the first run's second; a run 31 days later writes a third repository's tree; a run of the next hour ages nothing more and writes once more; and a run 62 days after the first writes the third again.
+///
+/// Expected behavior:
+/// - after the run 31 days later, the cache holds the tag, the time of the last prune and the third repository's pack and newest, and nothing of the first two;
+/// - the run of the next hour prunes nothing: the pack that it found aged to the first run's second stays;
+/// - the run 62 days after the first, the next day's, prunes that pack.
+#[test]
+fn the_prune_removes_once_a_day_what_no_run_wrote_for_thirty_days() {
+    let root = fresh("prune").join("cache");
+    let (one, two, three) = (
+        place("/one", "/one"),
+        place("/two", "/two"),
+        place("/three", "/three"),
+    );
+    assert_eq!(
+        written(&root, &one, at(FIRST)),
+        Stored::Written,
+        "the first is written"
+    );
+    assert_eq!(
+        written(&root, &two, at(FIRST)),
+        Stored::Written,
+        "the second is written"
+    );
+    aged(&root, at(FIRST));
+
+    assert_eq!(
+        written(&root, &three, at(FIRST + 31 * DAY)),
+        Stored::Written,
+        "the third is written"
+    );
+    let after = names(&root);
+    let kept: Vec<&str> = after
+        .iter()
+        .map(|name| name.rsplit('/').next().unwrap_or_default())
+        .collect();
+    assert_eq!(kept.len(), 4, "four files are left: {after:?}");
+    assert!(
+        kept.contains(&"CACHEDIR.TAG") && kept.contains(&"last-pruned") && kept.contains(&"newest"),
+        "the tag, the time of the last prune and the newest stay: {after:?}"
+    );
+    assert_eq!(
+        after
+            .iter()
+            .filter(|name| Path::new(name)
+                .extension()
+                .is_some_and(|ending| ending == "pack"))
+            .count(),
+        1,
+        "one pack stays: {after:?}"
+    );
+
+    aged(&root, at(FIRST));
+    fs::File::options()
+        .write(true)
+        .open(root.join("last-pruned"))
+        .and_then(|file| file.set_modified(at(FIRST + 62 * DAY)))
+        .expect("the time of the last prune is set");
+    let pack = names(&root)
+        .into_iter()
+        .find(|name| {
+            Path::new(name)
+                .extension()
+                .is_some_and(|ending| ending == "pack")
+        })
+        .expect("a pack");
+    assert_eq!(
+        written(&root, &two, at(FIRST + 62 * DAY + 3600)),
+        Stored::Written,
+        "a run of the next hour writes"
+    );
+    assert!(
+        root.join(&pack).exists(),
+        "the run of the next hour prunes nothing"
+    );
+
+    assert_eq!(
+        written(&root, &one, at(FIRST + 63 * DAY + 7200)),
+        Stored::Written,
+        "the next day's run writes"
+    );
+    assert!(
+        !root.join(&pack).exists(),
+        "the next day's run prunes the old pack"
+    );
+}
+
+/// A run that reads a pack and writes nothing refreshes the pack's time where it is older than a day, and no sooner.
+///
+/// Scenario: in a fresh folder, a tree's pack is written and aged to the first run's second; a run an hour later keeps what it read; then a run two days later keeps what it read.
+///
+/// Expected behavior:
+/// - each run that keeps what it read writes nothing;
+/// - the run an hour later leaves the pack's time as it was;
+/// - the run two days later sets the pack's time to when it began.
+#[test]
+fn a_run_that_writes_nothing_refreshes_a_pack_older_than_a_day() {
+    let root = fresh("refresh");
+    let here = place("/refreshed", "/refreshed");
+    assert_eq!(
+        written(&root, &here, at(FIRST)),
+        Stored::Written,
+        "the tree is written"
+    );
+    aged(&root, at(FIRST));
+    let pack = files(&root)
+        .into_iter()
+        .find(|place| place.extension().is_some_and(|ending| ending == "pack"))
+        .expect("a pack");
+    let time = |place: &Path| {
+        fs::metadata(place)
+            .and_then(|metadata| metadata.modified())
+            .expect("a time")
+    };
+    let reread = |begun| {
+        let caches = DiskCaches::new(Some(root.clone()), begun);
+        let cache = caches.at(&here, EXTRACTOR).expect("a cache");
+        let path = TreePath::new("a.py").expect("a path");
+        cache.keep(
+            &path,
+            None,
+            facts::ContentId::of(b"/refreshed"),
+            Kept::AsRead,
+        );
+        cache.write()
+    };
+
+    assert_eq!(
+        reread(at(FIRST + 3600)),
+        Stored::Unchanged,
+        "the run an hour later writes nothing"
+    );
+    assert_eq!(
+        time(&pack),
+        at(FIRST),
+        "the run an hour later leaves the pack's time"
+    );
+    assert_eq!(
+        reread(at(FIRST + 2 * DAY)),
+        Stored::Unchanged,
+        "the run two days later writes nothing"
+    );
+    assert_eq!(
+        time(&pack),
+        at(FIRST + 2 * DAY),
+        "the run two days later sets the pack's time"
+    );
+}

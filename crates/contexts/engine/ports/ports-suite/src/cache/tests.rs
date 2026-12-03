@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The checks' own proof: a cache that lies in one way fails the check
+//! that it lies against, by the check's own words, and one that does not
+//! lie passes every check. The caches that lie are in `planted.rs`.
+
+use super::planted::{Lie, planted};
+use super::{
+    assert_keeps_each_place_apart, assert_keeps_for_the_next_run, assert_keeps_from_threads,
+    assert_reads_damage_as_nothing, assert_refuses_nothing_when_not_written,
+    assert_trusts_a_stamp_only_once_settled,
+};
+
+/// A cache that says that it wrote and keeps nothing fails the check.
+///
+/// Scenario: a cache that says that it wrote, and keeps nothing, is held to keeping for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that the next run reads a file kept with its stamp by that stamp and by its content id.
+#[test]
+#[should_panic(
+    expected = "the next run reads a file kept with its stamp by that stamp and by its content id"
+)]
+fn a_cache_that_forgets_its_writes_fails_the_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::ForgetsWrites));
+}
+
+/// A cache that writes what it read beside what the run kept fails the check.
+///
+/// Scenario: a cache that writes what it read beside what the run kept is held to keeping for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that the next run reads only what the last run kept.
+#[test]
+#[should_panic(expected = "the next run reads only what the last run kept")]
+fn a_cache_that_keeps_what_the_run_did_not_use_fails_the_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::KeepsWhatWasNotUsed));
+}
+
+/// A cache that gives a path's facts whatever stamp is asked fails the check.
+///
+/// Scenario: a cache that gives the facts kept for a path whatever stamp is asked is held to keeping for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a stamp that differs from the one kept gives nothing.
+#[test]
+#[should_panic(expected = "a stamp that differs from the one kept gives nothing")]
+fn a_cache_that_trusts_any_stamp_fails_the_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::TrustsAnyStamp));
+}
+
+/// A cache that gives a stamp's facts for whichever path is asked fails the check.
+///
+/// Scenario: a cache that gives the facts kept with a stamp for whichever path is asked is held to keeping for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a stamp kept for another path gives nothing.
+#[test]
+#[should_panic(expected = "a stamp kept for another path gives nothing")]
+fn a_cache_that_ignores_the_path_fails_the_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::IgnoresThePath));
+}
+
+/// A cache that gives what its own run kept fails the check.
+///
+/// Scenario: a cache that gives back what its own run kept is held to keeping for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that what a run keeps is not read back by that run.
+#[test]
+#[should_panic(expected = "what a run keeps is not read back by that run")]
+fn a_cache_that_reads_back_its_own_keeps_fails_the_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::ReadsBackItsOwnKeeps));
+}
+
+/// A cache that writes when the run kept what it read fails the check.
+///
+/// Scenario: a cache that says that it wrote when the run kept what it read is held to keeping for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a run that keeps what it read, as it read it, writes nothing.
+#[test]
+#[should_panic(expected = "a run that keeps what it read, as it read it, writes nothing")]
+fn a_cache_that_writes_what_it_read_fails_the_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::SaysWrittenWhenUnchanged));
+}
+
+/// A cache that starts a tree from another repository's fails the check.
+///
+/// Scenario: a cache that starts a tree that no run wrote from the newest tree of any repository is held to keeping each place apart.
+///
+/// Expected behavior:
+/// - the check panics, saying that a tree of another repository reads nothing of what was kept.
+#[test]
+#[should_panic(expected = "a tree of another repository reads nothing of what was kept")]
+fn a_cache_that_starts_a_tree_from_another_repository_fails_the_check() {
+    assert_keeps_each_place_apart(&planted(Lie::SeedsFromAnyRepository));
+}
+
+/// A cache that keeps every extractor's facts as one fails the check.
+///
+/// Scenario: a cache that keeps every extractor's facts as one is held to keeping each place apart.
+///
+/// Expected behavior:
+/// - the check panics, saying that the same place read for another extractor reads nothing.
+#[test]
+#[should_panic(expected = "the same place read for another extractor reads nothing")]
+fn a_cache_that_keeps_every_extractor_as_one_fails_the_check() {
+    assert_keeps_each_place_apart(&planted(Lie::IgnoresTheExtractor));
+}
+
+/// A cache that starts a tree with another tree's stamps fails the check.
+///
+/// Scenario: a cache that starts a tree that no run wrote with the stamps of another tree is held to keeping each place apart.
+///
+/// Expected behavior:
+/// - the check panics, saying that a tree that no run wrote reads its repository's facts by content id, and no stamp.
+#[test]
+#[should_panic(
+    expected = "a tree that no run wrote reads its repository's facts by content id, and no stamp"
+)]
+fn a_cache_that_starts_a_tree_with_another_tree_s_stamps_fails_the_check() {
+    assert_keeps_each_place_apart(&planted(Lie::SeedsStamps));
+}
+
+/// A cache that starts a tree from the oldest tree of its repository fails the check.
+///
+/// Scenario: a cache that starts a tree that no run wrote from the oldest tree of its repository is held to keeping each place apart.
+///
+/// Expected behavior:
+/// - the check panics, saying that a third tree reads what the newest tree of the repository kept.
+#[test]
+#[should_panic(expected = "a third tree reads what the newest tree of the repository kept")]
+fn a_cache_that_starts_a_tree_from_the_oldest_of_its_repository_fails_the_check() {
+    assert_keeps_each_place_apart(&planted(Lie::SeedsFromTheOldest));
+}
+
+/// A cache that keeps only what the thread that made it keeps fails the check.
+///
+/// Scenario: a cache that keeps only what the thread that made it keeps is held to keeping from several threads.
+///
+/// Expected behavior:
+/// - the check panics, saying that the run that kept from several threads writes.
+#[test]
+#[should_panic(expected = "the run that kept from several threads writes")]
+fn a_cache_that_keeps_only_on_its_own_thread_fails_the_check() {
+    assert_keeps_from_threads(&planted(Lie::KeepsOnlyItsOwnThread));
+}
+
+/// A cache that reads what was damaged fails the check.
+///
+/// Scenario: a cache that reads its store once it is damaged is held to reading damage as nothing.
+///
+/// Expected behavior:
+/// - the check panics, saying that once damaged, the next run reads neither file.
+#[test]
+#[should_panic(expected = "once damaged, the next run reads neither file")]
+fn a_cache_that_reads_what_was_damaged_fails_the_check() {
+    let caches = planted(Lie::ReadsDamage);
+    assert_reads_damage_as_nothing(&caches, || caches.damage());
+}
+
+/// A cache that writes nothing over a damaged store fails the check.
+///
+/// Scenario: a cache that writes nothing once its store is damaged is held to reading damage as nothing.
+///
+/// Expected behavior:
+/// - the check panics, saying that the run after it reads that file.
+#[test]
+#[should_panic(expected = "the run after it reads that file")]
+fn a_cache_that_writes_nothing_once_damaged_fails_the_check() {
+    let caches = planted(Lie::StaysDamaged);
+    assert_reads_damage_as_nothing(&caches, || caches.damage());
+}
+
+/// A cache that says that it wrote when closed to writing fails the check.
+///
+/// Scenario: a cache that says that it wrote when its store is closed to writing is held to refusing nothing.
+///
+/// Expected behavior:
+/// - the check panics, saying that once closed, a run is told that it was not written, and why.
+#[test]
+#[should_panic(expected = "once closed, a run is told that it was not written, and why")]
+fn a_cache_that_says_it_wrote_when_closed_fails_the_check() {
+    let caches = planted(Lie::SaysWrittenWhenClosed);
+    assert_refuses_nothing_when_not_written(&caches, || caches.close());
+}
+
+/// A cache that drops what was kept when closed to writing fails the check.
+///
+/// Scenario: a cache that drops what earlier runs kept when its store is closed to writing is held to refusing nothing.
+///
+/// Expected behavior:
+/// - the check panics, saying that the next run reads the file that the earlier run kept, and not the other.
+#[test]
+#[should_panic(
+    expected = "the next run reads the file that the earlier run kept, and not the other"
+)]
+fn a_cache_that_drops_what_was_kept_when_closed_fails_the_check() {
+    let caches = planted(Lie::DropsWhenClosed);
+    assert_refuses_nothing_when_not_written(&caches, || caches.close());
+}
+
+/// A cache that trusts every equal stamp fails the check.
+///
+/// Scenario: a cache that trusts every stamp equal to the one kept, settled or not, is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start.
+#[test]
+#[should_panic(
+    expected = "a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start"
+)]
+fn a_cache_that_trusts_every_equal_stamp_fails_the_check() {
+    let caches = planted(Lie::TrustsEveryEqualStamp);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// A cache that trusts a stamp changed within the tick of its run fails the check.
+///
+/// Scenario: a cache that trusts a stamp whose file was changed before the run that kept it began, with no margin, is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start.
+#[test]
+#[should_panic(
+    expected = "a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start"
+)]
+fn a_cache_that_trusts_within_the_tick_fails_the_check() {
+    let caches = planted(Lie::TrustsWithinTheTick);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// A cache that trusts a stamp of the future fails the check.
+///
+/// Scenario: a cache that trusts a stamp whose file was changed after the run that asks began is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a run that began before a file was changed trusts no stamp of the future.
+#[test]
+#[should_panic(
+    expected = "a run that began before a file was changed trusts no stamp of the future"
+)]
+fn a_cache_that_trusts_the_future_fails_the_check() {
+    let caches = planted(Lie::TrustsTheFuture);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// A cache that writes nothing over stamps that it did not trust fails the check.
+///
+/// Scenario: a cache that says that nothing changed when the run kept what it read, with stamps that it did not trust, is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a run that keeps the stamps that it did not trust, as it read them, writes them.
+#[test]
+#[should_panic(
+    expected = "a run that keeps the stamps that it did not trust, as it read them, writes them"
+)]
+fn a_cache_that_keeps_unsettled_stamps_unwritten_fails_the_check() {
+    let caches = planted(Lie::UnchangedOverUnsettledStamps);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// A cache that does not lie passes every check.
+///
+/// Scenario: caches that lie in no way are held to keeping for the next run, keeping each place apart, keeping from several threads, trusting a stamp only once settled, reading damage as nothing and refusing nothing when closed to writing, each on caches of their own.
+///
+/// Expected behavior:
+/// - each check passes, its every outcome holding: what one run keeps is what the next reads, and nothing else;
+/// - each place, repository and extractor is kept apart, and a tree that no run wrote starts from its repository's newest;
+/// - what several threads keep at once is all kept;
+/// - a stamp is trusted only once settled, and never from the future;
+/// - what was damaged is read as nothing, and written over;
+/// - a store closed to writing refuses nothing, and the next run reads what the earlier run kept.
+#[test]
+fn a_cache_that_does_not_lie_passes_every_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::None));
+    assert_keeps_each_place_apart(&planted(Lie::None));
+    assert_keeps_from_threads(&planted(Lie::None));
+    let settled = planted(Lie::None);
+    assert_trusts_a_stamp_only_once_settled(|begun| settled.begun_at(begun));
+    let damaged = planted(Lie::None);
+    assert_reads_damage_as_nothing(&damaged, || damaged.damage());
+    let closed = planted(Lie::None);
+    assert_refuses_nothing_when_not_written(&closed, || closed.close());
+}

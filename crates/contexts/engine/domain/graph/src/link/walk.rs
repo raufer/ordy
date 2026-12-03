@@ -178,11 +178,31 @@ impl<'index, 'given> Lookups<'index, 'given> {
         taken
     }
 
+    /// Returns `way` with `part`, what its next part is and where the one
+    /// after it is looked up, taken on the orders of `group`, where
+    /// `prefix` is the dotted prefix that the part ends.
+    fn with_the_part(
+        &mut self,
+        way: &Way,
+        part: (Stands, Path),
+        group: Group,
+        prefix: &str,
+    ) -> Way {
+        let (stands, path) = part;
+        let mut taken = way.taking(stands, path, group);
+        taken.passes |= self.passes_at(way, stands, prefix);
+        taken
+    }
+
     /// Returns each way in which the orders of `way`, which took `parts`
     /// parts, take `part` after them, the part that ends the dotted
     /// `prefix`: one where one holder decides, one for each holder that
     /// some of its orders may take first, and the way itself, lacking the
-    /// part, where nothing holds it (2.20, 2.36).
+    /// part, where nothing holds it (2.20, 2.36). Where the project
+    /// `first` gives one of several holders, its own earliest decides on
+    /// every order that has it first: the way keeps its orders, nothing
+    /// is asked of them, and nothing more is assumed, since what would be
+    /// holds on each of them already.
     fn taken(
         &mut self,
         first: Option<u32>,
@@ -201,22 +221,25 @@ impl<'index, 'given> Lookups<'index, 'given> {
                 ..way.clone()
             }],
             Taken::One(stands, path) => {
-                let mut taken = way.taking(stands, path, way.group);
-                taken.passes |= self.passes_at(way, stands, prefix);
-                vec![taken]
+                vec![self.with_the_part(way, (stands, path), way.group, prefix)]
             }
             Taken::Choices(choices) => {
                 let mut holders: Vec<u32> = choices.iter().map(|(root, _, _)| *root).collect();
                 holders.sort_unstable();
+                let forced = first.and_then(|first| self.orders.forced(first, &holders));
+                if let Some((_, stands, path)) =
+                    choices.iter().find(|(root, _, _)| Some(*root) == forced)
+                {
+                    let part = (*stands, path.clone());
+                    return vec![self.with_the_part(way, part, way.group, prefix)];
+                }
                 let mut ways = Vec::new();
                 for (root, stands, path) in choices {
                     let chosen = self.orders.choose(first, way.group, root, &holders);
                     let Some(group) = chosen else {
                         continue;
                     };
-                    let mut taken = way.taking(stands, path, group);
-                    taken.passes |= self.passes_at(way, stands, prefix);
-                    ways.push(taken);
+                    ways.push(self.with_the_part(way, (stands, path), group, prefix));
                 }
                 ways
             }

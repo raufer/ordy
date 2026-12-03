@@ -90,7 +90,7 @@ impl Orders {
     /// Returns what is known of the order where `givers` give the roots,
     /// with nothing assumed yet but the empty set, the one member of
     /// [`NOTHING`].
-    fn of(givers: Givers) -> Self {
+    pub(super) fn of(givers: Givers) -> Self {
         let mut orders = Self {
             givers,
             assumed: vec![None],
@@ -118,6 +118,20 @@ impl Orders {
         let givers = roots.iter().flat_map(|root| self.givers(*root));
         let projects: BTreeSet<u32> = givers.map(|(project, _)| *project).collect();
         projects.len()
+    }
+
+    /// Returns the root of `holders` that stands before each other of them
+    /// on every order that has the project `first` first (2.36): the one
+    /// that the project gives at its earliest place, since each root that
+    /// it does not give stands after all of its own; none where it gives
+    /// none of them, so that the order of the others decides.
+    pub(super) fn forced(&self, first: u32, holders: &[u32]) -> Option<u32> {
+        let own = holders.iter().filter_map(|root| {
+            let mut givers = self.givers(*root).iter();
+            let given = givers.find(|(project, _)| *project == first);
+            given.map(|(_, place)| (*place, *root))
+        });
+        own.min().map(|(_, root)| root)
     }
 
     /// Returns each choice that `assumed` holds, the last first.

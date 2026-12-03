@@ -93,10 +93,21 @@ pub(super) fn outside(
 /// file's path, where a sparse checkout left that file off the disk.
 pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeError> + 'tree;
 
-/// Returns the rules that `index` holds for the file `rules`, a folder's
+/// Returns the object that `index` holds for the file `rules`, a folder's
 /// `.gitignore`, where a sparse checkout left that file off the disk, as
-/// git reads them there, with a full index. A sparse index holds such a
-/// folder as one entry, and gives no rules of it here.
+/// git reads it there, with a full index: none where the index holds the
+/// file on disk, or does not hold it. A sparse index holds such a folder
+/// as one entry, and gives no object of it here.
+pub(super) fn left_off_at(index: &gix::index::State, rules: &[u8]) -> Option<gix::ObjectId> {
+    index
+        .entry_by_path(rules.as_bstr())
+        .filter(|entry| entry.flags.contains(Flags::SKIP_WORKTREE))
+        .map(|entry| entry.id)
+}
+
+/// Returns the rules that `objects` holds as the object `id`, that of a
+/// folder's `.gitignore` that a sparse checkout left off the disk, as
+/// [`left_off_at`] gives it.
 ///
 /// # Errors
 ///
@@ -107,15 +118,8 @@ pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeEr
 /// it is read.
 pub(super) fn left_off(
     objects: &(impl gix::objs::Find + gix::objs::FindHeader),
-    index: &gix::index::State,
-    rules: &[u8],
-) -> Result<Option<Vec<u8>>, TreeError> {
-    let skipped = index
-        .entry_by_path(rules.as_bstr())
-        .filter(|entry| entry.flags.contains(Flags::SKIP_WORKTREE));
-    let Some(entry) = skipped else {
-        return Ok(None);
-    };
+    id: &gix::ObjectId,
+) -> Result<Vec<u8>, TreeError> {
     let refused = |why: &dyn std::fmt::Display| {
         let what = "The rules of a folder that a sparse checkout left off the disk";
         unreadable(what, why)
@@ -128,7 +132,7 @@ pub(super) fn left_off(
     };
     let missing = || refused(&"the git library does not give them");
     let size = objects
-        .try_header(&entry.id)
+        .try_header(id)
         .map_err(|error| ungiven(&error))?
         .ok_or_else(missing)?
         .size;
@@ -138,8 +142,8 @@ pub(super) fn left_off(
         )));
     }
     let mut bytes = Vec::new();
-    match objects.try_find(&entry.id, &mut bytes) {
-        Ok(Some(object)) => Ok(Some(object.data.to_vec())),
+    match objects.try_find(id, &mut bytes) {
+        Ok(Some(object)) => Ok(object.data.to_vec()),
         Ok(None) => Err(missing()),
         Err(error) => Err(ungiven(&error)),
     }

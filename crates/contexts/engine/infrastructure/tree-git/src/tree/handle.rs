@@ -120,9 +120,13 @@ impl Tree for GitTree {
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
         // The rules of a folder that a sparse checkout left off the disk are
         // read when the listing enters it, and of no other folder; the
-        // objects are opened for the first of them, on this thread.
+        // index says which, and the objects are opened for the first of
+        // them, on this thread, so that a listing with none opens no object.
         let objects = std::cell::OnceCell::new();
         let left_off = |file: &[u8]| {
+            let Some(id) = rules::left_off_at(&self.index, file) else {
+                return Ok(None);
+            };
             let opened = objects.get_or_init(|| {
                 let (folder, replaced) = &self.objects;
                 gix::odb::at_opts(
@@ -133,7 +137,7 @@ impl Tree for GitTree {
                 )
             });
             match opened {
-                Ok(objects) => rules::left_off(objects, &self.index, file),
+                Ok(objects) => rules::left_off(objects, &id).map(Some),
                 // The system's words, where it gave them, and never the
                 // library's, which may hold a piece of what it read.
                 Err(error) => Err(unreadable(

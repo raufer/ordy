@@ -13,6 +13,7 @@ mod freeze;
 mod intern;
 mod names;
 mod outside;
+mod sets;
 
 #[cfg(test)]
 mod tests;

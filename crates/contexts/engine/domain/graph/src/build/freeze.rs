@@ -7,7 +7,7 @@
 //! order, so the same content freezes to the same bytes, or is refused in
 //! the same way, whatever order it was given in.
 
-use super::builder::{Builder, Stated};
+use super::builder::{Builder, Drawn, Stated};
 use super::error::BuildError;
 use crate::edge::{Manner, identity};
 use crate::kind::Kind;
@@ -134,10 +134,11 @@ impl Builder {
     /// it is kept, a line before none; no edges where the labels are more
     /// than the two bytes of an edge's mechanism tell apart.
     fn arcs(&self, files: &[Option<u32>]) -> Result<(Vec<&str>, Option<Vec<Arc>>), BuildError> {
+        let into = |edge: &Drawn| self.sets.paths(edge.to);
         let stranger = self
             .edges
             .iter()
-            .flat_map(|edge| [edge.from, edge.to])
+            .flat_map(|edge| std::iter::once(edge.from).chain(into(edge).iter().copied()))
             .filter(|path| rank(files, *path).is_none())
             .map(|path| self.paths.text(path))
             .min();
@@ -158,7 +159,8 @@ impl Builder {
         let edges: Option<Vec<Arc>> = self
             .edges
             .iter()
-            .map(|edge| {
+            .flat_map(|edge| into(edge).iter().map(move |to| (edge, *to)))
+            .map(|(edge, to)| {
                 let manner = Manner {
                     certainty: edge.certainty,
                     loads: edge.loads,
@@ -166,7 +168,7 @@ impl Builder {
                 };
                 Some(Arc {
                     from: rank(files, edge.from)?,
-                    to: rank(files, edge.to)?,
+                    to: rank(files, to)?,
                     manner: manner.word(),
                     line: line::word(edge.line),
                 })

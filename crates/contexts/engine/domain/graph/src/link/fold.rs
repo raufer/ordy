@@ -9,7 +9,7 @@ use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statement::{Asked, Statement};
 use super::walk::Way;
 use crate::build::Builder;
-use crate::edge::{Certainty, Loads};
+use crate::edge::Certainty;
 use crate::name::first_part;
 
 /// What one import gives over the orders that count: each edge by the
@@ -17,8 +17,9 @@ use crate::name::first_part;
 /// package that it names; and each missing import that it writes.
 #[derive(Debug, Default)]
 pub(super) struct Folded {
-    /// The edges, each by its target's place in the codebase's list.
-    pub(super) edges: Vec<(usize, &'static str, Certainty)>,
+    /// The edges, in groups of one mechanism and one certainty, each
+    /// group's targets by their places in the codebase's list, rising.
+    pub(super) edges: Vec<(&'static str, Certainty, Vec<usize>)>,
     /// The external packages, each by its dotted name.
     pub(super) external: Vec<String>,
     /// The missing imports, each by its name.
@@ -173,10 +174,19 @@ pub(super) fn folded<'ways>(
             Certainty::Possible
         }
     };
-    let edge = |(file, label): (usize, &'static str)| (file, label, certainty(file));
+    let mut edges: BTreeMap<(&'static str, Certainty), Vec<usize>> = BTreeMap::new();
+    for (file, label) in loaded {
+        edges
+            .entry((label, certainty(file)))
+            .or_default()
+            .push(file);
+    }
     let writes_missing = fails && missing && external.is_empty();
     Folded {
-        edges: loaded.into_iter().map(edge).collect(),
+        edges: edges
+            .into_iter()
+            .map(|((label, certainty), files)| (label, certainty, files))
+            .collect(),
         external: external.into_iter().filter(|_| fails).collect(),
         missing: std::iter::once(asked.name.clone())
             .filter(|_| writes_missing)
@@ -184,53 +194,37 @@ pub(super) fn folded<'ways>(
     }
 }
 
-/// The edges that go from one file, each once: by the file that it goes
-/// to, its hop word and its label, with how it is kept, as certain where
-/// a statement gives it as certain, and with the least line of the
-/// statements that give it as it is kept (2.3, 2.32).
-pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
-
-/// How an edge is kept while its file is read: how sure, and the line of
-/// the first statement that gives it so.
-type Kept = (Certainty, Option<NonZeroU32>);
-
 impl Folded {
     /// Gives `builder` what `statement`, written in the file `from`, was
-    /// folded into beside its edges, each with the line on which the
-    /// statement starts (2.30 and 2.31 of `docs/spec/graph.md`), and each
+    /// folded into, each with the line on which the statement starts
+    /// (2.30 and 2.31 of `docs/spec/graph.md`): its edges, one group for
+    /// each mechanism and certainty, save one to the file itself (2.25),
+    /// of which the builder keeps for an edge that several statements give
+    /// the certain giving and the least line (2.3, 2.32); and each
     /// statement that names an external package or writes a missing
-    /// import, to be counted; and keeps its edges among `edges`, those of
-    /// its file, save one to the file itself (2.25). `from` is the file's
-    /// path and its place.
-    pub(super) fn put(
+    /// import, to be counted. `from` is the file's path and its place, and
+    /// `path` gives the path of a file by its place.
+    pub(super) fn put<'paths>(
         &self,
         builder: &mut Builder,
-        edges: &mut Edges,
         from: (&str, usize),
+        path: &dyn Fn(usize) -> Option<&'paths str>,
         statement: &Statement<'_>,
     ) {
-        let (path, place) = from;
+        let (from, place) = from;
         let line = NonZeroU32::new(statement.at.0);
         for package in &self.external {
-            builder.external(path, package, statement.loads, line);
-            builder.statement_entering(path, package, statement.at);
+            builder.external(from, package, statement.loads, line);
+            builder.statement_entering(from, package, statement.at);
         }
         for name in &self.missing {
-            builder.missing(path, name, statement.loads, line);
-            builder.statement_missing(path, statement.at);
+            builder.missing(from, name, statement.loads, line);
+            builder.statement_missing(from, statement.at);
         }
-        for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {
-            let given = (*certainty, line);
-            let kept = edges
-                .entry((*target, statement.loads, *mechanism))
-                .or_insert(given);
-            // A certain giving stands before a possible one, and of one
-            // certainty the least line, a line before none.
-            let rank =
-                |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
-            if rank(given) < rank(*kept) {
-                *kept = given;
-            }
+        for (mechanism, certainty, files) in &self.edges {
+            let others = files.iter().filter(|file| **file != place);
+            let to: Vec<&str> = others.filter_map(|file| path(*file)).collect();
+            builder.edges(from, &to, *certainty, statement.loads, mechanism, line);
         }
     }
 }

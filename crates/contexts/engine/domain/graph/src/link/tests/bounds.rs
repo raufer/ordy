@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Where a part that a package lacks is an external package's and where it is a missing import's: by whether each package above the part is a namespace package, and never an external package's for a statement that has several readings (2.21, 2.26, 2.27, 2.49 and 2.51 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
+//! Where a part that a package lacks is an external package's and where it is a missing import's: by whether each package above the part is a namespace package, on each order that counts (2.21, 2.26, 2.27, 2.51, 2.55 and 2.58 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{
@@ -88,16 +88,16 @@ fn a_part_is_an_external_package_s_only_where_each_package_above_is_a_namespace_
     assert_eq!(loaded(&graph, "app.py"), expected);
 }
 
-/// A statement that is read once in each of several projects names no external package: each reading takes a regular package, and a part lacking under it is that reading's missing import.
+/// A statement that fails closed on every order that counts writes its missing import and names no external package: each order takes a regular package of one of several projects, and a part lacking under it is a missing import.
 ///
 /// Scenario: the projects `ra`, `rb` and `rc` each state their own folder as their root. `ra` and `rb` each hold a regular package `kit` with a folder `extra` that has no `__init__.py`: `ra/kit/extra/item.py` and `rb/kit/extra/other.py`. `rc/main.py` holds `import kit.extra.item` and `import kit.extra.none`. Python loads `ra/kit/extra/item.py` on a path that puts `ra` first, and fails on one that puts `rb` first.
 ///
 /// Expected behavior:
 /// - the graph holds no external package;
-/// - the one missing import of `rc/main.py` is `kit.extra.none`, which each reading writes;
+/// - the one missing import of `rc/main.py` is `kit.extra.none`, which every order writes;
 /// - every edge of `rc/main.py` is possible: to each `__init__.py` by an import statement, to that of `ra` by a parent package, and to `item.py`.
 #[test]
-fn no_reading_of_a_statement_read_in_several_projects_names_an_external_package() {
+fn a_statement_that_fails_closed_in_each_of_several_projects_writes_its_missing_import() {
     let main = vec![module("kit.extra.item"), module("kit.extra.none")];
     let empty = || says(vec![], vec![]);
     let files = [

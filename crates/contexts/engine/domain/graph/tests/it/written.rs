@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Codebases as written, drawn from seeds, under roots that are given or under the roots of several projects; `written/modelled.rs` gives each to `link` as files with their facts, and to the reference model as its own codebase, with the hop word of each statement and the names that each file binds stated by its own table.
+//! Codebases as written, drawn from seeds, under roots that are given or under the roots of several projects; `written/small.rs` draws small ones of two to four projects, as the reference model draws those that it reads on every order; `written/modelled.rs` gives each to `link` as files with their facts, and to the reference model as its own codebase, with the hop word of each statement and the names that each file binds stated by its own table.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -12,9 +12,11 @@ use ordy_graph::LazyMode;
 
 mod layout;
 pub(crate) mod modelled;
+mod small;
 
-pub(crate) use layout::Layout;
-use layout::{PROJECTS, ROOTS, mirrored, roots_of};
+pub(crate) use layout::{Layout, Projects};
+use layout::{PROJECTS, ROOTS, mirrored};
+pub(crate) use small::small;
 
 /// Where a drawn statement stands in its file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,7 +131,7 @@ pub(crate) struct Written {
     /// How the roots are found.
     pub(crate) layout: Layout,
     /// The roots, in the codebase's order, each once.
-    pub(crate) roots: Vec<&'static str>,
+    pub(crate) roots: Vec<String>,
     /// Each file's imports.
     pub(crate) imports: Vec<Vec<Statement>>,
     /// Each file's definitions: the name and where its statement stands.
@@ -206,11 +208,11 @@ fn path(rng: &mut Rng, folder: &str) -> String {
 /// folders from a root that holds it, one after the other, and then its
 /// file's name less its ending `.py`, an `__init__.py` adding none; and
 /// of those names, the ones that an import statement can write.
-fn spelled(paths: &[String], roots: &[&str]) -> Vec<String> {
+fn spelled(paths: &[String], roots: &[String]) -> Vec<String> {
     let mut names = BTreeSet::new();
     for path in paths {
         for root in roots {
-            let rest = if *root == "." {
+            let rest = if root == "." {
                 Some(path.as_str())
             } else {
                 path.strip_prefix(root)
@@ -257,7 +259,9 @@ fn origin(rng: &mut Rng, spelled: &[String]) -> Origin {
     }
 }
 
-/// Returns a drawn import, whose names are mostly among `spelled`.
+/// Returns a drawn import, whose names are mostly among `spelled`; one
+/// in five that is no star import is given another name to bind, which
+/// is `__getattr__` for one in seven of those.
 fn statement(rng: &mut Rng, spelled: &[String]) -> Statement {
     let imported = match rng.usize(0..10) {
         0 | 1 => Imported::Module {
@@ -286,7 +290,8 @@ fn statement(rng: &mut Rng, spelled: &[String]) -> Statement {
     let star = matches!(imported, Imported::Star { .. });
     Statement {
         imported,
-        alias: (!star && rng.usize(0..5) == 0).then(|| one(rng, &["a", "b", "c"])),
+        alias: (!star && rng.usize(0..5) == 0)
+            .then(|| one(rng, &["a", "b", "c", "a", "b", "c", "__getattr__"])),
         stands: rng.choice(STANDS).unwrap_or(Stands::Top),
         line: NonZeroU32::new(rng.u32(2..=9)).unwrap_or(NonZeroU32::MIN),
         lazy: rng.usize(0..4) == 0,
@@ -338,13 +343,14 @@ fn as_a_module(imports: &[Statement]) -> Option<Statement> {
 /// file with up to 5 imports, one file in two with one of them written
 /// once more on a drawn line, one in three with its first `from a import
 /// b` written as `import a.b` on the line below, and up to 3 definitions,
-/// `__getattr__` and `__path__` among their names.
+/// `__getattr__` and `__path__` among their names; `__getattr__` is also
+/// among the names that an import is given to bind.
 pub(crate) fn written(rng: &mut Rng) -> Written {
     drawn(rng, Under::Given)
 }
 
 /// Returns a codebase drawn from `rng` as [`written`] draws one, under
-/// the roots of one of six lists of projects, its folders drawn so that
+/// the roots of one of seven lists of projects, its folders drawn so that
 /// two projects often hold a folder of one name.
 pub(crate) fn in_projects(rng: &mut Rng) -> Written {
     drawn(rng, Under::Projects)
@@ -406,14 +412,11 @@ fn drawn(rng: &mut Rng, under: Under) -> Written {
         paths.into_iter().collect()
     };
     let layout = if under == Under::Projects {
-        Layout::Projects(rng.choice(PROJECTS).unwrap_or_default())
+        Layout::projects(rng.choice(PROJECTS).unwrap_or_default())
     } else {
-        Layout::Given(rng.choice(ROOTS).unwrap_or_default())
+        Layout::given(rng.choice(ROOTS).unwrap_or_default())
     };
-    let roots = match layout {
-        Layout::Given(roots) => roots.to_vec(),
-        Layout::Projects(projects) => roots_of(projects),
-    };
+    let roots = layout.roots();
     let spelled = spelled(&paths, &roots);
     let imports = paths
         .iter()

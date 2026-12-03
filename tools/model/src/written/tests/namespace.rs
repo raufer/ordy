@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a namespace package: the `__init__.py` that extends its path, its portions, and the part that it lacks, as the lookup gives them, each against a statement of `docs/spec/graph.md` (2.20, 2.26, 2.37, 2.38 and 2.40); `namespace/edges.rs` holds those of the edges that it gives, and the helpers here make a codebase under given roots or by project.
+//! The tests of a namespace package: the `__init__.py` that extends its path, its portions, and the part that it lacks, as the lookup gives them, each against a statement of `docs/spec/graph.md` (2.20, 2.26, 2.36 to 2.38); `namespace/edges.rs` holds those of the edges that it gives, and the helpers here make a codebase under given roots or by project.
 
 use crate::graph::{Certainty, Edge, Loads};
-use crate::written::{Codebase, Found, Given, Import, Rooted, look_up};
+use crate::written::{Bound, Codebase, Found, Given, Import, Rooted, look_up};
 
 use super::owned;
-use super::reading::edge;
+use super::reading::{BELOW, edge};
 
 mod edges;
 
 /// Returns the codebase of `files` with `imports` and the names that files
-/// bind at their top level, `binds`, where `found` is what is found of its
-/// roots.
+/// bind at their top level, `binds`, each on the second line of its file,
+/// where `found` is what is found of its roots.
 fn written(
     files: &[&str],
     found: Found,
     imports: &[(&str, Import)],
     binds: &[(&str, &str)],
 ) -> Codebase {
-    let pair = |(file, bound): &(&str, &str)| ((*file).to_owned(), (*bound).to_owned());
+    let pair = |(file, bound): &(&str, &str)| Bound::on_line(file, bound, BELOW);
     Codebase {
         files: owned(files),
         found,
@@ -128,7 +128,7 @@ fn an_init_that_binds_its_path_takes_every_folder_of_its_name() {
     );
 }
 
-/// The portion of the `__init__.py` that decides a namespace package stands first, and its other portions follow in the search order.
+/// The portion of the `__init__.py` that decides a namespace package stands first, and its other portions follow in the order given.
 ///
 /// Scenario: under the given roots `r1`, `r2` and `r3`, `pkg` is a folder with no `__init__.py` in `r1` and in `r3`, and a package whose `__init__.py` binds `__path__` in `r2`. The module `m` stands in all three in the first codebase, and in `r1` and `r3` alone in the second. `pkg.m` is looked up in each.
 ///
@@ -136,7 +136,7 @@ fn an_init_that_binds_its_path_takes_every_folder_of_its_name() {
 /// - where every portion holds `m`, the name gives the one of `r2`, whose `__init__.py` decides, though `r1` is tried first;
 /// - where the deciding portion holds none, it gives the one of `r1`, the first of the others in the order given.
 #[test]
-fn the_portion_of_the_init_that_decides_stands_first_and_the_others_in_the_search_order() {
+fn the_portion_of_the_init_that_decides_stands_first_and_the_others_in_the_order_given() {
     let binds = [("r2/pkg/__init__.py", "__path__")];
     let roots = ["r1", "r2", "r3"];
     let every = [
@@ -154,7 +154,7 @@ fn the_portion_of_the_init_that_decides_stands_first_and_the_others_in_the_searc
     assert_eq!(ordered, one("r1/pkg/m.py"));
 }
 
-/// The first regular package in the search order closes the name, whatever folder with no `__init__.py` stands before it, and an `__init__.py` that extends its path before it takes the regular package's folder as a portion.
+/// The first regular package in the order given closes the name, whatever folder with no `__init__.py` stands before it, and an `__init__.py` that extends its path before it takes the regular package's folder as a portion.
 ///
 /// Scenario: `pkg` is a folder with no `__init__.py` in `r1`, with the module `a`; a package whose `__init__.py` binds no name in `r2`, with the module `c`; and a package whose `__init__.py` binds `__path__` in `r3`, with the module `b`. The names `pkg`, `pkg.a`, `pkg.b` and `pkg.c` are looked up under the roots given as `r1`, `r2`, `r3`, and then as `r1`, `r3`, `r2`.
 ///

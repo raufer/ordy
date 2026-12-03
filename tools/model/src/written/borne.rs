@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph::File;
 
 use super::codebase::Codebase;
-use super::lookup::{Given, look_up};
+use super::lookup::{Kind, Lookup};
 use super::names::module_name;
 
 /// How several files come to bear one name (2.53).
@@ -28,11 +28,28 @@ pub struct Borne {
     pub files: Vec<File>,
 }
 
+/// Returns whether `name` is, for the file `file` of `codebase`, a
+/// namespace package of which several portions hold an `__init__.py`
+/// (2.53): on an order that is allowed for the name and counts for the
+/// file, the name gives an `__init__.py` that extends its path, and two
+/// or more of the package's portions hold one.
+fn of_several_files(name: &str, file: &str, codebase: &Codebase) -> bool {
+    let parts: Vec<&str> = name.split('.').collect();
+    let lookup = Lookup::of(file, codebase);
+    let outcomes = lookup.outcomes(&parts);
+    let walker = lookup.walker(&outcomes.allowed);
+    outcomes.ways.iter().any(|way| {
+        let extends = matches!(way.taken.last(), Some(Some((Kind::Extends, _))));
+        !way.lacks && extends && walker.with_a_file(way) > 1
+    })
+}
+
 /// Returns each dotted name that several files of `codebase` bear, with
 /// those files in the order of their paths and with which way it is
-/// (2.53): a file bears its module name (1.10, 1.11), and the files
-/// of one name are the `__init__.py` files of a namespace package where
-/// the lookup gives them together, and a regular package or a module of
+/// (2.53): a file bears its module name (1.10, 1.11), and the files of
+/// one name are the `__init__.py` files of a namespace package where,
+/// for one of them, the name is a namespace package of which several
+/// portions hold an `__init__.py`, and a regular package or a module of
 /// several projects otherwise.
 pub(super) fn borne(codebase: &Codebase) -> BTreeMap<String, Borne> {
     let mut bearers: BTreeMap<String, BTreeSet<&File>> = BTreeMap::new();
@@ -45,11 +62,9 @@ pub(super) fn borne(codebase: &Codebase) -> BTreeMap<String, Borne> {
         .into_iter()
         .filter(|(_, files)| files.len() > 1)
         .map(|(name, files)| {
-            let together = files.iter().any(|file| {
-                look_up(&name, file, codebase)
-                    .iter()
-                    .any(|looked| matches!(looked.gives, Given::Several(_)))
-            });
+            let together = files
+                .iter()
+                .any(|file| of_several_files(&name, file, codebase));
             let way = if together {
                 Way::NamespacePackage
             } else {

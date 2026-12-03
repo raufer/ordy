@@ -23,12 +23,51 @@ pub struct Codebase {
     /// Each import, with the file whose statement writes it, in the order
     /// given.
     pub imports: Vec<(File, Import)>,
-    /// Each name that a file binds at its top level, with the file: by a
-    /// definition, by an assignment, or by an import other than one that
-    /// names the module of that name in the file's own package, and none
-    /// bound in the body of an `if TYPE_CHECKING:`. A function
-    /// `__getattr__` there is the name `__getattr__` (2.24).
-    pub binds: Vec<(File, String)>,
+    /// Each name that a file binds at its top level by a definition or by
+    /// an assignment, with the file, and none bound in the body of an
+    /// `if TYPE_CHECKING:`. A function `__getattr__` there is the name
+    /// `__getattr__` (2.24). A name that an import binds is given with
+    /// the import, as [`Import::binds`], since whether that import names
+    /// the module of the name is asked on each order; a name given here
+    /// is bound on every order.
+    pub binds: Vec<Bound>,
+}
+
+/// One name that a file binds at its top level by a definition or by an
+/// assignment.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Bound {
+    /// The file that binds the name.
+    pub file: File,
+    /// The name, as written.
+    pub name: String,
+    /// The line of the file on which the name is written, counted from 1,
+    /// as [`Import::line`] counts: a statement `from a.b import c` of the
+    /// file finds the name bound where this line is above the line on
+    /// which the statement starts, or is that line (2.24).
+    pub line: NonZeroU32,
+}
+
+impl Bound {
+    /// Returns the name `name` as `file` binds it on the line `line`.
+    #[must_use]
+    pub fn on_line(file: &str, name: &str, line: NonZeroU32) -> Self {
+        Self {
+            file: file.to_owned(),
+            name: name.to_owned(),
+            line,
+        }
+    }
+}
+
+impl Codebase {
+    /// Returns whether `file` binds the name `name` at its top level by a
+    /// definition or by an assignment, on any line.
+    #[must_use]
+    pub fn binds(&self, file: &str, name: &str) -> bool {
+        let named = |binding: &Bound| binding.file == file && binding.name == name;
+        self.binds.iter().any(named)
+    }
 }
 
 /// One import: one name that an import statement imports, as written, with
@@ -51,6 +90,12 @@ pub struct Import {
     /// written (2.30). Every import has one, as every statement of a file
     /// has.
     pub line: NonZeroU32,
+    /// The name that the import binds at the top level of its file, where
+    /// its statement stands where it binds one and not in the body of an
+    /// `if TYPE_CHECKING:`: the name after `as`, else the first part of
+    /// `import a.b`, else the name that a `from` statement imports; none
+    /// for a star, and none where the caller gives none (2.24).
+    pub binds: Option<String>,
 }
 
 /// What an import names, in its statement's form (2.18).
@@ -120,6 +165,7 @@ impl Import {
             loads,
             statement: None,
             line: NonZeroU32::MIN,
+            binds: None,
         }
     }
 
@@ -137,6 +183,7 @@ impl Import {
             loads,
             statement: None,
             line: NonZeroU32::MIN,
+            binds: None,
         }
     }
 
@@ -156,6 +203,7 @@ impl Import {
             loads,
             statement: None,
             line: NonZeroU32::MIN,
+            binds: None,
         }
     }
 
@@ -165,6 +213,16 @@ impl Import {
     pub fn in_statement(self, statement: NonZeroU32) -> Self {
         Self {
             statement: Some(statement),
+            ..self
+        }
+    }
+
+    /// Returns this import as one that binds `name` at the top level of
+    /// its file (2.24).
+    #[must_use]
+    pub fn binding(self, name: &str) -> Self {
+        Self {
+            binds: Some(name.to_owned()),
             ..self
         }
     }

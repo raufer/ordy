@@ -268,3 +268,32 @@ fn one_name_written_at_two_hop_words_is_two_missing_imports() {
     assert_eq!(missing, [("a.x", Loads::AtImport), ("a.x", Loads::Later)]);
     assert_eq!(counted.missing, 2);
 }
+
+/// A file that a shorter prefix of a name gives is loaded on the way also where the whole name gives that same file.
+///
+/// Scenario: the roots `src` and `src/ns` are given, in that order. `src/ns/ns/__init__.py` binds `__path__`, so that the package `ns`, found under the root `src/ns`, takes the folder `src/ns` of the root `src` too, in which the part `ns` is that same package. `src/c.py` holds `import ns.ns`. On each order of the two roots `CPython` 3.15.2 answered through the repository's asker `[c] src/ns/ns/__init__.py src/ns/ns/__init__.py`: it holds the one file for the name `ns` and for the name `ns.ns`.
+///
+/// Expected behavior:
+/// - `src/c.py` has two edges to `src/ns/ns/__init__.py`, both certain: one by a parent package, for the prefix `ns`, and one by an import statement, for the name.
+#[test]
+fn a_file_that_a_shorter_prefix_gives_is_loaded_on_the_way_also_where_the_name_gives_it() {
+    let extends = super::defines("__path__", &[]);
+    let files = [
+        ("src/c.py", says(vec![module("ns.ns")], vec![])),
+        ("src/ns/ns/__init__.py", says(vec![], vec![extends])),
+    ];
+
+    let snapshot = linked(&files, &["src", "src/ns"]);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let edge = |label| {
+        (
+            "src/ns/ns/__init__.py",
+            Certainty::Certain,
+            Loads::AtImport,
+            label,
+        )
+    };
+    let expected = [edge(IMPORT_STATEMENT), edge(PARENT_PACKAGE)];
+    assert_eq!(loaded(&graph, "src/c.py"), expected);
+}

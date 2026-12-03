@@ -11,7 +11,9 @@ own, so that nothing loaded for one answer reaches the next.
 For one question it takes the file's name under each root of the order that
 holds the file, and asks `importlib.util.find_spec` whether the path gives that
 file for that name. Where it does, the child imports the module by that name,
-which runs the file's one statement as that module's. Where no name gives the
+which runs the file's one import statement as that module's, with whatever
+other statement stands beside it, as an assignment to `__path__` does in an
+`__init__.py`. Where no name gives the
 file, one more child runs it by its path, as a script is run. Each run is one
 line of standard output: the module's name, or `-`; a tab; what `sys.modules`
 then holds for each prefix of the name that the statement asks for, in the
@@ -92,9 +94,10 @@ def given(name, full):
 
 
 def asked(full, package):
-    """Returns the dotted name that the file's statement asks for, and the name imported from it."""
+    """Returns the dotted name that the file's one import statement asks for, and the name imported from it."""
     with open(full, encoding="utf-8") as text:
-        (statement,) = ast.parse(text.read()).body
+        body = ast.parse(text.read()).body
+    (statement,) = [one for one in body if isinstance(one, (ast.Import, ast.ImportFrom))]
     if isinstance(statement, ast.Import):
         (alias,) = statement.names
         return alias.name, None

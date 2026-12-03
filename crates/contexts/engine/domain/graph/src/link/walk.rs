@@ -1,121 +1,101 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a dotted name gives a file, looked up part by part in the file's search order, each prefix read once for each order; and every dotted name that gives some file of the codebase something (2.19, 2.20 and 2.39 to 2.50 of `docs/spec/graph.md`).
+//! What a dotted name gives, looked up part by part as a tree of choices, with no order of the roots gone over: each way carries what it assumes of the order, and the ways that came to one place are one way, with the files that each of them met and those that some met (2.19, 2.20, 2.36, 2.38, 2.54 and 2.59 of `docs/spec/graph.md`).
+//!
+//! `walk/way.rs` holds one way and the ways that are alike made one;
+//! `walk/imported.rs` an import as the orders of a group take its name.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use super::lookup::{Lookup, Part};
-use super::order::{Order, Place};
+use super::lookup::{Lookup, Path, Stands, Taken};
+use super::order::{Group, NOTHING, Orders};
 
-/// The files of each part of a name that gives any, from the first part
-/// on.
-pub(super) type Met = Rc<[Rc<[usize]>]>;
+mod imported;
+mod way;
 
-/// What a dotted name gives a file: a file, by its place in the codebase's
-/// list, several, a package with no file, or nothing (2.19, 2.20, 2.41).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Given {
-    /// One file: a package's `__init__.py`, or a module.
-    File(usize),
-    /// The several `__init__.py` files that bear a namespace package's
-    /// name, in the order of its portions.
-    Several(Rc<[usize]>),
-    /// A package with no file: a namespace package that no `__init__.py`
-    /// bears.
-    Package,
-    /// Nothing: some part of the name is held nowhere.
-    Nothing,
+use imported::After;
+pub(super) use imported::Outcomes;
+pub(super) use way::Way;
+use way::merged;
+/// How the ways of a prefix are kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kept {
+    /// Those that are alike as one way, with the files that each of them
+    /// met and those that some met.
+    AsOne,
+    /// Each apart, one for each thing that an order assumes.
+    Apart,
 }
 
-/// A dotted name looked up for a file, as one reading takes it: what it
-/// gives, and what was met on the way.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Looked {
-    /// The files of each shorter prefix of the name that gives any, from
-    /// the first part on: the packages that Python loads on the way.
-    pub(super) on_the_way: Met,
-    /// What the whole name gives.
-    pub(super) gives: Given,
-    /// Whether the name's first part gives something: where it gives
-    /// nothing, the name is an external package's. A first part that is
-    /// empty, which no statement writes, is no package's.
-    pub(super) first: bool,
-    /// The external package that the name is of, where it gives nothing
-    /// at a later part and each package above that part is a namespace
-    /// package: the dotted name down to that part (2.26).
-    /// `a_part_lacking_under_a_regular_package_is_a_missing_import` of
-    /// `tests/bounds.rs` holds that a regular package above ends it.
-    pub(super) outside: Option<Rc<str>>,
+/// How far a name is read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Until {
+    /// To its last part.
+    TheEnd,
+    /// To the first prefix of which a way passes through a namespace
+    /// package of which several roots hold an `__init__.py` (2.59).
+    ItPasses,
 }
 
-impl Looked {
-    /// Returns the files that the name gives: one, several, or none.
-    pub(super) fn given(&self) -> &[usize] {
-        match &self.gives {
-            Given::File(file) => std::slice::from_ref(file),
-            Given::Several(files) => files,
-            Given::Package | Given::Nothing => &[],
-        }
-    }
-
-    /// Returns whether the name gives nothing at a later part that no
-    /// folder outside the codebase may hold, a part looked up in a
-    /// module or under a regular package: what a missing import is
-    /// written for (2.27).
-    pub(super) fn lacks(&self) -> bool {
-        self.gives == Given::Nothing && self.first && self.outside.is_none()
-    }
-}
-
-/// A name being looked up, in one reading: still going, or ended.
-#[derive(Clone, Debug)]
-enum Walk {
-    /// The last part taken, and the files met before it.
-    Live(Part, Met),
-    /// What the name gives: nothing.
-    Ended(Looked),
-}
-
-/// A prefix of a dotted name, read in one search order: each of its
-/// readings, and each longer prefix that was read from it.
-#[derive(Debug)]
+/// A prefix of a dotted name, looked up on the orders of one group: each
+/// way that they take it, and each longer prefix that was read from it.
 struct State {
-    /// The search order.
-    order: usize,
+    /// The project that stands first on those orders, or none where the
+    /// projects stand in any order.
+    first: Option<u32>,
+    /// The orders that the name is read on.
+    group: Group,
+    /// How its ways are kept.
+    kept: Kept,
     /// How many parts the prefix holds.
     parts: usize,
-    /// The readings.
-    walks: Vec<Walk>,
+    /// The ways.
+    ways: Rc<[Way]>,
+    /// Whether one of the ways passes through a namespace package of
+    /// which several roots hold an `__init__.py` (2.59).
+    passes: bool,
     /// The prefix with one more part, by that part.
     next: BTreeMap<Box<str>, usize>,
 }
 
 /// The names looked up in one codebase, each prefix read once for each
-/// search order.
+/// project that stands first and each group of orders that it is read
+/// on.
 pub(super) struct Lookups<'index, 'given> {
     /// What the names are looked up in.
     index: &'index Lookup<'given>,
-    /// The prefixes read: first, at each order's own number, the name of
-    /// no part in that order.
+    /// What is known and assumed of the order of the roots.
+    pub(super) orders: Orders,
+    /// The roots: where a first part is looked up.
+    roots: Path,
+    /// The prefixes read.
     states: Vec<State>,
+    /// The name of no part, by the project that stands first, the group
+    /// of orders, and how the ways are kept.
+    starts: BTreeMap<(Option<u32>, Group, Kept), usize>,
+    /// What each first part is in the roots.
+    firsts: BTreeMap<Box<str>, Taken>,
+    /// Each name read after each way of a prefix, apart for each of
+    /// them, by the prefix and the name.
+    afters: BTreeMap<(usize, Box<str>), After>,
+    /// Whether several roots hold an `__init__.py` of each prefix asked,
+    /// which several projects give (2.59).
+    through: BTreeMap<Box<str>, bool>,
 }
 
 impl<'index, 'given> Lookups<'index, 'given> {
-    /// Returns the names of `index`, none looked up.
-    pub(super) fn new(index: &'index Lookup<'given>) -> Self {
-        let none: Met = Rc::from([]);
-        let start = |(order, searched): (usize, &Order)| {
-            let roots = Part::roots(Rc::clone(searched.places()));
-            State {
-                order,
-                parts: 0,
-                walks: vec![Walk::Live(roots, Rc::clone(&none))],
-                next: BTreeMap::new(),
-            }
-        };
+    /// Returns the names of `index`, none looked up, with `orders` known
+    /// of the order of its roots.
+    pub(super) fn new(index: &'index Lookup<'given>, orders: Orders) -> Self {
         Self {
             index,
-            states: index.orders().iter().enumerate().map(start).collect(),
+            orders,
+            roots: index.at_the_roots(),
+            states: Vec::new(),
+            starts: BTreeMap::new(),
+            firsts: BTreeMap::new(),
+            afters: BTreeMap::new(),
+            through: BTreeMap::new(),
         }
     }
 
@@ -124,10 +104,128 @@ impl<'index, 'given> Lookups<'index, 'given> {
         self.index
     }
 
+    /// Returns the ways of the prefix `state`.
+    pub(super) fn ways(&self, state: usize) -> Rc<[Way]> {
+        let ways = self.states.get(state).map(|state| &state.ways);
+        ways.map_or_else(|| Rc::from([]), Rc::clone)
+    }
+
+    /// Returns the name of no part, read on the orders of `group` with
+    /// the project `first` first: one way, which looks the first part up
+    /// in the roots.
+    fn start(&mut self, first: Option<u32>, group: Group, kept: Kept) -> usize {
+        let fresh = self.states.len();
+        let state = *self.starts.entry((first, group, kept)).or_insert(fresh);
+        if state == fresh {
+            let way = Way {
+                path: self.roots.clone(),
+                part: None,
+                lacks: None,
+                open: true,
+                passes: false,
+                last: None,
+                every: Rc::from([]),
+                some: Rc::from([]),
+                group,
+            };
+            self.states.push(State {
+                first,
+                group,
+                kept,
+                parts: 0,
+                ways: Rc::from([way]),
+                passes: false,
+                next: BTreeMap::new(),
+            });
+        }
+        state
+    }
+
+    /// Returns whether the dotted `prefix` is one of which at least two
+    /// roots hold an `__init__.py` at its path under them, and at least
+    /// two projects each give one of those roots (2.59).
+    fn through(&mut self, prefix: &str) -> bool {
+        if let Some(known) = self.through.get(prefix) {
+            return *known;
+        }
+        let roots = self.index.bearing(prefix);
+        let through = roots.len() > 1 && self.orders.givers_of(&roots) > 1;
+        self.through.insert(prefix.into(), through);
+        through
+    }
+
+    /// Returns whether a name passes, at the part that `stands` after
+    /// `way`, the part that ends the dotted `prefix`, through a namespace
+    /// package of which several roots hold an `__init__.py` (2.59): the
+    /// part is an `__init__.py` that extends its path, every part before
+    /// it is a namespace package, and several roots that several projects
+    /// give hold an `__init__.py` of the prefix.
+    fn passes_at(&mut self, way: &Way, stands: Stands, prefix: &str) -> bool {
+        matches!(stands, Stands::Extends(_)) && way.open && self.through(prefix)
+    }
+
+    /// Returns what `part` is in the places of `path`, the roots read
+    /// once for each part.
+    fn part_in(&mut self, path: &Path, part: &str) -> Taken {
+        if !path.same(&self.roots) {
+            return self.index.part_in(path, part);
+        }
+        if let Some(known) = self.firsts.get(part) {
+            return known.clone();
+        }
+        let taken = self.index.part_in(path, part);
+        self.firsts.insert(part.into(), taken.clone());
+        taken
+    }
+
+    /// Returns each way in which the orders of `way`, which took `parts`
+    /// parts, take `part` after them, the part that ends the dotted
+    /// `prefix`: one where one holder decides, one for each holder that
+    /// some of its orders may take first, and the way itself, lacking the
+    /// part, where nothing holds it (2.20, 2.36).
+    fn taken(
+        &mut self,
+        first: Option<u32>,
+        way: &Way,
+        parts: usize,
+        part: &str,
+        prefix: &str,
+    ) -> Vec<Way> {
+        if way.lacks.is_some() {
+            return vec![way.clone()];
+        }
+        match self.part_in(&way.path, part) {
+            Taken::Nothing => vec![Way {
+                path: Path::nowhere(),
+                lacks: Some(parts),
+                ..way.clone()
+            }],
+            Taken::One(stands, path) => {
+                let mut taken = way.taking(stands, path, way.group);
+                taken.passes |= self.passes_at(way, stands, prefix);
+                vec![taken]
+            }
+            Taken::Choices(choices) => {
+                let mut holders: Vec<u32> = choices.iter().map(|(root, _, _)| *root).collect();
+                holders.sort_unstable();
+                let mut ways = Vec::new();
+                for (root, stands, path) in choices {
+                    let chosen = self.orders.choose(first, way.group, root, &holders);
+                    let Some(group) = chosen else {
+                        continue;
+                    };
+                    let mut taken = way.taking(stands, path, group);
+                    taken.passes |= self.passes_at(way, stands, prefix);
+                    ways.push(taken);
+                }
+                ways
+            }
+        }
+    }
+
     /// Returns the prefix `prefix`, which is the one at `from` and then
-    /// `part`, read: each reading that has ended stays as it is, and each
-    /// other takes the part in its places, once for each reading of the
-    /// part, or ends where the part is nothing there.
+    /// `part`, read: each way that lacks a part stays as it is, and each
+    /// other takes the part in its places.
     fn step(&mut self, from: usize, part: &str, prefix: &str) -> usize {
         let Some(state) = self.states.get(from) else {
             return from;
@@ -135,48 +233,34 @@ impl<'index, 'given> Lookups<'index, 'given> {
         if let Some(next) = state.next.get(part) {
             return *next;
         }
-        if state
-            .walks
-            .iter()
-            .all(|walk| matches!(walk, Walk::Ended(_)))
-        {
-            return from;
-        }
-        let Some(order) = self.index.orders().get(state.order) else {
-            return from;
-        };
-        let mut walks = Vec::new();
-        for walk in &state.walks {
-            let (last, before) = match walk {
-                Walk::Ended(_) => {
-                    walks.push(walk.clone());
-                    continue;
-                }
-                Walk::Live(last, before) => (last, before),
-            };
-            let met: Met = if last.files.is_empty() {
-                Rc::clone(before)
-            } else {
-                let files = std::iter::once(Rc::clone(&last.files));
-                before.iter().cloned().chain(files).collect()
-            };
-            let taken = self.index.part_in(order, last, part);
-            if taken.is_empty() {
-                let lacking = state.parts > 0 && last.reaches_outside;
-                walks.push(Walk::Ended(Looked {
-                    on_the_way: Rc::clone(&met),
-                    gives: Given::Nothing,
-                    first: state.parts > 0 || part.is_empty(),
-                    outside: lacking.then(|| Rc::from(prefix)),
-                }));
+        let (first, kept, parts) = (state.first, state.kept, state.parts);
+        let group = state.group;
+        let before = Rc::clone(&state.ways);
+        let passes = state.passes;
+        let ways = if before.iter().all(|way| way.lacks.is_some()) {
+            before
+        } else {
+            let mut ways = Vec::new();
+            for way in before.iter() {
+                ways.extend(self.taken(first, way, parts, part, prefix));
             }
-            let live = |part| Walk::Live(part, Rc::clone(&met));
-            walks.extend(taken.into_iter().map(live));
-        }
+            if kept == Kept::AsOne {
+                ways = merged(ways, &mut self.orders);
+            }
+            // The ways of a prefix part the orders that it is read on
+            // among them: one way alone is taken on every one of them.
+            if let [only] = ways.as_mut_slice() {
+                only.group = group;
+            }
+            ways.into()
+        };
         let read = State {
-            order: state.order,
-            parts: state.parts + 1,
-            walks,
+            first,
+            group,
+            kept,
+            parts: parts + 1,
+            passes: passes || ways.iter().any(|way| way.passes),
+            ways,
             next: BTreeMap::new(),
         };
         let next = self.states.len();
@@ -187,92 +271,94 @@ impl<'index, 'given> Lookups<'index, 'given> {
         next
     }
 
-    /// Returns what the dotted `name` gives a file whose search order is
-    /// `order`, one reading or several: its first part looked up in the
-    /// roots, in that order, and each later part in the package that the
-    /// part before it gave; a part looked up in a module, or after a part
-    /// that gave nothing, gives nothing (2.19, 2.20). There is one
-    /// reading, save where several places hold a module or a regular
-    /// package of a part and it is not known which Python takes: where
-    /// the file's own project holds none and several projects do, and
-    /// where several portions do of a namespace package whose first
-    /// portion is not known; then one for each (2.44, 2.45, 2.48). Each such reading
-    /// takes a module or a regular package there, so none names an
-    /// external package: a part lacking further on stands under a
-    /// regular package, which
-    /// `no_reading_of_a_statement_read_in_several_projects_names_an_external_package`
-    /// of `tests/bounds.rs` holds.
-    pub(super) fn look_up(&mut self, order: usize, name: &str) -> Vec<Looked> {
-        let mut state = order;
+    /// Returns the dotted `name` read on the orders of `group`, with the
+    /// project `first` first, or the projects in any order where there
+    /// is none: its first part looked up in the roots, and each later
+    /// part where the part before it says (2.19, 2.20). The ways are
+    /// kept as `start` says; a reading until a prefix passes ends there,
+    /// with none.
+    fn read(
+        &mut self,
+        start: (Option<u32>, Group, Kept),
+        name: &str,
+        until: Until,
+    ) -> Option<usize> {
+        let mut state = self.start(start.0, start.1, start.2);
         let mut end = 0;
         for part in name.split('.') {
             end += part.len();
             state = self.step(state, part, name.get(..end).unwrap_or(name));
             end += 1;
-        }
-        let walks = self.states.get(state).map(|state| state.walks.as_slice());
-        let looked = |walk: &Walk| match walk {
-            Walk::Ended(looked) => looked.clone(),
-            Walk::Live(last, before) => Looked {
-                on_the_way: Rc::clone(before),
-                gives: match *last.files {
-                    [] => Given::Package,
-                    [file] => Given::File(file),
-                    _ => Given::Several(Rc::clone(&last.files)),
-                },
-                first: true,
-                outside: None,
-            },
-        };
-        walks.unwrap_or_default().iter().map(looked).collect()
-    }
-
-    /// Returns every dotted name that gives some file of the codebase
-    /// something, each once, with every file that it gives one of them:
-    /// a walk in each search order, from the roots through each package,
-    /// that asks each part that one of its folders holds. A name with no
-    /// file gives a package with no file. What stands under one folder
-    /// alone is the same in every order, and is walked once.
-    pub(super) fn names(&mut self) -> BTreeMap<String, BTreeSet<usize>> {
-        let mut names: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
-        let mut walked: BTreeSet<(String, Vec<Place>)> = BTreeSet::new();
-        let orders = self.index.orders().len();
-        let mut packages: Vec<(String, usize)> =
-            (0..orders).map(|at| (String::new(), at)).collect();
-        while let Some((package, state)) = packages.pop() {
-            let live = |walk: &Walk| match walk {
-                Walk::Live(last, _) => Some(last.clone()),
-                Walk::Ended(_) => None,
-            };
-            let lasts = |state: &State| state.walks.iter().filter_map(live).collect::<Vec<Part>>();
-            let here = self.states.get(state).map_or_default(lasts);
-            let parts: BTreeSet<&str> = here
-                .iter()
-                .flat_map(|last| self.index.held_in(&last.places))
-                .collect();
-            for part in parts {
-                let name = if package.is_empty() {
-                    part.to_owned()
-                } else {
-                    format!("{package}.{part}")
-                };
-                let next = self.step(state, part, &name);
-                let taken = self.states.get(next).map_or_default(lasts);
-                if taken.is_empty() {
-                    continue;
-                }
-                let given = names.entry(name.clone()).or_default();
-                given.extend(taken.iter().flat_map(|last| last.files.iter().copied()));
-                let alone = match taken.as_slice() {
-                    [last] if last.places.len() == 1 => Some(last.places.to_vec()),
-                    _ => None,
-                };
-                let again = alone.is_some_and(|places| !walked.insert((name.clone(), places)));
-                if !again && taken.iter().any(|last| !last.places.is_empty()) {
-                    packages.push((name, next));
-                }
+            let passes = self.states.get(state).is_some_and(|state| state.passes);
+            if until == Until::ItPasses && passes {
+                return None;
             }
         }
-        names
+        Some(state)
+    }
+
+    /// Returns the dotted `name` read on the orders of `group`, with the
+    /// project `first` first, the ways that are alike as one.
+    pub(super) fn look_up(&mut self, first: Option<u32>, group: Group, name: &str) -> usize {
+        let read = self.read((first, group, Kept::AsOne), name, Until::TheEnd);
+        read.unwrap_or_default()
+    }
+
+    /// Returns the dotted `name` read on the orders of `group`, with the
+    /// project `first` first, each way of it kept apart: one for each
+    /// thing that an order assumes.
+    pub(super) fn each_way(&mut self, first: Option<u32>, group: Group, name: &str) -> usize {
+        let read = self.read((first, group, Kept::Apart), name, Until::TheEnd);
+        read.unwrap_or_default()
+    }
+
+    /// Returns the orders that count for the file at `file` in the
+    /// codebase's list, whose module name is `module`, among those that
+    /// have the project `first` first, or the projects in any order
+    /// (2.56): those on which the lookup gives the file for that name;
+    /// and every one for a file that has no module name.
+    pub(super) fn counted(
+        &mut self,
+        first: Option<u32>,
+        file: usize,
+        module: Option<&str>,
+    ) -> Group {
+        let Some(module) = module else {
+            return NOTHING;
+        };
+        let state = self.look_up(first, NOTHING, module);
+        let ways = self.ways(state);
+        // The ways part the allowed orders among them: where each gives
+        // the file, every allowed order counts.
+        if ways.iter().all(|way| way.gives() == Some(file)) {
+            return NOTHING;
+        }
+        let gives = ways.iter().filter(|way| way.gives() == Some(file));
+        let groups: Vec<Group> = gives.map(|way| way.group).collect();
+        self.orders.union(&groups)
+    }
+
+    /// Returns each part that a place of a way of `state` holds, where
+    /// the way lacks no part: what a longer name may give something by.
+    pub(super) fn held_below(&self, state: usize) -> BTreeSet<&'given str> {
+        let ways = self.ways(state);
+        let live = ways.iter().filter(|way| way.lacks.is_none());
+        live.flat_map(|way| self.index.held_in(&way.path)).collect()
+    }
+
+    /// Returns the prefix at `state` with `part` after it, read, where
+    /// `name` is the dotted name that it ends; with whether one of its
+    /// ways passes through a namespace package of which several roots
+    /// hold an `__init__.py` (2.59).
+    pub(super) fn longer(&mut self, state: usize, part: &str, name: &str) -> (usize, bool) {
+        let next = self.step(state, part, name);
+        let passes = self.states.get(next).is_some_and(|state| state.passes);
+        (next, passes)
+    }
+
+    /// Returns the name of no part as the orders of `group` read it with
+    /// the project `first` first.
+    pub(super) fn top(&mut self, first: Option<u32>, group: Group) -> usize {
+        self.start(first, group, Kept::AsOne)
     }
 }

@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What one import gives over the orders that count, and how its file keeps it: on each way, the file that it names, the files loaded on the way and what it writes where it fails; and, over the ways, each edge as certain or possible and what the statement writes (2.21, 2.22, 2.26, 2.27, 2.57 and 2.58 of `docs/spec/graph.md`).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
+
+use super::order::Group;
+use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
+use super::statement::{Asked, Statement};
+use super::walk::Way;
+use crate::build::Builder;
+use crate::edge::{Certainty, Loads};
+use crate::name::first_part;
+
+/// What one import gives over the orders that count: each edge by the
+/// file that it goes to, its label and its certainty; each external
+/// package that it names; and each missing import that it writes.
+#[derive(Debug, Default)]
+pub(super) struct Folded {
+    /// The edges, each by its target's place in the codebase's list.
+    pub(super) edges: Vec<(usize, &'static str, Certainty)>,
+    /// The external packages, each by its dotted name.
+    pub(super) external: Vec<String>,
+    /// The missing imports, each by its name.
+    pub(super) missing: Vec<String>,
+}
+
+/// What a statement that fails writes on one way (2.26, 2.27).
+enum Writes {
+    /// A missing import.
+    Missing,
+    /// An edge into an external package, by the package's name.
+    External(String),
+}
+
+/// What one import gives on one way (2.54).
+struct Gave {
+    /// The file that the statement names there, where it names one.
+    named: Option<usize>,
+    /// Whether every order of the way surely loads the file named (2.24).
+    sure: bool,
+    /// What the statement writes, where it fails there.
+    writes: Option<Writes>,
+}
+
+/// What the files of a codebase are asked while an import is folded.
+pub(super) struct Asks<'asks> {
+    /// Whether a file may make a name at its top level, where no module
+    /// of that name is named (2.21).
+    pub(super) may_make: &'asks dyn Fn(usize, &str) -> bool,
+    /// Whether, on some order of a group, the first file makes the name
+    /// at its top level without loading the second file (2.24, 2.52).
+    pub(super) unsure: &'asks mut dyn FnMut(usize, &str, usize, Group) -> bool,
+}
+
+/// Returns what the import of `asked` names and writes on `way`, a way
+/// of the name that it is looked up by (2.21, 2.26, 2.27). A name that
+/// gives a file names it; `from a.b import c` whose name gives nothing
+/// at `c` alone names the file of `a.b`, save where the failure is open
+/// and that file does not make the name, in the sense in which 2.24
+/// says that a file makes one, which is then an external package's; a
+/// statement that fails closed names the last file that its name gives
+/// on the way and writes a missing import; and one that fails open, or
+/// whose first part gives nothing, names an external package.
+fn on_a_way(
+    way: &Way,
+    asked: &Asked<'_>,
+    may_make: &dyn Fn(usize, &str) -> bool,
+) -> (Option<usize>, Option<Writes>) {
+    let Some(taken) = way.lacks else {
+        return (way.gives(), None);
+    };
+    let parts = asked.name.split('.').count();
+    if let (Some(name), Some(binder)) = (asked.from, way.file())
+        && taken + 1 == parts
+        && (!way.open || may_make(binder, name))
+    {
+        return (Some(binder), None);
+    }
+    let first = taken > 0 || asked.name.split('.').next() == Some("");
+    let writes = if !first {
+        Writes::External(first_part(&asked.name).to_owned())
+    } else if way.open && taken > 0 {
+        let lacking: Vec<&str> = asked.name.split('.').take(taken + 1).collect();
+        Writes::External(lacking.join("."))
+    } else {
+        Writes::Missing
+    };
+    let last = way.last.filter(|_| matches!(writes, Writes::Missing));
+    (last, Some(writes))
+}
+
+/// Returns the file that the import of `asked` names on `way`, by an
+/// import statement (2.21, 2.27); none where it names no file.
+pub(super) fn named(
+    way: &Way,
+    asked: &Asked<'_>,
+    may_make: &dyn Fn(usize, &str) -> bool,
+) -> Option<usize> {
+    on_a_way(way, asked, may_make).0
+}
+
+/// Returns what the import of `asked` gives on `way`, where `module` is
+/// the file that the way gives for the name less its last part (2.52).
+/// The edge of `from a.b import c` to the file of `a.b.c` is not sure
+/// where, on some order of the way, the file of `a.b` makes `c` and
+/// does not load `a.b.c` (2.24).
+fn gave(way: &Way, module: Option<usize>, asked: &Asked<'_>, asks: &mut Asks<'_>) -> Gave {
+    let (named, writes) = on_a_way(way, asked, asks.may_make);
+    let unsure = match (asked.from, way.gives(), module) {
+        (Some(name), Some(target), Some(binder)) => (asks.unsure)(binder, name, target, way.group),
+        _ => false,
+    };
+    Gave {
+        named,
+        sure: !unsure,
+        writes,
+    }
+}
+
+/// Returns what the import of `asked` gives over `ways`, each way of the
+/// name that it is looked up by on the orders that count (2.56 to 2.58):
+/// an edge by an import statement to each file that a way names, and by
+/// a parent package to each other file that a way loads; each certain
+/// where every way surely loads its file, and possible otherwise. A
+/// statement that fails on every way names each external package that
+/// one of them names, or, where none names any, writes its missing
+/// import; one that fails on some of them alone writes neither.
+pub(super) fn folded<'ways>(
+    ways: impl Iterator<Item = (Option<usize>, &'ways Way)>,
+    asked: &Asked<'_>,
+    asks: &mut Asks<'_>,
+) -> Folded {
+    let mut loaded: BTreeSet<(usize, &'static str)> = BTreeSet::new();
+    let mut sure: Option<Vec<usize>> = None;
+    let mut fails = true;
+    let (mut external, mut missing) = (BTreeSet::new(), false);
+    for (module, way) in ways {
+        let gave = gave(way, module, asked, asks);
+        // The file named is the file of one prefix, and of the others a
+        // package on the way: where a shorter prefix gives it too, it is
+        // loaded on the way as well.
+        let mut its_own = gave.named;
+        for file in way.every.iter().chain(way.some.iter()) {
+            if its_own == Some(*file) {
+                its_own = None;
+            } else {
+                loaded.insert((*file, PARENT_PACKAGE));
+            }
+        }
+        loaded.extend(gave.named.map(|file| (file, IMPORT_STATEMENT)));
+        let unsure = gave.named.filter(|_| !gave.sure);
+        let twice = |file: usize| way.every.iter().filter(|met| **met == file).count() > 1;
+        let surely = |file: &usize| way.loads(*file) && (Some(*file) != unsure || twice(*file));
+        sure = Some(match sure {
+            None => way.every.iter().copied().filter(surely).collect(),
+            Some(so_far) => so_far.into_iter().filter(surely).collect(),
+        });
+        match gave.writes {
+            None => fails = false,
+            Some(Writes::Missing) => missing = true,
+            Some(Writes::External(package)) => {
+                external.insert(package);
+            }
+        }
+    }
+    let sure = sure.unwrap_or_default();
+    let certainty = |file: usize| {
+        if sure.contains(&file) {
+            Certainty::Certain
+        } else {
+            Certainty::Possible
+        }
+    };
+    let edge = |(file, label): (usize, &'static str)| (file, label, certainty(file));
+    let writes_missing = fails && missing && external.is_empty();
+    Folded {
+        edges: loaded.into_iter().map(edge).collect(),
+        external: external.into_iter().filter(|_| fails).collect(),
+        missing: std::iter::once(asked.name.clone())
+            .filter(|_| writes_missing)
+            .collect(),
+    }
+}
+
+/// The edges that go from one file, each once: by the file that it goes
+/// to, its hop word and its label, with how it is kept, as certain where
+/// a statement gives it as certain, and with the least line of the
+/// statements that give it as it is kept (2.3, 2.32).
+pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
+
+/// How an edge is kept while its file is read: how sure, and the line of
+/// the first statement that gives it so.
+type Kept = (Certainty, Option<NonZeroU32>);
+
+impl Folded {
+    /// Gives `builder` what `statement`, written in the file `from`, was
+    /// folded into beside its edges, each with the line on which the
+    /// statement starts (2.30 and 2.31 of `docs/spec/graph.md`), and each
+    /// statement that names an external package or writes a missing
+    /// import, to be counted; and keeps its edges among `edges`, those of
+    /// its file, save one to the file itself (2.25). `from` is the file's
+    /// path and its place.
+    pub(super) fn put(
+        &self,
+        builder: &mut Builder,
+        edges: &mut Edges,
+        from: (&str, usize),
+        statement: &Statement<'_>,
+    ) {
+        let (path, place) = from;
+        let line = NonZeroU32::new(statement.at.0);
+        for package in &self.external {
+            builder.external(path, package, statement.loads, line);
+            builder.statement_entering(path, package, statement.at);
+        }
+        for name in &self.missing {
+            builder.missing(path, name, statement.loads, line);
+            builder.statement_missing(path, statement.at);
+        }
+        for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {
+            let given = (*certainty, line);
+            let kept = edges
+                .entry((*target, statement.loads, *mechanism))
+                .or_insert(given);
+            // A certain giving stands before a possible one, and of one
+            // certainty the least line, a line before none.
+            let rank =
+                |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
+            if rank(given) < rank(*kept) {
+                *kept = given;
+            }
+        }
+    }
+}

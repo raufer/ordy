@@ -126,12 +126,12 @@ fn the_model_reads_each_statement_asked_from_the_places_inside_a_package_of_seve
 ///
 /// Expected behavior:
 /// - no statement is given otherwise by the fold than by the model: the same module name, certain and possible edges, external package and missing import, a statement that a bound names among them;
-/// - every statement of the four files is compared: 1,806, 1,680, 3,600 and 116.
+/// - every statement of the four files is compared: 1,806, 1,680, 3,600 and 146.
 #[test]
 fn under_given_roots_the_fold_gives_what_the_model_reads_from_a_fourth_root_and_by_hand() {
     let compared = apart(&["first", "under-0", "under-1", "hand"]);
 
-    assert_eq!(compared, (Vec::new(), 1806 + 1680 + 3600 + 116));
+    assert_eq!(compared, (Vec::new(), 1806 + 1680 + 3600 + 146));
 }
 
 /// Under given roots the fold of one order gives what the model reads of each statement of a part inside an outer package of several `__init__.py`, asked from a fourth root.

@@ -5,7 +5,7 @@
 //! top; or, in its place, `projects` is the list of the projects, each a
 //! table of `folder`, its folder, `.` for the top, and `roots`, the roots
 //! that it gives, one at least, in their order, so that each file is read
-//! in its own search order. The list is taken as it is given: the projects
+//! on the orders allowed for it. The list is taken as it is given: the projects
 //! in its order, which is the codebase's, and no project beside them, so a
 //! case that does not list the top reads its graph under no root of the
 //! top. Each project's folder holds a file of the graph, and each file
@@ -27,7 +27,8 @@
 //! given with `written` and `roots` or `projects` alone. A case states no line and
 //! asserts none: each statement is read as standing on the line of its
 //! place in `written`, counted from 1, and as the statement of that
-//! number, which `placed` gives it.
+//! number, which `placed` gives it; a name of `binds` is read as bound
+//! under every statement of its file.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -163,6 +164,7 @@ fn statement(
                     loads,
                     statement: Some(line),
                     line,
+                    binds: None,
                 },
             )
         })
@@ -221,12 +223,14 @@ fn kept(
     Ok((triples, Some(given.span().start)))
 }
 
-/// The names that files bind at their top level: each a file and a name.
-type Bound = Vec<(String, String)>;
+/// The names that files bind at their top level.
+type Bound = Vec<model::Bound>;
 
 /// Returns the names that files bind at their top level, of the list at
 /// `binds`, each a file of `files` and a name, with the byte of the list;
-/// none, and no byte, where the key is not given.
+/// none, and no byte, where the key is not given. A case states no line:
+/// each name is read as bound on the last line that a file may have,
+/// under every statement of its file.
 fn binds(
     at: At<'_>,
     fields: &mut Fields<'_, '_>,
@@ -245,7 +249,7 @@ fn binds(
                 "An item of `binds` is a list of a file of the graph and a name that it binds, an identifier that is no keyword.",
             ));
         };
-        bound.push((file, name));
+        bound.push(model::Bound::on_line(&file, &name, NonZeroU32::MAX));
     }
     Ok((bound, Some(given.span().start)))
 }

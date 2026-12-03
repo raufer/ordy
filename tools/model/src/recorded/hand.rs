@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The trees made by hand, which the grid does not hold: two roots of one project, a root that two projects give, a project inside a project, each level of a relative name, each form of statement, what an `__init__.py` makes, each place of an assignment to `__path__`, a namespace package inside a regular one and at the top, and an `__init__.py` that extends its path and makes a name.
+//! The trees made by hand, which the grid does not hold: two roots of one project, a root that two projects give, a project inside a project, a namespace package of two `__init__.py` inside a regular package that two projects hold, a root that two projects give beside one that holds the name as another thing, a package two levels down under an `__init__.py` of another root, each level of a relative name, each form of statement, what an `__init__.py` makes, each place of an assignment to `__path__`, a namespace package inside a regular one and at the top, and an `__init__.py` that extends its path and makes a name.
 
 use super::tree::{Text, Tree};
 
@@ -102,6 +102,65 @@ fn of_projects() -> Vec<Option<Tree>> {
                 ("inner/pkg/s.py", ""),
                 ("inner/pkg/r.py", "? from . import s"),
                 ("inner/pkg/t.py", "? from .. import m"),
+            ],
+        ),
+    ]
+}
+
+/// Returns the trees in which what a name gives turns on an order that
+/// the first three do not show: a namespace package of two `__init__.py`
+/// inside a regular package that two projects hold; a root that two
+/// projects give, which holds a name as a package, beside a root of one
+/// of them that holds it as a module; and a package two levels down,
+/// under an `__init__.py` of another root than its own.
+fn of_orders() -> Vec<Option<Tree>> {
+    vec![
+        made(
+            "several-inits-inside-a-regular-package",
+            &["a", "b"],
+            &["d"],
+            &[],
+            &[
+                ("a/top/__init__.py", ""),
+                ("a/top/ns/__init__.py", "path plain"),
+                ("a/top/ns/x.py", ""),
+                ("b/top/__init__.py", ""),
+                ("b/top/ns/__init__.py", "path plain"),
+                ("b/top/ns/y.py", ""),
+                ("a/u1.py", "? import top.ns.y"),
+                ("d/u2.py", "? import top.ns.y"),
+                ("d/u3.py", "? import top.ns.zz"),
+            ],
+        ),
+        made(
+            "a-root-of-two-projects-and-a-name-as-two-things",
+            &["lib", "inner/src", "other"],
+            &[],
+            &[
+                (".", &["lib", "inner/src"]),
+                ("inner", &["inner/src"]),
+                ("other", &["other"]),
+            ],
+            &[
+                ("lib/p.py", ""),
+                ("inner/src/p/__init__.py", "path plain"),
+                ("inner/src/p/x.py", ""),
+                ("lib/u1.py", "? import p.x"),
+                ("inner/src/u2.py", "? import p.x"),
+                ("other/u3.py", "? import p.x"),
+            ],
+        ),
+        made(
+            "a-package-two-levels-down",
+            &["r0", "r1", "r2"],
+            &[],
+            &[],
+            &[
+                ("r2/ns/__init__.py", "path plain"),
+                ("r1/ns/sub/__init__.py", "path plain"),
+                ("r0/ns/sub/x.py", ""),
+                ("r2/ns/sub/x.py", ""),
+                ("r0/u.py", "? import ns.sub.x"),
             ],
         ),
     ]
@@ -311,6 +370,7 @@ fn of_a_namespace_file() -> Option<Tree> {
 #[must_use]
 pub fn hand() -> Vec<Tree> {
     let mut trees = of_projects();
+    trees.extend(of_orders());
     trees.extend(of_forms());
     trees.extend(of_a_package_file());
     trees.push(of_a_part_lacking());

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each file's search order: the roots in the order in which they are tried for a name that the file writes, and the projects that give each root (2.36 of `docs/spec/graph.md`).
+//! What is known of the order in which a run's path holds a codebase's roots: the projects that give each root, the project that stands first for each file, and what a lookup assumes of the order, kept while an allowed order stands so (2.36 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use super::codebase::{Codebase, TOP};
+use super::codebase::{Codebase, TOP, Written};
 use crate::roots::{Found, Rooted};
+
+mod standing;
+
+pub(super) use standing::admits;
 
 /// One place in which a part is looked up: a root or a package's folder,
 /// by its number among the folders, with the root that it stands under,
@@ -18,44 +22,265 @@ pub(super) struct Place {
     pub(super) root: u32,
 }
 
-/// The search order of the files of one project (2.36).
-#[derive(Clone, Debug)]
-pub(super) struct Order {
-    /// The roots that hold a file, each once, in the order in which they
-    /// are tried.
-    places: Rc<[Place]>,
-    /// The project whose files search so; none for a file that no project
-    /// holds.
-    pub(super) own: Option<u32>,
-    /// Whether the roots were given, so that the order is the whole search
-    /// order of every file.
-    pub(super) given: bool,
+/// For each root, by its place among those given at all, each project that
+/// gives it, by its place among the projects, with the root's place among
+/// the roots of that project: a root that two projects give stands where
+/// the first of them on a run's path has it (2.36).
+pub(super) type Givers = Vec<Vec<(u32, u32)>>;
+
+/// One root standing before another on a run's path, each by its place
+/// among the roots.
+pub(super) type Before = (u32, u32);
+
+/// What one way of a lookup assumes of the order of the roots, a set of
+/// pairs, by its number among those that the lookups of a codebase came
+/// to: the choices that the way took, one after the other.
+pub(super) type Assumed = usize;
+
+/// The last choice that a way took: one root before each other root that
+/// holds a part, after what the way assumed before it. The pairs of an
+/// [`Assumed`] are those of its choices, each kept as its root and the
+/// holders, so that a way through many holders keeps as many choices as
+/// it took and not as many pairs.
+#[derive(Clone, Copy, Debug)]
+struct Choice {
+    /// What the way assumed before the choice.
+    before: Assumed,
+    /// The root that the choice puts first.
+    root: u32,
+    /// The roots that hold the part, the one chosen among them, by the
+    /// number of their list.
+    holders: usize,
 }
 
-impl Order {
-    /// Returns the roots that hold a file, in the order in which they are
-    /// tried.
-    pub(super) fn places(&self) -> &Rc<[Place]> {
-        &self.places
+/// The orders on which something is read, as the sets of pairs that the
+/// ways to it assume, each an [`Assumed`]: a group, by its number among
+/// those that the lookups of a codebase came to.
+pub(super) type Group = usize;
+
+/// The group of every allowed order: its one member assumes nothing.
+pub(super) const NOTHING: Group = 0;
+
+/// What is known of the order of a codebase's roots (2.36), and what the
+/// lookups of the codebase assume of it.
+pub(super) struct Orders {
+    /// Who gives each root.
+    givers: Givers,
+    /// The last choice of each thing assumed; none for the first, which
+    /// assumes nothing.
+    assumed: Vec<Option<Choice>>,
+    /// Each list of roots that hold a part, in their order.
+    holders: Vec<Rc<[u32]>>,
+    /// The number of each such list.
+    listed: BTreeMap<Rc<[u32]>, usize>,
+    /// What each choice asked gave, by the project that stands first,
+    /// what was assumed before it, the root chosen and the holders: what
+    /// is then assumed, or none where no allowed order stands so.
+    chosen: BTreeMap<(Option<u32>, Assumed, u32, usize), Option<Assumed>>,
+    /// The number of what is assumed after each choice taken, by what
+    /// was assumed before it, the root chosen and the holders.
+    numbered: BTreeMap<(Assumed, u32, usize), Assumed>,
+    /// The members of each group, in their order.
+    groups: Vec<Rc<[Assumed]>>,
+    /// The number of each group.
+    grouped: BTreeMap<Rc<[Assumed]>, Group>,
+}
+
+impl Orders {
+    /// Returns what is known of the order where `givers` give the roots,
+    /// with nothing assumed yet but the empty set, the one member of
+    /// [`NOTHING`].
+    fn of(givers: Givers) -> Self {
+        let mut orders = Self {
+            givers,
+            assumed: vec![None],
+            holders: Vec::new(),
+            listed: BTreeMap::new(),
+            chosen: BTreeMap::new(),
+            numbered: BTreeMap::new(),
+            groups: Vec::new(),
+            grouped: BTreeMap::new(),
+        };
+        orders.group(vec![0]);
+        orders
+    }
+
+    /// Returns each project that gives the root at the place `root`, with
+    /// the root's place among the roots that the project gives.
+    fn givers(&self, root: u32) -> &[(u32, u32)] {
+        let at = usize::try_from(root).ok();
+        let givers = at.and_then(|at| self.givers.get(at));
+        givers.map_or(&[], Vec::as_slice)
+    }
+
+    /// Returns how many projects give one of `roots` at least.
+    pub(super) fn givers_of(&self, roots: &[u32]) -> usize {
+        let givers = roots.iter().flat_map(|root| self.givers(*root));
+        let projects: BTreeSet<u32> = givers.map(|(project, _)| *project).collect();
+        projects.len()
+    }
+
+    /// Returns each choice that `assumed` holds, the last first.
+    fn choices(&self, assumed: Assumed) -> impl Iterator<Item = Choice> {
+        let last = self.assumed.get(assumed).copied().flatten();
+        std::iter::successors(last, |choice| {
+            self.assumed.get(choice.before).copied().flatten()
+        })
+    }
+
+    /// Returns the roots of the list numbered `holders`.
+    fn held(&self, holders: usize) -> &[u32] {
+        self.holders.get(holders).map_or(&[], |held| held)
+    }
+
+    /// Returns the pairs that `assumed` holds, in their order, each once.
+    fn pairs(&self, assumed: Assumed) -> Vec<Before> {
+        let mut pairs = Vec::new();
+        for choice in self.choices(assumed) {
+            let others = self.held(choice.holders).iter();
+            let others = others.filter(|other| **other != choice.root);
+            pairs.extend(others.map(|other| (choice.root, *other)));
+        }
+        pairs.sort_unstable();
+        pairs.dedup();
+        pairs
+    }
+
+    /// Returns the number of the group of `members`.
+    fn group(&mut self, mut members: Vec<Assumed>) -> Group {
+        members.sort_unstable();
+        members.dedup();
+        let members: Rc<[Assumed]> = members.into();
+        if let Some(known) = self.grouped.get(&members) {
+            return *known;
+        }
+        let number = self.groups.len();
+        self.groups.push(Rc::clone(&members));
+        self.grouped.insert(members, number);
+        number
+    }
+
+    /// Returns the members of `group`, in their order.
+    pub(super) fn members(&self, group: Group) -> Rc<[Assumed]> {
+        let members = self.groups.get(group);
+        members.map_or_else(|| Rc::from([]), Rc::clone)
+    }
+
+    /// Returns the group whose one member is `assumed`.
+    pub(super) fn only(&mut self, assumed: Assumed) -> Group {
+        self.group(vec![assumed])
+    }
+
+    /// Returns the group that holds each member of each of `groups`, and
+    /// [`NOTHING`] where there is none.
+    pub(super) fn union(&mut self, groups: &[Group]) -> Group {
+        match groups {
+            [] => NOTHING,
+            [one] => *one,
+            _ => {
+                let members = |group: &Group| self.members(*group).to_vec();
+                let members = groups.iter().flat_map(members).collect();
+                self.group(members)
+            }
+        }
+    }
+
+    /// Returns the orders of `group` on which the root `root` stands
+    /// before each other of `holders`, which stand in their order, as a
+    /// group: each member with that choice after it, where an allowed
+    /// order that has the project `first` first, or the projects in any
+    /// order where there is none, stands so; and none where no member
+    /// does.
+    pub(super) fn choose(
+        &mut self,
+        first: Option<u32>,
+        group: Group,
+        root: u32,
+        holders: &[u32],
+    ) -> Option<Group> {
+        let fresh = self.holders.len();
+        let known = self.listed.get(holders).copied();
+        let list = known.unwrap_or_else(|| {
+            let held: Rc<[u32]> = holders.into();
+            self.holders.push(Rc::clone(&held));
+            self.listed.insert(held, fresh);
+            fresh
+        });
+        let mut chosen = Vec::new();
+        for assumed in self.members(group).iter() {
+            #[cfg(test)]
+            counted::count();
+            let asked = (first, *assumed, root, list);
+            let known = self.chosen.get(&asked).copied();
+            let with = known.unwrap_or_else(|| {
+                let with = self.with(first, *assumed, root, list);
+                self.chosen.insert(asked, with);
+                with
+            });
+            chosen.extend(with);
+        }
+        (!chosen.is_empty()).then(|| self.group(chosen))
+    }
+
+    /// Returns `assumed` with the root `root` before each other of the
+    /// holders numbered `list`, where an allowed order stands so. What
+    /// has one of them before the root stands so on none, and what holds
+    /// each of those pairs already is itself.
+    fn with(
+        &mut self,
+        first: Option<u32>,
+        assumed: Assumed,
+        root: u32,
+        list: usize,
+    ) -> Option<Assumed> {
+        let holders = self.holders.get(list).map(Rc::clone)?;
+        let holds = |held: &[u32], root: u32| held.binary_search(&root).is_ok();
+        let mut lacking: Vec<u32> = holders
+            .iter()
+            .copied()
+            .filter(|other| *other != root)
+            .collect();
+        for choice in self.choices(assumed) {
+            let held = self.held(choice.holders);
+            if choice.root == root {
+                lacking.retain(|other| !holds(held, *other));
+            } else if holds(&holders, choice.root) && holds(held, root) {
+                return None;
+            }
+        }
+        if lacking.is_empty() {
+            return Some(assumed);
+        }
+        let mut all = self.pairs(assumed);
+        all.extend(lacking.into_iter().map(|other| (root, other)));
+        if !admits(&self.givers, first, &all) {
+            return None;
+        }
+        let fresh = self.assumed.len();
+        let number = *self.numbered.entry((assumed, root, list)).or_insert(fresh);
+        if number == fresh {
+            self.assumed.push(Some(Choice {
+                before: assumed,
+                root,
+                holders: list,
+            }));
+        }
+        Some(number)
     }
 }
 
-/// For each root, by its place among those given at all, each project that
-/// gives it, by its place among the projects, with the root's place among
-/// the roots of that project: a root that two projects give is each one's
-/// own, where its own order of roots has it (2.36, 2.48).
-pub(super) type Givers = Vec<Vec<(u32, u32)>>;
-
-/// The search orders of a codebase: one where roots are given, and else
-/// one for each project that holds a file; each file's among them, by the
-/// file's place; and who gives each root.
+/// What a codebase's roots give its lookups: the roots that hold a file,
+/// the project that stands first for each file, and what is known of the
+/// order.
 pub(super) struct Searched {
-    /// The search orders.
-    pub(super) orders: Vec<Order>,
-    /// Each file's search order, by the file's place.
-    pub(super) own: Vec<usize>,
-    /// Who gives each root.
-    pub(super) givers: Givers,
+    /// The roots that hold a file, each once, in the codebase's order.
+    pub(super) places: Rc<[Place]>,
+    /// For each file, by its place, the project that stands first on
+    /// every order that is allowed for it: its own, the one that gives
+    /// the roots given, or none for a file that no project holds.
+    pub(super) first: Vec<Option<u32>>,
+    /// What is known of the order.
+    pub(super) orders: Orders,
 }
 
 /// Returns each root that `rooted` gives, in its order (1.17).
@@ -69,7 +294,7 @@ fn given_by(rooted: &Rooted) -> Vec<&str> {
     }
 }
 
-/// Returns the place among `projects` of the own project of the file at
+/// Returns the place among the projects of the own project of the file at
 /// `path`: the deepest that it stands under, by `deepest`, each project's
 /// place by its folder (2.36).
 fn own_project(path: &str, deepest: &BTreeMap<&str, u32>) -> Option<u32> {
@@ -110,13 +335,13 @@ fn givers<'given>(given: &[Vec<&'given str>]) -> (BTreeMap<&'given str, u32>, Gi
     (roots, givers)
 }
 
-/// Returns the search orders of `codebase`, and each file's among them
-/// (2.36): where roots are given, the one order given, read as one
-/// project's; and else, for each project that holds a file, the roots
-/// that it gives and then every other root in the codebase's order, each
-/// once, a file's own project being the deepest that it stands under.
-/// `number` gives a root's folder, where a file stands under it.
-pub(super) fn orders(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<u32>) -> Searched {
+/// Returns what the roots of `codebase` give its lookups (2.36): where
+/// roots are given, the order given, read as one project's, which stands
+/// first for every file; and else each project with the roots that it
+/// gives, a file's own project, the deepest that it stands under,
+/// standing first for it. `number` gives a root's folder, where a file
+/// stands under it.
+pub(super) fn searched(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<u32>) -> Searched {
     let given: Vec<Vec<&str>> = match codebase.found {
         Found::Given(folders) => vec![folders.iter().map(String::as_str).collect()],
         Found::Projects(projects) => projects
@@ -125,49 +350,87 @@ pub(super) fn orders(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<u3
             .collect(),
     };
     let (roots, givers) = givers(&given);
-    let ordered = |own: Option<u32>, tried: &[&[&str]], given: bool| {
-        let mut seen = BTreeSet::new();
-        let mut places = Vec::new();
-        let each = tried.iter().flat_map(|roots| roots.iter());
-        for root in each.filter(|root| seen.insert(**root)) {
-            let place = number(root).zip(roots.get(root).copied());
-            places.extend(place.map(|(folder, root)| Place { folder, root }));
-        }
-        Order {
-            places: places.into(),
-            own,
-            given,
+    let mut seen = BTreeSet::new();
+    let mut places = Vec::new();
+    let each = given.iter().flat_map(|roots| roots.iter());
+    for root in each.filter(|root| seen.insert(**root)) {
+        let place = number(root).zip(roots.get(root).copied());
+        places.extend(place.map(|(folder, root)| Place { folder, root }));
+    }
+    let first = match codebase.found {
+        Found::Given(_) => vec![Some(0); codebase.files.len()],
+        Found::Projects(projects) => {
+            let mut deepest = BTreeMap::new();
+            for (at, (folder, _)) in projects.iter().enumerate() {
+                deepest.insert(folder.as_str(), u32::try_from(at).unwrap_or(u32::MAX));
+            }
+            let own = |file: &Written<'_>| own_project(file.path, &deepest);
+            codebase.files.iter().map(own).collect()
         }
     };
-    let all: Vec<&[&str]> = given.iter().map(Vec::as_slice).collect();
-    let Found::Projects(projects) = codebase.found else {
-        return Searched {
-            orders: vec![ordered(Some(0), &all, true)],
-            own: vec![0; codebase.files.len()],
-            givers,
-        };
-    };
-    let mut deepest = BTreeMap::new();
-    for (at, (folder, _)) in projects.iter().enumerate() {
-        deepest.insert(folder.as_str(), u32::try_from(at).unwrap_or(u32::MAX));
-    }
-    let mut places: BTreeMap<Option<u32>, usize> = BTreeMap::new();
-    let mut orders = Vec::new();
-    let mut own = Vec::with_capacity(codebase.files.len());
-    for file in &codebase.files {
-        let project = own_project(file.path, &deepest);
-        let fresh = orders.len();
-        let at = *places.entry(project).or_insert(fresh);
-        if at == fresh {
-            let first = project.and_then(|own| all.get(usize::try_from(own).ok()?).copied());
-            let tried: Vec<&[&str]> = first.into_iter().chain(all.iter().copied()).collect();
-            orders.push(ordered(project, &tried, false));
-        }
-        own.push(at);
-    }
     Searched {
-        orders,
-        own,
-        givers,
+        places: places.into(),
+        first,
+        orders: Orders::of(givers),
+    }
+}
+
+/// Three counts of this thread, so that a test can hold the lookups to
+/// asking little of the order: the questions put, one for each way and
+/// each choice that it is asked to take; the steps taken to answer
+/// them, one for each project that a pair of roots asks of and each
+/// time a project that waits is looked at; and the names that the walk
+/// of the names goes below.
+#[cfg(test)]
+pub(super) mod counted {
+    use std::cell::Cell;
+
+    thread_local! {
+        /// How many questions were put on this thread.
+        static ASKED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Counts one question.
+    pub(super) fn count() {
+        ASKED.with(|asked| asked.set(asked.get() + 1));
+    }
+
+    /// Returns how many questions were put on this thread, and starts
+    /// the count again.
+    pub(in crate::link) fn taken() -> usize {
+        ASKED.with(Cell::take)
+    }
+
+    thread_local! {
+        /// How many steps were taken on this thread.
+        static STEPS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Counts one step.
+    pub(in crate::link) fn step() {
+        STEPS.with(|steps| steps.set(steps.get() + 1));
+    }
+
+    /// Returns how many steps were taken on this thread, and starts the
+    /// count again.
+    pub(in crate::link) fn steps() -> usize {
+        STEPS.with(Cell::take)
+    }
+
+    thread_local! {
+        /// How many names the walk of the names went below on this
+        /// thread.
+        static WALKED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Counts one name that the walk of the names goes below.
+    pub(in crate::link) fn walk() {
+        WALKED.with(|walked| walked.set(walked.get() + 1));
+    }
+
+    /// Returns how many names the walk of the names went below on this
+    /// thread, and starts the count again.
+    pub(in crate::link) fn walked() -> usize {
+        WALKED.with(Cell::take)
     }
 }

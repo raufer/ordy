@@ -29,7 +29,7 @@ impl Asked {
         }
     }
 
-    /// Returns the same question, with `roots` as the roots given for its graph, in their order, which is then every file's search order, each the path of a folder from the folder's top.
+    /// Returns the same question, with `roots` as the roots given for its graph, in their order, which is then the one order that is allowed for every file, each the path of a folder from the folder's top.
     #[must_use]
     pub fn with_roots(self, roots: impl IntoIterator<Item = String>) -> Self {
         Self {

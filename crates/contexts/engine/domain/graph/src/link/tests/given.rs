@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A regular package, a module, a namespace package and its portions, under roots that are given, so that the search order is given whole and each name gives what Python takes first on that path (2.19, 2.20, 2.26, 2.27, 2.37, 2.38 and 2.40 of `docs/spec/graph.md`).
+//! A regular package, a module, a namespace package and its portions, under roots that are given, so that the one order given is the one allowed and each name gives what Python takes first on that path (2.19, 2.20, 2.26, 2.27 and 2.36 to 2.38 of `docs/spec/graph.md`).
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
-use super::{built, defines, from, given, linked, loaded, module, says};
+use super::{built, defines, from, given, lacks, linked, loaded, module, says};
 use crate::{Certainty, Given, Graph, Head, Loads};
 
 /// The edge that a statement at the top level gives as certain, to `to`,
@@ -342,4 +342,67 @@ fn under_given_roots_a_module_of_two_portions_is_the_first_portion_s() {
     assert_eq!(loaded(&graph, "pb/run.py"), expected);
     let hidden = graph.file("pb/suite/gear.py").unwrap();
     assert_eq!(graph.module(hidden), None);
+}
+
+/// Under given roots a package two levels down keeps the order of the path above it: the folder of the `__init__.py` that ran above stands before the roots' order.
+///
+/// Scenario: the members are the six orders of the given roots `r0`, `r1` and `r2`. `r2/ns/__init__.py` binds `__path__`, and so does `r1/ns/sub/__init__.py`; `r0/ns/sub/x.py` and `r2/ns/sub/x.py` are two modules; `r0/u.py` holds `import ns.sub.x`. On every order Python puts the folder `r2/ns` first on the path of `ns`, and so, after the folder of the `__init__.py` of `ns.sub`, the folder `r2/ns/sub` on the path of `ns.sub`.
+///
+/// Expected behavior:
+/// - on each order `r0/u.py` names `r2/ns/sub/x.py` for certain, with the two `__init__.py` on the way, and has no edge to `r0/ns/sub/x.py`, also where `r0` is given first.
+#[test]
+fn under_given_roots_a_package_two_levels_down_keeps_the_order_of_the_path_above_it() {
+    let extending = || says(vec![], vec![defines("__path__", &[])]);
+    let files = [
+        ("r0/ns/sub/x.py", says(vec![], vec![])),
+        ("r0/u.py", says(vec![module("ns.sub.x")], vec![])),
+        ("r1/ns/sub/__init__.py", extending()),
+        ("r2/ns/__init__.py", extending()),
+        ("r2/ns/sub/x.py", says(vec![], vec![])),
+    ];
+    let orders = [
+        ["r0", "r1", "r2"],
+        ["r0", "r2", "r1"],
+        ["r1", "r0", "r2"],
+        ["r1", "r2", "r0"],
+        ["r2", "r0", "r1"],
+        ["r2", "r1", "r0"],
+    ];
+
+    for order in orders {
+        let snapshot = built(&files, &given(&order)).freeze().unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+        let expected = [
+            certain("r1/ns/sub/__init__.py", PARENT_PACKAGE),
+            certain("r2/ns/__init__.py", PARENT_PACKAGE),
+            certain("r2/ns/sub/x.py", IMPORT_STATEMENT),
+        ];
+        assert_eq!(loaded(&graph, "r0/u.py"), expected, "{order:?}");
+    }
+}
+
+/// The part `__init__` gives nothing, also where a folder bears that name.
+///
+/// Scenario: the top is the one root given. `pkg/__init__.py` is a regular package, and a folder `pkg/__init__` holds `x.py`. `app.py` holds `import pkg.__init__.x`.
+///
+/// Expected behavior:
+/// - `app.py` writes the missing import `pkg.__init__.x`, and names the package's file, the last that the name gives on the way, with no edge to `pkg/__init__/x.py`;
+/// - `pkg/__init__/x.py` has no module name.
+#[test]
+fn the_part_init_gives_nothing_also_where_a_folder_bears_that_name() {
+    let files = [
+        ("app.py", says(vec![module("pkg.__init__.x")], vec![])),
+        ("pkg/__init__.py", says(vec![], vec![])),
+        ("pkg/__init__/x.py", says(vec![], vec![])),
+    ];
+
+    let snapshot = linked(&files, &["."]);
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    assert_eq!(lacks(&graph, "app.py"), ["pkg.__init__.x"]);
+    let expected = [certain("pkg/__init__.py", IMPORT_STATEMENT)];
+    assert_eq!(loaded(&graph, "app.py"), expected);
+    let folder = graph.file("pkg/__init__/x.py").unwrap();
+    assert_eq!(graph.module(folder), None);
 }

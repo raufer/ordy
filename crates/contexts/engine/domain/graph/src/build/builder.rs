@@ -197,8 +197,8 @@ impl Builder {
     /// several files, each said once; its parent, the name less its last
     /// part, gives something too; and several names may give one file, as
     /// its names under several roots do. Nothing is looked up here:
-    /// whoever knows the codebase's roots and each file's search order
-    /// says what each name gives.
+    /// whoever knows the codebase's roots and the orders of them that
+    /// are allowed says what each name gives.
     pub fn gives(&mut self, name: &str, path: &str) {
         if let Some(path) = self.path(path) {
             self.given.push((name.into(), Some(path)));
@@ -214,7 +214,7 @@ impl Builder {
     }
 
     /// Says that the files that bear the dotted name `name` are the
-    /// `__init__.py` files of one namespace package (2.41 of
+    /// `__init__.py` files of one namespace package (2.53 of
     /// `docs/spec/graph.md`). It is kept for [`Builder::borne`], and not
     /// frozen.
     pub fn namespace(&mut self, name: &str) {

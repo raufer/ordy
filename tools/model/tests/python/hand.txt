@@ -83,6 +83,43 @@ ask inner/pkg/r.py: from . import s
 ask inner/pkg/t.py: from .. import m
   * = [inner.pkg.t] - inner/m.py
   * = [pkg.t] ! ImportError "attempted relative import beyond top-level package"
+tree several-inits-inside-a-regular-package
+roots a b | d
+a/top/ns/__init__.py: path plain
+b/top/ns/__init__.py: path plain
+empty: a/top/__init__.py a/top/ns/x.py b/top/__init__.py b/top/ns/y.py
+ask a/u1.py: import top.ns.y
+  a>b = [u1] a/top/__init__.py a/top/ns/__init__.py ! ModuleNotFoundError top.ns.y
+  b>a = [u1] b/top/__init__.py b/top/ns/__init__.py b/top/ns/y.py
+ask d/u2.py: import top.ns.y
+  a>b = [u2] a/top/__init__.py a/top/ns/__init__.py ! ModuleNotFoundError top.ns.y
+  b>a = [u2] b/top/__init__.py b/top/ns/__init__.py b/top/ns/y.py
+ask d/u3.py: import top.ns.zz
+  a>b = [u3] a/top/__init__.py a/top/ns/__init__.py ! ModuleNotFoundError top.ns.zz
+  b>a = [u3] b/top/__init__.py b/top/ns/__init__.py ! ModuleNotFoundError top.ns.zz
+tree a-root-of-two-projects-and-a-name-as-two-things
+roots lib inner/src other
+project .: lib inner/src
+project inner: inner/src
+project other: other
+inner/src/p/__init__.py: path plain
+empty: inner/src/p/x.py lib/p.py
+ask lib/u1.py: import p.x
+  lib>inner/src>other lib>other>inner/src other>lib>inner/src = [u1] lib/p.py ! ModuleNotFoundError p.x
+  inner/src>lib>other inner/src>other>lib other>inner/src>lib = [u1] inner/src/p/__init__.py inner/src/p/x.py
+ask inner/src/u2.py: import p.x
+  lib>inner/src>other lib>other>inner/src other>lib>inner/src = [u2] lib/p.py ! ModuleNotFoundError p.x
+  inner/src>lib>other inner/src>other>lib other>inner/src>lib = [u2] inner/src/p/__init__.py inner/src/p/x.py
+ask other/u3.py: import p.x
+  lib>inner/src>other lib>other>inner/src other>lib>inner/src = [u3] lib/p.py ! ModuleNotFoundError p.x
+  inner/src>lib>other inner/src>other>lib other>inner/src>lib = [u3] inner/src/p/__init__.py inner/src/p/x.py
+tree a-package-two-levels-down
+roots r0 r1 r2
+r1/ns/sub/__init__.py: path plain
+r2/ns/__init__.py: path plain
+empty: r0/ns/sub/x.py r2/ns/sub/x.py
+ask r0/u.py: import ns.sub.x
+  * = [u] r2/ns/__init__.py r1/ns/sub/__init__.py r2/ns/sub/x.py
 tree levels
 roots a
 empty: a/p/__init__.py a/p/i/x.py a/p/q/__init__.py a/p/q/r/__init__.py a/p/q/r/m.py a/p/q/r/x.py a/p/q/x.py a/p/x.py a/x.py
@@ -246,4 +283,4 @@ ask d/u3.py: from ns import other
   * = [u3] a/ns/__init__.py b/ns/other.py
 ask d/u4.py: from gs import lacks
   * = [u4] a/gs/__init__.py ! ImportError gs lacks
-end 9 trees, 122 answers
+end 12 trees, 152 answers

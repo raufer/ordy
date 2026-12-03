@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `names.rs` the module names and what the dotted names give under several roots; `kinds.rs` a regular package, a namespace package and its portions under roots that are given; `projects.rs` each file's search order and the names that several files bear where projects give the roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
+//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `counted.rs` holds the lookups to asking few questions of the order; `names.rs` the module names and what the dotted names give under several roots; `kinds.rs` a regular package, a namespace package and its portions under roots that are given; `projects.rs` and `shared.rs` the allowed orders and the names that several files bear where projects give the roots; `portions.rs` and `bounds.rs` a namespace package's portions and a part that a package lacks; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
 
 use std::num::NonZeroU32;
 
@@ -12,7 +12,11 @@ use super::{Codebase, LazyMode, TOP, Twice, Written, link};
 use crate::Found;
 use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
+mod admits;
+mod any_order;
 mod bounds;
+mod counted;
+mod each_order;
 mod given;
 mod hop;
 mod lazy;
@@ -104,13 +108,42 @@ fn standing(mut import: Placed<Import>, within: &[Within]) -> Placed<Import> {
     import
 }
 
+/// Returns `placed`, an import or a definition, with its statement on the
+/// line `line` of its file.
+fn on_line<T: Lined>(mut placed: Placed<T>, line: u32) -> Placed<T> {
+    placed.item.put_on(NonZeroU32::new(line).unwrap());
+    placed
+}
+
+/// An item of a file's facts that a test puts on a line.
+trait Lined {
+    /// Puts the item's statement on `line`.
+    fn put_on(&mut self, line: NonZeroU32);
+}
+
+impl Lined for Import {
+    fn put_on(&mut self, line: NonZeroU32) {
+        self.place.line = line;
+    }
+}
+
+impl Lined for Definition {
+    fn put_on(&mut self, line: NonZeroU32) {
+        self.place.line = line;
+    }
+}
+
 /// Returns a definition of `name` by an assignment that stands in
-/// `within`, from the outside in.
+/// `within`, from the outside in, on the line below the first, where
+/// the imports of a file stand unless a test puts them elsewhere.
 fn defines(name: &str, within: &[Within]) -> Placed<Definition> {
     let item = Definition {
         defined: Defined::Assignment,
         name: name.to_owned(),
-        place: PLACE,
+        place: Place {
+            line: PLACE.line.saturating_add(1),
+            ..PLACE
+        },
         within: None,
     };
     Placed {
@@ -285,6 +318,19 @@ fn loaded<'bytes>(
             )
         })
         .collect()
+}
+
+/// Returns the edges that go from the file at `path` of the codebase of
+/// `files`, of whose roots `found` is found, each as the path that it
+/// goes to, how sure it is and its label.
+fn said_of(files: &[(&str, Facts)], found: &Found, path: &str) -> Vec<String> {
+    let snapshot = built(files, found).freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let edges = loaded(&graph, path);
+    let said = edges
+        .iter()
+        .map(|edge| format!("{} {:?} {}", edge.0, edge.1, edge.3));
+    said.collect()
 }
 
 /// A path given twice, of one kind and with the same facts, is one file, and one given with another kind or other facts is refused.

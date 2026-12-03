@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import as its edges, an edge into an external package or a missing import (2.21 to 2.27 and 2.36 to 2.53 of `docs/spec/graph.md`).
+//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import, read on every order of the roots that counts for its file, as its edges, an edge into an external package or a missing import (2.21 to 2.27, 2.36 and 2.53 to 2.59 of `docs/spec/graph.md`).
 
 use std::fmt;
-use std::num::NonZeroU32;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use super::codebase::{Codebase, Written};
+use super::fold::{Asks, Edges, Folded, folded};
 use super::lazy::LazyModules;
-use super::lookup::Lookup;
+use super::lookup::{Lookup, Stands};
 use super::makes::Makes;
 use super::names::Named;
-use super::statement::{Reader, Statement};
-use super::walk::{Given, Looked, Lookups};
+use super::order::Group;
+use super::statement::{Asked, Reader, Statement, asked};
+use super::sure::{Asking, Sure, may_make};
+use super::table::{Asker, given};
+use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
-use crate::edge::{Certainty, Loads};
-use crate::name::first_part;
 
 /// The label of an edge that an import statement gives to the file that
 /// it names.
@@ -57,20 +58,21 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 /// ready to freeze: each file with its kind; each file's module name, and
 /// every file that each dotted name that a statement can write gives a
 /// file of the codebase; which names the `__init__.py` files of one
-/// namespace package bear; and, for each import, read in its file's own
-/// search order, an edge by an import statement to each file that it
-/// names, an edge by a parent package to each file on the way, an edge
-/// into an external package, or a missing import, each with the line on
-/// which its statement starts, as the file's facts place it. Each edge
-/// has the hop word of where its statement stands, read under the
-/// codebase's lazy mode, and is certain, save three: the edge of `from
-/// a.b import c` to the file of `a.b.c` where a file of `a.b` may make
-/// the name `c` and never load that file; each edge to one of the
-/// several `__init__.py` that bear a namespace package's name; and every
-/// edge of an import that is read once in each of several projects,
-/// which writes a missing import only where each reading writes one. No
-/// edge goes from a file to itself, nor from one `__init__.py` of a
-/// namespace package to another of it.
+/// namespace package bear; and, for each import, read on every order of
+/// the roots that is allowed for its name and counts for its file, an
+/// edge by an import statement to each file that one of those orders
+/// names, an edge by a parent package to each file that one loads on the
+/// way, an edge into an external package, or a missing import, each with
+/// the line on which its statement starts, as the file's facts place it.
+/// Each edge has the hop word of where its statement stands, read under
+/// the codebase's lazy mode, and is certain where every such order loads
+/// its file, and is sure of it: the edge of `from a.b import c` to the
+/// file of `a.b.c` is not sure on an order on which the file of `a.b`
+/// may make the name `c` and never load that file. A statement that
+/// fails on every such order names each external package that one of
+/// them names, or, where none names any, writes its missing import; one
+/// that fails on some of them alone writes neither. No edge goes from a
+/// file to itself.
 /// A path given twice, of one kind and with the same facts, is one file.
 ///
 /// # Errors
@@ -127,7 +129,7 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
-    let index = Lookup::of(codebase);
+    let (index, orders) = Lookup::of(codebase);
     let first = |file: &Written<'_>| index.first(file.path).and_then(|at| codebase.files.get(at));
     let twice = codebase
         .files
@@ -140,323 +142,238 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
             path: path.to_owned(),
         });
     }
-    let mut lookups = Lookups::new(&index);
     let mut builder = Builder::default();
-    let mut named = Vec::with_capacity(codebase.files.len());
-    for (place, file) in codebase.files.iter().enumerate() {
-        builder.file(file.path, file.kind);
-        let name = Named::of(file.path, place, &mut lookups);
-        if let Some(name) = &name {
-            builder.module(file.path, &name.module());
-        }
-        named.push(name);
-    }
-    let read = read(codebase, &named, &mut lookups);
-    let makes = makes(codebase, &named, &read, &mut lookups);
-    let path = |file: usize| codebase.files.get(file).map(|file| file.path);
-    for (name, files) in lookups.names() {
+    let mut linking = Linking::of(codebase, Lookups::new(&index, orders), &mut builder);
+    let askers = linking.askers();
+    for (name, files) in given(&mut linking.lookups, &askers) {
         if files.is_empty() {
             builder.package(&name);
         }
-        for file in files.into_iter().filter_map(path) {
+        for file in files.into_iter().filter_map(|file| linking.path(file)) {
             builder.gives(&name, file);
         }
     }
-    borne(codebase, &named, &mut lookups, &mut builder);
-    let may_make =
-        |file: usize, name: &str| makes.get(file).is_some_and(|file| file.may_make(name));
-    let without = |file: usize, name: &str, module: usize| {
-        let makes = makes.get(file);
-        makes.is_some_and(|file| file.may_make_without(name, module))
-    };
-    for (place, statements) in read.iter().enumerate() {
-        let mut edges = Edges::new();
-        for statement in statements {
-            let gives = Gives::of(place, statement, &may_make, &without);
-            gives.put(&mut builder, &mut edges, &path, place, statement);
-        }
-        let from = path(place).unwrap_or_default();
-        for ((target, loads, mechanism), (certainty, line)) in edges {
-            if let Some(to) = path(target) {
-                builder.edge(from, to, certainty, loads, mechanism, line);
-            }
-        }
-    }
+    linking.bear(&mut builder);
+    linking.edges(&mut builder);
     Ok(builder)
 }
 
-/// The edges that go from one file, each once: by the file that it goes
-/// to, its hop word and its label, with how it is kept, as certain where
-/// a statement gives it as certain, and with the least line of the
-/// statements that give it as it is kept (2.3, 2.32).
-type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
-
-/// How an edge is kept while its file is read: how sure, and the line of
-/// the first statement that gives it so.
-type Kept = (Certainty, Option<NonZeroU32>);
-
-/// Returns each file's imports, read in the file's own search order; none
-/// for a path given before, which says what its first file says and is
-/// read once, with that file's module name.
-fn read<'given>(
-    codebase: &Codebase<'given>,
-    named: &[Option<Named<'given>>],
-    lookups: &mut Lookups<'_, '_>,
-) -> Vec<Vec<Statement<'given>>> {
-    let mut read = Vec::with_capacity(codebase.files.len());
-    for (place, file) in codebase.files.iter().enumerate() {
-        if lookups.index().first(file.path) != Some(place) {
-            read.push(Vec::new());
-            continue;
-        }
-        let lazy = LazyModules::of(file.facts);
-        let reader = Reader {
-            facts: file.facts,
-            named: named.get(place).and_then(Option::as_ref),
-            order: lookups.index().order_of(place),
-            lazy: &lazy,
-            mode: codebase.lazy,
-        };
-        let imports = file.facts.imports.iter();
-        read.push(
-            imports
-                .map(|import| Statement::read(import, &reader, lookups))
-                .collect(),
-        );
-    }
-    read
+/// A codebase while it is linked: its lookups, each file's module name
+/// and the orders that count for it, its imports as they are written,
+/// and what each file makes.
+struct Linking<'index, 'given> {
+    /// The codebase.
+    codebase: &'index Codebase<'given>,
+    /// The lookups of its names.
+    lookups: Lookups<'index, 'given>,
+    /// Each file's module name, by the file's place; none for a path
+    /// given before, which is read once.
+    named: Vec<Option<Named<'given>>>,
+    /// For each file, the orders that count among those that have its
+    /// own project first (2.56).
+    own: Vec<Group>,
+    /// For each file, the orders that count with the projects in any
+    /// order, once a statement of it is read so (2.59).
+    any: Vec<Option<Group>>,
+    /// Each file's imports, as they are written; none for a path given
+    /// before.
+    statements: Vec<Vec<Statement<'given>>>,
+    /// What each file makes at its top level whatever the order (2.24).
+    makes: Vec<Makes<'given>>,
+    /// Which file loads which, as asked so far (2.24).
+    sure: Sure,
 }
 
-/// Returns what each file makes at its top level and loads at import
-/// (2.24): the names that it binds, an import binding one unless, read
-/// alone in the codebase with its definitions, it names a file that the
-/// module of that name in the file's own package gives; and the files
-/// that its statements that stand at import name or load on the way, as
-/// they are read at last.
-fn makes<'given>(
-    codebase: &Codebase<'given>,
-    named: &[Option<Named<'given>>],
-    read: &[Vec<Statement<'given>>],
-    lookups: &mut Lookups<'_, '_>,
-) -> Vec<Makes<'given>> {
-    let defined = |file: &Written<'given>| Makes::defined(file.facts);
-    let mut makes: Vec<Makes<'given>> = codebase.files.iter().map(defined).collect();
-    let by_a_definition =
-        |file: usize, name: &str| makes.get(file).is_some_and(|file| file.may_make(name));
-    let mut bound = Vec::with_capacity(read.len());
-    for (place, statements) in read.iter().enumerate() {
-        let alone = |statement| {
-            let gives = Gives::of(place, statement, &by_a_definition, &|_, _, _| false);
-            let named = gives
-                .edges
-                .into_iter()
-                .filter(|edge| edge.1 == IMPORT_STATEMENT);
-            (statement, named.map(|edge| edge.0).collect::<Vec<usize>>())
-        };
-        let statements: Vec<(&Statement<'_>, Vec<usize>)> = statements.iter().map(alone).collect();
-        let package = named.get(place).and_then(Option::as_ref);
-        let package = package.and_then(Named::package);
-        let order = lookups.index().order_of(place);
-        let mut own = |bound: &str| {
-            let Some(package) = package else {
-                return Vec::new();
-            };
-            let looked = lookups.look_up(order, &format!("{}.{bound}", package.join(".")));
-            let given = |looked: &Looked| looked.given().to_vec();
-            looked.iter().flat_map(given).collect()
-        };
-        bound.push(Makes::bound(&statements, &mut own));
-    }
-    for (makes, bound) in makes.iter_mut().zip(bound) {
-        makes.bind(bound);
-    }
-    let may_make = |file: usize, name: &str| {
-        let makes: Option<&Makes<'_>> = makes.get(file);
-        makes.is_some_and(|file| file.may_make(name))
-    };
-    let loaded = |statements: &Vec<Statement<'_>>| -> BTreeSet<usize> {
-        let at_import = statements
-            .iter()
-            .filter(|statement| statement.loads == Loads::AtImport);
-        let read = at_import.flat_map(|statement| statement.read_at_last(&may_make));
-        read.flat_map(|(_, looked)| {
-            let on_the_way = looked.on_the_way.iter().flat_map(|files| files.iter());
-            on_the_way
-                .chain(looked.given())
-                .copied()
-                .collect::<Vec<usize>>()
-        })
-        .collect()
-    };
-    let loaded: Vec<BTreeSet<usize>> = read.iter().map(loaded).collect();
-    for (makes, loaded) in makes.iter_mut().zip(loaded) {
-        makes.load(loaded);
-    }
-    makes
-}
-
-/// Says to `builder` which of the names that several files bear the
-/// `__init__.py` files of one namespace package bear: those that the
-/// lookup gives one of their files together (2.41, 2.53).
-fn borne(
-    codebase: &Codebase<'_>,
-    named: &[Option<Named<'_>>],
-    lookups: &mut Lookups<'_, '_>,
-    builder: &mut Builder,
-) {
-    let mut bearers: BTreeMap<String, BTreeMap<&str, usize>> = BTreeMap::new();
-    for ((place, file), named) in codebase.files.iter().enumerate().zip(named) {
-        if let Some(named) = named {
-            let files = bearers.entry(named.module()).or_default();
-            files.entry(file.path).or_insert(place);
-        }
-    }
-    for (name, files) in bearers.iter().filter(|(_, files)| files.len() > 1) {
-        let together = files.values().any(|place| {
-            let looked = lookups.look_up(lookups.index().order_of(*place), name);
-            looked
-                .iter()
-                .any(|looked| matches!(looked.gives, Given::Several(_)))
-        });
-        if together {
-            builder.namespace(name);
-        }
-    }
-}
-
-/// What one import gives, read: each edge by the file that it goes to,
-/// its label and its certainty; each external package that it names; and
-/// each missing import that it writes.
-#[derive(Debug, Default)]
-struct Gives {
-    /// The edges, each by its target's place in the codebase's list.
-    edges: Vec<(usize, &'static str, Certainty)>,
-    /// The external packages, each by its dotted name.
-    external: Vec<String>,
-    /// The missing imports, each by its name.
-    missing: Vec<String>,
-}
-
-impl Gives {
-    /// Returns what `statement`, written in the file at `place`, gives
-    /// (2.21 to 2.27, 2.41, 2.49): for each of its readings, an edge by an
-    /// import statement to each file that it names, and an edge by a
-    /// parent package to each file on the way. An edge to one of several
-    /// files that bear one name is possible, and so is every edge where
-    /// the statement has several readings, which writes a missing import
-    /// only where each reading writes one. No edge goes to the file
-    /// itself, nor from one of several `__init__.py` of one name to
-    /// another (2.25). `may_make` says whether a file may make a name at
-    /// its top level, and `without` whether it may without loading a
-    /// file (2.24).
+impl<'index, 'given> Linking<'index, 'given> {
+    /// Returns `codebase` with each file's kind and module name given to
+    /// `builder`, the orders that count for each file found, and each
+    /// file's imports read as they are written: none for a path given
+    /// before, which says what its first file says and is read once.
     fn of(
-        place: usize,
-        statement: &Statement<'_>,
-        may_make: &dyn Fn(usize, &str) -> bool,
-        without: &dyn Fn(usize, &str, usize) -> bool,
+        codebase: &'index Codebase<'given>,
+        mut lookups: Lookups<'index, 'given>,
+        builder: &mut Builder,
     ) -> Self {
-        let mut gives = Self::default();
-        if let Some(written) = &statement.written {
-            gives.missing.push(written.clone());
-            return gives;
-        }
-        let readings = statement.read_at_last(may_make);
-        let apart = readings.len() > 1;
-        let unsure = |sure| if apart { Certainty::Possible } else { sure };
-        let missing = readings.iter().all(|(_, looked)| looked.lacks());
-        for (name, looked) in readings {
-            let mut loaded: Vec<(usize, &'static str, Certainty)> = Vec::new();
-            let mut on_the_way: Vec<&[usize]> =
-                looked.on_the_way.iter().map(|files| &**files).collect();
-            match (&looked.gives, &looked.outside) {
-                (Given::File(target), _) => {
-                    let made = statement.from.as_ref().is_some_and(|from| {
-                        let binds = |binder: &usize| without(*binder, from.name, *target);
-                        from.modules.contains(target) && from.binders.iter().any(binds)
-                    });
-                    let sure = if made {
-                        Certainty::Possible
-                    } else {
-                        Certainty::Certain
-                    };
-                    loaded.push((*target, IMPORT_STATEMENT, unsure(sure)));
-                }
-                (Given::Several(targets), _) => on_the_way.push(targets),
-                (Given::Package, _) => {}
-                (Given::Nothing, Some(package)) => gives.external.push(package.to_string()),
-                (Given::Nothing, None) if looked.first => {
-                    if missing {
-                        gives.missing.push(name.to_owned());
-                    }
-                    let last = on_the_way.pop().unwrap_or_default().iter();
-                    loaded.extend(
-                        last.map(|named| (*named, IMPORT_STATEMENT, unsure(Certainty::Certain))),
-                    );
-                }
-                (Given::Nothing, None) => gives.external.push(first_part(name).to_owned()),
+        let files = codebase.files.len();
+        let mut named = Vec::with_capacity(files);
+        let mut own = Vec::with_capacity(files);
+        let mut statements: Vec<Vec<Statement<'given>>> = Vec::with_capacity(files);
+        for (place, file) in codebase.files.iter().enumerate() {
+            builder.file(file.path, file.kind);
+            let name = Named::of(file.path, place, &mut lookups);
+            let module = name.as_ref().map(Named::module);
+            if let Some(module) = &module {
+                builder.module(file.path, module);
             }
-            let named = matches!(looked.gives, Given::Several(_)).then(|| on_the_way.len() - 1);
-            for (at, files) in on_the_way.into_iter().enumerate() {
-                let several = files.len() > 1;
-                if several && files.contains(&place) {
-                    continue;
-                }
-                let mechanism = if named == Some(at) {
-                    IMPORT_STATEMENT
-                } else {
-                    PARENT_PACKAGE
-                };
-                let sure = if several {
-                    Certainty::Possible
-                } else {
-                    unsure(Certainty::Certain)
-                };
-                loaded.extend(files.iter().map(|target| (*target, mechanism, sure)));
-            }
-            gives
-                .edges
-                .extend(loaded.into_iter().filter(|edge| edge.0 != place));
+            let first = lookups.index().stands_first(place);
+            own.push(lookups.counted(first, place, module.as_deref()));
+            let lazy = LazyModules::of(file.facts);
+            let reader = Reader {
+                facts: file.facts,
+                named: name.as_ref(),
+                lazy: &lazy,
+                mode: codebase.lazy,
+            };
+            let read = |import| Statement::read(import, &reader);
+            let once = lookups.index().first(file.path) == Some(place);
+            let imports = file.facts.imports.iter().filter(|_| once);
+            statements.push(imports.map(read).collect());
+            named.push(name);
         }
-        gives
+        let made = codebase.files.iter().zip(&statements);
+        let makes = made.map(|(file, own)| Makes::of(file.facts, own)).collect();
+        Self {
+            codebase,
+            lookups,
+            named,
+            own,
+            any: vec![None; files],
+            statements,
+            makes,
+            sure: Sure::default(),
+        }
     }
 
-    /// Gives `builder` what `statement`, written in the file at `place`,
-    /// was read into beside its edges, each with the line on which the
-    /// statement starts (2.30 and 2.31 of `docs/spec/graph.md`), and each
-    /// statement that names an external package or writes a missing
-    /// import, to be counted; and keeps its edges among `edges`, those of
-    /// its file. `path` gives a file's path by its place.
-    fn put<'given>(
-        self,
-        builder: &mut Builder,
-        edges: &mut Edges,
-        path: &dyn Fn(usize) -> Option<&'given str>,
-        place: usize,
-        statement: &Statement<'_>,
-    ) {
-        let Some(from) = path(place) else {
-            return;
+    /// Returns the path of the file at `file` in the codebase's list.
+    fn path(&self, file: usize) -> Option<&'given str> {
+        self.codebase.files.get(file).map(|file| file.path)
+    }
+
+    /// Returns each file that asks names, once for each path: with the
+    /// project that stands first for it, its module name and the orders
+    /// that count for it.
+    fn askers(&self) -> Vec<Asker> {
+        let index = self.lookups.index();
+        let once = |(place, file): &(usize, &Written<'_>)| index.first(file.path) == Some(*place);
+        let files = self.codebase.files.iter().enumerate().filter(once);
+        let asker = |(place, _)| Asker {
+            first: index.stands_first(place),
+            file: place,
+            module: self
+                .named
+                .get(place)
+                .and_then(|named| named.as_ref().map(Named::module)),
+            own: self.own.get(place).copied().unwrap_or_default(),
         };
-        let line = NonZeroU32::new(statement.at.0);
-        for package in &self.external {
-            builder.external(from, package, statement.loads, line);
-            builder.statement_entering(from, package, statement.at);
+        files.map(asker).collect()
+    }
+
+    /// Returns the import of `asked` as the orders that count for the
+    /// file at `file` take the name that it is looked up by (2.56): those
+    /// that have the file's own project first; or, where on one of them
+    /// the name passes through a namespace package of which several
+    /// roots hold an `__init__.py`, those that have the projects in any
+    /// order (2.59).
+    fn outcomes(&mut self, file: usize, asked: &Asked<'_>) -> Outcomes {
+        let own = self.own.get(file).copied().unwrap_or_default();
+        let (name, from) = (asked.name.as_str(), asked.from);
+        let Some(first) = self.lookups.index().stands_first(file) else {
+            return self.lookups.imported(None, own, name, from);
+        };
+        if let Some(read) = self.lookups.imported_own_first(first, own, name, from) {
+            return read;
         }
-        for name in &self.missing {
-            builder.missing(from, name, statement.loads, line);
-            builder.statement_missing(from, statement.at);
+        let any = self.any.get(file).copied().flatten().unwrap_or_else(|| {
+            let named = self.named.get(file).and_then(Option::as_ref);
+            let module = named.map(Named::module);
+            self.lookups.counted(None, file, module.as_deref())
+        });
+        if let Some(kept) = self.any.get_mut(file) {
+            *kept = Some(any);
         }
-        for (target, mechanism, certainty) in self.edges {
-            let given = (certainty, line);
-            let kept = edges
-                .entry((target, statement.loads, mechanism))
-                .or_insert(given);
-            // A certain giving stands before a possible one, and of one
-            // certainty the least line, a line before none.
-            let rank =
-                |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
-            if rank(given) < rank(*kept) {
-                *kept = given;
+        self.lookups.imported(None, any, name, from)
+    }
+
+    /// Returns what the import of `asked` gives over `outcomes`, its
+    /// ways on the orders that count (2.57, 2.58).
+    fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
+        let (makes, statements) = (&self.makes, &self.statements);
+        let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
+        let sure = &mut self.sure;
+        let mut asking = Asking {
+            first: outcomes.first,
+            lookups: &mut self.lookups,
+            codebase: self.codebase,
+            statements,
+            makes,
+        };
+        let mut unsure = |binder: usize, name: &str, target: usize, group: Group| {
+            sure.unsure(&mut asking, binder, name, target, group)
+        };
+        let mut asks = Asks {
+            may_make: &may_make,
+            unsure: &mut unsure,
+        };
+        folded(outcomes.ways(), asked, &mut asks)
+    }
+
+    /// Returns the dotted `name` as the orders that count for the file
+    /// at `file` take it.
+    fn named(&mut self, file: usize, name: &str) -> Outcomes {
+        let asked = Asked {
+            name: name.to_owned(),
+            from: None,
+        };
+        self.outcomes(file, &asked)
+    }
+
+    /// Says to `builder` which of the names that several files bear the
+    /// `__init__.py` files of one namespace package bear (2.53): those
+    /// that, on an order that counts for one of their files, give an
+    /// `__init__.py` that extends its path, where two or more of the
+    /// package's portions hold one.
+    fn bear(&mut self, builder: &mut Builder) {
+        let mut bearers: BTreeMap<String, BTreeMap<&str, usize>> = BTreeMap::new();
+        let files = self.codebase.files.iter().enumerate();
+        for ((place, file), named) in files.zip(&self.named) {
+            if let Some(named) = named {
+                let files = bearers.entry(named.module()).or_default();
+                files.entry(file.path).or_insert(place);
+            }
+        }
+        for (name, files) in bearers.iter().filter(|(_, files)| files.len() > 1) {
+            let together = files.values().any(|place| {
+                let outcomes = self.named(*place, name);
+                outcomes.ways().any(|(_, way)| {
+                    let extends = matches!(way.part, Some(Stands::Extends(_)));
+                    let inits = self.lookups.index().with_an_init(&way.path);
+                    way.lacks.is_none() && extends && inits > 1
+                })
+            });
+            if together {
+                builder.namespace(name);
+            }
+        }
+    }
+
+    /// Gives `builder` what each import of each file gives: its edges,
+    /// each once for its file, and the external packages and the missing
+    /// imports of each statement.
+    fn edges(&mut self, builder: &mut Builder) {
+        for file in 0..self.statements.len() {
+            let Some(from) = self.path(file) else {
+                continue;
+            };
+            let mut edges = Edges::new();
+            let own = self.statements.get(file).cloned().unwrap_or_default();
+            for statement in &own {
+                let named = self.named.get(file).and_then(Option::as_ref);
+                let gives = match asked(&statement.import.imported, named) {
+                    Ok(asked) => {
+                        let outcomes = self.outcomes(file, &asked);
+                        self.gives(&outcomes, &asked)
+                    }
+                    Err(written) => Folded {
+                        missing: vec![written],
+                        ..Folded::default()
+                    },
+                };
+                gives.put(builder, &mut edges, (from, file), statement);
+            }
+            for ((target, loads, mechanism), (certainty, line)) in edges {
+                if let Some(to) = self.path(target) {
+                    builder.edge(from, to, certainty, loads, mechanism, line);
+                }
             }
         }
     }

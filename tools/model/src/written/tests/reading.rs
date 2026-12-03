@@ -6,14 +6,19 @@ use std::num::NonZeroU32;
 
 use crate::graph::{Certainty, Edge, IMPORT_STATEMENT, Loads};
 use crate::written::{
-    AsRead, Codebase, Entering, External, Found, Import, Imported, Missing, Origin, PARENT_PACKAGE,
-    Statement, Writing, read,
+    AsRead, Bound, Codebase, Entering, External, Found, Import, Imported, Missing, Origin,
+    PARENT_PACKAGE, Statement, Writing, read,
 };
 
 use super::owned;
 
+/// The line of a name that a file binds below its imports, which stand on
+/// its first line unless a test puts them elsewhere.
+pub(super) const BELOW: NonZeroU32 = NonZeroU32::MIN.saturating_add(1);
+
 /// Returns `codebase` of `files` under the top, with `imports` and the
-/// names that files bind at their top level, `binds`, read.
+/// names that files bind at their top level, `binds`, each on the second
+/// line of its file, read.
 pub(super) fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, &str)]) -> AsRead {
     read(&Codebase {
         files: owned(files),
@@ -24,7 +29,7 @@ pub(super) fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, 
             .collect(),
         binds: binds
             .iter()
-            .map(|&(file, name)| (file.to_owned(), name.to_owned()))
+            .map(|&(file, name)| Bound::on_line(file, name, BELOW))
             .collect(),
     })
 }
@@ -112,6 +117,7 @@ fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way
         loads: Loads::AtImport,
         statement: None,
         line: NonZeroU32::MIN,
+        binds: None,
     };
 
     let of = |import: &[Import]| {

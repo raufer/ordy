@@ -23,7 +23,7 @@ fn words(spelled: &str) -> Vec<String> {
 /// gives; each of `files`, a path and what it holds as the text spells
 /// it; and each of `asked`, a file with, for each order that the text
 /// spells, one answer as a line of the text says it.
-fn answered(
+pub(super) fn answered(
     roots: &str,
     last: &str,
     projects: &[(&str, &str)],
@@ -85,6 +85,6 @@ fn held(gives: Gives, fails: Failing, allowed: usize, counted: usize) -> Folded 
     }
 }
 
-mod allowed;
-mod counted;
+pub(super) mod allowed;
+pub(super) mod counted;
 mod roots;

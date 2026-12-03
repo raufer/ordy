@@ -8,27 +8,33 @@ use super::lookup::{Reading, Walker};
 use super::names::{Named, names};
 use super::order::Assumed;
 
+/// The name of the function by which a module answers for a name that it
+/// does not bind.
+const GETATTR: &str = "__getattr__";
+
 /// Returns whether `file` makes the name `name` at its top level
 /// whatever the order (2.24): where the codebase gives the name as bound
 /// there, by a definition or by an assignment, where the file binds
-/// `__getattr__`, and where it holds a star import that stands at
-/// import.
+/// `__getattr__`, by one of those or by an import, lazy or not, and
+/// where it holds a star import that stands at import.
 fn defines(file: &File, name: &str, codebase: &Codebase) -> bool {
-    let star = codebase.imports.iter().any(|(holder, import)| {
-        holder == file
-            && import.loads == Loads::AtImport
-            && matches!(import.imported, Imported::Star { .. })
-    });
-    codebase.binds(file, name) || codebase.binds(file, "__getattr__") || star
+    let answers = |(holder, import): &(File, Import)| {
+        let star =
+            import.loads == Loads::AtImport && matches!(import.imported, Imported::Star { .. });
+        holder == file && (star || import.binds.as_deref() == Some(GETATTR))
+    };
+    codebase.binds(file, name)
+        || codebase.binds(file, GETATTR)
+        || codebase.imports.iter().any(answers)
 }
 
 /// Returns whether `file` may have made the name that `import`, a
 /// statement of its own, imports from a module, by the line on which
 /// that statement starts: on a line above it, or on that line, the file
 /// binds the name or `__getattr__`, or holds a star import that stands
-/// at import, or another import of it binds the name. Python
-/// then takes the name from the module and does not load what the whole
-/// name gives (2.24).
+/// at import, or another import of it binds the name or `__getattr__`.
+/// Python then takes the name from the module and does not load what
+/// the whole name gives (2.24).
 fn bound_before(file: &File, import: &Import, codebase: &Codebase) -> bool {
     let Imported::Name { name, .. } = &import.imported else {
         return false;
@@ -36,15 +42,14 @@ fn bound_before(file: &File, import: &Import, codebase: &Codebase) -> bool {
     let by_a_definition = |binding: &Bound| {
         binding.file == *file
             && binding.line <= import.line
-            && (binding.name == *name || binding.name == "__getattr__")
+            && (binding.name == *name || binding.name == GETATTR)
     };
     let by_an_import = |(holder, other): &(File, Import)| {
         let star =
             other.loads == Loads::AtImport && matches!(other.imported, Imported::Star { .. });
-        holder == file
-            && other.line <= import.line
-            && !std::ptr::eq(other, import)
-            && (star || other.binds.as_deref() == Some(name))
+        let bound = other.binds.as_deref();
+        let makes = star || bound == Some(name) || bound == Some(GETATTR);
+        holder == file && other.line <= import.line && !std::ptr::eq(other, import) && makes
     };
     codebase.binds.iter().any(by_a_definition) || codebase.imports.iter().any(by_an_import)
 }
@@ -61,9 +66,10 @@ fn binding<'c>(file: &File, name: &str, codebase: &'c Codebase) -> Vec<&'c Impor
 }
 
 /// Returns whether `file` may make the name `name` at its top level
-/// where no module of that name is named (2.21, 2.24): by a definition,
-/// by an assignment, by `__getattr__`, by a star import that stands at
-/// import, or by an import that binds the name.
+/// where no module of that name is named (2.21), in the sense in which
+/// 2.24 says that a file makes a name: by a definition, by an
+/// assignment, by a `__getattr__` that it binds, by a star import that
+/// stands at import, or by an import that binds the name.
 pub(super) fn makes(file: &File, name: &str, codebase: &Codebase) -> bool {
     defines(file, name, codebase) || !binding(file, name, codebase).is_empty()
 }
@@ -73,7 +79,7 @@ pub(super) fn makes(file: &File, name: &str, codebase: &Codebase) -> bool {
 /// it loads only what it loads before the last part of its name.
 type AtImport<'c> = (&'c Imported, bool);
 
-/// Returns each way in which an order of `assumed` runs `file`, whose
+/// Returns each way in which an order of `assumed` reads `file`, whose
 /// names under the roots are `names`, the deepest root's first: as the
 /// module of the first of those names by which that order gives the
 /// file, or as no module, with what is then assumed (1.10).
@@ -156,8 +162,9 @@ fn each_names_or_one_loads(
 
 /// Returns whether, on every order of `assumed`, the file `binder` does
 /// not make the name `name` at its top level, or loads the file `named`
-/// (2.24, 2.52). The file is read, on each order, as the module that the
-/// order runs it as, whatever its own module name is. It makes the name
+/// (2.24, 2.52). The file is read, on each order, as the module of the
+/// first of its names under the roots for which that order gives it,
+/// whatever its own module name is. It makes the name
 /// where it defines it, and where an import of its own that binds the
 /// name names another file than `named` on that order; and it loads the
 /// file where a statement of its own that stands at import names it or

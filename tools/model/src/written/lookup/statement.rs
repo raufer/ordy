@@ -129,8 +129,9 @@ impl Walker<'_> {
     /// read by `a.b.c`; or, where that name gives nothing at its last
     /// part alone and `a.b` gives a file, by `a.b`, whose file the
     /// statement then names (2.17, 2.21), save where the failure is open
-    /// and that file may not make the name (2.24), which is then an
-    /// external package's (2.26).
+    /// and that file does not make the name, in the sense in which 2.24
+    /// says that a file makes one, which is then an external package's
+    /// (2.26).
     fn reading(&self, module: &str, name: Option<&str>, parts: &[&str], way: &Way) -> Reading {
         let looked = Looked::of(parts, way);
         let alone = |name: String, looked: Looked, binder: Option<File>| Reading {

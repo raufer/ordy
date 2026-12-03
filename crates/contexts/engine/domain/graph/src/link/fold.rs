@@ -57,11 +57,11 @@ pub(super) struct Asks<'asks> {
 /// of the name that it is looked up by (2.21, 2.26, 2.27). A name that
 /// gives a file names it; `from a.b import c` whose name gives nothing
 /// at `c` alone names the file of `a.b`, save where the failure is open
-/// and that file may not make the name, which is then an external
-/// package's; a statement that fails closed names the last file that
-/// its name gives on the way and writes a missing import; and one that
-/// fails open, or whose first part gives nothing, names an external
-/// package.
+/// and that file does not make the name, in the sense in which 2.24
+/// says that a file makes one, which is then an external package's; a
+/// statement that fails closed names the last file that its name gives
+/// on the way and writes a missing import; and one that fails open, or
+/// whose first part gives nothing, names an external package.
 fn on_a_way(
     way: &Way,
     asked: &Asked<'_>,

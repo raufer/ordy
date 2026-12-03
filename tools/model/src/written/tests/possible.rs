@@ -233,7 +233,7 @@ fn an_import_of_the_package_s_file_binds_the_name_where_it_names_another_file_on
 /// The files of the package `a.b` whose file is `r/a/b/__init__.py`, under the roots `r/a` and `r`, beside a module `b` under a root `x`: the package's file and its module `c`.
 const NEXT_OUT: [&str; 3] = ["r/a/b/__init__.py", "r/a/b/c.py", "x/b.py"];
 
-/// The package's file is read as the module that the order runs it as: where its name under the deepest root gives another file on that order, as the module of its name under the next root out.
+/// The package's file is read, on each order, as the module of the first of its names under the roots for which that order gives it: where its name under the deepest root gives another file on that order, as the module of its name under the next root out.
 ///
 /// Scenario: the roots `x`, `r/a` and `r` are given, in that order. `r/a/b/__init__.py` holds `from . import c` and binds `__getattr__`, beside the module `c.py`; `x/b.py` is a module, which the bare name `b` gives on that order, so that the package's file is `a.b`, by the root `r`, and its statement names `a.b.c`. `r/u.py` holds `from a.b import c`. `CPython` 3.15.2 answered through the repository's asker `[u] - r/a/b/__init__.py r/a/b/c.py`.
 ///
@@ -266,7 +266,7 @@ const FOUR: [(&str, &[&str]); 4] = [
     ("x", &["x"]),
 ];
 
-/// Where 2.24 asks whether the package's file loads the module, that file is read on each order as the module that this order runs it as, whatever its own module name is.
+/// Where 2.24 asks whether the package's file loads the module, that file is read on each order as the module of the first of its names under the roots for which this order gives it, whatever its own module name is.
 ///
 /// Scenario: the projects `d`, `r`, `r/a` and `x` each give their own folder as their root. `r/a/b/__init__.py` holds `from . import c` and binds `__getattr__`, beside the module `c.py`; its own module name is `b`, by its own project's root. `x/b.py` is a module, and `d/u.py` holds `from a.b import c`. On an order that has `x` before `r/a`, the bare name `b` gives the module of `x`, a run loads the package's file as `a.b`, and its statement names `a.b.c`. On each of the six orders that have `d` first, `CPython` 3.15.2 answered through the repository's asker `[u] - r/a/b/__init__.py r/a/b/c.py`.
 ///

@@ -154,9 +154,9 @@ fn an_import_that_names_the_module_through_one_of_two_packages_leaves_the_edge_p
     assert_eq!(said_of(&as_read, "d/u.py"), expected);
 }
 
-/// A package's file is read as the module that each order runs it as, and not as the module that the statement reached it by: the edge is possible where every run loads the module.
+/// A package's file is read, on each order, as the module of the first of its names under the roots for which that order gives it, and not as the module that the statement reached it by: the edge is possible where every run loads the module.
 ///
-/// Scenario: five projects each have their own folder as their one root: `d`, `r`, `r/a`, `x` and `y`. `d/u.py` holds `from a.b import c`. `r/a/b/__init__.py` binds `__path__`, holds `from . import c` under it and, under that, defines a `__getattr__`. `y/a/b/c.py` is the one module of that name, and `x/b/k.py` makes `x/b` a folder of the name `b`. Asked with `d/u.py` on each of the 120 orders of the five roots, `CPython` 3.15.2 ran `r/a/b/__init__.py` as `a.b` and loaded `y/a/b/c.py` on every one: run as `a.b`, the file's `from . import c` asks for `a.b.c`. The page reads the file as the module that each order runs it as (2.52): its name under the deeper root `r/a` is `b`, every order gives the file for `b`, and as `b` its statement asks for `b.c`, which nothing gives.
+/// Scenario: five projects each have their own folder as their one root: `d`, `r`, `r/a`, `x` and `y`. `d/u.py` holds `from a.b import c`. `r/a/b/__init__.py` binds `__path__`, holds `from . import c` under it and, under that, defines a `__getattr__`. `y/a/b/c.py` is the one module of that name, and `x/b/k.py` makes `x/b` a folder of the name `b`. Asked with `d/u.py` on each of the 120 orders of the five roots, `CPython` 3.15.2 ran `r/a/b/__init__.py` as `a.b` and loaded `y/a/b/c.py` on every one: run as `a.b`, the file's `from . import c` asks for `a.b.c`. The page reads the file, on each order, as the module of the first of its names under the roots for which that order gives it (2.52): its name under the deeper root `r/a` is `b`, every order gives the file for `b`, and as `b` its statement asks for `b.c`, which nothing gives.
 ///
 /// Expected behavior:
 /// - the edge from `d/u.py` to `r/a/b/__init__.py` is certain, by a parent package;
@@ -187,6 +187,77 @@ fn a_package_s_file_is_read_as_the_module_that_each_order_runs_it_as() {
     let expected = [
         format!("r/a/b/__init__.py Certain {PARENT_PACKAGE}"),
         format!("y/a/b/c.py Possible {IMPORT_STATEMENT}"),
+    ];
+    assert_eq!(said_of(&as_read, "d/u.py"), expected);
+}
+
+/// An import that binds `__getattr__` in the `__init__.py` of a package that extends its path makes the name that the package lacks: `from ns import c` names that file, and no external package.
+///
+/// Scenario: under the top, `ns/__init__.py` binds `__path__` and holds `from ._g import __getattr__`; `ns/_g.py` defines a `__getattr__` that answers for every name; and `u.py` holds `from ns import c`. The name `ns.c` gives nothing, and a folder outside the codebase may hold it. Asked with `u.py`, `CPython` 3.15.2 ran `ns/__init__.py` and raised nothing; with the import taken out of that file it raised an `ImportError` for the name `c`.
+///
+/// Expected behavior:
+/// - the one edge of `u.py` goes to `ns/__init__.py`, certain, by its import statement;
+/// - the reading holds no external package and no missing import.
+#[test]
+fn a_getattr_that_an_extending_package_s_file_imports_names_that_file() {
+    let files = ["ns/__init__.py", "ns/_g.py", "u.py"];
+    let answers = relative(1, "_g", "__getattr__").binding("__getattr__");
+    let imports = [
+        ("ns/__init__.py", answers),
+        ("u.py", name("ns", "c").binding("c")),
+    ];
+    let binds = [("ns/__init__.py", "__path__"), ("ns/_g.py", "__getattr__")];
+
+    let as_read = read(&given(&files, &["."], &imports, &binds));
+
+    let expected = [format!("ns/__init__.py Certain {IMPORT_STATEMENT}")];
+    assert_eq!(said_of(&as_read, "u.py"), expected);
+    assert_eq!(as_read.external, BTreeSet::new());
+    assert_eq!(as_read.missing, BTreeSet::new());
+}
+
+/// Where an import of the package's file names the module on some orders alone, and a statement of that file loads the module on the others, the edge is certain: each order is asked for itself.
+///
+/// Scenario: five projects each have their own folder as their one root: the top, `d`, `m`, `r` and `r/w`. `m/w/__init__.py` binds `__path__` and holds `lazy import c` and under it `import r.w.c`. The codebase holds `c.py`, `r/w/c.py` and `r/w/r/w/c.py`, and `d/u.py` holds `from w import c`, which names `r/w/c.py`: the package `w` extends over the folder `r/w`. The lazy import binds `c`: on the orders that have the root `r/w` before the top it names `r/w/c.py`, the module itself, and on the others `c.py`. And `import r.w.c` loads `r/w/c.py` on the orders that have the top before `r/w`, and `r/w/r/w/c.py` on the others. Run with `d/u.py` on each of the 120 orders of the five roots, `CPython` 3.15.2 held `r/w/c.py` among its modules on every one: as `r.w.c` on the 60 that have the top first of the two, and as `c`, once the name is read from the package, on the other 60.
+///
+/// Expected behavior:
+/// - the edge from `d/u.py` to `m/w/__init__.py` is certain, by a parent package;
+/// - its edge to `r/w/c.py` is certain: on each order either the import that binds `c` names that file, or the statement under it loads it.
+#[test]
+fn an_edge_is_certain_where_each_order_names_the_module_or_loads_it() {
+    let files = [
+        "c.py",
+        "d/u.py",
+        "m/w/__init__.py",
+        "r/w/c.py",
+        "r/w/r/w/c.py",
+    ];
+    let projects: [(&str, &[&str]); 5] = [
+        (".", &["."]),
+        ("d", &["d"]),
+        ("m", &["m"]),
+        ("r", &["r"]),
+        ("r/w", &["r/w"]),
+    ];
+    let init = "m/w/__init__.py";
+    let second = NonZeroU32::MIN.saturating_add(1);
+    let lazy = Import::module("c", Loads::Later).binding("c");
+    let imports = [
+        ("d/u.py", name("w", "c").binding("c")),
+        (init, lazy),
+        (init, module("r.w.c").binding("r").on_line(second)),
+    ];
+
+    let as_read = read(&by_project(
+        &files,
+        &projects,
+        &imports,
+        &[(init, "__path__")],
+    ));
+
+    let expected = [
+        format!("m/w/__init__.py Certain {PARENT_PACKAGE}"),
+        format!("r/w/c.py Certain {IMPORT_STATEMENT}"),
     ];
     assert_eq!(said_of(&as_read, "d/u.py"), expected);
 }

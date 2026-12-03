@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Whether, on some order of a way, the file of `a.b` makes the name `c` without loading the file of `a.b.c`: it makes the name where it defines it, or where an import of its own that binds it names another file on that order; and it loads the module where a statement of its own that stands at import names that file or loads it on the way, the file read as the module that each order runs it as; a statement `from a.b import c` of its own by whose line the file may have made the name `c` loads only what it loads before the last part of its name (2.24 and 2.52 of `docs/spec/graph.md`).
+//! Whether, on some order of a way, the file of `a.b` makes the name `c` without loading the file of `a.b.c`: it makes the name where it defines it, or where an import of its own that binds it names another file on that order; and it loads the module where a statement of its own that stands at import names that file or loads it on the way, the file read, on each order, as the module of the first of its names under the roots for which that order gives it; a statement `from a.b import c` of its own by whose line the file may have made the name `c` loads only what it loads before the last part of its name (2.24 and 2.52 of `docs/spec/graph.md`).
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,7 @@ use facts::Imported;
 
 use super::codebase::Codebase;
 use super::fold::named;
-use super::makes::Makes;
+use super::makes::{GETATTR, Makes};
 use super::names::Named;
 use super::order::{Assumed, Group};
 use super::statement::{Statement, asked};
@@ -71,7 +71,8 @@ struct AtImport<'given> {
     /// What the import names.
     imported: &'given Imported,
     /// Whether it is `from a.b import c` in a file that may have made the
-    /// name `c` by the line on which its statement starts: Python then
+    /// name `c` by the line on which its statement starts, `__getattr__`
+    /// bound by then among the ways: Python then
     /// takes the name from the module and does not load what the whole
     /// name gives (2.24).
     bound_before: bool,
@@ -203,7 +204,8 @@ impl<'given> Asking<'_, '_, 'given> {
             };
             let line = statement.at.0;
             let binds = |other: &Statement<'_>| {
-                !std::ptr::eq(other, statement) && other.at.0 <= line && other.makes() == Some(name)
+                let makes = [Some(name.as_str()), Some(GETATTR)].contains(&other.makes());
+                !std::ptr::eq(other, statement) && other.at.0 <= line && makes
             };
             makes.is_some_and(|makes| makes.defines_by(name, line)) || own.iter().any(binds)
         };
@@ -233,7 +235,7 @@ impl<'given> Asking<'_, '_, 'given> {
             let state = self.lookups.look_up(self.first, group, &named.module());
             let ways = self.lookups.ways(state);
             // The ways part the orders of the group among them: where
-            // each gives the file, each order runs it as that module.
+            // each gives the file, each order reads it as that module.
             if !ways.iter().all(|way| way.gives() == Some(binder.file)) {
                 return None;
             }
@@ -254,7 +256,7 @@ impl<'given> Asking<'_, '_, 'given> {
         (!on_some).then_some(false)
     }
 
-    /// Returns each way in which an order that assumes `assumed` runs
+    /// Returns each way in which an order that assumes `assumed` reads
     /// `binder`: as the module of the first of its names by which that
     /// order gives the file, by that name's place, or as no module, with
     /// what is then assumed (1.10).
@@ -362,7 +364,8 @@ impl Sure {
     /// Returns whether the file `binder` loads the file `target` on
     /// every order of `group` (2.24): where a statement of its own that
     /// stands at import names that file or loads it on the way, the
-    /// file read as the module that the order runs it as.
+    /// file read, on each order, as the module of the first of its names
+    /// under the roots for which that order gives it.
     fn loads(
         &mut self,
         asking: &mut Asking<'_, '_, '_>,

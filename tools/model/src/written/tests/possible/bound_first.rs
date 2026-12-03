@@ -18,8 +18,8 @@ const CORE: &str = "pkg/core.py";
 /// Returns how sure the edge from `from` to `pkg/core.py` is, where
 /// `user.py` holds `from pkg import core` and `pkg/__init__.py` holds the
 /// imports `own`, each on its line, and binds each name of `made` on the
-/// line given with it; `other.py`, which binds `core`, stands beside
-/// them.
+/// line given with it; `other.py`, which binds `core`, and `pkg/d.py`
+/// stand beside them.
 pub(super) fn to_core(from: &str, own: &[Import], made: &[(&str, u32)]) -> Certainty {
     let line = |line: u32| NonZeroU32::new(line).unwrap();
     let asks = ("user.py".to_owned(), name("pkg", "core").binding("core"));
@@ -27,7 +27,7 @@ pub(super) fn to_core(from: &str, own: &[Import], made: &[(&str, u32)]) -> Certa
     let made = made.iter();
     let made = made.map(|&(name, at)| Bound::on_line(INIT, name, line(at)));
     let codebase = Codebase {
-        files: owned(&["other.py", INIT, CORE, "user.py"]),
+        files: owned(&["other.py", INIT, CORE, "pkg/d.py", "user.py"]),
         found: Found::Given(owned(&["."])),
         imports: own.chain([asks]).collect(),
         binds: made
@@ -113,5 +113,67 @@ fn a_from_statement_of_the_package_s_file_loads_the_module_only_where_the_name_i
             certain,
             "loaded first, member {member}"
         );
+    }
+}
+
+/// An import that binds `__getattr__` makes every name, as a definition of that function does: lazy or not, under another name or its own, and by its line.
+///
+/// Scenario: `user.py` holds `from pkg import core`, beside `pkg/core.py` and `other.py`, which binds `core` and defines a `__getattr__` that answers for every name, bound as `h` too. The members are 5 files `pkg/__init__.py`: one that holds `from other import __getattr__` alone; three that hold `from . import core` under an import that binds `__getattr__`, which is `from other import __getattr__`, `from other import h as __getattr__` and `lazy from other import __getattr__`; and one that holds `from . import core` above `from other import __getattr__`. Asked with `user.py` on each, `CPython` 3.15.2 held `pkg/core.py` among its modules with the fifth alone.
+///
+/// Expected behavior:
+/// - with the first, the edge from `user.py` to `pkg/core.py` is possible;
+/// - with each of the three, that edge is possible, and so is the edge from `pkg/__init__.py` to `pkg/core.py`;
+/// - with the fifth, both edges are certain.
+#[test]
+fn an_import_that_binds_getattr_makes_every_name_as_a_definition_of_it_does() {
+    let second = NonZeroU32::MIN.saturating_add(1);
+    let own = || relative(1, "", "core").binding("core");
+    let answers = || name("other", "__getattr__").binding("__getattr__");
+    let renamed = name("other", "h").binding("__getattr__");
+    let lazy = Import::name("other", "__getattr__", Loads::Later).binding("__getattr__");
+    let possible = (Certainty::Possible, Certainty::Possible);
+
+    let alone = to_core("user.py", &[answers()], &[]);
+    let above = of_both(&[answers(), own().on_line(second)], &[]);
+    let renamed_above = of_both(&[renamed, own().on_line(second)], &[]);
+    let lazy_above = of_both(&[lazy, own().on_line(second)], &[]);
+    let below = of_both(&[own(), answers().on_line(second)], &[]);
+
+    assert_eq!(alone, Certainty::Possible);
+    assert_eq!(above, possible);
+    assert_eq!(renamed_above, possible);
+    assert_eq!(lazy_above, possible);
+    assert_eq!(below, (Certainty::Certain, Certainty::Certain));
+}
+
+/// A name is made from the first line that binds it, and what binds it on the line of the `from` statement itself is read as standing before that statement.
+///
+/// Scenario: `user.py` holds `from pkg import core`, beside `pkg/core.py`, `pkg/d.py` and `other.py`, which binds `core` and a `__getattr__`. The members are 6 files `pkg/__init__.py`. Two bind the name above the statement and again under it: `core = 1`, `from . import core`, `core = 2` on three lines; and `from other import *`, `from . import core`, `from other import *`. Three hold the statement and a binder on one line: `core = 1; from . import core`, `from other import core; from . import core` and `from other import __getattr__; from . import core`. The sixth binds the name in the statement's own list: `from . import d as core, core`. Asked with `user.py` on each, `CPython` 3.15.2 held `pkg/core.py` among its modules with the sixth alone: a `from` statement imports every name of its list before it binds one of them.
+///
+/// Expected behavior:
+/// - with each of the first five, the edge from `user.py` to `pkg/core.py` is possible, and so is the edge from `pkg/__init__.py` to it;
+/// - with the sixth, both edges are possible where Python loads the module: 2.24 reads a name that another import binds on the statement's line as made by that line, and section 5 of the page says so of a statement's own list.
+#[test]
+fn a_name_is_made_from_its_first_line_and_a_binder_on_the_statement_s_line_stands_before_it() {
+    let line = |line: u32| NonZeroU32::new(line).unwrap();
+    let own = || relative(1, "", "core").binding("core");
+    let elsewhere = name("other", "core").binding("core");
+    let answers = name("other", "__getattr__").binding("__getattr__");
+    let listed = relative(1, "", "d").binding("core");
+    let members: [Member; 6] = [
+        (vec![own().on_line(line(2))], &[("core", 1), ("core", 3)]),
+        (
+            vec![star(), own().on_line(line(2)), star().on_line(line(3))],
+            &[],
+        ),
+        (vec![own()], &[("core", 1)]),
+        (vec![elsewhere, own()], &[]),
+        (vec![answers, own()], &[]),
+        (vec![listed, own()], &[]),
+    ];
+
+    for (member, (imports, made)) in members.iter().enumerate() {
+        let possible = (Certainty::Possible, Certainty::Possible);
+        assert_eq!(of_both(imports, made), possible, "member {member}");
     }
 }

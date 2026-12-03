@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the file of `a.b` makes and what it loads, asked on each order that counts for a statement `from a.b import c`: the name that an import of that file binds, and the module that each order runs that file as (2.24, 2.52 and 2.57 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
+//! What the file of `a.b` makes and what it loads, asked on each order that counts for a statement `from a.b import c`: the name that an import of that file binds, and the module that each order reads that file as (2.24, 2.52 and 2.57 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{
@@ -88,7 +88,7 @@ const FOUR: [(&str, &[&str]); 4] = [
     ("x", &["x"]),
 ];
 
-/// The package's file is read as the module that the order runs it as: where its name under the deepest root gives another file on that order, as the module of its name under the next root out.
+/// The package's file is read, on each order, as the module of the first of its names under the roots for which that order gives it: where its name under the deepest root gives another file on that order, as the module of its name under the next root out.
 ///
 /// Scenario: the roots `x`, `r/a` and `r` are given, in that order. `r/a/b/__init__.py` holds `from . import c` and binds `__getattr__`, beside the module `c.py`; `x/b.py` is a module, which the bare name `b` gives on that order, so that the package's file is `a.b`, by the root `r`, and its statement names `a.b.c`. `r/u.py` holds `from a.b import c`. `CPython` 3.15.2 answered through the repository's asker `[u] - r/a/b/__init__.py r/a/b/c.py`.
 ///
@@ -108,7 +108,7 @@ fn the_package_s_file_is_read_as_the_module_of_its_name_under_the_next_root_out(
     assert_eq!(loaded(&graph, "r/u.py"), expected);
 }
 
-/// Where 2.24 asks whether the package's file loads the module, that file is read on each order as the module that this order runs it as, whatever its own module name is.
+/// Where 2.24 asks whether the package's file loads the module, that file is read on each order as the module of the first of its names under the roots for which this order gives it, whatever its own module name is.
 ///
 /// Scenario: the projects `d`, `r`, `r/a` and `x` each state their own folder as their root. `r/a/b/__init__.py` holds `from . import c` and binds `__getattr__`, beside the module `c.py`; its own module name is `b`, by its own project's root. `x/b.py` is a module, and `d/u.py` holds `from a.b import c`. On an order that has `x` before `r/a`, the bare name `b` gives the module of `x`, a run loads the package's file as `a.b`, and its statement names `a.b.c`. On each of the six orders that have `d` first, `CPython` 3.15.2 answered through the repository's asker `[u] - r/a/b/__init__.py r/a/b/c.py`.
 ///
@@ -334,9 +334,9 @@ fn an_import_that_names_the_module_through_one_of_two_packages_leaves_the_edge_p
     assert_eq!(of_the_user, expected);
 }
 
-/// A package's file is read as the module that each order runs it as, and not as the module that the statement reached it by: the edge is possible where every run loads the module.
+/// A package's file is read, on each order, as the module of the first of its names under the roots for which that order gives it, and not as the module that the statement reached it by: the edge is possible where every run loads the module.
 ///
-/// Scenario: five projects each have their own folder as their one root: `d`, `r`, `r/a`, `x` and `y`. `d/u.py` holds `from a.b import c`. `r/a/b/__init__.py` binds `__path__`, holds `from . import c` under it and, under that, defines a `__getattr__`. `y/a/b/c.py` is the one module of that name, and `x/b/k.py` makes `x/b` a folder of the name `b`. Asked with `d/u.py` on each of the 120 orders of the five roots, `CPython` 3.15.2 ran `r/a/b/__init__.py` as `a.b` and loaded `y/a/b/c.py` on every one: run as `a.b`, the file's `from . import c` asks for `a.b.c`. The page reads the file as the module that each order runs it as (2.52): its name under the deeper root `r/a` is `b`, every order gives the file for `b`, and as `b` its statement asks for `b.c`, which nothing gives.
+/// Scenario: five projects each have their own folder as their one root: `d`, `r`, `r/a`, `x` and `y`. `d/u.py` holds `from a.b import c`. `r/a/b/__init__.py` binds `__path__`, holds `from . import c` under it and, under that, defines a `__getattr__`. `y/a/b/c.py` is the one module of that name, and `x/b/k.py` makes `x/b` a folder of the name `b`. Asked with `d/u.py` on each of the 120 orders of the five roots, `CPython` 3.15.2 ran `r/a/b/__init__.py` as `a.b` and loaded `y/a/b/c.py` on every one: run as `a.b`, the file's `from . import c` asks for `a.b.c`. The page reads the file, on each order, as the module of the first of its names under the roots for which that order gives it (2.52): its name under the deeper root `r/a` is `b`, every order gives the file for `b`, and as `b` its statement asks for `b.c`, which nothing gives.
 ///
 /// Expected behavior:
 /// - the edge from `d/u.py` to `r/a/b/__init__.py` is certain, by a parent package;
@@ -369,6 +369,46 @@ fn a_package_s_file_is_read_as_the_module_that_each_order_runs_it_as() {
     let expected = [
         format!("r/a/b/__init__.py Certain {PARENT_PACKAGE}"),
         format!("y/a/b/c.py Possible {IMPORT_STATEMENT}"),
+    ];
+    assert_eq!(of_the_user, expected);
+}
+
+/// Where an import of the package's file names the module on some orders alone, and a statement of that file loads the module on the others, the edge is certain: each order is asked for itself.
+///
+/// Scenario: five projects each have their own folder as their one root: the top, `d`, `m`, `r` and `r/w`. `m/w/__init__.py` binds `__path__` and holds `lazy import c` and under it `import r.w.c`. The codebase holds `c.py`, `r/w/c.py` and `r/w/r/w/c.py`, and `d/u.py` holds `from w import c`, which names `r/w/c.py`: the package `w` extends over the folder `r/w`. The lazy import binds `c`: on the orders that have the root `r/w` before the top it names `r/w/c.py`, the module itself, and on the others `c.py`. And `import r.w.c` loads `r/w/c.py` on the orders that have the top before `r/w`, and `r/w/r/w/c.py` on the others. Run with `d/u.py` on each of the 120 orders of the five roots, `CPython` 3.15.2 held `r/w/c.py` among its modules on every one: as `r.w.c` on the 60 that have the top first of the two, and as `c`, once the name is read from the package, on the other 60.
+///
+/// Expected behavior:
+/// - the edge from `d/u.py` to `m/w/__init__.py` is certain, by a parent package;
+/// - its edge to `r/w/c.py` is certain: on each order either the import that binds `c` names that file, or the statement under it loads it.
+#[test]
+fn an_edge_is_certain_where_each_order_names_the_module_or_loads_it() {
+    let empty = || says(vec![], vec![]);
+    let mut lazy = module("c");
+    lazy.item.lazy = true;
+    let init = says(
+        vec![on_line(lazy, 2), on_line(module("r.w.c"), 3)],
+        vec![defines("__path__", &[])],
+    );
+    let files = [
+        ("c.py", empty()),
+        ("d/u.py", says(vec![from("w", "c")], vec![])),
+        ("m/w/__init__.py", init),
+        ("r/w/c.py", empty()),
+        ("r/w/r/w/c.py", empty()),
+    ];
+    let found = stated(&[
+        (".", &["."]),
+        ("d", &["d"]),
+        ("m", &["m"]),
+        ("r", &["r"]),
+        ("r/w", &["r/w"]),
+    ]);
+
+    let of_the_user = said_of(&files, &found, "d/u.py");
+
+    let expected = [
+        format!("m/w/__init__.py Certain {PARENT_PACKAGE}"),
+        format!("r/w/c.py Certain {IMPORT_STATEMENT}"),
     ];
     assert_eq!(of_the_user, expected);
 }

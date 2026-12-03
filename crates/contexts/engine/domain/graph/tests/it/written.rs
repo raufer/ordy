@@ -259,7 +259,9 @@ fn origin(rng: &mut Rng, spelled: &[String]) -> Origin {
     }
 }
 
-/// Returns a drawn import, whose names are mostly among `spelled`.
+/// Returns a drawn import, whose names are mostly among `spelled`; one
+/// in five that is no star import is given another name to bind, which
+/// is `__getattr__` for one in seven of those.
 fn statement(rng: &mut Rng, spelled: &[String]) -> Statement {
     let imported = match rng.usize(0..10) {
         0 | 1 => Imported::Module {
@@ -288,7 +290,8 @@ fn statement(rng: &mut Rng, spelled: &[String]) -> Statement {
     let star = matches!(imported, Imported::Star { .. });
     Statement {
         imported,
-        alias: (!star && rng.usize(0..5) == 0).then(|| one(rng, &["a", "b", "c"])),
+        alias: (!star && rng.usize(0..5) == 0)
+            .then(|| one(rng, &["a", "b", "c", "a", "b", "c", "__getattr__"])),
         stands: rng.choice(STANDS).unwrap_or(Stands::Top),
         line: NonZeroU32::new(rng.u32(2..=9)).unwrap_or(NonZeroU32::MIN),
         lazy: rng.usize(0..4) == 0,
@@ -340,7 +343,8 @@ fn as_a_module(imports: &[Statement]) -> Option<Statement> {
 /// file with up to 5 imports, one file in two with one of them written
 /// once more on a drawn line, one in three with its first `from a import
 /// b` written as `import a.b` on the line below, and up to 3 definitions,
-/// `__getattr__` and `__path__` among their names.
+/// `__getattr__` and `__path__` among their names; `__getattr__` is also
+/// among the names that an import is given to bind.
 pub(crate) fn written(rng: &mut Rng) -> Written {
     drawn(rng, Under::Given)
 }

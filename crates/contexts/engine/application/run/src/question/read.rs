@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A question's words read: its point, and each part that writes a selector, read from the home (1.4, 1.5 and 1.8 of `docs/spec/questions.md`).
 
-use graph::{Builder, Certainty, Followed, Graph, Head, Point, Selector, Signs};
+use graph::{Certainty, Followed, Graph, Head, Point, Selector, Signs};
 
 use super::asked::{Part, Question, Unasked};
 
@@ -67,23 +67,20 @@ pub(crate) const fn strict(followed: &Followed) -> Signs<'_> {
 
 /// Returns the selector that `text`, the part `part`, writes, read from
 /// `home`; refused where it writes none, or names the member in hand,
-/// which no graph gives, as the empty graph shows.
-fn selector(text: &str, home: &str, part: Part) -> Result<Selector, Unasked> {
+/// which no graph gives, as `empty`, a graph of nothing, shows.
+fn selector(
+    text: &str,
+    home: &str,
+    part: Part,
+    empty: &Graph<'_, Head>,
+) -> Result<Selector, Unasked> {
     let read = Selector::read(text, home).map_err(|refusal| Unasked::NoSelector {
         part,
         at: refusal.at,
         why: refusal.reason.to_string(),
     })?;
-    let empty = Builder::default()
-        .freeze()
-        .map_err(|fault| Unasked::NoSelector {
-            part,
-            at: 0,
-            why: fault.to_string(),
-        })?;
     let followed = Followed::up_to(Point::Mentioned);
-    let graph: Graph<'_, Head> = Graph::of(&empty);
-    match read.set(&graph, strict(&followed), None) {
+    match read.set(empty, strict(&followed), None) {
         Ok(_) => Ok(read),
         Err(unbound) => Err(Unasked::NoSelector {
             part,
@@ -95,17 +92,22 @@ fn selector(text: &str, home: &str, part: Part) -> Result<Selector, Unasked> {
 
 impl Read {
     /// Returns `question` read, its relative paths from `home`, the
-    /// current folder's path from the top.
+    /// current folder's path from the top, each selector asked of `empty`,
+    /// a graph of nothing, to refuse one that names the member in hand.
     ///
     /// # Errors
     ///
     /// [`Unasked::NoPoint`], where its point is none;
     /// [`Unasked::NoSelector`], for the first part, in the order of
     /// [`Part`], that writes no selector or names the member in hand.
-    pub(crate) fn of(question: &Question, home: &str) -> Result<Self, Unasked> {
+    pub(crate) fn of(
+        question: &Question,
+        home: &str,
+        empty: &Graph<'_, Head>,
+    ) -> Result<Self, Unasked> {
         let point = point(question)?;
         let given =
-            |text: Option<&String>, part| text.map(|text| selector(text, home, part)).transpose();
+            |text: Option<&String>, part| text.map(|text| selector(text, home, part, empty)).transpose();
         Ok(Self {
             point,
             when: question.when.as_ref().map(|_| point),

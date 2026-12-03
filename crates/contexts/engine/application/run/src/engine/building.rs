@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use graph::{Direction, Graph, Snapshot};
+use graph::{BuildError, Builder, Direction, Graph, Snapshot};
 use ports::{NotATree, Parser, Projects, Revision, Tree, TreeError, WorkingTrees};
 
 use super::asked::Asked;
@@ -108,10 +108,19 @@ fn frozen(
     let found = build::roots_found(read, given).map_err(|unfound| unbuilt(folder, &unfound))?;
     let builder = build::linked(read, &found).map_err(|twice| unbuilt(folder, &twice))?;
     let statements = builder.statements();
-    let snapshot = builder
-        .freeze()
-        .map_err(|refused| unbuilt(folder, &refused))?;
+    let snapshot = opened(builder).map_err(|refused| unbuilt(folder, &refused))?;
     Ok((snapshot, build::Linked { found, statements }))
+}
+
+/// Returns the graph that `builder` holds, frozen and opened to be asked:
+/// the one place where a graph is opened, so that a graph kept between
+/// questions changes this alone.
+///
+/// # Errors
+///
+/// The [`BuildError`] of a content that makes no graph.
+fn opened(builder: Builder) -> Result<Snapshot, BuildError> {
+    builder.freeze()
 }
 
 /// Returns the profile of the codebase `read` from the files at `revision` under `folder`, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, a project passed over named with why.
@@ -147,7 +156,8 @@ where
             .trees
             .holding(Path::new(folder))
             .map_err(|refused| unanswered(folder, refused))?;
-        let words = Read::of(question, &home)?;
+        let empty = opened(Builder::default()).map_err(|refused| unbuilt(folder, &refused))?;
+        let words = Read::of(question, &home, &Graph::of(&empty))?;
         let read = build::read(&tree, &self.outside.parser, &self.outside.projects)
             .map_err(|refused| not_read(folder, refused))?;
         let (snapshot, _) = frozen(folder, &read, asked.roots())?;

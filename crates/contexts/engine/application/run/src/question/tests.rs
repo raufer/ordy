@@ -62,10 +62,15 @@ fn asking(asked: &str, to: Option<&str>) -> Question {
     }
 }
 
+/// Returns the graph of nothing, against which a question's selectors are read.
+fn nothing() -> Snapshot {
+    Builder::default().freeze().unwrap()
+}
+
 /// Returns what `why` answers of `question` on the shop, read from `home`.
 fn asked_why(question: &Question, home: &str) -> Result<Chain, Unasked> {
     let snapshot = shop();
-    why(&Graph::<Head>::of(&snapshot), &Read::of(question, home)?)
+    why(&Graph::<Head>::of(&snapshot), &Read::of(question, home, &Graph::of(&nothing()))?)
 }
 
 /// Returns what `reach` or `dependents` answers of `question` on the shop, read from the top.
@@ -73,7 +78,7 @@ fn asked_reached(question: &Question, direction: Direction) -> Result<Members, U
     let snapshot = shop();
     reached(
         &Graph::<Head>::of(&snapshot),
-        &Read::of(question, "")?,
+        &Read::of(question, "", &Graph::of(&nothing()))?,
         direction,
     )
 }
@@ -327,7 +332,8 @@ fn a_reach_lists_every_member_with_how_surely() {
 /// - the fourth as no selector at its set to avoid, at the byte 0.
 #[test]
 fn words_that_ask_nothing_are_refused_before_any_graph() {
-    let read = |question: Question| Read::of(&question, "").map(|_| ());
+    let empty = nothing();
+    let read = |question: Question| Read::of(&question, "", &Graph::of(&empty)).map(|_| ());
     let part = |refused: Result<(), Unasked>| {
         refused.err().and_then(|unasked| {
             if let Unasked::NoSelector { part, at, .. } = unasked {

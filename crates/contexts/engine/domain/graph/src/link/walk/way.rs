@@ -67,6 +67,8 @@ impl Way {
 
     /// Returns whether every order of the way loads `file`.
     pub(in crate::link) fn loads(&self, file: usize) -> bool {
+        #[cfg(test)]
+        counted::look();
         self.every.binary_search(&file).is_ok()
     }
 
@@ -74,6 +76,8 @@ impl Way {
     /// last part of the name: for a part other than the one that the
     /// whole name gives.
     pub(in crate::link) fn loads_before_the_last(&self, file: usize) -> bool {
+        #[cfg(test)]
+        counted::look();
         let given = usize::from(self.gives() == Some(file));
         let times = self.every.iter().filter(|loaded| **loaded == file);
         times.count() > given

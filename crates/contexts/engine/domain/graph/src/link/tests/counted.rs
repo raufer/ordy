@@ -196,10 +196,10 @@ fn linking_asks_of_the_holders_of_a_package_once_and_not_once_for_each_project_f
 
 /// Ways that are alike are made one by a visit of each file that each of them met, and of no file for each other way.
 ///
-/// Scenario: the members are the codebases of 8, 16 and 32 projects that each hold the packages `a` and `a.b`, whose `__init__.py` bind `__path__`, and a module of their own in them. The first project's module is read with the projects in any order, and then the whole codebase is linked; the files visited where ways are made one are counted for each. A way of `a.b` is of one `__init__.py` of `a` and the one of `a.b` beside it, so that no two are alike; the ways of a module are, one for each project, and each met three files: those two and the module.
+/// Scenario: the members are the codebases of 8, 16 and 32 projects that each hold the packages `a` and `a.b`, whose `__init__.py` bind `__path__`, and a module of their own in them. The first project's module is read with the projects in any order, and then the whole codebase is linked; the files visited where ways are made one are counted for each, and, while the module is read, the ways asked whether every order of them loads a file. A way of `a.b` is of one `__init__.py` of `a` and the one of `a.b` beside it, so that no two are alike; the ways of a module are, one for each project, and each met three files: those two and the module.
 ///
 /// Expected behavior:
-/// - the one module is read with three visits for each project: 24, 48 and 96;
+/// - the one module is read with three visits for each project: 24, 48 and 96, and no way is asked whether it loads a file: the merge does not look for one file in each way, which would ask each of the ways for each file that each of them met, 8 times 24 for the 8;
 /// - the whole codebase is linked with as many for each of its modules, each read in any order once: three times the square of the projects, 192, 768 and 3,072, for as many names as projects, each of as many ways.
 #[test]
 fn ways_are_made_one_by_one_visit_of_each_file_that_each_of_them_met() {
@@ -208,8 +208,9 @@ fn ways_are_made_one_by_one_visit_of_each_file_that_each_of_them_met() {
             let (index, orders) = Lookup::of(codebase);
             let mut lookups = Lookups::new(&index, orders);
             counted::visited();
+            counted::looked();
             lookups.look_up(None, NOTHING, "a.b.m0");
-            let of_a_module = counted::visited();
+            let of_a_module = (counted::visited(), counted::looked());
             link(codebase).unwrap();
             (of_a_module, counted::visited())
         })
@@ -219,9 +220,9 @@ fn ways_are_made_one_by_one_visit_of_each_file_that_each_of_them_met() {
     let of_16 = visits(16);
     let of_32 = visits(32);
 
-    assert_eq!(of_8, (3 * 8, 3 * 8 * 8));
-    assert_eq!(of_16, (3 * 16, 3 * 16 * 16));
-    assert_eq!(of_32, (3 * 32, 3 * 32 * 32));
+    assert_eq!(of_8, ((3 * 8, 0), 3 * 8 * 8));
+    assert_eq!(of_16, ((3 * 16, 0), 3 * 16 * 16));
+    assert_eq!(of_32, ((3 * 32, 0), 3 * 32 * 32));
 }
 
 /// Returns a codebase of `projects` projects, each of one root, its own folder, that holds one package of its own, with a module in it, and shares no name with another.

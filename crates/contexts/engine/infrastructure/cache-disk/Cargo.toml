@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "ordy-cache-disk"
+description = "The cache on disk: what is kept by its key, and the frozen graph's file mapped into memory."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The trait that this crate implements; the facts' codec, whose major and
+# extractor name the folder that a pack stands in; and SHA-256, from
+# RustCrypto's `sha2` in pure Rust at the line that the facts take it, which
+# seals a pack and names a place by its folders.
+[dependencies]
+facts.workspace = true
+ports.workspace = true
+sha2 = { version = "0.11.1", default-features = false }
+
+# What every cache must do.
+[dev-dependencies]
+ports-suite.workspace = true

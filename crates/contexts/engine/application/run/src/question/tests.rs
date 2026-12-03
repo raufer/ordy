@@ -70,7 +70,10 @@ fn nothing() -> Snapshot {
 /// Returns what `why` answers of `question` on the shop, read from `home`.
 fn asked_why(question: &Question, home: &str) -> Result<Chain, Unasked> {
     let snapshot = shop();
-    why(&Graph::<Head>::of(&snapshot), &Read::of(question, home, &Graph::of(&nothing()))?)
+    why(
+        &Graph::<Head>::of(&snapshot),
+        &Read::of(question, home, &Graph::of(&nothing()))?,
+    )
 }
 
 /// Returns what `reach` or `dependents` answers of `question` on the shop, read from the top.

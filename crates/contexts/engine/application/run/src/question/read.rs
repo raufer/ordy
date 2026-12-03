@@ -106,12 +106,14 @@ impl Read {
         empty: &Graph<'_, Head>,
     ) -> Result<Self, Unasked> {
         let point = point(question)?;
-        let given =
-            |text: Option<&String>, part| text.map(|text| selector(text, home, part, empty)).transpose();
+        let given = |text: Option<&String>, part| {
+            text.map(|text| selector(text, home, part, empty))
+                .transpose()
+        };
         Ok(Self {
             point,
             when: question.when.as_ref().map(|_| point),
-            asked: selector(&question.asked, home, Part::Asked)?,
+            asked: selector(&question.asked, home, Part::Asked, empty)?,
             to: given(question.to.as_ref(), Part::To)?,
             avoiding: given(question.avoiding.as_ref(), Part::Avoiding)?,
             only: given(question.only.as_ref(), Part::Only)?,

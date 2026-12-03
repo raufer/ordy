@@ -101,13 +101,13 @@ fn members_are_spelled_as_the_published_set() {
 
 /// Each refusal of a question is spelled by its reason, naming the part as its leaf's template writes it, with the nearest files handed beside a set that names nothing.
 ///
-/// Scenario: an engine in memory refuses `why a.py`'s point `soon`; `why a.py`'s second set at byte 4; `reach a.py`'s set to avoid, as naming nothing; `dependents a.py`'s set, as naming nothing, offering `a.py`; and `dependents b.py` as a graph that could not be built.
+/// Scenario: an engine in memory refuses `why a.py`'s point `soon`; `why a.py`'s second set at byte 4; `reach a.py`'s set to avoid, as naming nothing; `reach b.py`'s set, as naming nothing; `dependents a.py`'s set, as naming nothing, offering `a.py`; and `dependents b.py` as a graph that could not be built.
 ///
 /// Expected behavior:
 /// - the point is `invalid_point`, under `invalid_input`, its `option` `--when` and its `value` `soon`;
 /// - the second set is `invalid_selector`, its `option` `--to` and its `at` `4`;
 /// - the set to avoid is `names_nothing`, under `invalid_input`, its `option` `--avoiding`, with no nearest file;
-/// - the set of `dependents` is `names_nothing`, its `option` `<to>`, handing `a.py` beside it;
+/// - the set of `reach` is `names_nothing`, its `option` `<from>`, and the set of `dependents` its `option` `<to>`, handing `a.py` beside it;
 /// - the graph is `unbuilt_graph`, with the folder `.` asked.
 #[test]
 fn each_refusal_of_a_question_names_the_part_as_its_template_writes_it() {
@@ -134,6 +134,7 @@ fn each_refusal_of_a_question_names_the_part_as_its_template_writes_it() {
             }),
         )
         .with_reach(".", asking("a.py"), Err(nothing(Part::Avoiding, &[])))
+        .with_reach(".", asking("b.py"), Err(nothing(Part::Asked, &[])))
         .with_dependents(".", asking("a.py"), Err(nothing(Part::Asked, &["a.py"])))
         .with_dependents(
             ".",
@@ -148,6 +149,7 @@ fn each_refusal_of_a_question_names_the_part_as_its_template_writes_it() {
     let point = why(&engine, &here, &asking("a.py"), AT).unwrap_err();
     let selector = why(&engine, &here, &asking("b.py"), AT).unwrap_err();
     let avoided = reach(&engine, &here, &asking("a.py"), AT).unwrap_err();
+    let from = reach(&engine, &here, &asking("b.py"), AT).unwrap_err();
     let asked = dependents(&engine, &here, &asking("a.py"), AT).unwrap_err();
     let unbuilt = dependents(&engine, &here, &asking("b.py"), AT).unwrap_err();
 
@@ -166,6 +168,7 @@ fn each_refusal_of_a_question_names_the_part_as_its_template_writes_it() {
     );
     assert_eq!(avoided.refusal.details()["option"], "--avoiding");
     assert_eq!(avoided.nearest, Vec::<String>::new());
+    assert_eq!(from.refusal.details()["option"], "<from>");
     assert_eq!(asked.refusal.details()["option"], "<to>");
     assert_eq!(asked.nearest, ["a.py"]);
     assert_eq!(unbuilt.refusal.known(), Some(Reason::UnbuiltGraph));

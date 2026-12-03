@@ -48,7 +48,7 @@ pub enum Reason {
     InvalidPoint,
     /// A selector that a question is given does not read.
     InvalidSelector,
-    /// A set that a question asks from or to names nothing of the graph.
+    /// A set that a question is asked with names nothing of the graph.
     NamesNothing,
 }
 
@@ -153,7 +153,7 @@ impl Reason {
             Self::InvalidPoint => "The value of `--when` is no point.",
             Self::InvalidSelector => "A selector that the command was given does not read.",
             Self::NamesNothing => {
-                "A set that the question asks from or to names nothing of the graph."
+                "A set that the question is asked with names nothing of the graph."
             }
         }
     }
@@ -209,7 +209,7 @@ impl Reason {
                 "Write the selector as the specification's written form says, mending it at the byte `at`; quote it for the shell where it holds a space or a `*`."
             }
             Self::NamesNothing => {
-                "Name a file or a package of the codebase: the next actions ask of the files whose paths are nearest."
+                "Name a file or a package of the codebase: the next actions ask the same question of the names nearest to it."
             }
         }
     }

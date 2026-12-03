@@ -45,14 +45,16 @@ Owns:
 - **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings.
 - **fingerprint**: with a finding's code, the identity of its breach.
 - **hop**: one edge of a chain, in a record or an answer of `why` alike: the file, its line where the edge keeps one, the file or the package it loads, whether the edge is certain, its hop word and its mechanism.
+- **proof**: the witness that an answer of `why` carries, `Proof`: its certainty, its weakest hop word, its first and last nodes, its hops.
+- **selection**: what `reach` and `dependents` return, `Selection`: the set's canonical form, the point, its files and its packages.
 - **member**: one file or package of the answer of `reach` or `dependents`, with its certainty: `certain` where a chain of certain edges joins it.
 - **echo**: a text that the caller gave as an output carries it, `echo`: whole up to `ECHO`, 128 characters, and else cut there with `…`.
-- **listed**: the files that a part of a profile names, `Listed`: how many there are in all, and the first `LISTED`, 100, of them.
+- **listed**: the files that a part of a profile names, `Listed`, or the members of an answer: how many there are in all, and the first `LISTED`, 100, of them.
 - **bounded**: the items other than files that a part of a profile names, `Bounded`: how many there are in all, and the first `LISTED` of them, in the order that whoever made it gave.
 
 Reads from below: nothing.
 
-Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, a link read through or left out at a path, a path through a link, cut at the bound, project, stated root, judged, invalid, passed over, dropped and missing import, each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
+Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it; profile, revision, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, a link read through or left out at a path, a path through a link, cut at the bound, project, stated root, judged, invalid, passed over, dropped, missing import, witness, point and hop word (`HopWord`), each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
 
 Never says: a word of the engine's own that no page states, such as door, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
 

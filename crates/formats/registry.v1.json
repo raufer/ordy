@@ -227,8 +227,8 @@
     {
       "name": "names_nothing",
       "code": "invalid_input",
-      "message": "A set that the question asks from or to names nothing of the graph.",
-      "fix": "Name a file or a package of the codebase: the next actions ask of the files whose paths are nearest.",
+      "message": "A set that the question is asked with names nothing of the graph.",
+      "fix": "Name a file or a package of the codebase: the next actions ask the same question of the names nearest to it.",
       "details": {
         "option": "Where the set was given, as the command's template writes it.",
         "selector": "The set's canonical form."

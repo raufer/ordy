@@ -36,11 +36,15 @@ pub struct Member {
     pub certainty: Edge,
 }
 
-/// The members of one sort of a set: how many there are, how many are certain, and every one, in the order of their names.
+/// The members of one sort of a set: how many there are, how many are certain, and the first [`LISTED`] of them, in the order of their names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Members {
-    /// Every member, each once, in the order of their names by code point.
-    members: Vec<Member>,
+    /// The first members, each once, in the order of their names by code point.
+    listed: Vec<Member>,
+    /// How many members there are.
+    total: usize,
+    /// How many of them are certain.
+    certain: usize,
 }
 
 impl Members {
@@ -49,37 +53,60 @@ impl Members {
     pub fn of(mut members: Vec<Member>) -> Self {
         members.sort();
         members.dedup_by(|one, other| one.name == other.name);
-        Self { members }
+        let certain = members
+            .iter()
+            .filter(|member| member.certainty == Edge::Certain)
+            .count();
+        let total = members.len();
+        members.truncate(LISTED);
+        Self {
+            listed: members,
+            total,
+            certain,
+        }
     }
 
-    /// Returns every member, in the order of their names.
+    /// Returns the members of a set of `total` members, `certain` of them certain, whose first members, in the order of their names, are `first`: so that a caller with many members writes the names of those listed alone. The first [`LISTED`] of `first` are kept.
     #[must_use]
-    pub fn all(&self) -> &[Member] {
-        &self.members
+    pub fn counted(mut first: Vec<Member>, total: usize, certain: usize) -> Self {
+        first.truncate(LISTED);
+        Self {
+            listed: first,
+            total,
+            certain,
+        }
+    }
+
+    /// Returns the members listed, the first [`LISTED`], in the order of their names.
+    #[must_use]
+    pub fn listed(&self) -> &[Member] {
+        &self.listed
+    }
+
+    /// Returns how many members there are.
+    #[must_use]
+    pub const fn total(&self) -> usize {
+        self.total
     }
 
     /// Returns how many members are certain.
     #[must_use]
-    pub fn certain(&self) -> usize {
-        self.members
-            .iter()
-            .filter(|member| member.certainty == Edge::Certain)
-            .count()
+    pub const fn certain(&self) -> usize {
+        self.certain
     }
 
-    /// Returns the list as a JSON value: its counts, and its first [`LISTED`] members, each under `key` with its certainty.
+    /// Returns the list as a JSON value: its counts, and its members listed, each under `key` with its certainty.
     fn value(&self, key: &str) -> Value {
         let shown: Vec<Value> = self
-            .members
+            .listed
             .iter()
-            .take(LISTED)
             .map(|member| json!({ key: member.name, "certainty": member.certainty.name() }))
             .collect();
         json!({
             "count": shown.len(),
-            "total": self.members.len(),
-            "certain": self.certain(),
-            "truncated": self.members.len() > LISTED,
+            "total": self.total,
+            "certain": self.certain,
+            "truncated": self.total > shown.len(),
             "members": shown,
         })
     }

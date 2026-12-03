@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The leaves `why`, `reach` and `dependents` on the program's tree over an engine in memory: how their options are read, what their arguments carry and their refusals (sections 1 and 4 of `docs/spec/questions.md`); their next actions in `next`.
+//! The leaves `why`, `reach` and `dependents` on the program's tree over an engine in memory: how their options are read, what their arguments carry and their refusals (sections 1 and 4 of `docs/spec/questions.md`); their next actions in `next` and `kept`.
 
 use std::ffi::OsStr;
 use std::sync::Arc;
@@ -8,6 +8,7 @@ use ::run::{Chain, Found, Given, Hop, HopWord, InMemory, Question, Sure, Witness
 
 use crate::{Answered, answer, tree};
 
+mod kept;
 mod next;
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.

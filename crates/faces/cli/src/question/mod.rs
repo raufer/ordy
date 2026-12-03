@@ -2,12 +2,13 @@
 //! What the leaves `why`, `reach` and `dependents` share: how a leaf is declared, how its words and options become the question, and what it returns with the next actions made from what the application found.
 //!
 //! `leaf.rs` holds the declaration, `args.rs` the question read from the
-//! command line, `run.rs` the answer, and `next.rs` the next actions.
+//! command line, `run.rs` the answer, `next.rs` the next actions and `word.rs` the words they are written in.
 
 mod args;
 mod leaf;
 mod next;
 mod run;
+mod word;
 
 #[cfg(test)]
 mod tests;

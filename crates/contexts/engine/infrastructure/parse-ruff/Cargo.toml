@@ -25,12 +25,9 @@ ruff_python_ast = "0.0.23"
 ruff_python_parser = "0.0.23"
 
 # The seeded tests' draws: `fastrand`'s generator, fixed by the seed that
-# each test states, as the tests of `facts` draw theirs; and the suite of a
-# parser, whose check of the stack only a test inside the crate can call,
-# with the stack that the parser runs on.
+# each test states, as the tests of `facts` draw theirs.
 [dev-dependencies]
 fastrand = { version = "2.5.0", default-features = false }
-ports-suite.workspace = true
 
 # The benchmark is a program of its own, and not a test: `AGENTS.md` says
 # what it measures and how it is run.

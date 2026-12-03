@@ -8,6 +8,8 @@ use std::num::NonZeroU32;
 
 use facts::{ParseStatus, Unparsed};
 
+use ports::Parser as _;
+
 use crate::Ruff;
 use crate::extract::{STACK, TABLES, on_a_stack_of_its_own};
 use crate::syntax::stopped;
@@ -88,11 +90,15 @@ fn a_reading_that_stops_with_a_panic_is_answered_with_its_words() {
 
 /// The parser states the stack that it parses a file on, which the engine's readers take.
 ///
-/// Scenario: `Ruff` is held to the suite's check of the stack that a parser states, with the stack of the thread that a file is parsed on.
+/// Scenario: `Ruff` is asked the stack that its reading of a file takes, as the suite's check of a parser's stack asks it; the crate's bench keeps the suite out of its tests, so the check's assertion is made here.
 ///
 /// Expected behavior:
 /// - the parser states the stack that it parses a file on, 16 MiB.
 #[test]
 fn the_parser_states_the_stack_that_it_parses_on() {
-    ports_suite::parser::assert_states_the_stack_it_parses_on(&Ruff, STACK);
+    assert_eq!(
+        Ruff.stack(),
+        STACK,
+        "the parser states the stack that it parses a file on"
+    );
 }

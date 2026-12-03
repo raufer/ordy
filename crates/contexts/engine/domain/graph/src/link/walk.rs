@@ -194,7 +194,12 @@ impl<'index, 'given> Lookups<'index, 'given> {
 
     /// Returns `way` with `part`, what its next part is and where the one
     /// after it is looked up, taken on the orders of `group`, where
-    /// `prefix` is the dotted prefix that the part ends.
+    /// `prefix` is the dotted prefix that the part ends. The way keeps
+    /// whether it passed at an earlier part as well: no reading tells this
+    /// from marking the part alone, since a prefix one of whose ways
+    /// passes is marked so, and every longer prefix read from it, and the
+    /// mark of a way only keeps it apart from a way alike in all else,
+    /// which gives the same files on the same orders.
     fn with_the_part(
         &mut self,
         way: &Way,

@@ -100,7 +100,13 @@ impl Table {
     /// through no package of several `__init__.py`, and not be walked
     /// again. So a name that one project alone holds is read once, and
     /// not once for each project that stands first, which the count of
-    /// prefixes read in `tests/counted.rs` holds.
+    /// prefixes read in `tests/counted.rs` holds. A reading in any order
+    /// does not take it, though no table is known that it would change
+    /// there: the name would give the same file, and what stands below
+    /// the one folder was walked. What it would skip is the mark of a
+    /// name read on every order, by which the name is not read again on
+    /// fewer; and the shortcut is held, by count and by drawn codebases,
+    /// only where a project stands first.
     fn alone_again(
         &mut self,
         lookups: &mut Lookups<'_, '_>,

@@ -204,7 +204,7 @@ files = ["contexts/orders/application/checkout.py", "sdk/pay/client.py"]
 
 The contract file is import-linter's own form, and import-linter keeps it on this tree: `checkout.py` names no module of `sdk.pay`, its import of the library is indirect, `charge.py`'s import under `TYPE_CHECKING` is excluded, the test inside `contexts.orders` names `checkout` alone, `tests` is no root package, so the test outside is not judged, and the script stands under a folder that holds no `__init__.py`, so it is no module of the contract's graph. The answers are sketches:
 
-- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since no leaf of the output page's tree is a command below.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9"]

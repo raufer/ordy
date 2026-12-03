@@ -1,0 +1,154 @@
+# The questions
+
+What `ordy why`, `ordy reach` and `ordy dependents` answer of the graph of a codebase, as [`graph.md`](graph.md) states a graph and [`selector.md`](selector.md) a set: the chain that proves that one set reaches another, and the files and external packages that a set reaches or that reach it, each with how surely. This page states version `0` of the two results, `chain.v0` and `set.v0`, which are in preview: a release may change anything that this page states.
+
+## 1. The commands
+
+```text
+ordy why <from> --to <to> [--when <point>] [--avoiding <selector>] [--only <selector>] [--exclude <selector>]
+ordy reach <from> [--when <point>] [--avoiding <selector>] [--only <selector>] [--exclude <selector>]
+ordy dependents <to> [--when <point>] [--avoiding <selector>] [--only <selector>] [--exclude <selector>]
+```
+
+1. `ordy why` answers with the **witness** (3.14 of [`graph.md`](graph.md)) from the first set to the second, the result of section 2; `ordy reach` with the reach of its set and `ordy dependents` with its dependents (3.1 of [`selector.md`](selector.md)), the result of section 3. The effect of each is `read`.
+2. The words after the command's path that are no option, joined by one space, are one selector: the first set of `why` and of `reach`, and the set of `dependents`. Each is read as the process gives it: a word that is not text is refused `invalid_word` (5.6 of [`output.md`](output.md)).
+3. `--to`, `--when`, `--avoiding`, `--only` and `--exclude` each take one value: the word after the option, or the text after `=` in `--to=<to>`. A value that begins with `-` is given after `=` alone. Each is given once at most. `--to` is taken by `why` alone, which asks for it.
+4. The value of `--when` is a point, `at-import`, `loaded` or `mentioned` (2.8 of [`graph.md`](graph.md)): the edges are followed up to it, of every mechanism (2.11 there). With no `--when` the point is `mentioned`.
+5. The value of `--to`, of `--avoiding`, of `--only` and of `--exclude` is a selector, and so is the positional: each is read as [`selector.md`](selector.md) section 8 writes one, its relative paths read from the **home**, the current folder's path from the codebase's top (8.16 there). So `ordy reach src/a.py` names the file `a.py` under `src` of the current folder, and `ordy reach //src/a.py` the file at that path from the top.
+6. The graph asked is that of the working tree of the git repository that holds the current folder, read as `profile` reads the folder that is its top ([`profile.md`](profile.md) sections 1, 3 and 9).
+7. `--avoiding` gives the set that each route avoids (3.16 of [`graph.md`](graph.md); 3.21 of [`selector.md`](selector.md)). `--only` keeps of the answer the files and packages of its set, and `--exclude` drops those of its set: of the second set on `why`, and of the reach or the dependents on `reach` and `dependents`.
+8. A set to avoid, an `--only` and an `--exclude` that name nothing avoid, keep and drop nothing; a selector that names `self` or `siblings(self)` is refused, since no member is in hand (4.3 of [`selector.md`](selector.md)).
+9. The line's `args` carry each part given, cut as 8.3 of [`output.md`](output.md) says: `from` or `to` for the positional, and `to`, `when`, `avoiding`, `only` and `exclude` for the options, by the option's name less its `--`.
+10. A question judges nothing, so a result exits `0` whether a route is found or not, and whatever it lists.
+
+## 2. `why`
+
+1. The result is the witness from the first set to the second, narrowed by `--only` and `--exclude`, on the graph followed up to the point and avoiding the set to avoid, as 3.11 to 3.18 of [`graph.md`](graph.md) state it.
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `format_version` | whole number | always | The version of this format: `0`. |
+| `producer` | text | always | What wrote the result, as a profile's `producer` (2.4 of [`profile.md`](profile.md)). |
+| `revision` | object | always | Which state of the files was read, as a profile's `revision`: `working`. |
+| `from` | text | always | The canonical form of the first set (8.25 of [`selector.md`](selector.md)). |
+| `to` | text | always | The canonical form of the second set, with `intersect` and the set of `--only`, and `except` and the set of `--exclude`, where they are given. |
+| `when` | text | always | The point: the one given, or `mentioned`. |
+| `avoiding` | text | where a set to avoid is given | Its canonical form. |
+| `chain` | object | where there is a witness | The witness, below. |
+
+The parts of `chain`:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `certainty` | text | always | `certain` or `possible` (3.13 of [`graph.md`](graph.md)). |
+| `weakest` | text | where the chain has a hop | Its weakest hop word, `at import`, `later` or `for types only`. |
+| `start` | text | always | The path of its first file, from the top. |
+| `end` | text | always | The path of its last file, or `ext:` and the dotted name of an external package. |
+| `hops` | list | always | Its hops, in the route's order, each as below; none where the start is in the second set. |
+
+A hop, the one shape of a hop in every answer (section 4 of [`record.md`](record.md)):
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `file` | text | always | The path of the file that the hop leaves. |
+| `line` | whole number | where its edge keeps a line | The line that the hop shows (3.12 of [`graph.md`](graph.md)). |
+| `imports` | text | always | The path of the file that it reaches, or `ext:` and the package's dotted name. |
+| `edge` | text | always | The certainty of the edge that it shows, `certain` or `possible`. |
+| `when` | text | always | That edge's hop word, `at import`, `later` or `for types only`. |
+| `mechanism` | text | always | The label of that edge's mechanism, such as `import statement` or `parent package`. |
+
+2. Where there is no witness, the result holds no `chain`, and exits `0` all the same.
+3. The result is valid against `crates/formats/schemas/chain.v0.json`, which is also the `result` that the description of `why` declares.
+
+A result:
+
+```json
+{"format_version":1,"ok":true,"command":"ordy why","args":{"from":"app.py","to":"ext:httpx"},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"from":"//app.py","to":"ext:httpx","when":"mentioned","chain":{"certainty":"certain","weakest":"at import","start":"app.py","end":"ext:httpx","hops":[{"file":"app.py","line":3,"imports":"shop/cart.py","edge":"certain","when":"at import","mechanism":"import statement"},{"file":"shop/cart.py","line":1,"imports":"ext:httpx","edge":"certain","when":"at import","mechanism":"import statement"}]}},"next_actions":[{"command":"ordy why //app.py --to ext:httpx --avoiding //shop/cart.py","description":"Find another route, one that does not pass through the chain's first step."},{"command":"ordy dependents ext:httpx","description":"List what can load the chain's end."},{"command":"ordy describe why","description":"Describe `why`: its template, its parameters and its refusals."}]}
+```
+
+## 3. `reach` and `dependents`
+
+1. The answer holds every file and every external package of the reach, or of the dependents, of the set on the possible graph followed up to the point and avoiding the set to avoid, so that it misses nothing that the code could load, narrowed by `--only` and `--exclude`. It is the set that the selector of `selector` names (3.9 of [`selector.md`](selector.md)).
+2. Each member says its certainty: `certain` where the certain graph so followed, from the same set and avoiding the same set, reaches it too, or where it is reached from it on `dependents`, and `possible` otherwise. So a member is `certain` exactly where `why` from the set to it, or from it to the set on `dependents`, answers a certain chain.
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `format_version` | whole number | always | The version of this format: `0`. |
+| `producer` | text | always | As in section 2. |
+| `revision` | object | always | As in section 2. |
+| `selector` | text | always | The canonical form of the set that the answer lists: `reach(` or `dependents(` and the set, with `when` and `avoiding` where they are given, then `intersect` and the set of `--only`, and `except` and the set of `--exclude`, where they are given. |
+| `when` | text | always | The point: the one given, or `mentioned`. |
+| `files` | object | always | The answer's files, as a list of members, below; each member's `path` is from the top. |
+| `packages` | object | always | Its external packages, as a list of members, below; each member's `name` is the package's dotted name. |
+
+A list of members:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `count` | whole number | always | How many members the list names: the lesser of `total` and 100. |
+| `total` | whole number | always | How many members the answer holds. |
+| `certain` | whole number | always | How many of those are certain, of all `total`. |
+| `truncated` | boolean | always | `true` exactly when `total` is more than `count`. |
+| `members` | list | always | The first `count` members, in the order of their paths, or of their names, by code point; each an object of the `path` or the `name`, and its `certainty`, `certain` or `possible`. |
+
+3. The members are one list, each with its certainty, and not a list of each certainty, so that the first 100 are the first by path whatever their certainty, and an answer cut at 100 still counts the certain ones in `certain`.
+4. The result is valid against `crates/formats/schemas/set.v0.json`, which is also the `result` that the descriptions of `reach` and `dependents` declare.
+
+A result:
+
+```json
+{"format_version":1,"ok":true,"command":"ordy reach","args":{"from":"app.py","when":"at-import"},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"selector":"reach(//app.py, when=at-import)","when":"at-import","files":{"count":3,"total":3,"certain":2,"truncated":false,"members":[{"path":"app.py","certainty":"certain"},{"path":"shop/cart.py","certainty":"certain"},{"path":"shop/tax.py","certainty":"possible"}]},"packages":{"count":1,"total":1,"certain":1,"truncated":false,"members":[{"name":"httpx","certainty":"certain"}]}},"next_actions":[{"command":"ordy describe reach","description":"Describe `reach`: its template, its parameters and its refusals."}]}
+```
+
+## 4. Refusals
+
+1. A value or a positional that is no selector is refused `invalid_selector`, with the code `invalid_input` and the exit `6`: `details.option` names where it was given, `<from>`, `<to>`, `--to`, `--avoiding`, `--only` or `--exclude`; `details.at` the byte at which it is refused, counted from 0, and `details.why` why (8.22 of [`selector.md`](selector.md)). A selector that names `self` or `siblings(self)` is refused so, its `at` `0`.
+2. A value of `--when` that is no point is refused `invalid_point`, with the code `invalid_input` and the exit `6`: `details.option` is `--when`, and `details.value` the value given.
+3. An option given twice, or with no value, is refused `invalid_option_use`, with the code `usage` and the exit `2`: `details.option` names it, and `details.why` is `twice` or `no_value`.
+4. A command line that lacks what its leaf asks for, the positional or `why`'s `--to`, is refused `missing_option`, with the code `usage` and the exit `2`: `details.option` names it as the template writes it, `<from>`, `<to>` or `--to`.
+5. A first set of `why` or `reach`, a second set of `why` before it is narrowed, or a set of `dependents`, that names no file and no external package of the graph, is refused as invalid input, `names_nothing`, with the code `invalid_input` and the exit `6`, and no answer: `details.option` names where it was given, and `details.selector` holds its canonical form. A question about nothing is the caller's slip, such as a misspelt path, and an answer would read as "no route" or "nothing reaches it".
+6. A current folder that is in no repository is refused `no_repository`; one in a repository with no working tree, `bare_repository`; one that cannot be read, `unreadable_folder`; a tree that lists entries that are no tree's, `not_a_tree`; and a graph that cannot be built, `unbuilt_graph`: each as `profile` refuses it (1.7 and 1.8 of [`profile.md`](profile.md)), with `details.folder` the current folder. A current folder inside a repository that cannot be placed under the top that the system gives for it, as one reached through a link, is refused `inside_repository`, as `profile` refuses one.
+7. The refusals of a command line come in the order of 5.3 of [`output.md`](output.md), then `invalid_option_use` and `missing_option`, which the words alone give, then `invalid_point`; then the refusals of the current folder met while the repository that holds it is sought, `no_repository`, `bare_repository`, `inside_repository` and `unreadable_folder`; then `invalid_selector`, since a relative path is read from the home, which that repository gives, and `..` may climb above it; then the refusals of reading the working tree and building its graph; and `names_nothing` last.
+
+## 5. Next actions
+
+Each next action is made from what the program found, never from the caller's words (8.5 of [`output.md`](output.md)): a path that one names is a file of the graph, written from the top with `//`, and only where a command line carries it as it is written: letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`. A package is named by `ext:` and its dotted name, where the name holds only those characters.
+
+1. After a witness of two hops or more: `ordy why //<start> --to <end> --avoiding //<first step>`, the route that does not pass through the chain's first step; then `ordy dependents <end>`; then the description of `why`.
+2. After a witness of one hop or none: `ordy dependents <end>`; then the description of `why`.
+3. After `why` with no witness: `ordy reach //<file>`, where the first set is one file; `ordy dependents <end>`, where the second set is one file or one package; then the description of `why`.
+4. After `reach` or `dependents`: where the set asked is one file and `files` is truncated, the same question narrowed by `--only kind:source`, and by `--only kind:test`; then the description of the leaf.
+5. After `names_nothing`, where the set is written as one path: the same leaf asked of each of the graph's files nearest to that path, at most three, the nearest first, by the measure that names the nearest leaf (section 5 of [`output.md`](output.md)), on the paths from the top; for `why`, `ordy reach //<path>` for a first set and `ordy dependents //<path>` for a second; then the description of the leaf, then the list of every leaf.
+6. After every other refusal: the description of the leaf, then the list of every leaf.
+
+## 6. The rendering
+
+1. With `--human`, or under `ORDY_OUTPUT=human`, a witness is rendered as a line that says whether it is certain or possible and its weakest hop word, then a line for each hop with the file, its line, the file or package reached, and the hop word and mechanism of its edge; no witness, as a line that says that no route joins the two sets up to the point. A list of members is rendered as a line with its counts, then a line for each member, the possible ones marked.
+2. The rendering shows no fact that the line lacks, and it is not covered (7.3, 7.5 of [`output.md`](output.md)). A refusal is rendered as every refusal is.
+
+## 7. What is not promised
+
+- Anything of this page, from one release to the next: the two formats are in preview.
+- Which chain is shown where an edge keeps no line: no answer of this version holds one (section 5 of [`graph.md`](graph.md)).
+- A route through an external package, and what an external package loads (section 5 of [`graph.md`](graph.md)).
+- More than one chain for one question: `--avoiding` asks again for another, as 5.1 offers.
+- A graph at a revision that a history holds, or a graph of a change: each question reads the working tree as it stands.
+- A way to read the members of a list past its first 100: no command of this version pages a list.
+- The time that a question takes: each reads the whole working tree and builds its graph, as `profile` does.
+- How the mechanisms of the edges followed are chosen: a question follows every mechanism (section 5 of [`selector.md`](selector.md)).
+- The rendering (section 6).
+
+## 8. What holds each statement
+
+| Statement | Held by |
+|---|---|
+| 1.3, 1.9, 1.10, 4.3, 4.4, 5.1 to 5.6, for the leaves | `crates/faces/cli/src/question/tests.rs`, on the program's tree over an engine in memory |
+| that the program's tree lists the three commands, their options and refusals, and that each line they state is answered as stated | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/tests/it/profile.rs`, over a stand-in; `crates/hosts/ordy/tests/it/lines.rs`, over the program |
+| 1.2, 1.4, 1.5, 1.7, 1.8, 2.1, 3.1, 3.2, 4.1, 4.2, 4.5 | `crates/contexts/engine/application/run/src/question/tests.rs`, which asks each question of a graph in memory: a path read from the home and from the top, each point, a set avoided, narrowed by `--only` and `--exclude`, each member's certainty, each refusal of a selector and a point, and a set that names nothing, held equal to the selector that `selector` writes |
+| 1.6, 4.6, 4.7 | `crates/contexts/engine/ports/ports-suite/src/tree/folders.rs`, the check that every adapter of a working tree passes for a folder below the top (`assert_holds_from`); `crates/contexts/engine/application/run/src/engine/tests/questions.rs`, for the question asked from a folder below the top and for the order of the refusals |
+| the spelling of each answer and each refusal | `crates/contexts/engine/application/run/src/spell/tests/questions.rs` |
+| 2.2, the example lines of sections 2 and 3 | `crates/faces/cli/tests/it/questions.rs`, whose goldens are the page's examples, and which holds each against the schema it is valid against |
+| section 2's tables, 2.3, section 3's tables, 3.3, 3.4 | `crates/formats/src/question/tests.rs`, which writes each result out and holds it against the committed schema, and a list cut at 100 |
+| the witness and the reach, against a model | `crates/contexts/engine/domain/graph/tests/it/chains/mod.rs`, which holds them to the graph model on drawn graphs |
+| for the program, 1.2 to 1.6, 2.1, 3.1 | `crates/hosts/ordy/tests/it/questions.rs`, on a repository written to the disk, asked from its top and from a folder below it |
+| 6.1, 6.2 | `crates/faces/cli/src/human/tests/questions.rs` |

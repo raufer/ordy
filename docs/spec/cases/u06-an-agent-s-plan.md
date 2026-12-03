@@ -107,7 +107,7 @@ matches_nothing = { paths = ["shop/domain/discounts.py"], rule = true }
 
 The hook's line is one call that reads the harness's event on standard input. The answers are sketches:
 
-- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since no leaf of the output page's tree is a command below.
 - **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)). Its line is a result: `ok` is true, since the command ran, and its findings are in the result, each with its state. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
 - **Sketch, [`rules.md`](../rules.md) 9:** what a run that judges rules does with a finding of the declarations. A check whose head does not hold the first plan's file, with that plan's rule in its rule file, fails for the rule's two findings, whatever the verdicts of the rules, and every rule is judged all the same. The rules page states what the findings are (1.23 to 1.29 of [`rules.md`](../rules.md)), and is silent on the run, which waits for the command that judges rules. The rule file below does not hold that rule, and no command below shows such a run.
 

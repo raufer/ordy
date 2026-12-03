@@ -56,6 +56,8 @@ pub(super) enum Lie {
     /// Once it has read a file that is not UTF-8, it reads every file
     /// that it has not read before as not UTF-8, and keeps what it gave.
     RemembersNotUtf8,
+    /// It states half the stack that it parses a file on.
+    StatesHalfItsStack,
 }
 
 /// Names one way of misreading whether a file's bytes are UTF-8.
@@ -374,12 +376,20 @@ impl Planted {
 }
 
 impl Parser for Planted {
+    fn stack(&self) -> usize {
+        if self.lie == Lie::StatesHalfItsStack {
+            self.honest.stack() / 2
+        } else {
+            self.honest.stack()
+        }
+    }
+
     fn facts(&self, bytes: &[u8]) -> Facts {
         self.asked.set(self.asked.get() + 1);
         let mut facts = self.honest.facts(bytes);
         let not_utf_8 = matches!(facts.header.parse, ParseStatus::NotUtf8 { .. });
         match self.lie {
-            Lie::None => {}
+            Lie::None | Lie::StatesHalfItsStack => {}
             Lie::ContentOfOtherBytes => facts.header.content = ContentId::of(b"other"),
             Lie::ContentOfOtherBytesForTheLastFile => {
                 if bytes == b"last = True\n" {

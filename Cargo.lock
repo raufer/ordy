@@ -1742,6 +1742,7 @@ dependencies = [
  "fastrand",
  "ordy-facts",
  "ordy-ports",
+ "ordy-ports-suite",
  "ruff_python_ast",
  "ruff_python_parser",
 ]

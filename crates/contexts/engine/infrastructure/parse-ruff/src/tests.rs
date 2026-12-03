@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of what no file given to the extractor shows: the tables of
 //! Unicode that the parser reads names with, at the versions that the
-//! workspace's lock file holds; and a reading that stops with a panic.
+//! workspace's lock file holds; a reading that stops with a panic; and the
+//! stack that the parser states, held to the one that it parses on.
 
 use std::num::NonZeroU32;
 
 use facts::{ParseStatus, Unparsed};
 
-use crate::extract::{TABLES, on_a_stack_of_its_own};
+use crate::Ruff;
+use crate::extract::{STACK, TABLES, on_a_stack_of_its_own};
 use crate::syntax::stopped;
 
 /// The workspace's lock file, which Cargo writes one package after the
@@ -82,4 +84,15 @@ fn a_reading_that_stops_with_a_panic_is_answered_with_its_words() {
             message: said.to_owned(),
         }])
     );
+}
+
+/// The parser states the stack that it parses a file on, which the engine's readers take.
+///
+/// Scenario: `Ruff` is held to the suite's check of the stack that a parser states, with the stack of the thread that a file is parsed on.
+///
+/// Expected behavior:
+/// - the parser states the stack that it parses a file on, 16 MiB.
+#[test]
+fn the_parser_states_the_stack_that_it_parses_on() {
+    ports_suite::parser::assert_states_the_stack_it_parses_on(&Ruff, STACK);
 }

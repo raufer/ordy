@@ -10,16 +10,14 @@ use super::disk::{Disk, Links};
 use super::failure::unreadable;
 use super::fold::Fold;
 use super::index;
-use super::rules::{self, Excludes, HeldOff};
+use super::rules::{self, Excludes};
 use super::working;
 
 /// Is the working tree of a repository, read from its index and the disk.
 ///
 /// A tree is one reading. The index is read when the tree is made, from
-/// the place that `index.rs` judges, with the rules that it holds for each
-/// folder's `.gitignore` that a sparse checkout left off the disk, and
-/// with the exclude rules that stand outside the working tree's folders,
-/// and
+/// the place that `index.rs` judges, with
+/// the exclude rules that stand outside the working tree's folders, and
 /// which names a folder lists is remembered from the tree's first look at
 /// that folder, with whether it was then a nested repository, so that a
 /// caller that lists the tree and then reads its files one by one lists
@@ -57,11 +55,12 @@ use super::working;
 pub struct GitTree {
     /// How the repository names its objects, which a token is made by.
     hash: gix::hash::Kind,
+    /// The repository's folder of objects, with the objects that stand
+    /// for others, which a listing opens where it enters a folder whose
+    /// rules a sparse checkout left off the disk.
+    objects: (PathBuf, Vec<(gix::ObjectId, gix::ObjectId)>),
     /// The repository's index, as it stood when the tree was made.
     index: gix::index::File,
-    /// The rules that the index holds for each folder's `.gitignore` that
-    /// a sparse checkout left off the disk, read when the tree was made.
-    held_off: HeldOff,
     /// The exclude rules that stand outside the working tree's folders,
     /// as they stood when the tree was made.
     rules: gix::ignore::Search,
@@ -90,7 +89,10 @@ impl GitTree {
         let disk = Mutex::new(Disk::under(top, fold, &index, links));
         Ok(Self {
             hash: repository.object_hash(),
-            held_off: rules::held_off(repository, &index),
+            objects: (
+                repository.objects.store_ref().path().to_path_buf(),
+                repository.objects.store_ref().replacements().collect(),
+            ),
             index,
             rules,
             fold,
@@ -116,7 +118,33 @@ impl Tree for GitTree {
     }
 
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
-        let left_off = |file: &[u8]| self.held_off.get(file).cloned().unwrap_or(Ok(None));
+        // The rules of a folder that a sparse checkout left off the disk are
+        // read when the listing enters it, and of no other folder; the
+        // objects are opened for the first of them, on this thread.
+        let objects = std::cell::OnceCell::new();
+        let left_off = |file: &[u8]| {
+            let opened = objects.get_or_init(|| {
+                let (folder, replaced) = &self.objects;
+                gix::odb::at_opts(
+                    folder.clone(),
+                    self.hash,
+                    replaced.iter().copied(),
+                    gix::odb::store::init::Options::default(),
+                )
+            });
+            match opened {
+                Ok(objects) => rules::left_off(objects, &self.index, file),
+                // The system's words, where it gave them, and never the
+                // library's, which may hold a piece of what it read.
+                Err(error) => Err(unreadable(
+                    "The rules of a folder that a sparse checkout left off the disk",
+                    &error.raw_os_error().map_or_else(
+                        || "the git library does not give them".to_owned(),
+                        |_| error.to_string(),
+                    ),
+                )),
+            }
+        };
         let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
         working::entries(&self.index, &mut rules, &mut *self.disk()?)
     }

@@ -15,8 +15,7 @@ A crate of the engine's `application`. It depends on `facts`, `formats`, `graph`
 - **The build reads a tree through its links by `read_through` alone, takes the codebase's files as 1.13 of `docs/spec/graph.md` does, reads each file's bytes once by the path that lists it, and leaves out each link not read through, each nested tree and each such file whose path is no text,** so that what was not read is named and never counted as nothing. Held by `src/build/tests.rs` and `src/build/tests/through.rs`.
 - **The parser that the host composes, `parse_ruff::Ruff`, is held to the suite's check that a parser reads by content alone from these tests, and its stack by its own unit test,** since `parse-ruff`'s own tests may not take `ports-suite` while it holds a bench (MAP-012). Held by `tests/it/parser.rs` and `the_parser_states_the_stack_that_it_parses_on`.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
-- **A question is answered over the possible graph, each member certain where the certain graph reaches it too, and a set that names no file and no package of the graph is refused with the nearest files, never answered as empty;** a set to avoid and a set taken away are read at a negative place, so that a strict reading leaves out nothing that could load (3.9 of `docs/spec/selector.md`). Held by `src/question/tests.rs`, against the selector that `graph` reads.
-- **A question's words are read after the repository that holds the folder is found, since a relative path is read from the home that it gives, and the set that names nothing is refused last,** as 4.7 of `docs/spec/questions.md` orders the refusals. Held by `src/engine/tests/questions.rs`.
+- **A question is answered as `docs/spec/questions.md` states, over the possible graph: a set that names nothing is refused with the nearest names (4.5), never answered as empty, and its words are read from the home that the repository holding the folder gives, the refusals in the order of 4.7.** Held by `src/question/tests.rs` and `src/engine/tests/questions.rs`.
 - **The folders depend in one direction: `profile` and `question`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
 
 ## Language
@@ -27,12 +26,12 @@ Owns:
 - **asked**: the graph that a question is asked of, `Asked`: the one of the files under a folder, the current folder where none is named.
 - **engine**: what answers a question in the engine's own words, `Engine`.
 - **unanswered**: why the folder asked of gives no graph, `Unanswered`.
-- **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`: the set asked of, a second set, a point, a set to avoid, and the sets that narrow the answer, each named by `Part`.
-- **unasked**: why a question has no answer, `Unasked`: its folder's `Unanswered`, a point or a selector that is none, or a set that names nothing.
-- **witness**: the chain that `why` answers with, `Witness`, its hops each a `Hop`, and how surely, `Sure`.
+- **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`, each of its sets named by `Part`.
+- **unasked**: why a question has no answer, `Unasked`: its folder's `Unanswered`, a word that reads as nothing, or a set that names nothing.
+- **witness**: the chain that `why` answers, `Witness`, of `Hop`s, and how surely, `Sure`.
 - **members**: what `reach` and `dependents` answer, `Members`, each with how surely.
 - **refused**: a question that is not answered, as a face is handed it, `Refused`: the refusal, and the folder that a next action may name.
-- **found**: what a next action may name, and so no word of the caller's: the folder, `found` of `Refused`, a repository's top that the engine gave as the system gives it, every link resolved; and the file or package of the graph that each set of a question names where it names one, `Found`.
+- **found**: what a next action may name, no word of the caller's: `found` of `Refused`, a repository's top as the system gives it, every link resolved; and the one file or package that a question's set names, `Found`.
 - **counted**: the members of one sort that an answer lists, `Counted`: how many, how many certain, and the first 100 by name.
 - **posed**: a question as the program wrote it, `Posed`: its sets' canonical forms and its other parts, `Given`, which an action asking it again carries.
 - **building**: the engine that builds the graph asked from the outside, `Building`.
@@ -42,7 +41,7 @@ Owns:
 - **spelling**: an answer in the engine's own words written in the published language.
 - **build**: the reading of a tree of files into what its codebase says, `read`, the codebase as read, `AsRead`.
 
-Reads from below: refusal, reason, the published profile, chain and set, from `formats`; selector, sign, witness and reached, from `graph`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view and component, from `graph`.
+Reads from below: refusal, reason, the published profile, chain and set, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness and reached, from `graph`.
 
 Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 
@@ -53,7 +52,7 @@ Never says: a supplier's name; a word of a face, such as command line, option or
 ## Commands
 
 ```sh
-cargo nextest run -p ordy-run  # the profile's order, the questions, the build, the engines, the spelling, and the parser held to its suite
+cargo nextest run -p ordy-run  # the profile's order, the questions, the build, the engines, the spelling, the parser held to its suite
 cargo test --doc -p ordy-run  # the example in the documentation
 ```
 

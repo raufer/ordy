@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The type of a repository's tree.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
+use ports::{Entry, Place, Revision, Stamp, Token, Tree, TreeError, TreePath};
 
 use super::disk::{Disk, Links};
 use super::failure::unreadable;
@@ -51,6 +52,12 @@ use super::working;
 /// whether a file changed: what is known of a file is kept under the
 /// content id of its bytes.
 ///
+/// The tree stands at its repository's common folder, the one that git
+/// keeps for all its worktrees, and at its top, each as the system writes
+/// it with no link in it. A file's stamp is what the system said of it
+/// when the listing looked at it, or, for a file that no listing held,
+/// when it is asked.
+///
 /// A tree answers several threads at once. Where a file stands is found
 /// in the tree's memory of the disk, one request at a time; the bytes are
 /// read outside it, so that files are read side by side.
@@ -67,6 +74,10 @@ pub struct GitTree {
     rules: gix::ignore::Search,
     /// Which spellings of a name the repository holds to be one.
     fold: Fold,
+    /// Where the tree stands.
+    place: Place,
+    /// The stamp of each file of the last listing.
+    stamps: Mutex<BTreeMap<TreePath, Stamp>>,
     /// What the tree remembers of the disk's folders, one request at a
     /// time.
     disk: Mutex<Disk>,
@@ -87,8 +98,16 @@ impl GitTree {
     ) -> Result<Self, TreeError> {
         let index = index::judged(repository)?;
         let rules = rules::outside(repository, &top, stated)?;
+        let written =
+            |folder: &Path| std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+        let place = Place {
+            repository: written(repository.common_dir()),
+            tree: written(&top),
+        };
         let disk = Mutex::new(Disk::under(top, fold, &index, links));
         Ok(Self {
+            place,
+            stamps: Mutex::default(),
             hash: repository.object_hash(),
             held_off: rules::held_off(repository, &index),
             index,
@@ -118,7 +137,12 @@ impl Tree for GitTree {
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
         let left_off = |file: &[u8]| self.held_off.get(file).cloned().unwrap_or(Ok(None));
         let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
-        working::entries(&self.index, &mut rules, &mut *self.disk()?)
+        let mut stamps = BTreeMap::new();
+        let entries = working::entries(&self.index, &mut rules, &mut *self.disk()?, &mut stamps)?;
+        if let Ok(mut kept) = self.stamps.lock() {
+            *kept = stamps;
+        }
+        Ok(entries)
     }
 
     fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
@@ -129,5 +153,14 @@ impl Tree for GitTree {
         // The memory of the disk is let go before the bytes are read.
         let place = working::place(&mut *self.disk()?, path)?;
         working::read(&place, path)
+    }
+
+    fn place(&self) -> Option<Place> {
+        Some(self.place.clone())
+    }
+
+    fn stamp(&self, path: &TreePath) -> Option<Stamp> {
+        let listed = self.stamps.lock().ok()?.get(path).copied();
+        listed.or_else(|| self.disk().ok()?.stands(path).ok()??.stamp)
     }
 }

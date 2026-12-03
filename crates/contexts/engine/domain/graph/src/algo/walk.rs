@@ -179,7 +179,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
 
     /// Returns the files that `file` has a followed edge into, read by
     /// `rows`, one for each edge: no target set is marked.
-    pub(super) fn into_files<'w>(
+    pub(super) fn files_after<'w>(
         &'w self,
         rows: &'w Onward<'bytes, R>,
         file: FileId<R>,
@@ -187,7 +187,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         let held = self.view.holds(file);
         rows.rows(file)
             .filter(move |(manner, _)| held && self.view.reads_manner(*manner))
-            .flat_map(|(_, target)| rows.into(target))
+            .flat_map(|(_, target)| rows.targets(target))
             .filter(|to| self.view.holds(*to))
     }
 

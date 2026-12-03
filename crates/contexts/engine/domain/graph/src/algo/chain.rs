@@ -282,7 +282,7 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
         depth: usize,
     ) -> impl Iterator<Item = Node<R>> + use<'_, 's, 'bytes, R> {
         let next = layer_of(depth + 1);
-        let files = self.ways.into_files(&self.rows, file).map(Node::File);
+        let files = self.ways.files_after(&self.rows, file).map(Node::File);
         let packages = self.ways.out_of(file).map(Node::External);
         files
             .chain(packages)

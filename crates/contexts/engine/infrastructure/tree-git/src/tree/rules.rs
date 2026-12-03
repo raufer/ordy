@@ -93,12 +93,48 @@ pub(super) fn outside(
 /// file's path, where a sparse checkout left that file off the disk.
 pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeError> + 'tree;
 
+/// What a refusal of the rules that the index holds for a folder names.
+const LEFT_OFF: &str = "The rules of a folder that a sparse checkout left off the disk";
+
+/// Returns the rules that `index` holds for the file `rules`, a folder's
+/// `.gitignore`, where a sparse checkout left that file off the disk, read
+/// from the objects that `opened` holds: `open` opens them, where
+/// `opened` holds none yet, so that one listing opens them once, for the
+/// first such file, and a listing with none opens nothing. None where the
+/// index holds the file on disk, or does not hold it.
+///
+/// # Errors
+///
+/// [`TreeError::Unreadable`], when the objects cannot be opened, in the
+/// system's own words where it gave them and never in the library's; and
+/// as [`left_off`] says.
+pub(super) fn read_left_off<O: gix::objs::Find + gix::objs::FindHeader>(
+    index: &gix::index::State,
+    rules: &[u8],
+    opened: &std::cell::OnceCell<std::io::Result<O>>,
+    open: impl FnOnce() -> std::io::Result<O>,
+) -> Result<Option<Vec<u8>>, TreeError> {
+    let Some(id) = left_off_at(index, rules) else {
+        return Ok(None);
+    };
+    match opened.get_or_init(open) {
+        Ok(objects) => left_off(objects, &id).map(Some),
+        Err(error) => Err(unreadable(
+            LEFT_OFF,
+            &error.raw_os_error().map_or_else(
+                || "the git library does not give them".to_owned(),
+                |_| error.to_string(),
+            ),
+        )),
+    }
+}
+
 /// Returns the object that `index` holds for the file `rules`, a folder's
 /// `.gitignore`, where a sparse checkout left that file off the disk, as
 /// git reads it there, with a full index: none where the index holds the
 /// file on disk, or does not hold it. A sparse index holds such a folder
 /// as one entry, and gives no object of it here.
-pub(super) fn left_off_at(index: &gix::index::State, rules: &[u8]) -> Option<gix::ObjectId> {
+fn left_off_at(index: &gix::index::State, rules: &[u8]) -> Option<gix::ObjectId> {
     index
         .entry_by_path(rules.as_bstr())
         .filter(|entry| entry.flags.contains(Flags::SKIP_WORKTREE))
@@ -116,14 +152,11 @@ pub(super) fn left_off_at(index: &gix::index::State, rules: &[u8]) -> Option<gix
 /// never in the library's, which may hold a piece of what it read; and
 /// when the object holds more than [`MOST`] bytes, which is asked before
 /// it is read.
-pub(super) fn left_off(
+fn left_off(
     objects: &(impl gix::objs::Find + gix::objs::FindHeader),
     id: &gix::ObjectId,
 ) -> Result<Vec<u8>, TreeError> {
-    let refused = |why: &dyn std::fmt::Display| {
-        let what = "The rules of a folder that a sparse checkout left off the disk";
-        unreadable(what, why)
-    };
+    let refused = |why: &dyn std::fmt::Display| unreadable(LEFT_OFF, why);
     let ungiven = |error: &gix::Error| {
         refused(&in_no_words_of_a_file(
             error,

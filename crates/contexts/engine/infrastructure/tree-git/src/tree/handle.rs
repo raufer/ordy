@@ -124,10 +124,7 @@ impl Tree for GitTree {
         // them, on this thread, so that a listing with none opens no object.
         let objects = std::cell::OnceCell::new();
         let left_off = |file: &[u8]| {
-            let Some(id) = rules::left_off_at(&self.index, file) else {
-                return Ok(None);
-            };
-            let opened = objects.get_or_init(|| {
+            rules::read_left_off(&self.index, file, &objects, || {
                 let (folder, replaced) = &self.objects;
                 gix::odb::at_opts(
                     folder.clone(),
@@ -135,19 +132,7 @@ impl Tree for GitTree {
                     replaced.iter().copied(),
                     gix::odb::store::init::Options::default(),
                 )
-            });
-            match opened {
-                Ok(objects) => rules::left_off(objects, &id).map(Some),
-                // The system's words, where it gave them, and never the
-                // library's, which may hold a piece of what it read.
-                Err(error) => Err(unreadable(
-                    "The rules of a folder that a sparse checkout left off the disk",
-                    &error.raw_os_error().map_or_else(
-                        || "the git library does not give them".to_owned(),
-                        |_| error.to_string(),
-                    ),
-                )),
-            }
+            })
         };
         let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
         working::entries(&self.index, &mut rules, &mut *self.disk()?)

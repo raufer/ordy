@@ -90,10 +90,11 @@ fn a_reading_that_stops_with_a_panic_is_answered_with_its_words() {
 
 /// The parser states the stack that it parses a file on, which the engine's readers take.
 ///
-/// Scenario: `Ruff` is asked the stack that its reading of a file takes, as the suite's check of a parser's stack asks it; the crate's bench keeps the suite out of its tests, so the check's assertion is made here.
+/// Scenario: `Ruff` is asked the stack that its reading of a file takes. The crate's bench keeps `ports-suite` out of its tests (MAP-012), so this mirrors the suite's `assert_states_the_stack_it_parses_on`, in `src/parser/stack.rs` there, and changes with it.
 ///
 /// Expected behavior:
-/// - the parser states the stack that it parses a file on, 16 MiB.
+/// - the parser states the stack that it parses a file on;
+/// - that stack is 16 MiB.
 #[test]
 fn the_parser_states_the_stack_that_it_parses_on() {
     assert_eq!(
@@ -101,4 +102,5 @@ fn the_parser_states_the_stack_that_it_parses_on() {
         STACK,
         "the parser states the stack that it parses a file on"
     );
+    assert_eq!(STACK, 16 << 20, "16 MiB");
 }

@@ -11,7 +11,9 @@
 //! to give: this crate states none.
 //!
 //! [`profile()`] gives the leaf `profile` as a command over that engine,
-//! as the tree lists it, for a test that plants it on a tree of its own.
+//! as the tree lists it, for a test that plants it on a tree of its own,
+//! and [`why()`], [`reach()`] and [`dependents()`] the leaves that ask the
+//! questions of `docs/spec/questions.md` likewise.
 //!
 //! # Examples
 //!
@@ -26,14 +28,21 @@
 //! ```
 
 mod answer;
+mod dependents;
 mod describe;
 mod human;
 mod line;
 mod profile;
+mod question;
+mod reach;
 mod tree;
+mod why;
 
 pub use answer::{Answered, Form, OUTPUT, Stream, answer, tree};
+pub use dependents::command as dependents;
 pub use human::render;
 pub use line::ECHO;
 pub use profile::command as profile;
+pub use reach::command as reach;
 pub use tree::{Asking, Command, DESCRIBE, HELP, HUMAN, OPTIONS, Ran, Resolve, Run, Tree, VERSION};
+pub use why::command as why;

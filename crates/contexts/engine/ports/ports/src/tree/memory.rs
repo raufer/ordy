@@ -302,4 +302,31 @@ impl WorkingTrees for MemoryFolders {
             Err(TreeError::NoSuchFolder { folder: named })
         }
     }
+
+    /// Gives the tree at the nearest of `folder` and the folders above it
+    /// at which a tree stands, and the rest of `folder` from there; a place
+    /// at which a file stands, a folder that cannot be read, and a folder
+    /// beneath no tree are refused as the working tree at each is.
+    fn holding(&self, folder: &Path) -> Result<(MemoryTree, String), TreeError> {
+        let held = if self.files.contains(folder) || self.unreadable.contains(folder) {
+            None
+        } else {
+            folder
+                .ancestors()
+                .find_map(|above| self.trees.get_key_value(above))
+        };
+        let Some((top, tree)) = held else {
+            return self.working_tree(folder).map(|tree| (tree, String::new()));
+        };
+        let rest = folder.strip_prefix(top).unwrap_or(folder);
+        let names: Option<Vec<&str>> = rest.iter().map(std::ffi::OsStr::to_str).collect();
+        match names {
+            Some(names) => Ok((tree.clone().at(Revision::Working), names.join("/"))),
+            None => Err(TreeError::InsideRepository {
+                folder: Written(folder.as_os_str().as_encoded_bytes()).to_string(),
+                top: Written(top.as_os_str().as_encoded_bytes()).to_string(),
+                resolved: true,
+            }),
+        }
+    }
 }

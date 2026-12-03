@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The spelling: where the engine's own words meet the published language, and the function of each question that a face asks.
+//! The spelling: where the engine's own words meet the published language, and the function of each question that a face asks: `profile`, `why`, `reach` and `dependents`.
 
 mod profile;
+mod question;
 mod refused;
 
 #[cfg(test)]
 mod tests;
 
 pub use profile::profile;
+pub use question::{Answered, dependents, reach, why};
 pub use refused::Refused;

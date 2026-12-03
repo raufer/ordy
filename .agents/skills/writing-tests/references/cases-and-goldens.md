@@ -67,7 +67,7 @@ Held by the tests of [`tools/xtask/tests/verify/rewrite.rs`](../../../../tools/x
 **A fake is passed in as a value, and the subject is never faked,** so that a test sees everything that its subject reaches, and tests the code that ships.
 
 - **The tool.** Every stage is given the one `System`. A test passes `Fake`, from [`tools/xtask/tests/verify/fake.rs`](../../../../tools/xtask/tests/verify/fake.rs): it starts from `Fake::clean()`, the machine on which every tool is as pinned and finds nothing, and changes one answer at a time with `answering`, `with_file`, `in_git` and `with_var`. So a test reads as the one thing that differs from clean.
-- **The face.** `answer` takes the tree, the words and the setting as values. A test passes its own words and its own setting, and a tree with a planted leaf where it needs one: `with`, in [`crates/faces/cli/tests/it/reach.rs`](../../../../crates/faces/cli/tests/it/reach.rs).
+- **The face.** `answer` takes the tree, the words and the setting as values. A test passes its own words and its own setting, and a tree with a planted leaf where it needs one: `with`, in [`crates/faces/cli/tests/it/sample.rs`](../../../../crates/faces/cli/tests/it/sample.rs).
 - **Nothing is installed.** No test sets a variable of its own process, replaces a function or writes to a shared slot. What a subject needs from outside is a parameter of the subject.
 
 Held by `disallowed_methods`, for the clock and the two standard streams. Nothing yet holds the rest. The long form is [`the-outside-world-as-one-value.md`](../../../patterns/the-outside-world-as-one-value.md).

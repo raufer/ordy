@@ -213,7 +213,7 @@ fn chained(findings: &[([&str; 2], &[[&str; 2]])]) -> String {
             let chain: Vec<String> = hops
                 .iter()
                 .map(|[file, imports]| {
-                    format!(r#"{{"file":"{file}","line":1,"imports":"{imports}","edge":"certain"}}"#)
+                    format!(r#"{{"file":"{file}","line":1,"imports":"{imports}","edge":"certain","when":"at import","mechanism":"import statement"}}"#)
                 })
                 .collect();
             format!(

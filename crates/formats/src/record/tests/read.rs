@@ -215,7 +215,7 @@ fn a_record_of_64_levels_is_read_and_one_of_65_is_refused_for_its_depth() {
 /// Scenario: the members are each field that the page's tables give as always present, at every level, each removed in turn from the example record by its place.
 ///
 /// Expected behavior:
-/// - each of the 21 records is refused for the missing field, named by its path, with what the reader expected there.
+/// - each of the 23 records is refused for the missing field, named by its path, with what the reader expected there.
 #[test]
 fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
     let fields = [
@@ -264,13 +264,26 @@ fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
             field("findings.chain.edge", EDGES),
         ),
         (
+            "/findings/0/chain/0",
+            "when",
+            field(
+                "findings.chain.when",
+                "`at import`, `later` or `for types only`",
+            ),
+        ),
+        (
+            "/findings/0/chain/0",
+            "mechanism",
+            field("findings.chain.mechanism", TEXT),
+        ),
+        (
             "/findings/0",
             "fingerprint",
             field("findings.fingerprint", TEXTS),
         ),
     ];
 
-    assert_eq!(fields.len(), 21);
+    assert_eq!(fields.len(), 23);
     for (place, key, refused) in fields {
         let line = planted(|value| {
             value

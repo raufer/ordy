@@ -1,6 +1,6 @@
 # The selector
 
-What a selector names, the law of each of its operators, and the text that a selector is written as. A selector names a set of the files, the external packages or the units of one graph, as [`graph.md`](graph.md) states a graph, and the rules of [`rules.md`](rules.md) are written with selectors. No command of this version reads a selector. Section 6 names what holds each statement.
+What a selector names, the law of each of its operators, and the text that a selector is written as. A selector names a set of the files, the external packages or the units of one graph, as [`graph.md`](graph.md) states a graph, and the rules of [`rules.md`](rules.md) are written with selectors. The questions of [`questions.md`](questions.md) read selectors from their command lines (section 1 there). Section 6 names what holds each statement.
 
 ## 1. Sets
 
@@ -121,7 +121,7 @@ What a selector names, the law of each of its operators, and the text that a sel
 
 ## 5. What is not promised
 
-- Which command, and which file, gives a selector to be read, and which folder is the home of each (8.16).
+- Which file gives a selector to be read, and which folder is the home of each (8.16): a command line's are read as section 1 of [`questions.md`](questions.md) says.
 - How the mechanisms of reach and dependents are written, and a list of paths that is no union of its paths, such as one of none.
 - What an atom `tag:` and an atom `changed:` name, such as the units that a project marks with a word or the files that a change touches (8.24); and any other atom than those of section 1.
 - What a rule that holds an external package judges ([`rules.md`](rules.md) section 9).

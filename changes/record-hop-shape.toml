@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "changed"
+breaks = false
+surfaces = ["record.v0"]
+text = "A hop of a record's chain holds `when`, its edge's hop word, and `mechanism`, its edge's mechanism, and still requires `line`; `imports` may name an external package as `ext:` and its dotted name. The hop of a question's chain has the same fields, and may lack `line` where its edge keeps none."

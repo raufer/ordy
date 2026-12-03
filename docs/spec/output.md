@@ -12,13 +12,13 @@ What every command of `ordy` prints, and what a program that reads it may rely o
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."},{"path":"profile","description":"Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."},{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."}]}
+{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."},{"path":"profile","description":"Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole."},{"path":"why","description":"Prove whether one set of files can load another: the shortest chain of imports from the first set to the second, certain where certain edges make it, each hop with its line, its hop word and its mechanism; or no chain, where none joins them."},{"path":"reach","description":"List every file and external package that a set of files can load, each certain where certain edges reach it and possible otherwise, so that nothing that the code could load is missed."},{"path":"dependents","description":"List every file that can load a set of files or external packages, each certain where certain edges reach the set from it and possible otherwise, so that nothing that could load it is missed."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`: its template, its parameters and its refusals."},{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe why","description":"Describe `why`: its template, its parameters and its refusals."},{"command":"ordy describe reach","description":"Describe `reach`: its template, its parameters and its refusals."},{"command":"ordy describe dependents","description":"Describe `dependents`: its template, its parameters and its refusals."}]}
 ```
 
 A refusal:
 
 ```json
-{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe profile","description":"Describe `profile`, the leaf nearest to what was asked."},{"command":"ordy describe describe","description":"Describe `describe`, the leaf nearest to what was asked."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
+{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe why","description":"Describe `why`, the leaf nearest to what was asked."},{"command":"ordy describe profile","description":"Describe `profile`, the leaf nearest to what was asked."},{"command":"ordy describe reach","description":"Describe `reach`, the leaf nearest to what was asked."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}
 ```
 
 ## 2. The fields
@@ -102,16 +102,21 @@ The reasons:
 | `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human`; the value is carried with each byte that is no UTF-8 written as `\x` and its two hexadecimal digits, and each backslash as two, so that no two values read alike | `setting`, `value`, `expected` |
 | `invalid_word` | `usage` | a word of the command line is not text: its bytes are not UTF-8 (5.6) | `place` |
 | `unknown_folder` | `not_found` | `profile` is asked about a path that names no folder (1.5 of [`profile.md`](profile.md)) | `folder` |
-| `no_repository` | `not_found` | `profile` is asked about a folder that is in no repository (1.7 of [`profile.md`](profile.md)) | `folder` |
-| `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
-| `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one | `folder` |
-| `unreadable_folder` | `generic` | the folder that `profile` is asked about, or what it holds, cannot be read | `folder`, `why` |
-| `not_a_tree` | `generic` | the tree of the folder that `profile` is asked about lists entries that are no tree's: a path twice, or a path beneath a path at which an entry stands (1.8 of [`profile.md`](profile.md)) | `folder`, `path`, `why` |
-| `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, or their roots cannot be found (1.19 of [`graph.md`](graph.md)), a fault of the program and none of the files | `folder`, `why` |
+| `no_repository` | `not_found` | `profile` is asked about a folder, or a question (section 4 of [`questions.md`](questions.md)) asked in one, that is in no repository (1.7 of [`profile.md`](profile.md)) | `folder` |
+| `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top, or a question is asked in one that cannot be placed under the top that the system gives | `folder`, `top` |
+| `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one, or a question is asked in one | `folder` |
+| `unreadable_folder` | `generic` | the folder that `profile` is asked about, or that a question is asked in, or what it holds, cannot be read | `folder`, `why` |
+| `not_a_tree` | `generic` | the tree of the folder that `profile` is asked about, or of the repository that a question asks, lists entries that are no tree's: a path twice, or a path beneath a path at which an entry stands (1.8 of [`profile.md`](profile.md)) | `folder`, `path`, `why` |
+| `unbuilt_graph` | `generic` | the graph of the files that `profile` or a question read cannot be built, or their roots cannot be found (1.19 of [`graph.md`](graph.md)), a fault of the program and none of the files | `folder`, `why` |
+| `invalid_option_use` | `usage` | an option of a leaf's own is given twice, or with no value (1.3 of [`questions.md`](questions.md)) | `option`, `why` |
+| `missing_option` | `usage` | a command line lacks a part that its leaf asks for (4.4 of [`questions.md`](questions.md)) | `option` |
+| `invalid_point` | `invalid_input` | the value of `--when` is no point (4.2 of [`questions.md`](questions.md)) | `option`, `value` |
+| `invalid_selector` | `invalid_input` | a selector that a question is given does not read, or names the member in hand (4.1 of [`questions.md`](questions.md)) | `option`, `at`, `why` |
+| `names_nothing` | `invalid_input` | a set that a question is asked with names nothing of the graph (4.5 of [`questions.md`](questions.md)) | `option`, `selector` |
 
 How a command line's words are read, which decides the reason:
 
-1. A word that begins with `-` and is longer than that one character is an **option**. Every command takes `--human`, `--help` and `--version`, anywhere on the command line. Every other word is positional, and an empty word is ignored.
+1. A word that begins with `-` and is longer than that one character is an **option**. Every command takes `--human`, `--help` and `--version`, anywhere on the command line. A leaf may take options of its own, each with one value: the word after it, or the text after `=` in `--name=value`; the leaf's description lists them under `parameters`, and an option that the leaf does not take is still `unknown_option`. Every other word is positional, and an empty word is ignored.
 2. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own. With no positional word the leaf is `describe`.
 3. A command line is refused for the first of these that holds: `invalid_word`, then `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
 4. `details.command` of `unknown_command` holds the first positional words, as many as the longest path of the tree has: one, in this tree.
@@ -123,8 +128,9 @@ The next actions of each refusal:
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
-| `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the system resolved the top (8.5) and it is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
+| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector` | the description of the leaf that the command line named; then the list of every leaf |
+| `names_nothing` | the same question of each of the graph's nearest files, at most three, the nearest first, where the set is written as one path (5.5 of [`questions.md`](questions.md)); then the description of the leaf; then the list of every leaf |
+| `inside_repository` | for `profile`, the profile of the repository's top, `ordy profile` and `details.top`, where the system resolved the top (8.5) and it is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
 | `invalid_word` | the list of every leaf |
 
@@ -154,7 +160,7 @@ A **leaf**, under `leaf`:
 | `effect` | text | The leaf's **effect**: what it does to what it works on, `read`, `write` or `destructive`. |
 | `errors` | list | The refusals that a command line to this leaf can meet, each with its `reason`, its `code`, its `exit_class` and its `fix`. |
 
-1. The tree of this version holds two leaves, `describe` and `profile`, in that order, each of whose effect is `read`.
+1. The tree of this version holds five leaves, `describe`, `profile`, `why`, `reach` and `dependents`, in that order, each of whose effect is `read`.
 2. `<path> --help` returns what `ordy describe <path>` returns, and `ordy --help` what `ordy describe` returns: the line says `"command":"ordy describe"` in each case, and the leaf that the command line named does not run.
 3. The bare program, `ordy`, returns what `ordy describe` returns.
 4. The result of `describe` is valid against `crates/formats/schemas/description.v1.json`, which is also the `result` that its own description declares. The whole line is valid against `crates/formats/schemas/output.v1.json`.

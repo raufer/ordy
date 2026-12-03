@@ -50,6 +50,9 @@ pub struct Asking<'a> {
     pub version: &'a str,
     /// The words after the leaf's path, as they were given, whole.
     pub words: &'a [String],
+    /// The leaf's own options that were given, each with its value, as
+    /// they were given, whole, in their order.
+    pub options: &'a [(String, String)],
 }
 
 /// How a leaf that asks runs: with what it is handed, and with its arguments.
@@ -62,6 +65,8 @@ pub struct Command {
     resolve: Resolve,
     run: Arc<Asks>,
     refusing: Vec<(Reason, &'static str)>,
+    taking: &'static [&'static str],
+    here: &'static [Reason],
 }
 
 impl fmt::Debug for Command {
@@ -70,6 +75,7 @@ impl fmt::Debug for Command {
             .debug_struct("Command")
             .field("leaf", &self.leaf)
             .field("refusing", &self.refusing)
+            .field("here", &self.here)
             .finish_non_exhaustive()
     }
 }
@@ -97,7 +103,23 @@ impl Command {
             resolve,
             run: Arc::new(run),
             refusing: Vec::new(),
+            taking: &[],
+            here: &[],
         }
+    }
+
+    /// Returns the command, taking `options` as its own, each with one
+    /// value: the word after it, or the text after `=`.
+    #[must_use]
+    pub const fn taking(mut self, options: &'static [&'static str]) -> Self {
+        self.taking = options;
+        self
+    }
+
+    /// Returns the options that the command takes as its own, each with one value.
+    #[must_use]
+    pub const fn takes(&self) -> &'static [&'static str] {
+        self.taking
     }
 
     /// Returns the command, stating that `line` provokes the refusal `reason`.
@@ -105,6 +127,24 @@ impl Command {
     pub fn refusing(mut self, reason: Reason, line: &'static str) -> Self {
         self.refusing.push((reason, line));
         self
+    }
+
+    /// Returns the command, stating that a line to it meets each reason of
+    /// `reasons` where the current folder is such as the reason names:
+    /// the command asks of the current folder, which no word of its line
+    /// names, so no line that it states provokes them.
+    #[must_use]
+    pub const fn meeting_here(mut self, reasons: &'static [Reason]) -> Self {
+        self.here = reasons;
+        self
+    }
+
+    /// Returns the reasons that a line to the command meets where the
+    /// current folder is such as each names, and that no line it states
+    /// provokes.
+    #[must_use]
+    pub const fn met_here(&self) -> &'static [Reason] {
+        self.here
     }
 
     /// Returns each command line that the command states will be refused, with its reason.

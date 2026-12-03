@@ -117,6 +117,42 @@ impl Selector {
         super::read::read(text, home).map(Self)
     }
 
+    /// Returns the path from the codebase's top that the selector is,
+    /// where it is one path that is no glob, and nothing otherwise: what a
+    /// question that names nothing offers the nearest files to.
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        match &self.0 {
+            Node::Path(path) if !path.contains('*') => Some(path),
+            Node::Path(_)
+            | Node::Unit(_)
+            | Node::External(_)
+            | Node::Kind(_)
+            | Node::Member
+            | Node::Siblings
+            | Node::Operation(..)
+            | Node::Call(..) => None,
+        }
+    }
+
+    /// Returns the dotted name of the external package that the selector
+    /// is, where it is one written `ext:` and its name, and nothing
+    /// otherwise: what a question that names nothing offers the nearest
+    /// packages to.
+    #[must_use]
+    pub fn package(&self) -> Option<&str> {
+        match &self.0 {
+            Node::External(name) => Some(name),
+            Node::Path(_)
+            | Node::Unit(_)
+            | Node::Kind(_)
+            | Node::Member
+            | Node::Siblings
+            | Node::Operation(..)
+            | Node::Call(..) => None,
+        }
+    }
+
     /// Returns the selector's node.
     pub(super) const fn node(&self) -> &Node {
         &self.0

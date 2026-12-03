@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A question refused: the refusal in the published language, and the folder that a next action may name.
 
-use formats::Refusal;
+use formats::{Refusal, echo};
+
+use crate::engine::Unanswered;
+use crate::question::Posed;
 
 /// What a face is handed for a question that is not answered: the refusal, and the folder of the program's own finding that a next action may name.
 ///
@@ -19,4 +22,48 @@ pub struct Refused {
     /// is `inside_repository` and the engine gave the top as the system
     /// gives it, every link resolved; nothing otherwise.
     pub found: Option<String>,
+    /// Where a question's set names nothing: where it is one path, the
+    /// paths of the graph's files nearest to it, each from the top; where
+    /// it is one package, `ext:` and the names of the graph's packages
+    /// nearest to it; at most three, the nearest first; none otherwise.
+    pub nearest: Vec<String>,
+    /// Where a question's set names nothing, the question as the program
+    /// wrote it, which a next action asks again of a name nearest to that
+    /// set; nothing otherwise.
+    pub posed: Option<Posed>,
+}
+
+impl Refused {
+    /// Returns the refusal of a question of the folder `folder`, as it was
+    /// asked, that has no answer as `unanswered` says, with the top that a
+    /// next action may name where the engine gave it resolved.
+    pub(crate) fn of(folder: &str, unanswered: Unanswered) -> Self {
+        let folder = echo(folder);
+        let (refusal, found) = match unanswered {
+            Unanswered::NoSuchFolder { .. } => (Refusal::unknown_folder(&folder), None),
+            Unanswered::NoRepository { .. } => (Refusal::no_repository(&folder), None),
+            Unanswered::InsideRepository { top, resolved, .. } => {
+                let top = echo(&top);
+                (
+                    Refusal::inside_repository(&folder, &top),
+                    resolved.then_some(top),
+                )
+            }
+            Unanswered::BareRepository { .. } => (Refusal::bare_repository(&folder), None),
+            Unanswered::Unreadable { why, .. } => {
+                (Refusal::unreadable_folder(&folder, &echo(&why)), None)
+            }
+            Unanswered::NotATree { path, twice, .. } => {
+                let why = if twice { "twice" } else { "beneath" };
+                (Refusal::not_a_tree(&folder, &echo(&path), why), None)
+            }
+            Unanswered::Unbuilt { why, .. } => (Refusal::unbuilt_graph(&folder, &echo(&why)), None),
+        };
+        Self {
+            refusal,
+            found,
+            nearest: Vec::new(),
+            posed: None,
+        }
+    }
 }

@@ -158,6 +158,26 @@ pub trait WorkingTrees {
     /// has none; and [`TreeError::NoRepository`], where no repository is
     /// there or above.
     fn working_tree(&self, folder: &Path) -> Result<Self::Tree, TreeError>;
+
+    /// Returns the working tree of the repository that holds `folder`, and
+    /// the folder's path from that tree's top, its names joined by `/`:
+    /// empty where `folder` is the top. A question reads its paths from
+    /// there, so that it may be asked from any folder of a repository.
+    ///
+    /// By default it is the working tree at `folder` itself, as
+    /// [`WorkingTrees::working_tree`] gives it, with an empty path; an
+    /// adapter that can find the top of the repository that holds a folder
+    /// gives that top's tree instead.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`WorkingTrees::working_tree`], save that a folder inside a
+    /// repository is given, and not refused: an adapter refuses one as
+    /// [`TreeError::InsideRepository`] only where it cannot write the
+    /// folder's path from the top as text.
+    fn holding(&self, folder: &Path) -> Result<(Self::Tree, String), TreeError> {
+        self.working_tree(folder).map(|tree| (tree, String::new()))
+    }
 }
 
 /// Gives the tree at a revision that a caller names.

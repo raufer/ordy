@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program as a caller meets it: its two streams and its exit status, in `process.rs`; in `profile.rs`, `projects.rs`, `by_project.rs`, `marked.rs` and `links.rs`, what it answers of a repository's working tree that `git` made, the last through the tree's links; in `threads.rs`, the same answer on as many threads as its variable asks for; in `cache.rs`, the same answer whatever its cache holds, and on a second worktree that starts from the first's cache; and, in `lines.rs`, every line that a leaf states, run as written over a tree that `git` made. The trees are made on Unix.
+//! The program as a caller meets it: its two streams and its exit status, in `process.rs`; in `profile.rs`, `projects.rs`, `by_project.rs`, `marked.rs` and `links.rs`, what it answers of a repository's working tree that `git` made, the last through the tree's links; in `threads.rs`, the same answer on as many threads as its variable asks for; in `questions.rs`, the questions asked of one, from its top and from a folder below it, and in `offered.rs` and `shells.rs` each next action that they offer, run as written, in `bash` and `zsh` too; in `cache.rs`, the same answer whatever its cache holds, and on a second worktree that starts from the first's cache; and, in `lines.rs`, every line that a leaf states, run as written over a tree that `git` made. The trees are made on Unix.
 
 #[cfg(unix)]
 mod by_project;
@@ -11,10 +11,16 @@ mod lines;
 mod links;
 #[cfg(unix)]
 mod marked;
+#[cfg(unix)]
+mod offered;
 mod process;
 #[cfg(unix)]
 mod profile;
 #[cfg(unix)]
 mod projects;
+#[cfg(unix)]
+mod questions;
+#[cfg(unix)]
+mod shells;
 #[cfg(unix)]
 mod threads;

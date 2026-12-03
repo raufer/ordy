@@ -3,17 +3,31 @@
 
 use std::collections::BTreeMap;
 
-use super::asked::{Asked, Unanswered};
+use super::asked::Asked;
 use super::port::Engine;
 use crate::profile::Profile;
+use crate::question::{Chain, Members, Question, Unanswered, Unasked};
 
-/// Holds an engine in memory: what a test states that the engine answers of each folder.
+/// Names the question that an answer in memory is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Of {
+    /// `reach`.
+    Reach,
+    /// `dependents`.
+    Dependents,
+}
+
+/// Holds an engine in memory: what a test states that the engine answers of each folder, and of each question asked from it.
 ///
-/// It answers what it was given and composes nothing: a folder that it was
-/// given no answer for is not there.
+/// It answers what it was given and composes nothing: a question that it
+/// was given no answer for is refused as the profile of its folder was
+/// given as refused, and a folder that it was given nothing for is not
+/// there.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InMemory {
     answers: BTreeMap<String, Result<Profile, Unanswered>>,
+    chains: BTreeMap<(String, Question), Result<Chain, Unasked>>,
+    members: BTreeMap<(String, Of, Question), Result<Members, Unasked>>,
 }
 
 impl InMemory {
@@ -22,6 +36,8 @@ impl InMemory {
     pub const fn new() -> Self {
         Self {
             answers: BTreeMap::new(),
+            chains: BTreeMap::new(),
+            members: BTreeMap::new(),
         }
     }
 
@@ -38,6 +54,69 @@ impl InMemory {
         self.answers.insert(folder.into(), Err(unanswered));
         self
     }
+
+    /// Returns the engine with `answer` as what `why` answers of `question` from `folder`, in place of what stood there.
+    #[must_use]
+    pub fn with_why(
+        mut self,
+        folder: impl Into<String>,
+        question: Question,
+        answer: Result<Chain, Unasked>,
+    ) -> Self {
+        self.chains.insert((folder.into(), question), answer);
+        self
+    }
+
+    /// Returns the engine with `answer` as what `reach` answers of `question` from `folder`, in place of what stood there.
+    #[must_use]
+    pub fn with_reach(
+        mut self,
+        folder: impl Into<String>,
+        question: Question,
+        answer: Result<Members, Unasked>,
+    ) -> Self {
+        self.members
+            .insert((folder.into(), Of::Reach, question), answer);
+        self
+    }
+
+    /// Returns the engine with `answer` as what `dependents` answers of `question` from `folder`, in place of what stood there.
+    #[must_use]
+    pub fn with_dependents(
+        mut self,
+        folder: impl Into<String>,
+        question: Question,
+        answer: Result<Members, Unasked>,
+    ) -> Self {
+        self.members
+            .insert((folder.into(), Of::Dependents, question), answer);
+        self
+    }
+
+    /// Returns what was given for `question` of `of` from the folder that `asked` names, and no such folder where nothing was.
+    fn members(&self, asked: &Asked, of: Of, question: &Question) -> Result<Members, Unasked> {
+        self.members
+            .get(&(asked.folder().to_owned(), of, question.clone()))
+            .cloned()
+            .unwrap_or_else(|| Err(self.unasked(asked)))
+    }
+
+    /// Returns why a question from the folder that `asked` names, which the engine was given no answer for, has none: why the profile of the folder has none, where that was given, and no such folder otherwise.
+    fn unasked(&self, asked: &Asked) -> Unasked {
+        self.answers
+            .get(asked.folder())
+            .and_then(|answer| answer.as_ref().err())
+            .cloned()
+            .unwrap_or_else(|| absent(asked))
+            .into()
+    }
+}
+
+/// Returns why a question of a folder that an engine in memory was given nothing for has no answer: no folder is there.
+fn absent(asked: &Asked) -> Unanswered {
+    Unanswered::NoSuchFolder {
+        folder: asked.folder().to_owned(),
+    }
 }
 
 impl Engine for InMemory {
@@ -45,10 +124,21 @@ impl Engine for InMemory {
         self.answers
             .get(asked.folder())
             .cloned()
-            .unwrap_or_else(|| {
-                Err(Unanswered::NoSuchFolder {
-                    folder: asked.folder().to_owned(),
-                })
-            })
+            .unwrap_or_else(|| Err(absent(asked)))
+    }
+
+    fn why(&self, asked: &Asked, question: &Question) -> Result<Chain, Unasked> {
+        self.chains
+            .get(&(asked.folder().to_owned(), question.clone()))
+            .cloned()
+            .unwrap_or_else(|| Err(self.unasked(asked)))
+    }
+
+    fn reach(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {
+        self.members(asked, Of::Reach, question)
+    }
+
+    fn dependents(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {
+        self.members(asked, Of::Dependents, question)
     }
 }

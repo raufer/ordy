@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The next actions of a question: each the question as it was asked, changed only where it narrows its answer or moves on to the next question, each made from what the program found and wrote, every node written as the selector that names it and every word as a shell reads it (section 5 of `docs/spec/questions.md`).
+
+use ::run::{Found, Given, Posed, Refused};
+use formats::{Chain, LISTED, NextAction, PROGRAM, Reason, Selection};
+
+use crate::Tree;
+
+use super::leaf::Of;
+use super::word::{found, operand, selector, shell, single};
+
+/// The options that a next action gives, each a canonical form that the
+/// program wrote: the point, and the sets to avoid, to keep and to drop.
+#[derive(Clone, Debug, Default)]
+struct Options {
+    /// The point.
+    when: Option<String>,
+    /// The set to avoid.
+    avoiding: Option<String>,
+    /// The set kept.
+    only: Option<String>,
+    /// The set dropped.
+    exclude: Option<String>,
+}
+
+impl Options {
+    /// Returns the options of the question as `given` gives them, for an
+    /// action that asks the same question.
+    fn of(given: &Given) -> Self {
+        Self {
+            when: given.when.clone(),
+            avoiding: given.avoiding.clone(),
+            only: given.only.clone(),
+            exclude: given.exclude.clone(),
+        }
+    }
+
+    /// Returns the options that carry on to a question that moves on: the
+    /// point and the set to avoid of `given` alone, since the sets kept and
+    /// dropped narrow this answer alone.
+    fn moving_on(given: &Given) -> Self {
+        Self {
+            when: given.when.clone(),
+            avoiding: given.avoiding.clone(),
+            only: None,
+            exclude: None,
+        }
+    }
+
+    /// Returns the options as the words of a command line, each opening
+    /// with a space, each value one word that a shell reads as written;
+    /// nothing where a value cannot be one.
+    fn words(&self) -> Option<String> {
+        let mut words = String::new();
+        for (option, value) in [
+            ("--when", &self.when),
+            ("--avoiding", &self.avoiding),
+            ("--only", &self.only),
+            ("--exclude", &self.exclude),
+        ] {
+            if let Some(value) = value {
+                words.extend([" ", option, " ", &shell(value)?]);
+            }
+        }
+        Some(words)
+    }
+}
+
+/// Returns the next action that runs `words` after the program's name, for `why`.
+fn action(words: &str, why: &str) -> NextAction {
+    NextAction::new(format!("{PROGRAM} {words}"), why)
+}
+
+/// Returns the command line of `leaf` asked of `asked`, a selector, with
+/// `to`, the second set of `why`, and `options`; nothing where a word
+/// cannot be carried.
+fn line(leaf: &str, asked: &str, to: Option<&str>, options: &Options) -> Option<String> {
+    let to = match to {
+        Some(to) => format!(" --to {}", shell(to)?),
+        None => String::new(),
+    };
+    Some(format!("{leaf} {}{to}{}", shell(asked)?, options.words()?))
+}
+
+/// Returns the set to avoid of the route that does not pass through
+/// `step`: `step`, joined with the set that was asked to be avoided where
+/// one was.
+fn avoiding_too(asked: Option<&str>, step: &str) -> String {
+    asked.map_or_else(
+        || step.to_owned(),
+        |set| format!("{} union {step}", operand(set)),
+    )
+}
+
+/// Returns the next actions after `why` answered `chain`, whose sets name what `found` holds.
+pub(crate) fn after_why(chain: &Chain, found_sets: &Found) -> Vec<NextAction> {
+    let mut next = Vec::new();
+    let given = &found_sets.given;
+    let moving_on = Options::moving_on(given);
+    if let Some(proof) = &chain.chain {
+        let (start, end) = (selector(&proof.start), selector(&proof.end));
+        let step = proof.hops.first().and_then(|hop| selector(&hop.imports));
+        if let (true, Some(start), Some(end), Some(step)) =
+            (proof.hops.len() >= 2, &start, &end, step)
+        {
+            let options = Options {
+                avoiding: Some(avoiding_too(given.avoiding.as_deref(), &step)),
+                ..Options::of(given)
+            };
+            next.extend(line("why", start, Some(end), &options).map(|words| {
+                action(
+                    &words,
+                    "Find another route, one that also avoids the chain's first step.",
+                )
+            }));
+        }
+        next.extend(
+            end.and_then(|end| line("dependents", &end, None, &moving_on))
+                .map(|words| action(&words, "List what can load the chain's end.")),
+        );
+    } else {
+        let asked = found_sets.asked.as_deref().and_then(found);
+        next.extend(
+            asked
+                .and_then(|start| line("reach", &start, None, &moving_on))
+                .map(|words| action(&words, "List what the first set can load.")),
+        );
+        let to = found_sets.to.as_deref().and_then(found);
+        next.extend(
+            to.and_then(|end| line("dependents", &end, None, &moving_on))
+                .map(|words| action(&words, "List what can load the second set.")),
+        );
+    }
+    next.push(Tree::describing(Of::Why.path()));
+    next
+}
+
+/// Returns the set kept by the question narrowed to the files of `kind`:
+/// those files where nothing was asked to be kept, the set asked to keep,
+/// `only`, intersected with them where it is any other set, and nothing
+/// where it is one `kind:` alone, which keeps one kind already.
+fn narrowed(only: Option<&str>, kind: &str) -> Option<String> {
+    let files = format!("kind:{kind}");
+    match only {
+        None => Some(files),
+        Some(set) if set.starts_with("kind:") && single(set) => None,
+        Some(set) => Some(format!("{} intersect {files}", operand(set))),
+    }
+}
+
+/// Returns the next actions after `of`, `reach` or `dependents`, answered `selection`, whose set names what `found` holds.
+pub(crate) fn after_members(of: Of, selection: &Selection, found_set: &Found) -> Vec<NextAction> {
+    let mut next = Vec::new();
+    let truncated = selection.files.total() > LISTED;
+    let asked = found_set.asked.as_deref().and_then(found);
+    if let (true, Some(asked)) = (truncated, asked) {
+        for kind in ["source", "test"] {
+            let Some(only) = narrowed(found_set.given.only.as_deref(), kind) else {
+                continue;
+            };
+            let options = Options {
+                only: Some(only),
+                ..Options::of(&found_set.given)
+            };
+            next.extend(line(of.path(), &asked, None, &options).map(|words| {
+                action(
+                    &words,
+                    &format!("Keep only the {kind} files of the answer, which is cut at {LISTED}."),
+                )
+            }));
+        }
+    }
+    next.push(Tree::describing(of.path()));
+    next
+}
+
+/// Returns the command line of `posed` with the part that the refused
+/// option names, `option`, given `name` in place of what was asked;
+/// nothing where a word cannot be carried.
+fn asked_again(of: Of, posed: &Posed, option: &str, name: &str) -> Option<String> {
+    let mut given = posed.given.clone();
+    let mut asked = posed.asked.clone();
+    let mut to = posed.to.clone();
+    match option {
+        "--to" => to = Some(name.to_owned()),
+        "--avoiding" => given.avoiding = Some(name.to_owned()),
+        "--only" => given.only = Some(name.to_owned()),
+        "--exclude" => given.exclude = Some(name.to_owned()),
+        _ => name.clone_into(&mut asked),
+    }
+    let to = match (of, to) {
+        (Of::Why, None) => return None,
+        (Of::Why, Some(to)) => Some(to),
+        (Of::Reach | Of::Dependents, _) => None,
+    };
+    line(of.path(), &asked, to.as_deref(), &Options::of(&given))
+}
+
+/// Returns the next actions after `of` was refused as `refused` says: after a set that names nothing, the same question with that set in place of each of the names nearest to it; then the description of the leaf, and the list of every leaf.
+pub(crate) fn after_refusal(of: Of, refused: &Refused) -> Vec<NextAction> {
+    let mut next = Vec::new();
+    if let (Some(Reason::NamesNothing), Some(posed), Some(option)) = (
+        refused.refusal.known(),
+        &refused.posed,
+        refused
+            .refusal
+            .details()
+            .get("option")
+            .and_then(|option| option.as_str()),
+    ) {
+        next.extend(refused.nearest.iter().filter_map(|nearest| {
+            let name = selector(nearest)?;
+            asked_again(of, posed, option, &name).map(|words| {
+                action(
+                    &words,
+                    "Ask the same question of this name of the graph, among those nearest to the set that names nothing.",
+                )
+            })
+        }));
+    }
+    next.push(Tree::describing(of.path()));
+    next.push(Tree::listing());
+    next
+}

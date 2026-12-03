@@ -10,6 +10,7 @@ use written::Written;
 use super::entry::{Entry, Stands, Token};
 use super::error::TreeError;
 use super::path::TreePath;
+use super::place::{Place, Stamp};
 use super::port::{Revisions, Tree, WorkingTrees};
 use super::revision::Revision;
 
@@ -18,13 +19,17 @@ use super::revision::Revision;
 /// It holds only what a tree can hold: nothing stands beneath a file, a
 /// link or a nested tree, and what would is refused. A file's token is its
 /// bytes themselves, so two files carry equal tokens exactly where their
-/// bytes are equal.
+/// bytes are equal. It stands at no place unless it is given one, and a
+/// file's stamp is its size with the first bytes of its content id, so
+/// that a stamp changes whenever the bytes do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryTree {
     /// Which revision the tree is.
     revision: Revision,
     /// What stands at each path.
     held: BTreeMap<TreePath, Held>,
+    /// Where the tree stands, where it was given a place.
+    place: Option<Place>,
 }
 
 /// What stands at a path of a tree in memory.
@@ -45,7 +50,15 @@ impl MemoryTree {
         Self {
             revision,
             held: BTreeMap::new(),
+            place: None,
         }
+    }
+
+    /// Returns the same tree, standing at `place`.
+    #[must_use]
+    pub fn standing_at(mut self, place: Place) -> Self {
+        self.place = Some(place);
+        self
     }
 
     /// Returns the same tree, as the revision `revision`.
@@ -156,6 +169,26 @@ impl Tree for MemoryTree {
 
     fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError> {
         self.file(path).cloned()
+    }
+
+    fn place(&self) -> Option<Place> {
+        self.place.clone()
+    }
+
+    fn stamp(&self, path: &TreePath) -> Option<Stamp> {
+        let bytes = self.file(path).ok()?;
+        let content = facts::ContentId::of(bytes);
+        let (first, second) = content.bytes().split_at(8);
+        let record = u64::from_le_bytes(first.try_into().ok()?);
+        let device = u64::from_le_bytes(second.get(..8)?.try_into().ok()?);
+        Some(Stamp {
+            size: u64::try_from(bytes.len()).ok()?,
+            modified: 0,
+            changed: 0,
+            device,
+            record,
+            mode: 0,
+        })
     }
 }
 

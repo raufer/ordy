@@ -49,6 +49,8 @@ pub(super) enum Lie {
     ExtractorOfTheBytes,
     /// Its facts state another extractor for a file of no bytes.
     AnotherExtractorForNoBytes,
+    /// It says that it reads with another extractor than its facts state.
+    SaysAnotherExtractor,
     /// It says that a file that is not UTF-8 is valid.
     ValidForNotUtf8,
     /// Its facts of a file that is not UTF-8 hold a cap.
@@ -374,12 +376,19 @@ impl Planted {
 }
 
 impl Parser for Planted {
+    fn extractor(&self) -> Extractor {
+        if self.lie == Lie::SaysAnotherExtractor {
+            return Extractor::new(9_999);
+        }
+        self.honest.extractor()
+    }
+
     fn facts(&self, bytes: &[u8]) -> Facts {
         self.asked.set(self.asked.get() + 1);
         let mut facts = self.honest.facts(bytes);
         let not_utf_8 = matches!(facts.header.parse, ParseStatus::NotUtf8 { .. });
         match self.lie {
-            Lie::None => {}
+            Lie::None | Lie::SaysAnotherExtractor => {}
             Lie::ContentOfOtherBytes => facts.header.content = ContentId::of(b"other"),
             Lie::ContentOfOtherBytesForTheLastFile => {
                 if bytes == b"last = True\n" {

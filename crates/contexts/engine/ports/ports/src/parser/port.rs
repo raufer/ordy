@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The trait of a parser.
 
-use facts::Facts;
+use facts::{Extractor, Facts};
 
 /// Reads one file's bytes into its facts.
 ///
@@ -26,4 +26,10 @@ pub trait Parser {
     /// is one for every file that this parser reads, and the content id of
     /// `bytes`, which is the key that the facts are kept under.
     fn facts(&self, bytes: &[u8]) -> Facts;
+
+    /// Returns the extractor that reads every file that this parser reads,
+    /// the one that the header of each of its facts states: facts that
+    /// another extractor read are not this parser's, wherever they were
+    /// kept.
+    fn extractor(&self) -> Extractor;
 }

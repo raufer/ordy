@@ -116,6 +116,18 @@ fn a_parser_that_states_another_extractor_for_a_file_of_no_bytes_fails_the_check
     assert_reads_by_content(|| planted(Lie::AnotherExtractorForNoBytes), &FILES);
 }
 
+/// A parser that says that it reads with another extractor than its facts state fails the check.
+///
+/// Scenario: a parser whose facts state its extractor, and which says that it reads with another, is held to reading by content over the suite's files.
+///
+/// Expected behavior:
+/// - the check panics, saying that every file's facts state the extractor that the parser says.
+#[test]
+#[should_panic(expected = "every file's facts state the extractor that the parser says")]
+fn a_parser_that_says_another_extractor_than_its_facts_state_fails_the_check() {
+    assert_reads_by_content(|| planted(Lie::SaysAnotherExtractor), &FILES);
+}
+
 /// One file given twice is not held to one extractor.
 ///
 /// Scenario: a parser with no lie is asked for the same file twice, and for nothing else.

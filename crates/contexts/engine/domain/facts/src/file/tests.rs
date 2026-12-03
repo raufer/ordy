@@ -216,6 +216,12 @@ fn thirteen_deep(class: &Body, method: &Body, function: &Body, guards: [Guard; 1
         imports: Vec::new(),
         lazy_modules: Vec::new(),
         all: Vec::new(),
+        strings: Vec::new(),
+        chains: Vec::new(),
+        fixtures: Vec::new(),
+        requests: Vec::new(),
+        pytest_plugins: Vec::new(),
+        pragmas: Vec::new(),
     }
 }
 

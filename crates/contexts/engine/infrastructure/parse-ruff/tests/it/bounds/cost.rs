@@ -114,3 +114,32 @@ fn a_run_of_continued_lines_is_one_indentation_read_once() {
         [(Some("after"), at(2_000_002, 1))]
     );
 }
+
+/// A string and a chain are kept once by a lookup, and never by looking through those kept.
+///
+/// Scenario: a function holds 50,000 statements, each a distinct dotted string and a distinct chain on an imported name, `"a.b0"; m.c0`, and then each of them again. A reading that looked each text up through the strings and the chains kept so far would compare more than a billion pairs of texts at this size.
+///
+/// Expected behavior:
+/// - the file is read whole, with 50,000 strings and 50,000 chains, each kept once;
+/// - the last of each is at line 50,002, where the first run of statements ends.
+#[test]
+fn a_string_and_a_chain_are_kept_once_by_a_lookup() {
+    const SIZE: usize = 50_000;
+    let run = (0..SIZE)
+        .map(|at| format!("    \"a.b{at}\"; m.c{at}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let text = format!("import m\ndef f():\n{run}{run}");
+
+    let facts = extract(text.as_bytes());
+
+    assert_eq!(facts.header.caps, []);
+    assert_eq!((facts.strings.len(), facts.chains.len()), (SIZE, SIZE));
+    assert_eq!(
+        (
+            facts.strings.last().map(|string| string.place),
+            facts.chains.last().map(|chain| chain.place)
+        ),
+        (Some(at(50_002, 5)), Some(at(50_002, 17)))
+    );
+}

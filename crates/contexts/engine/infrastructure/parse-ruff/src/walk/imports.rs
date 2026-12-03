@@ -4,14 +4,19 @@
 
 use std::num::NonZeroU32;
 
-use facts::{Import, Imported, Origin, Place};
-use ruff_python_ast::{Alias, StmtImport, StmtImportFrom};
+use facts::{Import, ImportText, Imported, Origin, Place};
+use ruff_python_ast::{Alias, Stmt, StmtImport, StmtImportFrom};
 
 use super::spelled::Spelled;
 use super::statements::Walk;
 
 /// What a `from` statement writes for every name of its module.
 const STAR: &str = "*";
+
+/// The module that pytest's `fixture` is imported from, and its name there.
+const PYTEST: &str = "pytest";
+/// See `PYTEST`.
+pub(super) const FIXTURE: &str = "fixture";
 
 /// What the imports of one statement share.
 #[derive(Clone, Copy)]
@@ -34,18 +39,18 @@ impl<'a> Walk<'a> {
             if module.is_empty() {
                 continue;
             }
-            let first = module.split('.').next().unwrap_or(module);
-            let binds = alias
-                .asname
-                .as_ref()
-                .map_or(first, |given| given.id.as_str());
             let imported = Imported::Module {
                 module: module.to_owned(),
                 alias: given(alias),
             };
-            self.imported(imported, Some(binds), written);
+            let binds = ImportText::Module {
+                module,
+                alias: written_as(alias),
+            }
+            .binds();
+            self.imported(imported, binds, written);
             // The import binds its name before it can give a spelling.
-            if alias.asname.is_none() {
+            if let (None, Some(first)) = (&alias.asname, binds) {
                 self.spelled.module(first);
             }
         }
@@ -79,10 +84,11 @@ impl<'a> Walk<'a> {
                 self.imported(Imported::Star { origin }, None, written);
                 continue;
             }
-            let binds = alias
-                .asname
-                .as_ref()
-                .map_or(name, |given| given.id.as_str());
+            let binds = ImportText::Name {
+                name,
+                alias: written_as(alias),
+            }
+            .binds();
             let gives = alias.asname.is_none()
                 && matches!(&origin, Origin::Absolute { module } if Spelled::gives(module, name));
             let imported = Imported::Name {
@@ -90,7 +96,7 @@ impl<'a> Walk<'a> {
                 name: name.to_owned(),
                 alias: given(alias),
             };
-            self.imported(imported, Some(binds), written);
+            self.imported(imported, binds, written);
             // The import binds its name before it can give a spelling.
             if gives {
                 self.spelled.named();
@@ -129,6 +135,126 @@ impl<'a> Walk<'a> {
 }
 
 /// Returns the name that `as` gives `alias`, if its statement writes one.
+fn written_as(alias: &Alias) -> Option<&str> {
+    alias.asname.as_ref().map(|name| name.id.as_str())
+}
+
+/// Returns the name that `as` gives `alias`, if its statement writes one,
+/// owned.
 fn given(alias: &Alias) -> Option<String> {
-    alias.asname.as_ref().map(|name| name.id.to_string())
+    written_as(alias).map(str::to_owned)
+}
+
+/// The names that the imports of a module bind, at any depth, each as
+/// `ImportText::binds` states the name that an import binds; and those of
+/// them that a `from pytest import fixture` binds, under its alias or not.
+/// Each list is sorted, once each, so that a name is looked up among the
+/// few that a file binds by halving; each name is the text's own, so that
+/// reading them allocates nothing but the lists.
+#[derive(Default)]
+pub(super) struct BoundNames<'a> {
+    /// Every name that an import binds.
+    pub(super) names: Vec<&'a str>,
+    /// The names that bind pytest's `fixture`.
+    pub(super) fixtures: Vec<&'a str>,
+}
+
+impl<'a> BoundNames<'a> {
+    /// Adds the names that `import`, an `import` statement, binds.
+    fn import(&mut self, import: &'a StmtImport) {
+        self.names.extend(import.names.iter().filter_map(|alias| {
+            ImportText::Module {
+                module: alias.name.id.as_str(),
+                alias: written_as(alias),
+            }
+            .binds()
+        }));
+    }
+
+    /// Adds the names that `import`, a `from` statement, binds, and those
+    /// of them that bind pytest's `fixture`.
+    fn import_from(&mut self, import: &'a StmtImportFrom) {
+        let pytest = import.level == 0
+            && import
+                .module
+                .as_ref()
+                .is_some_and(|module| module.id.as_str() == PYTEST);
+        for alias in &import.names {
+            let name = alias.name.id.as_str();
+            let binding = if name == STAR {
+                ImportText::Star
+            } else {
+                ImportText::Name {
+                    name,
+                    alias: written_as(alias),
+                }
+            };
+            let Some(binds) = binding.binds() else {
+                continue;
+            };
+            if pytest && name == FIXTURE {
+                self.fixtures.push(binds);
+            }
+            self.names.push(binds);
+        }
+    }
+}
+
+/// Returns what the imports among `statements` bind, at any depth.
+pub(super) fn bound(statements: &[Stmt]) -> BoundNames<'_> {
+    let mut bound = BoundNames::default();
+    let mut bodies = vec![statements];
+    while let Some(body) = bodies.pop() {
+        for statement in body {
+            match statement {
+                Stmt::Import(import) => bound.import(import),
+                Stmt::ImportFrom(import) => bound.import_from(import),
+                Stmt::FunctionDef(function) => bodies.push(&function.body),
+                Stmt::ClassDef(class) => bodies.push(&class.body),
+                Stmt::If(branches) => {
+                    bodies.push(&branches.body);
+                    bodies.extend(
+                        branches
+                            .elif_else_clauses
+                            .iter()
+                            .map(|clause| clause.body.as_slice()),
+                    );
+                }
+                Stmt::Try(attempt) => {
+                    bodies.extend([attempt.body.as_slice(), &attempt.orelse, &attempt.finalbody]);
+                    bodies.extend(attempt.handlers.iter().map(|handler| {
+                        let ruff_python_ast::ExceptHandler::ExceptHandler(handler) = handler;
+                        handler.body.as_slice()
+                    }));
+                }
+                Stmt::With(with) => bodies.push(&with.body),
+                Stmt::For(each) => bodies.extend([each.body.as_slice(), &each.orelse]),
+                Stmt::While(during) => bodies.extend([during.body.as_slice(), &during.orelse]),
+                Stmt::Match(matched) => {
+                    bodies.extend(matched.cases.iter().map(|case| case.body.as_slice()));
+                }
+                Stmt::Return(_)
+                | Stmt::Delete(_)
+                | Stmt::TypeAlias(_)
+                | Stmt::Assign(_)
+                | Stmt::AugAssign(_)
+                | Stmt::AnnAssign(_)
+                | Stmt::Raise(_)
+                | Stmt::Assert(_)
+                | Stmt::Global(_)
+                | Stmt::Nonlocal(_)
+                | Stmt::Expr(_)
+                | Stmt::Pass(_)
+                | Stmt::Break(_)
+                | Stmt::Continue(_)
+                | Stmt::IpyEscapeCommand(_) => {}
+            }
+        }
+    }
+    for list in [&mut bound.names, &mut bound.fixtures] {
+        list.retain(|name| !name.is_empty());
+        list.sort_unstable();
+        list.dedup();
+    }
+    bound
 }

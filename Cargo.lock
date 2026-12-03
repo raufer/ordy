@@ -1708,6 +1708,7 @@ dependencies = [
  "postcard",
  "serde",
  "sha2",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -1733,7 +1734,6 @@ dependencies = [
  "model",
  "ordy-facts",
  "ordy-spelling",
- "unicode-ident",
  "zerocopy",
 ]
 

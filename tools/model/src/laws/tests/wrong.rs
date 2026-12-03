@@ -12,6 +12,7 @@ use crate::selector::{Reading, Selector, Unbound};
 
 pub(super) mod declared;
 pub(super) mod names;
+pub(super) mod sets;
 pub(super) mod universe;
 pub(super) mod wider;
 

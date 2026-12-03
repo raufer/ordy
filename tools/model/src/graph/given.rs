@@ -140,7 +140,13 @@ impl Graph {
         if let Some(stray) = externals.iter().find(|edge| !known.contains(&edge.file)) {
             return Err(Malformed::External(stray.file.clone()));
         }
-        Ok(Self { externals, ..self })
+        Ok(self.leading_out(externals))
+    }
+
+    /// Returns the same graph with `externals`, known to go from its files,
+    /// as its edges into external packages, and no other.
+    pub(crate) fn leading_out(self, externals: Vec<External>) -> Self {
+        Self { externals, ..self }
     }
 
     /// Returns the graph of parts already known to make one, each file a

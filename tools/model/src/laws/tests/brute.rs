@@ -20,6 +20,7 @@ use super::hops::{chain, edges, named};
 use super::sets::{
     Hand, Reading, an_atom_names, flip, flipped, kind_of, names, naming, patterns, set,
 };
+use super::spelled::{globbed, stands};
 
 /// What a reading finds of a rule: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;
@@ -275,11 +276,11 @@ fn unmatched(rule: &Rule, graph: &Graph) -> Declared {
     );
     held.extend(other.into_iter().flat_map(patterns));
     let nothing = |pattern: &Unmatched| match pattern {
-        Unmatched::Path(path) => !graph.files().contains(path),
+        Unmatched::Path(path) => !graph.files().iter().any(|file| stands(path, file)),
         Unmatched::Unit(name) => !graph
             .units()
             .iter()
-            .any(|unit| unit.name == *name && !unit.files.is_empty()),
+            .any(|unit| globbed(name, &unit.name) && !unit.files.is_empty()),
         Unmatched::Rule => false,
     };
     let mut found: Declared = held.into_iter().filter(nothing).collect();
@@ -412,9 +413,19 @@ pub(super) fn lists_the_breaches_that_the_pages_define(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {
+    lists_what_the_pages_define_of(rule, implementation, random)
+}
+
+/// Holds what [`lists_the_breaches_that_the_pages_define`] holds, of a rule
+/// that `draw` draws.
+pub(super) fn lists_what_the_pages_define_of(
+    draw: fn(&mut Random, &Graph) -> Rule,
+    implementation: &dyn Implementation,
+    random: &mut Random,
+) -> Result<Case, String> {
     let base = graph(random, Mix::Mixed);
     let head = crate::laws::changed(random, &base);
-    let rule = rule(random, &base);
+    let rule = draw(random, &base);
     let read = |graph| readings(&rule, graph).ok_or("the definitions refused a well-made rule");
     let (on_base, on_head) = (read(&base)?, read(&head)?);
     let mut listed = false;

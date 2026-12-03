@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each law, run on the model, where it holds, and on the implementation that is wrong for it, where it is seen to fail; `laws/declared.rs` holds the law of what matches nothing.
+//! Each law, run on the model, where it holds, and on the implementation that is wrong for it, where it is seen to fail; `laws/declared.rs` holds the law of what matches nothing, and `laws/sets.rs` those of sets that hold packages or units and of sets to avoid.
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
@@ -22,6 +22,7 @@ use super::wrong::{
 };
 
 mod declared;
+mod sets;
 
 /// A law: a property of an implementation, on one case.
 type Law = fn(&dyn Implementation, &mut Random) -> Result<crate::laws::Case, String>;

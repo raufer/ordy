@@ -233,7 +233,7 @@ fn shuffled_plain(random: &mut Random, plain: &Plain) -> Plain {
 }
 
 /// Returns `selector` with each of its lists of paths in a random order.
-fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
+pub(super) fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
     match selector {
         Selector::Paths(paths) => {
             let mut paths = paths.clone();

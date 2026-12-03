@@ -17,6 +17,7 @@ workspace = true
 formats.workspace = true
 run.workspace = true
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+spelling.workspace = true
 written.workspace = true
 
 # The census checks that a leaf's real result meets the JSON Schema that its

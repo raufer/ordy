@@ -115,7 +115,11 @@ pub fn shuffled(random: &mut Random, graph: &Graph) -> Graph {
         random.shuffle(&mut unit.files);
     }
     random.shuffle(&mut tests);
-    Graph::unchecked(files, edges, units).tested(tests)
+    let mut externals = graph.externals().to_vec();
+    random.shuffle(&mut externals);
+    Graph::unchecked(files, edges, units)
+        .tested(tests)
+        .leading_out(externals)
 }
 
 /// Returns `graph` with each of its files left out once in four: the files

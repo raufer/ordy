@@ -52,7 +52,7 @@ fn each_row_context_and_layer_keeps_its_says_line() {
 /// Scenario: `crates/map.toml` as committed is read.
 ///
 /// Expected behavior:
-/// - it holds six rows, two contexts, four layers, eighteen crates with a section of their own and three tools;
+/// - it holds six rows, two contexts, four layers, nineteen crates with a section of their own and three tools;
 /// - the row `contexts` holds the contexts.
 #[test]
 fn the_tree_s_map_reads_whole() {
@@ -61,7 +61,7 @@ fn the_tree_s_map_reads_whole() {
     assert_eq!(table.rows.len(), 6);
     assert_eq!(table.contexts.len(), 2);
     assert_eq!(table.layers.len(), 4);
-    assert_eq!(table.crates.len(), 18);
+    assert_eq!(table.crates.len(), 19);
     assert_eq!(table.tools.len(), 3);
     assert_eq!(
         table
@@ -76,8 +76,8 @@ fn the_tree_s_map_reads_whole() {
 /// Scenario: `crates/map.toml` as committed is read.
 ///
 /// Expected behavior:
-/// - the eighteen sections are each at one crate's place, read in the order of their places, and no other;
-/// - `facts` alone depends on nothing of the workspace, and each other crate of the domain may also depend on exactly the crates before it in the one order: `graph` on `facts`; `measures` and `impact` on `graph` and `facts`; `rules` on `measures`, `graph` and `facts`;
+/// - the nineteen sections are each at one crate's place, read in the order of their places, and no other;
+/// - `facts` alone depends on nothing of the workspace, and each other crate of the domain may also depend on exactly the crates before it in the one order: `graph` on `facts`, and on `spelling` of the row `utils` too; `measures` and `impact` on `graph` and `facts`; `rules` on `measures`, `graph` and `facts`;
 /// - `run` may also depend on `compat`, `parse-ruff` on `fold` and `recordings-files` on `formats`.
 #[test]
 fn the_tree_s_map_holds_each_crate_s_section_at_its_place() {
@@ -100,7 +100,7 @@ fn the_tree_s_map_holds_each_crate_s_section_at_its_place() {
             (
                 "engine.domain.graph",
                 false,
-                "engine.domain.facts".to_owned()
+                "engine.domain.facts utils.spelling".to_owned()
             ),
             (
                 "engine.domain.impact",
@@ -136,6 +136,7 @@ fn the_tree_s_map_holds_each_crate_s_section_at_its_place() {
             ("engine.ports.ports-suite", false, String::new()),
             ("faces.python", false, String::new()),
             ("mechanisms.fold", false, String::new()),
+            ("utils.spelling", false, String::new()),
         ]
     );
 }

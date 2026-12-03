@@ -159,7 +159,9 @@ depends_on = "nothing of the workspace"
 
 [crate."engine.domain.graph"]
 says = "How code loads: files, module names and the edges between them, how a name resolves, the names of Python's standard library, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph."
-may_also_depend_on = ["engine.domain.facts"]
+# Plumbing with no policy, by which a refusal of a selector names the known
+# word nearest to the one written.
+may_also_depend_on = ["engine.domain.facts", "utils.spelling"]
 
 [crate."engine.domain.impact"]
 says = "Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it."
@@ -175,6 +177,9 @@ may_also_depend_on = ["engine.domain.measures", "engine.domain.graph", "engine.d
 
 [crate."mechanisms.fold"]
 says = "The values that a string may take, as closed formal machinery."
+
+[crate."utils.spelling"]
+says = "How far one text is spelled from another."
 
 # The members outside the rows, in `tools/<name>`. `says` is what the tool
 # holds, in one sentence, and every tool states it. `may_depend_on` names

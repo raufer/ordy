@@ -12,6 +12,7 @@ use crate::selector::{Reading, Selector, Unbound};
 
 pub(super) mod declared;
 pub(super) mod names;
+pub(super) mod sets;
 pub(super) mod universe;
 pub(super) mod wider;
 
@@ -47,6 +48,7 @@ fn forwards(selector: &Selector) -> Selector {
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
+        | Selector::External(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(first, second) => Selector::union(forwards(first), forwards(second)),
@@ -61,6 +63,8 @@ fn forwards(selector: &Selector) -> Selector {
         }
         Selector::Imports(set, own) => Selector::Imports(Box::new(forwards(set)), *own),
         Selector::Importers(set, own) => Selector::Importers(Box::new(forwards(set)), *own),
+        Selector::Units(set) => Selector::Units(Box::new(forwards(set))),
+        Selector::Files(set) => Selector::Files(Box::new(forwards(set))),
     }
 }
 

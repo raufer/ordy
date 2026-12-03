@@ -223,6 +223,7 @@ fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
+        | Selector::External(_)
         | Selector::Member
         | Selector::Siblings => {}
         Selector::Union(one, other) | Selector::Intersection(one, other) => {
@@ -240,6 +241,7 @@ fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
             signs.insert(sign);
             reads(set, sign, signs);
         }
+        Selector::Units(set) | Selector::Files(set) => reads(set, sign, signs),
     }
 }
 

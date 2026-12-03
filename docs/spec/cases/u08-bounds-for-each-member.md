@@ -18,7 +18,7 @@ What a declaration cannot say: "each adapter loads its own port" pairs the membe
 
 Sketches:
 
-- **Sketch, [`selector.md`](../selector.md) 5:** `units(…)` of `importers(self)` intersected with the hosts' units. Here the count is the hosts' files among `importers(self)`, which is the same set on this graph. And `tag:router` and `tag:entrypoint`; here each set is written out.
+- **Sketch, [`selector.md`](../selector.md) 5:** how a bound counts a set of units, as `units(importers(self))` intersected with the hosts' units is. Here the count is the hosts' files among `importers(self)`, which is the same number on this graph. And what `tag:router` and `tag:entrypoint` name; here each set is written out.
 - **Sketch, [`rules.md`](../rules.md) 9:** `each`, `min` and `max` as a rule file's keys, how the id of each side is spelled, and how a rule says that it judges the tests too.
 
 ```toml layer-1
@@ -52,28 +52,25 @@ certain = [
 [[rules]]
 id = "one-host-per-router"
 form = "bound"
-subject = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+subject = "//contexts/*/api/router.py"
 grain = "files"
-count = { intersection = [{ importers = "self" }, ["hosts/web/main.py", "hosts/worker/main.py"]] }
+count = "importers(self) intersect //hosts"
 at_least = 1
 at_most = 1
 
 [[rules]]
 id = "two-tests-per-router"
 form = "bound"
-subject = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+subject = "//contexts/*/api/router.py"
 grain = "files"
-count = { intersection = [{ dependents = "self" }, { kind = "test" }] }
+count = "dependents(self) intersect kind:test"
 at_least = 2
 tests = true
 
 [[rules]]
 id = "nothing-unused"
 form = "bound"
-count = { difference = [
-  { kind = "source" },
-  { reach = { union = [["hosts/web/main.py", "hosts/worker/main.py"], { kind = "test" }] } },
-] }
+count = "kind:source except reach(//hosts union kind:test)"
 at_most = 0
 tests = true
 
@@ -82,12 +79,12 @@ id = "kernel-loads-no-router"
 form = "forbid"
 subject = ["kernel/app.py"]
 grain = "files"
-to = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+to = "//contexts/*/api/router.py"
 
 [[rules]]
 id = "web-beyond-worker"
 form = "bound"
-count = { difference = [{ reach = ["hosts/web/main.py"] }, { reach = ["hosts/worker/main.py"] }] }
+count = "reach(//hosts/web) except reach(//hosts/worker)"
 at_most = 2
 
 [[judged]]

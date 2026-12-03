@@ -45,12 +45,12 @@ Owns:
 - **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings.
 - **fingerprint**: with a finding's code, the identity of its breach.
 - **hop**: one edge of a chain, in a record or an answer of `why` alike: the file, its line where the edge keeps one, the file or the package it loads, whether the edge is certain, its hop word and its mechanism.
-- **proof**: the witness that an answer of `why` carries, `Proof`: its certainty, its weakest hop word, its first and last nodes, its hops.
-- **selection**: what `reach` and `dependents` return, `Selection`: the set's canonical form, the point, its files and its packages.
+- **proof**: the witness that an answer of `why` carries, `Proof`.
+- **selection**: what `reach` and `dependents` return, `Selection`.
 - **member**: one file or package of the answer of `reach` or `dependents`, with its certainty: `certain` where a chain of certain edges joins it.
 - **echo**: a text that the caller gave as an output carries it, `echo`: whole up to `ECHO`, 128 characters, and else cut there with `…`.
-- **listed**: the files that a part of a profile names, `Listed`, or the members of an answer: how many there are in all, and the first `LISTED`, 100, of them.
-- **bounded**: the items other than files that a part of a profile names, `Bounded`: how many there are in all, and the first `LISTED` of them, in the order that whoever made it gave.
+- **listed**: the files of a part of a profile, `Listed`, or an answer's members: how many in all, and the first `LISTED`, 100.
+- **bounded**: the items other than files of a part of a profile, `Bounded`: how many in all, and the first `LISTED`, in the order that whoever made it gave.
 
 Reads from below: nothing.
 

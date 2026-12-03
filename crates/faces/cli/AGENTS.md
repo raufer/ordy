@@ -3,9 +3,9 @@ A crate of the row `faces`. It depends on `formats`, `run`, `spelling` and `writ
 
 ## Rules
 
-- **A leaf is one item of `tree()`, in `src/answer/leaves.rs`, and one folder of `src/`,** with the same roles in each: `leaf.rs` for what it declares, `args.rs` for how its words become arguments, `run.rs` for what it returns, `tests.rs`; `why`, `reach` and `dependents` share all but `leaf.rs`, with `next.rs`, in `src/question/`. So that the census reads every leaf from one list, and a leaf is found by its name.
+- **A leaf is one item of `tree()`, in `src/answer/leaves.rs`, and one folder of `src/`,** with the same roles in each: `leaf.rs` for what it declares, `args.rs` for how its words become arguments, `run.rs` for what it returns, `tests.rs`; `why`, `reach` and `dependents` share all but `leaf.rs`, with `next.rs`, in `src/question/`, so that the census reads every leaf from one list, and a leaf is found by its name.
 - **`line` reads the options of what each command `takes`,** so another leaf's option is refused as unknown. Held by `src/question/tests.rs`.
-- **A leaf states a command line that provokes each reason it lists, but those of the current folder alone (`Command::meeting_here`), and lists every reason that a command line can meet** (`Command::refusing`), so that no refusal is declared and never seen. Held by `tests/it/census.rs`, each of whose checks must find a leaf of `tests/it/planted.rs`.
+- **A leaf lists every reason that a line to it can meet, and states a line for each but the current folder's (`Command::meeting_here`),** so that no refusal is declared and never seen. Held by `tests/it/census.rs`, each of whose checks must find a leaf of `tests/it/planted.rs`.
 - **`answer` is the one way in:** it reads the command line, runs the leaf and returns an `Answered`, as its doc says. A leaf returns its outcome with the `args` it was given.
 - **The folders depend in one direction: `tree`, then `line`, `describe`, `profile` and `question`, then `why`, `reach` and `dependents`, then `answer`; `human` reads `formats` alone,** so that no two folders need each other.
 - **A golden is written by one test alone, and never by hand or by `cargo xtask verify`:** [`cases-and-goldens.md`](../../../.agents/skills/writing-tests/references/cases-and-goldens.md) states how, and what holds it.

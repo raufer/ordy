@@ -14,7 +14,6 @@ The bound counts the reach of the entry point followed up to `at-import` (3.7 of
 The base also has `shop/app.py` import, by the order of 2.6 of [`graph.md`](../graph.md): `shop/fmt.py` in a class body, at import; `shop/heavy.py` inside a function, later; `shop/sheet.py` in a class body inside that function, later, since a function's body encloses it; `shop/stubs.py` under `if TYPE_CHECKING:` inside that function, for types only, which comes first in the order; and `shop/types.py` for types only. Each is an edge of the graphs below, and a route through a hop that loads later or one for types only is not followed up to `at-import`, which follows a route only where every hop loads at import (3.8): so `shop/fmt.py` is counted, and none of the other four. Up to `loaded` the reach of `hosts/api.py` holds `shop/heavy.py` and `shop/sheet.py` too, and neither file for types only; asked with no point, outside a rule, it follows every edge, and holds all five.
 
 - **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its edges; here each is written out, with the hop word that the order of 2.6 gives where its statement stands.
-- **Sketch, [`selector.md`](../selector.md) 5:** how a reach's point is spelled in a rule file's selector, `when=at-import`.
 
 ```toml layer-1
 [graphs.base]
@@ -124,7 +123,7 @@ The rule file and the answers below are sketches:
 - **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)). Its line is a result: `ok` is true, since the command ran, and its findings are in the result, each with its state. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "output.md 9", "graph.md 5", "selector.md 5", "rules.md 9"]
+waits_for = ["output.md 6.1", "output.md 9", "graph.md 5", "rules.md 9"]
 
 [tree]
 "ordy.toml" = '''

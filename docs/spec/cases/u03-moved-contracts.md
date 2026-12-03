@@ -23,7 +23,6 @@ The selector of the dependents of the library, asked outside a rule, follows eve
 Sketches:
 
 - **Sketch, [`rules.md`](../rules.md) 9:** how a contract is read into a rule file, and how `direct`, a point, the tests and a universe that the rule names are spelled there. Here each rule is written in the pages' words, and the contract's universe as the list of the files of its modules.
-- **Sketch, [`selector.md`](../selector.md) 5:** `except` with a pattern that names several paths; and a folder or such a pattern as a universe, which a rule moved from a contract needs to keep its meaning as files come and go: a universe named by a list of paths is the files listed, and has a finding of the declarations once a listed file is gone (section 9 of [`rules.md`](../rules.md)). Here each set is written out.
 - **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its statements; here each edge is written out as 2.21 and 2.22 give it for the second layer's statements, `from sdk.pay import client` naming `sdk/pay/client.py` and loading `sdk/pay/__init__.py` on the way, with the hop word that the order of 2.6 gives where its statement stands, and less what the graph leaves out: the contexts' own `__init__.py` files and `sdk/__init__.py`, with the edges by a parent package to them, and the edge by a parent package, for types only, from `charge.py` to `sdk/pay/__init__.py`.
 
 ```toml layer-1
@@ -230,7 +229,7 @@ The contract file is import-linter's own form, and import-linter keeps it on thi
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9", "selector.md 5"]
+waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9"]
 
 [tree]
 ".importlinter" = '''

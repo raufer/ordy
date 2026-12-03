@@ -181,3 +181,25 @@ fn sixty_four_parentheses_and_calls_and_any_number_of_operands_are_read() {
     assert_eq!(form(&avoided), "reach(//a, avoiding=//b)");
     assert_eq!(form(&long), long);
 }
+
+/// A selector that is one path, and no glob, gives that path from the top; any other gives none.
+///
+/// Scenario: the selectors `cart.py` and `"//a b.py"`, read from `shop`, and `cart*.py`, `ext:httpx`, `kind:test` and `cart.py union a.py`.
+///
+/// Expected behavior:
+/// - the first two give `shop/cart.py` and `a b.py`;
+/// - each of the other four gives none.
+#[test]
+fn a_selector_that_is_one_path_gives_that_path() {
+    let path = |text: &str| {
+        Selector::read(text, "shop")
+            .ok()
+            .and_then(|selector| selector.path().map(str::to_owned))
+    };
+
+    assert_eq!(path("cart.py"), Some("shop/cart.py".to_owned()));
+    assert_eq!(path("\"//a b.py\""), Some("a b.py".to_owned()));
+    for other in ["cart*.py", "ext:httpx", "kind:test", "cart.py union a.py"] {
+        assert_eq!(path(other), None, "{other}");
+    }
+}

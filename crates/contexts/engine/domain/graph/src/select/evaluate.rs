@@ -4,6 +4,7 @@
 use std::error::Error;
 use std::fmt;
 
+use super::among;
 use super::path;
 use super::selector::{Call, Node, Operator, Routes, Selector};
 use super::set::Set;
@@ -138,14 +139,7 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
     /// Returns the set that `node` names.
     fn set(self, node: &Node) -> Result<Set<R>, Unbound> {
         Ok(match node {
-            Node::Path(path) => Set::of_files(
-                self.graph.files().filter(|file| {
-                    self.graph
-                        .path(*file)
-                        .is_some_and(|file| path::names(path, file))
-                }),
-                [],
-            ),
+            Node::Path(path) => Set::of_files(among::named(&self.graph, path), []),
             Node::Unit(name) => Set::of_units(self.graph.units().filter(|unit| {
                 self.graph
                     .unit_name(*unit)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A selector: its text read and written in its canonical form, why a text writes none, and the sets that selectors name.
 
+mod among;
 mod canonical;
 mod evaluate;
 mod path;

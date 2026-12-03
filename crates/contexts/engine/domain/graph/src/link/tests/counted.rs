@@ -194,6 +194,36 @@ fn linking_asks_of_the_holders_of_a_package_once_and_not_once_for_each_project_f
     assert_eq!(of_the_shared, [2 * 9, 2 * 17, 2 * 33]);
 }
 
+/// Ways that are alike are made one by a visit of each file that each of them met, and of no file for each other way.
+///
+/// Scenario: the members are the codebases of 8, 16 and 32 projects that each hold the packages `a` and `a.b`, whose `__init__.py` bind `__path__`, and a module of their own in them. The first project's module is read with the projects in any order, and then the whole codebase is linked; the files visited where ways are made one are counted for each. A way of `a.b` is of one `__init__.py` of `a` and the one of `a.b` beside it, so that no two are alike; the ways of a module are, one for each project, and each met three files: those two and the module.
+///
+/// Expected behavior:
+/// - the one module is read with three visits for each project: 24, 48 and 96;
+/// - the whole codebase is linked with as many for each of its modules, each read in any order once: three times the square of the projects, 192, 768 and 3,072, for as many names as projects, each of as many ways.
+#[test]
+fn ways_are_made_one_by_one_visit_of_each_file_that_each_of_them_met() {
+    let visits = |size: usize| {
+        over(&stacked(size), |codebase| {
+            let (index, orders) = Lookup::of(codebase);
+            let mut lookups = Lookups::new(&index, orders);
+            counted::visited();
+            lookups.look_up(None, NOTHING, "a.b.m0");
+            let of_a_module = counted::visited();
+            link(codebase).unwrap();
+            (of_a_module, counted::visited())
+        })
+    };
+
+    let of_8 = visits(8);
+    let of_16 = visits(16);
+    let of_32 = visits(32);
+
+    assert_eq!(of_8, (3 * 8, 3 * 8 * 8));
+    assert_eq!(of_16, (3 * 16, 3 * 16 * 16));
+    assert_eq!(of_32, (3 * 32, 3 * 32 * 32));
+}
+
 /// A package that every project lists among its roots is walked once for them all, and not once for each project.
 ///
 /// Scenario: A codebase of six projects is made beside the top. Each project `proj/pN` states three roots: its own `src`, which holds a package `appN` with a `main.py`, and the two shared folders `shared/s0` and `shared/s1`, each of which holds a package `company` whose `__init__.py` binds `__path__`, and under it ten packages `libN`, each with a module `m.py`. Each `main.py` holds `import company.lib0.m`. The whole codebase is linked, and the names that the walk of the names goes below are counted: one for each name that it keeps to read what stands under it.

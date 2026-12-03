@@ -389,11 +389,12 @@ pub(super) fn searched(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<
     }
 }
 
-/// Three counts of this thread, so that a test can hold the lookups to
-/// asking little of the order: the questions put, one for each way and
-/// each choice that it is asked to take; the steps taken to answer
-/// them, one for each project that a pair of roots asks of and each
-/// time a project that waits is looked at; and the names that the walk
+/// Four counts of this thread, so that a test can hold the lookups to
+/// asking little of the order and to reading little: the questions put,
+/// one for each way and each choice that it is asked to take; the steps
+/// taken to answer them, one for each project that a pair of roots asks
+/// of and each time a project that waits is looked at; the files visited
+/// where ways that are alike are made one; and the names that the walk
 /// of the names goes below.
 #[cfg(test)]
 pub(super) mod counted {
@@ -429,6 +430,23 @@ pub(super) mod counted {
     /// count again.
     pub(in crate::link) fn steps() -> usize {
         STEPS.with(Cell::take)
+    }
+
+    thread_local! {
+        /// How many files were visited on this thread where ways were
+        /// made one.
+        static VISITED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Counts `files` more files visited where ways are made one.
+    pub(in crate::link) fn visit(files: usize) {
+        VISITED.with(|visited| visited.set(visited.get() + files));
+    }
+
+    /// Returns how many files were visited on this thread where ways
+    /// were made one, and starts the count again.
+    pub(in crate::link) fn visited() -> usize {
+        VISITED.with(Cell::take)
     }
 
     thread_local! {

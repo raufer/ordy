@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! One way in which the orders of a group take a prefix of a dotted name, and the ways that are alike made one (2.54 of `docs/spec/graph.md`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::super::lookup::{Path, Stands};
+#[cfg(test)]
+use super::super::order::counted;
 use super::super::order::{Group, Orders};
 
 /// One way in which the orders of a group take a prefix of a dotted name
@@ -105,6 +107,55 @@ impl Way {
     }
 }
 
+/// How the ways that are made one met one file.
+#[derive(Clone, Copy, Debug, Default)]
+struct Met {
+    /// How many of them every order of which loads it.
+    ways: usize,
+    /// The fewest times that one of those loads it; none before one is
+    /// found.
+    least: Option<usize>,
+    /// The most times that one of those loads it.
+    most: usize,
+    /// Whether some orders of one of them load it, or load it once more.
+    some: bool,
+}
+
+/// Returns the files that each of `ways` loads on every order, each as
+/// many times as the fewest of them, and those that some of them load,
+/// or load once more, each once: both in their order, by one visit of
+/// each file that each way met.
+fn files_met(ways: &[Way]) -> (Vec<usize>, Vec<usize>) {
+    let mut files: BTreeMap<usize, Met> = BTreeMap::new();
+    for way in ways {
+        for loads in way.every.chunk_by(|one, next| one == next) {
+            #[cfg(test)]
+            counted::visit(loads.len());
+            let Some(file) = loads.first() else {
+                continue;
+            };
+            let met = files.entry(*file).or_default();
+            met.ways += 1;
+            let least = met.least.unwrap_or(loads.len());
+            met.least = Some(least.min(loads.len()));
+            met.most = met.most.max(loads.len());
+        }
+        for file in way.some.iter() {
+            #[cfg(test)]
+            counted::visit(1);
+            files.entry(*file).or_default().some = true;
+        }
+    }
+    let (mut every, mut some) = (Vec::new(), Vec::new());
+    for (file, met) in files {
+        let each = met.ways == ways.len();
+        let least = met.least.filter(|_| each).unwrap_or_default();
+        every.extend(std::iter::repeat_n(file, least));
+        some.extend((met.some || met.most > least).then_some(file));
+    }
+    (every, some)
+}
+
 /// Returns the ways of `ways` that are alike as one way each: with the
 /// files that each of them loads on every order, each as many times as
 /// the fewest of them, those that some of them load, or load once more,
@@ -123,18 +174,7 @@ pub(super) fn merged(ways: Vec<Way>, orders: &mut Orders) -> Vec<Way> {
         if same.len() == 1 {
             return Some(first.clone());
         }
-        let mut files: BTreeSet<usize> = BTreeSet::new();
-        for way in &same {
-            files.extend(way.every.iter().chain(way.some.iter()));
-        }
-        let (mut every, mut some) = (Vec::new(), Vec::new());
-        for file in files {
-            let times = |way: &Way| way.every.iter().filter(|met| **met == file).count();
-            let least = same.iter().map(times).min().unwrap_or_default();
-            every.extend(std::iter::repeat_n(file, least));
-            let more = |way: &Way| times(way) > least || way.some.contains(&file);
-            some.extend(same.iter().any(more).then_some(file));
-        }
+        let (every, some) = files_met(&same);
         let groups: Vec<Group> = same.iter().map(|way| way.group).collect();
         Some(Way {
             every: every.into(),
@@ -145,3 +185,6 @@ pub(super) fn merged(ways: Vec<Way>, orders: &mut Orders) -> Vec<Way> {
     };
     alike.into_values().filter_map(one).collect()
 }
+
+#[cfg(test)]
+mod tests;

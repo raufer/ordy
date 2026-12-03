@@ -199,11 +199,12 @@ fn caches_that_know_no_folder_give_nothing_and_write_nothing() {
 
 /// A stamp of a file changed as late as the run that kept it began is not trusted, and the file is read by its content id.
 ///
-/// Scenario: in a fresh folder, a run that began at a second keeps one file with a stamp of its bytes changed a second earlier, and another with a stamp of its bytes changed at that very second, and of its record changed later; the next run asks for each by its stamp and by its content id.
+/// Scenario: in a fresh folder, a run that began at a second keeps one file with a stamp of its bytes and its record changed a second earlier, one with a stamp of its bytes changed at that very second and its record earlier, and one with a stamp of its bytes changed earlier and its record at that very second; the next run asks for each by its stamp and by its content id.
 ///
 /// Expected behavior:
 /// - the file changed before the run began is given by its stamp;
-/// - the other is given by its content id alone, and by its stamp nothing.
+/// - the file whose bytes changed as the run began is given by its content id alone, and by its stamp nothing;
+/// - the file whose record changed as the run began is given by its content id alone, and by its stamp nothing.
 #[test]
 fn a_stamp_changed_as_late_as_its_run_began_is_not_trusted() {
     let (_, caches) = caches("racy");
@@ -220,17 +221,21 @@ fn a_stamp_changed_as_late_as_its_run_began_is_not_trusted() {
         record: 2,
         mode: 0o100_644,
     };
-    let (early, late) = (
-        stamp(begun - 1_000_000_000, begun - 1_000_000_000),
-        stamp(begun, begun + 1),
+    let earlier = begun - 1_000_000_000;
+    let (early, late, touched) = (
+        stamp(earlier, earlier),
+        stamp(begun, earlier),
+        stamp(earlier, begun),
     );
-    let (one, other) = (
+    let (one, other, third) = (
         TreePath::new("early.py").expect("a path"),
         TreePath::new("late.py").expect("a path"),
+        TreePath::new("touched.py").expect("a path"),
     );
-    let (first, second) = (
+    let (first, second, last) = (
         facts::ContentId::of(b"early = 1\n"),
         facts::ContentId::of(b"late = 1\n"),
+        facts::ContentId::of(b"touched = 1\n"),
     );
     let cache = caches.at(&place, EXTRACTOR);
     cache.keep(
@@ -245,6 +250,12 @@ fn a_stamp_changed_as_late_as_its_run_began_is_not_trusted() {
         second,
         Kept::Made(b"late facts".to_vec()),
     );
+    cache.keep(
+        &third,
+        Some(touched),
+        last,
+        Kept::Made(b"touched facts".to_vec()),
+    );
     assert_eq!(cache.write(), Stored::Written, "the run writes");
 
     let next = caches.at(&place, EXTRACTOR);
@@ -257,6 +268,11 @@ fn a_stamp_changed_as_late_as_its_run_began_is_not_trusted() {
     assert_eq!(
         (next.by_stamp(&other, &late), next.by_content(&second)),
         (None, Some(&b"late facts"[..])),
-        "the other is given by its content id alone"
+        "the file whose bytes changed as the run began is given by its content id alone"
+    );
+    assert_eq!(
+        (next.by_stamp(&third, &touched), next.by_content(&last)),
+        (None, Some(&b"touched facts"[..])),
+        "the file whose record changed as the run began is given by its content id alone"
     );
 }

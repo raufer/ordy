@@ -22,6 +22,11 @@
 //! `dependents` a [`Selection`], each member with its certainty; their
 //! schemas are [`CHAIN_SCHEMA`] and [`SET_SCHEMA`], and
 //! `docs/spec/questions.md` states them.
+//! A run's [`Decision`] says which change it decided, and the test files
+//! that the change owes, each [`Tested`], or every test, each reason
+//! [`Unnarrowed`]; it carries its own [`DECISION_VERSION`], its schema is
+//! [`DECISION_SCHEMA`], and sections 9 and 10 of `docs/spec/record.md`
+//! state it.
 //! `docs/spec/output.md` states what a reader may rely on, and [`breaks`]
 //! names each change to a schema that an older reader could not read.
 //!
@@ -42,6 +47,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod decision;
 mod depth;
 mod output;
 mod profile;
@@ -49,6 +55,10 @@ mod question;
 mod record;
 mod version;
 
+pub use decision::{
+    DECISION_SCHEMA, DECISION_VERSION, Decided, Decision, DecisionError, Tested, TestedBy,
+    Unnarrowed, UnnarrowedBy, decision_schema,
+};
 pub use depth::DEPTH;
 pub use output::{
     Code, DESCRIPTION_SCHEMA, Description, ECHO, Effect, ExitClass, FORMAT_VERSION, Generated,

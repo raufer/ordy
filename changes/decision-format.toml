@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["decision.v0"]
+text = "A decision's record is published at version 0 of its format, `decision.v0`, in preview: the change that a run decided, by its base, its commit and its changed paths, the recording that the run was given, and what it decided: the test files that the change owes, each with its reason, or every test, with each reason why the decision could not be narrowed."

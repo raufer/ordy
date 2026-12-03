@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The reader of a decision's record: it ignores a field that it does not know, and refuses a version or a value that it does not know and a record that does not hold together.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use serde_json::{Map, Value};
+
+use crate::depth::levels;
+use crate::version::reads_as;
+use crate::{
+    DECISION_VERSION, DEPTH, Decided, Decision, Tested, TestedBy, Unnarrowed, UnnarrowedBy,
+};
+
+/// Why a line was not read as a decision's record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DecisionError {
+    /// The line is not JSON, as the parser's own words say.
+    NotJson(String),
+    /// The line is JSON and not an object.
+    NotAnObject,
+    /// The line nests objects and lists deeper than [`DEPTH`] levels; its version was not read.
+    TooDeep,
+    /// The record's `format_version` is not the one this reader reads; it holds what the record gave, as JSON, or `nothing`.
+    UnknownVersion(String),
+    /// A field is missing, or does not hold what the format gives it.
+    Field {
+        /// The field, by its path in the record.
+        field: &'static str,
+        /// What the reader expected there, in plain words.
+        expected: &'static str,
+    },
+    /// The record does not hold statement 9.4 of the page.
+    Unheld {
+        /// What does not hold: the decision's word, or a path.
+        name: String,
+        /// What the statement asks there, in plain words.
+        expected: &'static str,
+    },
+}
+
+impl fmt::Display for DecisionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotJson(said) => write!(
+                formatter,
+                "The line is not JSON: {said}. Give the reader one decision's record on a line."
+            ),
+            Self::TooDeep => write!(
+                formatter,
+                "The line nests objects and lists deeper than {DEPTH} levels, and no decision's record does. Give the reader one decision's record on a line."
+            ),
+            Self::NotAnObject => write!(
+                formatter,
+                "The line is JSON and not an object. Give the reader one decision's record on a line."
+            ),
+            Self::UnknownVersion(found) => write!(
+                formatter,
+                "The decision's record states `format_version` {found}, and this reader reads version {DECISION_VERSION}. Read the record with a reader of its own version."
+            ),
+            Self::Field { field, expected } => write!(
+                formatter,
+                "The decision's record's `{field}` is not {expected}. Give the reader a decision's record of version {DECISION_VERSION}."
+            ),
+            Self::Unheld { name, expected } => write!(
+                formatter,
+                "The decision's record does not hold statement 9.4 of `docs/spec/record.md` at `{name}`, where {expected}. Give the reader a record that holds together."
+            ),
+        }
+    }
+}
+
+impl std::error::Error for DecisionError {}
+
+/// What the reader expects of a text.
+const TEXT: &str = "a text that is not empty";
+
+/// Returns the refusal of the field at `field`, where the reader expected `expected`.
+const fn refuse(field: &'static str, expected: &'static str) -> DecisionError {
+    DecisionError::Field { field, expected }
+}
+
+/// Returns the refusal of statement 9.4 at `name`, where it asks `expected`.
+fn unheld(name: &str, expected: &'static str) -> DecisionError {
+    DecisionError::Unheld {
+        name: name.to_owned(),
+        expected,
+    }
+}
+
+/// Returns the text at `key` of `fields`, which is never empty.
+fn text(
+    fields: &Map<String, Value>,
+    key: &str,
+    field: &'static str,
+) -> Result<String, DecisionError> {
+    match fields.get(key) {
+        Some(Value::String(text)) if !text.is_empty() => Ok(text.clone()),
+        Some(_) | None => Err(refuse(field, TEXT)),
+    }
+}
+
+/// Returns the objects of the list at `key` of `fields`, or none where the record does not give it.
+fn objects<'a>(
+    fields: &'a Map<String, Value>,
+    key: &str,
+    field: &'static str,
+) -> Result<Option<Vec<&'a Map<String, Value>>>, DecisionError> {
+    let items = match fields.get(key) {
+        None => return Ok(None),
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err(refuse(field, "a list of objects")),
+    };
+    items
+        .iter()
+        .map(|item| item.as_object().ok_or(refuse(field, "a list of objects")))
+        .collect::<Result<_, _>>()
+        .map(Some)
+}
+
+/// Returns the word of a set that `named` reads from the text at `key` of `fields`.
+fn member<T>(
+    fields: &Map<String, Value>,
+    key: &str,
+    field: &'static str,
+    (named, expected): (fn(&str) -> Option<T>, &'static str),
+) -> Result<T, DecisionError> {
+    let given = text(fields, key, field).map_err(|_| refuse(field, expected))?;
+    named(&given).ok_or(refuse(field, expected))
+}
+
+/// Returns the test's record that `fields` hold.
+fn tested(fields: &Map<String, Value>) -> Result<Tested, DecisionError> {
+    Ok(Tested {
+        path: text(fields, "path", "tests.path")?,
+        by: member(
+            fields,
+            "by",
+            "tests.by",
+            (
+                TestedBy::named,
+                "`changed`, `reached`, `recorded` or `stage`",
+            ),
+        )?,
+        says: text(fields, "says", "tests.says")?,
+    })
+}
+
+/// Returns the reason that `fields` hold.
+fn unnarrowed(fields: &Map<String, Value>) -> Result<Unnarrowed, DecisionError> {
+    Ok(Unnarrowed {
+        by: member(
+            fields,
+            "by",
+            "reasons.by",
+            (
+                UnnarrowedBy::named,
+                "`input`, `unparsed`, `unread`, `recorded`, `stage`, `cap`, `unrecorded` or `asked`",
+            ),
+        )?,
+        says: text(fields, "says", "reasons.says")?,
+    })
+}
+
+/// Returns whether `path` names a file: no part of it, between its `/`, is empty, `.` or `..`.
+fn names_a_file(path: &str) -> bool {
+    path.split('/').all(|part| !matches!(part, "" | "." | ".."))
+}
+
+/// Returns the decision that `word`, `tests` and `reasons` make, or the refusal of statement 9.4 where they do not hold together.
+fn decided(
+    word: &str,
+    tests: Option<Vec<Tested>>,
+    reasons: Option<Vec<Unnarrowed>>,
+) -> Result<Decided, DecisionError> {
+    match (word, tests, reasons) {
+        ("narrowed", Some(tests), None) => Ok(Decided::Narrowed(tests)),
+        ("everything", None, Some(reasons)) if !reasons.is_empty() => {
+            Ok(Decided::Everything(reasons))
+        }
+        ("narrowed", _, _) => Err(unheld(
+            word,
+            "a decision `narrowed` has `tests` and no `reasons`",
+        )),
+        (_, _, _) => Err(unheld(
+            word,
+            "a decision `everything` has `reasons`, one at least, and no `tests`",
+        )),
+    }
+}
+
+/// Returns the first statement of 9.4 that the paths of `changed` and of `decided` do not hold, with the path where it fails.
+fn held(changed: &[String], decided: &Decided) -> Result<(), DecisionError> {
+    let mut seen = BTreeSet::new();
+    for path in changed {
+        if !names_a_file(path) {
+            return Err(unheld(path, "each path of `changed` names a file"));
+        }
+        if !seen.insert(path.as_str()) {
+            return Err(unheld(path, "no path stands twice in `changed`"));
+        }
+    }
+    let Decided::Narrowed(tests) = decided else {
+        return Ok(());
+    };
+    let mut seen = BTreeSet::new();
+    for test in tests {
+        if !names_a_file(&test.path) {
+            return Err(unheld(&test.path, "each test's path names a file"));
+        }
+        if test.path.rsplit('/').next() == Some("conftest.py") {
+            return Err(unheld(&test.path, "no test's path is a `conftest.py`"));
+        }
+        if !seen.insert(test.path.as_str()) {
+            return Err(unheld(&test.path, "no two tests have one path"));
+        }
+    }
+    Ok(())
+}
+
+/// Returns the paths of the list `changed` of `fields`, each a text that is not empty.
+fn changed(fields: &Map<String, Value>) -> Result<Vec<String>, DecisionError> {
+    let Some(Value::Array(paths)) = fields.get("changed") else {
+        return Err(refuse("changed", "a list of texts that are not empty"));
+    };
+    paths
+        .iter()
+        .map(|path| {
+            path.as_str()
+                .filter(|path| !path.is_empty())
+                .map(str::to_owned)
+                .ok_or(refuse("changed", "a list of texts that are not empty"))
+        })
+        .collect()
+}
+
+impl Decision {
+    /// Reads `line`, one decision's record, with or without its line feed.
+    ///
+    /// The reader ignores every field that it does not know. It refuses, in
+    /// this order: a line that nests deeper than [`DEPTH`]; a record whose
+    /// `format_version` is not [`DECISION_VERSION`] in its plain spelling,
+    /// before it reads any other field, so `0` is version 0 and `0.0`, `-0`
+    /// and the text `"0"` are not; a field that is missing or holds a value
+    /// outside those that the page lists for it, field by field in the
+    /// page's order; and a record that does not hold together as 9.4 of
+    /// `docs/spec/record.md` says, its decision's word first, then
+    /// `changed`, then its tests. The changed paths and the tests are
+    /// returned in the order of their paths, and the reasons in the order of
+    /// their words and then of what they say, whatever order the record
+    /// gave them in.
+    ///
+    /// # Errors
+    ///
+    /// A [`DecisionError`] that says what the line is and what to give instead.
+    pub fn read(line: &str) -> Result<Self, DecisionError> {
+        if levels(line) > DEPTH {
+            return Err(DecisionError::TooDeep);
+        }
+        let value: Value =
+            serde_json::from_str(line).map_err(|said| DecisionError::NotJson(said.to_string()))?;
+        let Value::Object(fields) = value else {
+            return Err(DecisionError::NotAnObject);
+        };
+        let version = fields.get("format_version");
+        if !reads_as(version, DECISION_VERSION) {
+            let found = version.map_or_else(|| "nothing".to_owned(), Value::to_string);
+            return Err(DecisionError::UnknownVersion(found));
+        }
+        let producer = text(&fields, "producer", "producer")?;
+        let base = text(&fields, "base", "base")?;
+        let commit = text(&fields, "commit", "commit")?;
+        let mut changed = changed(&fields)?;
+        let recording = match fields.get("recording") {
+            None => None,
+            Some(_) => Some(text(&fields, "recording", "recording")?),
+        };
+        let word = text(&fields, "decision", "decision")
+            .ok()
+            .filter(|word| matches!(word.as_str(), "narrowed" | "everything"))
+            .ok_or(refuse("decision", "`narrowed` or `everything`"))?;
+        let tests = objects(&fields, "tests", "tests")?
+            .map(|tests| tests.into_iter().map(tested).collect::<Result<Vec<_>, _>>())
+            .transpose()?;
+        let reasons = objects(&fields, "reasons", "reasons")?
+            .map(|reasons| {
+                reasons
+                    .into_iter()
+                    .map(unnarrowed)
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()?;
+        let mut decided = decided(&word, tests, reasons)?;
+        held(&changed, &decided)?;
+        changed.sort();
+        match &mut decided {
+            Decided::Narrowed(tests) => tests.sort_by(|one, other| one.path.cmp(&other.path)),
+            Decided::Everything(reasons) => reasons.sort(),
+        }
+        Ok(Self {
+            producer,
+            base,
+            commit,
+            changed,
+            recording,
+            decided,
+        })
+    }
+}

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision.v0",
+  "title": "Decision",
+  "description": "What a run answers of one change: the change, the recording it was given, and the test files that the change owes, or every test with why. Version 0.",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 0
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "changed": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "recording": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "enum": [
+        "narrowed",
+        "everything"
+      ]
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Test"
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Reason"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "producer",
+    "base",
+    "commit",
+    "changed",
+    "decision"
+  ],
+  "$defs": {
+    "Test": {
+      "description": "A test file that the change owes, with why.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "by": {
+          "enum": [
+            "changed",
+            "reached",
+            "recorded",
+            "stage"
+          ]
+        },
+        "says": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path",
+        "by",
+        "says"
+      ]
+    },
+    "Reason": {
+      "description": "Why the decision could not be narrowed.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "enum": [
+            "input",
+            "unparsed",
+            "unread",
+            "recorded",
+            "stage",
+            "cap",
+            "unrecorded",
+            "asked"
+          ]
+        },
+        "says": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "by",
+        "says"
+      ]
+    }
+  }
+}

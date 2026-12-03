@@ -110,7 +110,8 @@ fn header(bytes: &[u8], parse: ParseStatus, caps: Vec<Cap>) -> Header {
     }
 }
 
-/// Returns facts of `header` alone, which define, import and list nothing.
+/// Returns facts of `header` alone, which define, import, list, request
+/// and declare nothing.
 fn bare(header: Header) -> Facts {
     Facts {
         header,
@@ -119,6 +120,12 @@ fn bare(header: Header) -> Facts {
         imports: Vec::new(),
         lazy_modules: Vec::new(),
         all: Vec::new(),
+        strings: Vec::new(),
+        chains: Vec::new(),
+        fixtures: Vec::new(),
+        requests: Vec::new(),
+        pytest_plugins: Vec::new(),
+        pragmas: Vec::new(),
     }
 }
 

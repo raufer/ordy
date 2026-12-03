@@ -97,9 +97,8 @@ pub enum Origin {
 }
 
 impl Import {
-    /// Returns the name that the import binds in its module: its alias,
-    /// else the first part of its module for `import a.b.c`, else the name
-    /// that it imports; none for a star import.
+    /// Returns the name that the import binds in its module, by the rule of
+    /// [`Imported::binds`].
     ///
     /// # Examples
     ///
@@ -120,21 +119,88 @@ impl Import {
     /// ```
     #[must_use]
     pub fn binds(&self) -> Option<&str> {
-        match &self.imported {
-            Imported::Module {
+        self.imported.binds()
+    }
+}
+
+impl Imported {
+    /// Returns the name that an import of this form binds in its module,
+    /// by the rule of [`ImportText::binds`].
+    #[must_use]
+    pub fn binds(&self) -> Option<&str> {
+        self.text().binds()
+    }
+
+    /// Returns what the import's statement writes of it, as borrowed text.
+    #[must_use]
+    pub fn text(&self) -> ImportText<'_> {
+        match self {
+            Imported::Module { module, alias } => ImportText::Module {
+                module,
+                alias: alias.as_deref(),
+            },
+            Imported::Name { name, alias, .. } => ImportText::Name {
+                name,
+                alias: alias.as_deref(),
+            },
+            Imported::Star { .. } => ImportText::Star,
+        }
+    }
+}
+
+/// What an import statement writes of one name, as borrowed text: the form
+/// that the rule of a bound name reads, so that a reader of the statement
+/// asks the rule without making an [`Imported`]. It is no part of the facts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImportText<'text> {
+    /// `import a.b.c`, with its alias, if it writes one.
+    Module {
+        /// The module, as written.
+        module: &'text str,
+        /// The name that `as` gives it.
+        alias: Option<&'text str>,
+    },
+    /// A name of a `from` statement, with its alias, if it writes one.
+    Name {
+        /// The name, as written.
+        name: &'text str,
+        /// The name that `as` gives it.
+        alias: Option<&'text str>,
+    },
+    /// The star of a `from` statement.
+    Star,
+}
+
+impl<'text> ImportText<'text> {
+    /// Returns the name that an import binds in its module: its alias,
+    /// else the first part of its module for `import a.b.c`, else the name
+    /// that it imports; none for a star import. The one rule of a bound
+    /// name, which [`Imported::binds`] and [`Import::binds`] give.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_facts::ImportText;
+    ///
+    /// assert_eq!(ImportText::Module { module: "os.path", alias: None }.binds(), Some("os"));
+    /// assert_eq!(ImportText::Name { name: "fixture", alias: Some("fx") }.binds(), Some("fx"));
+    /// assert_eq!(ImportText::Star.binds(), None);
+    /// ```
+    #[must_use]
+    pub fn binds(self) -> Option<&'text str> {
+        match self {
+            ImportText::Module {
                 alias: Some(alias), ..
             }
-            | Imported::Name {
+            | ImportText::Name {
                 alias: Some(alias), ..
             } => Some(alias),
-            Imported::Module {
+            ImportText::Module {
                 module,
                 alias: None,
             } => module.split('.').next(),
-            Imported::Name {
-                name, alias: None, ..
-            } => Some(name),
-            Imported::Star { .. } => None,
+            ImportText::Name { name, alias: None } => Some(name),
+            ImportText::Star => None,
         }
     }
 }

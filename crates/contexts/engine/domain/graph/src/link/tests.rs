@@ -18,6 +18,12 @@ mod bounds;
 mod counted;
 mod each_order;
 mod given;
+
+/// Returns the roots `roots` as they are found where they are given, in
+/// the order given.
+fn given(roots: &[&str]) -> Found {
+    Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
+}
 mod hop;
 mod lazy;
 mod lines;
@@ -202,13 +208,13 @@ fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> F
         imports,
         lazy_modules: Vec::new(),
         all: Vec::new(),
+        strings: Vec::new(),
+        chains: Vec::new(),
+        fixtures: Vec::new(),
+        requests: Vec::new(),
+        pytest_plugins: Vec::new(),
+        pragmas: Vec::new(),
     }
-}
-
-/// Returns the roots `roots` as they are found where they are given, in
-/// the order given.
-fn given(roots: &[&str]) -> Found {
-    Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
 }
 
 /// Returns what is found of the roots where each of `projects`, a folder,

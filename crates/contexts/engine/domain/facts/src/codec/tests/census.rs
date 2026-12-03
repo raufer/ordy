@@ -10,8 +10,9 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts, Guard, Import,
-    Imported, Names, Origin, ParseStatus, Within,
+    Autouse, Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts, Fixture,
+    FixtureName, FixtureValue, Guard, Import, Imported, Names, Origin, ParseStatus, Pragma,
+    Request, Requested, Within,
 };
 
 /// The words seen so far.
@@ -229,6 +230,59 @@ impl Seen {
         });
     }
 
+    /// Adds a fixture.
+    fn fixture(&mut self, fixture: &Fixture) {
+        self.text(&fixture.function);
+        self.saw(if fixture.decorator.is_some() {
+            "a fixture's decorator"
+        } else {
+            "no fixture's decorator"
+        });
+        self.saw(match &fixture.name {
+            FixtureName::Function => "fixture name Function",
+            FixtureName::Given(_) => "fixture name Given",
+            FixtureName::Computed => "fixture name Computed",
+        });
+        self.saw(match fixture.autouse {
+            Autouse::Absent => "autouse Absent",
+            Autouse::False => "autouse False",
+            Autouse::True => "autouse True",
+            Autouse::Computed => "autouse Computed",
+        });
+        self.stands(fixture.within);
+    }
+
+    /// Adds a request.
+    fn request(&mut self, request: &Request) {
+        match &request.requested {
+            Requested::Parameter { name, defaulted } => {
+                self.saw("requested Parameter");
+                self.text(name);
+                self.saw(if *defaulted {
+                    "a defaulted parameter"
+                } else {
+                    "a parameter with no default"
+                });
+            }
+            Requested::UseFixtures { names, .. } => {
+                self.saw("requested UseFixtures");
+                self.list(names, "some names of a usefixtures");
+            }
+            Requested::Value { value, .. } => self.saw(match value {
+                FixtureValue::Named(_) => "requested Value Named",
+                FixtureValue::Computed => "requested Value Computed",
+            }),
+        }
+        self.stands(request.within);
+    }
+
+    /// Adds a pragma.
+    fn pragma(&mut self, pragma: &Pragma) {
+        self.text(&pragma.tool);
+        self.text(&pragma.verb);
+        self.list(&pragma.arguments, "some arguments of a pragma");
+    }
+
     /// Adds the header.
     fn header(&mut self, facts: &Facts) {
         self.number(facts.header.extractor.number());
@@ -275,7 +329,7 @@ impl Seen {
 }
 
 /// Returns whether `facts` hold an enclosure, a definition, an import, a
-/// name list or a cap.
+/// name list, a cap, a string, a chain, a fixture, a request or a pragma.
 fn says_something(facts: &Facts) -> bool {
     let held = [
         facts.enclosures.len(),
@@ -284,12 +338,19 @@ fn says_something(facts: &Facts) -> bool {
         facts.lazy_modules.len(),
         facts.all.len(),
         facts.header.caps.len(),
+        facts.strings.len(),
+        facts.chains.len(),
+        facts.fixtures.len(),
+        facts.requests.len(),
+        facts.pytest_plugins.len(),
+        facts.pragmas.len(),
     ];
     held.iter().any(|some| *some > 0)
 }
 
-/// Returns whether a definition, an import or an enclosure of `facts` names
-/// an enclosure that the facts do not hold before it.
+/// Returns whether a definition, an import, a string, a chain, a fixture, a
+/// request or an enclosure of `facts` names an enclosure that the facts do
+/// not hold before it, or a fixture's body is none of them.
 fn stands_nowhere(facts: &Facts) -> bool {
     let past = |within: Option<u32>, below: usize| {
         within.is_some_and(|index| usize::try_from(index).map_or(true, |index| index >= below))
@@ -302,6 +363,13 @@ fn stands_nowhere(facts: &Facts) -> bool {
         .any(|(at, enclosure)| past(enclosure.inside, at))
         || facts.definitions.iter().any(|each| past(each.within, all))
         || facts.imports.iter().any(|each| past(each.within, all))
+        || facts.strings.iter().any(|each| past(each.within, all))
+        || facts.chains.iter().any(|each| past(each.within, all))
+        || facts.requests.iter().any(|each| past(each.within, all))
+        || facts
+            .fixtures
+            .iter()
+            .any(|each| past(each.within, all) || past(Some(each.body), all))
 }
 
 /// Returns whether `facts` say what cannot be, which the writer and the
@@ -329,6 +397,15 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         seen.list(&facts.imports, "some imports");
         seen.list(&facts.lazy_modules, "some lazy modules");
         seen.list(&facts.all, "some public names");
+        seen.list(&facts.strings, "some strings");
+        seen.list(&facts.chains, "some chains");
+        seen.list(&facts.fixtures, "some fixtures");
+        seen.list(&facts.requests, "some requests");
+        seen.list(&facts.pytest_plugins, "some plugin lists");
+        seen.list(&facts.pragmas, "some pragmas");
+        facts.fixtures.iter().for_each(|each| seen.fixture(each));
+        facts.requests.iter().for_each(|each| seen.request(each));
+        facts.pragmas.iter().for_each(|each| seen.pragma(each));
         facts
             .definitions
             .iter()
@@ -338,6 +415,7 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
             .lazy_modules
             .iter()
             .chain(&facts.all)
+            .chain(&facts.pytest_plugins)
             .for_each(|each| seen.names(each));
     }
     seen.0.into_iter().collect()

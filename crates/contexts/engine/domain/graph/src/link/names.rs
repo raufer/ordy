@@ -14,19 +14,11 @@ const KEYWORDS: [&str; 35] = [
     "with", "yield",
 ];
 
-/// Returns whether an import statement can write `part` (1.9): its first
-/// character is `_` or one that may start an identifier by Unicode's
-/// rule, `XID_Start`; each other is one that may continue an identifier,
-/// `XID_Continue`; and it is no keyword. The part is taken as it is
-/// written: no normalisation is done, so two spellings that Python reads
-/// as one name are two parts here.
+/// Returns whether an import statement can write `part` (1.9): it is an
+/// identifier of Python, by the one rule of `facts::identifier`, which
+/// takes the part as it is written, and it is no keyword.
 pub(super) fn writable(part: &str) -> bool {
-    let mut characters = part.chars();
-    characters
-        .next()
-        .is_some_and(|first| first == '_' || unicode_ident::is_xid_start(first))
-        && characters.all(unicode_ident::is_xid_continue)
-        && !KEYWORDS.contains(&part)
+    facts::identifier(part) && !KEYWORDS.contains(&part)
 }
 
 /// Returns the path of `file` from `root`; none where the root does not

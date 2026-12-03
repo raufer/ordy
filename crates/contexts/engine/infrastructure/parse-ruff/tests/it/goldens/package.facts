@@ -1,7 +1,7 @@
 Facts {
     header: Header {
         extractor: Extractor(
-            4,
+            5,
         ),
         content: ContentId(3cacf92f9c71de4be5e8f844eb26c159002b2d52b0f94637d7291a9d8d0fdabc),
         parse: Valid,
@@ -69,6 +69,16 @@ Facts {
         Enclosure {
             within: Body(
                 Method {
+                    name: "__init__",
+                },
+            ),
+            inside: Some(
+                5,
+            ),
+        },
+        Enclosure {
+            within: Body(
+                Method {
                     name: "load",
                 },
             ),
@@ -81,7 +91,7 @@ Facts {
                 With,
             ),
             inside: Some(
-                6,
+                7,
             ),
         },
         Enclosure {
@@ -416,7 +426,7 @@ Facts {
                 column: 13,
             },
             within: Some(
-                7,
+                8,
             ),
             lazy: false,
             used_while_loading: None,
@@ -431,7 +441,7 @@ Facts {
                 column: 5,
             },
             within: Some(
-                8,
+                9,
             ),
             lazy: false,
             used_while_loading: None,
@@ -476,4 +486,107 @@ Facts {
             extent: Whole,
         },
     ],
+    strings: [],
+    chains: [
+        Chain {
+            text: "errors.__all__",
+            place: Place {
+                line: 12,
+                column: 12,
+            },
+            within: None,
+        },
+        Chain {
+            text: "models.ALL",
+            place: Place {
+                line: 16,
+                column: 16,
+            },
+            within: None,
+        },
+        Chain {
+            text: "warnings.warn",
+            place: Place {
+                line: 30,
+                column: 13,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Chain {
+            text: "hooks.get",
+            place: Place {
+                line: 37,
+                column: 30,
+            },
+            within: Some(
+                6,
+            ),
+        },
+        Chain {
+            text: "shared.lock",
+            place: Place {
+                line: 40,
+                column: 20,
+            },
+            within: Some(
+                7,
+            ),
+        },
+        Chain {
+            text: "asyncio.sleep",
+            place: Place {
+                line: 43,
+                column: 19,
+            },
+            within: Some(
+                8,
+            ),
+        },
+    ],
+    fixtures: [],
+    requests: [
+        Request {
+            requested: Parameter {
+                name: "name",
+                defaulted: false,
+            },
+            place: Place {
+                line: 19,
+                column: 17,
+            },
+            within: Some(
+                0,
+            ),
+        },
+        Request {
+            requested: Parameter {
+                name: "self",
+                defaulted: false,
+            },
+            place: Place {
+                line: 36,
+                column: 18,
+            },
+            within: Some(
+                6,
+            ),
+        },
+        Request {
+            requested: Parameter {
+                name: "self",
+                defaulted: false,
+            },
+            place: Place {
+                line: 39,
+                column: 20,
+            },
+            within: Some(
+                7,
+            ),
+        },
+    ],
+    pytest_plugins: [],
+    pragmas: [],
 }

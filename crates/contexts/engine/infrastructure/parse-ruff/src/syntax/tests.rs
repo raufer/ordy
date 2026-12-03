@@ -232,3 +232,29 @@ fn the_scan_for_a_later_statement_looks_through_each_byte_once_for_each_kind_of_
         );
     }
 }
+
+/// A comment's directives are read in one pass, however many of them open and none closes.
+///
+/// Scenario: comments of 20,000, 40,000 and 80,000 repetitions of `#a:b(`, each a directive whose arguments open after every `#` and no bracket ever closes, are read for their directives. A reading that looked for the closing bracket from each `#` to the comment's end again would look through about a hundred times the comment's length at the smallest size, and twice as many times at each next one.
+///
+/// Expected behavior:
+/// - no directive is read from any of them;
+/// - at each size, the bytes looked through for a closing bracket are no more than the comment's length.
+#[test]
+fn a_comment_s_directives_are_read_in_one_pass_however_many_open_and_none_closes() {
+    for repeats in [20_000, 40_000, 80_000] {
+        let comment = "#a:b(".repeat(repeats);
+        let lines = crate::text::Lines::of(&comment);
+
+        super::pragmas::looked_through();
+        let read = super::pragmas(&comment, std::iter::once(0..comment.len()), &lines);
+        let looked = super::pragmas::looked_through();
+
+        assert_eq!(read, [], "{repeats}");
+        assert!(
+            looked <= comment.len(),
+            "{looked} bytes for {}",
+            comment.len()
+        );
+    }
+}

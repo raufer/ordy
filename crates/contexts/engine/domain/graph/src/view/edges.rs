@@ -3,7 +3,7 @@
 
 use super::followed::Followed;
 use super::point::Point;
-use crate::edge::{Certainty, Edge};
+use crate::edge::{Certainty, Edge, Loads, Manner};
 use crate::graph::Graph;
 use crate::id::{FileId, MechanismId, Role};
 use crate::kind::Kind;
@@ -81,21 +81,39 @@ impl<'bytes, R: Role> View<'bytes, R> {
     /// Returns whether the view follows `edge`, an edge of its graph.
     #[must_use]
     pub fn follows(&self, edge: &Edge<R>) -> bool {
+        self.reads(edge.certainty, edge.loads, edge.mechanism)
+            && self.holds(edge.from)
+            && self.holds(edge.to)
+    }
+
+    /// Returns whether the view follows an edge of `manner` between two
+    /// files that it holds.
+    pub(crate) fn reads_manner(&self, manner: Manner) -> bool {
+        let mechanism = MechanismId::new(u32::from(manner.mechanism));
+        self.reads(manner.certainty, manner.loads, mechanism)
+    }
+
+    /// Returns whether the view follows an edge of `certainty`, `loads` and
+    /// `mechanism` between two files that it holds.
+    fn reads(&self, certainty: Certainty, loads: Loads, mechanism: MechanismId<R>) -> bool {
         let read = match self.certainty {
-            Certainty::Certain => edge.certainty == Certainty::Certain,
+            Certainty::Certain => certainty == Certainty::Certain,
             Certainty::Possible => true,
         };
         let named = self
             .named
             .as_ref()
-            .is_none_or(|named| named.binary_search(&edge.mechanism).is_ok());
-        let among = match self.among {
+            .is_none_or(|named| named.binary_search(&mechanism).is_ok());
+        read && self.point.includes(loads) && named
+    }
+
+    /// Returns whether the view follows edges from and to `file`: any file,
+    /// or a source file alone in a view of the source files.
+    pub(crate) fn holds(&self, file: FileId<R>) -> bool {
+        match self.among {
             Among::Files => true,
-            Among::Sources => [edge.from, edge.to]
-                .iter()
-                .all(|file| self.graph.kind(*file) == Some(Kind::Source)),
-        };
-        read && self.point.includes(edge.loads) && named && among
+            Among::Sources => self.graph.kind(file) == Some(Kind::Source),
+        }
     }
 
     /// Returns the edges that the view follows from `file`, in the graph's

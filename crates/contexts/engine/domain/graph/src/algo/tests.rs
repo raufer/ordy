@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The walk on one small graph: the reach and the dependents of files and of an external package, with sets to avoid, and the imports and the importers, one edge away (3.1 to 3.4 of `docs/spec/graph.md`, 3.17 to 3.22 of `docs/spec/selector.md`).
 
+use super::walk::read;
 use super::{Nodes, Ways, dependents, importers, imports, reach};
 use crate::row::Row;
 use crate::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Snapshot};
@@ -142,4 +143,69 @@ fn the_imports_and_importers_are_one_edge_away() {
     assert_eq!(named(&graph, &into_a_early), Vec::<&str>::new());
     assert_eq!(named(&graph, &into_httpx), ["door.py"]);
     assert_eq!(named(&graph, &into_rich), Vec::<&str>::new());
+}
+
+/// Returns a graph where `top.py` imports each of `files` files, and each of
+/// them imports every one of `files` shared files: one target set of the
+/// files that `top.py` imports, and one of the shared files that each of
+/// them imports.
+fn shared(files: usize) -> Snapshot {
+    let mut builder = Builder::default();
+    builder.file("top.py", Kind::Source);
+    for at in 0..files {
+        builder.file(&format!("from/{at:03}.py"), Kind::Source);
+        builder.file(&format!("shared/{at:03}.py"), Kind::Source);
+    }
+    for at in 0..files {
+        let from = format!("from/{at:03}.py");
+        let shared: Vec<String> = (0..files).map(|to| format!("shared/{to:03}.py")).collect();
+        let shared: Vec<&str> = shared.iter().map(String::as_str).collect();
+        builder.edge(
+            "top.py",
+            &from,
+            Certainty::Certain,
+            Loads::AtImport,
+            "import statement",
+            None,
+        );
+        builder.edges(
+            &from,
+            &shared,
+            Certainty::Certain,
+            Loads::AtImport,
+            "import statement",
+            None,
+        );
+    }
+    builder.freeze().unwrap()
+}
+
+/// A walk reads each target set once, however many files go to it.
+///
+/// Scenario: graphs where `top.py` imports 16, 32 and 64 files, each of which imports every one of as many shared files, are walked: the reach of `top.py` and the dependents of the first shared file, up to `mentioned`; the files of target sets and of edge rows into them that the walks read are counted.
+///
+/// Expected behavior:
+/// - the reach of `top.py` holds every file, and reads `top.py`'s target set and the shared one once each: 32, 64 and 128 files, and not the 272, 1,056 and 4,160 of a walk of every edge;
+/// - the dependents of the first shared file hold every file but the other shared ones, and read the edge rows into the shared target set and into `top.py`'s once each: 17, 33 and 65.
+#[test]
+fn a_walk_reads_each_target_set_once_however_many_files_go_to_it() {
+    let mut counts = Vec::new();
+    for files in [16, 32, 64] {
+        let snapshot = shared(files);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let every = ways(&graph, Point::Mentioned, None);
+        let none: Nodes<Head> = (Row::none(), Row::none());
+        let _ = read();
+
+        let onward = reach(&every, nodes(&graph, &["top.py"]), &none);
+        let onward_read = read();
+        let back = dependents(&every, nodes(&graph, &["shared/000.py"]), &none);
+        let back_read = read();
+
+        assert_eq!(onward.0.iter().count(), 2 * files + 1);
+        assert_eq!(back.0.iter().count(), files + 2);
+        counts.push((onward_read, back_read));
+    }
+
+    assert_eq!(counts, [(32, 17), (64, 33), (128, 65)]);
 }

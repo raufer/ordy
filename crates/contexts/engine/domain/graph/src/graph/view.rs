@@ -5,7 +5,7 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use crate::id::Role;
-use crate::snapshot::{Sections, Snapshot, Towards};
+use crate::snapshot::{Entering, Sections, Snapshot, Towards};
 
 /// A frozen graph of the role `R`, read in place from the bytes of a
 /// snapshot.
@@ -47,6 +47,12 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     /// derives on the first ask.
     pub(super) fn towards(&self) -> &'bytes Towards {
         self.snapshot.towards()
+    }
+
+    /// Returns the edges into each external package, which the snapshot
+    /// derives on the first ask.
+    pub(super) fn entering(&self) -> &'bytes Entering {
+        self.snapshot.entering()
     }
 }
 

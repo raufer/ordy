@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What opening the edge rows costs, counted: the files that the check of each edge's one edge row marks, the bits that it allocates, and the edges by their target, derived once and only when asked.
+//! What opening the edge rows costs, counted: the files that the check of each edge's one edge row marks, the bits that it allocates, and the edges by their target and into each package, derived once and only when asked.
 
 use std::num::NonZeroU32;
 
+use super::super::entering::derived as entered;
 use super::super::rows::counted;
 use super::super::towards::derived;
 use super::sample::frozen;
@@ -178,5 +179,55 @@ fn the_edges_by_their_target_are_derived_once_on_the_first_ask() {
     steps.push(derived());
 
     assert_eq!((from, to, again, cloned), (4, 4, 4, 4));
+    assert_eq!(steps, [0, 0, 1, 0]);
+}
+
+/// The edges into each external package are derived once, on the first ask that needs them, and not on opening.
+///
+/// Scenario: the small graph's bytes are opened, its edges from each file into external packages read, then the edges into each package read twice, and the snapshot cloned and the edges into each package read again; the times that the edges into each package were derived are counted after each step.
+///
+/// Expected behavior:
+/// - opening and reading the edges from each file derive nothing;
+/// - the first read of the edges into a package derives them once, and gives `a.py` at import and `t.py` later into `httpx`, and `t.py` at import into `pytest`;
+/// - the second read and the clone's derive nothing more, and give the same.
+#[test]
+fn the_edges_into_each_package_are_derived_once_on_the_first_ask() {
+    let _ = entered();
+    let ((_, _), snapshot) = opened(frozen().into_bytes());
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let mut steps = vec![entered()];
+
+    let from: usize = graph
+        .files()
+        .map(|file| graph.externals_from(file).count())
+        .sum();
+    steps.push(entered());
+    let into = |graph: &Graph<'_, Head>| -> Vec<(String, String, Loads)> {
+        let mut into = Vec::new();
+        for package in graph.externals() {
+            for edge in graph.externals_to(package) {
+                let path = graph.path(edge.from).unwrap().to_owned();
+                let root = graph.import_root(edge.package).unwrap().to_owned();
+                into.push((path, root, edge.loads));
+            }
+        }
+        into
+    };
+    let first = into(&graph);
+    steps.push(entered());
+    let again = into(&graph);
+    let clone = snapshot.clone();
+    let cloned = into(&Graph::of(&clone));
+    steps.push(entered());
+
+    let expected: Vec<(String, String, Loads)> = [
+        ("a.py", "httpx", Loads::AtImport),
+        ("t.py", "httpx", Loads::Later),
+        ("t.py", "pytest", Loads::AtImport),
+    ]
+    .map(|(path, root, loads)| (path.to_owned(), root.to_owned(), loads))
+    .into();
+    assert_eq!(from, 3);
+    assert_eq!((&first, &again, &cloned), (&expected, &expected, &expected));
     assert_eq!(steps, [0, 0, 1, 0]);
 }

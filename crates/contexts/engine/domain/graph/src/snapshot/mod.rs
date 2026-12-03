@@ -5,8 +5,9 @@
 //! `open.rs` reads the header and the table, and `check.rs`, `rows.rs`
 //! and `names.rs` hold every section to what a reader will trust;
 //! `read.rs` reads a section in place; `owned.rs` holds a snapshot's
-//! bytes, and `towards.rs` the edges by their target that it derives from
-//! them; `error.rs` says why bytes are no snapshot.
+//! bytes, and `towards.rs` the edges by their target and `entering.rs`
+//! those into each external package, which it derives from them on the
+//! first ask; `error.rs` says why bytes are no snapshot.
 //!
 //! What a snapshot keeps to, each with what holds it:
 //!
@@ -37,6 +38,7 @@
 //!   UNSAFE-001.
 
 mod check;
+mod entering;
 mod error;
 mod layout;
 mod names;
@@ -55,6 +57,7 @@ pub use facts::Version;
 pub use layout::{Section, VERSION};
 pub use owned::Snapshot;
 
+pub(crate) use entering::Entering;
 pub(crate) use layout::{EXTERNALS, NONE};
 pub(crate) use read::{Sections, between, place};
 pub(crate) use towards::Towards;

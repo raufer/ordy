@@ -54,6 +54,19 @@ fn next<I: DoubleEndedIterator>(items: &mut I) -> Option<I::Item> {
     }
 }
 
+/// Items read in their order, or, where a test shuffles the edges, each
+/// next from the front or the back of what is left.
+#[derive(Clone, Debug)]
+pub(crate) struct AsRead<I>(I);
+
+impl<I: DoubleEndedIterator> Iterator for AsRead<I> {
+    type Item = I::Item;
+
+    fn next(&mut self) -> Option<I::Item> {
+        next(&mut self.0)
+    }
+}
+
 /// The edges at one file of a frozen graph, in the order of its edge rows: by
 /// their manner, then their line, then the file at their other end. Those that
 /// go to a file come by the target set that holds it, then by the edge row that
@@ -301,6 +314,76 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             }
         }
         None
+    }
+
+    /// Returns the edge rows from `file`, each its manner and its target
+    /// set, in their order; none for a file that the graph does not hold.
+    pub(crate) fn rows_from(
+        &self,
+        file: FileId<R>,
+    ) -> AsRead<impl DoubleEndedIterator<Item = (Manner, usize)> + use<'bytes, R>> {
+        let offsets = self.sections.numbers(Section::RowOffsets);
+        let range = between(offsets, place(file.index())).unwrap_or_default();
+        let sets = self.sections.numbers(Section::RowTargets);
+        let manners = self.sections.numbers(Section::RowManners);
+        let sets = sets.get(range.clone()).unwrap_or_default();
+        let manners = manners.get(range).unwrap_or_default();
+        AsRead(
+            sets.iter()
+                .zip(manners)
+                .filter_map(|(set, word)| Some((Manner::of(word.get())?, place(set.get())))),
+        )
+    }
+
+    /// Returns the files of the target set `set`, rising; none past the
+    /// graph's target sets.
+    pub(crate) fn target_files(
+        &self,
+        set: usize,
+    ) -> AsRead<impl DoubleEndedIterator<Item = FileId<R>> + use<'bytes, R>> {
+        let offsets = self.sections.numbers(Section::TargetOffsets);
+        let range = between(offsets, set).unwrap_or_default();
+        let files = self.sections.numbers(Section::TargetFiles);
+        AsRead(
+            files
+                .get(range)
+                .unwrap_or_default()
+                .iter()
+                .map(|file| FileId::new(file.get())),
+        )
+    }
+
+    /// Returns the target sets that hold `file`, rising. The first ask of a
+    /// graph's snapshot derives them for every file, once.
+    pub(crate) fn sets_holding(
+        &self,
+        file: FileId<R>,
+    ) -> AsRead<impl DoubleEndedIterator<Item = usize> + use<'bytes, R>> {
+        let sets = self.towards().sets_of(place(file.index()));
+        AsRead(sets.iter().map(|set| place(*set)))
+    }
+
+    /// Returns the edge rows into the target set `set`, each its file and
+    /// its manner, by their file, then their manner and their line.
+    pub(crate) fn rows_into(
+        &self,
+        set: usize,
+    ) -> AsRead<impl DoubleEndedIterator<Item = (FileId<R>, Manner)> + use<'bytes, R>> {
+        let towards = self.towards();
+        let manners = self.sections.numbers(Section::RowManners);
+        AsRead(towards.rows_of(set).iter().filter_map(move |row| {
+            let row = place(*row);
+            let from = FileId::new(towards.source(row)?);
+            Some((from, Manner::of(manners.get(row)?.get())?))
+        }))
+    }
+
+    /// Returns how many target sets the graph holds.
+    pub(crate) fn target_set_count(&self) -> usize {
+        self.sections
+            .numbers(Section::TargetOffsets)
+            .len()
+            .saturating_sub(1)
     }
 
     /// Returns the graph's mechanisms, in the order of their labels.

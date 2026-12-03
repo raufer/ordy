@@ -4,6 +4,7 @@
 use std::fmt;
 use std::sync::OnceLock;
 
+use super::entering::Entering;
 use super::error::OpenError;
 use super::layout::Layout;
 use super::open::opened;
@@ -26,6 +27,8 @@ pub struct Snapshot {
     layout: Layout,
     /// The edges by the file that they go to, once derived.
     towards: OnceLock<Towards>,
+    /// The edges into each external package, once derived.
+    entering: OnceLock<Entering>,
 }
 
 impl Snapshot {
@@ -35,6 +38,7 @@ impl Snapshot {
             bytes,
             layout: *layout,
             towards: OnceLock::new(),
+            entering: OnceLock::new(),
         }
     }
 
@@ -83,6 +87,12 @@ impl Snapshot {
     /// ask and kept.
     pub(crate) fn towards(&self) -> &Towards {
         self.towards.get_or_init(|| Towards::of(&self.sections()))
+    }
+
+    /// Returns the edges into each external package, derived on the first
+    /// ask and kept.
+    pub(crate) fn entering(&self) -> &Entering {
+        self.entering.get_or_init(|| Entering::of(&self.sections()))
     }
 }
 

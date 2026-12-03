@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The laws of the chain that proves an answer, and of what a question reaches with how surely (3.5, 3.6 and 3.11 to 3.18 of `docs/spec/graph.md`, section 3 of `docs/spec/questions.md`).
 
-use crate::graph::{Certainty, Followed, Graph, Point, reach_avoiding};
+use crate::graph::{
+    Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Loads, Point, reach_avoiding,
+};
 use crate::selector::{Node, Nodes, Selector};
 use crate::witness::{self, Way, Witness};
 
@@ -46,12 +48,16 @@ impl Drawn {
 
 /// Returns a question drawn: a tree of [`strategy::tree`] with possible
 /// edges, grown by [`strategy::grown`] so that some pairs of files are
-/// joined by edges of several manners; each set of [`strategy::set`] of
-/// depth one, as the model names it; the edges of [`strategy::followed`];
-/// and the set avoided, none once in two.
+/// joined by edges of several manners, and by [`beside`] so that a certain
+/// edge that loads late often has a possible one beside it that loads
+/// earlier; each set of [`strategy::set`] of depth one, as the model names
+/// it; the edges of [`strategy::followed`]; and the set avoided, none once
+/// in two. Once in four, it is [`planted`] instead: a question from one
+/// file to another whose chain is possible and has such a pair at a hop.
 fn drawn(random: &mut Random) -> Drawn {
     let tree = strategy::tree(random, Mix::Mixed);
-    let graph = strategy::grown(random, &tree);
+    let grown = strategy::grown(random, &tree);
+    let graph = beside(random, &grown);
     let of = |random: &mut Random| {
         let selector: Selector = strategy::set(random, &graph, 1, Hand::Nothing);
         Model
@@ -66,12 +72,67 @@ fn drawn(random: &mut Random) -> Drawn {
         of(random)
     };
     let followed = strategy::followed(random);
-    Drawn {
+    let case = Drawn {
         graph,
         from,
         to,
         followed,
         avoided,
+    };
+    if random.one_in(4) {
+        planted(random, case)
+    } else {
+        case
+    }
+}
+
+/// Returns `case` asked from one file `a` to another `c`, of three of its
+/// graph's files `a`, `b` and `c` drawn, where the graph is made to hold
+/// a possible chain from `a` to `c` through `b`: every edge from `a` made
+/// possible, so that no route of certain edges leaves it (3.14); no edge
+/// from `a` to `c`; a possible edge at import from `a` to `b`; and from `b`
+/// to `c` a certain edge that loads later or for types only beside a
+/// possible one at import, the pair whose order a hop shows by its word
+/// first (3.11), each by an import statement, every mechanism followed and
+/// no set avoided. A graph of fewer than three files is left as it is.
+fn planted(random: &mut Random, case: Drawn) -> Drawn {
+    let mut files = case.graph.files().to_vec();
+    random.shuffle(&mut files);
+    let (Some(a), Some(b), Some(c)) = (files.first(), files.get(1), files.get(2)) else {
+        return case;
+    };
+    let late = if random.one_in(2) {
+        Loads::Later
+    } else {
+        Loads::ForTypes
+    };
+    let mut edges: Vec<Edge> = case
+        .graph
+        .edges()
+        .iter()
+        .filter(|edge| !(edge.from == *a && edge.to == *c))
+        .map(|edge| Edge {
+            certainty: if edge.from == *a {
+                Certainty::Possible
+            } else {
+                edge.certainty
+            },
+            ..edge.clone()
+        })
+        .collect();
+    edges.extend([
+        Edge::known(a, b, Certainty::Possible, Loads::AtImport, IMPORT_STATEMENT),
+        Edge::known(b, c, Certainty::Certain, late, IMPORT_STATEMENT),
+        Edge::known(b, c, Certainty::Possible, Loads::AtImport, IMPORT_STATEMENT),
+    ]);
+    edges.sort();
+    edges.dedup();
+    Drawn {
+        graph: case.graph.with_edges(edges),
+        from: Nodes::from([Node::File(a.clone())]),
+        to: Nodes::from([Node::File(c.clone())]),
+        followed: Followed::up_to(case.followed.up_to),
+        avoided: Nodes::new(),
     }
 }
 
@@ -194,12 +255,38 @@ pub fn a_witness_depends_on_no_order(
     Ok(met(found.is_some_and(|chain| !chain.hops.is_empty())))
 }
 
+/// Returns `graph` with, beside each certain edge between two files that
+/// loads later or for types only, once in two, a possible edge between the
+/// same two files that loads at an earlier word: the pair whose order a hop
+/// shows by its word first, then its certainty (3.11), and so the weakest
+/// hop word of a possible chain (3.13).
+fn beside(random: &mut Random, graph: &Graph) -> Graph {
+    let mut edges = graph.edges().to_vec();
+    for edge in graph.edges() {
+        if edge.certainty == Certainty::Certain && edge.loads != Loads::AtImport && random.one_in(2)
+        {
+            let loads = if edge.loads == Loads::ForTypes && random.one_in(2) {
+                Loads::Later
+            } else {
+                Loads::AtImport
+            };
+            edges.push(Edge {
+                certainty: Certainty::Possible,
+                loads,
+                ..edge.clone()
+            });
+        }
+    }
+    graph.with_edges(edges)
+}
+
 /// Holds, on one case, 3.13 of the graph page: the witness asked up to
 /// `mentioned` is the witness asked up to each point that includes its
-/// weakest hop word, the same chain hop by hop. A case meets the premise
-/// where there is a witness of a hop or more, and could fail where its
-/// weakest hop word is not for types only, so that an earlier point is
-/// asked.
+/// weakest hop word, the same chain hop by hop; and is there at no point
+/// that leaves that word out, so that the witness asked at such a point is
+/// never the same route on the same view, which would say that the chain
+/// loads later than the code may load it. A case meets the premise where
+/// there is a witness of a hop or more, and could fail at each point.
 ///
 /// # Errors
 ///
@@ -215,18 +302,32 @@ pub fn a_chain_is_as_weak_as_its_weakest_hop(
     let Some(weakest) = found.weakest() else {
         return Ok(Case::VACUOUS);
     };
-    let mut asked = false;
     for point in [Point::AtImport, Point::Loaded] {
+        let there = case.witness(implementation, Some(point));
+        let shown = (&case, point, &found, &there);
         if point.includes(weakest) {
-            asked = true;
-            law(
-                case.witness(implementation, Some(point)).as_ref() == Some(&found),
-                "graph 3.13",
-                &(&case, point, &found),
-            )?;
+            law(there.as_ref() == Some(&found), "graph 3.13", &shown)?;
+        } else {
+            let route = there
+                .as_ref()
+                .is_some_and(|chain| same_route(chain, &found));
+            law(!route, "graph 3.13", &shown)?;
         }
     }
-    Ok(met(asked))
+    Ok(met(true))
+}
+
+/// Returns whether `one` and `other` are the same route on the same view:
+/// of one certainty, from one start through the same nodes, whatever edge
+/// each hop shows.
+fn same_route(one: &Witness, other: &Witness) -> bool {
+    one.certainty() == other.certainty()
+        && one.start == other.start
+        && one
+            .hops
+            .iter()
+            .map(|hop| &hop.to)
+            .eq(other.hops.iter().map(|hop| &hop.to))
 }
 
 /// Holds, on one case, 3.1 and 3.2 of the questions page and 3.15 of the

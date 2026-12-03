@@ -85,18 +85,21 @@ fn a_witness_depends_on_no_order_on_the_model_and_not_where_ties_go_as_given() {
     );
 }
 
-/// A chain is as weak as its weakest hop on the model, and the law fails where an earlier point reads the possible view alone.
+/// A chain is as weak as its weakest hop on the model, and the law fails where an earlier point reads the possible view alone or a hop shows a certain edge before an earlier possible one.
 ///
-/// Scenario: `a_chain_is_as_weak_as_its_weakest_hop` runs over the seeds 0 to 999 on the model, and on an implementation that, up to a point before `mentioned`, reads the possible view alone.
+/// Scenario: `a_chain_is_as_weak_as_its_weakest_hop` runs over the seeds 0 to 999 on the model; on an implementation that, up to a point before `mentioned`, reads the possible view alone; and on one whose hop shows a certain edge before a possible one, and only then goes by hop word, on graphs where a possible edge at an earlier word often stands beside a certain one.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;
-/// - on the second it is broken at 3.13 of the graph page, and exits `1`.
+/// - on each of the others it is broken at 3.13 of the graph page, and exits `1`.
 #[test]
 fn a_chain_is_as_weak_as_its_weakest_hop_on_the_model_and_not_where_a_point_changes_the_view() {
     assert_holds_on_the_model_alone(
         a_chain_is_as_weak_as_its_weakest_hop,
-        &[(Wrong::PossibleBelowMentioned, "graph 3.13")],
+        &[
+            (Wrong::PossibleBelowMentioned, "graph 3.13"),
+            (Wrong::CertainFirst, "graph 3.13"),
+        ],
     );
 }
 

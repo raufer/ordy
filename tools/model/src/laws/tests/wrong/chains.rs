@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use crate::graph::{Certainty, Files, Followed, Graph, Point};
+use crate::graph::{Certainty, Edge, Files, Followed, Graph, Loads, Point};
 use crate::laws::{Implementation, Model};
 use crate::rules::{Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
 use crate::selector::{Node, Nodes, Selector, Unbound};
@@ -17,6 +17,9 @@ pub(crate) enum Wrong {
     /// A hop shows the last of the edges that join its two files: graph
     /// 3.11.
     ShowsTheLastEdge,
+    /// A hop shows a certain edge before a possible one, then by its hop
+    /// word: graph 3.13.
+    CertainFirst,
     /// A witness avoids nothing: graph 3.16.
     AvoidsNothing,
     /// Of the shortest routes, the witness is the last: graph 3.5.
@@ -58,9 +61,14 @@ fn by(
     witness_by(graph, &asked, views, order)
 }
 
-/// Returns `witness` with each hop between two files showing the last of
-/// the edges of the chain's view that join them.
-fn showing_the_last(graph: &Graph, followed: &Followed, mut witness: Witness) -> Witness {
+/// Returns `witness` with each hop between two files showing the first,
+/// by `first`, of the edges of the chain's view that join them.
+fn showing(
+    graph: &Graph,
+    followed: &Followed,
+    mut witness: Witness,
+    first: &dyn Fn(&Edge, &Edge) -> Ordering,
+) -> Witness {
     let certainty = witness.certainty();
     for hop in &mut witness.hops {
         if let Node::File(to) = &hop.to
@@ -72,7 +80,7 @@ fn showing_the_last(graph: &Graph, followed: &Followed, mut witness: Witness) ->
                     certainty == Certainty::Possible || edge.certainty == Certainty::Certain
                 })
                 .filter(|edge| followed.follows(edge))
-                .max_by_key(|edge| (edge.certainty, edge.loads, edge.mechanism.clone()))
+                .min_by(|one, other| first(one, other))
         {
             hop.certainty = last.certainty;
             hop.loads = last.loads;
@@ -80,6 +88,12 @@ fn showing_the_last(graph: &Graph, followed: &Followed, mut witness: Witness) ->
         }
     }
     witness
+}
+
+/// Returns the order of an edge by its certainty first, then its hop word
+/// and its mechanism: 3.11's order with its first two keys swapped.
+fn key(edge: &Edge) -> (Certainty, Loads, &str) {
+    (edge.certainty, edge.loads, edge.mechanism.as_str())
 }
 
 /// Returns where `node` stands in the order in which `graph` was given its
@@ -119,9 +133,16 @@ impl Implementation for WrongChains {
                 }
                 chain
             }),
-            Wrong::ShowsTheLastEdge => {
-                model().map(|chain| showing_the_last(graph, followed, chain))
-            }
+            Wrong::ShowsTheLastEdge => model().map(|chain| {
+                showing(graph, followed, chain, &|one, other| {
+                    key(other).cmp(&key(one))
+                })
+            }),
+            Wrong::CertainFirst => model().map(|chain| {
+                showing(graph, followed, chain, &|one, other| {
+                    key(one).cmp(&key(other))
+                })
+            }),
             Wrong::AvoidsNothing => Model.witness(graph, from, to, followed, &Nodes::new()),
             Wrong::LastOfTheShortest => by(graph, asked, &both, &|one, other| other.cmp(one)),
             Wrong::PossibleViewAlone => by(graph, asked, &[Certainty::Possible], &Ord::cmp),
@@ -154,6 +175,7 @@ impl Implementation for WrongChains {
                 .for_each(|certainty| *certainty = Certainty::Certain),
             Wrong::LosesTheFirstHop
             | Wrong::ShowsTheLastEdge
+            | Wrong::CertainFirst
             | Wrong::AvoidsNothing
             | Wrong::LastOfTheShortest
             | Wrong::PossibleViewAlone

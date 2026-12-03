@@ -68,6 +68,38 @@ pub struct Found {
     /// it names one and nothing else, written `//` and its path or `ext:`
     /// and its name.
     pub to: Option<String>,
+    /// The parts that the question was asked with beside its sets, each
+    /// where it was given, as the program wrote it.
+    pub given: Given,
+}
+
+/// A question as the program wrote it: the canonical form of the set asked
+/// of, of the second set where it is given, and the other parts given,
+/// which a next action that asks the same question again carries.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Posed {
+    /// The canonical form of the set asked of.
+    pub asked: String,
+    /// The canonical form of the second set of a `why`.
+    pub to: Option<String>,
+    /// The other parts given.
+    pub given: Given,
+}
+
+/// The parts of a question beside its sets, each where it was given: the
+/// point, and the canonical forms of the set to avoid, of the set kept and
+/// of the set dropped, which a next action that asks the same question
+/// carries.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Given {
+    /// The point, as a selector writes it.
+    pub when: Option<String>,
+    /// The canonical form of the set to avoid.
+    pub avoiding: Option<String>,
+    /// The canonical form of the set kept, `--only`'s.
+    pub only: Option<String>,
+    /// The canonical form of the set dropped, `--exclude`'s.
+    pub exclude: Option<String>,
 }
 
 /// What `why` answers: the canonical forms of its sets, its point, and the
@@ -96,11 +128,48 @@ pub struct Members {
     pub selector: String,
     /// The point, as a selector writes it.
     pub when: String,
-    /// Each file, by its path from the top, in the order of the paths.
-    pub files: Vec<(String, Sure)>,
-    /// Each external package, by its dotted name, in the order of the
+    /// The files, by their paths from the top, in the order of the paths.
+    pub files: Listed,
+    /// The external packages, by their dotted names, in the order of the
     /// names.
-    pub packages: Vec<(String, Sure)>,
+    pub packages: Listed,
     /// What the set asked of names, where it is one file.
     pub found: Found,
+}
+
+/// The members of one sort that an answer lists: how many there are, how
+/// many are certain, and the first of them, each with how surely, so that
+/// a name is written for a member listed alone.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Listed {
+    /// The first members, at most [`Listed::FIRST`], in their order.
+    pub first: Vec<(String, Sure)>,
+    /// How many members there are.
+    pub total: usize,
+    /// How many of them are certain.
+    pub certain: usize,
+}
+
+impl Listed {
+    /// How many members an answer lists by name, at most: as many as a
+    /// published list names, which the spelling holds equal at build.
+    pub const FIRST: usize = 100;
+
+    /// Returns every member of `all`, in its order, counted, the first
+    /// [`Listed::FIRST`] kept.
+    #[must_use]
+    pub fn of(all: Vec<(String, Sure)>) -> Self {
+        let total = all.len();
+        let certain = all
+            .iter()
+            .filter(|(_, sure)| *sure == Sure::Certain)
+            .count();
+        let mut first = all;
+        first.truncate(Self::FIRST);
+        Self {
+            first,
+            total,
+            certain,
+        }
+    }
 }

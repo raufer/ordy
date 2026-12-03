@@ -6,7 +6,7 @@ use formats::{Code, Reason};
 use super::AT;
 use crate::engine::{Asked, InMemory, Unanswered};
 use crate::question::{
-    Chain, Found, Hop, HopWord, Members, Part, Question, Sure, Unasked, Witness,
+    Chain, Found, Hop, HopWord, Listed, Members, Part, Question, Sure, Unasked, Witness,
 };
 use crate::spell::{dependents, reach, why};
 
@@ -29,7 +29,7 @@ fn asking(asked: &str) -> Question {
 fn a_chain_is_spelled_with_its_hops_and_what_its_sets_name() {
     let found = Found {
         asked: Some("//a.py".to_owned()),
-        to: None,
+        ..Found::default()
     };
     let answer = Chain {
         from: "//a.py".to_owned(),
@@ -75,11 +75,11 @@ fn members_are_spelled_as_the_published_set() {
     let answer = Members {
         selector: "reach(//a.py)".to_owned(),
         when: "mentioned".to_owned(),
-        files: vec![
+        files: Listed::of(vec![
             ("a.py".to_owned(), Sure::Certain),
             ("b.py".to_owned(), Sure::Possible),
-        ],
-        packages: vec![("httpx".to_owned(), Sure::Possible)],
+        ]),
+        packages: Listed::of(vec![("httpx".to_owned(), Sure::Possible)]),
         found: Found::default(),
     };
     let engine = InMemory::new().with_reach(".", asking("a.py"), Ok(answer));
@@ -115,6 +115,7 @@ fn each_refusal_of_a_question_names_the_part_as_its_template_writes_it() {
         part,
         selector: "//a.py".to_owned(),
         nearest: nearest.iter().map(|path| (*path).to_owned()).collect(),
+        posed: Box::default(),
     };
     let engine = InMemory::new()
         .with_why(

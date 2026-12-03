@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use super::answer::Posed;
 use super::unanswered::Unanswered;
 
 /// Holds what a question asks: the set that it is asked of, the second set
@@ -60,16 +61,20 @@ pub enum Unasked {
         /// Why, as the reading says it.
         why: String,
     },
-    /// The set asked of, or the second set of a `why`, names no file and
-    /// no external package of the graph.
+    /// A set of the question names no file and no external package of
+    /// the graph.
     NamesNothing {
         /// The part.
         part: Part,
         /// The set's canonical form.
         selector: String,
-        /// Where the set is one path: the paths of the graph's files
-        /// nearest to it, at most three, the nearest first; none otherwise.
+        /// Where the set is one path, the paths of the graph's files
+        /// nearest to it; where it is one external package, `ext:` and the
+        /// names of the graph's packages nearest to it; at most three, the
+        /// nearest first; none otherwise.
         nearest: Vec<String>,
+        /// The question, as the program wrote it.
+        posed: Box<Posed>,
     },
 }
 

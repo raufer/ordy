@@ -54,5 +54,8 @@ pub use profile::{
     Cycle, Dropped, Files, Imports, LeftOut, NotThrough, Package, Passed, Profile, Project, Root,
     Roots, Source, Unread, Why,
 };
-pub use question::{Chain, Found, Hop, HopWord, Members, Part, Question, Sure, Unasked, Witness};
+pub use question::{
+    Chain, Found, Given, Hop, HopWord, Listed, Members, Part, Posed, Question, Sure, Unasked,
+    Witness,
+};
 pub use spell::{Answered, Refused, dependents, profile, reach, why};

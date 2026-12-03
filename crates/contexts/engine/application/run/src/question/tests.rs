@@ -5,8 +5,11 @@ use std::num::NonZeroU32;
 
 use graph::{Builder, Certainty, Direction, Graph, Head, Kind, Loads, Snapshot};
 
+mod narrowing;
+
 use super::{
-    Chain, Found, Hop, HopWord, Members, Part, Question, Read, Sure, Unasked, Witness, reached, why,
+    Chain, Found, Given, Hop, HopWord, Listed, Members, Part, Posed, Question, Read, Sure, Unasked,
+    Witness, reached, why,
 };
 
 /// Returns the graph of a shop: `shop/cart.py` imports `shop/price.py`
@@ -147,6 +150,7 @@ fn the_witness_of_a_question_is_its_chain_hop_by_hop() {
             found: Found {
                 asked: Some("//tests/test_cart.py".to_owned()),
                 to: Some("ext:httpx".to_owned()),
+                given: Given::default(),
             },
         })
     );
@@ -236,6 +240,11 @@ fn a_set_that_names_nothing_is_refused_with_the_nearest_files() {
                 "shop/cart.py".to_owned(),
                 "shop/tax.py".to_owned()
             ],
+            posed: Box::new(Posed {
+                asked: "//shop/cart.py".to_owned(),
+                to: Some("//shop/prise.py".to_owned()),
+                given: Given::default(),
+            }),
         })
     );
     let first = asked.err().and_then(|unasked| {
@@ -252,6 +261,11 @@ fn a_set_that_names_nothing_is_refused_with_the_nearest_files() {
             part: Part::Asked,
             selector: "//nothing/*.py".to_owned(),
             nearest: Vec::new(),
+            posed: Box::new(Posed {
+                asked: "//nothing/*.py".to_owned(),
+                to: Some("//shop/cart.py".to_owned()),
+                given: Given::default(),
+            }),
         })
     );
 }
@@ -266,11 +280,13 @@ fn a_set_that_names_nothing_is_refused_with_the_nearest_files() {
 /// - the third lists `tests/test_cart.py` alone, certain, under `dependents(//shop/price.py) intersect kind:test`.
 #[test]
 fn a_reach_lists_every_member_with_how_surely() {
-    let owned = |members: &[(&str, Sure)]| -> Vec<(String, Sure)> {
-        members
-            .iter()
-            .map(|(name, sure)| ((*name).to_owned(), *sure))
-            .collect()
+    let owned = |members: &[(&str, Sure)]| {
+        Listed::of(
+            members
+                .iter()
+                .map(|(name, sure)| ((*name).to_owned(), *sure))
+                .collect(),
+        )
     };
     let narrowed = Question {
         when: Some("at-import".to_owned()),
@@ -300,6 +316,7 @@ fn a_reach_lists_every_member_with_how_surely() {
             found: Found {
                 asked: Some("//shop/cart.py".to_owned()),
                 to: None,
+                given: Given::default(),
             },
         }
     );

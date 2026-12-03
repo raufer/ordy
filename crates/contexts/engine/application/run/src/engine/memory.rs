@@ -19,8 +19,10 @@ enum Of {
 
 /// Holds an engine in memory: what a test states that the engine answers of each folder, and of each question asked from it.
 ///
-/// It answers what it was given and composes nothing: a folder that it was
-/// given no answer for is not there.
+/// It answers what it was given and composes nothing: a question that it
+/// was given no answer for is refused as the profile of its folder was
+/// given as refused, and a folder that it was given nothing for is not
+/// there.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InMemory {
     answers: BTreeMap<String, Result<Profile, Unanswered>>,
@@ -96,7 +98,17 @@ impl InMemory {
         self.members
             .get(&(asked.folder().to_owned(), of, question.clone()))
             .cloned()
-            .unwrap_or_else(|| Err(absent(asked).into()))
+            .unwrap_or_else(|| Err(self.unasked(asked)))
+    }
+
+    /// Returns why a question from the folder that `asked` names, which the engine was given no answer for, has none: why the profile of the folder has none, where that was given, and no such folder otherwise.
+    fn unasked(&self, asked: &Asked) -> Unasked {
+        self.answers
+            .get(asked.folder())
+            .and_then(|answer| answer.as_ref().err())
+            .cloned()
+            .unwrap_or_else(|| absent(asked))
+            .into()
     }
 }
 
@@ -119,7 +131,7 @@ impl Engine for InMemory {
         self.chains
             .get(&(asked.folder().to_owned(), question.clone()))
             .cloned()
-            .unwrap_or_else(|| Err(absent(asked).into()))
+            .unwrap_or_else(|| Err(self.unasked(asked)))
     }
 
     fn reach(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {

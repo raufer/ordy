@@ -4,7 +4,7 @@
 use formats::{Edge, HopWord as Word, Member, PROGRAM, Refusal, Revision, Selection, echo};
 
 use crate::engine::{Asked, Engine};
-use crate::question::{Chain, Found, Hop, HopWord, Members, Part, Question, Sure, Unasked};
+use crate::question::{Chain, Found, Hop, HopWord, Listed, Members, Part, Question, Sure, Unasked};
 
 use super::refused::Refused;
 
@@ -104,17 +104,24 @@ fn chain(chain: &Chain, version: &str) -> formats::Chain {
     }
 }
 
+/// The members that an answer lists by name are as many as a published
+/// list names.
+const _: () = assert!(Listed::FIRST == formats::LISTED);
+
 /// Returns `members` in the published language, as the program at `version` wrote it.
 fn selection(members: &Members, version: &str) -> Selection {
-    let listed = |members: &[(String, Sure)]| {
-        formats::Members::of(
+    let listed = |members: &Listed| {
+        formats::Members::counted(
             members
+                .first
                 .iter()
                 .map(|(name, sure)| Member {
                     name: name.clone(),
                     certainty: edge(*sure),
                 })
                 .collect(),
+            members.total,
+            members.certain,
         )
     };
     Selection {
@@ -131,26 +138,34 @@ fn selection(members: &Members, version: &str) -> Selection {
 /// `unasked` says why it is not answered, each text that it carries cut
 /// as an output cuts a caller's text.
 fn refused(of: Of, folder: &str, unasked: Unasked) -> Box<Refused> {
-    let (refusal, nearest) = match unasked {
+    let (refusal, nearest, posed) = match unasked {
         Unasked::Unanswered(unanswered) => return Box::new(Refused::of(folder, unanswered)),
-        Unasked::NoPoint { value } => (Refusal::invalid_point(WHEN, &echo(&value)), Vec::new()),
+        Unasked::NoPoint { value } => (
+            Refusal::invalid_point(WHEN, &echo(&value)),
+            Vec::new(),
+            None,
+        ),
         Unasked::NoSelector { part, at, why } => (
             Refusal::invalid_selector(of.part(part), &at.to_string(), &echo(&why)),
             Vec::new(),
+            None,
         ),
         Unasked::NamesNothing {
             part,
             selector,
             nearest,
+            posed,
         } => (
             Refusal::names_nothing(of.part(part), &echo(&selector)),
             nearest,
+            Some(*posed),
         ),
     };
     Box::new(Refused {
         refusal,
         found: None,
         nearest,
+        posed,
     })
 }
 

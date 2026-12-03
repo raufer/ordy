@@ -4,6 +4,7 @@
 use formats::{Refusal, echo};
 
 use crate::engine::Unanswered;
+use crate::question::Posed;
 
 /// What a face is handed for a question that is not answered: the refusal, and the folder of the program's own finding that a next action may name.
 ///
@@ -21,10 +22,15 @@ pub struct Refused {
     /// is `inside_repository` and the engine gave the top as the system
     /// gives it, every link resolved; nothing otherwise.
     pub found: Option<String>,
-    /// Where a question's set names nothing and is one path: the paths of
-    /// the graph's files nearest to it, at most three, the nearest first,
-    /// each from the top; none otherwise.
+    /// Where a question's set names nothing: where it is one path, the
+    /// paths of the graph's files nearest to it, each from the top; where
+    /// it is one package, `ext:` and the names of the graph's packages
+    /// nearest to it; at most three, the nearest first; none otherwise.
     pub nearest: Vec<String>,
+    /// Where a question's set names nothing, the question as the program
+    /// wrote it, which a next action asks again of a name nearest to that
+    /// set; nothing otherwise.
+    pub posed: Option<Posed>,
 }
 
 impl Refused {
@@ -57,6 +63,7 @@ impl Refused {
             refusal,
             found,
             nearest: Vec::new(),
+            posed: None,
         }
     }
 }

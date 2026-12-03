@@ -65,7 +65,12 @@ fn a_question_asked_from_inside_the_repository_reads_its_paths_from_there() {
         )
         .unwrap();
 
-    let files: Vec<&str> = reach.files.iter().map(|(path, _)| path.as_str()).collect();
+    let files: Vec<&str> = reach
+        .files
+        .first
+        .iter()
+        .map(|(path, _)| path.as_str())
+        .collect();
     assert_eq!(
         (reach.selector.as_str(), files),
         (
@@ -138,11 +143,12 @@ fn a_question_s_refusals_come_in_their_order() {
 
 /// The engine in memory answers each question as it was given, by the folder, the question and its leaf, and a question it was given nothing for as no folder.
 ///
-/// Scenario: an engine in memory is given, from `.`, a refusal of the point for `why a.py`, and one for `reach a.py`; it is asked `why a.py`, `reach a.py` and `dependents a.py` from `.`, and `why a.py` from `src`.
+/// Scenario: an engine in memory is given, from `.`, a refusal of the point for `why a.py`, and one for `reach a.py`, and the folder `/tmp` as in no repository; it is asked `why a.py`, `reach a.py` and `dependents a.py` from `.` and from `/tmp`, and `why a.py` from `src`.
 ///
 /// Expected behavior:
 /// - `why` and `reach` are refused as they were given, each its own;
-/// - `dependents` and the `why` from `src` are refused as no such folder, with the folder asked.
+/// - `dependents` and the `why` from `src` are refused as no such folder, with the folder asked;
+/// - each question from `/tmp` is refused as its folder is, in no repository.
 #[test]
 fn the_engine_in_memory_answers_each_question_as_it_was_given() {
     /// Returns the refusal of the point `value`, as the answer of any question.
@@ -151,9 +157,13 @@ fn the_engine_in_memory_answers_each_question_as_it_was_given() {
             value: value.to_owned(),
         })
     }
+    let nowhere = || Unanswered::NoRepository {
+        folder: "/tmp".to_owned(),
+    };
     let engine = InMemory::new()
         .with_why(".", asking("a.py", None), refused("why"))
-        .with_reach(".", asking("a.py", None), refused("reach"));
+        .with_reach(".", asking("a.py", None), refused("reach"))
+        .with_unanswered("/tmp", nowhere());
     let absent = |folder: &str| {
         Unasked::Unanswered(Unanswered::NoSuchFolder {
             folder: folder.to_owned(),
@@ -178,4 +188,12 @@ fn the_engine_in_memory_answers_each_question_as_it_was_given() {
             .map(|_| ()),
         Err(absent("src"))
     );
+    let tmp = Asked::at("/tmp");
+    let question = asking("a.py", None);
+    assert_eq!(
+        engine.why(&tmp, &question).map(|_| ()),
+        Err(nowhere().into())
+    );
+    assert_eq!(engine.reach(&tmp, &question), Err(nowhere().into()));
+    assert_eq!(engine.dependents(&tmp, &question), Err(nowhere().into()));
 }

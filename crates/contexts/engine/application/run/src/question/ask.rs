@@ -9,11 +9,11 @@ use graph::{
 };
 use spelling::distance;
 
-use super::answer::{Chain, Found, Hop, HopWord, Members, Sure, Witness};
+use super::answer::{Chain, Found, Given, Hop, HopWord, Listed, Members, Posed, Sure, Witness};
 use super::asked::{Part, Unasked};
 use super::read::{Read, spelled, strict};
 
-/// How many of the nearest files a set that names nothing offers, at most.
+/// How many of the nearest names a set that names nothing offers, at most.
 const NEAREST: usize = 3;
 
 /// Returns how surely `certainty` holds, in the question's words.
@@ -75,21 +75,35 @@ fn witness(graph: &Graph<'_, Head>, witness: &Witnessed<Head>) -> Witness {
     }
 }
 
-/// Returns the paths of the files of `graph` nearest to `path`, at most
-/// [`NEAREST`], the nearest first, and those equally near in the order of
-/// their paths.
-fn nearest(graph: &Graph<'_, Head>, path: &str) -> Vec<String> {
-    let mut measured: Vec<(usize, &str)> = graph
-        .files()
-        .filter_map(|file| graph.path(file))
-        .map(|each| (distance(path, each), each))
-        .collect();
+/// Returns the names of `names` nearest to `text`, at most [`NEAREST`],
+/// the nearest first, and those equally near in their order.
+fn nearest<'n>(names: impl Iterator<Item = &'n str>, text: &str) -> Vec<String> {
+    let mut measured: Vec<(usize, &str)> = names.map(|each| (distance(text, each), each)).collect();
     measured.sort_unstable();
     measured
         .into_iter()
         .take(NEAREST)
         .map(|(_, each)| each.to_owned())
         .collect()
+}
+
+/// Returns what a set that `selector` writes and that names nothing of
+/// `graph` offers in its place: where it is one path, the paths of the
+/// graph's files nearest to it; where it is one external package, `ext:`
+/// and the names of the graph's packages nearest to it; nothing otherwise.
+fn instead(graph: &Graph<'_, Head>, selector: &Selector) -> Vec<String> {
+    if let Some(path) = selector.path() {
+        return nearest(graph.files().filter_map(|file| graph.path(file)), path);
+    }
+    selector.package().map_or_else(Vec::new, |name| {
+        let names = graph
+            .externals()
+            .filter_map(|package| graph.external_name(package));
+        nearest(names, name)
+            .into_iter()
+            .map(|name| format!("ext:{name}"))
+            .collect()
+    })
 }
 
 /// Returns the one node that `set` names on `graph`, written `//` and its
@@ -110,48 +124,97 @@ fn one_file(graph: &Graph<'_, Head>, set: &Set<Head>) -> Option<String> {
     one(graph, set).filter(|node| node.starts_with("//"))
 }
 
-/// The graph that a question is asked of, with what it follows.
+/// Names where a set stands in a question: where it is kept, as a set
+/// asked of, a second set and `--only` are, read on the possible graph;
+/// or where it is turned from, as a set to avoid and `--exclude` are, read
+/// on the certain graph (3.9 of `docs/spec/selector.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// Kept.
+    Kept,
+    /// Turned from.
+    Turned,
+}
+
+/// The graph that a question is asked of, with what its walk follows.
 struct On<'g, 'bytes> {
     /// The graph.
     graph: &'g Graph<'bytes, Head>,
-    /// What is followed: every edge up to the point.
+    /// What the question's own walk follows: every edge up to its point.
     followed: Followed,
+    /// What a call within a set follows where it gives no point of its
+    /// own: every edge up to `mentioned`, whatever the question's point
+    /// (3.7 and 3.11 of `docs/spec/selector.md`).
+    within: Followed,
+    /// The question, as the program wrote it.
+    posed: Posed,
 }
 
-impl On<'_, '_> {
-    /// Returns the set that `selector` names, at a positive place.
-    fn positive(&self, selector: &Selector) -> Set<Head> {
+impl<'g, 'bytes> On<'g, 'bytes> {
+    /// Returns the graph `graph`, asked what `read` asks.
+    fn of(graph: &'g Graph<'bytes, Head>, read: &Read) -> Self {
+        Self {
+            graph,
+            followed: Followed::up_to(read.point),
+            within: Followed::up_to(graph::Point::Mentioned),
+            posed: Posed {
+                asked: read.asked.to_string(),
+                to: read.to.as_ref().map(Selector::to_string),
+                given: given(read),
+            },
+        }
+    }
+
+    /// Returns the set that `selector` names at `place`; an empty set
+    /// where it is bound to a member in hand, which [`Read`] refuses first.
+    fn set(&self, selector: &Selector, place: Place) -> Set<Head> {
+        let signs = match place {
+            Place::Kept => strict(&self.within),
+            Place::Turned => strict(&self.within).flipped(),
+        };
         selector
-            .set(self.graph, strict(&self.followed), None)
+            .set(self.graph, signs, None)
             .unwrap_or_else(|_| Set::of_files([], []))
     }
 
-    /// Returns the set that `selector` names, at a negative place: a set
-    /// to avoid, or one taken away.
-    fn negative(&self, selector: Option<&Selector>) -> Set<Head> {
-        selector
-            .and_then(|selector| {
-                selector
-                    .set(self.graph, strict(&self.followed).flipped(), None)
-                    .ok()
-            })
-            .unwrap_or_else(|| Set::of_files([], []))
-    }
-
-    /// Returns the set that `selector`, the part `part`, names, refused
-    /// where it names no file and no package.
-    fn named(&self, selector: &Selector, part: Part) -> Result<Set<Head>, Unasked> {
-        let set = self.positive(selector);
+    /// Returns the set that `selector`, the part `part`, names at `place`,
+    /// refused where it names no file and no package.
+    fn named(&self, selector: &Selector, part: Part, place: Place) -> Result<Set<Head>, Unasked> {
+        let set = self.set(selector, place);
         if set.files(self.graph).next().is_some() || set.externals().next().is_some() {
             return Ok(set);
         }
         Err(Unasked::NamesNothing {
             part,
             selector: selector.to_string(),
-            nearest: selector
-                .path()
-                .map_or_else(Vec::new, |path| nearest(self.graph, path)),
+            nearest: instead(self.graph, selector),
+            posed: Box::new(self.posed.clone()),
         })
+    }
+
+    /// Returns the set that `selector`, the part `part`, names at `place`,
+    /// where it is given, refused where it names nothing; the empty set
+    /// where it is not given.
+    fn given(
+        &self,
+        selector: Option<&Selector>,
+        part: Part,
+        place: Place,
+    ) -> Result<Set<Head>, Unasked> {
+        selector.map_or_else(
+            || Ok(Set::of_files([], [])),
+            |selector| self.named(selector, part, place),
+        )
+    }
+}
+
+/// Returns the parts beside its sets that `read` was asked with.
+fn given(read: &Read) -> Given {
+    Given {
+        when: read.when.map(|when| spelled(when).to_owned()),
+        avoiding: read.avoiding.as_ref().map(Selector::to_string),
+        only: read.only.as_ref().map(Selector::to_string),
+        exclude: read.exclude.as_ref().map(Selector::to_string),
     }
 }
 
@@ -191,13 +254,11 @@ fn narrowed(
 ///
 /// # Errors
 ///
-/// [`Unasked::NamesNothing`], where the first set, or the second before it
-/// is narrowed, names nothing of the graph.
+/// [`Unasked::NamesNothing`], where the first set, the second before it
+/// is narrowed, or a set to avoid, to keep or to drop names nothing of the
+/// graph.
 pub(crate) fn why(graph: &Graph<'_, Head>, read: &Read) -> Result<Chain, Unasked> {
-    let on = On {
-        graph,
-        followed: Followed::up_to(read.point),
-    };
+    let on = On::of(graph, read);
     let Some(to) = &read.to else {
         return Err(Unasked::NoSelector {
             part: Part::To,
@@ -205,11 +266,13 @@ pub(crate) fn why(graph: &Graph<'_, Head>, read: &Read) -> Result<Chain, Unasked
             why: "`why` asks for a second set.".to_owned(),
         });
     };
-    let from_set = on.named(&read.asked, Part::Asked)?;
-    let to_set = on.named(to, Part::To)?;
+    let from_set = on.named(&read.asked, Part::Asked, Place::Kept)?;
+    let to_set = on.named(to, Part::To, Place::Kept)?;
+    let avoided = on.given(read.avoiding.as_ref(), Part::Avoiding, Place::Turned)?;
+    on.given(read.only.as_ref(), Part::Only, Place::Kept)?;
+    on.given(read.exclude.as_ref(), Part::Exclude, Place::Turned)?;
     let to = narrowed(&to.to_string(), read.only.as_ref(), read.exclude.as_ref())?;
-    let ends = on.positive(&to);
-    let avoided = on.negative(read.avoiding.as_ref());
+    let ends = on.set(&to, Place::Kept);
     let found = graph
         .witness(&from_set, &ends, &on.followed, &avoided)
         .map(|chain| witness(graph, &chain));
@@ -222,6 +285,7 @@ pub(crate) fn why(graph: &Graph<'_, Head>, read: &Read) -> Result<Chain, Unasked
         found: Found {
             asked: one_file(graph, &from_set),
             to: one(graph, &to_set),
+            given: given(read),
         },
     })
 }
@@ -232,53 +296,44 @@ pub(crate) fn why(graph: &Graph<'_, Head>, read: &Read) -> Result<Chain, Unasked
 ///
 /// # Errors
 ///
-/// [`Unasked::NamesNothing`], where the set asked of names nothing of the
-/// graph.
+/// [`Unasked::NamesNothing`], where the set asked of, or a set to avoid, to
+/// keep or to drop names nothing of the graph.
 pub(crate) fn reached(
     graph: &Graph<'_, Head>,
     read: &Read,
     direction: Direction,
 ) -> Result<Members, Unasked> {
-    let on = On {
-        graph,
-        followed: Followed::up_to(read.point),
-    };
-    let asked = on.named(&read.asked, Part::Asked)?;
-    let avoided = on.negative(read.avoiding.as_ref());
+    let on = On::of(graph, read);
+    let asked = on.named(&read.asked, Part::Asked, Place::Kept)?;
+    let avoided = on.given(read.avoiding.as_ref(), Part::Avoiding, Place::Turned)?;
+    let kept = read
+        .only
+        .as_ref()
+        .map(|only| on.named(only, Part::Only, Place::Kept))
+        .transpose()?;
+    let dropped = on.given(read.exclude.as_ref(), Part::Exclude, Place::Turned)?;
     let all = graph.reached(&asked, &on.followed, &avoided, direction);
-    let kept = read.only.as_ref().map(|only| on.positive(only));
-    let dropped = on.negative(read.exclude.as_ref());
-    let (kept_files, kept_packages) = kept.as_ref().map_or((None, None), |kept| {
-        (
-            Some(kept.files(graph).collect::<BTreeSet<_>>()),
-            Some(kept.externals().collect::<BTreeSet<_>>()),
-        )
-    });
-    let dropped_files: BTreeSet<_> = dropped.files(graph).collect();
+    let kept_packages: Option<BTreeSet<_>> = kept.as_ref().map(|kept| kept.externals().collect());
     let dropped_packages: BTreeSet<_> = dropped.externals().collect();
-    let files = all
-        .files
-        .iter()
-        .filter(|(file, _)| kept_files.as_ref().is_none_or(|kept| kept.contains(file)))
-        .filter(|(file, _)| !dropped_files.contains(file))
-        .map(|(file, certainty)| (named(graph, Node::File(*file)), sure(*certainty)))
-        .collect();
-    let packages = all
-        .externals
-        .iter()
-        .filter(|(package, _)| {
+    let files = listed(
+        &all.files,
+        |file| {
+            kept.as_ref()
+                .is_none_or(|kept| kept.holds_file(graph, file))
+                && !dropped.holds_file(graph, file)
+        },
+        |file| named(graph, Node::File(file)),
+    );
+    let packages = listed(
+        &all.externals,
+        |package| {
             kept_packages
                 .as_ref()
-                .is_none_or(|kept| kept.contains(package))
-        })
-        .filter(|(package, _)| !dropped_packages.contains(package))
-        .map(|(package, certainty)| {
-            (
-                graph.external_name(*package).unwrap_or_default().to_owned(),
-                sure(*certainty),
-            )
-        })
-        .collect();
+                .is_none_or(|kept| kept.contains(&package))
+                && !dropped_packages.contains(&package)
+        },
+        |package| graph.external_name(package).unwrap_or_default().to_owned(),
+    );
     let call = match direction {
         Direction::Reach => "reach",
         Direction::Dependents => "dependents",
@@ -299,6 +354,28 @@ pub(crate) fn reached(
         found: Found {
             asked: one_file(graph, &asked),
             to: None,
+            given: given(read),
         },
     })
+}
+
+/// Returns the members of `all` that `kept` keeps, in their order,
+/// counted, each of the first [`Listed::FIRST`] named by `name`, so that
+/// no name is written for a member past them.
+fn listed<T: Copy>(
+    all: &[(T, Certainty)],
+    kept: impl Fn(T) -> bool,
+    name: impl Fn(T) -> String,
+) -> Listed {
+    let mut listed = Listed::default();
+    for (member, certainty) in all.iter().copied().filter(|(member, _)| kept(*member)) {
+        listed.total += 1;
+        if certainty == Certainty::Certain {
+            listed.certain += 1;
+        }
+        if listed.first.len() < Listed::FIRST {
+            listed.first.push((name(member), sure(certainty)));
+        }
+    }
+    listed
 }

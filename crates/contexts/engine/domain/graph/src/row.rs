@@ -54,13 +54,19 @@ impl<I: Id> Row<I> {
         self.bits.get(number).is_some_and(|held| held & bit != 0)
     }
 
-    /// Returns the ids of the row, in their order.
+    /// Returns the ids of the row, in their order: it passes over a word
+    /// that holds none, and over each bit of a word that is not held, so
+    /// that it costs the row's words and its ids.
     pub(crate) fn iter(&self) -> impl Iterator<Item = I> {
-        (0_u32..).zip(&self.bits).flat_map(|(number, &bits)| {
-            (0..u64::BITS)
-                .filter(move |bit| bits & (1 << bit) != 0)
-                .map(move |bit| I::at(number * u64::BITS + bit))
-        })
+        (0_u32..)
+            .zip(&self.bits)
+            .filter(|(_, bits)| **bits != 0)
+            .flat_map(|(number, &bits)| {
+                std::iter::successors(Some(bits), |left| {
+                    Some(left & (left - 1)).filter(|left| *left != 0)
+                })
+                .map(move |left| I::at(number * u64::BITS + left.trailing_zeros()))
+            })
     }
 
     /// Returns what is in this row or in `other`.

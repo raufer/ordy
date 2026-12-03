@@ -177,10 +177,10 @@ fn a_word_that_is_not_known_in_its_place_is_refused_with_the_nearest() {
 
 /// The prefixes kept for a later version, the options not taken or given again, and the paths that are none are refused, each for its own reason.
 ///
-/// Scenario: `tag:` and `changed:` with a name; each option given to a call that does not take it; each given twice to a reach; a path that climbs above the top, one that begins with one slash, and one whose two dots follow a glob; and 65 parentheses, 65 calls, and 64 parentheses and a call.
+/// Scenario: `tag:` and `changed:` with a name; each option given to a call that does not take it; each given twice to a reach; a path that climbs above the top, one that begins with one slash, and one whose two dots follow a glob; an external package whose name ends with a dot, begins with one or holds two together; and 65 parentheses, 65 calls, 64 parentheses and a call, and 64 parentheses and `siblings(self)`.
 ///
 /// Expected behavior:
-/// - each is refused at its byte, a path at its start and what is too deep at the 65th parenthesis, for its reason.
+/// - each is refused at its byte, a path and a package at their starts and what is too deep at the 65th parenthesis, for its reason.
 #[test]
 fn what_is_kept_not_taken_given_again_no_path_or_too_deep_is_refused() {
     let taken = |option, call| Reason::NotTaken { option, call };
@@ -213,6 +213,9 @@ fn what_is_kept_not_taken_given_again_no_path_or_too_deep_is_refused() {
         ("self union \"//..\"", 11, Reason::Climbs),
         ("/a", 0, Reason::OneSlash),
         ("a*b/..", 0, Reason::UpFromAGlob),
+        ("ext:google.", 0, Reason::NotDotted),
+        ("//a union ext:.google", 10, Reason::NotDotted),
+        ("ext:\"google..cloud\"", 0, Reason::NotDotted),
     ] {
         assert_eq!(refused(text), Some((byte, reason)), "{text}");
     }
@@ -227,6 +230,10 @@ fn what_is_kept_not_taken_given_again_no_path_or_too_deep_is_refused() {
     assert_eq!(
         refused(&deep("(", 64, "reach(//a)")),
         Some((69, Reason::TooDeep))
+    );
+    assert_eq!(
+        refused(&deep("(", 64, "siblings(self)")),
+        Some((72, Reason::TooDeep))
     );
 }
 
@@ -353,7 +360,7 @@ fn the_text_of_every_other_refusal_says_what_happened_and_what_to_write() {
         ),
         (
             "/a",
-            "0: a path begins with one `/`. Write a path from the codebase's top with `//`, or one from the base with no `/`.",
+            "0: a path begins with one `/`. Write a path from the codebase's top with `//`, or one from the selector's home with no `/`.",
         ),
         (
             "*/..",

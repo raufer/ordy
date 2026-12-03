@@ -106,14 +106,15 @@ impl Node {
 
 impl Selector {
     /// Reads the selector that `text` writes, its paths that do not begin
-    /// with `//` read from the folder at `base`, a path of the codebase, the
-    /// empty one its top.
+    /// with `//` read from its home, the folder at `home`: a path of the
+    /// codebase, the empty one its top, whose parts are read as a path's.
     ///
     /// # Errors
     ///
-    /// Returns a [`Refusal`] where the text writes none.
-    pub fn read(text: &str, base: &str) -> Result<Self, Refusal> {
-        super::read::read(text, base).map(Self)
+    /// Returns a [`Refusal`] where the text writes none, or where a path is
+    /// read from a home that climbs above the top.
+    pub fn read(text: &str, home: &str) -> Result<Self, Refusal> {
+        super::read::read(text, home).map(Self)
     }
 
     /// Returns the path from the codebase's top that the selector is,

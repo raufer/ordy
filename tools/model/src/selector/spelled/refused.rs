@@ -43,6 +43,8 @@ pub enum Why {
     NotUnquoted,
     /// What follows `unit:` or `ext:` is missing.
     NoName,
+    /// What follows `ext:` is no dotted name: one of its parts is empty (8.12).
+    NotDotted,
     /// An option is missing after a `,`.
     NoOption,
     /// The `=` or the value of an option is missing.
@@ -62,6 +64,8 @@ pub enum Why {
     Again(String),
     /// The path climbs above the codebase's top (8.18).
     Climbs,
+    /// The path is read from a home that climbs above the codebase's top (8.18).
+    HomeClimbs,
     /// The path begins with one `/` (8.18).
     OneSlash,
     /// A `..` of the path would take away a part that holds `*` (8.18).

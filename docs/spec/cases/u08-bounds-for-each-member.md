@@ -52,16 +52,16 @@ certain = [
 [[rules]]
 id = "one-host-per-router"
 form = "bound"
-subject = "contexts/*/api/router.py"
+subject = "//contexts/*/api/router.py"
 grain = "files"
-count = "importers(self) intersect hosts"
+count = "importers(self) intersect //hosts"
 at_least = 1
 at_most = 1
 
 [[rules]]
 id = "two-tests-per-router"
 form = "bound"
-subject = "contexts/*/api/router.py"
+subject = "//contexts/*/api/router.py"
 grain = "files"
 count = "dependents(self) intersect kind:test"
 at_least = 2
@@ -70,7 +70,7 @@ tests = true
 [[rules]]
 id = "nothing-unused"
 form = "bound"
-count = "kind:source except reach(hosts union kind:test)"
+count = "kind:source except reach(//hosts union kind:test)"
 at_most = 0
 tests = true
 
@@ -79,12 +79,12 @@ id = "kernel-loads-no-router"
 form = "forbid"
 subject = ["kernel/app.py"]
 grain = "files"
-to = "contexts/*/api/router.py"
+to = "//contexts/*/api/router.py"
 
 [[rules]]
 id = "web-beyond-worker"
 form = "bound"
-count = "reach(hosts/web) except reach(hosts/worker)"
+count = "reach(//hosts/web) except reach(//hosts/worker)"
 at_most = 2
 
 [[judged]]

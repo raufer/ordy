@@ -42,12 +42,13 @@ pub(super) fn named<R: Role>(graph: &Graph<'_, R>, path: &str) -> Vec<FileId<R>>
 }
 
 /// Returns what every path that `glob` stands for begins with: what it
-/// writes before its first `*`, less the `/` before a last part `**`, which
-/// may stand for no part.
+/// writes before its first `*`, less the `/` before it where all that
+/// follows is parts `**`, which may stand for no part, so that the folder's
+/// own file is among those that begin so.
 fn start(glob: &str) -> &str {
     let (before, after) = glob.split_at(glob.find('*').unwrap_or(glob.len()));
     match before.strip_suffix('/') {
-        Some(folder) if after == "**" => folder,
+        Some(folder) if after.split('/').all(|part| part == "**") => folder,
         Some(_) | None => before,
     }
 }

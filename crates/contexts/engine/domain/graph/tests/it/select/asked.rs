@@ -6,11 +6,12 @@ use std::collections::BTreeSet;
 use model::graph::{Certainty as Sure, External, Followed as Follows, Kind as Of};
 use model::laws::{Hand, Mix, Random, followed, set, spelled, tree};
 use ordy_graph::{
-    Binding, Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector, Set, Signs,
+    Binding, Builder, Certainty, FileId, Followed, Graph, Head, Kind, Loads, Point, Selector, Set,
+    Signs,
 };
 
 /// The folders that a selector is spelled from.
-const BASES: [&str; 3] = ["", "app", "lib"];
+const HOMES: [&str; 3] = ["", "app", "lib"];
 
 /// What a set holds, each by its name: whether it is a set of units, then
 /// its files or its units, then its external packages; or that it names
@@ -136,9 +137,9 @@ fn by_the_engine(graph: &Graph<'_, Head>, named: Result<Set<Head>, ordy_graph::U
     Some((false, paths.collect(), packages.collect()))
 }
 
-/// Returns the engine's set of the files at `paths` of `graph`.
-fn files(graph: &Graph<'_, Head>, paths: &model::graph::Files) -> Set<Head> {
-    Set::of_files(paths.iter().filter_map(|path| graph.file(path)), [])
+/// Returns the engine's ids of the files at `paths` of `graph`.
+fn files(graph: &Graph<'_, Head>, paths: &model::graph::Files) -> Vec<FileId<Head>> {
+    paths.iter().filter_map(|path| graph.file(path)).collect()
 }
 
 /// A drawn selector names on a drawn tree the set that the model's names, at each sign, up to each point, of each set of mechanisms, with a member in hand and without.
@@ -162,8 +163,8 @@ fn a_drawn_selector_names_the_set_that_the_model_names() {
             Hand::Nothing
         };
         let drawn = set(&mut random, &modelled, 4, hand);
-        let base = random.pick(&BASES).copied().unwrap_or_default();
-        let Some(text) = spelled(&mut random, &drawn, base) else {
+        let home = random.pick(&HOMES).copied().unwrap_or_default();
+        let Some(text) = spelled(&mut random, &drawn, home) else {
             continue;
         };
         let mut sure = || {
@@ -186,7 +187,7 @@ fn a_drawn_selector_names_the_set_that_the_model_names() {
         let engine_hands = hands.each_ref().map(|paths| files(&graph, paths));
 
         let by_model = by_the_model(model::selector::set(
-            &model::selector::read(&text, base).unwrap(),
+            &model::selector::read(&text, home).unwrap(),
             &modelled,
             model::Reading {
                 positive,
@@ -202,7 +203,7 @@ fn a_drawn_selector_names_the_set_that_the_model_names() {
         ));
         let by_engine = by_the_engine(
             &graph,
-            Selector::read(&text, base).unwrap().set(
+            Selector::read(&text, home).unwrap().set(
                 &graph,
                 Signs {
                     positive: certainty(positive),
@@ -218,7 +219,7 @@ fn a_drawn_selector_names_the_set_that_the_model_names() {
             ),
         );
 
-        assert_eq!(by_engine, by_model, "{seed}: {text:?} from {base:?}");
+        assert_eq!(by_engine, by_model, "{seed}: {text:?} from {home:?}");
         if let Some((units, paths, packages)) = by_engine {
             held[0] += usize::from(!units && !paths.is_empty());
             held[1] += usize::from(!packages.is_empty());

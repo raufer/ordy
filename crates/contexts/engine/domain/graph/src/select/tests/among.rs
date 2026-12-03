@@ -2,6 +2,7 @@
 //! The files that a path atom looks at: the run of ids that its text begins, found by binary search, and never every file of the graph (1.2 and 1.8 to 1.12 of `docs/spec/selector.md`).
 
 use crate::select::among::{LOOKED, named};
+use crate::select::path::names;
 use crate::{Builder, Graph, Head, Kind, Snapshot};
 
 /// How many folders the graph has, and how many files each holds.
@@ -70,4 +71,69 @@ fn a_path_atom_looks_at_its_run_of_files_and_not_at_the_graph() {
     assert!(none_looked <= search, "{none_looked}");
     assert_eq!(itself, ["f07/m03.py"]);
     assert!(itself_looked <= 1 + search, "{itself_looked}");
+}
+
+/// The paths of the files of the graph that [`named`] is compared on: a file at a folder's own path among them.
+const FILES: [&str; 9] = [
+    "a",
+    "a.py",
+    "a/b.py",
+    "a/b.py/c.py",
+    "a-b/c.py",
+    "ab",
+    "b/a.py",
+    "b/b/b.py",
+    "c/ab.py",
+];
+
+/// The parts of which the paths and globs asked of the graph are made.
+const PARTS: [&str; 10] = ["a", "b", "ab", "b.py", "*", "a*", "*b*", "**", "*.py", "c"];
+
+/// A path atom names, of the files of its run, those that the path or glob stands for, as testing every file of the graph would.
+///
+/// Scenario: on a graph of nine files, a file at a folder's own path among them, every path and glob of one to four of ten parts, those whose tails after their literal start are `**` parts alone among them (`a/**/**`, `b.py/**/**/**`), is asked.
+///
+/// Expected behavior:
+/// - each names the files, in the order of their paths, that [`names`] says it stands for when every file of the graph is tested;
+/// - so a glob whose tail is `**` parts alone names the file at its own literal start.
+#[test]
+fn a_path_atom_names_what_testing_every_file_names() {
+    let mut builder = Builder::default();
+    for file in FILES {
+        builder.file(file, Kind::Source);
+    }
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let mut globs: Vec<String> = vec![String::new()];
+    let mut last: Vec<String> = vec![String::new()];
+    for _ in 0..4 {
+        last = last
+            .iter()
+            .flat_map(|glob| {
+                PARTS.iter().map(move |part| {
+                    if glob.is_empty() {
+                        (*part).to_owned()
+                    } else {
+                        format!("{glob}/{part}")
+                    }
+                })
+            })
+            .collect();
+        globs.extend(last.iter().cloned());
+    }
+
+    for glob in &globs {
+        let (asked, _) = asked(&graph, glob);
+        let every: Vec<&str> = graph
+            .files()
+            .filter_map(|file| graph.path(file))
+            .filter(|file| names(glob, file))
+            .collect();
+        assert_eq!(asked, every, "{glob}");
+    }
+    assert_eq!(asked(&graph, "a/b.py/**/**").0, ["a/b.py", "a/b.py/c.py"]);
+    assert_eq!(
+        asked(&graph, "a/**/**/**").0,
+        ["a", "a/b.py", "a/b.py/c.py"]
+    );
 }

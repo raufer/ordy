@@ -2,8 +2,8 @@
 //! The sets that selectors name on one small graph, asked at each sign, with and without a member in hand (sections 1, 3, 4 and 7 of `docs/spec/selector.md`).
 
 use crate::{
-    Binding, Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector, Set, Signs,
-    Snapshot, Unbound,
+    Binding, Builder, Certainty, FileId, Followed, Graph, Head, Kind, Loads, Point, Selector,
+    Signs, Snapshot, Unbound,
 };
 
 /// What a selector follows where nothing else is said: every edge, up to
@@ -261,9 +261,11 @@ fn a_reach_follows_its_own_point_or_that_of_its_signs() {
 fn self_names_the_member_in_hand_as_its_place_reads_it() {
     let snapshot = snapshot();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
-    let set = |paths: &[&str]| Set::of_files(paths.iter().filter_map(|path| graph.file(path)), []);
-    let (member, siblings) = (set(&["app/a.py"]), set(&["app/b.py"]));
-    let (member_flipped, siblings_flipped) = (set(&["app/web/c.py"]), set(&[]));
+    let files = |paths: &[&str]| -> Vec<FileId<Head>> {
+        paths.iter().filter_map(|path| graph.file(path)).collect()
+    };
+    let (member, siblings) = (files(&["app/a.py"]), files(&["app/b.py"]));
+    let (member_flipped, siblings_flipped) = (files(&["app/web/c.py"]), files(&[]));
     let binding = Binding {
         member: &member,
         siblings: &siblings,

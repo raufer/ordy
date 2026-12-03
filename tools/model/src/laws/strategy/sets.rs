@@ -34,7 +34,7 @@ const PACKAGES: [&str; 5] = [
 ];
 
 /// The paths and globs of which [`set`] takes some, beside a file's own.
-const PATHS: [&str; 12] = [
+const PATHS: [&str; 15] = [
     "",
     "app",
     "lib/b.py",
@@ -45,6 +45,9 @@ const PATHS: [&str; 12] = [
     "app/**/a.py",
     "**/test_*.py",
     "**",
+    "**/**",
+    "app/**/**",
+    "lib/b.py/**/**",
     "a*",
     "absent.py",
 ];

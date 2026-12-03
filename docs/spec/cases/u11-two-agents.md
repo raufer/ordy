@@ -32,18 +32,18 @@ certain = [
 
 [[selected]]
 on = "tree"
-selector = "dependents(shop/cart.py union kernel/money.py) intersect dependents(shop/ledger.py)"
+selector = "dependents(//shop/cart.py union //kernel/money.py) intersect dependents(//shop/ledger.py)"
 files = []
 
 [[selected]]
 on = "both"
-selector = "dependents(shop/cart.py union kernel/money.py) intersect dependents(shop/ledger.py)"
+selector = "dependents(//shop/cart.py union //kernel/money.py) intersect dependents(//shop/ledger.py)"
 files = ["shop/ledger.py", "tests/test_ledger.py"]
 
 # The tests that both changes owe: the test files of the overlap.
 [[selected]]
 on = "both"
-selector = "dependents(shop/cart.py union kernel/money.py) intersect dependents(shop/ledger.py) intersect kind:test"
+selector = "dependents(//shop/cart.py union //kernel/money.py) intersect dependents(//shop/ledger.py) intersect kind:test"
 files = ["tests/test_ledger.py"]
 ```
 

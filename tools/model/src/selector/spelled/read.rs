@@ -12,19 +12,20 @@ use crate::selector::{Own, Selector};
 const DEEPEST: usize = 64;
 
 /// Returns the selector that `text` writes, its paths that do not begin with
-/// `//` read from the folder `base`, a path of the codebase.
+/// `//` read from its home, the folder `home`, a path of the codebase whose
+/// parts are read as a path's.
 ///
 /// # Errors
 ///
 /// Returns why `text` writes none, and at which byte.
-pub fn read(text: &str, base: &str) -> Result<Selector, Refused> {
+pub fn read(text: &str, home: &str) -> Result<Selector, Refused> {
     let (words, unquoted) = words(text);
     let mut reader = Reader {
         words: &words,
         next: 0,
         end: text.len(),
         unquoted,
-        base,
+        home,
     };
     let selector = reader.selector(0)?;
     if reader.peek().is_some() || reader.unquoted.is_some() {
@@ -82,7 +83,7 @@ struct Reader<'w> {
     next: usize,
     end: usize,
     unquoted: Option<Refused>,
-    base: &'w str,
+    home: &'w str,
 }
 
 impl<'w> Reader<'w> {
@@ -198,7 +199,10 @@ impl<'w> Reader<'w> {
             return Ok(Selector::Member);
         }
         if word == "siblings" {
-            self.expect(&Word::Open, Why::NotOpened)?;
+            if self.peek() != Some(&Word::Open) {
+                return Err(self.missing(Why::NotOpened));
+            }
+            self.inside(depth)?;
             self.expect(&Word::Plain("self".to_owned()), Why::NotSelf)?;
             self.expect(&Word::Close, Why::NotClosed)?;
             return Ok(Selector::Siblings);
@@ -239,13 +243,20 @@ impl<'w> Reader<'w> {
             "tag" | "changed" => return Err(Why::Kept(prefix.to_owned()).at(at)),
             other => return Err(Why::Unknown(Place::Prefix, other.to_owned()).at(at)),
         };
+        let dotted = |name: &str| {
+            if prefix == "ext" && name.split('.').any(str::is_empty) {
+                Err(Why::NotDotted.at(at))
+            } else {
+                Ok(of(name))
+            }
+        };
         if !rest.is_empty() {
-            return Ok(of(rest));
+            return dotted(rest);
         }
         match self.peek() {
             Some(Word::Quoted(name)) if self.at() == end && !name.is_empty() => {
                 self.next += 1;
-                Ok(of(name))
+                dotted(name)
             }
             Some(_) | None => {
                 let quoted = self.unquoted.clone().filter(|refused| refused.at == end);
@@ -322,13 +333,7 @@ impl<'w> Reader<'w> {
         let (mut parts, rest): (Vec<&str>, &str) = match text.strip_prefix("//") {
             Some(rest) => (Vec::new(), rest),
             None if text.starts_with('/') => return Err(Why::OneSlash.at(at)),
-            None => (
-                self.base
-                    .split('/')
-                    .filter(|part| !part.is_empty())
-                    .collect(),
-                text,
-            ),
+            None => (folder(self.home).ok_or(Why::HomeClimbs.at(at))?, text),
         };
         for part in rest.split('/') {
             match part {
@@ -352,4 +357,20 @@ fn mixed(left: &Selector, right: &Selector) -> Why {
         canonical(left).unwrap_or_default(),
         canonical(right).unwrap_or_default(),
     )
+}
+
+/// Returns the parts of the folder `home` from the top, read as a path's
+/// are (8.16, 8.17); or none where it climbs above the top.
+fn folder(home: &str) -> Option<Vec<&str>> {
+    let mut parts = Vec::new();
+    for part in home.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part),
+        }
+    }
+    Some(parts)
 }

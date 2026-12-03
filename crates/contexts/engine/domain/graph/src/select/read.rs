@@ -18,11 +18,11 @@ const WHEN: &str = "when";
 const AVOIDING: &str = "avoiding";
 
 /// Returns the node that `text` writes, its paths read from the folder at
-/// `base`.
-pub(super) fn read(text: &str, base: &str) -> Result<Node, Refusal> {
+/// `home`.
+pub(super) fn read(text: &str, home: &str) -> Result<Node, Refusal> {
     let mut reader = Reader {
         text,
-        base,
+        home,
         next: word_at(text, 0),
     };
     let node = reader.selector(0)?;
@@ -37,7 +37,7 @@ pub(super) fn read(text: &str, base: &str) -> Result<Node, Refusal> {
 /// its paths are read.
 struct Reader<'text> {
     text: &'text str,
-    base: &'text str,
+    home: &'text str,
     next: Placed<'text>,
 }
 
@@ -203,7 +203,10 @@ impl<'text> Reader<'text> {
             return Ok(Node::Member);
         }
         if word == "siblings" {
-            self.expect(Word::Open, Reason::NotOpened)?;
+            if self.next.word != Word::Open {
+                return Err(self.refused(Reason::NotOpened));
+            }
+            self.inside(depth)?;
             self.expect(Word::Plain("self"), Reason::NotSelf)?;
             self.expect(Word::Close, Reason::NotClosed)?;
             return Ok(Node::Siblings);
@@ -227,7 +230,10 @@ impl<'text> Reader<'text> {
     ) -> Result<Node, Refusal> {
         match prefix {
             "unit" => self.name(rest, taken.end).map(Node::Unit),
-            "ext" => self.name(rest, taken.end).map(Node::External),
+            "ext" => match self.name(rest, taken.end)? {
+                name if name.split('.').any(str::is_empty) => Err(Reason::NotDotted.at(taken.at)),
+                name => Ok(Node::External(name)),
+            },
             "kind" => match rest {
                 "source" => Ok(Node::Kind(Kind::Source)),
                 "test" => Ok(Node::Kind(Kind::Test)),
@@ -330,7 +336,7 @@ impl<'text> Reader<'text> {
 
     /// Returns the node of the path that `text`, at the byte `at`, writes.
     fn path(&self, text: &str, at: usize) -> Result<Node, Refusal> {
-        from_the_top(text, self.base)
+        from_the_top(text, self.home)
             .map(Node::Path)
             .map_err(|reason| reason.at(at))
     }

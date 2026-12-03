@@ -11,7 +11,7 @@ use super::set::Set;
 use crate::algo::{Nodes, Ways, dependents, importers, imports, reach};
 use crate::edge::Certainty;
 use crate::graph::Graph;
-use crate::id::Role;
+use crate::id::{FileId, Role};
 use crate::link::IMPORT_STATEMENT;
 use crate::row::Row;
 use crate::view::{Followed, Point};
@@ -50,17 +50,18 @@ impl Signs<'_> {
 /// The member in hand: the files that `self` names, and those that
 /// `siblings(self)` names, as the subject is read at each sign: as the
 /// signs of the place where the name stands give it, and as the flipped
-/// signs do (4.7 of `docs/spec/rules.md`).
+/// signs do (4.7 of `docs/spec/rules.md`). Each is files alone, so that
+/// `self` never names a unit or an external package.
 #[derive(Clone, Copy, Debug)]
 pub struct Binding<'s, R: Role> {
     /// The files of the member in hand.
-    pub member: &'s Set<R>,
+    pub member: &'s [FileId<R>],
     /// The files of every other member.
-    pub siblings: &'s Set<R>,
+    pub siblings: &'s [FileId<R>],
     /// The files of the member in hand, as the flipped signs give them.
-    pub member_flipped: &'s Set<R>,
+    pub member_flipped: &'s [FileId<R>],
     /// The files of every other member, as the flipped signs give them.
-    pub siblings_flipped: &'s Set<R>,
+    pub siblings_flipped: &'s [FileId<R>],
 }
 
 impl<R: Role> Binding<'_, R> {
@@ -159,8 +160,10 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
                     .filter(|file| self.graph.kind(*file) == Some(*kind)),
                 [],
             ),
-            Node::Member => self.binding.ok_or(Unbound)?.member.clone(),
-            Node::Siblings => self.binding.ok_or(Unbound)?.siblings.clone(),
+            Node::Member => Set::of_files(self.binding.ok_or(Unbound)?.member.iter().copied(), []),
+            Node::Siblings => {
+                Set::of_files(self.binding.ok_or(Unbound)?.siblings.iter().copied(), [])
+            }
             Node::Operation(operator, first, rest) => self.operation(*operator, first, rest)?,
             Node::Call(call, part) => self.call(call, part)?,
         })

@@ -39,12 +39,12 @@ certain = [
 
 [[selected]]
 on = "tree"
-selector = "dependents(kernel/util.py) intersect kind:test"
+selector = "dependents(//kernel/util.py) intersect kind:test"
 files = ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
 
 [[selected]]
 on = "cut"
-selector = "dependents(kernel/util.py) intersect kind:test"
+selector = "dependents(//kernel/util.py) intersect kind:test"
 files = ["tests/test_ledger.py"]
 ```
 

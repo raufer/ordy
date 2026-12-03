@@ -30,8 +30,12 @@
 //! `wider.rs`, that a wider universe is stricter or looser as the rule's
 //! form says (4.11 and 4.12 of the rules page); and `declared.rs`, that
 //! what of a declaration matches nothing is read from the head and from no
-//! edge (1.25 and 7.5 of the rules page).
+//! edge (1.25 and 7.5 of the rules page). `chains.rs` holds the laws of
+//! the chain that proves an answer and of what a question reaches (3.5,
+//! 3.6 and 3.11 to 3.18 of the graph page, section 3 of the questions
+//! page).
 
+mod chains;
 mod comparison;
 mod harness;
 mod held;
@@ -51,6 +55,11 @@ mod verdicts;
 #[cfg(test)]
 mod tests;
 
+pub use chains::{
+    a_chain_is_as_weak_as_its_weakest_hop, a_question_misses_nothing_that_the_code_could_load,
+    a_witness_depends_on_no_order, a_witness_is_a_route_of_its_view,
+    a_witness_is_the_first_of_the_shortest,
+};
 pub use comparison::a_head_is_compared_with_its_base_by_identity;
 pub use harness::{Case, Outcome, SHARE, check};
 pub use identity::names_each_breach_in_its_canonical_form;

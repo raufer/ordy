@@ -21,6 +21,7 @@ use super::wrong::{
     EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, SignBlind, WholeBreach,
 };
 
+mod chains;
 mod declared;
 mod sets;
 

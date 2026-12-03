@@ -6,18 +6,23 @@
 //!
 //! The inputs are the crate's own sources (the three goldens and the
 //! benchmark's sample), the cases below, each written to give a part of the
-//! facts, and texts drawn from a fixed seed, each two to five cases joined,
-//! some of them inside a class. The digest is the seal, the first 8 bytes of
-//! the SHA-256, of the facts of each input as Rust writes them for
-//! debugging, every field of every list, each after its length. A census
-//! holds that the inputs give every list of the facts and every alternative
-//! of their sums, so that a change to any of them can move the digest.
+//! facts, statements at the bound of depth for each weight that
+//! `src/syntax/weight.rs` states, and texts drawn from a fixed seed, each two
+//! to five cases joined, some of them inside a class. The digest is the
+//! seal, the first 8 bytes of the SHA-256, of the facts of each input as
+//! Rust writes them for debugging, every field of every list, each after its
+//! length. A census holds that the inputs give every list of the facts and
+//! every alternative of their sums, so that a change to any of them can move
+//! the digest, and that each statement at the bound stands there.
 //!
-//! To write the pin again: raise [`EXTRACTOR`] where what it gives has
-//! changed, run `cargo nextest run -p ordy-parse-ruff pinned`, and write the
-//! line that the test's message gives in place of `PINNED` in
-//! `src/extract.rs`. A change to the inputs themselves moves the digest
-//! too: the pin is then written again at the same number, in that change.
+//! The digest moves in two ways, and the pin is written again in each, as
+//! the line that the test's message gives in place of `PINNED` in
+//! `src/extract.rs`. Where what `extract` gives for some bytes has changed,
+//! [`EXTRACTOR`] is raised first, so that the pin's number moves with it.
+//! Where nothing that `extract` gives has changed, and the digest moved
+//! because the toolchain, the random generator, the seal or the inputs
+//! themselves did, the pin is written again at the same number, in that
+//! change, which says why for its reviewer to read.
 
 use std::fmt::Write as _;
 
@@ -26,7 +31,7 @@ use facts::seal;
 use crate::extract::{EXTRACTOR, PINNED, extract};
 
 /// The cases: each a text written to give a part of the facts.
-const CASES: [&str; 15] = [
+const CASES: [&str; 19] = [
     "import os.path\nimport a.b as c\nfrom x import y\nfrom x import y as z\nfrom . import w\nfrom ..p import *\nlazy import heavy\nos.path.join(p)\nc.d.e\n",
     "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import typed\n",
     "try:\n    import t1\nexcept (ImportError, errors.Bad):\n    import t2\nelse:\n    import t3\nfinally:\n    import t4\n",
@@ -42,6 +47,10 @@ const CASES: [&str; 15] = [
     "import pytest\ndef outer(a):\n    def inner(b, c=1):\n        pass\n    @pytest.fixture\n    def nested(d):\n        pass\n",
     "import errors\ntry:\n    pass\nexcept (errors.Bad, getattr(errors, \"pkg.Error\")):\n    pass\n",
     "from elsewhere import fixture as fz\n@fz\ndef not_one(e):\n    pass\n# tool: loads(a # inner: verb(b)) # after: go(c)\n",
+    "for k in ks:\n    pass\nelse:\n    import fe\n",
+    "import json\ny = (\"\u{e9}\", json.dumps)\n",
+    "# coding: utf8\nimport u\n",
+    "import c1\r\nimport c2\r\n",
 ];
 
 /// The seed of the drawn texts, and how many it draws.
@@ -49,9 +58,58 @@ const SEED: u64 = 10;
 /// See `SEED`.
 const DRAWN: usize = 200;
 
+/// A statement of so many levels, and the most levels that the bound admits.
+type Weighed = (fn(usize) -> String, usize);
+
+/// Each weight that `src/syntax/weight.rs` states, as a statement of
+/// `levels` levels that spends its depth on that weight, one to a line, and
+/// the most levels that the bound admits: one unit for an operator, two
+/// for an indentation (one, beside 4,094 operators), four for a bracket,
+/// five for an f-string's field, three for a `lambda` and two for `async`.
+/// Each is written at the most levels and with one level more, so that a
+/// weight raised puts the first past the bound, and a weight lowered brings
+/// the second within it.
+const WEIGHTS: [Weighed; 6] = [
+    (|levels| format!("x = {}a\n", "-".repeat(levels)), 4_096),
+    (|levels| format!("if x:\n {}a\n", "-".repeat(levels)), 4_094),
+    (
+        |levels| format!("{}{}\n", "[".repeat(levels), "]".repeat(levels)),
+        1_024,
+    ),
+    (
+        |levels| format!("{}x{}\n", "f\"{".repeat(levels), "}\"".repeat(levels)),
+        819,
+    ),
+    (|levels| format!("{}0\n", "lambda: ".repeat(levels)), 1_365),
+    (|levels| format!("{}pass\n", "async ".repeat(levels)), 2_048),
+];
+
+/// Returns a statement that is not well formed, a bracket left open, whose
+/// count is the bound and `past` units more: each character and each word
+/// that a text not well formed weighs stands in it, so that any of their
+/// weights raised or lowered moves it across the bound.
+fn unformed(past: usize) -> String {
+    format!(
+        "x = ({}{}\n",
+        "\"\" - not await if async lambda yield ".repeat(292),
+        "-".repeat(4 + past)
+    )
+}
+
+/// Returns each input at the bound of depth, with how many caps its facts
+/// hold: each weight's two statements, one cap, the second's; and the
+/// statement that is not well formed, at the bound and one unit past it.
+fn at_the_bound() -> Vec<(String, usize)> {
+    WEIGHTS
+        .iter()
+        .map(|(statement, levels)| (statement(*levels) + &statement(levels + 1), 1))
+        .chain([(unformed(0), 0), (unformed(1), 1)])
+        .collect()
+}
+
 /// Returns every input, in a fixed order: the crate's sources, the cases,
-/// bytes that are not read, a statement past the bound of depth, and the
-/// drawn texts.
+/// bytes that are not read, a statement past the bound of depth, the
+/// statements at the bound, and the drawn texts.
 fn inputs() -> Vec<Vec<u8>> {
     let mut inputs: Vec<Vec<u8>> = [
         include_str!("../tests/it/goldens/plugin.py"),
@@ -72,6 +130,11 @@ fn inputs() -> Vec<Vec<u8>> {
             "]".repeat(5_000)
         )
         .into_bytes(),
+    );
+    inputs.extend(
+        at_the_bound()
+            .into_iter()
+            .map(|(text, _)| text.into_bytes()),
     );
     let mut random = fastrand::Rng::with_seed(SEED);
     for _ in 0..DRAWN {
@@ -191,12 +254,13 @@ const GUARDS: [&str; 7] = [
 
 /// What the extractor gives over the fixed inputs moves only with the extractor's number, as the pin beside `EXTRACTOR` holds them.
 ///
-/// Scenario: the inputs are the three goldens, the benchmark's sample, fifteen cases each written to give a part of the facts, bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
+/// Scenario: the inputs are the three goldens, the benchmark's sample, nineteen cases each written to give a part of the facts (a `for` loop's `else`, a column past a character of two bytes, `utf8` declared, `\r\n` line ends among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, for each of six weights two statements at the bound and one level past it, a statement that is not well formed at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
 ///
 /// Expected behavior:
-/// - where the digest differs from the pin's and `EXTRACTOR` is the pin's number, the test fails, naming both digests and the number, and asks for a raise;
+/// - where the digest differs from the pin's and `EXTRACTOR` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where a reading changed, or the line to write at the same number where none did, with the reason in the change;
 /// - otherwise the pin is `EXTRACTOR`'s number and the digest, and the message gives the line to write where they differ;
-/// - the facts of the inputs hold every list of the facts and every alternative of their sums, each guard among them.
+/// - the facts of the inputs hold every list of the facts and every alternative of their sums, each guard among them;
+/// - each input at the bound holds the caps it is written for: one for each weight's two statements, none for the statement that is not well formed at the bound, and one for it a unit past.
 #[test]
 fn what_the_extractor_gives_moves_only_with_its_number() {
     let written = written();
@@ -211,10 +275,16 @@ fn what_the_extractor_gives_moves_only_with_its_number() {
     let number = EXTRACTOR.number();
     let (pinned_number, pinned) = PINNED;
     let line = format!("pub(crate) const PINNED: (u32, &str) = ({number}, \"{digest}\");");
+    let astray: Vec<(usize, usize, usize)> = at_the_bound()
+        .iter()
+        .enumerate()
+        .map(|(index, (text, caps))| (index, *caps, extract(text.as_bytes()).header.caps.len()))
+        .filter(|(_, caps, held)| caps != held)
+        .collect();
 
     assert!(
         digest == pinned || number != pinned_number,
-        "What `extract` gives over the pinned inputs has changed: its digest is {digest}, the pin's {pinned}, and `EXTRACTOR` is still {number}. Raise `EXTRACTOR` in `src/extract.rs`, then write the line that this test gives in place of `PINNED`."
+        "What `extract` gives over the pinned inputs has changed: its digest is {digest}, the pin's {pinned}, and `EXTRACTOR` is still {number}. Where what it gives for some bytes changed, raise `EXTRACTOR` in `src/extract.rs`, then write the line that this test gives in place of `PINNED`. Where it gives the same and the digest moved with the toolchain, the random generator, the seal or the inputs, write `{line}` in place of `PINNED`, and say why in the change, for its reviewer to read."
     );
     assert_eq!(
         (number, digest.as_str()),
@@ -224,5 +294,9 @@ fn what_the_extractor_gives_moves_only_with_its_number() {
     assert!(
         lacking.is_empty(),
         "No input gives {lacking:?}: add a case that does."
+    );
+    assert!(
+        astray.is_empty(),
+        "These inputs at the bound, each as its index, the caps it is written for and the caps it holds, no longer stand at the bound: {astray:?}. Write each again at the levels that the bound now admits."
     );
 }

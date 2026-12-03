@@ -130,14 +130,15 @@ fn parted<'w>(tree: &Tree, words: &'w [String]) -> (Vec<Given<'w>>, Vec<&'w Stri
 }
 
 /// Returns the refusal of the first of `options` that `command` takes as
-/// its own and that is given twice, or with no value, in their order.
+/// its own and that is given twice, or with no value, in their order: an
+/// option whose `=` is followed by nothing, such as `--to=`, has none.
 fn misused(command: &Command, options: &[Given<'_>]) -> Option<Refusal> {
     let mut seen: Vec<&str> = Vec::new();
     for option in options {
         if !command.takes().contains(&option.name) {
             continue;
         }
-        if option.value.is_none() {
+        if option.value.is_none_or(str::is_empty) {
             return Some(Refusal::invalid_option_use(option.name, "no_value"));
         }
         if seen.contains(&option.name) {

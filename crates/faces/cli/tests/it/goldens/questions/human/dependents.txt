@@ -1,7 +1,4 @@
-(dependents(//app.py)) intersect (kind:source)
-3 files, 2 of them certain
+dependents(//app.py) intersect kind:source
+1 file, 1 of them certain
   app.py
-  shop/cart.py
-  shop/tax.py (possible)
-1 package, 1 of them certain
-  httpx
+0 packages, 0 of them certain

@@ -10,7 +10,10 @@ use std::path::PathBuf;
 
 use formats::{CHAIN_SCHEMA, SET_SCHEMA};
 use ordy_cli::{Form, Stream, answer};
-use run::{Chain, Found, Hop, HopWord, InMemory, Members, Part, Question, Sure, Unasked, Witness};
+use run::{
+    Chain, Found, Given, Hop, HopWord, InMemory, Listed, Members, Part, Posed, Question, Sure,
+    Unasked, Witness,
+};
 use serde_json::Value;
 
 /// The specification's page on the questions, whose two example lines are goldens.
@@ -45,6 +48,16 @@ fn found(asked: Option<&str>, to: Option<&str>) -> Found {
     Found {
         asked: asked.map(str::to_owned),
         to: to.map(str::to_owned),
+        given: Given::default(),
+    }
+}
+
+/// Returns the parts given beside the sets: the point `when`, where it is not `mentioned`, and the set to avoid `avoiding`, each as the program writes it.
+fn given(when: &str, avoiding: Option<&str>) -> Given {
+    Given {
+        when: (when != "mentioned").then(|| when.to_owned()),
+        avoiding: avoiding.map(str::to_owned),
+        ..Given::default()
     }
 }
 
@@ -60,7 +73,7 @@ fn hop(file: &str, line: Option<u32>, imports: &str) -> Hop {
     }
 }
 
-/// Returns the chain of `why app.py --to app.py` up to `when`: a certain witness of no hop, since `app.py` is in both sets.
+/// Returns the chain of `why app.py --to app.py` up to `when`: a certain witness of no hop, since `app.py` is in both sets; the point is carried where it is not `mentioned`.
 fn itself(when: &str) -> Chain {
     Chain {
         from: "//app.py".to_owned(),
@@ -74,7 +87,10 @@ fn itself(when: &str) -> Chain {
             end: "app.py".to_owned(),
             hops: Vec::new(),
         }),
-        found: found(Some("//app.py"), Some("//app.py")),
+        found: Found {
+            given: given(when, None),
+            ..found(Some("//app.py"), Some("//app.py"))
+        },
     }
 }
 
@@ -104,22 +120,48 @@ fn members(selector: &str, when: &str, asked: Option<&str>) -> Members {
     Members {
         selector: selector.to_owned(),
         when: when.to_owned(),
-        files: vec![
+        files: Listed::of(vec![
             ("app.py".to_owned(), Sure::Certain),
             ("shop/cart.py".to_owned(), Sure::Certain),
             ("shop/tax.py".to_owned(), Sure::Possible),
-        ],
-        packages: vec![("httpx".to_owned(), Sure::Certain)],
-        found: found(asked, None),
+        ]),
+        packages: Listed::of(vec![("httpx".to_owned(), Sure::Certain)]),
+        found: Found {
+            given: given(when, None),
+            ..found(asked, None)
+        },
     }
 }
 
-/// Returns the refusal of a set, given as `part`, that names nothing: `//nope.py`, whose nearest file is `app.py`.
-fn nothing(part: Part) -> Unasked {
+/// Returns what the program answers to `dependents app.py --only kind:source` on the page's tree: `app.py` alone, certain, and no package.
+fn sources() -> Members {
+    Members {
+        selector: "dependents(//app.py) intersect kind:source".to_owned(),
+        when: "mentioned".to_owned(),
+        files: Listed::of(vec![("app.py".to_owned(), Sure::Certain)]),
+        packages: Listed::of(Vec::new()),
+        found: Found {
+            given: Given {
+                only: Some("kind:source".to_owned()),
+                ..Given::default()
+            },
+            ..found(Some("//app.py"), None)
+        },
+    }
+}
+
+/// Returns the refusal of a set, given as `part`, that names nothing: `//nope.py`, whose nearest file is `app.py`, in the question `posed`, as the program writes it.
+fn nothing(part: Part, posed: &[&str]) -> Unasked {
+    let mut parts = posed.iter().map(|part| (*part).to_owned());
     Unasked::NamesNothing {
         part,
         selector: "//nope.py".to_owned(),
         nearest: vec!["app.py".to_owned()],
+        posed: Box::new(Posed {
+            asked: parts.next().unwrap_or_default(),
+            to: parts.next(),
+            given: Given::default(),
+        }),
     }
 }
 
@@ -147,7 +189,16 @@ fn why(engine: InMemory) -> InMemory {
         .with_why(HERE, to("app.py"), Ok(itself("mentioned")))
         .with_why(HERE, asking("app.py", &at_import), Ok(itself("at-import")))
         .with_why(HERE, to("ext:httpx"), Ok(through()))
-        .with_why(HERE, to("nope.py"), Err(nothing(Part::To)))
+        .with_why(
+            HERE,
+            to("nope.py"),
+            Err(nothing(Part::To, &["//app.py", "//nope.py"])),
+        )
+        .with_why(
+            HERE,
+            asking("//app.py", &[("to", "//app.py")]),
+            Ok(itself("mentioned")),
+        )
         .with_why(HERE, to("tag:core"), Err(kept(Part::To)))
         .with_why(
             HERE,
@@ -163,14 +214,18 @@ fn why(engine: InMemory) -> InMemory {
             Ok(Chain {
                 avoiding: Some("//shop/cart.py".to_owned()),
                 witness: None,
+                found: Found {
+                    given: given("mentioned", Some("//shop/cart.py")),
+                    ..found(Some("//app.py"), Some("ext:httpx"))
+                },
                 ..through()
             }),
         )
 }
 
-/// Returns `engine` with what it answers to each line that `reach` and `dependents` state, and to each next action of those lines.
+/// Returns `engine` with what it answers to each line that `reach` states, and to each next action of those lines.
 fn reached(engine: InMemory) -> InMemory {
-    let engine = engine
+    engine
         .with_reach(
             HERE,
             asking("app.py", &[]),
@@ -190,9 +245,32 @@ fn reached(engine: InMemory) -> InMemory {
             asking("//app.py", &[]),
             Ok(members("reach(//app.py)", "mentioned", Some("//app.py"))),
         )
-        .with_reach(HERE, asking("nope.py", &[]), Err(nothing(Part::Asked)))
+        .with_reach(
+            HERE,
+            asking("//app.py", &[("avoiding", "//shop/cart.py")]),
+            Ok(Members {
+                found: Found {
+                    given: given("mentioned", Some("//shop/cart.py")),
+                    ..found(Some("//app.py"), None)
+                },
+                ..members(
+                    "reach(//app.py, avoiding=//shop/cart.py)",
+                    "mentioned",
+                    Some("//app.py"),
+                )
+            }),
+        )
+        .with_reach(
+            HERE,
+            asking("nope.py", &[]),
+            Err(nothing(Part::Asked, &["//nope.py"])),
+        )
         .with_reach(HERE, asking("tag:core", &[]), Err(kept(Part::Asked)))
-        .with_reach(HERE, asking("app.py", &[("when", "soon")]), Err(soon()));
+        .with_reach(HERE, asking("app.py", &[("when", "soon")]), Err(soon()))
+}
+
+/// Returns `engine` with what it answers to each line that `dependents` states, and to each next action of those lines; the golden's line, `--only kind:source`, as [`sources`] gives it.
+fn depending(engine: InMemory) -> InMemory {
     let dependents = |selector: &str| Ok(members(selector, "mentioned", Some("//app.py")));
     engine
         .with_dependents(
@@ -203,7 +281,7 @@ fn reached(engine: InMemory) -> InMemory {
         .with_dependents(
             HERE,
             asking("app.py", &[("only", "kind:source")]),
-            dependents("(dependents(//app.py)) intersect (kind:source)"),
+            Ok(sources()),
         )
         .with_dependents(
             HERE,
@@ -215,14 +293,42 @@ fn reached(engine: InMemory) -> InMemory {
             asking("ext:httpx", &[]),
             dependents("dependents(ext:httpx)"),
         )
-        .with_dependents(HERE, asking("nope.py", &[]), Err(nothing(Part::Asked)))
+        .with_dependents(
+            HERE,
+            asking("//app.py", &[("when", "at-import")]),
+            Ok(members(
+                "dependents(//app.py, when=at-import)",
+                "at-import",
+                Some("//app.py"),
+            )),
+        )
+        .with_dependents(
+            HERE,
+            asking("ext:httpx", &[("avoiding", "//shop/cart.py")]),
+            Ok(Members {
+                found: Found {
+                    given: given("mentioned", Some("//shop/cart.py")),
+                    ..found(None, None)
+                },
+                ..members(
+                    "dependents(ext:httpx, avoiding=//shop/cart.py)",
+                    "mentioned",
+                    None,
+                )
+            }),
+        )
+        .with_dependents(
+            HERE,
+            asking("nope.py", &[]),
+            Err(nothing(Part::Asked, &["//nope.py"])),
+        )
         .with_dependents(HERE, asking("tag:core", &[]), Err(kept(Part::Asked)))
         .with_dependents(HERE, asking("app.py", &[("when", "soon")]), Err(soon()))
 }
 
 /// Returns `engine` with the answers of the questions that the leaves `why`, `reach` and `dependents` state, and that their next actions ask, from the current folder: `app.py` and `shop/cart.py` load `httpx` at import, `shop/tax.py` perhaps, and `nope.py` names nothing, its nearest file `app.py`.
 pub(crate) fn planted(engine: InMemory) -> InMemory {
-    reached(why(engine))
+    depending(reached(why(engine)))
 }
 
 /// Returns `line` as the words of a command line.

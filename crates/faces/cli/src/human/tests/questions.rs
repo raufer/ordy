@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use ::run::{Chain, Found, Hop, HopWord, InMemory, Members, Question, Sure, Witness};
+use ::run::{Chain, Found, Hop, HopWord, InMemory, Listed, Members, Question, Sure, Witness};
 
 use crate::{answer, tree};
 
@@ -25,11 +25,12 @@ fn asking(to: Option<&str>) -> Question {
 
 /// A witness is rendered as its strength and its weakest hop word, then a line for each hop; no witness as no route up to the point.
 ///
-/// Scenario: `why a.py --to ext:httpx` is answered with a possible witness of two hops: from `a.py` at line 3 to `b.py`, possible, later, by `parent package`; then from `b.py`, keeping no line, to `ext:httpx`, certain, at import, by `import statement`. `why a.py --to c.py` is answered with no witness, up to `mentioned`.
+/// Scenario: `why a.py --to ext:httpx` is answered with a possible witness of two hops: from `a.py` at line 3 to `b.py`, possible, later, by `parent package`; then from `b.py`, keeping no line, to `ext:httpx`, certain, at import, by `import statement`. `why a.py --to c.py` is answered with no witness, up to `mentioned`, and `why a.py --to c.py --avoiding b.py` with none, avoiding `//b.py`.
 ///
 /// Expected behavior:
 /// - the first renders as `a possible chain, its weakest hop later`, then `  a.py:3 -> b.py (possible, later, parent package)` and `  b.py -> ext:httpx (certain, at import, import statement)`;
-/// - the second renders as `no route from //a.py to //c.py, up to mentioned`.
+/// - the second renders as `no route from //a.py to //c.py, up to mentioned`;
+/// - the third names the set avoided: `no route from //a.py to //c.py, up to mentioned, avoiding //b.py`.
 #[test]
 fn a_witness_renders_as_its_strength_and_a_line_for_each_hop() {
     let hop = |file: &str, line, imports: &str, sure, when, mechanism: &str| Hop {
@@ -80,6 +81,17 @@ fn a_witness_renders_as_its_strength_and_a_line_for_each_hop() {
                 Ok(chain("ext:httpx", Some(witness.clone()))),
             )
             .with_why(".", asking(Some("c.py")), Ok(chain("//c.py", None)))
+            .with_why(
+                ".",
+                Question {
+                    avoiding: Some("b.py".to_owned()),
+                    ..asking(Some("c.py"))
+                },
+                Ok(Chain {
+                    avoiding: Some("//b.py".to_owned()),
+                    ..chain("//c.py", None)
+                }),
+            )
     };
 
     assert_eq!(
@@ -89,6 +101,14 @@ fn a_witness_renders_as_its_strength_and_a_line_for_each_hop() {
     assert_eq!(
         rendered(engine(), &["why", "a.py", "--to", "c.py"]),
         "no route from //a.py to //c.py, up to mentioned\n"
+    );
+    assert_eq!(
+        rendered(
+            engine(),
+            &["why", "a.py", "--to", "c.py", "--avoiding", "b.py"]
+        ),
+        "no route from //a.py to //c.py, up to mentioned, avoiding //b.py
+"
     );
 }
 
@@ -111,12 +131,12 @@ fn a_list_of_members_renders_as_its_counts_and_a_line_for_each_member() {
             };
             (format!("f{at:03}.py"), sure)
         })
-        .collect();
+        .collect::<Vec<_>>();
     let members = Members {
         selector: "reach(//a.py)".to_owned(),
         when: "mentioned".to_owned(),
-        files,
-        packages: vec![("httpx".to_owned(), Sure::Possible)],
+        files: Listed::of(files),
+        packages: Listed::of(vec![("httpx".to_owned(), Sure::Possible)]),
         found: Found::default(),
     };
     let engine = InMemory::new().with_reach(".", asking(None), Ok(members));

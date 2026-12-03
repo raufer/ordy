@@ -66,6 +66,7 @@ pub struct Command {
     run: Arc<Asks>,
     refusing: Vec<(Reason, &'static str)>,
     taking: &'static [&'static str],
+    here: &'static [Reason],
 }
 
 impl fmt::Debug for Command {
@@ -74,6 +75,7 @@ impl fmt::Debug for Command {
             .debug_struct("Command")
             .field("leaf", &self.leaf)
             .field("refusing", &self.refusing)
+            .field("here", &self.here)
             .finish_non_exhaustive()
     }
 }
@@ -102,6 +104,7 @@ impl Command {
             run: Arc::new(run),
             refusing: Vec::new(),
             taking: &[],
+            here: &[],
         }
     }
 
@@ -124,6 +127,24 @@ impl Command {
     pub fn refusing(mut self, reason: Reason, line: &'static str) -> Self {
         self.refusing.push((reason, line));
         self
+    }
+
+    /// Returns the command, stating that a line to it meets each reason of
+    /// `reasons` where the current folder is such as the reason names:
+    /// the command asks of the current folder, which no word of its line
+    /// names, so no line that it states provokes them.
+    #[must_use]
+    pub const fn meeting_here(mut self, reasons: &'static [Reason]) -> Self {
+        self.here = reasons;
+        self
+    }
+
+    /// Returns the reasons that a line to the command meets where the
+    /// current folder is such as each names, and that no line it states
+    /// provokes.
+    #[must_use]
+    pub const fn met_here(&self) -> &'static [Reason] {
+        self.here
     }
 
     /// Returns each command line that the command states will be refused, with its reason.

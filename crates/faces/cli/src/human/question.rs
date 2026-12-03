@@ -11,7 +11,7 @@ fn text(value: &Value, key: &str) -> Option<String> {
     value.get(key).and_then(Value::as_str).map(plain)
 }
 
-/// Returns the rendering of a witness, `chain`, from `from` to `to` up to `when`: no route, or its strength and its hops.
+/// Returns the rendering of a witness, `chain`, from `from` to `to` up to `when`: no route, avoiding the set to avoid where one was given, or its strength and its hops.
 fn witness(result: &Value) -> Option<String> {
     let (from, to, when) = (
         text(result, "from")?,
@@ -19,7 +19,11 @@ fn witness(result: &Value) -> Option<String> {
         text(result, "when")?,
     );
     let Some(chain) = result.get("chain") else {
-        return Some(format!("no route from {from} to {to}, up to {when}\n"));
+        let avoiding = text(result, "avoiding")
+            .map_or_else(String::new, |avoiding| format!(", avoiding {avoiding}"));
+        return Some(format!(
+            "no route from {from} to {to}, up to {when}{avoiding}\n"
+        ));
     };
     let certainty = text(chain, "certainty")?;
     let mut rendering = match text(chain, "weakest") {

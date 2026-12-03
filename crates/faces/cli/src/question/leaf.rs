@@ -12,6 +12,37 @@ use crate::line::ECHO;
 
 use super::{args, run};
 
+/// The reasons that a question meets where the current folder is such as
+/// each names, as 4.6 of `docs/spec/questions.md` names them: no line
+/// states one, since no word of a question names the folder.
+pub(crate) const HERE: [Reason; 6] = [
+    Reason::NoRepository,
+    Reason::BareRepository,
+    Reason::InsideRepository,
+    Reason::UnreadableFolder,
+    Reason::NotATree,
+    Reason::UnbuiltGraph,
+];
+
+/// Every reason that a line to a question can meet, in the order of 4.7 of
+/// `docs/spec/questions.md`, which is the leaf's `errors`.
+pub(crate) const MEETS: [Reason; 14] = [
+    Reason::InvalidWord,
+    Reason::UnknownOption,
+    Reason::InvalidSetting,
+    Reason::InvalidOptionUse,
+    Reason::MissingOption,
+    Reason::InvalidPoint,
+    Reason::NoRepository,
+    Reason::BareRepository,
+    Reason::InsideRepository,
+    Reason::UnreadableFolder,
+    Reason::InvalidSelector,
+    Reason::NotATree,
+    Reason::UnbuiltGraph,
+    Reason::NamesNothing,
+];
+
 /// The options that a question takes as its own, each with one value.
 pub(crate) const TAKING: [&str; 5] = ["--to", "--when", "--avoiding", "--only", "--exclude"];
 
@@ -138,11 +169,7 @@ pub(crate) fn command(declared: Declared, engine: Arc<dyn Engine>) -> Command {
             .map(|line| (*line).to_owned())
             .collect(),
         effect: Effect::Read,
-        errors: declared
-            .refusing
-            .iter()
-            .map(|(reason, _)| *reason)
-            .collect(),
+        errors: MEETS.to_vec(),
     };
     let of = declared.of;
     let resolve = match of {
@@ -153,7 +180,8 @@ pub(crate) fn command(declared: Declared, engine: Arc<dyn Engine>) -> Command {
         Command::asking(leaf, resolve, move |asking, args| {
             run::run(of, engine.as_ref(), asking, args)
         })
-        .taking(of.taking()),
+        .taking(of.taking())
+        .meeting_here(&HERE),
         |command, (reason, line)| command.refusing(*reason, line),
     )
 }

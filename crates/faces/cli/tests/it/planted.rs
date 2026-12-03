@@ -18,6 +18,9 @@ use crate::sample::{
     with,
 };
 
+/// What the check of refusals finds of a leaf whose list of reasons is not that of the lines it states and of the current folder.
+const LISTS: &str = "`sample`: the reasons it lists are not, each once, the reasons of the lines it states and those that the current folder meets.";
+
 /// Makes `schema` one that no validator takes: its `type` is a number.
 fn no_schema(schema: &mut Map<String, Value>) {
     schema.insert("type".to_owned(), json!(7));
@@ -25,13 +28,20 @@ fn no_schema(schema: &mut Map<String, Value>) {
 
 /// The planted leaf, made well, passes every check.
 ///
-/// Scenario: `sample` is planted as it is made well, and then as it lists and states a refusal of its own that it gives as its constructor makes it; every check of the census runs on each tree.
+/// Scenario: `sample` is planted as it is made well; then as it lists and states a refusal of its own that it gives as its constructor makes it; then as it lists `no_repository`, which no line states and the current folder alone meets, first in its list; every check of the census runs on each tree.
 ///
 /// Expected behavior:
 /// - no check finds anything, so that what each later case finds is the one thing it changed.
 #[test]
 fn well_made() {
-    for planted in [command(leaf(), none, well), refusing(refuses_well)] {
+    let mut here = leaf();
+    here.errors.insert(0, Reason::NoRepository);
+    let meeting_here = command(here, none, well).meeting_here(&[Reason::NoRepository]);
+    for planted in [
+        command(leaf(), none, well),
+        refusing(refuses_well),
+        meeting_here,
+    ] {
         let tree = with(planted);
 
         let found = [
@@ -159,22 +169,24 @@ fn a_leaf_whose_example_is_not_answered_as_it_declares_is_found() {
 
 /// A leaf whose stated line is not refused as it states is found by the check of refusals.
 ///
-/// Scenario: `sample` is planted with one fault at a time: it lists a reason and states no line for it; its stated line is answered with a result; its stated line is refused for another reason, with that reason's own code and keys; its stated line is no line of the program; its stated line calls `describe`; its refusal carries another reason's name, under the stated reason's code and key; its refusal carries another code; its refusal carries other keys; its refusal carries an argument that it does not declare; its refusal's line fails the schema of an output.
+/// Scenario: `sample` is planted with one fault at a time: it lists a reason and states no line for it; it lists a reason twice; the current folder alone meets a reason that it does not list; its stated line is answered with a result; its stated line is refused for another reason, with that reason's own code and keys; its stated line is no line of the program; its stated line calls `describe`; its refusal carries another reason's name, under the stated reason's code and key; its refusal carries another code; its refusal carries other keys; its refusal carries an argument that it does not declare; its refusal's line fails the schema of an output.
 ///
 /// Expected behavior:
-/// - each of the ten is found once, for exactly its fault;
+/// - each of the twelve is found once, for exactly its fault;
 /// - nothing of the program's own leaves is found.
 #[test]
 fn a_leaf_whose_stated_line_is_not_refused_as_it_states_is_found() {
     let mut silent = leaf();
     silent.errors.push(Reason::UnknownName);
+    let mut twice = leaf();
+    twice.errors.push(Reason::InvalidSetting);
+    let unlisted = command(leaf(), none, well).meeting_here(&[Reason::NoRepository]);
     let stating = |line: &'static str| refusing_on(line, refuses_well);
     let as_stated = "the line is not refused `unknown_name` with its code and its keys.";
     let cases = [
-        (
-            command(silent, none, well),
-            "`sample`: the reasons it lists are not the reasons of the lines it states.".to_owned(),
-        ),
+        (command(silent, none, well), LISTS.to_owned()),
+        (command(twice, none, well), LISTS.to_owned()),
+        (unlisted, LISTS.to_owned()),
         (
             refusing(well),
             "`ordy sample nope`: the line is not refused, and `sample` states `unknown_name`."

@@ -85,6 +85,10 @@ const HELD: [(&str, &str); 21] = [
         include_str!("../../../../../../crates/mechanisms/fold/Cargo.toml"),
     ),
     (
+        "crates/utils/spelling/Cargo.toml",
+        include_str!("../../../../../../crates/utils/spelling/Cargo.toml"),
+    ),
+    (
         "crates/utils/written/Cargo.toml",
         include_str!("../../../../../../crates/utils/written/Cargo.toml"),
     ),

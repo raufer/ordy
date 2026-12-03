@@ -4,27 +4,7 @@
 use formats::NextAction;
 
 use crate::Tree;
-use crate::tree::nearest::distance;
 use crate::tree::stand_in;
-
-/// The distance between two texts counts insertions, removals and replacements of one character.
-///
-/// Scenario: pairs of texts whose distance is known by hand are measured.
-///
-/// Expected behavior:
-/// - equal texts are `0` apart, and a text is its own length from the empty one;
-/// - `descrbe` is `1` from `describe`, one insertion;
-/// - `kitten` is `3` from `sitting`: two replacements and one insertion;
-/// - `nope` is `7` from `describe`.
-#[test]
-fn the_distance_counts_insertions_removals_and_replacements() {
-    assert_eq!(distance("describe", "describe"), 0);
-    assert_eq!(distance("", "abc"), 3);
-    assert_eq!(distance("abc", ""), 3);
-    assert_eq!(distance("descrbe", "describe"), 1);
-    assert_eq!(distance("kitten", "sitting"), 3);
-    assert_eq!(distance("nope", "describe"), 7);
-}
 
 /// The nearest leaves are at most three, the nearest first, and leaves equally near keep the order of the tree.
 ///

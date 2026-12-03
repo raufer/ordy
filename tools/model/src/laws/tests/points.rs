@@ -46,7 +46,7 @@ const fn swapped(point: Point) -> Point {
 fn reversed(own: &Own) -> Own {
     Own {
         when: own.when.map(swapped),
-        mechanisms: own.mechanisms.clone(),
+        ..own.clone()
     }
 }
 
@@ -58,6 +58,7 @@ fn reversing(selector: &Selector, check: Check) -> Selector {
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
+        | Selector::External(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),
@@ -79,6 +80,8 @@ fn reversing(selector: &Selector, check: Check) -> Selector {
         }
         Selector::Imports(set, own) => Selector::Imports(part(set), *own),
         Selector::Importers(set, own) => Selector::Importers(part(set), *own),
+        Selector::Units(set) => Selector::Units(part(set)),
+        Selector::Files(set) => Selector::Files(part(set)),
     }
 }
 

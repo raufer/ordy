@@ -22,6 +22,7 @@ members = [
     "crates/contexts/engine/domain/graph",
     "crates/formats",
     "crates/mechanisms/fold",
+    "crates/utils/spelling",
     "crates/utils/written",
     "tools/xtask",
     "tools/model",
@@ -53,6 +54,7 @@ project-files = { package = "ordy-project-files", path = "crates/contexts/engine
 ports = { package = "ordy-ports", path = "crates/contexts/engine/ports/ports", version = "0.0.1" }
 ports-suite = { package = "ordy-ports-suite", path = "crates/contexts/engine/ports/ports-suite", version = "0.0.1" }
 run = { package = "ordy-run", path = "crates/contexts/engine/application/run", version = "0.0.1" }
+spelling = { package = "ordy-spelling", path = "crates/utils/spelling", version = "0.0.1" }
 tree-git = { package = "ordy-tree-git", path = "crates/contexts/engine/infrastructure/tree-git", version = "0.0.1" }
 written = { package = "ordy-written", path = "crates/utils/written", version = "0.0.1" }
 

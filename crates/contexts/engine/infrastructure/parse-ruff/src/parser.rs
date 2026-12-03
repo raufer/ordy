@@ -5,7 +5,7 @@
 use facts::{Extractor, Facts};
 use ports::Parser;
 
-use crate::extract::{EXTRACTOR, extract};
+use crate::extract::{EXTRACTOR, STACK, extract};
 
 /// Ruff's parser, as the engine asks for a parser: what [`extract`] gives
 /// for a file's bytes, under the trait of `ports`.
@@ -35,5 +35,9 @@ impl Parser for Ruff {
 
     fn extractor(&self) -> Extractor {
         EXTRACTOR
+    }
+
+    fn stack(&self) -> usize {
+        STACK
     }
 }

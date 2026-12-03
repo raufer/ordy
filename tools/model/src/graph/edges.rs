@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! An edge, its certainty, its hop word and its mechanism, a point and the edges that a rule or a question follows, and a graph read as one set of edges (2.1 to 2.4 and 2.6 to 2.11 of `docs/spec/graph.md`).
+//! An edge, its certainty, its hop word and its mechanism, a point and the edges that a rule or a question follows, a graph read as one set of edges, and an edge into an external package (2.1 to 2.4, 2.6 to 2.11 and 2.26 of `docs/spec/graph.md`).
 
 use std::collections::BTreeSet;
 
@@ -117,6 +117,17 @@ impl Followed {
                 .as_ref()
                 .is_none_or(|named| named.is_empty() || named.contains(&edge.mechanism))
     }
+
+    /// Returns whether `edge`, into an external package, is followed, as an
+    /// edge by an import statement is (2.26).
+    #[must_use]
+    pub fn follows_out(&self, edge: &External) -> bool {
+        self.up_to.includes(edge.loads)
+            && self
+                .mechanisms
+                .as_ref()
+                .is_none_or(|named| named.is_empty() || named.contains(IMPORT_STATEMENT))
+    }
 }
 
 impl Default for Followed {
@@ -172,3 +183,16 @@ impl Edge {
 /// the second: the certain graph or the possible graph (2.4), as followed
 /// (2.11).
 pub type Edges = BTreeSet<(File, File)>;
+
+/// An edge into an external package, a node that is no file: certain, by an
+/// import statement (2.26).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct External {
+    /// The file whose statement names the package.
+    pub file: File,
+    /// The package's name: one part, its import root, or the dotted name
+    /// down to the part that a namespace package lacks.
+    pub package: String,
+    /// The hop word of where the statement stands.
+    pub loads: Loads,
+}

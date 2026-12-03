@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The threads that the files are read on: as many asked of the system as the run reads with, never more than there are files, and the files left by a thread that the system refuses read on the thread that asked.
+//! The threads that the files are read on: as many asked of the system as the run reads with, never more than there are files, each with the stack that the parser states, and the files left by a thread that the system refuses read on the thread that asked.
 
 use std::sync::Mutex;
 
@@ -44,7 +44,7 @@ fn the_system_is_asked_for_the_threads_read_with_and_never_more_than_there_are_f
         let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
         let counted = Mutex::new(0_usize);
 
-        let read = spread(&tree, &parser, &files, threads(many), NO_CACHE, &|_| {
+        let read = spread(&tree, &parser, &files, threads(many), NO_CACHE, &|_, _| {
             *counted.lock().unwrap() += 1;
             true
         });
@@ -86,7 +86,7 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
         let tree = Refusing::of(plain(), &[]);
         let counted = Mutex::new(0_usize);
 
-        let read = spread(&tree, &parser, &files, threads(4), NO_CACHE, &|thread| {
+        let read = spread(&tree, &parser, &files, threads(4), NO_CACHE, &|thread, _| {
             *counted.lock().unwrap() += 1;
             thread < given
         });
@@ -100,5 +100,35 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
         } else {
             assert!(on.len() <= 2, "{} threads", on.len());
         }
+    }
+}
+
+/// Each thread is asked of the system with the stack that the parser states its reading takes.
+///
+/// Scenario: a tree of 8 files is read on 4 threads, by a parser that states 3 MiB of stack and by one that states 24 MiB, through a seam that records the stack that each thread is asked with and gives each.
+///
+/// Expected behavior:
+/// - with the first parser, 4 threads are asked, each with 3 MiB;
+/// - with the second, 4, each with 24 MiB;
+/// - on each, the facts are those that one thread reads.
+#[test]
+fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
+    let names = named(8);
+    let paths = paths(&names);
+    let files: Vec<&TreePath> = paths.iter().collect();
+    let plain = || plain(&names.iter().map(String::as_str).collect::<Vec<_>>());
+
+    for stack in [3 << 20, 24 << 20] {
+        let parser = MemoryParser::new(blank()).with_stack(stack);
+        let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
+        let asked = Mutex::new(Vec::new());
+
+        let read = spread(&plain(), &parser, &files, threads(4), NO_CACHE, &|_, with| {
+            asked.lock().unwrap().push(with);
+            true
+        });
+
+        assert_eq!(asked.into_inner().unwrap(), [stack; 4], "{stack} bytes");
+        assert_eq!(read, one, "{stack} bytes");
     }
 }

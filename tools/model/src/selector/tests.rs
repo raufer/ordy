@@ -6,7 +6,11 @@ use crate::laws::{Implementation, Model};
 
 use super::{Binding, Own, Reading, Selector, Unbound, evaluate};
 
+mod atoms;
+mod avoiding;
+mod grains;
 mod naming;
+mod outside;
 
 /// Returns the graph of the files `a` to `e`: certain edges from `a` to `b`
 /// and from `b` to `c`, a possible edge from `d` to `a`, and the unit `u`
@@ -233,8 +237,8 @@ fn a_reach_follows_its_own_point_and_mechanisms_else_the_rule_s_and_outside_a_ru
         )
     };
     let parent_alone = Own {
-        when: None,
         mechanisms: Some(["parent package".to_owned()].into()),
+        ..Own::default()
     };
 
     let reach = [
@@ -311,8 +315,8 @@ fn a_reach_given_mechanisms_follows_them_and_one_given_none_follows_the_rule_s()
     .unwrap();
     let rule = Followed::naming(Point::Mentioned, &["parent package"]);
     let none = Own {
-        when: None,
         mechanisms: Some(std::collections::BTreeSet::new()),
+        ..Own::default()
     };
 
     let reach = Model.select(

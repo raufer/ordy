@@ -44,6 +44,7 @@ fn turned(selector: &Selector, hop: Hop) -> Selector {
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
+        | Selector::External(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),
@@ -63,6 +64,8 @@ fn turned(selector: &Selector, hop: Hop) -> Selector {
         }
         Selector::Imports(set, own) => Selector::Imports(part(set), *own),
         Selector::Importers(set, own) => Selector::Importers(part(set), *own),
+        Selector::Units(set) => Selector::Units(part(set)),
+        Selector::Files(set) => Selector::Files(part(set)),
     }
 }
 
@@ -93,12 +96,13 @@ fn pinned(selector: &Selector, point: Point) -> Selector {
     let part = |inner: &Selector| Box::new(pinned(inner, point));
     let own = |own: &Own| Own {
         when: own.when.or(Some(point)),
-        mechanisms: own.mechanisms.clone(),
+        ..own.clone()
     };
     match selector {
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
+        | Selector::External(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),
@@ -108,6 +112,8 @@ fn pinned(selector: &Selector, point: Point) -> Selector {
         Selector::Dependents(set, given) => Selector::Dependents(part(set), own(given)),
         Selector::Imports(set, given) => Selector::Imports(part(set), given.or(Some(point))),
         Selector::Importers(set, given) => Selector::Importers(part(set), given.or(Some(point))),
+        Selector::Units(set) => Selector::Units(part(set)),
+        Selector::Files(set) => Selector::Files(part(set)),
     }
 }
 

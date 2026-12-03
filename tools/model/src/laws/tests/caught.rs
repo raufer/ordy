@@ -5,10 +5,10 @@ use crate::laws::{
     Case, Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
     a_rule_holds_where_its_sign_says, check, lists_every_breach_as_the_model_does,
     names_each_breach_in_its_canonical_form, the_unit_graph_proves_kept_alone,
-    verdicts_are_three_valued,
+    verdicts_are_three_valued, wide_rule,
 };
 
-use super::brute::lists_the_breaches_that_the_pages_define;
+use super::brute::{lists_the_breaches_that_the_pages_define, lists_what_the_pages_define_of};
 use super::planted::{Plant, Planted};
 
 /// A law: a property of an implementation, on one case.
@@ -152,6 +152,25 @@ fn self_never_flipped_is_caught_against_the_model_s_lists() {
 fn the_model_lists_the_breaches_that_the_pages_define() {
     let outcome = check(0..1000, |random| {
         lists_the_breaches_that_the_pages_define(&Model, random)
+    });
+
+    assert!(
+        matches!(outcome, Outcome::Held { met, telling, .. } if telling * 10 >= met && met > 0),
+        "{outcome:?}"
+    );
+    assert_eq!(outcome.exit(), 0);
+}
+
+/// The model lists every breach of a rule of wider sets as the pages' definitions give them by brute force.
+///
+/// Scenario: `lists_what_the_pages_define_of` runs over the seeds 0 to 999 on the model, as the test above runs it, each case a rule of `strategy::wide_rule`, whose sets hold globs, the top, units, files and sets to avoid.
+///
+/// Expected behavior:
+/// - it holds, at least one in ten of the cases that met its premise able to fail, and exits `0`.
+#[test]
+fn the_model_lists_the_breaches_of_a_rule_of_wider_sets_that_the_pages_define() {
+    let outcome = check(0..1000, |random| {
+        lists_what_the_pages_define_of(wide_rule, &Model, random)
     });
 
     assert!(

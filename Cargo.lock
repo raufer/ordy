@@ -1707,6 +1707,7 @@ dependencies = [
  "jsonschema",
  "ordy-formats",
  "ordy-run",
+ "ordy-spelling",
  "ordy-written",
  "serde_json",
 ]
@@ -1743,6 +1744,7 @@ dependencies = [
  "fastrand",
  "model",
  "ordy-facts",
+ "ordy-spelling",
  "unicode-ident",
  "zerocopy",
 ]
@@ -1809,6 +1811,10 @@ dependencies = [
  "ordy-ports",
  "ordy-ports-suite",
 ]
+
+[[package]]
+name = "ordy-spelling"
+version = "0.0.1"
 
 [[package]]
 name = "ordy-tree-git"

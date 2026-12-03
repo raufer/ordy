@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 
 use facts::{ContentId, Extractor, Facts, Header, ParseStatus, Unparsed};
 use ordy_ports::MemoryParser;
-use ports_suite::parser::assert_reads_by_content;
+use ports_suite::parser::{assert_reads_by_content, assert_states_the_stack_it_parses_on};
 
 /// The parser in memory reads each file by its content alone.
 ///
@@ -53,4 +53,33 @@ fn the_parser_in_memory_reads_each_file_by_its_content_alone() {
         .with(on_the_second, saying(latin_1()));
 
     assert_reads_by_content(|| parser.clone(), &[b"x = 1\n", b"y = 2\n"]);
+}
+
+/// The parser in memory states the stack that a test gives it, and 2 MiB until one does.
+///
+/// Scenario: a parser in memory that reads every file as saying nothing is held to the suite's check of its stack as made, with 2 MiB, and once given 24 MiB, with 24 MiB.
+///
+/// Expected behavior:
+/// - as made, it states 2 MiB, the stack that it parses on;
+/// - given 24 MiB, it states 24 MiB.
+#[test]
+fn the_parser_in_memory_states_the_stack_that_a_test_gives_it() {
+    let blank = Facts {
+        header: Header {
+            extractor: Extractor::new(3),
+            content: ContentId::of(b""),
+            parse: ParseStatus::Valid,
+            caps: Vec::new(),
+        },
+        enclosures: Vec::new(),
+        definitions: Vec::new(),
+        imports: Vec::new(),
+        lazy_modules: Vec::new(),
+        all: Vec::new(),
+    };
+    let made = MemoryParser::new(blank.clone());
+    let given = MemoryParser::new(blank).with_stack(24 << 20);
+
+    assert_states_the_stack_it_parses_on(&made, 2 << 20);
+    assert_states_the_stack_it_parses_on(&given, 24 << 20);
 }

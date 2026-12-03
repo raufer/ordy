@@ -7,10 +7,10 @@
 //! `tests/grammar.rs` hold the lies of how far a file was read, by what
 //! is misread.
 
-use super::assert_reads_by_content;
 use super::planted::{
     CALLERS_LETTER, CALLERS_NOT_UTF_8, CALLERS_REFUSED, DECLARES, DECLARES_UTF_8, Lie, planted,
 };
+use super::{assert_reads_by_content, assert_states_the_stack_it_parses_on};
 
 mod bytes;
 mod declaration;
@@ -140,9 +140,21 @@ fn one_file_twice_is_not_held_to_one_extractor() {
     assert_reads_by_content(|| planted(Lie::None), &[b"x = 1\n", b"x = 1\n"]);
 }
 
+/// A parser that states half the stack that it parses a file on fails the check of its stack.
+///
+/// Scenario: a parser that parses a file on 2 MiB of stack, as the in-memory parser states, and states half of it, is held to stating the stack that it parses on.
+///
+/// Expected behavior:
+/// - the check panics, saying that the parser states the stack that it parses a file on.
+#[test]
+#[should_panic(expected = "the parser states the stack that it parses a file on")]
+fn a_parser_that_states_half_its_stack_fails_the_check() {
+    assert_states_the_stack_it_parses_on(&planted(Lie::StatesHalfItsStack), 2 << 20);
+}
+
 /// A parser that does not lie passes the check.
 ///
-/// Scenario: a parser with no lie is asked for eight files of different bytes beside the check's own six: an import and two assignments; a file whose first line is the comment `# coding: latin-1` and whose second holds a byte that is not UTF-8, which it reads as encoded in `latin-1`; a file that declares `utf8` under a program line, and one that holds a letter of two bytes, each of which it reads as valid; a file that is not UTF-8 from offset 5; and a file that it says the grammar refuses on its second line.
+/// Scenario: a parser with no lie is asked for eight files of different bytes beside the check's own six: an import and two assignments; a file whose first line is the comment `# coding: latin-1` and whose second holds a byte that is not UTF-8, which it reads as encoded in `latin-1`; a file that declares `utf8` under a program line, and one that holds a letter of two bytes, each of which it reads as valid; a file that is not UTF-8 from offset 5; and a file that it says the grammar refuses on its second line; and it is held to stating the stack that it parses on, 2 MiB.
 ///
 /// Expected behavior:
 /// - two files or more of different bytes are given;
@@ -154,7 +166,8 @@ fn one_file_twice_is_not_held_to_one_extractor() {
 /// - no file that is UTF-8 is read as not UTF-8;
 /// - each of the two files that are read as invalid is refused at one place;
 /// - `def (` is read as invalid, the check's own file that declares UTF-8 as valid, and each of its two that declare `latin-1` as encoded in it;
-/// - every file's facts state one extractor.
+/// - every file's facts state one extractor;
+/// - it states the stack that it parses a file on, 2 MiB.
 #[test]
 fn a_parser_that_does_not_lie_passes_the_check() {
     let files = [
@@ -169,4 +182,5 @@ fn a_parser_that_does_not_lie_passes_the_check() {
     ];
 
     assert_reads_by_content(|| planted(Lie::None), &files);
+    assert_states_the_stack_it_parses_on(&planted(Lie::None), 2 << 20);
 }

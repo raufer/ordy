@@ -1,24 +1,48 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Reach, dependents, the chain and the components, on one set of edges, and imports and importers, one hop on the edges that files name (3.1 to 3.7 and 2.12 to 2.14 of `docs/spec/graph.md`).
 
-use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::edges::Edges;
 use super::given::{File, Files};
 
-/// Returns the reach of `from` on `edges`: every file that a file of `from`
-/// reaches, the files of `from` among them (3.3).
+/// Returns the reach of `from` on `edges`: every node that a node of `from`
+/// reaches, those of `from` among them (3.3).
 #[must_use]
-pub fn reach(from: &Files, edges: &Edges) -> Files {
-    walk(from, edges, |(before, after)| (before, after))
+pub fn reach<N: Ord + Clone>(from: &BTreeSet<N>, edges: &BTreeSet<(N, N)>) -> BTreeSet<N> {
+    reach_avoiding(from, edges, &BTreeSet::new())
 }
 
-/// Returns the dependents of `to` on `edges`: every file that reaches a file
-/// of `to`, the files of `to` among them (3.4).
+/// Returns the dependents of `to` on `edges`: every node that reaches a node
+/// of `to`, those of `to` among them (3.4).
 #[must_use]
-pub fn dependents(to: &Files, edges: &Edges) -> Files {
-    walk(to, edges, |(before, after)| (after, before))
+pub fn dependents<N: Ord + Clone>(to: &BTreeSet<N>, edges: &BTreeSet<(N, N)>) -> BTreeSet<N> {
+    dependents_avoiding(to, edges, &BTreeSet::new())
+}
+
+/// Returns the reach of `from` on `edges` by the routes of which no node but
+/// the first and the last is in `avoided` (3.21, 3.22 of
+/// `docs/spec/selector.md`).
+#[must_use]
+pub fn reach_avoiding<N: Ord + Clone>(
+    from: &BTreeSet<N>,
+    edges: &BTreeSet<(N, N)>,
+    avoided: &BTreeSet<N>,
+) -> BTreeSet<N> {
+    walk(from, edges, avoided, |(before, after)| (before, after))
+}
+
+/// Returns the dependents of `to` on `edges` by the routes of which no node
+/// but the first and the last is in `avoided` (3.21, 3.22 of
+/// `docs/spec/selector.md`).
+#[must_use]
+pub fn dependents_avoiding<N: Ord + Clone>(
+    to: &BTreeSet<N>,
+    edges: &BTreeSet<(N, N)>,
+    avoided: &BTreeSet<N>,
+) -> BTreeSet<N> {
+    walk(to, edges, avoided, |(before, after)| (after, before))
 }
 
 /// Returns the components of `files` on `edges`: each a set of the files
@@ -27,7 +51,7 @@ pub fn dependents(to: &Files, edges: &Edges) -> Files {
 /// one alone; in the order of their first paths (3.10).
 #[must_use]
 pub fn components(files: &Files, edges: &Edges) -> Vec<Files> {
-    let mut found: std::collections::BTreeSet<Files> = std::collections::BTreeSet::new();
+    let mut found: BTreeSet<Files> = BTreeSet::new();
     for file in files {
         let alone = Files::from([file.clone()]);
         let there = reach(&alone, edges);
@@ -37,11 +61,11 @@ pub fn components(files: &Files, edges: &Edges) -> Vec<Files> {
     found.into_iter().collect()
 }
 
-/// Returns the imports of `from` on `named`: every file that a file of
+/// Returns the imports of `from` on `named`: every node that a file of
 /// `from` names, by one edge, and no other (3.10 to 3.12 of
 /// `docs/spec/selector.md`).
 #[must_use]
-pub fn imports(from: &Files, named: &Edges) -> Files {
+pub fn imports<N: Ord + Clone>(from: &BTreeSet<N>, named: &BTreeSet<(N, N)>) -> BTreeSet<N> {
     named
         .iter()
         .filter(|(before, _)| from.contains(before))
@@ -49,10 +73,10 @@ pub fn imports(from: &Files, named: &Edges) -> Files {
         .collect()
 }
 
-/// Returns the importers of `to` on `named`: every file that names a file
+/// Returns the importers of `to` on `named`: every file that names a node
 /// of `to`, by one edge, and no other.
 #[must_use]
-pub fn importers(to: &Files, named: &Edges) -> Files {
+pub fn importers<N: Ord + Clone>(to: &BTreeSet<N>, named: &BTreeSet<(N, N)>) -> BTreeSet<N> {
     named
         .iter()
         .filter(|(_, after)| to.contains(after))
@@ -60,21 +84,24 @@ pub fn importers(to: &Files, named: &Edges) -> Files {
         .collect()
 }
 
-/// Returns every file that `start` reaches when each edge is read through
-/// `direction` as a pair of the file it leaves and the file it enters.
-fn walk<'e>(
-    start: &Files,
-    edges: &'e Edges,
-    direction: impl Fn((&'e File, &'e File)) -> (&'e File, &'e File),
-) -> Files {
+/// Returns `start`, and every node that a node of it reaches when each edge
+/// is read through `direction` as a pair of the node it leaves and the node
+/// it enters, and no route goes on from a node of `avoided` that it did not
+/// start at.
+fn walk<'e, N: Ord + Clone>(
+    start: &BTreeSet<N>,
+    edges: &'e BTreeSet<(N, N)>,
+    avoided: &BTreeSet<N>,
+    direction: impl Fn((&'e N, &'e N)) -> (&'e N, &'e N),
+) -> BTreeSet<N> {
     let mut reached = start.clone();
-    let mut frontier: Vec<File> = start.iter().cloned().collect();
-    while let Some(file) = frontier.pop() {
+    let mut frontier: Vec<N> = start.iter().cloned().collect();
+    while let Some(node) = frontier.pop() {
         for (leaves, enters) in edges
             .iter()
             .map(|(before, after)| direction((before, after)))
         {
-            if *leaves == file && reached.insert(enters.clone()) {
+            if *leaves == node && reached.insert(enters.clone()) && !avoided.contains(enters) {
                 frontier.push(enters.clone());
             }
         }

@@ -7,11 +7,11 @@ use std::sync::Mutex;
 use std::thread::ThreadId;
 
 use ports::{
-    Entry, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, StatedRoot, Token, Tree,
-    TreeError, TreePath,
+    Entry, MemoryParser, MemoryProjects, MemoryTree, Place, Reading, Revision, Stamp, StatedRoot,
+    Token, Tree, TreeError, TreePath,
 };
 
-use super::{at, blank, importing, profile_of};
+use super::{NO_CACHE, at, blank, importing, profile_of};
 use crate::build::{NotRead, Threads, read};
 
 /// Returns the next number that `state` draws, by xorshift, and moves it on.
@@ -28,7 +28,7 @@ fn below(state: &mut u64, bound: usize) -> usize {
 }
 
 /// Returns `count` threads.
-fn threads(count: usize) -> Threads {
+pub(super) fn threads(count: usize) -> Threads {
     Threads::new(NonZeroUsize::new(count).unwrap())
 }
 
@@ -41,7 +41,7 @@ fn threads(count: usize) -> Threads {
 /// the top as its root, a link to a file and one to a package, which are
 /// read through, a link that leads outside, a nested tree, and a file
 /// whose path is no text.
-fn drawn_tree(seed: u64, count: usize) -> (MemoryTree, MemoryParser, MemoryProjects) {
+pub(super) fn drawn_tree(seed: u64, count: usize) -> (MemoryTree, MemoryParser, MemoryProjects) {
     let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
     let mut tree = MemoryTree::new(Revision::Working);
     let mut parser = MemoryParser::new(blank());
@@ -100,10 +100,10 @@ fn a_codebase_read_on_several_threads_is_the_one_that_one_thread_reads() {
     for count in [0, 1, 2, 7, 64, 300] {
         for seed in 0..3 {
             let (tree, parser, projects) = drawn_tree(seed, count);
-            let one = read(&tree, &parser, &projects, Threads::ONE).unwrap();
+            let one = read(&tree, &parser, &projects, Threads::ONE, NO_CACHE).unwrap();
             let profile = profile_of(&one, &[]).unwrap();
             for many in [2, 3, 8, 64] {
-                let read = read(&tree, &parser, &projects, threads(many)).unwrap();
+                let read = read(&tree, &parser, &projects, threads(many), NO_CACHE).unwrap();
 
                 assert_eq!(read, one, "{count} files, seed {seed}, {many} threads");
                 assert_eq!(profile_of(&read, &[]).unwrap(), profile);
@@ -112,8 +112,8 @@ fn a_codebase_read_on_several_threads_is_the_one_that_one_thread_reads() {
     }
 }
 
-/// A tree that refuses the bytes of the files at some paths, and keeps the thread that each file's bytes were asked on.
-struct Refusing {
+/// A tree that refuses the bytes of the files at some paths, and keeps the thread that each file's bytes were asked on; it stands where its tree stands, with its stamps.
+pub(super) struct Refusing {
     /// The tree that answers.
     tree: MemoryTree,
     /// The paths whose bytes it refuses.
@@ -124,7 +124,7 @@ struct Refusing {
 
 impl Refusing {
     /// Returns `tree`, refusing the bytes of the files at `refused`.
-    fn of(tree: MemoryTree, refused: &[&'static str]) -> Self {
+    pub(super) fn of(tree: MemoryTree, refused: &[&'static str]) -> Self {
         Self {
             tree,
             refused: refused.to_vec(),
@@ -133,7 +133,7 @@ impl Refusing {
     }
 
     /// Returns each path whose bytes were asked, in the order of the paths, and each thread that they were asked on, once.
-    fn asked(self) -> (Vec<String>, Vec<ThreadId>) {
+    pub(super) fn asked(self) -> (Vec<String>, Vec<ThreadId>) {
         let mut asked = self.asked.into_inner().unwrap();
         asked.sort_by(|one, other| one.0.cmp(&other.0));
         let mut on: Vec<ThreadId> = Vec::new();
@@ -170,6 +170,14 @@ impl Tree for Refusing {
         }
         self.tree.bytes(path)
     }
+
+    fn place(&self) -> Option<Place> {
+        self.tree.place()
+    }
+
+    fn stamp(&self, path: &TreePath) -> Option<Stamp> {
+        self.tree.stamp(path)
+    }
 }
 
 /// Returns a tree that holds a file at each of `paths`, each saying nothing.
@@ -203,7 +211,14 @@ fn a_tree_that_refuses_several_files_refuses_the_codebase_for_the_first_in_the_o
     let parser = MemoryParser::new(blank());
     let refused = |refused: &[&'static str], many: usize| {
         let tree = Refusing::of(plain(&paths), refused);
-        read(&tree, &parser, &MemoryProjects::new(), threads(many)).err()
+        read(
+            &tree,
+            &parser,
+            &MemoryProjects::new(),
+            threads(many),
+            NO_CACHE,
+        )
+        .err()
     };
 
     for many in [1, 2, 3, 8] {
@@ -242,6 +257,7 @@ fn one_thread_reads_every_file_on_the_thread_that_asked_each_once() {
         &MemoryParser::new(blank()),
         &MemoryProjects::new(),
         Threads::ONE,
+        NO_CACHE,
     )
     .unwrap();
 
@@ -270,6 +286,7 @@ fn several_threads_read_every_file_each_once_and_none_on_the_thread_that_asked()
             &MemoryParser::new(blank()),
             &MemoryProjects::new(),
             threads(many),
+            NO_CACHE,
         )
         .unwrap();
         tree.asked()
@@ -299,6 +316,7 @@ fn a_codebase_of_one_file_is_read_on_the_thread_that_asked_for_it() {
         &MemoryParser::new(blank()),
         &MemoryProjects::new(),
         threads(8),
+        NO_CACHE,
     )
     .unwrap();
 

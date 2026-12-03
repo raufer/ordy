@@ -3,39 +3,41 @@
 
 use std::path::Path;
 
-use ports::{NotATree, Parser, Projects, Revision, Tree, TreeError, WorkingTrees};
+use ports::{Cache, Caches, NotATree, Parser, Projects, Revision, Tree, TreeError, WorkingTrees};
 
 use super::asked::{Asked, Unanswered};
 use super::port::Engine;
 use crate::build::{self, AsRead, NotRead, Threads};
 use crate::profile::Profile;
 
-/// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, and `projects`, which reads a project's file into what it states of its roots; and on how many `threads` a codebase's files are read, which the host gives, one where none is given.
+/// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, `projects`, which reads a project's file into what it states of its roots, and `caches`, which give what an earlier run kept of a tree; and on how many `threads` a codebase's files are read, which the host gives, one where none is given.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Outside<W, P, J> {
+pub struct Outside<W, P, J, C> {
     /// What gives the working tree at a folder.
     pub trees: W,
     /// What reads a file's bytes into its facts.
     pub parser: P,
     /// What reads a project's file into what it states of its roots.
     pub projects: J,
+    /// What gives the cache of a tree's place.
+    pub caches: C,
     /// How many threads read a codebase's files at once.
     pub threads: Threads,
 }
 
-/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, read through its links, each file read by the parser, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile.
+/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, read through its links, each file read by the parser or taken from what an earlier run of the tree's place kept, which this run keeps in its turn, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile.
 ///
 /// The host composes it from the adapters it chooses; a face holds it as
 /// an [`Engine`] and never names it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Building<W, P, J> {
-    outside: Outside<W, P, J>,
+pub struct Building<W, P, J, C> {
+    outside: Outside<W, P, J, C>,
 }
 
-impl<W, P, J> Building<W, P, J> {
+impl<W, P, J, C> Building<W, P, J, C> {
     /// Returns the engine that reads the outside through `outside`.
     #[must_use]
-    pub const fn new(outside: Outside<W, P, J>) -> Self {
+    pub const fn new(outside: Outside<W, P, J, C>) -> Self {
         Self { outside }
     }
 }
@@ -120,12 +122,13 @@ pub(super) fn answered(
     ))
 }
 
-impl<W, P, J> Engine for Building<W, P, J>
+impl<W, P, J, C> Engine for Building<W, P, J, C>
 where
     W: WorkingTrees + Send + Sync,
     W::Tree: Sync,
     P: Parser + Send + Sync,
     J: Projects + Send + Sync,
+    C: Caches + Send + Sync,
 {
     fn profile(&self, asked: &Asked) -> Result<Profile, Unanswered> {
         let folder = asked.folder();
@@ -135,8 +138,13 @@ where
             .working_tree(Path::new(folder))
             .map_err(|refused| unanswered(folder, refused))?;
         let outside = &self.outside;
-        let read = build::read(&tree, &outside.parser, &outside.projects, outside.threads)
+        let place = tree.place();
+        let cache = place.map(|place| outside.caches.at(&place, outside.parser.extractor()));
+        let (parser, projects) = (&outside.parser, &outside.projects);
+        let read = build::read(&tree, parser, projects, outside.threads, cache.as_ref())
             .map_err(|refused| not_read(folder, refused))?;
+        // What the write did, written, unchanged or not written and why, is the run's record's, which no command writes yet: the answer is the same whatever it did. It is written before linking, so that the cache's bytes are let go before linking's peak.
+        let _ = cache.map(Cache::write);
         answered(folder, &read, asked.roots(), tree.revision())
     }
 }

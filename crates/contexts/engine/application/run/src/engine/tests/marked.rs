@@ -2,8 +2,8 @@
 //! The external packages of a working tree, each marked where its import root is of the standard library.
 
 use ports::{
-    MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, StatedRoot,
-    TreePath,
+    MemoryCaches, MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision,
+    StatedRoot, TreePath,
 };
 
 use super::importing;
@@ -49,6 +49,7 @@ fn the_engine_marks_each_external_package_of_the_standard_library_and_keeps_thei
             Reading::Roots(vec![StatedRoot::itself("src")]),
         ),
         threads: Threads::ONE,
+        caches: MemoryCaches::new(),
     };
 
     let profile = Building::new(outside).profile(&Asked::at("shop")).unwrap();

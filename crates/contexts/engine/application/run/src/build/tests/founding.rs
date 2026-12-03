@@ -3,7 +3,7 @@
 
 use ports::{MemoryParser, MemoryProjects, MemoryTree, Reading, Revision};
 
-use super::{at, blank, profile_of};
+use super::{NO_CACHE, at, blank, profile_of};
 use crate::build::{Threads, read};
 use crate::profile::{Project, Root, Source};
 
@@ -33,7 +33,14 @@ fn a_pyproject_toml_is_taken_by_its_name_at_the_link_and_not_by_its_file_s() {
         .unwrap();
     let projects = MemoryProjects::new().with(b"[lib]\n", Reading::Nothing);
 
-    let read = read(&tree, &MemoryParser::new(blank()), &projects, Threads::ONE).unwrap();
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &projects,
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
 
     assert_eq!(
         read.unfounded,
@@ -67,7 +74,14 @@ fn a_pyproject_toml_through_a_link_is_listed_nowhere_where_a_path_of_it_is_no_te
         .unwrap();
     let projects = MemoryProjects::new().with(b"[conf]\n", Reading::Nothing);
 
-    let read = read(&tree, &MemoryParser::new(blank()), &projects, Threads::ONE).unwrap();
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &projects,
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
     let profile = profile_of(&read, &[]).unwrap();
 
     assert_eq!(
@@ -109,6 +123,7 @@ fn a_project_s_inferred_src_at_a_link_is_a_root_only_where_the_link_is_read_thro
             &MemoryParser::new(blank()),
             &MemoryProjects::new(),
             Threads::ONE,
+            NO_CACHE,
         )
         .unwrap();
         let profile = profile_of(&read, &[]).unwrap();

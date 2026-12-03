@@ -73,6 +73,8 @@ A change names the surfaces it touches by the names in the first column. A comma
 
 The options `--human`, `--help` and `--version`, and the variable `ORDY_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
 
+The variables `ORDY_CACHE_DIR`, the folder that ordy keeps its cache in, and `ORDY_THREADS`, the most threads that read a codebase's files at once, are stable as names and as what they set; neither changes an answer. A value of `ORDY_THREADS` that is not a whole number above zero, in digits alone, is not taken, and ordy reads on as many threads as the machine runs at once.
+
 Not covered, in any release:
 
 - the rendering for a person, and the wording of any message, fix or description: a program reads the line, and branches on `code`, on `reason` and on the keys of `details`;

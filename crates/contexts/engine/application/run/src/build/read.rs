@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use facts::{Facts, ParseStatus};
 use graph::TOP;
 use ports::{
-    Beside, NotATree, Parser, Projects, ReadThrough, Reading, Standing, Tree, TreeError, TreePath,
-    read_through,
+    Beside, Cache, NotATree, Parser, Projects, ReadThrough, Reading, Standing, Tree, TreeError,
+    TreePath, read_through,
 };
 
 use super::facts::ahead;
@@ -153,7 +153,7 @@ const fn not_through(why: ports::NotThrough) -> NotThrough {
     }
 }
 
-/// Returns the codebase that `tree` holds, read through its links, each of its files read by `parser` on `threads` threads and each project's file by `projects`.
+/// Returns the codebase that `tree` holds, read through its links, each of its files read by `parser` on `threads` threads, or taken from `cache` where one is given and holds it, and each project's file by `projects`.
 ///
 /// The tree's entries are read through their links by
 /// [`read_through`], from the entries alone (1.33 of
@@ -176,6 +176,10 @@ const fn not_through(why: ports::NotThrough) -> NotThrough {
 /// and the refusal where one file's bytes cannot be read, are the same
 /// however many threads read them, and the refusal is the one for the
 /// first such file in the order of the paths, as one thread meets it.
+/// Each file's facts are kept in `cache`, those that it gave or those
+/// read, so that what is kept is what this codebase holds; and what the
+/// cache gives is taken only where it is the parser's, so that the
+/// codebase is the same whatever the cache holds.
 ///
 /// A folder in which the tree lists a file `pyproject.toml`, and whose
 /// path is text, is a project (1.15, 1.75), and its file is read for what
@@ -197,6 +201,7 @@ pub(crate) fn read(
     parser: &(impl Parser + Sync),
     projects: &impl Projects,
     threads: Threads,
+    cache: Option<&impl Cache>,
 ) -> Result<AsRead, NotRead> {
     let entries = tree.entries()?;
     let through = read_through(&entries)?;
@@ -205,7 +210,7 @@ pub(crate) fn read(
         python(file.path.as_bytes()) && file.path.text().is_some() && held.insert(file.bytes_of)
     });
     let files: Vec<&TreePath> = codebase.map(|file| file.bytes_of).collect();
-    let mut ahead = ahead(tree, parser, &files, threads);
+    let mut ahead = ahead(tree, parser, &files, threads, cache);
     let standing: Vec<String> = through
         .files
         .iter()

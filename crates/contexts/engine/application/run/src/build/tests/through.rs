@@ -8,7 +8,7 @@ use ports::{
     Token, Tree, TreeError, TreePath,
 };
 
-use super::{Recording, at, blank, importing, profile_of};
+use super::{NO_CACHE, Recording, at, blank, importing, profile_of};
 use crate::build::{NotRead, Threads, read};
 use crate::profile::{Files, NotThrough, Passed, Project, Root, Source, Why};
 
@@ -108,7 +108,14 @@ fn a_file_at_a_path_through_a_link_is_a_file_by_that_path_and_its_bytes_are_read
         bytes: Mutex::new(Vec::new()),
     };
 
-    let read = read(&tree, &parser, &MemoryProjects::new(), Threads::ONE).unwrap();
+    let read = read(
+        &tree,
+        &parser,
+        &MemoryProjects::new(),
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
     let profile = profile_of(&read, &[]).unwrap();
 
     let held = |path: &str, of: &str| (path.to_owned(), at(of.as_bytes()));
@@ -177,6 +184,7 @@ fn a_nested_tree_at_a_path_through_a_link_is_left_out_there() {
         &MemoryParser::new(blank()),
         &MemoryProjects::new(),
         Threads::ONE,
+        NO_CACHE,
     )
     .unwrap();
 
@@ -217,6 +225,7 @@ fn a_reading_past_the_bound_is_said_to_be_cut_at_the_bound() {
             &parser,
             &MemoryProjects::new(),
             Threads::ONE,
+            NO_CACHE,
         )
         .unwrap()
     };
@@ -255,6 +264,7 @@ fn entries_that_are_no_tree_s_give_no_codebase() {
             &MemoryParser::new(blank()),
             &MemoryProjects::new(),
             Threads::ONE,
+            NO_CACHE,
         )
     };
 
@@ -290,6 +300,7 @@ fn the_path_named_of_entries_that_are_no_tree_s_is_the_first_byte_by_byte() {
             &MemoryParser::new(blank()),
             &MemoryProjects::new(),
             Threads::ONE,
+            NO_CACHE,
         )
     };
 
@@ -338,7 +349,7 @@ fn a_pyproject_toml_at_a_path_through_a_link_founds_no_project_and_is_kept_as_pa
     let (tree, parser) = linked_tree(&files, &links);
     let recording = Recording::of(MemoryProjects::new().with(b"[lib]\n", Reading::Nothing));
 
-    let read = read(&tree, &parser, &recording, Threads::ONE).unwrap();
+    let read = read(&tree, &parser, &recording, Threads::ONE, NO_CACHE).unwrap();
     let profile = profile_of(&read, &[]).unwrap();
     let given = profile_of(&read, &["."]).unwrap();
 

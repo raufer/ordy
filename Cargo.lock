@@ -1732,6 +1732,7 @@ dependencies = [
  "fastrand",
  "model",
  "ordy-facts",
+ "ordy-spelling",
  "unicode-ident",
  "zerocopy",
 ]

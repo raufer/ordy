@@ -70,6 +70,15 @@ impl sealed::Sealed for Head {}
 impl Role for Base {}
 impl Role for Head {}
 
+/// An id: a place of one of its graph's lists.
+pub(crate) trait Id: Copy {
+    /// Returns the id at `place` of its graph's list, counted from 0.
+    fn at(place: u32) -> Self;
+
+    /// Returns the id's place in its graph's list, counted from 0.
+    fn place(self) -> u32;
+}
+
 /// Writes an id: a number inside the graph of one role, its type, its place
 /// and its text for a failing test.
 macro_rules! id {
@@ -93,6 +102,16 @@ macro_rules! id {
             /// Returns the id's place in its graph's list, counted from 0.
             #[must_use]
             pub const fn index(self) -> u32 {
+                self.index
+            }
+        }
+
+        impl<R: Role> Id for $name<R> {
+            fn at(place: u32) -> Self {
+                Self::new(place)
+            }
+
+            fn place(self) -> u32 {
                 self.index
             }
         }

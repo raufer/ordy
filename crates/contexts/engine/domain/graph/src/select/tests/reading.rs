@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The selectors that texts write, by their canonical forms (8.1 to 8.21, 8.25 to 8.27 and 8.29 of `docs/spec/selector.md`).
+
+use crate::Selector;
+
+/// Returns the canonical form of the selector that `text` writes, read from
+/// the folder `shop`; or its refusal's text.
+fn form(text: &str) -> String {
+    match Selector::read(text, "shop") {
+        Ok(selector) => selector.to_string(),
+        Err(refusal) => refusal.to_string(),
+    }
+}
+
+/// Holds that each text of `pairs` is read as a selector of the canonical
+/// form beside it, and that the form is read as that selector, from the top.
+fn assert_forms(pairs: &[(&str, &str)]) {
+    for (text, expected) in pairs {
+        let form = form(text);
+
+        assert_eq!(form, *expected, "{text}");
+        assert_eq!(
+            Selector::read(&form, ""),
+            Selector::read(text, "shop"),
+            "{text}"
+        );
+    }
+}
+
+/// Each atom is read by its prefix or its word, any other word is a path, and what stands in quotes is a path or a name whole.
+///
+/// Scenario: each atom is read, bare and in quotes that each ending character asks for or that nothing asks for; words of the form are read in quotes and after `./`; and paths whose first part holds a colon or only resembles a word.
+///
+/// Expected behavior:
+/// - each is written with its path from the top, and in quotes only where a character of it ends a word;
+/// - a word of the form in quotes or after `./` is a path.
+#[test]
+fn each_atom_is_read_and_written_in_one_spelling() {
+    assert_forms(&[
+        ("a.py", "//shop/a.py"),
+        ("//a.py", "//a.py"),
+        ("\"a.py\"", "//shop/a.py"),
+        ("\"a b\"", "\"//shop/a b\""),
+        ("\"a\tb\"", "\"//shop/a\tb\""),
+        ("\"a\nb\"", "\"//shop/a\nb\""),
+        ("\"a\rb\"", "\"//shop/a\rb\""),
+        ("\"a(b\"", "\"//shop/a(b\""),
+        ("\"a)b\"", "\"//shop/a)b\""),
+        ("\"a,b\"", "\"//shop/a,b\""),
+        ("\"a=b\"", "\"//shop/a=b\""),
+        ("\"\"", "//shop"),
+        ("unit:src/app", "unit:src/app"),
+        ("unit:\"a b\"", "unit:\"a b\""),
+        ("unit:\"a\"", "unit:a"),
+        ("ext:google.cloud", "ext:google.cloud"),
+        ("ext:\"a=b\"", "ext:\"a=b\""),
+        ("kind:source", "kind:source"),
+        ("kind:test", "kind:test"),
+        ("self", "self"),
+        ("siblings ( self )", "siblings(self)"),
+        ("\"self\"", "//shop/self"),
+        ("\"union\"", "//shop/union"),
+        ("./reach", "//shop/reach"),
+        ("./unit:a", "//shop/unit:a"),
+        ("x/a:b", "//shop/x/a:b"),
+        ("unit", "//shop/unit"),
+        ("Self", "//shop/Self"),
+    ]);
+}
+
+/// A path is read from the base, or from the top where it begins with `//`, its dots and its empty parts read away.
+///
+/// Scenario: paths with one dot, two dots, empty parts and globs are read from the folder `shop`.
+///
+/// Expected behavior:
+/// - each is written as the path from the top that its parts give.
+#[test]
+fn a_path_is_read_from_the_base_or_the_top() {
+    assert_forms(&[
+        ("./x/./a.py", "//shop/x/a.py"),
+        ("../a.py", "//a.py"),
+        ("..", "//"),
+        (".", "//shop"),
+        ("//", "//"),
+        ("//a/../b", "//b"),
+        ("//a//b/", "//a/b"),
+        ("*/a.py", "//shop/*/a.py"),
+        ("//**/x/../a", "//**/a"),
+    ]);
+}
+
+/// An operation is of two selectors, one operator repeated reads from the left, and parentheses are written only where they change what is read.
+///
+/// Scenario: for each two operators, the same or not, three paths are read with the first two in parentheses, with the last two, and, for one operator, with none; and a path in two pairs of parentheses, and an operation in them inside a call.
+///
+/// Expected behavior:
+/// - with the first two in parentheses, the form keeps them where the operators differ and loses them where they are one;
+/// - with the last two, it keeps them;
+/// - with none, it has none;
+/// - the path and the call's operation lose theirs.
+#[test]
+fn an_operation_is_written_with_the_parentheses_that_it_needs() {
+    let operators = ["union", "intersect", "except"];
+    for one in operators {
+        let bare = format!("//a {one} //b {one} //c");
+        assert_forms(&[(&bare, &bare)]);
+        for other in operators {
+            let left = format!("(//a {one} //b) {other} //c");
+            let right = format!("//a {one} (//b {other} //c)");
+            let expected = if one == other { &bare } else { &left };
+
+            assert_forms(&[(&left, expected), (&right, &right)]);
+        }
+    }
+    assert_forms(&[
+        ("((//a))", "//a"),
+        (
+            "reach((//a except //b), avoiding=(//c union //d))",
+            "reach(//a except //b, avoiding=//c union //d)",
+        ),
+    ]);
+}
+
+/// Each call is read with the options that it takes, in any order and with any spaces, and written in one.
+///
+/// Scenario: each call is read with none, `reach` and `dependents` with each option and with both in both orders, `imports` and `importers` with a point, each of the three points among them, and one selector with each blank character between its words.
+///
+/// Expected behavior:
+/// - each is written with `when` before `avoiding`, and one space after each comma.
+#[test]
+fn each_call_is_read_with_its_options_and_written_in_one_order() {
+    assert_forms(&[
+        ("reach(//a)", "reach(//a)"),
+        ("dependents(//a)", "dependents(//a)"),
+        ("imports(//a)", "imports(//a)"),
+        ("importers(//a)", "importers(//a)"),
+        ("units(files(self))", "units(files(self))"),
+        (
+            "reach(//a,avoiding=//b,when=at-import)",
+            "reach(//a, when=at-import, avoiding=//b)",
+        ),
+        (
+            "dependents(//a, when=loaded, avoiding=//b union self)",
+            "dependents(//a, when=loaded, avoiding=//b union self)",
+        ),
+        (
+            "dependents(//a, when=mentioned)",
+            "dependents(//a, when=mentioned)",
+        ),
+        ("reach(//a, avoiding=//b)", "reach(//a, avoiding=//b)"),
+        ("imports(//a, when=loaded)", "imports(//a, when=loaded)"),
+        ("importers(//a, when=loaded)", "importers(//a, when=loaded)"),
+        (
+            "\treach\r\n(\t//a\n,\rwhen = loaded ) union //b\n",
+            "reach(//a, when=loaded) union //b",
+        ),
+    ]);
+}
+
+/// Sixty-four parentheses and calls within each other are read, and as many operands of one operator as a text holds.
+///
+/// Scenario: a path is read inside 64 pairs of parentheses, inside 64 calls, as a set to avoid inside 63 of either, and in a union of 10,000 paths.
+///
+/// Expected behavior:
+/// - each is read, the parentheses as the path.
+#[test]
+fn sixty_four_parentheses_and_calls_and_any_number_of_operands_are_read() {
+    let calls = format!("{}//a{}", "units(".repeat(64), ")".repeat(64));
+    let avoided = format!(
+        "{}reach(//a, avoiding=//b){}",
+        "(".repeat(63),
+        ")".repeat(63)
+    );
+    let long = vec!["//a"; 10_000].join(" union ");
+
+    assert_eq!(
+        form(&format!("{}//a{}", "(".repeat(64), ")".repeat(64))),
+        "//a"
+    );
+    assert_eq!(form(&calls), calls);
+    assert_eq!(form(&avoided), "reach(//a, avoiding=//b)");
+    assert_eq!(form(&long), long);
+}

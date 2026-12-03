@@ -5,9 +5,9 @@
 //! snapshot, the frozen graph, the line that each edge keeps, what the
 //! dotted names give, the external packages and the missing imports, the
 //! view of a graph as it is followed, the components of a view, linking,
-//! the roots of a codebase, a file's kind, and the names of Python's
-//! standard library. It holds no alignment of two graphs, and no reach,
-//! dependents or chain.
+//! the roots of a codebase, a file's kind, the names of Python's standard
+//! library, the text of a selector, and sets. It holds no alignment of two graphs, and no reach,
+//! dependents or chain: no selector is asked of a graph.
 //!
 //! [`roots`] gives what finding a codebase's roots gives, a [`Found`]:
 //! the roots as given, or else each [`Project`]'s folder with how it is
@@ -67,6 +67,11 @@
 //! package, a node that is no file, and a [`Missing`] a missing import;
 //! no view follows either.
 //!
+//! A [`Selector`] is read from its text, and displays as its canonical
+//! form; a text that writes none is a [`Refusal`] at a byte, for a
+//! [`Reason`]. A [`Set`] is what a selector names: some files and external
+//! packages of a graph, or some of its units.
+//!
 //! A graph is of one [`Role`], [`Base`] or [`Head`], and so is each
 //! [`FileId`], [`MechanismId`], [`UnitId`] and [`ExternalId`] that it
 //! gives, so that an id of one role is never given to the graph of the
@@ -117,6 +122,7 @@ mod line;
 mod link;
 mod name;
 mod roots;
+mod select;
 mod snapshot;
 mod stdlib;
 mod view;
@@ -130,6 +136,7 @@ pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice,
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };
+pub use select::{Place, Reason, Refusal, Selector, Set};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use stdlib::standard_library;
 pub use view::{Components, Followed, Point, View};

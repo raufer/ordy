@@ -4,7 +4,7 @@
 use super::planted::{assert_planted_faults, assert_planted_small, line_of};
 
 /// Each fault of the lists and the rows planted in the tree's map: the text that it replaces, the text that it plants, and the text of the map on whose line the finding stands with the finding's message.
-const WHOLE_FAULTS: [(&str, &str, (&str, &str)); 8] = [
+const WHOLE_FAULTS: [(&str, &str, (&str, &str)); 7] = [
     (
         "\"mechanisms\", \"utils\"]\ncontexts",
         "\"mechanisms\", \"utils\", \"utils\"]\ncontexts",
@@ -52,19 +52,11 @@ const WHOLE_FAULTS: [(&str, &str, (&str, &str)); 8] = [
             "`faces` states `of_a_context`, and may depend on no context.",
         ),
     ),
-    (
-        "two crates use.\"\nholds = \"crates\"",
-        "two crates use.\"\nholds = \"contexts\"",
-        (
-            "rows = [",
-            "2 rows hold the contexts, and the contexts need one.",
-        ),
-    ),
 ];
 
 /// Each fault of the lists and the rows read whole is one finding, at the line of its section or its list.
 ///
-/// Scenario: the tree's map is read once for each planted fault of `WHOLE_FAULTS`, each one that only the whole map shows: a list that names a row twice, a list that names a layer with no section, a section that no list names, a row that names no row, a row that may depend on a row above it, `of_a_context` that names no layer, `of_a_context` on a row that reaches no context, and a second row that holds the contexts.
+/// Scenario: the tree's map is read once for each planted fault of `WHOLE_FAULTS`, each one that only the whole map shows: a list that names a row twice, a list that names a layer with no section, a section that no list names, a row that names no row, a row that may depend on a row above it, `of_a_context` that names no layer, and `of_a_context` on a row that reaches no context.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the tree's map;
@@ -77,6 +69,36 @@ fn each_fault_of_the_lists_and_the_rows_read_whole_is_one_finding_at_its_section
             [format!("{}: {message}", line_of(at))]
         );
     }
+}
+
+/// A second row that holds the contexts is a finding at the list of rows, beside those of the crate's section that stood in it.
+///
+/// Scenario: the tree's map is read once, the row `utils` planted as one that holds the contexts, which leaves the section of `utils.spelling` at no crate's place.
+///
+/// Expected behavior:
+/// - the text that the scenario replaces stands in the tree's map;
+/// - the reading gives a finding for the two rows, at the line of `rows`; one for the list of `graph` that names the crate, at its section; and one for the crate's section.
+#[test]
+fn a_second_row_that_holds_the_contexts_is_a_finding_at_the_list_of_rows() {
+    let place = "`may_also_depend_on` names `utils.spelling`, which is no crate's place.";
+
+    assert_eq!(
+        assert_planted_faults(
+            "two crates use.\"\nholds = \"crates\"",
+            "two crates use.\"\nholds = \"contexts\"",
+        ),
+        [
+            format!(
+                "{}: 2 rows hold the contexts, and the contexts need one.",
+                line_of("rows = [")
+            ),
+            format!("{}: {place}", line_of("[crate.\"engine.domain.graph\"]")),
+            format!(
+                "{}: `[crate.utils.spelling]` is at no crate's place.",
+                line_of("[crate.\"utils.spelling\"]")
+            ),
+        ]
+    );
 }
 
 /// Each fault of the contexts and the layers read whole is one finding, at the line of its section.
@@ -189,7 +211,7 @@ const SECTION_FAULTS: [(&str, &str, (&str, &str)); 17] = [
         ),
     ),
     (
-        "may_also_depend_on = [\"engine.domain.facts\"]",
+        "may_also_depend_on = [\"engine.domain.facts\", \"utils.spelling\"]",
         "may_also_depend_on = [\"facts\"]",
         (
             "[crate.\"engine.domain.graph\"]",
@@ -277,7 +299,7 @@ const SECTION_FAULTS: [(&str, &str, (&str, &str)); 17] = [
         ),
     ),
     (
-        "may_also_depend_on = [\"engine.domain.facts\"]",
+        "may_also_depend_on = [\"engine.domain.facts\", \"utils.spelling\"]",
         "may_also_depend_on = [\"engine.domain.facts\", \"tools.model\"]",
         (
             "[crate.\"engine.domain.graph\"]",

@@ -14,7 +14,7 @@ A plan is checked by assuming an import into being: the head is the tree with th
 Sketches:
 
 - **Sketch, [`graph.md`](../graph.md) 5:** `--add`, which makes such a head from the tree, the target's file included, and which graph a command asks; here each head is written out, and so is the rule that the first plan writes, which the second layer's rule file does not hold.
-- **Sketch, [`selector.md`](../selector.md) 5:** that a file under `shop/domain/` is in the unit `domain`, a path that names a directory; here each unit's files are written out.
+- **Sketch, [`rules.md`](../rules.md) 9:** that a file under `shop/domain/` is in the unit `domain`, by how a rule file declares a unit; here each unit's files are written out.
 
 ```toml layer-1
 [graphs.tree]
@@ -112,7 +112,7 @@ The hook's line is one call that reads the harness's event on standard input. Th
 - **Sketch, [`rules.md`](../rules.md) 9:** what a run that judges rules does with a finding of the declarations. A check whose head does not hold the first plan's file, with that plan's rule in its rule file, fails for the rule's two findings, whatever the verdicts of the rules, and every rule is judged all the same. The rules page states what the findings are (1.23 to 1.29 of [`rules.md`](../rules.md)), and is silent on the run, which waits for the command that judges rules. The rule file below does not hold that rule, and no command below shows such a run.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "output.md 9", "rules.md 9", "graph.md 5", "selector.md 5"]
+waits_for = ["output.md 6.1", "output.md 9", "rules.md 9", "graph.md 5"]
 
 [tree]
 "ordy.toml" = '''

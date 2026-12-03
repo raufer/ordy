@@ -2,7 +2,7 @@
 //! A rule's sign says on which graphs it stays kept (4.5 of `docs/spec/rules.md`).
 
 use crate::graph::{Certainty, Graph};
-use crate::rules::{Holds, Verdict};
+use crate::rules::{Holds, Rule, Verdict};
 
 use super::harness::Case;
 use super::held::{law, met, refused};
@@ -26,8 +26,32 @@ pub fn a_rule_holds_where_its_sign_says(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {
+    holds_where_it_says(implementation, random, strategy::rule)
+}
+
+/// Holds, on one case, what [`a_rule_holds_where_its_sign_says`] holds, of a
+/// rule of [`strategy::wide_rule`], whose sets hold globs, units, files and
+/// sets to avoid, each of which takes the sign that 4.4 of the rules page
+/// gives its place.
+///
+/// # Errors
+///
+/// Returns the statement that the case broke, with the case.
+pub fn a_rule_of_wider_sets_holds_where_its_sign_says(
+    implementation: &dyn Implementation,
+    random: &mut Random,
+) -> Result<Case, String> {
+    holds_where_it_says(implementation, random, strategy::wide_rule)
+}
+
+/// Holds 4.5 of the rules page of a rule that `draw` draws.
+fn holds_where_it_says(
+    implementation: &dyn Implementation,
+    random: &mut Random,
+    draw: fn(&mut Random, &Graph) -> Rule,
+) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::AllCertain);
-    let rule = strategy::rule(random, &graph);
+    let rule = draw(random, &graph);
     let smaller = strategy::smaller(random, &graph);
     let larger = strategy::larger(random, &graph);
     let kept = |graph| {

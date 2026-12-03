@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A selector: its atoms, its operators, the point of reach and dependents, and the two names of a member in hand (1.2 to 1.4, 1.6, 3.7 and 3.10 of `docs/spec/selector.md`).
+//! A selector: its atoms, its operators, what reach and dependents are given of their own, and the two names of a member in hand (1.2 to 1.4, 1.6, 1.9, 1.13, 1.14, 3.7, 3.10, 3.21, 7.1 and 7.3 of `docs/spec/selector.md`).
 
 use std::collections::BTreeSet;
 
@@ -9,12 +9,17 @@ use crate::graph::{File, Followed, Kind, Mechanism, Point};
 /// in hand. Nothing else builds one (1.4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Selector {
-    /// The files at these paths, and none where the graph has no file (1.2).
+    /// The files that these paths and globs name (1.2, 1.8, 1.11), each from
+    /// the codebase's top, its parts joined by `/`, the top's own path the
+    /// empty one.
     Paths(Vec<File>),
-    /// The files of the unit of this name, and none where no unit has it (1.3).
+    /// The units of this name or this glob, and none where no unit has it
+    /// (1.3, 1.13).
     Unit(String),
     /// The files of this kind, and none where the graph has none (1.6).
     Kind(Kind),
+    /// The external package of this dotted name, and each under it (1.14).
+    External(String),
     /// The union of two sets (2.1).
     Union(Box<Self>, Box<Self>),
     /// The intersection of two sets (2.2).
@@ -32,6 +37,10 @@ pub enum Selector {
     /// The importers of a set: the files that name its files, by one hop,
     /// up to its own point where it is given one (3.10, 3.11).
     Importers(Box<Self>, Option<Point>),
+    /// The units that hold a file of a set (7.1).
+    Units(Box<Self>),
+    /// The files of a set of units (7.3).
+    Files(Box<Self>),
     /// `self`: the files of the member in hand (4.1).
     Member,
     /// `siblings(self)`: the files of every other member of the subject (4.2).
@@ -55,6 +64,24 @@ impl Selector {
     #[must_use]
     pub const fn kind(kind: Kind) -> Self {
         Self::Kind(kind)
+    }
+
+    /// Returns the selector of the external package `name`.
+    #[must_use]
+    pub fn external(name: &str) -> Self {
+        Self::External(name.to_owned())
+    }
+
+    /// Returns the units of `set`.
+    #[must_use]
+    pub fn units_of(set: Self) -> Self {
+        Self::Units(Box::new(set))
+    }
+
+    /// Returns the files of `set`.
+    #[must_use]
+    pub fn files_of(set: Self) -> Self {
+        Self::Files(Box::new(set))
     }
 
     /// Returns the union of `first` and `second`.
@@ -125,31 +152,50 @@ impl Selector {
         Self::Dependents(Box::new(set), Own::of(followed))
     }
 
+    /// Returns the reach of `set` avoiding `avoided`, given no point and no
+    /// mechanism.
+    #[must_use]
+    pub fn reach_avoiding(set: Self, avoided: Self) -> Self {
+        Self::Reach(Box::new(set), Own::avoiding(avoided))
+    }
+
+    /// Returns the dependents of `set` avoiding `avoided`, given no point and
+    /// no mechanism.
+    #[must_use]
+    pub fn dependents_avoiding(set: Self, avoided: Self) -> Self {
+        Self::Dependents(Box::new(set), Own::avoiding(avoided))
+    }
+
     /// Returns whether the selector holds `self` or `siblings(self)`.
     #[must_use]
     pub fn names_a_member(&self) -> bool {
         match self {
-            Self::Paths(_) | Self::Unit(_) | Self::Kind(_) => false,
+            Self::Paths(_) | Self::Unit(_) | Self::Kind(_) | Self::External(_) => false,
             Self::Member | Self::Siblings => true,
             Self::Union(first, second)
             | Self::Intersection(first, second)
             | Self::Difference(first, second) => first.names_a_member() || second.names_a_member(),
-            Self::Reach(set, _)
-            | Self::Dependents(set, _)
-            | Self::Imports(set, _)
-            | Self::Importers(set, _) => set.names_a_member(),
+            Self::Reach(set, own) | Self::Dependents(set, own) => {
+                set.names_a_member() || own.avoiding.as_deref().is_some_and(Self::names_a_member)
+            }
+            Self::Imports(set, _)
+            | Self::Importers(set, _)
+            | Self::Units(set)
+            | Self::Files(set) => set.names_a_member(),
         }
     }
 }
 
-/// What a reach or a dependents is given of its own: a point, and a set of
-/// mechanisms, each of which it may lack (3.7).
+/// What a reach or a dependents is given of its own: a point, a set of
+/// mechanisms and a set to avoid, each of which it may lack (3.7, 3.21).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Own {
     /// Its point, if it is given one.
     pub when: Option<Point>,
     /// Its mechanisms, if it names any; a set of none names none.
     pub mechanisms: Option<BTreeSet<Mechanism>>,
+    /// The set that its routes avoid, if it is given one.
+    pub avoiding: Option<Box<Selector>>,
 }
 
 impl Own {
@@ -160,6 +206,16 @@ impl Own {
         Self {
             when: Some(followed.up_to),
             mechanisms: followed.mechanisms,
+            avoiding: None,
+        }
+    }
+
+    /// Returns `set` given as the set to avoid, and nothing else.
+    #[must_use]
+    pub fn avoiding(set: Selector) -> Self {
+        Self {
+            avoiding: Some(Box::new(set)),
+            ..Self::default()
         }
     }
 

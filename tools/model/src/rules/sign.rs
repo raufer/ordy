@@ -96,7 +96,7 @@ pub fn holds(rule: &Rule) -> Holds {
 /// at the sign of the place where the name stands.
 fn reads(selector: &Selector, sign: Sign, members: &BTreeSet<Sign>, signs: &mut BTreeSet<Sign>) {
     match selector {
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => {}
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) | Selector::External(_) => {}
         Selector::Member | Selector::Siblings => {
             signs.extend(members.iter().map(|member| match sign {
                 Sign::Positive => *member,
@@ -111,12 +111,17 @@ fn reads(selector: &Selector, sign: Sign, members: &BTreeSet<Sign>, signs: &mut 
             reads(first, sign, members, signs);
             reads(second, sign.flipped(), members, signs);
         }
-        Selector::Reach(set, _)
-        | Selector::Dependents(set, _)
-        | Selector::Imports(set, _)
-        | Selector::Importers(set, _) => {
+        Selector::Reach(set, own) | Selector::Dependents(set, own) => {
+            signs.insert(sign);
+            reads(set, sign, members, signs);
+            if let Some(avoided) = &own.avoiding {
+                reads(avoided, sign.flipped(), members, signs);
+            }
+        }
+        Selector::Imports(set, _) | Selector::Importers(set, _) => {
             signs.insert(sign);
             reads(set, sign, members, signs);
         }
+        Selector::Units(set) | Selector::Files(set) => reads(set, sign, members, signs),
     }
 }

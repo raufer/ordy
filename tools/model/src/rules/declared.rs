@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use crate::graph::{File, Files, Graph, Kind};
-use crate::selector::{Selector, Unbound};
+use crate::selector::{Selector, Set, Unbound, is_named, path_names};
 
 use super::rule::{Form, Rule};
 use super::universe::{Plain, Universe};
@@ -39,16 +39,24 @@ enum Atom<'s> {
 }
 
 impl Atom<'_> {
-    /// Returns the files of `graph` that the atom names (1.2, 1.3 and 1.6
-    /// of `docs/spec/selector.md`).
+    /// Returns the files of `graph` that the atom names (1.2, 1.3, 1.6, 1.8,
+    /// 1.11 and 1.13 of `docs/spec/selector.md`).
     fn files(self, graph: &Graph) -> Files {
         match self {
             Self::Path(path) => graph
                 .file_set()
                 .into_iter()
-                .filter(|file| file == path)
+                .filter(|file| path_names(path, file))
                 .collect(),
-            Self::Unit(name) => graph.unit_files(name),
+            Self::Unit(name) => Set::Units(
+                graph
+                    .units()
+                    .iter()
+                    .map(|unit| unit.name.clone())
+                    .filter(|unit| is_named(name, unit))
+                    .collect(),
+            )
+            .files(graph),
             Self::Kind(kind) => graph.files_of(kind),
         }
     }
@@ -74,11 +82,16 @@ fn atoms(set: &Selector) -> Vec<Atom<'_>> {
         Selector::Union(first, second)
         | Selector::Intersection(first, second)
         | Selector::Difference(first, second) => [atoms(first), atoms(second)].concat(),
-        Selector::Reach(part, _)
-        | Selector::Dependents(part, _)
-        | Selector::Imports(part, _)
-        | Selector::Importers(part, _) => atoms(part),
-        Selector::Member | Selector::Siblings => Vec::new(),
+        Selector::Reach(part, own) | Selector::Dependents(part, own) => [
+            atoms(part),
+            own.avoiding.as_deref().map_or_else(Vec::new, atoms),
+        ]
+        .concat(),
+        Selector::Imports(part, _)
+        | Selector::Importers(part, _)
+        | Selector::Units(part)
+        | Selector::Files(part) => atoms(part),
+        Selector::External(_) | Selector::Member | Selector::Siblings => Vec::new(),
     }
 }
 
@@ -92,6 +105,7 @@ fn named(set: &Plain) -> Vec<Atom<'_>> {
         Plain::Union(first, second)
         | Plain::Intersection(first, second)
         | Plain::Difference(first, second) => [named(first), named(second)].concat(),
+        Plain::Units(part) | Plain::Files(part) => named(part),
     }
 }
 

@@ -35,13 +35,14 @@ mod value;
 #[cfg(test)]
 mod tests;
 
+pub use crate::graph::External;
 pub use beside::Beside;
 pub use borne::{Borne, Way};
 pub use codebase::{Bound, Codebase, Import, Imported, Origin, TOP};
 pub use kind::kind;
 pub use lookup::{Given, Looked, look_up};
 pub use names::{KEYWORDS, module_name, package, writable};
-pub use read::{AsRead, Entering, External, Missing, PARENT_PACKAGE, Statement, Writing, read};
+pub use read::{AsRead, Entering, Missing, PARENT_PACKAGE, Statement, Writing, read};
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };

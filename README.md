@@ -1,6 +1,6 @@
 # ordy
 
-[![ci](https://github.com/reveal-hub/ordy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/reveal-hub/ordy/actions/workflows/ci.yml)
+[![ci](https://github.com/raufer/ordy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/raufer/ordy/actions/workflows/ci.yml)
 
 ordy makes a Python codebase's dependency graph a fact that tools and agents can ask: which imports are allowed, which tests a change owes, what the structure costs.
 

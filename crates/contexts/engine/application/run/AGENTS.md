@@ -26,8 +26,7 @@ Owns:
 - **asked**: the graph that a question is asked of, `Asked`: the one of the files under a folder, the current folder where none is named.
 - **engine**: what answers a question in the engine's own words, `Engine`.
 - **unanswered**: why the folder asked of gives no graph, `Unanswered`.
-- **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`: the set asked of, a second set, a point, a set to avoid, and the sets that narrow the answer.
-- **part**: where in a question a set was given, `Part`.
+- **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`: the set asked of, a second set, a point, a set to avoid, and the sets that narrow the answer, each named by `Part`.
 - **unasked**: why a question has no answer, `Unasked`: its folder's `Unanswered`, a point or a selector that is none, or a set that names nothing.
 - **witness**: the chain that `why` answers with, `Witness`, its hops each a `Hop`, and how surely, `Sure`.
 - **members**: what `reach` and `dependents` answer, `Members`, each with how surely.

@@ -30,13 +30,12 @@ Owns:
 - **command**: a leaf as the program holds it: what it declares, how its words become arguments, how it runs, and a command line that provokes each refusal it lists.
 - **tree**: every command, in order, in the one list that the census of the leaves reads.
 - **command line**: the words after the program's name.
-- **option**: a word of the command line that begins with `-` and is longer than that one character; every other word is positional, but for the value of an option that a leaf takes with one, the word after it where no `=` gives it.
-- **value**: what an option that a leaf takes gives, the text after its `=` or the word after it.
+- **option**: a word of the command line that begins with `-` and is longer than that one character; every other word is positional, but for what an option that a leaf takes gives it: the text after its `=`, or else the word after it.
 - **form**: what a reader is given: the one line, or a rendering.
 - **rendering**: the output laid out for a reader who is no program, as a person at a terminal (`--human`), made from the output alone.
 - **golden**: the committed text of one answer, in one form.
 
-Reads from below: output, line, refusal, reason, setting, code, exit class, next action, description and leaf, the chain and the set, from `formats`; engine, asked, refused, found, question, part, unasked, witness and members, from `run`.
+Reads from below: output, line, refusal, reason, setting, code, exit class, next action, description and leaf, the chain and the set, from `formats`; engine, asked, refused, found, question, unasked, witness and members, from `run`.
 
 Translates at: `cli/src/line/`, which reads the command line, where a caller's words become a call; `cli/src/human/`, where an output becomes a rendering.
 

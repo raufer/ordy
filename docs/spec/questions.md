@@ -149,6 +149,6 @@ Each next action is made from what the program found, never from the caller's wo
 | the spelling of each answer and each refusal | `crates/contexts/engine/application/run/src/spell/tests/questions.rs` |
 | 2.2, the example lines of sections 2 and 3 | `crates/faces/cli/tests/it/questions.rs`, whose goldens are the page's examples, and which holds each against the schema it is valid against |
 | section 2's tables, 2.3, section 3's tables, 3.3, 3.4 | `crates/formats/src/question/tests.rs`, which writes each result out and holds it against the committed schema, and a list cut at 100 |
-| the witness and the reach, against a model | `crates/contexts/engine/domain/graph/tests/it/chains/mod.rs`, which holds them to the graph model on drawn graphs |
+| the witness and the reach, against a model | `crates/contexts/engine/domain/graph/tests/it/chains.rs`, which holds them to the graph model on drawn graphs |
 | for the program, 1.2 to 1.6, 2.1, 3.1 | `crates/hosts/ordy/tests/it/questions.rs`, on a repository written to the disk, asked from its top and from a folder below it |
 | 6.1, 6.2 | `crates/faces/cli/src/human/tests/questions.rs` |

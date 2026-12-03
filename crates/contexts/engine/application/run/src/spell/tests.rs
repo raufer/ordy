@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal; `projects.rs`, the list by project and the two totals of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`.
+//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal; `projects.rs`, the list by project and the two totals of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`; `elsewhere.rs`, the folder of a refusal, never the engine's.
 
 use formats::{Code, Reason};
 
 use super::profile;
-use crate::engine::{Asked, Engine, InMemory, Unanswered};
+use crate::engine::{Asked, InMemory, Unanswered};
 use crate::profile::{
     Cycle, Dropped, Files, Imports, LeftOut, NotThrough, Passed, Profile, Root, Roots, Source,
     Unread, Why,
 };
-use crate::question::{Chain, Members, Question, Unasked};
 
+mod elsewhere;
 mod links;
 mod projects;
 mod questions;
@@ -249,53 +249,6 @@ fn a_profile_of_a_fixed_revision_is_spelled_with_its_id_and_the_producer_with_th
         (earlier.producer.as_str(), later.producer.as_str()),
         ("ordy 0.9.0", "ordy 1.2.3")
     );
-}
-
-/// Answers every question as unanswered, for a folder that the caller never gave: the path that an engine knows a folder by.
-struct Elsewhere;
-
-impl Elsewhere {
-    /// Returns the refusal of every question: the folder unknown, by the engine's own path.
-    fn unknown() -> Unanswered {
-        Unanswered::NoSuchFolder {
-            folder: "/srv/checkouts/known-by-another-path".to_owned(),
-        }
-    }
-}
-
-impl Engine for Elsewhere {
-    fn profile(&self, _: &Asked) -> Result<Profile, Unanswered> {
-        Err(Self::unknown())
-    }
-
-    fn why(&self, _: &Asked, _: &Question) -> Result<Chain, Unasked> {
-        Err(Self::unknown().into())
-    }
-
-    fn reach(&self, _: &Asked, _: &Question) -> Result<Members, Unasked> {
-        Err(Self::unknown().into())
-    }
-
-    fn dependents(&self, _: &Asked, _: &Question) -> Result<Members, Unasked> {
-        Err(Self::unknown().into())
-    }
-}
-
-/// The folder of a refusal is the one that was asked of, and never one that the engine answers with.
-///
-/// Scenario: an engine that answers `nope` as unanswered for another path, the one that it knows the folder by, is asked the profile of `nope`.
-///
-/// Expected behavior:
-/// - the refusal's `folder` is `nope`, as it was asked;
-/// - the refusal's details hold nothing of the engine's own path.
-#[test]
-fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s() {
-    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT)
-        .unwrap_err()
-        .refusal;
-
-    assert_eq!(refusal.details()["folder"], "nope");
-    assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
 }
 
 /// A refusal as a test reads it: its reason, its code, and each key of its details with its text.

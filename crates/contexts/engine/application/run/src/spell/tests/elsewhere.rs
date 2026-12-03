@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The folder of a refusal: the one that was asked of, and never a path that the engine knows the folder by.
+
+use super::AT;
+use crate::engine::{Asked, Engine, Unanswered};
+use crate::profile::Profile;
+use crate::question::{Chain, Members, Question, Unasked};
+use crate::spell::profile;
+
+/// Answers every question as unanswered, for a folder that the caller never gave: the path that an engine knows a folder by.
+struct Elsewhere;
+
+impl Elsewhere {
+    /// Returns the refusal of every question: the folder unknown, by the engine's own path.
+    fn unknown() -> Unanswered {
+        Unanswered::NoSuchFolder {
+            folder: "/srv/checkouts/known-by-another-path".to_owned(),
+        }
+    }
+}
+
+impl Engine for Elsewhere {
+    fn profile(&self, _: &Asked) -> Result<Profile, Unanswered> {
+        Err(Self::unknown())
+    }
+
+    fn why(&self, _: &Asked, _: &Question) -> Result<Chain, Unasked> {
+        Err(Self::unknown().into())
+    }
+
+    fn reach(&self, _: &Asked, _: &Question) -> Result<Members, Unasked> {
+        Err(Self::unknown().into())
+    }
+
+    fn dependents(&self, _: &Asked, _: &Question) -> Result<Members, Unasked> {
+        Err(Self::unknown().into())
+    }
+}
+
+/// The folder of a refusal is the one that was asked of, and never one that the engine answers with.
+///
+/// Scenario: an engine that answers `nope` as unanswered for another path, the one that it knows the folder by, is asked the profile of `nope`.
+///
+/// Expected behavior:
+/// - the refusal's `folder` is `nope`, as it was asked;
+/// - the refusal's details hold nothing of the engine's own path.
+#[test]
+fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s() {
+    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT)
+        .unwrap_err()
+        .refusal;
+
+    assert_eq!(refusal.details()["folder"], "nope");
+    assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
+}

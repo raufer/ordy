@@ -177,7 +177,7 @@ fn no_object_of_a_decision_is_closed_in_the_schema() {
         value["tests"][0]["planted"] = json!(true);
     });
     let whole = planted(EVERYTHING, |value| {
-        value["reasons"][0]["planted"] = json!(true)
+        value["reasons"][0]["planted"] = json!(true);
     });
 
     let schema: Value = serde_json::from_str(DECISION_SCHEMA).unwrap();
@@ -202,7 +202,7 @@ fn a_decision_that_the_reader_refuses_for_its_version_a_field_or_a_word_fails_th
         planted(EXAMPLE, |value| value["decision"] = json!("partial")),
         planted(EXAMPLE, |value| value["tests"][0]["by"] = json!("graph")),
         planted(EVERYTHING, |value| {
-            value["reasons"][0]["by"] = json!("full")
+            value["reasons"][0]["by"] = json!("full");
         }),
     ];
 

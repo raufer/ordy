@@ -136,7 +136,7 @@ fn a_record_that_the_reader_refuses_is_a_failed_comparer() {
         ),
         (
             changed(1, |decision| {
-                decision["tests"][0]["path"] = json!("a/../b.py")
+                decision["tests"][0]["path"] = json!("a/../b.py");
             }),
             line(2, &held("a/../b.py", "each test's path names a file")),
         ),

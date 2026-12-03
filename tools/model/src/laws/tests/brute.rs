@@ -6,6 +6,8 @@
 //! edges followed, the edges that files name, a route and a chain are those
 //! of `hops.rs`, read by brute force from the graph page.
 
+pub(super) mod spelled;
+
 use std::collections::BTreeMap;
 
 use crate::graph::{Certainty, File, Files, Graph, Kind};
@@ -16,11 +18,11 @@ use crate::rules::{
 };
 use crate::selector::Selector;
 
+use self::spelled::{globbed, stands};
 use super::hops::{chain, edges, named};
 use super::sets::{
     Hand, Reading, an_atom_names, flip, flipped, kind_of, names, naming, patterns, set,
 };
-use super::spelled::{globbed, stands};
 
 /// What a reading finds of a rule: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;

@@ -9,8 +9,8 @@ use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Kind};
 use crate::rules::{Plain, Unmatched};
 use crate::selector::Selector;
 
+use super::brute::spelled::{globbed, stands};
 use super::hops::{edges, named, routed};
-use super::spelled::{globbed, stands};
 
 /// A reading: the graph at a positive place, then the one at a negative
 /// place, the edges that a reach or a dependents follows for what it is not

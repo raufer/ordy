@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The written form reads back (8.25, 8.27 and 8.28 of `docs/spec/selector.md`).
 
-use super::harness::Case;
-use super::held::{law, met};
-use super::implementation::Implementation;
-use super::random::Random;
-use super::strategy::{self, Hand, Mix};
+use super::super::harness::Case;
+use super::super::held::{law, met};
+use super::super::implementation::Implementation;
+use super::super::random::Random;
+use super::super::strategy::{self, Hand, Mix};
 
 /// The folders of a tree of [`strategy::tree`] that a text is read from.
 const BASES: [&str; 4] = ["", "app", "app/web", "lib"];

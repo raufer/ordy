@@ -17,21 +17,22 @@ type Reading = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;
 /// The text of the brute-force reading, as the crate is built from it.
 const BRUTE: &str = include_str!("brute.rs");
 
-/// The text of the brute-force reading of the edges followed and named and
-/// the routes, as the crate is built from it.
+/// The text of the brute-force reading of the edges and the routes.
 const HOPS: &str = include_str!("hops.rs");
 
-/// The text of the brute-force reading of the sets, as the crate is built
-/// from it.
+/// The text of the brute-force reading of the sets.
 const SETS: &str = include_str!("sets.rs");
+
+/// The text of the brute-force reading of what paths stand for.
+const SPELLED: &str = include_str!("brute/spelled.rs");
 
 /// The four files of the brute-force reading, each with its module as a
 /// path from the crate's root.
-const READING: [(&str, [&str; 3]); 4] = [
-    (BRUTE, ["laws", "tests", "brute"]),
-    (HOPS, ["laws", "tests", "hops"]),
-    (SETS, ["laws", "tests", "sets"]),
-    (include_str!("spelled.rs"), ["laws", "tests", "spelled"]),
+const READING: [(&str, &[&str]); 4] = [
+    (BRUTE, &["laws", "tests", "brute"]),
+    (HOPS, &["laws", "tests", "hops"]),
+    (SETS, &["laws", "tests", "sets"]),
+    (SPELLED, &["laws", "tests", "brute", "spelled"]),
 ];
 
 /// The two readings that each fault's test runs: the brute-force reading,
@@ -345,7 +346,7 @@ fn expand(tree: &str, prefix: &[String], paths: &mut Vec<(Vec<String>, Option<St
 
 /// Returns `path`, written from the module `here`, as a path from the
 /// crate's root: `crate`, `super` and `self` resolved.
-fn from_the_root(path: &[String], here: [&str; 3]) -> Vec<String> {
+fn from_the_root(path: &[String], here: &[&str]) -> Vec<String> {
     let mut resolved: Vec<String> = here.iter().map(|&segment| segment.to_owned()).collect();
     let mut rest = path.iter().peekable();
     match rest.peek().map(|segment| segment.as_str()) {
@@ -397,7 +398,7 @@ fn statements(text: &str) -> (Vec<String>, String) {
 /// `here`: each path of a `use` into `rules`, `selector` or `graph` that is
 /// not one type taken by its own name, and each path into them that stands
 /// outside a `use`.
-fn reaches_into_the_model(text: &str, here: [&str; 3]) -> Vec<String> {
+fn reaches_into_the_model(text: &str, here: &[&str]) -> Vec<String> {
     let (uses, rest) = statements(text);
     let mut faults = Vec::new();
     for statement in &uses {
@@ -428,7 +429,7 @@ fn reaches_into_the_model(text: &str, here: [&str; 3]) -> Vec<String> {
 
 /// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in any of its four files.
 ///
-/// Scenario: the texts of `brute.rs`, `hops.rs`, `sets.rs` and `spelled.rs`, as the crate is built from them, are read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from each file's own module; then the reading of `brute.rs` is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
+/// Scenario: the texts of `brute.rs`, `hops.rs`, `sets.rs` and `brute/spelled.rs`, as the crate is built from them, are read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from each file's own module; then the reading of `brute.rs` is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
 ///
 /// Expected behavior:
 /// - the four files take types from each of the three modules, and none has a fault: no alias of a module, no function and no path into them outside a `use`;
@@ -465,10 +466,10 @@ fn the_brute_force_reading_reaches_nothing_of_the_model_but_types() {
 
     let faults: Vec<String> = READING
         .iter()
-        .flat_map(|(text, here)| reaches_into_the_model(text, *here))
+        .flat_map(|(text, here)| reaches_into_the_model(text, here))
         .collect();
     let planted_faults = planted.map(|line| {
-        reaches_into_the_model(&format!("{line}{BRUTE}"), ["laws", "tests", "brute"]).len()
+        reaches_into_the_model(&format!("{line}{BRUTE}"), &["laws", "tests", "brute"]).len()
     });
 
     assert!(

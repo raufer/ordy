@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 /// Returns whether `path` stands for the file at `file`, or for a folder
 /// above it: for the file's path cut at any of its `/`, or cut to nothing.
-pub(super) fn stands(path: &str, file: &str) -> bool {
+pub(crate) fn stands(path: &str, file: &str) -> bool {
     globbed(path, file)
         || path.is_empty()
         || globbed(path, "")
@@ -15,7 +15,7 @@ pub(super) fn stands(path: &str, file: &str) -> bool {
 }
 
 /// Returns whether `glob` stands for the whole of `text`.
-pub(super) fn globbed(glob: &str, text: &str) -> bool {
+pub(crate) fn globbed(glob: &str, text: &str) -> bool {
     let glob: Vec<char> = format!("{glob}/").chars().collect();
     let whole = if text.is_empty() {
         String::new()

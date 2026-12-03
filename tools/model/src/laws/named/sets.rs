@@ -6,12 +6,12 @@ use std::collections::BTreeSet;
 use crate::graph::{Edges, Graph};
 use crate::selector::{Node, Nodes, Own, Selector, Set};
 
-use super::harness::Case;
-use super::held::{law, met, refused};
-use super::implementation::Implementation;
-use super::order::shuffled_selector;
-use super::random::Random;
-use super::strategy::{self, Hand, Mix};
+use super::super::harness::Case;
+use super::super::held::{law, met, refused};
+use super::super::implementation::Implementation;
+use super::super::order::shuffled_selector;
+use super::super::random::Random;
+use super::super::strategy::{self, Hand, Mix};
 
 /// An operator over sets of files.
 type Operator = fn(Selector) -> Selector;

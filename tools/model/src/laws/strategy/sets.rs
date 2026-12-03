@@ -62,10 +62,10 @@ const NAMES: [&str; 6] = [
 /// The names of which [`set`] takes some for an external package.
 const OUTSIDE: [&str; 5] = ["google", "google.cloud", "googleapis", "httpx", "absent"];
 
-/// Returns a tree: a graph of each path of [`FILES`] two times in three, and
+/// Returns a tree: a graph of each path of `FILES` two times in three, and
 /// always of the first two; an edge between two distinct files once in four,
 /// drawn as [`edge`] draws one; an edge from a file into a package of
-/// [`PACKAGES`] once in six, with a hop word of [`edge`]'s; each file in one
+/// `PACKAGES` once in six, with a hop word of [`edge`]'s; each file in one
 /// of three units or in none, each as likely, a unit that holds none once in
 /// two left out; and each file a test file once in four.
 #[must_use]
@@ -115,7 +115,7 @@ fn outside(random: &mut Random, file: &str, package: &str) -> External {
 }
 
 /// Returns `graph`, of [`tree`], with a certain edge added between two
-/// distinct files once in four, and one into a package of [`PACKAGES`] once
+/// distinct files once in four, and one into a package of `PACKAGES` once
 /// in six.
 #[must_use]
 pub fn grown(random: &mut Random, graph: &Graph) -> Graph {

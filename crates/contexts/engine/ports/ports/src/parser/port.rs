@@ -26,4 +26,11 @@ pub trait Parser {
     /// is one for every file that this parser reads, and the content id of
     /// `bytes`, which is the key that the facts are kept under.
     fn facts(&self, bytes: &[u8]) -> Facts;
+
+    /// Returns the bytes of stack that reading one file takes on the thread
+    /// that calls [`facts`](Self::facts), where the parser reads on that
+    /// thread, such as when the system gives it no thread of its own: a
+    /// caller that reads files on threads of its own gives each at least
+    /// this many, so that the parser's bound of depth holds there too.
+    fn stack(&self) -> usize;
 }

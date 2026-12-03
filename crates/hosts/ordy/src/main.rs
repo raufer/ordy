@@ -4,7 +4,9 @@
 //! This is the one place that writes to standard output or standard error
 //! (OUT-001). It composes the engine from its adapters, the working trees
 //! of git's repositories, which no variable of the process changes,
-//! Ruff's parser and the reader of projects' files, and hands the command
+//! Ruff's parser and the reader of projects' files, with as many threads
+//! as the machine runs at once, fewer where [`THREADS`] asks for fewer,
+//! and hands the command
 //! tree over that engine the words after the program's name and the value
 //! of the variable that asks for a form, each as the process gives it with
 //! no byte replaced, and its own version, the one that its manifest states.
@@ -19,6 +21,9 @@ use std::io::Write as _;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+/// The variable of the process that lowers the number of threads that read a codebase's files.
+const THREADS: &str = "ORDY_THREADS";
+
 /// Runs the program, and returns the exit status: the answer's own, or `1` when the answer could not be written.
 #[expect(
     clippy::disallowed_methods,
@@ -27,10 +32,12 @@ use std::sync::Arc;
 fn main() -> ExitCode {
     let words: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let setting = std::env::var_os(cli::OUTPUT);
+    let available = std::thread::available_parallelism().ok();
     let engine = run::Building::new(run::Outside {
         trees: tree_git::Repositories,
         parser: parse_ruff::Ruff,
         projects: project_files::ProjectFiles,
+        threads: run::Threads::of(available, std::env::var_os(THREADS).as_deref()),
     });
     let answered = cli::answer(
         &cli::tree(Arc::new(engine)),

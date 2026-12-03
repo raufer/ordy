@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What is held with no disk: the exclude rules of a listing, as the walk
 //! hands them over and asks them, which a disk that folds case cannot be
-//! made to show; and the words in which a failure of the library's is
-//! said.
+//! made to show; when a listing opens the repository's objects; and the
+//! words in which a failure of the library's is said.
 
 use gix::error::ResultExt as _;
 use gix::ignore::Search;
 
 use super::disk::What;
-use super::failure::in_no_words_of_a_file;
+use super::failure::{in_no_words_of_a_file, unreadable};
 use super::fold::Fold;
-use super::rules::Excludes;
+use super::rules::{Excludes, read_left_off};
 use super::walk::Rules;
 
 /// The rules of a folder that the walk has left are asked no longer.
@@ -73,4 +73,59 @@ fn a_failure_of_the_library_s_is_said_in_the_system_s_words_or_in_the_adapter_s_
             Some(otherwise.to_owned()),
         ]
     );
+}
+
+/// A listing opens the repository's objects only for a folder's rules that a sparse checkout left off the disk, and once however many it asks.
+///
+/// Scenario: an index holds `a.py` and `pkg/.gitignore` on the disk, and `deep/.gitignore` and `out/.gitignore`, which a sparse checkout left off; the rules of `.gitignore`, `a.py`, `pkg/.gitignore`, `out/.gitignore` and `deep/.gitignore` are asked in turn, of objects whose opening is counted and fails as a folder moved aside does.
+///
+/// Expected behavior:
+/// - the rules of `.gitignore`, `a.py` and `pkg/.gitignore` are none, and no opening is asked for them;
+/// - those of `out/.gitignore` and `deep/.gitignore` are each refused, in the system's words for the failed opening;
+/// - the objects are asked to open once in all.
+#[test]
+fn a_listing_opens_the_objects_once_and_only_for_rules_left_off_the_disk() {
+    use gix::bstr::ByteSlice as _;
+    use gix::index::entry::{Flags, Mode, Stat};
+
+    let kind = gix::hash::Kind::Sha1;
+    let mut index = gix::index::State::new(kind);
+    for (path, flags) in [
+        ("a.py", Flags::empty()),
+        ("deep/.gitignore", Flags::SKIP_WORKTREE),
+        ("out/.gitignore", Flags::SKIP_WORKTREE),
+        ("pkg/.gitignore", Flags::empty()),
+    ] {
+        let id = gix::ObjectId::null(kind);
+        index.dangerously_push_entry(
+            Stat::default(),
+            id,
+            flags,
+            Mode::FILE,
+            path.as_bytes().as_bstr(),
+        );
+    }
+    index.sort_entries();
+    let moved_aside = || std::io::Error::from_raw_os_error(2);
+    let opened = std::cell::OnceCell::new();
+    let asked = std::cell::Cell::new(0_usize);
+    let open = || {
+        asked.set(asked.get() + 1);
+        Err::<gix::odb::Handle, _>(moved_aside())
+    };
+
+    let on_disk = [".gitignore", "a.py", "pkg/.gitignore"]
+        .map(|rules| read_left_off(&index, rules.as_bytes(), &opened, open));
+    let asked_on_disk = asked.get();
+    let left = ["out/.gitignore", "deep/.gitignore"]
+        .map(|rules| read_left_off(&index, rules.as_bytes(), &opened, open));
+
+    assert_eq!(on_disk, [Ok(None), Ok(None), Ok(None)]);
+    assert_eq!(asked_on_disk, 0, "no opening for rules on the disk");
+    let refused = Err(unreadable(
+        "The rules of a folder that a sparse checkout left off the disk",
+        &moved_aside(),
+    ));
+    assert_eq!(left, [refused.clone(), refused]);
+    assert_eq!(asked.get(), 1, "the objects are asked to open once");
 }

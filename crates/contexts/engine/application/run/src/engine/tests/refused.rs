@@ -7,6 +7,7 @@ use ports::{
 };
 
 use super::{importing, shop};
+use crate::build::Threads;
 use crate::engine::{Asked, Building, Engine, Outside, Unanswered};
 
 /// Gives no working tree at any folder, refusing each as it holds.
@@ -37,6 +38,7 @@ fn the_engine_says_why_a_folder_has_no_working_tree_in_its_own_words() {
             trees: Refusing(refused),
             parser: MemoryParser::new(importing(&[])),
             projects: MemoryProjects::new(),
+            threads: Threads::ONE,
         })
         .profile(&Asked::at("here"))
     };
@@ -172,6 +174,7 @@ fn a_working_tree_whose_entries_or_bytes_cannot_be_read_is_a_folder_that_could_n
             trees: Failing { entries },
             parser: MemoryParser::new(importing(&[])),
             projects: MemoryProjects::new(),
+            threads: Threads::ONE,
         })
         .profile(&Asked::at("here"))
     };
@@ -240,6 +243,7 @@ fn a_working_tree_whose_entries_are_no_tree_s_is_unanswered_with_the_path_that_s
             trees: Listing(entries),
             parser: MemoryParser::new(importing(&[])),
             projects: MemoryProjects::new(),
+            threads: Threads::ONE,
         };
         Building::new(outside).profile(&Asked::at("shop"))
     };

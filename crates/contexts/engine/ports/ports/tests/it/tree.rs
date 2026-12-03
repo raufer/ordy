@@ -9,9 +9,9 @@ use ordy_ports::{
     Tree, TreeError, TreePath, WorkingTrees as _,
 };
 use ports_suite::tree::{
-    Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
-    assert_names_one_revision, assert_reads_links_through, assert_refuses, assert_refuses_folders,
-    assert_stands_at, assert_tells, assert_tokens_as_asked,
+    Prepared, assert_follows_bytes, assert_gives, assert_gives_bytes_to_threads, assert_holds,
+    assert_is_cut, assert_knows_no, assert_names_one_revision, assert_reads_links_through,
+    assert_refuses, assert_refuses_folders, assert_stands_at, assert_tells, assert_tokens_as_asked,
 };
 
 /// Returns the in-memory form of `prepared`, at the fixed revision `id`.
@@ -111,6 +111,22 @@ fn the_in_memory_form_gives_its_tokens_as_they_are_asked() {
     let tree = held(&prepared, "r1").expect("a prepared tree stands in memory");
 
     assert_tokens_as_asked(&tree, &prepared);
+}
+
+/// The in-memory form gives its files' bytes to several threads at once.
+///
+/// Scenario: the suite's base stands in memory, and four threads that start together each ask once for the bytes of every file, from a file of its own on in the order of the paths.
+///
+/// Expected behavior:
+/// - the prepared tree holds two files or more;
+/// - each thread is given each file's bytes as the base holds them.
+#[test]
+fn the_in_memory_form_gives_its_files_bytes_to_several_threads_at_once() {
+    let prepared = Prepared::base();
+
+    let tree = held(&prepared, "r1").expect("a prepared tree stands in memory");
+
+    assert_gives_bytes_to_threads(&tree, &prepared);
 }
 
 /// The in-memory form refuses what is no file of it.

@@ -19,6 +19,6 @@ cargo nextest run -p ordy-ports-suite  # the suite's own proof: each lie, and th
 ## Pointers
 
 - [`src/tree/mod.rs`](src/tree/mod.rs), the files of a tree's checks and what each holds
-- [`src/parser/checks.rs`](src/parser/checks.rs), the one check of a parser
+- [`src/parser/checks.rs`](src/parser/checks.rs) and [`stack.rs`](src/parser/stack.rs), a parser's two checks
 - [`src/project/checks.rs`](src/project/checks.rs), the one check of a reader of projects' files
 - [`../ports/AGENTS.md`](../ports/AGENTS.md), the traits and their words

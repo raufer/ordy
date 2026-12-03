@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Every alternative of every sum, by the index that minor 0 writes for it.
+//! Every alternative of every sum, by the index that minor 0 writes for it,
+//! and of every sum that minor 1 brings, by the index that minor 1 writes.
 //! Each index is given by a `match` that names every alternative, so that an
 //! alternative added anywhere, at the end too, stops this file from
 //! building: an alternative added is a new major, and `VERSION` changes in
@@ -10,8 +11,8 @@ use std::num::NonZeroU32;
 use serde::Serialize;
 
 use crate::{
-    Body, Cap, Change, Clause, Defined, Extent, Guard, Imported, Origin, ParseStatus, VERSION,
-    Version, Within,
+    Autouse, Body, Cap, Change, Clause, Defined, Extent, FixtureName, FixtureValue, Guard,
+    Imported, Origin, ParseStatus, Requested, VERSION, Within,
 };
 
 /// Returns the first byte that the codec writes for `value`: the index of its alternative.
@@ -224,14 +225,14 @@ fn what_a_file_says() -> Vec<(u8, u8)> {
 /// Scenario: every alternative of each of the eleven sums is encoded alone, and its first byte is read beside the index that this file's matches give it.
 ///
 /// Expected behavior:
-/// - the version that the indices belong to is 2.0;
+/// - the indices belong to major 2, whose every minor writes them so;
 /// - `Clause` writes 0 to 3, each of the first three with and without a `finally`, `Guard` 0 to 6, `Body` 0 to 2, `Within` 0 and 1, `Imported` 0 to 2, `Origin` 0 and 1, `ParseStatus` 0 to 3, `Cap` 0, `Defined` 0 to 2, `Change` 0 to 3 and `Extent` 0 and 1, each its match's index.
 #[test]
 fn every_alternative_of_every_sum_is_written_as_the_index_that_minor_0_gives_it() {
     let mut seen = where_a_statement_stands();
     seen.extend(what_a_file_says());
 
-    assert_eq!(VERSION, Version { major: 2, minor: 0 });
+    assert_eq!(VERSION.major, 2);
     let indices: Vec<u8> = seen.iter().map(|(_, index)| *index).collect();
     assert_eq!(
         indices,
@@ -240,6 +241,105 @@ fn every_alternative_of_every_sum_is_written_as_the_index_that_minor_0_gives_it(
             0, 0, 0, 0, 1, 1, 1, 0, 2, 2, 0, 0, 2, 3, 1
         ]
     );
+    for (wrote, index) in &seen {
+        assert_eq!(wrote, index);
+    }
+}
+
+/// Returns the index of `name`.
+const fn fixture_name(name: &FixtureName) -> u8 {
+    match name {
+        FixtureName::Function => 0,
+        FixtureName::Given(_) => 1,
+        FixtureName::Computed => 2,
+    }
+}
+
+/// Returns the index of `autouse`.
+const fn autouse(autouse: Autouse) -> u8 {
+    match autouse {
+        Autouse::Absent => 0,
+        Autouse::False => 1,
+        Autouse::True => 2,
+        Autouse::Computed => 3,
+    }
+}
+
+/// Returns the index of `requested`.
+const fn requested(requested: &Requested) -> u8 {
+    match requested {
+        Requested::Parameter { .. } => 0,
+        Requested::UseFixtures { .. } => 1,
+        Requested::Value { .. } => 2,
+    }
+}
+
+/// Returns the index of `value`.
+const fn fixture_value(value: &FixtureValue) -> u8 {
+    match value {
+        FixtureValue::Named(_) => 0,
+        FixtureValue::Computed => 1,
+    }
+}
+
+/// Every alternative of each sum that minor 1 brings is written as its index, in the order that its type declares.
+///
+/// Scenario: every alternative of `FixtureName`, `Autouse`, `Requested` and `FixtureValue` is encoded alone, and its first byte is read beside the index that this file's matches give it.
+///
+/// Expected behavior:
+/// - the version that writes them is 2.1;
+/// - `FixtureName` writes 0 to 2, `Autouse` 0 to 3, `Requested` 0 to 2 and `FixtureValue` 0 and 1, each its match's index.
+#[test]
+fn every_alternative_of_minor_1_s_sums_is_written_as_its_index() {
+    let names = [
+        FixtureName::Function,
+        FixtureName::Given(String::new()),
+        FixtureName::Computed,
+    ];
+    let autouses = [
+        Autouse::Absent,
+        Autouse::False,
+        Autouse::True,
+        Autouse::Computed,
+    ];
+    let requesteds = [
+        Requested::Parameter {
+            name: String::new(),
+            defaulted: false,
+        },
+        Requested::UseFixtures {
+            called: None,
+            names: Vec::new(),
+            extent: Extent::Whole,
+        },
+        Requested::Value {
+            called: None,
+            value: FixtureValue::Computed,
+        },
+    ];
+    let values = [FixtureValue::Named(String::new()), FixtureValue::Computed];
+
+    let mut seen: Vec<(u8, u8)> = Vec::new();
+    seen.extend(
+        names
+            .iter()
+            .map(|value| (written(value), fixture_name(value))),
+    );
+    seen.extend(autouses.map(|value| (written(&value), autouse(value))));
+    seen.extend(
+        requesteds
+            .iter()
+            .map(|value| (written(value), requested(value))),
+    );
+    seen.extend(
+        values
+            .iter()
+            .map(|value| (written(value), fixture_value(value))),
+    );
+
+    assert_eq!((VERSION.major, VERSION.minor), (2, 1));
+    let indices: Vec<u8> = seen.iter().map(|(_, index)| *index).collect();
+    assert_eq!(indices, [0, 1, 2, 0, 1, 2, 3, 0, 1, 2, 0, 1]);
     for (wrote, index) in &seen {
         assert_eq!(wrote, index);
     }

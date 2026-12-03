@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The facts as each minor writes them: minor 0's fields, then the lists
+//! that minor 1 appends after them, so that the reader reads the bytes of
+//! either minor.
+
+use serde::Deserialize;
+
+use crate::file::{
+    Chain, Definition, Enclosure, Facts, Fixture, Header, Import, Literal, Names, Pragma, Request,
+};
+
+/// Holds what minor 0 writes: the facts' fields up to `all`, in the order of
+/// [`Facts`], which writes them first.
+#[derive(Deserialize)]
+pub(super) struct Minor0 {
+    /// The header.
+    header: Header,
+    /// The enclosures.
+    enclosures: Vec<Enclosure>,
+    /// The definitions.
+    definitions: Vec<Definition>,
+    /// The imports.
+    imports: Vec<Import>,
+    /// The statements that change `__lazy_modules__`.
+    lazy_modules: Vec<Names>,
+    /// The statements that change `__all__`.
+    all: Vec<Names>,
+}
+
+/// Holds what minor 1 appends after minor 0's fields, in the order of
+/// [`Facts`]: each list empty in the bytes of minor 0, which do not write it.
+#[derive(Default, Deserialize)]
+pub(super) struct Minor1 {
+    /// The strings.
+    strings: Vec<Literal>,
+    /// The chains.
+    chains: Vec<Chain>,
+    /// The fixtures.
+    fixtures: Vec<Fixture>,
+    /// The requests.
+    requests: Vec<Request>,
+    /// The statements that change `pytest_plugins`.
+    pytest_plugins: Vec<Names>,
+    /// The pragmas.
+    pragmas: Vec<Pragma>,
+}
+
+/// Returns the facts that minor 0's fields and minor 1's lists hold together.
+pub(super) fn joined(minor0: Minor0, minor1: Minor1) -> Facts {
+    Facts {
+        header: minor0.header,
+        enclosures: minor0.enclosures,
+        definitions: minor0.definitions,
+        imports: minor0.imports,
+        lazy_modules: minor0.lazy_modules,
+        all: minor0.all,
+        strings: minor1.strings,
+        chains: minor1.chains,
+        fixtures: minor1.fixtures,
+        requests: minor1.requests,
+        pytest_plugins: minor1.pytest_plugins,
+        pragmas: minor1.pragmas,
+    }
+}

@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The facts of one file, whole: its header, and what it defines, imports
-//! and lists, each in the order that the file writes it.
+//! and lists, each in the order that the file writes it; then what minor 1
+//! of the codec appends: its dotted strings, its chains, what pytest reads
+//! of it, and its pragmas.
 
 use serde::{Deserialize, Serialize};
 
+use super::chain::Chain;
 use super::definition::Definition;
 use super::header::{Extractor, Header, ParseStatus};
 use super::import::Import;
 use super::names::Names;
+use super::pragma::Pragma;
+use super::pytest::{Fixture, Request};
+use super::string::Literal;
 use super::within::{Enclosure, Within};
 
 /// Holds what one file says, as written, from its bytes and its extractor
@@ -15,7 +21,9 @@ use super::within::{Enclosure, Within};
 ///
 /// Each list is in the order that the file writes its items, so that the
 /// same bytes give the same facts whatever reads them, and in whatever
-/// order a tree's files are read.
+/// order a tree's files are read. The lists from `strings` on are those that
+/// minor 1 of the codec appends: facts read from the bytes of minor 0 hold
+/// none, and are not [`Facts::whole`] for an extractor that reads them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Facts {
     /// What read the file, which bytes, and how far.
@@ -35,6 +43,21 @@ pub struct Facts {
     /// Each statement at the module's top level that sets, extends, removes
     /// from or deletes its `__all__`.
     pub all: Vec<Names>,
+    /// Each text of a string literal that reads as a dotted name, once in
+    /// each innermost enclosure.
+    pub strings: Vec<Literal>,
+    /// Each attribute chain on a name that an import binds, once in each
+    /// innermost enclosure.
+    pub chains: Vec<Chain>,
+    /// Each fixture that the file defines.
+    pub fixtures: Vec<Fixture>,
+    /// Each request of a fixture that the file writes.
+    pub requests: Vec<Request>,
+    /// Each statement at the module's top level that sets, extends, removes
+    /// from or deletes its `pytest_plugins`.
+    pub pytest_plugins: Vec<Names>,
+    /// Each directive to a tool that the file's comments write.
+    pub pragmas: Vec<Pragma>,
 }
 
 impl Facts {
@@ -65,6 +88,12 @@ impl Facts {
     ///     imports: Vec::new(),
     ///     lazy_modules: Vec::new(),
     ///     all: Vec::new(),
+    ///     strings: Vec::new(),
+    ///     chains: Vec::new(),
+    ///     fixtures: Vec::new(),
+    ///     requests: Vec::new(),
+    ///     pytest_plugins: Vec::new(),
+    ///     pragmas: Vec::new(),
     /// };
     ///
     /// assert_eq!(facts.within(Some(1)), [&class, &Within::Guard(Guard::If)]);

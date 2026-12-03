@@ -2,7 +2,10 @@
 //! Reads a text under the one grammar of the extractor, and gives its
 //! statements and its parse status in the facts' words.
 
+use std::ops::Range;
+
 use facts::{ParseStatus, Unparsed};
+use ruff_python_ast::token::TokenKind;
 use ruff_python_ast::{Mod, PythonVersion, Stmt};
 use ruff_python_parser::{Mode, ParseOptions, Parsed};
 
@@ -27,6 +30,15 @@ impl Tree {
             Mod::Module(module) => &module.body,
             Mod::Expression(_) => &[],
         }
+    }
+
+    /// Returns where each comment of the text stands, from its `#` to the
+    /// end of its line, in the order written.
+    pub(crate) fn comments(&self) -> impl Iterator<Item = Range<usize>> {
+        self.0.tokens().iter().filter_map(|token| {
+            let (kind, range) = token.as_tuple();
+            (kind == TokenKind::Comment).then(|| range.start().to_usize()..range.end().to_usize())
+        })
     }
 
     /// Returns the parse status: valid, or refused at each place that the

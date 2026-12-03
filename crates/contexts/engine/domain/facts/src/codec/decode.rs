@@ -5,6 +5,7 @@
 use std::fmt;
 
 use super::coherent::incoherent;
+use super::minor::{Minor0, Minor1, joined};
 use super::seal::{SEAL, seal};
 use super::version::VERSION;
 use crate::file::Facts;
@@ -80,9 +81,10 @@ impl Facts {
     ///
     /// The major is judged as soon as it is read, and nothing after it is
     /// read under another. Then the minor and the seal are read, and the
-    /// facts only from bytes that hold their seal. What follows the facts is
-    /// ignored when the minor is later than this reader's, which is what a
-    /// later minor appends, and refused otherwise. Last, facts that do not
+    /// facts only from bytes that hold their seal: of minor 0, with each list
+    /// that minor 1 appends empty, since minor 0 writes none. What follows
+    /// the facts is ignored when the minor is later than this reader's,
+    /// which is what a later minor appends, and refused otherwise. Last, facts that do not
     /// hold together are refused, by the check that the writer refuses them
     /// with.
     ///
@@ -114,11 +116,16 @@ impl Facts {
         if held != seal(&[version, body]) {
             return Err(DecodeError::Corrupt);
         }
-        let (facts, after) = postcard::take_from_bytes::<Self>(body)
-            .map_err(|error| DecodeError::Malformed(error.to_string()))?;
-        // While this reader is of minor 0, no minor is earlier than its own:
-        // the first later minor builds, and tests, how a reader reads the
-        // bytes of an earlier one, taking the values that they lack as absent.
+        let malformed = |error: postcard::Error| DecodeError::Malformed(error.to_string());
+        let (minor0, after) = postcard::take_from_bytes::<Minor0>(body).map_err(malformed)?;
+        // The bytes of minor 0 write no list of minor 1: each is absent, and
+        // read as empty.
+        let (minor1, after) = if minor == 0 {
+            (Minor1::default(), after)
+        } else {
+            postcard::take_from_bytes::<Minor1>(after).map_err(malformed)?
+        };
+        let facts = joined(minor0, minor1);
         let later = minor > VERSION.minor;
         if !later && !after.is_empty() {
             return Err(DecodeError::Trailing {

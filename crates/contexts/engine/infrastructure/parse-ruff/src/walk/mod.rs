@@ -5,16 +5,23 @@
 //! `TYPE_CHECKING` holds; `imports.rs`, `definitions.rs` and `names.rs`
 //! read what a statement imports, defines and lists; `uses.rs` finds where
 //! a name is used while its module loads, with the names that a
-//! comprehension keeps for itself in `own.rs`; and `shape.rs` names the few
+//! comprehension keeps for itself in `own.rs`; `every.rs` looks at every
+//! expression of a statement, for the dotted strings of `strings.rs`, the
+//! chains of `chains.rs` and the calls of `pytest.rs`, which reads the
+//! fixtures and the requests of a `def` too; and `shape.rs` names the few
 //! shapes of an expression that the others tell apart.
 
+mod chains;
 mod definitions;
+mod every;
 mod imports;
 mod names;
 mod own;
+mod pytest;
 mod shape;
 mod spelled;
 mod statements;
+mod strings;
 mod uses;
 mod within;
 

@@ -4,9 +4,12 @@
 //! A face asks through one function for each question, and is handed the
 //! answer in the published language of `formats`, or the refusal with the
 //! folder that a next action may name ([`Refused`]).
-//! [`profile()`] is the one question today: given an [`Engine`], the graph
-//! that is [`Asked`] and the program's version, it returns what
-//! `docs/spec/profile.md` states. An engine answers in the engine's own
+//! [`profile()`] is one question: given an [`Engine`], the graph that is
+//! [`Asked`] and the program's version, it returns what
+//! `docs/spec/profile.md` states. [`why()`], [`reach()`] and
+//! [`dependents()`] are the others: each is given a [`Question`] beside,
+//! and returns what `docs/spec/questions.md` states, or the refusal, with
+//! what a next action may name ([`Answered`], [`Refused`]). An engine answers in the engine's own
 //! words, a [`Profile`] of the files as they stand or of a fixed revision,
 //! with its [`Files`], each [`Cycle`] and what is [`Unread`] or
 //! [`LeftOut`], or says why it has no answer ([`Unanswered`]); the spelling
@@ -44,6 +47,7 @@
 mod build;
 mod engine;
 mod profile;
+mod question;
 mod spell;
 
 pub use build::Threads;
@@ -52,4 +56,8 @@ pub use profile::{
     Cycle, Dropped, Files, Imports, LeftOut, NotThrough, Package, Passed, Profile, Project, Root,
     Roots, Source, Unread, Why,
 };
-pub use spell::{Refused, profile};
+pub use question::{
+    Chain, Counted, Found, Given, Hop, HopWord, Members, Part, Posed, Question, Sure, Unasked,
+    Witness,
+};
+pub use spell::{Answered, Refused, dependents, profile, reach, why};

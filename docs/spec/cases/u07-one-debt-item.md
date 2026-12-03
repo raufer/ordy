@@ -84,7 +84,7 @@ breaches = [
 
 The answers are sketches:
 
-- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since no leaf of the output page's tree is a command below.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "rules.md 9", "graph.md 5"]

@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a question asks, in its own words, and why one is not answered.
+
+use std::fmt;
+
+use super::answer::Posed;
+use super::unanswered::Unanswered;
+
+/// Holds what a question asks: the set that it is asked of, the second set
+/// of a `why`, and the point and the sets that narrow it, each as a text
+/// that writes a selector, or a point, where it is given.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Question {
+    /// The set asked of: the first set of `why` and of `reach`, the set of
+    /// `dependents`.
+    pub asked: String,
+    /// The second set of `why`.
+    pub to: Option<String>,
+    /// The point that the edges are followed up to.
+    pub when: Option<String>,
+    /// The set that each route avoids.
+    pub avoiding: Option<String>,
+    /// The set whose files and packages alone the answer keeps.
+    pub only: Option<String>,
+    /// The set whose files and packages the answer drops.
+    pub exclude: Option<String>,
+}
+
+/// Names a part of a question that writes a selector.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part {
+    /// The set asked of.
+    Asked,
+    /// The second set of `why`.
+    To,
+    /// The set to avoid.
+    Avoiding,
+    /// The set kept.
+    Only,
+    /// The set dropped.
+    Exclude,
+}
+
+/// Names why a question is not answered: its folder has no answer, or its
+/// words ask nothing that can be answered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unasked {
+    /// The graph asked has no answer, as for any question of it.
+    Unanswered(Unanswered),
+    /// The point is none of the three.
+    NoPoint {
+        /// The point, as it was given.
+        value: String,
+    },
+    /// A part writes no selector, or one that names the member in hand.
+    NoSelector {
+        /// The part.
+        part: Part,
+        /// The byte of the text at which it is refused, counted from 0.
+        at: usize,
+        /// Why, as the reading says it.
+        why: String,
+    },
+    /// A set of the question names no file and no external package of
+    /// the graph.
+    NamesNothing {
+        /// The part.
+        part: Part,
+        /// The set's canonical form.
+        selector: String,
+        /// Where the set is one path, the paths of the graph's files
+        /// nearest to it; where it is one external package, `ext:` and the
+        /// names of the graph's packages nearest to it; at most three, the
+        /// nearest first; none otherwise.
+        nearest: Vec<String>,
+        /// The question, as the program wrote it.
+        posed: Box<Posed>,
+    },
+}
+
+impl fmt::Display for Unasked {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unanswered(unanswered) => unanswered.fmt(formatter),
+            Self::NoPoint { value } => write!(
+                formatter,
+                "`{value}` is no point. Give `at-import`, `loaded` or `mentioned`."
+            ),
+            Self::NoSelector { part, at, why } => write!(
+                formatter,
+                "A part of the question, {part:?}, writes no selector, at byte {at}: {why}"
+            ),
+            Self::NamesNothing { selector, .. } => write!(
+                formatter,
+                "`{selector}` names nothing of the graph. Name a file or a package of it."
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Unasked {}
+
+impl From<Unanswered> for Unasked {
+    fn from(unanswered: Unanswered) -> Self {
+        Self::Unanswered(unanswered)
+    }
+}

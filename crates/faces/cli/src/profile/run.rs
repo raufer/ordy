@@ -41,7 +41,7 @@ pub(crate) fn run(engine: &dyn Engine, asking: Asking<'_>, args: Map<String, Val
             result: profile.value(),
         },
         Err(refused) => {
-            let ::run::Refused { refusal, found } = *refused;
+            let ::run::Refused { refusal, found, .. } = *refused;
             next.splice(0..0, found.as_deref().and_then(at_the_top));
             Outcome::Refusal {
                 args: Some(args),

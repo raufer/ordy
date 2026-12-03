@@ -30,4 +30,5 @@ pub use read::ProfileError;
 pub use result::{
     Cycles, Files, LeftOut, PROFILE_VERSION, Possible, Profile, Revision, Unread, WHEN,
 };
+pub(crate) use schema::revision_schema;
 pub use schema::{PROFILE_SCHEMA, profile_schema};

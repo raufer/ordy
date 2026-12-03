@@ -1,5 +1,5 @@
 A repository's trees: the tree of files at a revision, read from git's objects with no checkout, the working tree, and what changed between two of them.
-An adapter of the engine's `infrastructure`, and the one crate that depends on the git library. It holds the working tree today: a `Repository`, opened by its folder, gives it as a `GitTree`, and `Repositories` gives the working tree at a folder that a caller names. Its words are the engine's, in [the context's hub](../../AGENTS.md).
+An adapter of the engine's `infrastructure`, and the one crate that depends on the git library. It holds the working tree today: a `Repository`, opened by its folder, gives it as a `GitTree`, and `Repositories` gives the one at a folder or above it, with the folder's path in it. Its words are the engine's, in [the context's hub](../../AGENTS.md).
 
 ## Rules
 

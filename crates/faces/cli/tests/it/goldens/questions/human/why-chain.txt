@@ -1,0 +1,3 @@
+a certain chain, its weakest hop at import
+  app.py:3 -> shop/cart.py (certain, at import, import statement)
+  shop/cart.py:1 -> ext:httpx (certain, at import, import statement)

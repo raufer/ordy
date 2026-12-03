@@ -2,6 +2,8 @@
 //! The walk on one small graph: the reach and the dependents of files and of an external package, with sets to avoid, and the imports and the importers, one edge away (3.1 to 3.4 of `docs/spec/graph.md`, 3.17 to 3.22 of `docs/spec/selector.md`).
 
 use super::{Nodes, Ways, dependents, importers, imports, reach};
+
+mod chain;
 use crate::row::Row;
 use crate::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Snapshot};
 

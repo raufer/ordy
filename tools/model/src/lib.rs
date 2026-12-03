@@ -16,7 +16,9 @@
 //! into those edges, as `docs/spec/graph.md` states what an import
 //! statement names. [`laws`] holds each law of those pages
 //! as a property of any [`Implementation`], and the harness that runs a
-//! property over a range of seeds. [`recorded`] reads what Python itself
+//! property over a range of seeds. [`witness`] reads the chain that proves
+//! an answer, of `docs/spec/graph.md`, and what a question of
+//! `docs/spec/questions.md` reaches with how surely. [`recorded`] reads what Python itself
 //! loaded for the import statements of small trees, recorded as text,
 //! holds a reading under given roots to it, and, where no root is given,
 //! measures a reading against the fold of those answers over the orders
@@ -32,6 +34,7 @@ pub mod laws;
 pub mod recorded;
 pub mod rules;
 pub mod selector;
+pub mod witness;
 pub mod written;
 
 pub use graph::{
@@ -44,4 +47,5 @@ pub use rules::{
     Proof, Rule, Side, State, Subject, Universe, Unmatched, Verdict,
 };
 pub use selector::{Binding, Node, Nodes, Own, Reading, Selector, Set, Unbound};
+pub use witness::{Hop, Reached, Way, Witness};
 pub use written::{Bound, Codebase, Import, Imported, Origin};

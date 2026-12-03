@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["chain.v0"]
+text = "The result of `ordy why` is published at version 0 of its format, `chain.v0`, in preview: what wrote it and which state of the files it read, the canonical forms of the two sets asked and of the set avoided, the point, and the witness where there is one: whether it is certain, its weakest hop word, its first and last nodes, and its hops."

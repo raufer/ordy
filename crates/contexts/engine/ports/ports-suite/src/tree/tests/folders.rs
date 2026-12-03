@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The disk that lies, a disk in memory behind one lie at a time, and the
-//! lies that the checks of folders must find. Each disk holds the suite's
+//! lies that the checks of folders, and of what holds a folder, must find. Each disk holds the suite's
 //! head at `/srv/code`, a file at `/srv/code/README.md`, and a folder
 //! `/srv/locked` that cannot be read.
 
@@ -8,7 +8,7 @@ use std::path::Path;
 
 use ports::{MemoryFolders, MemoryTree, Revision, TreeError, WorkingTrees};
 
-use crate::tree::{Prepared, assert_refuses_folders, assert_stands_at};
+use crate::tree::{Prepared, assert_holds_from, assert_refuses_folders, assert_stands_at};
 
 /// Names the one way in which a planted disk lies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +30,12 @@ enum Lie {
     /// It gives a tree that holds nothing, where one stands that holds
     /// files.
     AnEmptyTree,
+    /// It gives the tree that holds a folder beneath its top with an empty
+    /// path from the top.
+    HomeAtTheTop,
+    /// It refuses a folder beneath a top, as an adapter that finds no top
+    /// does.
+    TopOnly,
 }
 
 /// A disk in memory that lies in one way.
@@ -77,6 +83,24 @@ impl WorkingTrees for Planted {
             (Ok(tree), Lie::SaysAFixedRevision) => Ok(tree.at(Revision::Fixed("r2".to_owned()))),
             (Ok(_), Lie::AnEmptyTree) => Ok(MemoryTree::new(Revision::Working)),
             (answer, _) => answer,
+        }
+    }
+
+    fn holding(&self, folder: &Path) -> Result<(MemoryTree, String), TreeError> {
+        match self.1 {
+            Lie::HomeAtTheTop => self
+                .0
+                .holding(folder)
+                .map(|(tree, _)| (tree, String::new())),
+            Lie::TopOnly => self.working_tree(folder).map(|tree| (tree, String::new())),
+            Lie::None
+            | Lie::AbsentAsUnreadable
+            | Lie::FileAsNoSuchFolder
+            | Lie::BeneathAFileAsNotAFolder
+            | Lie::UnreadableAsNoSuchFolder
+            | Lie::RefusesWhatStands
+            | Lie::SaysAFixedRevision
+            | Lie::AnEmptyTree => self.0.holding(folder),
         }
     }
 }
@@ -187,18 +211,59 @@ fn a_disk_that_gives_an_empty_tree_where_files_stand_fails_the_check_of_what_sta
     );
 }
 
-/// A disk that does not lie passes both checks of folders.
+/// A disk that gives a folder beneath a top with an empty path from the top fails the check of what holds a folder.
 ///
-/// Scenario: the same disk, with no lie, is held to give the suite's head at `/srv/code` and to the four refusals.
+/// Scenario: a disk that gives, from `/srv/code/pkg/sub`, the tree at `/srv/code` with an empty path is held to give it with `pkg/sub`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the folder's path from the top is given.
+#[test]
+#[should_panic(expected = "the folder's path from the top is given")]
+fn a_disk_that_gives_a_folder_beneath_a_top_from_the_top_fails_the_check_of_what_holds_it() {
+    assert_holds_from(
+        &planted(Lie::HomeAtTheTop),
+        Path::new("/srv/code"),
+        "pkg/sub",
+        &Prepared::head(),
+    );
+}
+
+/// A disk that finds no top above a folder fails the check of what holds a folder.
+///
+/// Scenario: a disk that gives only the tree at a folder at which one stands is held to give, from `/srv/code/pkg/sub`, the tree at `/srv/code`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the working tree that holds `/srv/code/pkg/sub` is given.
+#[test]
+#[should_panic(expected = "the working tree that holds /srv/code/pkg/sub is given")]
+fn a_disk_that_finds_no_top_above_a_folder_fails_the_check_of_what_holds_it() {
+    assert_holds_from(
+        &planted(Lie::TopOnly),
+        Path::new("/srv/code"),
+        "pkg/sub",
+        &Prepared::head(),
+    );
+}
+
+/// A disk that does not lie passes the three checks of folders.
+///
+/// Scenario: the same disk, with no lie, is held to give the suite's head at `/srv/code`, to give it from `/srv/code` and from `/srv/code/pkg/sub`, and to the four refusals.
 ///
 /// Expected behavior:
 /// - the working tree at `/srv/code` is given, says that it is the working tree, and holds what the suite's head holds;
+/// - from `/srv/code` it is given with an empty path from the top, and from `/srv/code/pkg/sub` with `pkg/sub`;
 /// - `/srv/absent` is refused as no such folder, `/srv/code/README.md` as not a folder, `/srv/code/README.md/beneath` as no such folder, and `/srv/locked` as unreadable.
 #[test]
-fn a_disk_that_does_not_lie_passes_both_checks_of_folders() {
+fn a_disk_that_does_not_lie_passes_the_three_checks_of_folders() {
     assert_stands_at(
         &planted(Lie::None),
         Path::new("/srv/code"),
+        &Prepared::head(),
+    );
+    assert_holds_from(
+        &planted(Lie::None),
+        Path::new("/srv/code"),
+        "pkg/sub",
         &Prepared::head(),
     );
     assert_refused(Lie::None);

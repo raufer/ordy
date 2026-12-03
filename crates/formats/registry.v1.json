@@ -183,6 +183,56 @@
         "folder": "The path that was asked about, as it was given.",
         "why": "What made no graph, as the program says it."
       }
+    },
+    {
+      "name": "invalid_option_use",
+      "code": "usage",
+      "message": "An option is given twice, or with no value.",
+      "fix": "Give the option once, with its value after it or after `=`, as the command's description says.",
+      "details": {
+        "option": "The option, as the command's template writes it.",
+        "why": "Which it is: `twice`, or `no_value`."
+      }
+    },
+    {
+      "name": "missing_option",
+      "code": "usage",
+      "message": "A part that the command asks for is not given.",
+      "fix": "Give the part that `option` names, as the command's template writes it.",
+      "details": {
+        "option": "What is missing, as the command's template writes it: `<from>`, `<to>` or `--to`."
+      }
+    },
+    {
+      "name": "invalid_point",
+      "code": "invalid_input",
+      "message": "The value of `--when` is no point.",
+      "fix": "Give `at-import`, `loaded` or `mentioned`, or leave `--when` out.",
+      "details": {
+        "option": "The option, `--when`.",
+        "value": "The value, as it was given."
+      }
+    },
+    {
+      "name": "invalid_selector",
+      "code": "invalid_input",
+      "message": "A selector that the command was given does not read.",
+      "fix": "Write the selector as the specification's written form says, mending it at the byte `at`; quote it for the shell where it holds a space or a `*`.",
+      "details": {
+        "option": "Where the selector was given, as the command's template writes it.",
+        "at": "The byte of the selector at which it is refused, counted from 0.",
+        "why": "Why it does not read."
+      }
+    },
+    {
+      "name": "names_nothing",
+      "code": "invalid_input",
+      "message": "A set that the question is asked with names nothing of the graph.",
+      "fix": "Name a file or a package of the codebase: the next actions ask the same question of the names nearest to it.",
+      "details": {
+        "option": "Where the set was given, as the command's template writes it.",
+        "selector": "The set's canonical form."
+      }
     }
   ]
 }

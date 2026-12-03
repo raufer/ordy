@@ -82,6 +82,12 @@ fn the_parser_in_memory_states_the_stack_that_a_test_gives_it() {
         imports: Vec::new(),
         lazy_modules: Vec::new(),
         all: Vec::new(),
+        strings: Vec::new(),
+        chains: Vec::new(),
+        fixtures: Vec::new(),
+        requests: Vec::new(),
+        pytest_plugins: Vec::new(),
+        pragmas: Vec::new(),
     };
     let made = MemoryParser::new(blank.clone());
     let given = MemoryParser::new(blank).with_stack(24 << 20);

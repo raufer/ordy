@@ -28,7 +28,7 @@ Owns:
 - **changed**: said of a path that two trees of files both hold, where what stands there differs, `Changes`.
 - **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
 - **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser`, `MemoryProjects` and `MemoryCaches`.
-- **place**: where a tree of files stands on the machine, its repository's folder and its own, which names its cache, `Place`.
+- **tree's place**: where a tree of files stands on the machine, its repository's folder and its own, which names its cache, `Place`.
 - **stamp**: what the system says of a file without its bytes: its size, the times of its last change of bytes and of record, its device, record and mode, `Stamp`; trusted only once settled, `SETTLED` before the start of the run that kept it, and not after that of the run that asks.
 - **cache**: what earlier runs kept of a tree's facts at its place, read by stamp and by content id, `Cache`, given by `Caches`: it changes a run's cost and never its answer.
 - **kept**: said of a file's facts that a run gives its cache for the next run, `Kept`, and of what its write did, `Stored`.

@@ -116,7 +116,7 @@ says = "A run: it builds the graph asked, applies the domain's decisions, and sp
 may_also_depend_on = ["engine.application.compat"]
 
 [crate."engine.infrastructure.cache-disk"]
-says = "The cache on disk: what is kept by its key, and the frozen graph's file mapped into memory."
+says = "The cache on disk: what is kept by its key, and the frozen graph's file."
 
 [crate."engine.infrastructure.parse-ruff"]
 says = "The parser's one way in: a file's syntax read into facts."

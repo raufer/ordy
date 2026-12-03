@@ -34,7 +34,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use gix::index::entry::{Mode, Stage};
-use ports::{TreeError, TreePath};
+use ports::{Stamp, TreeError, TreePath};
 
 use super::failure;
 use super::fold::{Fold, OWN};
@@ -83,6 +83,9 @@ pub(super) struct Found {
     pub(super) place: PathBuf,
     /// What stands there.
     pub(super) what: What,
+    /// What the system said of it when it was looked at, where it is a
+    /// file.
+    pub(super) stamp: Option<Stamp>,
 }
 
 /// Says by which spellings a part of a path is looked for in its folder.
@@ -251,8 +254,14 @@ impl Disk {
                 } else {
                     What::Folder
                 };
+                let stamp = (what == What::File).then(|| stamped(&metadata));
                 let path = on_disk;
-                return Ok(Some(Found { path, place, what }));
+                return Ok(Some(Found {
+                    path,
+                    place,
+                    what,
+                    stamp,
+                }));
             }
             if !self.passes(&on_disk, &place)? {
                 return Ok(None);
@@ -420,5 +429,39 @@ pub(super) fn looked(place: &Path, path: &[u8]) -> Result<Option<Metadata>, Tree
             Ok(None)
         }
         Err(error) => Err(failure::place(path, &error)),
+    }
+}
+
+/// Returns the stamp of a file that `metadata` says: its size, the times
+/// of its last change of bytes and of record, and, on a system of Unix's
+/// kind, its device, record and mode; elsewhere, the time at which it was
+/// made stands for the second time, and the rest are naught.
+pub(super) fn stamped(metadata: &Metadata) -> Stamp {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let at = |seconds: i64, nanoseconds: i64| {
+            i128::from(seconds) * 1_000_000_000 + i128::from(nanoseconds)
+        };
+        Stamp {
+            size: metadata.size(),
+            modified: at(metadata.mtime(), metadata.mtime_nsec()),
+            changed: at(metadata.ctime(), metadata.ctime_nsec()),
+            device: metadata.dev(),
+            record: metadata.ino(),
+            mode: metadata.mode(),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let at = |time: std::io::Result<std::time::SystemTime>| time.map_or(0, ports::nanoseconds);
+        Stamp {
+            size: metadata.len(),
+            modified: at(metadata.modified()),
+            changed: at(metadata.created()),
+            device: 0,
+            record: 0,
+            mode: 0,
+        }
     }
 }

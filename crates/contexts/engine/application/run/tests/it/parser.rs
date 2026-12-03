@@ -32,7 +32,7 @@ fn files() -> Vec<Vec<u8>> {
 /// - no file that is UTF-8 is read as not UTF-8, the one that opens with a byte order mark among them;
 /// - each file that is read as invalid is refused at one place or more;
 /// - the suite's own `def (` is read as invalid, its file that declares UTF-8 and holds a letter of two bytes as valid, and each of its two that declare `latin-1`, on a first line and on a second, as encoded in it, the one whose bytes are not UTF-8 too;
-/// - every file's facts state one extractor;
+/// - every file's facts state one extractor, the one that the parser says that it reads with;
 /// - that extractor is `parse-ruff`'s, and the facts that the trait gives for each file are those that `extract` gives.
 #[test]
 fn ruff_reads_each_file_by_its_content_alone() {

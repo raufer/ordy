@@ -3,7 +3,7 @@
 
 use ports::{MemoryParser, MemoryProjects, MemoryTree, Revision};
 
-use super::{at, blank};
+use super::{NO_CACHE, at, blank};
 use crate::build::{Threads, read};
 use crate::profile::NotThrough;
 
@@ -28,6 +28,7 @@ fn a_link_is_left_out_at_a_path_under_a_link_that_is_read_through_with_the_why_o
         &MemoryParser::new(blank()),
         &MemoryProjects::new(),
         Threads::ONE,
+        NO_CACHE,
     )
     .unwrap();
 
@@ -62,6 +63,7 @@ fn a_nested_tree_is_left_out_by_its_path_as_the_tree_writes_one() {
         &MemoryParser::new(blank()),
         &MemoryProjects::new(),
         Threads::ONE,
+        NO_CACHE,
     )
     .unwrap();
 

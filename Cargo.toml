@@ -12,6 +12,7 @@ members = [
     "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/contexts/engine/application/run",
+    "crates/contexts/engine/infrastructure/cache-disk",
     "crates/contexts/engine/infrastructure/parse-ruff",
     "crates/contexts/engine/infrastructure/project-files",
     "crates/contexts/engine/infrastructure/tree-git",
@@ -43,6 +44,7 @@ repository = "https://github.com/raufer/ordy"
 # The crates of the workspace that another one depends on, each by the word of
 # its folder: the package is `ordy-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
+cache-disk = { package = "ordy-cache-disk", path = "crates/contexts/engine/infrastructure/cache-disk", version = "0.0.1" }
 cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.0.1" }
 facts = { package = "ordy-facts", path = "crates/contexts/engine/domain/facts", version = "0.0.1" }
 formats = { package = "ordy-formats", path = "crates/formats", version = "0.0.1" }

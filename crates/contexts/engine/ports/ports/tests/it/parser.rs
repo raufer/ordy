@@ -21,7 +21,7 @@ use ports_suite::parser::{assert_reads_by_content, assert_states_the_stack_it_pa
 /// - no file that is UTF-8 is read as not UTF-8;
 /// - the one file that is read as invalid is refused at one place;
 /// - `def (` is read as invalid, the suite's own file that declares UTF-8 as valid, and each of its two that declare `latin-1` as encoded in it;
-/// - every file's facts state one extractor.
+/// - every file's facts state one extractor, the one that the parser says that it reads with.
 #[test]
 fn the_parser_in_memory_reads_each_file_by_its_content_alone() {
     let saying = |parse| Facts {

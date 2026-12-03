@@ -3,6 +3,7 @@
 //! passes that trait's suite, as every adapter does, and the reading of a
 //! tree's links through is held equal to the reference model's.
 
+mod cache;
 mod parser;
 mod project;
 mod through;

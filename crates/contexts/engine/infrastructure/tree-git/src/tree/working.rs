@@ -68,7 +68,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use ports::{Entry, Stands, Token, TreeError, TreePath};
+use ports::{Entry, Stamp, Stands, Token, TreeError, TreePath};
 
 use super::disk::{Disk, Found, What};
 use super::failure::file;
@@ -88,6 +88,7 @@ pub(super) fn entries(
     index: &gix::index::State,
     rules: &mut dyn Rules,
     disk: &mut Disk,
+    stamps: &mut BTreeMap<TreePath, Stamp>,
 ) -> Result<Vec<Entry>, TreeError> {
     let mut held: BTreeMap<TreePath, Stands> = BTreeMap::new();
     // The index's paths at which a folder stands now: what is beneath one
@@ -104,12 +105,12 @@ pub(super) fn entries(
             Some(found) if found.what == What::Folder => {
                 replaced.insert(found.path);
             }
-            Some(found) => hold(&mut held, found)?,
+            Some(found) => hold(&mut held, stamps, found)?,
             None => {}
         }
     }
     for found in disk.untracked(&replaced, rules)? {
-        hold(&mut held, found)?;
+        hold(&mut held, stamps, found)?;
     }
     Ok(held
         .into_iter()
@@ -118,10 +119,19 @@ pub(super) fn entries(
 }
 
 /// Holds what was found on disk as an entry, under the bytes by which the
-/// disk lists it, where it is a file, a link or a nested repository; a
-/// path that is held already stays as it is.
-fn hold(held: &mut BTreeMap<TreePath, Stands>, found: Found) -> Result<(), TreeError> {
+/// disk lists it, where it is a file, a link or a nested repository, with
+/// a file's stamp in `stamps`; a path that is held already stays as it is.
+fn hold(
+    held: &mut BTreeMap<TreePath, Stands>,
+    stamps: &mut BTreeMap<TreePath, Stamp>,
+    found: Found,
+) -> Result<(), TreeError> {
     let path = TreePath::new(found.path)?;
+    if let Some(stamp) = found.stamp
+        && !held.contains_key(&path)
+    {
+        stamps.insert(path.clone(), stamp);
+    }
     let stands = match found.what {
         What::File => Stands::File,
         What::Link => Stands::Link(target(&found.place, &path)?),

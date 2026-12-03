@@ -5,9 +5,9 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use ports::TreeError;
+use ports::{Stamp, TreeError};
 
-use super::disk::{Disk, Found, What, looked};
+use super::disk::{Disk, Found, What, looked, stamped};
 use super::failure;
 use super::place::at_most;
 use super::rules::MOST;
@@ -115,11 +115,12 @@ impl Disk {
                     depth: folder.depth + 1,
                 };
                 match self.met(&below, replaced, rules)? {
-                    Some(What::Folder) => folders.push(below),
-                    Some(what) => found.push(Found {
+                    Some((What::Folder, _)) => folders.push(below),
+                    Some((what, stamp)) => found.push(Found {
                         path: below.path,
                         place: below.place,
                         what,
+                        stamp,
                     }),
                     None => {}
                 }
@@ -158,29 +159,30 @@ impl Disk {
     /// Returns what the walk of the untracked paths met at `at`, where it
     /// is the walk's to hold or to go down into: a file, which is never
     /// a link's text since the index does not hold it, a link or a
-    /// nested repository, or a folder; and nothing where the index holds
-    /// the path, a rule ignores it, or neither of those stands there.
+    /// nested repository, or a folder, with a file's stamp; and nothing
+    /// where the index holds the path, a rule ignores it, or neither of
+    /// those stands there.
     fn met(
         &mut self,
         at: &Walked,
         replaced: &BTreeSet<Vec<u8>>,
         rules: &dyn Rules,
-    ) -> Result<Option<What>, TreeError> {
+    ) -> Result<Option<(What, Option<Stamp>)>, TreeError> {
         if self.files.contains(&at.key) && !replaced.contains(&at.path) {
             return Ok(None);
         }
-        let what = match looked(&at.place, &at.path)? {
-            Some(metadata) if metadata.is_file() => What::File,
-            Some(metadata) if metadata.is_symlink() => What::Link,
-            Some(metadata) if metadata.is_dir() => What::Folder,
+        let (what, stamp) = match looked(&at.place, &at.path)? {
+            Some(metadata) if metadata.is_file() => (What::File, Some(stamped(&metadata))),
+            Some(metadata) if metadata.is_symlink() => (What::Link, None),
+            Some(metadata) if metadata.is_dir() => (What::Folder, None),
             Some(_) | None => return Ok(None),
         };
         if rules.ignores(&self.fold.path_held(&at.path), what) {
             return Ok(None);
         }
         if what == What::Folder && self.nested(&at.path, &at.place)? {
-            return Ok(Some(What::Nested));
+            return Ok(Some((What::Nested, None)));
         }
-        Ok(Some(what))
+        Ok(Some((what, stamp)))
     }
 }

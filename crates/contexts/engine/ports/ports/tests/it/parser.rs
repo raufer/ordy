@@ -36,6 +36,12 @@ fn the_parser_in_memory_reads_each_file_by_its_content_alone() {
         imports: Vec::new(),
         lazy_modules: Vec::new(),
         all: Vec::new(),
+        strings: Vec::new(),
+        chains: Vec::new(),
+        fixtures: Vec::new(),
+        requests: Vec::new(),
+        pytest_plugins: Vec::new(),
+        pragmas: Vec::new(),
     };
     let refused = ParseStatus::Invalid(vec![Unparsed {
         line: NonZeroU32::MIN,

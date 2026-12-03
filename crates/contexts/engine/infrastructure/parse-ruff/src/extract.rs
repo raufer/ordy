@@ -7,7 +7,7 @@ use std::ops::Range;
 use facts::{Cap, ContentId, Extractor, Facts, Header, ParseStatus};
 
 use crate::encoding::declared;
-use crate::syntax::{DEPTH, fits, parse, stopped, too_deep, too_long};
+use crate::syntax::{DEPTH, fits, parse, pragmas, stopped, too_deep, too_long};
 use crate::text::Lines;
 use crate::walk::{Read, read};
 
@@ -17,7 +17,7 @@ use crate::walk::{Read, read};
 /// to what is read, to the parser's pin, to the version of one of Unicode's
 /// tables that the parser reads names with, to the grammar that a file is
 /// read under, or to a bound.
-pub const EXTRACTOR: Extractor = Extractor::new(4);
+pub const EXTRACTOR: Extractor = Extractor::new(5);
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -176,7 +176,8 @@ pub(crate) fn on_a_stack_of_its_own<T: Send>(read: impl Fn() -> T + Sync) -> Res
 /// statement at the top not read at each of `left_out`.
 fn reading(text: &str, lines: &Lines<'_>, left_out: &[usize]) -> (ParseStatus, Read) {
     let tree = parse(text);
-    let said = read(tree.statements(), lines, left_out);
+    let mut said = read(tree.statements(), lines, left_out);
+    said.pragmas = pragmas(text, tree.comments(), lines);
     (tree.status(lines), said)
 }
 
@@ -195,5 +196,11 @@ fn facts(content: ContentId, parse: ParseStatus, caps: Vec<Cap>, said: Read) -> 
         imports: said.imports,
         lazy_modules: said.lazy_modules,
         all: said.all,
+        strings: said.strings,
+        chains: said.chains,
+        fixtures: said.fixtures,
+        requests: said.requests,
+        pytest_plugins: said.pytest_plugins,
+        pragmas: said.pragmas,
     }
 }

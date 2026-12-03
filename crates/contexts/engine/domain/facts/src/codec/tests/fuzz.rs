@@ -32,16 +32,19 @@ const CUT: u64 = 50;
 /// nothing and saying something, an enclosure at the top and inside
 /// another, an index past the enclosures, and each number of [`super::random::NUMBERS`] and
 /// [`super::random::OFFSETS`], in the order of their bytes.
-const DRAWN: [&str; 97] = [
+const DRAWN: [&str; 120] = [
     "a character of width 1",
     "a character of width 2",
     "a character of width 3",
     "a character of width 4",
     "a column of more than 127",
+    "a defaulted parameter",
     "a file of another encoding that says nothing",
     "a file of another encoding that says something",
     "a file that is not UTF-8 and says nothing",
     "a file that is not UTF-8 and says something",
+    "a fixture's decorator",
+    "a parameter with no default",
     "a relative origin with a module",
     "a relative origin with no module",
     "a text of more than 127 bytes",
@@ -50,6 +53,10 @@ const DRAWN: [&str; 97] = [
     "an enclosure at the top",
     "an enclosure inside another",
     "an index past the enclosures",
+    "autouse Absent",
+    "autouse Computed",
+    "autouse False",
+    "autouse True",
     "body Class",
     "body Function",
     "body Method",
@@ -70,6 +77,9 @@ const DRAWN: [&str; 97] = [
     "defined Function",
     "extent Partial",
     "extent Whole",
+    "fixture name Computed",
+    "fixture name Function",
+    "fixture name Given",
     "guard For",
     "guard If",
     "guard Match",
@@ -89,6 +99,7 @@ const DRAWN: [&str; 97] = [
     "name list guard While",
     "name list guard With",
     "no alias",
+    "no fixture's decorator",
     "not lazy",
     "not used while loading",
     "number 0",
@@ -109,15 +120,27 @@ const DRAWN: [&str; 97] = [
     "parse Invalid",
     "parse NotUtf8",
     "parse Valid",
+    "requested Parameter",
+    "requested UseFixtures",
+    "requested Value Computed",
+    "requested Value Named",
+    "some arguments of a pragma",
     "some caps",
+    "some chains",
     "some definitions",
     "some enclosures",
+    "some fixtures",
     "some guards of a name list",
     "some imports",
     "some lazy modules",
     "some names of a name list",
+    "some names of a usefixtures",
     "some places refused",
+    "some plugin lists",
+    "some pragmas",
     "some public names",
+    "some requests",
+    "some strings",
     "stands at the top",
     "stands in an enclosure",
     "used while loading",
@@ -159,9 +182,11 @@ fn resealed(bytes: &mut [u8]) {
 
 /// Returns a byte string of up to 127 bytes, of one of three kinds, each a
 /// third of the draws: bytes of any value; such bytes opened with major 2
-/// and a minor of 0 or 1 and sealed, so that they reach the facts; and
-/// bytes sealed so whose extractor and whose every byte after the content
-/// id, from offset 43 on, are of [`LOW`], so that many read as facts.
+/// and a minor of 0, 1 or 2 and sealed, so that they reach the facts; and
+/// bytes opened with major 2 and minor 2, a later minor whose bytes past
+/// those of minor 1 are read past, and sealed so, whose extractor and
+/// whose every byte after the content id, from offset 43 on, are of
+/// [`LOW`], so that many read as facts.
 fn byte_string(random: &mut Random) -> Vec<u8> {
     let length = random.below(128);
     let kind = random.below(3);
@@ -176,7 +201,11 @@ fn byte_string(random: &mut Random) -> Vec<u8> {
         .collect();
     if kind > 0 && bytes.len() >= 2 {
         bytes[0] = 2;
-        bytes[1] = u8::try_from(random.below(2)).unwrap();
+        bytes[1] = if kind == 1 {
+            u8::try_from(random.below(3)).unwrap()
+        } else {
+            2
+        };
         resealed(&mut bytes);
     }
     bytes
@@ -238,7 +267,7 @@ fn facts_are_pure_facts_cut_short_are_refused() {
 
 /// Facts are pure: no bytes make the reader panic, and what it reads reads back the same.
 ///
-/// Scenario: the reader is given 20,000 byte strings of up to 127 bytes drawn from a seed, where the smallest facts are 50 bytes, of three kinds, each a third of them: bytes of any value; such bytes opened with major 2 and a minor of 0 or 1 and sealed, so that they reach the facts; and bytes sealed so whose bytes after the content id are small, so that many read as facts.
+/// Scenario: the reader is given 20,000 byte strings of up to 127 bytes drawn from a seed, where the smallest facts are 50 bytes, of three kinds, each a third of them: bytes of any value; such bytes opened with major 2 and a minor of 0, 1 or 2 and sealed, so that they reach the facts; and bytes opened with major 2 and the later minor 2 and sealed so, whose bytes after the content id are small, so that many read as facts.
 ///
 /// Expected behavior:
 /// - the reader returns for every input, and every facts that it reads is read back the same once encoded again;

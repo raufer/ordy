@@ -18,15 +18,24 @@ use crate::{
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list or a cap";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request or a pragma";
 
 /// What the writer and the reader say of facts that name an enclosure that
 /// they do not hold.
-const STANDS_NOWHERE: &str = "a definition, an import or an enclosure stands in an enclosure that the facts do not hold before it";
+const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
 
-/// Returns the bytes of [`latin`]'s facts after their version and their seal.
+/// Returns the bytes of [`latin`]'s facts after their version and their
+/// seal, as minor 1 writes them: minor 0's, then six empty lists.
 fn body() -> Vec<u8> {
     latin().encode().unwrap().split_off(10)
+}
+
+/// Returns the bytes of [`latin`]'s facts as minor 0 wrote them: those of
+/// minor 1 without the six empty lists that it appends.
+fn body_of_minor_0() -> Vec<u8> {
+    let mut body = body();
+    body.truncate(body.len() - 6);
+    body
 }
 
 /// A reader refuses a major other than its own as soon as it reads it.
@@ -34,7 +43,7 @@ fn body() -> Vec<u8> {
 /// Scenario: the facts of a file are given under major 1 and under major 3, just below and just above the reader's, each with minor 0 and its seal; then `03` alone, which states no minor; then `03` and a minor that never ends; then `3.0` and bytes that are no facts of any version.
 ///
 /// Expected behavior:
-/// - the version that the crate writes is 2.0;
+/// - the version that the crate writes is 2.1;
 /// - each of the five is refused as `UnknownMajor` with the major that it states, 1 or 3, and never as unversioned, corrupt or malformed.
 #[test]
 fn a_reader_refuses_a_major_other_than_its_own_as_soon_as_it_reads_it() {
@@ -47,7 +56,7 @@ fn a_reader_refuses_a_major_other_than_its_own_as_soon_as_it_reads_it() {
 
     let read = [below, above, alone, unending, junk].map(|bytes| Facts::decode(&bytes));
 
-    assert_eq!(VERSION, Version { major: 2, minor: 0 });
+    assert_eq!(VERSION, Version { major: 2, minor: 1 });
     assert_eq!(read[0], Err(DecodeError::UnknownMajor { major: 1 }));
     for (at, read) in read.iter().enumerate().skip(1) {
         assert_eq!(read, &Err(DecodeError::UnknownMajor { major: 3 }), "{at}");
@@ -56,7 +65,7 @@ fn a_reader_refuses_a_major_other_than_its_own_as_soon_as_it_reads_it() {
 
 /// A reader reads a later minor of its major, and ignores what that minor appends.
 ///
-/// Scenario: the bytes of a file's facts under version 2.1, then under 2.128, whose minor is a varint of two bytes, each with three bytes appended after the facts and sealed with them, and under 2.1 with nothing appended.
+/// Scenario: the bytes of a file's facts under version 2.2, then under 2.128, whose minor is a varint of two bytes, each with three bytes appended after the facts of minor 1 and sealed with them, and under 2.2 with nothing appended.
 ///
 /// Expected behavior:
 /// - each reads as the facts that the bytes hold, the appended bytes ignored.
@@ -64,32 +73,39 @@ fn a_reader_refuses_a_major_other_than_its_own_as_soon_as_it_reads_it() {
 fn a_reader_reads_a_later_minor_and_ignores_what_it_appends() {
     let body = body();
     let appended = [&body[..], &[0x01, 0x02, 0x03]].concat();
-    let one = sealed(&[0x02, 0x01], &appended);
+    let one = sealed(&[0x02, 0x02], &appended);
     let wide = sealed(&[0x02, 0x80, 0x01], &appended);
-    let bare = sealed(&[0x02, 0x01], &body);
+    let bare = sealed(&[0x02, 0x02], &body);
 
     let read = [one, wide, bare].map(|bytes| Facts::decode(&bytes));
 
     assert_eq!(read, [Ok(latin()), Ok(latin()), Ok(latin())]);
 }
 
-/// A reader refuses bytes after the facts of its own minor.
+/// A reader refuses bytes after the facts of its own minor, and of an earlier one.
 ///
-/// Scenario: the bytes of a file's facts under version 2.0 with one byte appended, then with four, each sealed with what is appended.
+/// Scenario: the bytes of a file's facts under version 2.1 with one byte appended, then with four; then the bytes that minor 0 writes of the same facts under version 2.0 with one byte appended, then with six, as many as the lists of minor 1 take when they are empty; each sealed with what is appended.
 ///
 /// Expected behavior:
-/// - the first is refused as `Trailing`, minor 0, 1 byte;
-/// - the second as `Trailing`, minor 0, 4 bytes.
+/// - the first is refused as `Trailing`, minor 1, 1 byte;
+/// - the second as `Trailing`, minor 1, 4 bytes;
+/// - the third as `Trailing`, minor 0, 1 byte;
+/// - the fourth as `Trailing`, minor 0, 6 bytes: minor 0 writes no list of minor 1, so a reader takes none from its bytes.
 #[test]
 fn a_reader_refuses_bytes_after_the_facts_of_its_own_minor() {
     let body = body();
-    let one = sealed(&[0x02, 0x00], &[&body[..], &[0x00]].concat());
-    let four = sealed(&[0x02, 0x00], &[&body[..], &[0x00; 4]].concat());
+    let earlier = body_of_minor_0();
+    let one = sealed(&[0x02, 0x01], &[&body[..], &[0x00]].concat());
+    let four = sealed(&[0x02, 0x01], &[&body[..], &[0x00; 4]].concat());
+    let early_one = sealed(&[0x02, 0x00], &[&earlier[..], &[0x00]].concat());
+    let early_six = sealed(&[0x02, 0x00], &[&earlier[..], &[0x00; 6]].concat());
 
-    let read = [one, four].map(|bytes| Facts::decode(&bytes));
+    let read = [one, four, early_one, early_six].map(|bytes| Facts::decode(&bytes));
 
-    assert_eq!(read[0], Err(DecodeError::Trailing { minor: 0, bytes: 1 }));
-    assert_eq!(read[1], Err(DecodeError::Trailing { minor: 0, bytes: 4 }));
+    assert_eq!(read[0], Err(DecodeError::Trailing { minor: 1, bytes: 1 }));
+    assert_eq!(read[1], Err(DecodeError::Trailing { minor: 1, bytes: 4 }));
+    assert_eq!(read[2], Err(DecodeError::Trailing { minor: 0, bytes: 1 }));
+    assert_eq!(read[3], Err(DecodeError::Trailing { minor: 0, bytes: 6 }));
 }
 
 /// Bytes that state no version are refused as unversioned.
@@ -143,7 +159,7 @@ fn a_seal_is_the_first_8_bytes_of_the_sha_256_of_its_runs_one_after_the_other() 
 
 /// Bytes that do not hold their seal are refused as corrupt, wherever they were damaged.
 ///
-/// Scenario: the bytes of a file's facts as the crate writes them, damaged four ways: one byte of the facts changed; one byte of the seal changed; the minor raised from 0 to 1, which the seal covers; and cut inside the seal.
+/// Scenario: the bytes of a file's facts as the crate writes them, damaged four ways: one byte of the facts changed; one byte of the seal changed; the minor lowered from 1 to 0, which the seal covers; and cut inside the seal.
 ///
 /// Expected behavior:
 /// - the bytes as written read as the facts;
@@ -156,7 +172,7 @@ fn bytes_that_do_not_hold_their_seal_are_refused_as_corrupt() {
     let mut seal = written.clone();
     seal[2] ^= 0x01;
     let mut minor = written.clone();
-    minor[1] = 0x01;
+    minor[1] = 0x00;
     let cut = written[..6].to_vec();
 
     let read = [fact, seal, minor, cut].map(|bytes| Facts::decode(&bytes));
@@ -167,7 +183,7 @@ fn bytes_that_do_not_hold_their_seal_are_refused_as_corrupt() {
 
 /// Sealed bytes after a known version that are no facts are refused as malformed, in the codec's own words.
 ///
-/// Scenario: under version 2.0, the bytes of a file's facts cut before their last byte and sealed again; then the facts with the byte of their parse status, `NotUtf8`, set to 4, which no status is, sealed again.
+/// Scenario: under version 2.1, the bytes of a file's facts cut before their last byte and sealed again; then the facts with the byte of their parse status, `NotUtf8`, set to 4, which no status is, sealed again.
 ///
 /// Expected behavior:
 /// - the first is refused as `Malformed`, with postcard's words for bytes that end too soon;
@@ -179,7 +195,7 @@ fn sealed_bytes_that_are_no_facts_are_refused_as_malformed() {
     let mut status = body();
     status[33] = 0x04;
 
-    let read = [cut, status].map(|body| Facts::decode(&sealed(&[0x02, 0x00], &body)));
+    let read = [cut, status].map(|body| Facts::decode(&sealed(&[0x02, 0x01], &body)));
 
     assert_eq!(
         read[0],
@@ -290,7 +306,7 @@ fn standing_nowhere() -> [Facts; 5] {
 /// what the crate's own writer writes of no facts that do not hold
 /// together.
 fn unchecked(facts: &Facts) -> Vec<u8> {
-    sealed(&[0x02, 0x00], &postcard::to_allocvec(facts).unwrap())
+    sealed(&[0x02, 0x01], &postcard::to_allocvec(facts).unwrap())
 }
 
 /// Facts of a file whose text was not read and that say something are refused as incoherent.

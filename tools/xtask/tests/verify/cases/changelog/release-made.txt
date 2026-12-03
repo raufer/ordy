@@ -227,7 +227,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/ordy"
+repository = "https://github.com/raufer/ordy"
 
 # The crates of the workspace that another one depends on, each by the word of
 # its folder: the package is `ordy-<word>`, at the `0.0.N` that it states.

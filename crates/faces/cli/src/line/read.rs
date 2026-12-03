@@ -17,7 +17,7 @@ pub(crate) enum Asks {
     Version,
 }
 
-/// A command line that names a leaf and gives only options that every command takes.
+/// A command line that names a leaf and gives only options that every command or that leaf takes.
 #[derive(Clone, Debug)]
 pub(crate) struct Line<'t> {
     /// The leaf that the command line names, or the one that describes the tree when it names none.
@@ -26,6 +26,12 @@ pub(crate) struct Line<'t> {
     pub(crate) named: bool,
     /// The leaf's own words: the positional words after its path.
     pub(crate) words: Vec<String>,
+    /// The leaf's own options, each with its value, in their order.
+    pub(crate) options: Vec<(String, String)>,
+    /// The refusal of the first of the leaf's own options that is given
+    /// twice or with no value, which comes after the setting's (5.3 of
+    /// `docs/spec/output.md`).
+    pub(crate) misused: Option<Refusal>,
     /// Whether the command line asks for the rendering for a person.
     pub(crate) human: bool,
     /// What the command line asks of the leaf.
@@ -79,21 +85,85 @@ pub(crate) fn named_path<'t>(tree: &'t Tree, words: &[String]) -> Option<&'t str
     named(tree, &positional).map(|(command, _)| command.leaf().path.as_str())
 }
 
+/// An option as the command line gives it: its name, and its value where
+/// it is given one.
+struct Given<'w> {
+    /// The word that gives it, whole.
+    word: &'w str,
+    /// Its name: the word, or what stands before its `=`.
+    name: &'w str,
+    /// Its value: the text after its `=`, or the word after it.
+    value: Option<&'w str>,
+}
+
+/// Returns the options and the positional words of `words`: a word that is
+/// an option is one, with the text after its `=` as its value; one that a
+/// leaf of `tree` takes with a value, and that has no `=`, takes the word
+/// after it as its value, unless that word begins with `-`.
+fn parted<'w>(tree: &Tree, words: &'w [String]) -> (Vec<Given<'w>>, Vec<&'w String>) {
+    let taken: Vec<&str> = tree
+        .commands()
+        .iter()
+        .flat_map(|command| command.takes().iter().copied())
+        .collect();
+    let mut given = words.iter().filter(|word| !word.is_empty());
+    let (mut options, mut positional) = (Vec::new(), Vec::new());
+    while let Some(word) = given.next() {
+        if !is_option(word) {
+            positional.push(word);
+            continue;
+        }
+        let (name, value) = match word.split_once('=') {
+            Some((name, value)) => (name, Some(value)),
+            None if taken.contains(&word.as_str()) => {
+                let next = given.clone().next().filter(|next| !next.starts_with('-'));
+                (
+                    word.as_str(),
+                    next.and_then(|_| given.next().map(String::as_str)),
+                )
+            }
+            None => (word.as_str(), None),
+        };
+        options.push(Given { word, name, value });
+    }
+    (options, positional)
+}
+
+/// Returns the refusal of the first of `options` that `command` takes as
+/// its own and that is given twice, or with no value, in their order.
+fn misused(command: &Command, options: &[Given<'_>]) -> Option<Refusal> {
+    let mut seen: Vec<&str> = Vec::new();
+    for option in options {
+        if !command.takes().contains(&option.name) {
+            continue;
+        }
+        if option.value.is_none() {
+            return Some(Refusal::invalid_option_use(option.name, "no_value"));
+        }
+        if seen.contains(&option.name) {
+            return Some(Refusal::invalid_option_use(option.name, "twice"));
+        }
+        seen.push(option.name);
+    }
+    None
+}
+
 /// Reads `words`, the command line after the program's name, against `tree`.
 ///
 /// An empty word is ignored. A command line is refused `unknown_command` when its
 /// first positional words spell no path, and else `unknown_option` when it
-/// gives an option that no command takes. With no positional word the command line
+/// gives an option that neither every command nor its leaf takes; one of
+/// the leaf's own options given twice or with no value is carried to be
+/// refused `invalid_option_use` after the setting is read. With no
+/// positional word the command line
 /// calls the leaf that describes the tree, or is refused `unknown_command`
 /// on a tree that has no such leaf.
 pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
-    let given: Vec<&String> = words.iter().filter(|word| !word.is_empty()).collect();
-    let (options, positional): (Vec<&String>, Vec<&String>) =
-        given.into_iter().partition(|word| is_option(word));
-    let human = options.iter().any(|option| *option == HUMAN);
-    let asks = if options.iter().any(|option| *option == VERSION) {
+    let (options, positional) = parted(tree, words);
+    let human = options.iter().any(|option| option.word == HUMAN);
+    let asks = if options.iter().any(|option| option.word == VERSION) {
         Asks::Version
-    } else if options.iter().any(|option| *option == HELP) {
+    } else if options.iter().any(|option| option.word == HELP) {
         Asks::Help
     } else {
         Asks::Run
@@ -123,13 +193,15 @@ pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
         };
     };
     let path = command.leaf().path.as_str();
-    let unknown = options
-        .iter()
-        .find(|option| OPTIONS.iter().all(|(name, _)| *name != option.as_str()));
+    let unknown = options.iter().find(|option| {
+        OPTIONS.iter().all(|(name, _)| *name != option.word)
+            && !command.takes().contains(&option.name)
+    });
     if let Some(option) = unknown {
+        let refusal = Refusal::unknown_option(&echo(option.word));
         return Read::Refused {
             command: format!("{PROGRAM} {path}"),
-            refusal: Refusal::unknown_option(&echo(option)),
+            refusal,
             next_actions: vec![Tree::describing(path), Tree::listing()],
             human,
         };
@@ -138,6 +210,16 @@ pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
         command,
         named: count > 0,
         words: positional.into_iter().skip(count).cloned().collect(),
+        options: options
+            .iter()
+            .filter_map(|option| {
+                option
+                    .value
+                    .map(|value| (option.name.to_owned(), value.to_owned()))
+            })
+            .filter(|(name, _)| command.takes().contains(&name.as_str()))
+            .collect(),
+        misused: misused(command, &options),
         human,
         asks,
     })

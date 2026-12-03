@@ -1,0 +1,23 @@
+format_version: 1
+ok: false
+command: ordy reach
+args:
+  from: nope.py
+error:
+  code: invalid_input
+  reason: names_nothing
+  message: A set that the question asks from or to names nothing of the graph.
+  details:
+    option: <from>
+    selector: //nope.py
+fix: Name a file or a package of the codebase: the next actions ask of the files whose paths are nearest.
+next_actions:
+  -
+    command: ordy reach //app.py
+    description: Ask of this file of the graph, among those nearest to the set that names nothing.
+  -
+    command: ordy describe reach
+    description: Describe `reach`: its template, its parameters and its refusals.
+  -
+    command: ordy describe
+    description: List every leaf of the tree, and the options that every command takes.

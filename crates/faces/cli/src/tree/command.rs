@@ -50,6 +50,9 @@ pub struct Asking<'a> {
     pub version: &'a str,
     /// The words after the leaf's path, as they were given, whole.
     pub words: &'a [String],
+    /// The leaf's own options that were given, each with its value, as
+    /// they were given, whole, in their order.
+    pub options: &'a [(String, String)],
 }
 
 /// How a leaf that asks runs: with what it is handed, and with its arguments.
@@ -62,6 +65,7 @@ pub struct Command {
     resolve: Resolve,
     run: Arc<Asks>,
     refusing: Vec<(Reason, &'static str)>,
+    taking: &'static [&'static str],
 }
 
 impl fmt::Debug for Command {
@@ -97,7 +101,22 @@ impl Command {
             resolve,
             run: Arc::new(run),
             refusing: Vec::new(),
+            taking: &[],
         }
+    }
+
+    /// Returns the command, taking `options` as its own, each with one
+    /// value: the word after it, or the text after `=`.
+    #[must_use]
+    pub const fn taking(mut self, options: &'static [&'static str]) -> Self {
+        self.taking = options;
+        self
+    }
+
+    /// Returns the options that the command takes as its own, each with one value.
+    #[must_use]
+    pub const fn takes(&self) -> &'static [&'static str] {
+        self.taking
     }
 
     /// Returns the command, stating that `line` provokes the refusal `reason`.

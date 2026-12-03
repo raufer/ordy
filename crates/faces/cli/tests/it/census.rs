@@ -295,7 +295,7 @@ pub(crate) fn depths(tree: &Tree) -> Vec<String> {
 ///
 /// Expected behavior:
 /// - nothing is found: each path is lower-case words one space apart, each description a sentence, each template and example begins with the program's name and the path, each leaf has an example and two JSON Schemas, and no two leaves share a path;
-/// - the tree's paths are `describe` and then `profile`.
+/// - the tree's paths are `describe`, `profile`, `why`, `reach` and `dependents`.
 #[test]
 fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
     let tree = crate::profile::program();
@@ -306,7 +306,7 @@ fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
         .iter()
         .map(|command| command.leaf().path.as_str())
         .collect();
-    assert_eq!(paths, ["describe", "profile"]);
+    assert_eq!(paths, ["describe", "profile", "why", "reach", "dependents"]);
 }
 
 /// Every leaf's real result meets the schema that its description gives, and its real arguments the schema of its parameters.

@@ -6,14 +6,17 @@
 //!
 //! The inputs are the crate's own sources (the three goldens and the
 //! benchmark's sample), the cases below, each written to give a part of the
-//! facts, statements at the bound of depth that hold every weight that
-//! `src/syntax/weight.rs` states, and texts drawn from a fixed seed, each two
-//! to five cases joined, some of them inside a class. The digest is the
-//! seal, the first 8 bytes of the SHA-256, of the facts of each input as
-//! Rust writes them for debugging, every field of every list, each after its
-//! length. A census holds that the inputs give every list of the facts and
-//! every alternative of their sums, so that a change to any of them can move
-//! the digest, and that each statement at the bound stands there.
+//! facts, statements at the bound of depth that hold each weight above zero
+//! that `src/syntax/weight.rs` states, and texts drawn from a fixed seed, each
+//! two to five cases joined, some of them inside a class. A weight of zero, and
+//! the rules of the comma and of the semicolon, which start a level's count
+//! again, are not held by the pin: its inputs at the bound hold some of the
+//! kinds that weigh nothing, and no comma or semicolon. The digest is the seal,
+//! the first 8 bytes of the SHA-256, of the facts of each input as Rust writes
+//! them for debugging, every field of every list, each after its length. A
+//! census holds that the inputs give every list of the facts and every
+//! alternative of their sums, so that a change to any of them can move the
+//! digest, and that each statement at the bound stands there.
 //!
 //! The digest moves in two ways, and the pin is written again in each, as
 //! the line that the test's message gives in place of `PINNED` in
@@ -59,13 +62,13 @@ const SEED: u64 = 10;
 /// See `SEED`.
 const DRAWN: usize = 200;
 
-/// Returns a well-formed statement at the bound of depth and `past` units
-/// more, which holds every kind of token that weighs something, each once,
+/// Returns a well-formed statement at the bound of depth and `past` units more,
+/// which holds every kind of token that weighs something, each at least once,
 /// at its deepest token: an indentation, the nineteen kinds that weigh one
-/// (from `not` to `:=`), `lambda`, `yield`, `async`, each bracket and the
-/// start of an f-string and of a t-string, so that any of their weights
-/// raised or lowered by one moves it across the bound. It counts 55 units
-/// before the run of `-` that fills it.
+/// (from `not` to `:=`), `lambda`, `yield`, `async`, each bracket and the start
+/// of an f-string and of a t-string, so that any of their weights raised or
+/// lowered by one moves it across the bound. It counts 55 units before the run
+/// of `-` that fills it.
 fn formed(past: usize) -> String {
     format!(
         "async def f():\n    x = not await -+~a * b ** c / d // e % g @ h << i >> j & k | l ^ m.n if o else lambda: (yield [p async for p in {{f\"{{t\"{{(y := {}z)}}\"}}\"}}])\n",
@@ -75,10 +78,10 @@ fn formed(past: usize) -> String {
 
 /// Returns a statement that is not well formed, a bracket left open, at
 /// the bound and `past` units more, which holds every character and every
-/// word that such a text weighs, each once, and a word written against a
-/// number, so that any of their weights raised or lowered by one moves it
-/// across the bound. It counts 44 units before the run of `-` that fills
-/// it.
+/// word that such a text weighs, each at least once, and a word written
+/// against a number, so that any of their weights raised or lowered by one
+/// moves it across the bound. It counts 44 units before the run of `-` that
+/// fills it.
 fn unformed(past: usize) -> String {
     format!(
         "x = (\n [] {{}} '' \"\" - + ~ * / % @ < > & | ^ . : not await if async lambda yield 0if {}\n",

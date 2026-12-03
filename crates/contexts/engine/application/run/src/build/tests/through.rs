@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A codebase read through its tree's links: a file at a path through a link, the bytes that are read for it, a nested tree there, a reading cut at the bound, entries that are no tree's, and a `pyproject.toml` that founds no project (1.67 to 1.69 and 1.72 to 1.77 of `docs/spec/graph.md`).
 
-use std::cell::RefCell;
+use std::sync::Mutex;
 
 use ports::{
     Entry, MemoryParser, MemoryProjects, MemoryTree, NotATree, Parser, Reading, Revision, Stands,
@@ -9,7 +9,7 @@ use ports::{
 };
 
 use super::{Recording, at, blank, importing, profile_of};
-use crate::build::{NotRead, read};
+use crate::build::{NotRead, Threads, read};
 use crate::profile::{Files, NotThrough, Passed, Project, Root, Source, Why};
 
 /// A tree that keeps each path whose bytes it is asked for.
@@ -17,7 +17,7 @@ struct Asked {
     /// The tree that answers.
     tree: MemoryTree,
     /// Each path asked, in the order asked.
-    bytes: RefCell<Vec<String>>,
+    bytes: Mutex<Vec<String>>,
 }
 
 impl Tree for Asked {
@@ -34,7 +34,7 @@ impl Tree for Asked {
     }
 
     fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError> {
-        self.bytes.borrow_mut().push(path.to_string());
+        self.bytes.lock().unwrap().push(path.to_string());
         self.tree.bytes(path)
     }
 }
@@ -105,10 +105,10 @@ fn a_file_at_a_path_through_a_link_is_a_file_by_that_path_and_its_bytes_are_read
     let (tree, parser) = linked_tree(&files, &links);
     let tree = Asked {
         tree,
-        bytes: RefCell::new(Vec::new()),
+        bytes: Mutex::new(Vec::new()),
     };
 
-    let read = read(&tree, &parser, &MemoryProjects::new()).unwrap();
+    let read = read(&tree, &parser, &MemoryProjects::new(), Threads::ONE).unwrap();
     let profile = profile_of(&read, &[]).unwrap();
 
     let held = |path: &str, of: &str| (path.to_owned(), at(of.as_bytes()));
@@ -138,7 +138,7 @@ fn a_file_at_a_path_through_a_link_is_a_file_by_that_path_and_its_bytes_are_read
         ]
     );
     assert_eq!(
-        tree.bytes.into_inner(),
+        tree.bytes.into_inner().unwrap(),
         ["data.txt", "pkg/a.py", "pkg/b.py", "use.py"]
     );
     let counted = Files {
@@ -172,7 +172,13 @@ fn a_nested_tree_at_a_path_through_a_link_is_left_out_there() {
         .and_then(|tree| tree.with_link(at(b"mirror"), "vendor"))
         .unwrap();
 
-    let read = read(&tree, &MemoryParser::new(blank()), &MemoryProjects::new()).unwrap();
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &MemoryProjects::new(),
+        Threads::ONE,
+    )
+    .unwrap();
 
     assert_eq!(read.left_out.nested(), ["mirror/lib", "vendor/lib"]);
     let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
@@ -205,7 +211,15 @@ fn many_links(links: usize) -> MemoryTree {
 #[test]
 fn a_reading_past_the_bound_is_said_to_be_cut_at_the_bound() {
     let parser = MemoryParser::new(blank());
-    let reading = |links: usize| read(&many_links(links), &parser, &MemoryProjects::new()).unwrap();
+    let reading = |links: usize| {
+        read(
+            &many_links(links),
+            &parser,
+            &MemoryProjects::new(),
+            Threads::ONE,
+        )
+        .unwrap()
+    };
 
     let (within, past) = (reading(99), reading(100));
 
@@ -240,6 +254,7 @@ fn entries_that_are_no_tree_s_give_no_codebase() {
             &Listed(entries),
             &MemoryParser::new(blank()),
             &MemoryProjects::new(),
+            Threads::ONE,
         )
     };
 
@@ -274,6 +289,7 @@ fn the_path_named_of_entries_that_are_no_tree_s_is_the_first_byte_by_byte() {
             &Listed(entries),
             &MemoryParser::new(blank()),
             &MemoryProjects::new(),
+            Threads::ONE,
         )
     };
 
@@ -322,7 +338,7 @@ fn a_pyproject_toml_at_a_path_through_a_link_founds_no_project_and_is_kept_as_pa
     let (tree, parser) = linked_tree(&files, &links);
     let recording = Recording::of(MemoryProjects::new().with(b"[lib]\n", Reading::Nothing));
 
-    let read = read(&tree, &parser, &recording).unwrap();
+    let read = read(&tree, &parser, &recording, Threads::ONE).unwrap();
     let profile = profile_of(&read, &[]).unwrap();
     let given = profile_of(&read, &["."]).unwrap();
 

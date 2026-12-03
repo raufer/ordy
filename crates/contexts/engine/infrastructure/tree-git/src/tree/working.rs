@@ -66,7 +66,7 @@
 //! bytes on disk.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ports::{Entry, Stands, Token, TreeError, TreePath};
 
@@ -134,32 +134,33 @@ fn hold(held: &mut BTreeMap<TreePath, Stands>, found: Found) -> Result<(), TreeE
 }
 
 /// Returns the token of the file at each of `paths`, in their order: the
-/// id that git gives the bytes that stand on disk, with no filter applied.
+/// id that git gives the bytes that stand on disk, with no filter applied,
+/// by the object hash `hash`.
 pub(super) fn tokens(
-    repository: &gix::Repository,
+    hash: gix::hash::Kind,
     disk: &mut Disk,
     paths: &[TreePath],
 ) -> Result<Vec<Token>, TreeError> {
     paths
         .iter()
         .map(|path| {
-            let bytes = bytes(disk, path)?;
-            gix::objs::compute_hash(repository.object_hash(), gix::objs::Kind::Blob, &bytes)
+            let bytes = read(&place(disk, path)?, path)?;
+            gix::objs::compute_hash(hash, gix::objs::Kind::Blob, &bytes)
                 .map(|id| Token::new(id.as_bytes()))
                 .map_err(|error| file(path, &error))
         })
         .collect()
 }
 
-/// Returns the bytes of the file at `path`, as they stand on disk, or why
-/// it is no file of the working tree: nothing stands there by that exact
-/// name, or a folder does, or a folder above it is no plain folder; or a
-/// link, a file that holds a link's text or a nested repository stands
-/// there.
-pub(super) fn bytes(disk: &mut Disk, path: &TreePath) -> Result<Vec<u8>, TreeError> {
+/// Returns where the file at `path` stands on disk, whose bytes [`read`]
+/// gives, or why it is no file of the working tree: nothing stands there
+/// by that exact name, or a folder does, or a folder above it is no plain
+/// folder; or a link, a file that holds a link's text or a nested
+/// repository stands there.
+pub(super) fn place(disk: &mut Disk, path: &TreePath) -> Result<PathBuf, TreeError> {
     let stands = disk.stands(path)?.map(|found| (found.place, found.what));
     match stands {
-        Some((place, What::File)) => std::fs::read(&place).map_err(|error| file(path, &error)),
+        Some((place, What::File)) => Ok(place),
         Some((_, What::Link | What::LinkText | What::Nested)) => {
             Err(TreeError::NotAFile { path: path.clone() })
         }
@@ -167,6 +168,12 @@ pub(super) fn bytes(disk: &mut Disk, path: &TreePath) -> Result<Vec<u8>, TreeErr
             Err(TreeError::NoSuchFile { path: path.clone() })
         }
     }
+}
+
+/// Returns the bytes of the file at `place`, the file at `path`, as they
+/// stand on disk.
+pub(super) fn read(place: &Path, path: &TreePath) -> Result<Vec<u8>, TreeError> {
+    std::fs::read(place).map_err(|error| file(path, &error))
 }
 
 /// Returns the target of the link at `place`, as the link states it.

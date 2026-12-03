@@ -7,8 +7,9 @@ use ports::Revision;
 use super::history::{Kept, Lie, planted};
 use crate::tree::prepared::reached;
 use crate::tree::{
-    Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
-    assert_names_one_revision, assert_refuses, assert_tells, assert_tokens_as_asked,
+    Prepared, assert_follows_bytes, assert_gives, assert_gives_bytes_to_threads, assert_holds,
+    assert_is_cut, assert_knows_no, assert_names_one_revision, assert_refuses, assert_tells,
+    assert_tokens_as_asked,
 };
 
 /// A tree that does not lie passes every check of a tree.
@@ -18,6 +19,7 @@ use crate::tree::{
 /// Expected behavior:
 /// - each holds its prepared entries, in the order of their paths, with their bytes and with tokens that are equal exactly where bytes are;
 /// - the base gives its tokens as asked: one for each path asked, in the order asked, the refusal for the first path that is no file, and for a link asked before a path that is not there;
+/// - the base gives each file's bytes to each of four threads that ask at once;
 /// - each refuses what is no file of it, asked alone and after a file: `no/such/file.py`, each folder, what a disk reaches through `links/folder`, `inside.py` beneath each entry, each other spelling and each other reading of a name, and each link and nested tree;
 /// - what changed is the suite's plain answer, which with no move is the plain comparison's, and nothing changed from the head to itself;
 /// - of the paths that both trees hold as files, some kept their bytes and some did not, and each carries the same token in both exactly where it kept its bytes.
@@ -35,6 +37,7 @@ fn a_tree_that_does_not_lie_passes_every_check_of_a_tree() {
     assert_holds(&base, &Prepared::base());
     assert_holds(&head, &Prepared::head());
     assert_tokens_as_asked(&base, &Prepared::base());
+    assert_gives_bytes_to_threads(&base, &Prepared::base());
     assert_refuses(&base, &Prepared::base());
     assert_refuses(&head, &Prepared::head());
     assert_tells(&base, &head, &plain);

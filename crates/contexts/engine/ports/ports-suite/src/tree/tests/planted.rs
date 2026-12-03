@@ -28,6 +28,10 @@ pub(super) enum Lie {
     LinkToAnotherTarget,
     /// It gives a file's bytes with one byte more.
     OtherBytes,
+    /// It gives its files' bytes on the thread that made it alone, and
+    /// refuses them on any other, as a tree that keeps its memory for one
+    /// thread would.
+    BytesOnItsOwnThread,
     /// It gives one token fewer than the paths asked.
     OneTokenFewer,
     /// It gives every file the same token.
@@ -127,6 +131,8 @@ pub(super) struct Planted {
     honest: MemoryTree,
     /// The way in which this one lies.
     lie: Lie,
+    /// The thread that made it.
+    made_on: std::thread::ThreadId,
 }
 
 /// Returns `prepared` as a tree at the fixed revision `id` that lies as
@@ -137,6 +143,7 @@ pub(super) fn planted(prepared: &Prepared, id: &str, lie: Lie) -> Planted {
             .in_memory(Revision::Fixed(id.to_owned()))
             .expect("a prepared tree stands in memory"),
         lie,
+        made_on: std::thread::current().id(),
     }
 }
 
@@ -360,6 +367,12 @@ impl Tree for Planted {
     }
 
     fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError> {
+        if self.lie == Lie::BytesOnItsOwnThread && std::thread::current().id() != self.made_on {
+            return Err(TreeError::Unreadable {
+                what: "The tree".to_owned(),
+                why: "it answers the thread that made it alone".to_owned(),
+            });
+        }
         match self.honest.bytes(path) {
             Ok(mut bytes) => {
                 if self.lie == Lie::OtherBytes {

@@ -4,7 +4,7 @@
 use ports::Revision;
 
 use super::planted::{Lie, planted};
-use crate::tree::{Prepared, assert_holds, assert_tokens_as_asked};
+use crate::tree::{Prepared, assert_gives_bytes_to_threads, assert_holds, assert_tokens_as_asked};
 
 /// A tree that lists its entries last path first fails the check of what it holds.
 ///
@@ -269,4 +269,39 @@ fn a_tree_that_refuses_the_file_asked_after_a_link_fails_the_check_of_tokens_as_
         &planted(&prepared, "r1", Lie::LinkThenAFileRefusesTheFile),
         &prepared,
     );
+}
+
+/// A tree that gives its files' bytes on the thread that made it alone fails the check of the bytes asked from several threads.
+///
+/// Scenario: the suite's base, behind a tree that refuses the bytes of its files on every thread but the one that made it, is held to what was prepared, and then asked for its files' bytes from several threads at once.
+///
+/// Expected behavior:
+/// - it holds what was prepared, asked from the thread that made it;
+/// - the check of the bytes asked from several threads panics at the bytes of the first file, `README.md`.
+#[test]
+#[should_panic(expected = "the bytes of `README.md`, asked from several threads at once")]
+fn a_tree_that_gives_its_bytes_on_its_own_thread_alone_fails_the_check_of_the_bytes_asked_from_threads()
+ {
+    let prepared = Prepared::base();
+    let tree = planted(&prepared, "r1", Lie::BytesOnItsOwnThread);
+
+    assert_holds(&tree, &prepared);
+    assert_gives_bytes_to_threads(&tree, &prepared);
+}
+
+/// A tree of one file is not held to the bytes asked from several threads.
+///
+/// Scenario: a prepared tree of the one file `only.py` stands in memory, with no lie, and is asked for its files' bytes from several threads at once.
+///
+/// Expected behavior:
+/// - the check panics, saying that the prepared tree holds two files or more.
+#[test]
+#[should_panic(expected = "the prepared tree holds two files or more")]
+fn a_tree_of_one_file_is_not_held_to_the_bytes_asked_from_threads() {
+    let prepared = Prepared::new().file("only.py", "only = True\n");
+    let tree = prepared
+        .in_memory(Revision::Working)
+        .expect("a prepared tree stands in memory");
+
+    assert_gives_bytes_to_threads(&tree, &prepared);
 }

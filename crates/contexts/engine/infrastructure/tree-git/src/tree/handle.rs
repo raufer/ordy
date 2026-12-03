@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The type of a repository's tree.
 
-use std::cell::{RefCell, RefMut};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
 
@@ -10,14 +10,16 @@ use super::disk::{Disk, Links};
 use super::failure::unreadable;
 use super::fold::Fold;
 use super::index;
-use super::rules::{self, Excludes};
+use super::rules::{self, Excludes, HeldOff};
 use super::working;
 
 /// Is the working tree of a repository, read from its index and the disk.
 ///
 /// A tree is one reading. The index is read when the tree is made, from
-/// the place that `index.rs` judges, with
-/// the exclude rules that stand outside the working tree's folders, and
+/// the place that `index.rs` judges, with the rules that it holds for each
+/// folder's `.gitignore` that a sparse checkout left off the disk, and
+/// with the exclude rules that stand outside the working tree's folders,
+/// and
 /// which names a folder lists is remembered from the tree's first look at
 /// that folder, with whether it was then a nested repository, so that a
 /// caller that lists the tree and then reads its files one by one lists
@@ -48,18 +50,26 @@ use super::working;
 /// token is as strong as git's own ids of its objects, and decides only
 /// whether a file changed: what is known of a file is kept under the
 /// content id of its bytes.
+///
+/// A tree answers several threads at once. Where a file stands is found
+/// in the tree's memory of the disk, one request at a time; the bytes are
+/// read outside it, so that files are read side by side.
 pub struct GitTree {
-    /// The library's handle of the repository.
-    repository: gix::Repository,
+    /// How the repository names its objects, which a token is made by.
+    hash: gix::hash::Kind,
     /// The repository's index, as it stood when the tree was made.
     index: gix::index::File,
+    /// The rules that the index holds for each folder's `.gitignore` that
+    /// a sparse checkout left off the disk, read when the tree was made.
+    held_off: HeldOff,
     /// The exclude rules that stand outside the working tree's folders,
     /// as they stood when the tree was made.
     rules: gix::ignore::Search,
     /// Which spellings of a name the repository holds to be one.
     fold: Fold,
-    /// What the tree remembers of the disk's folders.
-    disk: RefCell<Disk>,
+    /// What the tree remembers of the disk's folders, one request at a
+    /// time.
+    disk: Mutex<Disk>,
 }
 
 impl GitTree {
@@ -69,17 +79,18 @@ impl GitTree {
     /// under the top, beside what its own files name, and in which a
     /// link stands as `links` says.
     pub(super) fn working(
-        repository: gix::Repository,
+        repository: &gix::Repository,
         top: PathBuf,
         fold: Fold,
         stated: Option<&Path>,
         links: Links,
     ) -> Result<Self, TreeError> {
-        let index = index::judged(&repository)?;
-        let rules = rules::outside(&repository, &top, stated)?;
-        let disk = RefCell::new(Disk::under(top, fold, &index, links));
+        let index = index::judged(repository)?;
+        let rules = rules::outside(repository, &top, stated)?;
+        let disk = Mutex::new(Disk::under(top, fold, &index, links));
         Ok(Self {
-            repository,
+            hash: repository.object_hash(),
+            held_off: rules::held_off(repository, &index),
             index,
             rules,
             fold,
@@ -87,11 +98,12 @@ impl GitTree {
         })
     }
 
-    /// Returns the tree's memory of the disk, for one request.
-    fn disk(&self) -> Result<RefMut<'_, Disk>, TreeError> {
+    /// Returns the tree's memory of the disk, for one request, once the
+    /// request before it is done.
+    fn disk(&self) -> Result<MutexGuard<'_, Disk>, TreeError> {
         let mut disk = self
             .disk
-            .try_borrow_mut()
+            .lock()
             .map_err(|error| unreadable("The working tree", &error))?;
         disk.afresh();
         Ok(disk)
@@ -104,16 +116,18 @@ impl Tree for GitTree {
     }
 
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
-        let left_off = |file: &[u8]| rules::left_off(&self.repository, &self.index, file);
+        let left_off = |file: &[u8]| self.held_off.get(file).cloned().unwrap_or(Ok(None));
         let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
         working::entries(&self.index, &mut rules, &mut *self.disk()?)
     }
 
     fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
-        working::tokens(&self.repository, &mut *self.disk()?, paths)
+        working::tokens(self.hash, &mut *self.disk()?, paths)
     }
 
     fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError> {
-        working::bytes(&mut *self.disk()?, path)
+        // The memory of the disk is let go before the bytes are read.
+        let place = working::place(&mut *self.disk()?, path)?;
+        working::read(&place, path)
     }
 }

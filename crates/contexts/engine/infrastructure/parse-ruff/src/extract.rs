@@ -7,6 +7,7 @@ use std::ops::Range;
 use facts::{Cap, ContentId, Extractor, Facts, Header, ParseStatus};
 
 use crate::encoding::declared;
+use crate::folded::{Folds, folds};
 use crate::syntax::{DEPTH, fits, parse, pragmas, stopped, too_deep, too_long};
 use crate::text::Lines;
 use crate::walk::{Read, read};
@@ -17,7 +18,7 @@ use crate::walk::{Read, read};
 /// to what is read, to the parser's pin, to the version of one of Unicode's
 /// tables that the parser reads names with, to the grammar that a file is
 /// read under, or to a bound.
-pub const EXTRACTOR: Extractor = Extractor::new(5);
+pub const EXTRACTOR: Extractor = Extractor::new(6);
 
 /// What [`extract`] gives over the fixed inputs of `src/pinned.rs`, as a
 /// digest, with the number of the extractor that gave it. A change to what
@@ -27,7 +28,7 @@ pub const EXTRACTOR: Extractor = Extractor::new(5);
 /// changed, by the toolchain, the random generator, the seal or the inputs,
 /// is written again at the same number, with the reason in that change.
 #[cfg(test)]
-pub(crate) const PINNED: (u32, &str) = (5, "6a24d0033cb215e2");
+pub(crate) const PINNED: (u32, &str) = (6, "1c910f531c8f87b3");
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -186,7 +187,12 @@ pub(crate) fn on_a_stack_of_its_own<T: Send>(read: impl Fn() -> T + Sync) -> Res
 /// statement at the top not read at each of `left_out`.
 fn reading(text: &str, lines: &Lines<'_>, left_out: &[usize]) -> (ParseStatus, Read) {
     let tree = parse(text);
-    let mut said = read(tree.statements(), lines, left_out);
+    let folds = if tree.computes() {
+        folds(tree.statements(), text.len(), left_out)
+    } else {
+        Folds::default()
+    };
+    let mut said = read(tree.statements(), lines, left_out, folds);
     said.pragmas = pragmas(text, tree.comments(), lines);
     (tree.status(lines), said)
 }
@@ -212,5 +218,6 @@ fn facts(content: ContentId, parse: ParseStatus, caps: Vec<Cap>, said: Read) -> 
         requests: said.requests,
         pytest_plugins: said.pytest_plugins,
         pragmas: said.pragmas,
+        folded: said.folded,
     }
 }

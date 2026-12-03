@@ -4,13 +4,14 @@
 //! 810 for `lazy import`, and the three sequences that end a physical
 //! line), and an expected message from the parser's own text for it. And
 //! the test of how much text the count's scan for a later statement looks
-//! through, which no clock holds.
+//! through, which no clock holds; and of the tokens that say whether a text
+//! may compute a string.
 
 use std::num::NonZeroU32;
 
 use facts::{ParseStatus, Unparsed};
 
-use super::{fits, too_long};
+use super::{fits, parse, too_long};
 use crate::extract;
 
 /// The public sample: a module in the grammar of Python 3.15.
@@ -257,4 +258,42 @@ fn a_comment_s_directives_are_read_in_one_pass_however_many_open_and_none_closes
             comment.len()
         );
     }
+}
+
+/// A text may compute a string where its tokens hold an f-string, or a string literal beside a `+` or a `%` or before a `.`, through parentheses, comments and line ends inside brackets; and in no other.
+///
+/// Scenario: ten texts that each write a computed string: an f-string, a literal on either side of a `+` and of a `%`, the receiver of a `.format` and of a `.join`, a literal in parentheses with a comment and a line end before its `)` and a `+`, a literal after a `+` and an opened parenthesis, and an implicit concatenation before a `+`; and four that write none: an assignment of a literal, a `+` and a `%` of names, a call with a literal, and a literal times a number.
+///
+/// Expected behavior:
+/// - each of the ten may compute a string;
+/// - none of the four may.
+#[test]
+fn a_text_may_compute_a_string_only_where_its_tokens_say_so() {
+    let computing = [
+        "f\"{x}\"\n",
+        "\"a\" + x\n",
+        "x + \"a\"\n",
+        "\"%s\" % x\n",
+        "x % \"a\"\n",
+        "\"{}\".format(x)\n",
+        "\".\".join(x)\n",
+        "(\"a\"\n # c\n) + x\n",
+        "x + (\n\"a\")\n",
+        "\"a\" \"b\" + x\n",
+    ];
+    let plain = [
+        "x = \"a\"\n",
+        "y = a + b % c\n",
+        "print(\"a\")\n",
+        "\"a\" * 2\n",
+    ];
+
+    let computes: Vec<bool> = computing
+        .iter()
+        .map(|text| parse(text).computes())
+        .collect();
+    let plains: Vec<bool> = plain.iter().map(|text| parse(text).computes()).collect();
+
+    assert_eq!(computes, [true; 10]);
+    assert_eq!(plains, [false; 4]);
 }

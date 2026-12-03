@@ -7,22 +7,25 @@
 //! name as the parser reads one, by the one rule of `facts::identifier`. The
 //! value is the literal's whole, with an implicit concatenation of
 //! literals joined. A bytes literal is no string, and neither is a literal
-//! part of an f-string or of a t-string: the string is computed, which a
-//! later reading of computed values covers. A literal of one part is not
+//! part of an f-string or of a t-string: the string is computed, and is
+//! folded whole (`folded/`). A literal of one part is not
 //! kept here.
 //!
 //! One string is kept for each text in each innermost enclosure, at the
 //! place where it is first written there: how many times a text is written
-//! is not kept. Chains are kept once so too (`chains.rs`), by [`Once`].
+//! is not kept. Chains are kept once so too (`chains.rs`), by [`Once`], and
+//! so are the kept values of computed strings, for each anchor and value,
+//! which `folded/` gives before the walk, at the computed string's start.
 
 use std::collections::HashMap;
 use std::collections::hash_map::{Entry, RandomState};
 use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
 
-use facts::{Chain, Literal};
-use ruff_python_ast::ExprStringLiteral;
+use facts::{Anchor, Chain, Folded, Literal};
+use ruff_python_ast::{Expr, ExprStringLiteral};
 
 use super::statements::Walk;
+use crate::folded::Start;
 
 /// A thing that the facts keep once in each innermost enclosure: its text
 /// and that enclosure.
@@ -64,14 +67,33 @@ impl Once {
     /// `kept` being what was kept so far, and the thing to be kept next if
     /// it is.
     pub(super) fn first<T: Kept>(&mut self, text: &str, within: Option<u32>, kept: &[T]) -> bool {
-        let same = |thing: &T| thing.key() == (text, within);
-        match self.seen.entry(self.keys.hash_one((within, text))) {
+        let hash = self.keys.hash_one((within, text));
+        self.fresh(hash, kept, |thing: &T| thing.key() == (text, within))
+    }
+
+    /// Returns whether `folded`'s anchor and value are written in its
+    /// enclosure for the first time, `kept` being the folded strings kept
+    /// so far.
+    pub(super) fn first_folded(&mut self, folded: &Folded, kept: &[Folded]) -> bool {
+        let hash = self
+            .keys
+            .hash_one((folded.within, folded.start, &folded.value));
+        self.fresh(hash, kept, |other: &Folded| {
+            (other.within, other.start, &other.value)
+                == (folded.within, folded.start, &folded.value)
+        })
+    }
+
+    /// Returns whether the thing whose hash is `hash` is met for the first
+    /// time, `same` saying whether a thing kept is it.
+    fn fresh<T>(&mut self, hash: u64, kept: &[T], same: impl Fn(&T) -> bool) -> bool {
+        match self.seen.entry(hash) {
             Entry::Vacant(place) => {
                 place.insert(kept.len());
                 true
             }
             Entry::Occupied(place) => {
-                !(kept.get(*place.get()).is_some_and(same) || kept.iter().any(same))
+                !(kept.get(*place.get()).is_some_and(&same) || kept.iter().any(&same))
             }
         }
     }
@@ -99,7 +121,7 @@ impl Hasher for Hashed {
 }
 
 /// Returns whether `text` is two or more names joined by dots.
-pub(super) fn dotted(text: &str) -> bool {
+pub(crate) fn dotted(text: &str) -> bool {
     text.contains('.') && text.split('.').all(facts::identifier)
 }
 
@@ -119,5 +141,59 @@ impl Walk<'_> {
                 within,
             });
         }
+    }
+}
+
+impl Walk<'_> {
+    /// Keeps the value of `expression`, a computed string that starts at
+    /// `start`, where `folded/` kept it and its anchor and value were not
+    /// kept before in the same innermost enclosure.
+    pub(super) fn folded(&mut self, expression: &Expr, start: usize) {
+        if self.folds.is_empty() {
+            return;
+        }
+        let Some((anchor, value)) = self
+            .folds
+            .of(expression)
+            .map(|(anchor, value)| (anchor, value.clone()))
+        else {
+            return;
+        };
+        let within = self.stands();
+        let folded = Folded {
+            // An import is named, until the walk ends, by where its name
+            // starts (`anchor_imports`).
+            start: anchor.map(|anchor| match anchor {
+                Start::Module => Anchor::Module,
+                Start::Package => Anchor::Package,
+                Start::Imported(at) => Anchor::Imported(at),
+            }),
+            value,
+            place: self.lines.place(start),
+            within,
+        };
+        if self.kept_folded.first_folded(&folded, &self.found.folded) {
+            self.found.folded.push(folded);
+        }
+    }
+
+    /// Names the import of each folded string's anchor by its index among
+    /// the facts' imports, which the walk has all read now: one whose
+    /// import is not among them, which `folded/` does not anchor, is not
+    /// kept.
+    pub(super) fn anchor_imports(&mut self) {
+        let aliases = &self.aliases;
+        self.found.folded.retain_mut(|folded| {
+            let Some(Anchor::Imported(at)) = folded.start else {
+                return true;
+            };
+            let Ok(index) = aliases.binary_search(&at) else {
+                return false;
+            };
+            u32::try_from(index).is_ok_and(|index| {
+                folded.start = Some(Anchor::Imported(index));
+                true
+            })
+        });
     }
 }

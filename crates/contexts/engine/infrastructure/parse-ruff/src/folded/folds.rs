@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The kept values of a file's computed strings: each folded in the order of
+//! the text, and found again by its expression's address.
+
+use facts::Values;
+use ruff_python_ast::{Expr, Stmt};
+
+use super::anchor::Start;
+use super::forms::Folder;
+use super::gather::Gather;
+use super::kept;
+
+/// The kept values of a file's computed strings, each by the address of its
+/// expression in the file's syntax tree, which the walk reads after.
+#[derive(Default)]
+pub(crate) struct Folds {
+    /// Each kept value, sorted by its expression's address.
+    kept: Vec<(usize, Option<Start>, Values)>,
+}
+
+impl Folds {
+    /// Returns whether no value was kept.
+    pub(crate) const fn is_empty(&self) -> bool {
+        self.kept.is_empty()
+    }
+
+    /// Returns the start and the values kept of `expression`, if they were.
+    pub(crate) fn of(&self, expression: &Expr) -> Option<(Option<Start>, &Values)> {
+        let address = std::ptr::from_ref(expression).addr();
+        let at = self
+            .kept
+            .binary_search_by_key(&address, |(kept, _, _)| *kept)
+            .ok()?;
+        self.kept.get(at).map(|(_, start, values)| (*start, values))
+    }
+}
+
+/// Returns the kept values of the computed strings of `statements`, a
+/// file's of `bytes` bytes, where a statement at the top was not read at
+/// each of `left_out`: such a statement may bind any of the module's names.
+/// The strings are folded in the order of the text, so that the fuel runs
+/// out at the same one whatever the order of the walk.
+pub(crate) fn folds(statements: &[Stmt], bytes: usize, left_out: &[usize]) -> Folds {
+    let mut gather = Gather::module(statements);
+    gather.opaque |= !left_out.is_empty();
+    let mut candidates = std::mem::take(&mut gather.candidates);
+    if candidates.is_empty() {
+        return Folds::default();
+    }
+    candidates.sort_by_key(|(start, _, _)| *start);
+    let scopes = gather.scopes();
+    let mut folder = Folder::new(&scopes, bytes);
+    let mut kept = Vec::new();
+    for (_, expression, scope) in candidates {
+        let folding = folder.fold(expression, scope, 0);
+        if let Some((start, values)) = kept::kept(&folding) {
+            kept.push((std::ptr::from_ref(expression).addr(), start, values));
+        }
+    }
+    kept.sort_by_key(|(address, _, _)| *address);
+    Folds { kept }
+}

@@ -143,3 +143,50 @@ fn a_string_and_a_chain_are_kept_once_by_a_lookup() {
         (Some(at(50_002, 5)), Some(at(50_002, 17)))
     );
 }
+
+/// The folding of a file makes at most 64 characters for each of its bytes and 4,096 besides, and every value after that is any string.
+///
+/// Scenario: a module assigns `A` 100 times, each a distinct string of 250 characters that starts `pkg.m`, so that `A` is 100 known strings; then writes 5,000 lines `f"{A}{A}.x<n>"`, each of which pairs the strings of `A` until the width's 100 strings are passed, some 150,000 characters made for each line. A reading with no fuel makes some 750 million characters; the file's 125,000 bytes give a fuel of some 8 million.
+///
+/// Expected behavior:
+/// - the file is read whole;
+/// - the first line's value is kept, at line 101: its prefix the 248 characters that the strings of `A` share, and its suffix `.x0`;
+/// - fewer than 1 line in 50 is kept: after the fuel runs out, each value is any string, which is not kept;
+/// - the last line's value is not kept.
+#[test]
+fn the_folding_of_a_file_makes_at_most_its_fuel() {
+    const LINES: usize = 5_000;
+    let shared = format!("pkg.m{}", "x".repeat(243));
+    let assigned: Vec<String> = (0..100)
+        .map(|index| format!("A = \"{shared}{index:02}\"\n"))
+        .collect();
+    let written: Vec<String> = (0..LINES)
+        .map(|index| format!("f\"{{A}}{{A}}.x{index}\"\n"))
+        .collect();
+    let text = format!("{}{}", assigned.concat(), written.concat());
+
+    let facts = extract(text.as_bytes());
+
+    assert_eq!(facts.header.caps, []);
+    let first = facts.folded.first();
+    assert_eq!(first.map(|folded| folded.place), Some(at(101, 1)));
+    assert_eq!(
+        first.map(|folded| &folded.value),
+        Some(&facts::Values::Open {
+            prefix: shared,
+            suffix: ".x0".to_owned()
+        })
+    );
+    assert!(
+        (1..LINES / 50).contains(&facts.folded.len()),
+        "{}",
+        facts.folded.len()
+    );
+    let last = u32::try_from(100 + LINES).unwrap();
+    assert!(
+        facts
+            .folded
+            .last()
+            .is_some_and(|folded| folded.place.line.get() < last)
+    );
+}

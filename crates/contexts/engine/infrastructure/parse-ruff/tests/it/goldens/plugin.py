@@ -40,7 +40,7 @@ class Plugin:
     def entry(self):
         from . import entries
 
-        return entries.find(self.name)
+        return entries.find(f"{__name__}.{self.name}")
 
 
 def load(registry: Registry) -> Iterator[Plugin]:

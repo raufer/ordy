@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use facts::{ParseStatus, Unparsed};
-use ruff_python_ast::token::TokenKind;
+use ruff_python_ast::token::{Token, TokenKind};
 use ruff_python_ast::{Mod, PythonVersion, Stmt};
 use ruff_python_parser::{Mode, ParseOptions, Parsed};
 
@@ -38,6 +38,52 @@ impl Tree {
         self.0.tokens().iter().filter_map(|token| {
             let (kind, range) = token.as_tuple();
             (kind == TokenKind::Comment).then(|| range.start().to_usize()..range.end().to_usize())
+        })
+    }
+
+    /// Returns whether the text may hold a computed string that the folding
+    /// reads (`folded/`): an f-string; a string literal beside a `+` or a
+    /// `%`, an operand of either; or one before a `.`, the receiver of a
+    /// `.format` or a `.join`; with nothing but parentheses, comments and
+    /// line ends inside brackets between them. A text that holds none holds
+    /// no computed string, and its folding is skipped, so that most files
+    /// are not gone through twice.
+    pub(crate) fn computes(&self) -> bool {
+        let tokens: &[Token] = self.0.tokens();
+        let between = |token: &&Token| {
+            matches!(
+                token.kind(),
+                TokenKind::Lpar
+                    | TokenKind::Rpar
+                    | TokenKind::NonLogicalNewline
+                    | TokenKind::Comment
+            )
+        };
+        tokens.iter().enumerate().any(|(index, token)| {
+            if token.kind() == TokenKind::FStringStart {
+                return true;
+            }
+            if token.kind() != TokenKind::String {
+                return false;
+            }
+            let after = tokens
+                .get(index + 1..)
+                .unwrap_or_default()
+                .iter()
+                .find(|token| !between(token));
+            let before = tokens
+                .get(..index)
+                .unwrap_or_default()
+                .iter()
+                .rev()
+                .find(|token| !between(token));
+            after.is_some_and(|token| {
+                matches!(
+                    token.kind(),
+                    TokenKind::Plus | TokenKind::Percent | TokenKind::Dot
+                )
+            }) || before
+                .is_some_and(|token| matches!(token.kind(), TokenKind::Plus | TokenKind::Percent))
         })
     }
 

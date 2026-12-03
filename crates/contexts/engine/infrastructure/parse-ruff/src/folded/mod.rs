@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A file's computed strings folded, with `ordy-fold`, under the names that
+//! the file binds plainly, before the walk reads the file: `gather.rs` goes
+//! through its statements, and `expressions.rs` through every expression,
+//! for its scopes (`scopes.rs`), its bindings and its computed strings
+//! (`candidate.rs`);
+//! `forms.rs` folds each, with `template.rs` for `%` and `.format` and
+//! `anchor.rs` for the names that the file's place gives; `fuel.rs` bounds
+//! what a file's folding makes; `kept.rs` says what the facts keep; and
+//! `folds.rs` folds a file's computed strings in the order of its text.
+//!
+//! Each value admits every string that its expression can be as the
+//! file's own text sets the names that it reads: a write to a module's
+//! name from another file, or a type's own `+`, is not seen.
+
+mod anchor;
+mod builtins;
+mod candidate;
+mod expressions;
+mod folds;
+mod forms;
+mod fuel;
+mod gather;
+mod kept;
+mod scopes;
+mod template;
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) use anchor::Start;
+pub(crate) use folds::{Folds, folds};

@@ -6,7 +6,8 @@
 //!
 //! The inputs are the crate's own sources (the three goldens and the
 //! benchmark's sample), the cases below, each written to give a part of the
-//! facts, statements at the bound of depth that hold each weight above zero
+//! facts, the last three a folded string of each form, anchor and scope,
+//! statements at the bound of depth that hold each weight above zero
 //! that `src/syntax/weight.rs` states, and texts drawn from a fixed seed, each
 //! two to five cases joined, some of them inside a class. A weight of zero, and
 //! the rules of the comma and of the semicolon, which start a level's count
@@ -34,7 +35,7 @@ use facts::seal;
 use crate::extract::{EXTRACTOR, PINNED, extract};
 
 /// The cases: each a text written to give a part of the facts.
-const CASES: [&str; 20] = [
+const CASES: [&str; 23] = [
     "import os.path\nimport a.b as c\nfrom x import y\nfrom x import y as z\nfrom . import w\nfrom ..p import *\nlazy import heavy\nos.path.join(p)\nc.d.e\n",
     "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import typed\n",
     "try:\n    import t1\nexcept (ImportError, errors.Bad):\n    import t2\nelse:\n    import t3\nfinally:\n    import t4\n",
@@ -55,6 +56,9 @@ const CASES: [&str; 20] = [
     "# -*- coding: utf-8 -*-\nimport u\n",
     "# coding: utf8\nimport u\n",
     "import c1\r\nimport c2\r\n",
+    "import plugins\nKIND = \"csv\"\nNAME = f\"plugins.{KIND}\"\nLOADER = \"%s.loader\" % __name__\nPARENT = f\"{__package__}.sub\"\nFOUND = f\"{plugins.__name__}.{KIND}\"\n",
+    "def make(kind, mode=\"r\"):\n    if kind:\n        route = \"app.{}\".format(kind)\n    path = \".\".join((\"app\", mode))\n    return \"{}.{}\".format(path, kind or \"x\")\n",
+    "X = \"outer.a\"\ndef f():\n    X = \"inner.b\"\n    return f\"{X}.c\"\nclass C:\n    Y = \"c.y\"\n    Z = f\"{Y}.z\" + \"\" + f\"{X}.d\"\n",
 ];
 
 /// The seed of the drawn texts, and how many it draws.
@@ -180,7 +184,7 @@ fn digest(written: &[String]) -> String {
 
 /// What each list of the facts and each alternative of their sums is
 /// written as, one of which some input's facts must hold.
-const CENSUS: [&str; 52] = [
+const CENSUS: [&str; 59] = [
     "parse: Valid",
     "parse: NotUtf8",
     "parse: Invalid(",
@@ -233,6 +237,13 @@ const CENSUS: [&str; 52] = [
     "Guard(TypeChecking)",
     "Try(Except {",
     "Try(Finally)",
+    "folded: [Folded",
+    "start: None",
+    "start: Some(Module)",
+    "start: Some(Package)",
+    "start: Some(Imported(",
+    "value: Known(",
+    "value: Open {",
 ];
 
 /// What each guard of a body is written as, one of which some input's
@@ -249,7 +260,7 @@ const GUARDS: [&str; 7] = [
 
 /// What the extractor gives over the fixed inputs moves only with the extractor's number, as the pin beside `EXTRACTOR` holds them.
 ///
-/// Scenario: the inputs are the three goldens, the benchmark's sample, twenty cases each written to give a part of the facts (a `for` loop's `else`, a column past a character of two bytes, `utf-8` and `utf8` declared, `\r\n` line ends among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, a well-formed statement that holds every kind of token that weighs something at the bound and one unit past it, a statement that is not well formed that holds every character and word that weighs something at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
+/// Scenario: the inputs are the three goldens, the benchmark's sample, 23 cases each written to give a part of the facts (a `for` loop's `else`, a column past a character of two bytes, `utf-8` and `utf8` declared, `\r\n` line ends, and a folded string of each form, anchor and scope among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, a well-formed statement that holds every kind of token that weighs something at the bound and one unit past it, a statement that is not well formed that holds every character and word that weighs something at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `EXTRACTOR` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where a reading changed, or the line to write at the same number where none did, with the reason in the change;

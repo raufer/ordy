@@ -230,13 +230,17 @@ impl<'a> Walk<'a> {
                 }
             }
             Expr::Call(call) => {
+                self.folded(expression, call.range_start.to_usize());
                 self.requested_by(call);
                 self.look_arguments(&call.arguments);
                 self.wait(&call.func);
             }
             Expr::BoolOp(joined) => self.look_each(joined.values.iter()),
             Expr::Named(named) => self.look_each([&*named.target, &*named.value].into_iter()),
-            Expr::BinOp(joined) => self.look_each([&*joined.left, &*joined.right].into_iter()),
+            Expr::BinOp(joined) => {
+                self.folded(expression, joined.range.start().to_usize());
+                self.look_each([&*joined.left, &*joined.right].into_iter());
+            }
             Expr::UnaryOp(unary) => self.wait(&unary.operand),
             Expr::Lambda(lambda) => {
                 self.wait(&lambda.body);
@@ -281,6 +285,7 @@ impl<'a> Walk<'a> {
             Expr::YieldFrom(yielded) => self.wait(&yielded.value),
             Expr::Compare(compared) => self.look_each(compared.operands.iter()),
             Expr::FString(text) => {
+                self.folded(expression, text.range.start().to_usize());
                 for part in text.value.iter().collect::<Vec<_>>().into_iter().rev() {
                     match part {
                         FStringPartRef::FString(text) => {

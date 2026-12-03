@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `counted.rs` holds the lookups to asking few questions of the order; `names.rs` the module names and what the dotted names give under several roots; `kinds.rs` a regular package, a namespace package and its portions under roots that are given; `projects.rs` and `shared.rs` the allowed orders and the names that several files bear where projects give the roots; `portions.rs` and `bounds.rs` a namespace package's portions and a part that a package lacks; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
+//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `counted.rs` holds the lookups to asking few questions of the order and to reading little; `names.rs` the module names, and what the dotted names give under several roots and to several projects; `kinds.rs` a regular package, a namespace package and its portions under roots that are given; `projects.rs` and `shared.rs` the allowed orders and the names that several files bear where projects give the roots; `portions.rs` and `bounds.rs` a namespace package's portions and a part that a package lacks; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible; `lines.rs` the line that each edge and each missing import keeps. This file holds what they share: facts written out, and a codebase linked, frozen and read.
 
 use std::num::NonZeroU32;
 
@@ -18,6 +18,12 @@ mod bounds;
 mod counted;
 mod each_order;
 mod given;
+
+/// Returns the roots `roots` as they are found where they are given, in
+/// the order given.
+fn given(roots: &[&str]) -> Found {
+    Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
+}
 mod hop;
 mod lazy;
 mod lines;
@@ -209,12 +215,6 @@ fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> F
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
     }
-}
-
-/// Returns the roots `roots` as they are found where they are given, in
-/// the order given.
-fn given(roots: &[&str]) -> Found {
-    Found::Given(roots.iter().map(|root| (*root).to_owned()).collect())
 }
 
 /// Returns what is found of the roots where each of `projects`, a folder,

@@ -75,6 +75,9 @@ impl Table {
             } else {
                 format!("{}.{part}", visit.name)
             };
+            if visit.any.is_none() && self.alone_again(lookups, visit.state, part, &name) {
+                continue;
+            }
             let (state, passes) = lookups.longer(visit.state, part, &name);
             if passes && visit.any.is_none() {
                 self.in_any_order(lookups, class, &name);
@@ -87,6 +90,39 @@ impl Table {
             };
             self.arrive(lookups, read);
         }
+    }
+
+    /// Returns whether `name`, the name of `state` with `part` after it as
+    /// it is read with a project first, stands under one folder alone
+    /// where a walk made met it; the file that it gives is then kept.
+    /// Nothing else is left to do for it, so that the prefix need not be
+    /// read: read as any other, the name would give that file, pass
+    /// through no package of several `__init__.py`, and not be walked
+    /// again. So a name that one project alone holds is read once, and
+    /// not once for each project that stands first, which the count of
+    /// prefixes read in `tests/counted.rs` holds. A reading in any order
+    /// does not take it, though no table is known that it would change
+    /// there: the name would give the same file, and what stands below
+    /// the one folder was walked. What it would skip is the mark of a
+    /// name read on every order, by which the name is not read again on
+    /// fewer; and the shortcut is held, by count and by drawn codebases,
+    /// only where a project stands first.
+    fn alone_again(
+        &mut self,
+        lookups: &mut Lookups<'_, '_>,
+        state: usize,
+        part: &str,
+        name: &str,
+    ) -> bool {
+        let Some(alone) = lookups.alone(state, part, name) else {
+            return false;
+        };
+        let under = (name.to_owned(), vec![(alone.place, alone.open)]);
+        let again = self.walked.contains(&under);
+        if again && let Some(given) = self.given.get_mut(name) {
+            given.extend(alone.file);
+        }
+        again
     }
 
     /// Reads `name` with the projects in any order, on the orders that

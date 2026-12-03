@@ -122,7 +122,7 @@ fn a_rule_s_universe_that_follows_an_edge_or_names_a_member_is_refused_at_its_li
         assert_eq!(
             failure,
             Err(vec![
-                "planted.md:14: A `universe` follows no edge and names no member: its set holds paths, `unit`, `kind`, `union`, `intersection` and `difference` alone.".to_owned()
+                "planted.md:14: A `universe` follows no edge and names no member: its set holds paths, units, kinds, `units`, `files` and the operations on them alone.".to_owned()
             ]),
             "{set}"
         );

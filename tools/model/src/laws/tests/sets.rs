@@ -9,6 +9,7 @@ use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Kind};
 use crate::rules::{Plain, Unmatched};
 use crate::selector::Selector;
 
+use super::brute::spelled::{globbed, stands};
 use super::hops::{edges, named, routed};
 
 /// A reading: the graph at a positive place, then the one at a negative
@@ -61,15 +62,19 @@ pub(super) fn kind_of(graph: &Graph, file: &File) -> Kind {
 /// the graph's files of either kind (1.18 and 1.19 of the rules page).
 pub(super) fn names(plain: &Plain, graph: &Graph, file: &File) -> bool {
     match plain {
-        Plain::Paths(paths) => paths.contains(file),
+        Plain::Paths(paths) => paths.iter().any(|path| stands(path, file)),
         Plain::Unit(name) => graph
             .units()
             .iter()
-            .any(|unit| unit.name == *name && unit.files.contains(file)),
+            .any(|unit| globbed(name, &unit.name) && unit.files.contains(file)),
         Plain::Kind(kind) => kind_of(graph, file) == *kind,
         Plain::Union(one, other) => names(one, graph, file) || names(other, graph, file),
         Plain::Intersection(one, other) => names(one, graph, file) && names(other, graph, file),
         Plain::Difference(one, other) => names(one, graph, file) && !names(other, graph, file),
+        Plain::Units(set) => graph.units().iter().any(|unit| {
+            unit.files.contains(file) && unit.files.iter().any(|held| names(set, graph, held))
+        }),
+        Plain::Files(set) => names(set, graph, file),
     }
 }
 
@@ -79,14 +84,21 @@ pub(super) fn patterns(set: &Selector) -> Vec<Unmatched> {
     match set {
         Selector::Paths(paths) => paths.iter().cloned().map(Unmatched::Path).collect(),
         Selector::Unit(name) => vec![Unmatched::Unit(name.clone())],
-        Selector::Kind(_) | Selector::Member | Selector::Siblings => Vec::new(),
+        Selector::Kind(_) | Selector::External(_) | Selector::Member | Selector::Siblings => {
+            Vec::new()
+        }
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => [patterns(one), patterns(other)].concat(),
-        Selector::Reach(part, _)
-        | Selector::Dependents(part, _)
-        | Selector::Imports(part, _)
-        | Selector::Importers(part, _) => patterns(part),
+        Selector::Reach(part, own) | Selector::Dependents(part, own) => own
+            .avoiding
+            .iter()
+            .map(|avoided| patterns(avoided))
+            .fold(patterns(part), |all, more| [all, more].concat()),
+        Selector::Imports(part, _)
+        | Selector::Importers(part, _)
+        | Selector::Units(part)
+        | Selector::Files(part) => patterns(part),
     }
 }
 
@@ -100,6 +112,7 @@ pub(super) fn naming(set: &Plain) -> Vec<Unmatched> {
         Plain::Union(one, other)
         | Plain::Intersection(one, other)
         | Plain::Difference(one, other) => [naming(one), naming(other)].concat(),
+        Plain::Units(set) | Plain::Files(set) => naming(set),
     }
 }
 
@@ -107,22 +120,29 @@ pub(super) fn naming(set: &Plain) -> Vec<Unmatched> {
 /// names `file` on `graph` (1.24 of the rules page).
 pub(super) fn an_atom_names(set: &Selector, graph: &Graph, file: &File) -> bool {
     match set {
-        Selector::Paths(paths) => paths.contains(file),
+        Selector::Paths(paths) => paths.iter().any(|path| stands(path, file)),
         Selector::Unit(name) => graph
             .units()
             .iter()
-            .any(|unit| unit.name == *name && unit.files.contains(file)),
+            .any(|unit| globbed(name, &unit.name) && unit.files.contains(file)),
         Selector::Kind(kind) => kind_of(graph, file) == *kind,
-        Selector::Member | Selector::Siblings => false,
+        Selector::External(_) | Selector::Member | Selector::Siblings => false,
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => {
             an_atom_names(one, graph, file) || an_atom_names(other, graph, file)
         }
-        Selector::Reach(part, _)
-        | Selector::Dependents(part, _)
-        | Selector::Imports(part, _)
-        | Selector::Importers(part, _) => an_atom_names(part, graph, file),
+        Selector::Reach(part, own) | Selector::Dependents(part, own) => {
+            an_atom_names(part, graph, file)
+                || own
+                    .avoiding
+                    .iter()
+                    .any(|avoided| an_atom_names(avoided, graph, file))
+        }
+        Selector::Imports(part, _)
+        | Selector::Importers(part, _)
+        | Selector::Units(part)
+        | Selector::Files(part) => an_atom_names(part, graph, file),
     }
 }
 
@@ -138,16 +158,25 @@ pub(super) fn set(
 ) -> Option<Files> {
     let of = |part: &Selector| set(part, graph, reading, hand);
     let parts = match selector {
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => [Files::new(), Files::new()],
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) | Selector::External(_) => {
+            [Files::new(), Files::new()]
+        }
         Selector::Union(one, other) | Selector::Intersection(one, other) => [of(one)?, of(other)?],
         Selector::Difference(one, other) => [
             of(one)?,
             set(other, graph, flipped(reading), hand.map(flip))?,
         ],
-        Selector::Reach(part, _)
-        | Selector::Dependents(part, _)
-        | Selector::Imports(part, _)
-        | Selector::Importers(part, _) => [of(part)?, Files::new()],
+        Selector::Reach(part, own) | Selector::Dependents(part, own) => [
+            of(part)?,
+            match &own.avoiding {
+                Some(avoided) => set(avoided, graph, flipped(reading), hand.map(flip))?,
+                None => Files::new(),
+            },
+        ],
+        Selector::Imports(part, _)
+        | Selector::Importers(part, _)
+        | Selector::Units(part)
+        | Selector::Files(part) => [of(part)?, Files::new()],
         Selector::Member => [hand?.member.clone(), Files::new()],
         Selector::Siblings => [hand?.siblings.clone(), Files::new()],
     };
@@ -166,6 +195,9 @@ pub(super) fn set(
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
+        | Selector::External(_)
+        | Selector::Units(_)
+        | Selector::Files(_)
         | Selector::Union(..)
         | Selector::Intersection(..)
         | Selector::Difference(..)
@@ -197,19 +229,40 @@ fn holds(
 ) -> bool {
     let joins = |from: &File, to: &File| hops.contains(&(from.clone(), to.clone()));
     match selector {
-        Selector::Paths(paths) => paths.contains(file),
+        Selector::Paths(paths) => paths.iter().any(|path| stands(path, file)),
         Selector::Unit(name) => graph
             .units()
             .iter()
-            .any(|unit| unit.name == *name && unit.files.contains(file)),
+            .any(|unit| globbed(name, &unit.name) && unit.files.contains(file)),
         Selector::Kind(kind) => kind_of(graph, file) == *kind,
         Selector::Union(..) => one.contains(file) || other.contains(file),
         Selector::Intersection(..) => one.contains(file) && other.contains(file),
         Selector::Difference(..) => one.contains(file) && !other.contains(file),
-        Selector::Reach(..) => one.iter().any(|start| routed(hops, start, file)),
-        Selector::Dependents(..) => one.iter().any(|end| routed(hops, file, end)),
+        Selector::Reach(..) => one
+            .iter()
+            .any(|start| routed_past(hops, start, file, other)),
+        Selector::Dependents(..) => one.iter().any(|end| routed_past(hops, file, end, other)),
         Selector::Imports(..) => one.iter().any(|start| joins(start, file)),
         Selector::Importers(..) => one.iter().any(|end| joins(file, end)),
-        Selector::Member | Selector::Siblings => one.contains(file),
+        Selector::Member | Selector::Siblings | Selector::Files(_) => one.contains(file),
+        Selector::Units(_) => graph.units().iter().any(|unit| {
+            unit.files.contains(file) && unit.files.iter().any(|held| one.contains(held))
+        }),
+        Selector::External(_) => false,
     }
+}
+
+/// Returns whether some route from `from` to `to` on `hops` has no file of
+/// `avoided` between its two ends (3.21 of the selector page): a route on
+/// the hops that enter such a file only as `to`, and leave one only as `from`.
+fn routed_past(hops: &Edges, from: &File, to: &File, avoided: &Files) -> bool {
+    let past = hops
+        .iter()
+        .filter(|(before, after)| {
+            (before == from || !avoided.contains(before))
+                && (after == to || !avoided.contains(after))
+        })
+        .cloned()
+        .collect();
+    routed(&past, from, to)
 }

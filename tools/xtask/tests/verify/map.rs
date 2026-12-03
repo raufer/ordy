@@ -130,7 +130,7 @@ fn map_001_names_the_list_that_refused_each_dependency() {
     );
     assert_eq!(
         said("[MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:17: "),
-        "`graph`, in layer `domain` of context `engine`, depends on `run`, in layer `application` of context `engine`, and layer `domain` may depend on no other layer and on no row; `graph` may also depend on `facts`."
+        "`graph`, in layer `domain` of context `engine`, depends on `run`, in layer `application` of context `engine`, and layer `domain` may depend on no other layer and on no row; `graph` may also depend on `facts` and `spelling`."
     );
     assert_eq!(
         said("[MAP-001] crates/contexts/engine/application/run/Cargo.toml:16: "),
@@ -177,13 +177,13 @@ fn map_001_the_domain_s_order_holds_from_each_side() {
 ///
 /// Expected behavior:
 /// - `rules` on `impact` says that the map names `measures`, `graph` and `facts` for `rules`, and so not `impact`;
-/// - `graph` on `rules` says that the map names `facts` alone for `graph`.
+/// - `graph` on `rules` says that the map names `facts` and `spelling` for `graph`.
 #[test]
 fn map_001_says_which_crates_of_its_own_layer_the_map_names() {
     let (_, printed) = planted(include_str!("cases/map/map-001.txt"));
 
     assert!(printed.contains(&"[MAP-001] crates/contexts/engine/domain/rules/Cargo.toml:16: `rules`, in layer `domain` of context `engine`, depends on `impact`, in layer `domain` of context `engine`, and a crate depends on a crate of its own layer only where its `may_also_depend_on` in `crates/map.toml` names that crate, and that of `rules` names `measures`, `graph` and `facts`. — fix: Remove the dependency, or move what `rules` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.".to_owned()));
-    assert!(printed.iter().any(|line| line.starts_with("[MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:18: `graph`, in layer `domain` of context `engine`, depends on `rules`,") && line.contains("and that of `graph` names `facts`.")));
+    assert!(printed.iter().any(|line| line.starts_with("[MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:18: `graph`, in layer `domain` of context `engine`, depends on `rules`,") && line.contains("and that of `graph` names `facts` and `spelling`.")));
 }
 
 /// The clean stand-in gives no finding, with every exception of the map in it.

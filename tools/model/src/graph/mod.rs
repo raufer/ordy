@@ -7,7 +7,7 @@
 //! of its files alone;
 //! `edges.rs` the two certainties, an edge's hop word and mechanism, a
 //! point, the edges that a rule or a question follows, and a graph read as
-//! one set of edges; `route.rs` reach, dependents, the chain, the components, imports
+//! one set of edges, and an edge into an external package; `route.rs` reach, dependents, each with a set that its routes avoid, the chain, the components, imports
 //! and importers; `units.rs` the unit graph.
 
 mod edges;
@@ -19,8 +19,10 @@ mod units;
 mod tests;
 
 pub use edges::{
-    Certainty, EVERY, Edge, Edges, Followed, IMPORT_STATEMENT, Loads, Mechanism, Point,
+    Certainty, EVERY, Edge, Edges, External, Followed, IMPORT_STATEMENT, Loads, Mechanism, Point,
 };
 pub use given::{File, Files, Graph, Kind, Malformed, Unit};
-pub use route::{chain, components, dependents, importers, imports, reach};
+pub use route::{
+    chain, components, dependents, dependents_avoiding, importers, imports, reach, reach_avoiding,
+};
 pub use units::unit_graph;

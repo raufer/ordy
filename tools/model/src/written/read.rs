@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
-use crate::graph::{Certainty, Edge, File, IMPORT_STATEMENT, Loads};
+use crate::graph::{Certainty, Edge, External, File, IMPORT_STATEMENT, Loads};
 
 use super::borne::{Borne, borne};
 use super::certainty::certainty;
@@ -27,19 +27,6 @@ pub enum Statement {
     /// import's place among those of its file that have no number, in the
     /// order of the imports themselves, counted from 0.
     Alone(usize),
-}
-
-/// An edge into an external package, a node that is no file: certain, by an
-/// import statement (2.26).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct External {
-    /// The file whose statement names the package.
-    pub file: File,
-    /// The package's name: one part, its import root, or the dotted name
-    /// down to the part that a namespace package lacks.
-    pub package: String,
-    /// The hop word of where the statement stands.
-    pub loads: Loads,
 }
 
 /// A statement of a file that names an external package: one for each

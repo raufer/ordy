@@ -4,11 +4,11 @@
 use crate::graph::{Files, Graph};
 use crate::selector::Selector;
 
-use super::harness::Case;
-use super::held::{law, met, refused};
-use super::implementation::Implementation;
-use super::random::Random;
-use super::strategy::{self, Hand, Mix};
+use super::super::harness::Case;
+use super::super::held::{law, met, refused};
+use super::super::implementation::Implementation;
+use super::super::random::Random;
+use super::super::strategy::{self, Hand, Mix};
 
 /// Holds, on one case, sections 2 and 3 of the selector page: on a graph of
 /// [`strategy::graph`] whose edges are all certain, with two selectors of

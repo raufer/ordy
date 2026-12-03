@@ -14,7 +14,7 @@ The change touches `tests/api/conftest.py`, `shop/prices.yaml`, `uv.lock` and `s
 
 Sketches:
 
-- **Sketch, [`selector.md`](../selector.md) 5:** `changed:` as an atom, and which of the test files of a set hold tests that a run collects, which the conftest does not; here what the change touches is written out as paths.
+- **Sketch, [`selector.md`](../selector.md) 5:** what `changed:` names, and which of the test files of a set hold tests that a run collects, which the conftest does not; here what the change touches is written out as paths.
 - **Sketch, [`graph.md`](../graph.md) 5:** a conftest's scope, which the graph below writes as an edge from each test under its folder.
 - **Sketch, [`graph.md`](../graph.md) 5:** a test selected because its recording says that it opened `shop/prices.yaml`, and a policy that widens the selection for `uv.lock`.
 
@@ -58,18 +58,12 @@ possible = [
 
 [[selected]]
 on = "base"
-selector = { intersection = [
-  { dependents = ["tests/api/conftest.py", "shop/prices.yaml", "uv.lock", "shop/rates.py", "tests/api/test_orders.py"] },
-  { kind = "test" },
-] }
+selector = "dependents(//tests/api/conftest.py union //shop/prices.yaml union //uv.lock union //shop/rates.py union //tests/api/test_orders.py) intersect kind:test"
 files = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/test_rates.py"]
 
 [[selected]]
 on = "head"
-selector = { intersection = [
-  { dependents = ["tests/api/conftest.py", "shop/prices.yaml", "uv.lock", "shop/rates.py", "tests/api/test_orders.py"] },
-  { kind = "test" },
-] }
+selector = "dependents(//tests/api/conftest.py union //shop/prices.yaml union //uv.lock union //shop/rates.py union //tests/api/test_orders.py) intersect kind:test"
 files = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/api/test_orders.py", "tests/test_rates.py"]
 ```
 

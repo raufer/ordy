@@ -17,6 +17,11 @@
 //! cycles at import and what was not read, each list of files as a
 //! [`Listed`]; it carries its own [`PROFILE_VERSION`], its schema is
 //! [`PROFILE_SCHEMA`], and `docs/spec/profile.md` states it.
+//! `why` returns a [`Chain`], the witness that one set reaches another
+//! with each [`Hop`] that a record's chain also holds, and `reach` and
+//! `dependents` a [`Selection`], each member with its certainty; their
+//! schemas are [`CHAIN_SCHEMA`] and [`SET_SCHEMA`], and
+//! `docs/spec/questions.md` states them.
 //! `docs/spec/output.md` states what a reader may rely on, and [`breaks`]
 //! names each change to a schema that an older reader could not read.
 //!
@@ -40,6 +45,7 @@
 mod depth;
 mod output;
 mod profile;
+mod question;
 mod record;
 mod version;
 
@@ -56,7 +62,11 @@ pub use profile::{
     ProfileError, Project, Revision, RootSource, Roots, Several, StandardLibrary, Unread, UsedRoot,
     WHEN, Why, profile_schema,
 };
+pub use question::{
+    CHAIN_SCHEMA, CHAIN_VERSION, Chain, Member, Members, Proof, SET_SCHEMA, SET_VERSION, Selection,
+    chain_schema, set_schema,
+};
 pub use record::{
-    Edge, Finding, Hop, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, Span,
-    State, Verdict, record_schema,
+    Edge, Finding, Hop, HopWord, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError,
+    RuleRecord, Span, State, Verdict, record_schema,
 };

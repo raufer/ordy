@@ -128,6 +128,36 @@ impl Refusal {
         Self::of(Reason::UnknownFolder, &[folder])
     }
 
+    /// Returns the refusal of an option of a leaf's own given twice, or with no value, as `why` says: `twice` or `no_value`.
+    #[must_use]
+    pub fn invalid_option_use(option: &str, why: &str) -> Self {
+        Self::of(Reason::InvalidOptionUse, &[option, why])
+    }
+
+    /// Returns the refusal of a command line that lacks `option`, a part that its leaf asks for.
+    #[must_use]
+    pub fn missing_option(option: &str) -> Self {
+        Self::of(Reason::MissingOption, &[option])
+    }
+
+    /// Returns the refusal of a value of `option` that is no point.
+    #[must_use]
+    pub fn invalid_point(option: &str, value: &str) -> Self {
+        Self::of(Reason::InvalidPoint, &[option, value])
+    }
+
+    /// Returns the refusal of a selector given at `option` that does not read, refused at the byte `at` for the reason `why`.
+    #[must_use]
+    pub fn invalid_selector(option: &str, at: &str, why: &str) -> Self {
+        Self::of(Reason::InvalidSelector, &[option, at, why])
+    }
+
+    /// Returns the refusal of a set given at `option`, whose canonical form is `selector`, that names nothing of the graph.
+    #[must_use]
+    pub fn names_nothing(option: &str, selector: &str) -> Self {
+        Self::of(Reason::NamesNothing, &[option, selector])
+    }
+
     /// Returns the refusal of a command that is asked about a folder in no repository.
     #[must_use]
     pub fn no_repository(folder: &str) -> Self {

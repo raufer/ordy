@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The run's record, a rule's record and a finding's, as a reader holds them.
+//! The run's record, a rule's record and a finding's, as a reader holds them, and the hop of a chain, which an answer writes too.
 
-use crate::{Edge, Mode, State, Verdict};
+use serde_json::{Map, Value};
+
+use crate::{Edge, HopWord, Mode, State, Verdict};
 
 /// The version of the record's format, which every record carries as `format_version`.
 ///
@@ -70,15 +72,35 @@ pub struct Span {
     pub line: u64,
 }
 
-/// One edge of a chain.
+/// One edge of a chain, the one shape of a hop wherever a chain is shown.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hop {
     /// The path of the file that the edge goes from.
     pub file: String,
-    /// The line of that file, from 1, that states the edge.
-    pub line: u64,
-    /// The path of the file that the edge goes to.
+    /// The line of that file, from 1, that states the edge, where the edge keeps one: always, in a record.
+    pub line: Option<u64>,
+    /// The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into.
     pub imports: String,
     /// Whether the edge is surely there.
     pub edge: Edge,
+    /// When the edge's target loads, by its hop word.
+    pub when: HopWord,
+    /// The label of the edge's mechanism.
+    pub mechanism: String,
+}
+
+impl Hop {
+    /// Returns the hop as a JSON value.
+    pub(crate) fn value(&self) -> Value {
+        let mut fields = Map::new();
+        fields.insert("file".to_owned(), Value::from(self.file.as_str()));
+        if let Some(line) = self.line {
+            fields.insert("line".to_owned(), Value::from(line));
+        }
+        fields.insert("imports".to_owned(), Value::from(self.imports.as_str()));
+        fields.insert("edge".to_owned(), Value::from(self.edge.name()));
+        fields.insert("when".to_owned(), Value::from(self.when.name()));
+        fields.insert("mechanism".to_owned(), Value::from(self.mechanism.as_str()));
+        Value::Object(fields)
+    }
 }

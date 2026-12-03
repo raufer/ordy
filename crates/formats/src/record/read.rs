@@ -9,7 +9,8 @@ use serde_json::{Map, Value};
 use crate::depth::levels;
 use crate::version::reads_as;
 use crate::{
-    DEPTH, Edge, Finding, Hop, Mode, RECORD_VERSION, Record, RuleRecord, Span, State, Verdict,
+    DEPTH, Edge, Finding, Hop, HopWord, Mode, RECORD_VERSION, Record, RuleRecord, Span, State,
+    Verdict,
 };
 
 /// Why a line was not read as a record.
@@ -162,7 +163,7 @@ fn rule(fields: &Map<String, Value>) -> Result<RuleRecord, RecordError> {
 fn hop(fields: &Map<String, Value>) -> Result<Hop, RecordError> {
     Ok(Hop {
         file: text(fields, "file", "findings.chain.file")?,
-        line: line(fields, "line", "findings.chain.line")?,
+        line: Some(line(fields, "line", "findings.chain.line")?),
         imports: text(fields, "imports", "findings.chain.imports")?,
         edge: member(
             fields,
@@ -170,6 +171,13 @@ fn hop(fields: &Map<String, Value>) -> Result<Hop, RecordError> {
             "findings.chain.edge",
             (Edge::named, "`certain` or `possible`"),
         )?,
+        when: member(
+            fields,
+            "when",
+            "findings.chain.when",
+            (HopWord::named, "`at import`, `later` or `for types only`"),
+        )?,
+        mechanism: text(fields, "mechanism", "findings.chain.mechanism")?,
     })
 }
 

@@ -266,7 +266,7 @@ fn a_rule_that_is_acyclic_at_one_commit_is_acyclic_where_the_oracle_does_not_ans
         r#"{"kind": "contract", "commit": "c2", "id": "other", "type": "forbidden", "verdict": "kept", "breaches": []}"#,
         "\n",
     );
-    let cycle = r#"{"code":"cycles","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"shop/a/x.py","line":1},"chain":[{"file":"shop/a/x.py","line":1,"imports":"shop/b/y.py","edge":"certain"}],"fingerprint":["shop/a","shop/b"]}"#;
+    let cycle = r#"{"code":"cycles","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"shop/a/x.py","line":1},"chain":[{"file":"shop/a/x.py","line":1,"imports":"shop/b/y.py","edge":"certain","when":"at import","mechanism":"import statement"}],"fingerprint":["shop/a","shop/b"]}"#;
     let found = format!(
         concat!(
             r#"{{"format_version":0,"producer":"ordy 0.1.0","commit":"c1","rules":[{{"id":"cycles","mode":"hold","verdict":"broken"}}],"findings":[{cycle}]}}"#,
@@ -337,8 +337,8 @@ fn a_comparison_reads_no_other_field_of_a_record() {
     ]);
     let other = concat!(
         r#"{"format_version":0,"producer":"another 9.9.9","commit":"c1","base":"c0","rules":[{"id":"no-clients","mode":"report","verdict":"broken"}],"findings":["#,
-        r#"{"code":"no-clients","mode":"report","verdict":"broken","state":"owed","message":"Another message.","span":{"file":"elsewhere.py","line":99},"chain":[{"file":"shop/domain/orders.py","line":41,"imports":"shop/clients/http.py","edge":"certain"}],"why":"A reason.","fix":"A fix.","fingerprint":["shop/domain/orders.py","shop/clients/http.py"]},"#,
-        r#"{"code":"no-clients","mode":"report","verdict":"possibly_broken","state":"owed","message":"Yet another.","span":{"file":"elsewhere.py","line":7},"chain":[{"file":"shop/domain/prices.py","line":12,"imports":"shop/clients/soap.py","edge":"possible"}],"fingerprint":["shop/domain/prices.py","shop/clients/soap.py"]}]}"#,
+        r#"{"code":"no-clients","mode":"report","verdict":"broken","state":"owed","message":"Another message.","span":{"file":"elsewhere.py","line":99},"chain":[{"file":"shop/domain/orders.py","line":41,"imports":"shop/clients/http.py","edge":"certain","when":"at import","mechanism":"import statement"}],"why":"A reason.","fix":"A fix.","fingerprint":["shop/domain/orders.py","shop/clients/http.py"]},"#,
+        r#"{"code":"no-clients","mode":"report","verdict":"possibly_broken","state":"owed","message":"Yet another.","span":{"file":"elsewhere.py","line":7},"chain":[{"file":"shop/domain/prices.py","line":12,"imports":"shop/clients/soap.py","edge":"possible","when":"at import","mechanism":"import statement"}],"fingerprint":["shop/domain/prices.py","shop/clients/soap.py"]}]}"#,
     );
 
     let (first, second) = (compared(&said, &plain, None), compared(&said, other, None));

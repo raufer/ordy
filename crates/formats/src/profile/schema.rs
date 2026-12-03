@@ -19,6 +19,15 @@ pub const PROFILE_SCHEMA: &str = include_str!("../../schemas/profile.v0.json");
 /// The dialect that the profile's schema is written in.
 const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
 
+/// Returns the schema of which state of the files was read, as a profile and an answer to a question write it.
+pub(crate) fn revision_schema() -> Value {
+    json!({
+        "description": "Which state of the files was read, under the one key that names it: a revision that a history holds, by its id, or the files as they stand in a folder.",
+        "oneOf": [keyed(Revision::FIXED, &["id"]), keyed(Revision::WORKING, &[])],
+        "not": { "required": [Revision::FIXED, Revision::WORKING] }
+    })
+}
+
 /// Returns the schema of a whole number from `least`.
 fn from(least: u64) -> Value {
     json!({ "type": "integer", "minimum": least })
@@ -296,11 +305,7 @@ pub fn profile_schema() -> Value {
         },
         "required": ["format_version", "producer", "revision", "files", "roots", "imports", "cycles", "unread"],
         "$defs": {
-            "Revision": {
-                "description": "Which state of the files was read, under the one key that names it: a revision that a history holds, by its id, or the files as they stand in a folder.",
-                "oneOf": [keyed(Revision::FIXED, &["id"]), keyed(Revision::WORKING, &[])],
-                "not": { "required": [Revision::FIXED, Revision::WORKING] }
-            },
+            "Revision": revision_schema(),
             "Files": {
                 "description": "How many files of each kind the graph holds, and how many of them stand at paths through links.",
                 "type": "object",

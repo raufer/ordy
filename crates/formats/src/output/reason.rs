@@ -40,11 +40,21 @@ pub enum Reason {
     NotATree,
     /// The graph of the files that were read could not be built.
     UnbuiltGraph,
+    /// An option of a leaf's own is given twice, or with no value.
+    InvalidOptionUse,
+    /// A part that the leaf asks for is not given.
+    MissingOption,
+    /// The value of `--when` is no point.
+    InvalidPoint,
+    /// A selector that a question is given does not read.
+    InvalidSelector,
+    /// A set that a question asks from or to names nothing of the graph.
+    NamesNothing,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 17] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -57,6 +67,11 @@ impl Reason {
         Self::UnreadableFolder,
         Self::NotATree,
         Self::UnbuiltGraph,
+        Self::InvalidOptionUse,
+        Self::MissingOption,
+        Self::InvalidPoint,
+        Self::InvalidSelector,
+        Self::NamesNothing,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -75,6 +90,11 @@ impl Reason {
             Self::UnreadableFolder => "unreadable_folder",
             Self::NotATree => "not_a_tree",
             Self::UnbuiltGraph => "unbuilt_graph",
+            Self::InvalidOptionUse => "invalid_option_use",
+            Self::MissingOption => "missing_option",
+            Self::InvalidPoint => "invalid_point",
+            Self::InvalidSelector => "invalid_selector",
+            Self::NamesNothing => "names_nothing",
         }
     }
 
@@ -91,9 +111,15 @@ impl Reason {
             Self::UnknownCommand
             | Self::UnknownOption
             | Self::InvalidSetting
-            | Self::InvalidWord => Code::Usage,
+            | Self::InvalidWord
+            | Self::InvalidOptionUse
+            | Self::MissingOption => Code::Usage,
             Self::UnknownName | Self::UnknownFolder | Self::NoRepository => Code::NotFound,
-            Self::InsideRepository | Self::BareRepository => Code::InvalidInput,
+            Self::InsideRepository
+            | Self::BareRepository
+            | Self::InvalidPoint
+            | Self::InvalidSelector
+            | Self::NamesNothing => Code::InvalidInput,
             Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph => Code::Generic,
         }
     }
@@ -122,6 +148,13 @@ impl Reason {
                 "The entries that were listed of the folder that was asked about are no tree's."
             }
             Self::UnbuiltGraph => "The graph of the files that were read could not be built.",
+            Self::InvalidOptionUse => "An option is given twice, or with no value.",
+            Self::MissingOption => "A part that the command asks for is not given.",
+            Self::InvalidPoint => "The value of `--when` is no point.",
+            Self::InvalidSelector => "A selector that the command was given does not read.",
+            Self::NamesNothing => {
+                "A set that the question asks from or to names nothing of the graph."
+            }
         }
     }
 
@@ -162,6 +195,21 @@ impl Reason {
             }
             Self::UnbuiltGraph => {
                 "Report it to the program's maintainers with this line: the program failed, and the files are not at fault."
+            }
+            Self::InvalidOptionUse => {
+                "Give the option once, with its value after it or after `=`, as the command's description says."
+            }
+            Self::MissingOption => {
+                "Give the part that `option` names, as the command's template writes it."
+            }
+            Self::InvalidPoint => {
+                "Give `at-import`, `loaded` or `mentioned`, or leave `--when` out."
+            }
+            Self::InvalidSelector => {
+                "Write the selector as the specification's written form says, mending it at the byte `at`; quote it for the shell where it holds a space or a `*`."
+            }
+            Self::NamesNothing => {
+                "Name a file or a package of the codebase: the next actions ask of the files whose paths are nearest."
             }
         }
     }
@@ -216,6 +264,36 @@ impl Reason {
             Self::UnbuiltGraph => &[
                 ("folder", "The path that was asked about, as it was given."),
                 ("why", "What made no graph, as the program says it."),
+            ],
+            Self::InvalidOptionUse => &[
+                ("option", "The option, as the command's template writes it."),
+                ("why", "Which it is: `twice`, or `no_value`."),
+            ],
+            Self::MissingOption => &[(
+                "option",
+                "What is missing, as the command's template writes it: `<from>`, `<to>` or `--to`.",
+            )],
+            Self::InvalidPoint => &[
+                ("option", "The option, `--when`."),
+                ("value", "The value, as it was given."),
+            ],
+            Self::InvalidSelector => &[
+                (
+                    "option",
+                    "Where the selector was given, as the command's template writes it.",
+                ),
+                (
+                    "at",
+                    "The byte of the selector at which it is refused, counted from 0.",
+                ),
+                ("why", "Why it does not read."),
+            ],
+            Self::NamesNothing => &[
+                (
+                    "option",
+                    "Where the set was given, as the command's template writes it.",
+                ),
+                ("selector", "The set's canonical form."),
             ],
         }
     }

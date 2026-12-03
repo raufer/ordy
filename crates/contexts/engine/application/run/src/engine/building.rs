@@ -142,13 +142,34 @@ pub(super) fn answered(
     Ok(build::profiled(&snapshot, read, &linked, revision))
 }
 
-impl<W, P, J> Building<W, P, J>
+impl<W, P, J, C> Building<W, P, J, C>
 where
     W: WorkingTrees,
     W::Tree: Sync,
     P: Parser + Sync,
     J: Projects,
+    C: Caches,
 {
+    /// Returns the codebase that `tree`, the working tree at `folder`,
+    /// holds, each file read by the parser or taken from what an earlier
+    /// run of the tree's place kept, and keeps what was read for the next
+    /// run: the one reading that a profile and every question share.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`not_read`], when the tree is not read into a codebase.
+    fn kept_read(&self, folder: &str, tree: &W::Tree) -> Result<AsRead, Unanswered> {
+        let outside = &self.outside;
+        let place = tree.place();
+        let cache = place.and_then(|place| outside.caches.at(&place, outside.parser.extractor()));
+        let (parser, projects) = (&outside.parser, &outside.projects);
+        let read = build::read(tree, parser, projects, outside.threads, cache.as_ref())
+            .map_err(|refused| not_read(folder, refused))?;
+        // What the write did, written, unchanged or not written and why, is the run's record's, which no command writes yet: the answer is the same whatever it did. It is written before linking, so that the cache's bytes are let go before linking's peak.
+        let _ = cache.map(Cache::write);
+        Ok(read)
+    }
+
     /// Returns the graph that `question` asks of, frozen, and the question
     /// read: its point first, then the working tree of the repository that
     /// holds the folder that `asked` names, then its parts read from the
@@ -163,9 +184,7 @@ where
             .map_err(|refused| unanswered(folder, refused))?;
         let empty = opened(Builder::default()).map_err(|refused| unbuilt(folder, &refused))?;
         let words = Read::of(question, &home, &Graph::of(&empty))?;
-        let outside = &self.outside;
-        let read = build::read(&tree, &outside.parser, &outside.projects, outside.threads)
-            .map_err(|refused| not_read(folder, refused))?;
+        let read = self.kept_read(folder, &tree)?;
         let (snapshot, _) = frozen(folder, &read, asked.roots())?;
         Ok((snapshot, words))
     }
@@ -197,14 +216,7 @@ where
             .trees
             .working_tree(Path::new(folder))
             .map_err(|refused| unanswered(folder, refused))?;
-        let outside = &self.outside;
-        let place = tree.place();
-        let cache = place.and_then(|place| outside.caches.at(&place, outside.parser.extractor()));
-        let (parser, projects) = (&outside.parser, &outside.projects);
-        let read = build::read(&tree, parser, projects, outside.threads, cache.as_ref())
-            .map_err(|refused| not_read(folder, refused))?;
-        // What the write did, written, unchanged or not written and why, is the run's record's, which no command writes yet: the answer is the same whatever it did. It is written before linking, so that the cache's bytes are let go before linking's peak.
-        let _ = cache.map(Cache::write);
+        let read = self.kept_read(folder, &tree)?;
         answered(folder, &read, asked.roots(), tree.revision())
     }
 

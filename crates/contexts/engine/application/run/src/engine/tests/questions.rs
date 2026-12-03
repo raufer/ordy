@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The questions over the engine that builds the graph asked, from a folder inside the repository, with the order of their refusals; and over the engine in memory.
 
-use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
+use ports::{
+    MemoryCaches, MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision,
+    TreePath,
+};
 
 use super::importing;
 use crate::build::Threads;
@@ -10,7 +13,7 @@ use crate::question::{Part, Question, Unasked};
 
 /// Returns the outside of a repository at `shop` whose package `billing`
 /// holds `invoice.py`, which imports `billing.ledger`, and `ledger.py`.
-fn billing() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
+fn billing() -> Outside<MemoryFolders, MemoryParser, MemoryProjects, MemoryCaches> {
     let mut tree = MemoryTree::new(Revision::Working)
         .with_file(TreePath::new("pyproject.toml").unwrap(), "[project]\n")
         .unwrap();
@@ -31,6 +34,7 @@ fn billing() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
         trees: MemoryFolders::new().with("shop", tree),
         parser,
         projects: MemoryProjects::new().with(b"[project]\n", Reading::Nothing),
+        caches: MemoryCaches::new(),
         threads: Threads::ONE,
     }
 }

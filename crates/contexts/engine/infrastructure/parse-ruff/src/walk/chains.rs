@@ -18,92 +18,10 @@
 //! place where it is first written there, as a string is (`strings.rs`).
 
 use facts::Chain;
-use ruff_python_ast::{Expr, ExprAttribute, ExprName, Stmt};
+use ruff_python_ast::{Expr, ExprAttribute, ExprName};
 
 use super::shape::{Shape, shape};
 use super::statements::Walk;
-
-/// Returns the names that the imports among `statements` bind, at any
-/// depth: the alias of each name imported, and otherwise the first part of
-/// a module that `import` names and the name that `from` imports. A star
-/// binds none that the text spells. They are sorted, once each, so that a
-/// chain's head is looked up among the few that a file binds by halving.
-pub(super) fn imported(statements: &[Stmt]) -> Vec<&str> {
-    let mut names = Vec::new();
-    let mut bodies = vec![statements];
-    while let Some(body) = bodies.pop() {
-        for statement in body {
-            match statement {
-                Stmt::Import(import) => {
-                    for alias in &import.names {
-                        let module = alias.name.id.as_str();
-                        let bound = alias.asname.as_ref().map_or_else(
-                            || module.split('.').next().unwrap_or(module),
-                            |asname| asname.id.as_str(),
-                        );
-                        names.push(bound);
-                    }
-                }
-                Stmt::ImportFrom(import) => {
-                    for alias in &import.names {
-                        let name = alias.name.id.as_str();
-                        if name != "*" {
-                            names.push(
-                                alias
-                                    .asname
-                                    .as_ref()
-                                    .map_or(name, |asname| asname.id.as_str()),
-                            );
-                        }
-                    }
-                }
-                Stmt::FunctionDef(function) => bodies.push(&function.body),
-                Stmt::ClassDef(class) => bodies.push(&class.body),
-                Stmt::If(branches) => {
-                    bodies.push(&branches.body);
-                    bodies.extend(
-                        branches
-                            .elif_else_clauses
-                            .iter()
-                            .map(|clause| clause.body.as_slice()),
-                    );
-                }
-                Stmt::Try(attempt) => {
-                    bodies.extend([attempt.body.as_slice(), &attempt.orelse, &attempt.finalbody]);
-                    bodies.extend(attempt.handlers.iter().map(|handler| {
-                        let ruff_python_ast::ExceptHandler::ExceptHandler(handler) = handler;
-                        handler.body.as_slice()
-                    }));
-                }
-                Stmt::With(with) => bodies.push(&with.body),
-                Stmt::For(each) => bodies.extend([each.body.as_slice(), &each.orelse]),
-                Stmt::While(during) => bodies.extend([during.body.as_slice(), &during.orelse]),
-                Stmt::Match(matched) => {
-                    bodies.extend(matched.cases.iter().map(|case| case.body.as_slice()));
-                }
-                Stmt::Return(_)
-                | Stmt::Delete(_)
-                | Stmt::TypeAlias(_)
-                | Stmt::Assign(_)
-                | Stmt::AugAssign(_)
-                | Stmt::AnnAssign(_)
-                | Stmt::Raise(_)
-                | Stmt::Assert(_)
-                | Stmt::Global(_)
-                | Stmt::Nonlocal(_)
-                | Stmt::Expr(_)
-                | Stmt::Pass(_)
-                | Stmt::Break(_)
-                | Stmt::Continue(_)
-                | Stmt::IpyEscapeCommand(_) => {}
-            }
-        }
-    }
-    names.retain(|name| !name.is_empty());
-    names.sort_unstable();
-    names.dedup();
-    names
-}
 
 /// Returns the plain name that `expression` is, or that the run of
 /// attributes that it is stands on, with the names of the attributes from
@@ -163,7 +81,11 @@ impl<'a> Walk<'a> {
             self.parts = parts;
             return Some(at);
         };
-        if self.imported.binary_search(&head.id.as_str()).is_err() {
+        if self
+            .imported
+            .binary_search_by(|name| name.as_str().cmp(head.id.as_str()))
+            .is_err()
+        {
             self.parts = parts;
             return None;
         }

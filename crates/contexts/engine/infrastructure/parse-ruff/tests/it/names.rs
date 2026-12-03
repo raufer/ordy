@@ -289,22 +289,22 @@ fn a_name_list_s_value_gives_its_literals_whole_only_where_written_out() {
     }
 }
 
-/// Each statement that changes `pytest_plugins` is read as one of `__all__` is, and one string literal assigned alone is one name, whole.
+/// Each statement that changes `pytest_plugins` is read as one of `__all__` is, and one string literal assigned alone gives the names that pytest reads in it, split at its commas.
 ///
-/// Scenario: a file of six statements on `pytest_plugins`, one to a line: `= "app.plugin"`, a string alone; `= ["a.b", "c.d"]`; `+= ["e"]`; `: str = "f.g"`, annotated; `= "h" "i"`, joined by the parser; and `= name`; then a function whose body assigns `pytest_plugins = "j"`; then `del pytest_plugins` under an `if`.
+/// Scenario: a file of nine statements on `pytest_plugins`, one to a line: `= "app.plugin"`, a string alone; `= ["a.b", "c.d"]`; `+= ["e"]`; `: str = "f.g"`, annotated; `= "h" "i"`, joined by the parser; `= name`; `= "k.one,k.two"`, two names in one string; `= "m, n,"`, with a space after a comma and a comma at the end; and `= ""`; then a function whose body assigns `pytest_plugins = "j"`; then `del pytest_plugins` under an `if`. pytest splits a string at each comma and trims nothing, and reads no name in an empty one.
 ///
 /// Expected behavior:
-/// - the plugin lists are exactly the seven statements at the top, in the order written: set to `app.plugin` whole; set to `a.b` and `c.d` whole; extended with `e`; set to `f.g` whole; set to `hi` whole; set to no name in part; and deleted, in the `if`;
+/// - the plugin lists are exactly the ten statements at the top, in the order written: set to `app.plugin` whole; set to `a.b` and `c.d` whole; extended with `e`; set to `f.g` whole; set to `hi` whole; set to no name in part; set to `k.one` and `k.two` whole; set to `m`, ` n` and the empty name whole, as written between the commas; set to no name whole; and deleted, in the `if`;
 /// - the assignment in the function's body is not read;
 /// - no statement of `__all__` or of `__lazy_modules__` is read.
 #[test]
-fn each_statement_that_changes_pytest_plugins_is_read_a_lone_string_whole() {
-    let source = "pytest_plugins = \"app.plugin\"\npytest_plugins = [\"a.b\", \"c.d\"]\npytest_plugins += [\"e\"]\npytest_plugins: str = \"f.g\"\npytest_plugins = \"h\" \"i\"\npytest_plugins = name\ndef f():\n    pytest_plugins = \"j\"\nif x:\n    del pytest_plugins\n";
+fn each_statement_that_changes_pytest_plugins_is_read_a_lone_string_split_at_its_commas() {
+    let source = "pytest_plugins = \"app.plugin\"\npytest_plugins = [\"a.b\", \"c.d\"]\npytest_plugins += [\"e\"]\npytest_plugins: str = \"f.g\"\npytest_plugins = \"h\" \"i\"\npytest_plugins = name\npytest_plugins = \"k.one,k.two\"\npytest_plugins = \"m, n,\"\npytest_plugins = \"\"\ndef f():\n    pytest_plugins = \"j\"\nif x:\n    del pytest_plugins\n";
 
     let facts = read(source);
 
-    let mut deleted = names(10, Change::Deletes, &[], Extent::Whole);
-    deleted.place = at(10, 5);
+    let mut deleted = names(13, Change::Deletes, &[], Extent::Whole);
+    deleted.place = at(13, 5);
     deleted.guards = vec![Guard::If];
     assert_eq!(
         facts.pytest_plugins,
@@ -315,6 +315,9 @@ fn each_statement_that_changes_pytest_plugins_is_read_a_lone_string_whole() {
             names(4, Change::Sets, &["f.g"], Extent::Whole),
             names(5, Change::Sets, &["hi"], Extent::Whole),
             names(6, Change::Sets, &[], Extent::Partial),
+            names(7, Change::Sets, &["k.one", "k.two"], Extent::Whole),
+            names(8, Change::Sets, &["m", " n", ""], Extent::Whole),
+            names(9, Change::Sets, &[], Extent::Whole),
             deleted,
         ]
     );

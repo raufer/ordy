@@ -20,10 +20,6 @@ workspace = true
 # crate's own.
 [dependencies]
 facts.workspace = true
-# Unicode's rule of what may start an identifier and what may continue
-# one, by which linking tells a part of a dotted name that an import
-# statement can write.
-unicode-ident = { version = "1.0.27", default-features = false }
 zerocopy = { version = "0.8.63", default-features = false }
 
 # The reference model, which the frozen graph is held equal to on random

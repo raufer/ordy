@@ -58,3 +58,25 @@ fn a_file_that_the_grammar_refuses_still_gives_its_pragmas() {
 
     assert_eq!(found, [pragma("tool", "loads", &["a.b"], 2, 1)]);
 }
+
+/// A `#` inside a directive's arguments opens no directive of its own: the next is read after the closing bracket.
+///
+/// Scenario: one comment, `# tool: loads(a # inner: verb(b)) # after: go(c)`, whose first directive's arguments hold `# inner: verb(b`.
+///
+/// Expected behavior:
+/// - the pragmas are exactly two: `tool` `loads` with the one argument `a # inner: verb(b`, at column 1, and `after` `go` with `c`, at column 35;
+/// - the `#` inside the arguments gives none.
+#[test]
+fn a_hash_inside_a_directive_s_arguments_opens_no_directive_of_its_own() {
+    let source = "# tool: loads(a # inner: verb(b)) # after: go(c)\n";
+
+    let found = read(source).pragmas;
+
+    assert_eq!(
+        found,
+        [
+            pragma("tool", "loads", &["a # inner: verb(b"], 1, 1),
+            pragma("after", "go", &["c"], 1, 35),
+        ]
+    );
+}

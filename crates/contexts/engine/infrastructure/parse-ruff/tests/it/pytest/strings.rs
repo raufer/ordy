@@ -112,3 +112,18 @@ fn a_string_is_kept_once_in_each_innermost_enclosure_at_its_first_place() {
         ]
     );
 }
+
+/// A string written in the type of an `except` clause is kept, where the clause stands.
+///
+/// Scenario: a file whose `try` has `except getattr(errors, "pkg.Error"):`, a type computed from a string.
+///
+/// Expected behavior:
+/// - the strings are exactly `pkg.Error`, at the top, at the first character of its literal.
+#[test]
+fn a_string_in_the_type_of_an_except_clause_is_kept() {
+    let source = "try:\n    pass\nexcept getattr(errors, \"pkg.Error\"):\n    pass\n";
+
+    let found = strings(source);
+
+    assert_eq!(found, [string("pkg.Error", 3, 24, vec![])]);
+}

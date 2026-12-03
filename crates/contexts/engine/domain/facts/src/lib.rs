@@ -74,6 +74,7 @@
 
 mod codec;
 mod file;
+mod identifier;
 
 pub use codec::{DecodeError, EncodeError, VERSION, Version, seal};
 pub use file::{
@@ -81,3 +82,4 @@ pub use file::{
     Extractor, Facts, Fixture, FixtureName, FixtureValue, Guard, Header, Import, Imported, Literal,
     Names, Origin, ParseStatus, Place, Pragma, Request, Requested, Unparsed, Within,
 };
+pub use identifier::identifier;

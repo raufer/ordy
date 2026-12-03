@@ -6,8 +6,10 @@
 //! A statement is read where it stands in no body. It is read with its
 //! string literals where it is an assignment to the name, plain or
 //! annotated, which sets the list, and where it assigns one string literal
-//! alone to `pytest_plugins`, which pytest reads as one name, that name,
-//! whole; an augmented one, which extends it with
+//! alone to `pytest_plugins`, the names that pytest reads in it: the text
+//! split at each comma, with nothing trimmed, and no name where the text
+//! is empty, as pytest's `_get_plugin_specs_as_list` reads it; an
+//! augmented one, which extends it with
 //! `+=` or `|=` and removes from it with `-=`; a call, alone in its
 //! statement, of the name's `extend`, `update`, `append`, `add` or
 //! `insert`, which extends it, of its `remove`, `discard`,
@@ -123,11 +125,18 @@ fn gathered(expression: &Expr, names: &mut Vec<String>) -> usize {
 }
 
 /// Returns the names that `value`, assigned to the list named `name`,
-/// gives: one string literal alone gives its value as one name, whole, to
-/// the plugin list, and is read as any other value of the two others.
+/// gives: one string literal alone gives the plugin list the parts of its
+/// value between commas, as they are written, and none where it is empty,
+/// and is read as any other value of the two others.
 fn assigned_to(name: &str, value: &Expr) -> Given {
     if let (PLUGINS, Shape::Text(text)) = (name, shape(value)) {
-        return (vec![text.value.to_str().to_owned()], Extent::Whole);
+        let specs = text.value.to_str();
+        let names = if specs.is_empty() {
+            Vec::new()
+        } else {
+            specs.split(',').map(str::to_owned).collect()
+        };
+        return (names, Extent::Whole);
     }
     literals(value)
 }

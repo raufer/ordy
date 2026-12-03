@@ -78,3 +78,25 @@ fn an_import_binds_its_name_for_every_chain_of_the_file_wherever_it_stands() {
         ]
     );
 }
+
+/// A chain written in the type of an `except` clause is kept, where the clause stands.
+///
+/// Scenario: a file that runs `import errs`, then a `try` whose `except (errs.Bad, errs.Worse) as caught:` names two chains.
+///
+/// Expected behavior:
+/// - the chains are exactly `errs.Bad` and `errs.Worse`, at the top, each at its first character.
+#[test]
+fn a_chain_in_the_type_of_an_except_clause_is_kept() {
+    let source =
+        "import errs\ntry:\n    pass\nexcept (errs.Bad, errs.Worse) as caught:\n    pass\n";
+
+    let found = chains(source);
+
+    assert_eq!(
+        found,
+        [
+            chain("errs.Bad", 4, 9, vec![]),
+            chain("errs.Worse", 4, 19, vec![])
+        ]
+    );
+}

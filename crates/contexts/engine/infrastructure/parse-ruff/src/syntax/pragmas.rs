@@ -9,7 +9,10 @@
 //! space, the verb (an ASCII letter or `_`, then ASCII letters, digits, `_`
 //! and `-`), and the arguments between brackets, which hold no closing
 //! bracket. The arguments are split at commas and trimmed, and an empty one
-//! is dropped. The place of a directive is its `#`. Which tool's directives
+//! is dropped. The place of a directive is its `#`. Where a directive's
+//! arguments open and no bracket closes them, none closes after them
+//! either, and the rest of the comment is not read: each byte of a comment
+//! is looked through once, however many `#` it holds. Which tool's directives
 //! count is not read here: the facts hold every tool's alike. A comment
 //! that gives none, such as `# noqa: E501` or `# type: ignore`, is not
 //! kept.
@@ -32,10 +35,26 @@ fn word(text: &str, first: fn(char) -> bool, rest: fn(char) -> bool) -> usize {
     }
 }
 
-/// Returns the tool's word, the verb and the arguments of the directive
-/// that `after` gives, the text after a `#`, where it gives one, with the
-/// length of `after` up to its closing bracket.
-fn directive(after: &str) -> Option<(&str, &str, &str, usize)> {
+/// What the text after a `#` gives.
+enum After<'a> {
+    /// A directive: the tool's word, the verb, the arguments, and the
+    /// length of the text after the `#` up to its closing bracket.
+    Directive(&'a str, &'a str, &'a str, usize),
+    /// No directive.
+    Nothing,
+    /// The start of a directive whose arguments no bracket closes: no
+    /// directive closes after it.
+    Unclosed,
+}
+
+/// Returns what `after`, the text after a `#`, gives.
+fn after(after: &str) -> After<'_> {
+    directive(after).unwrap_or(After::Nothing)
+}
+
+/// Returns what `after`, the text after a `#`, gives, and nothing where
+/// it is not the start of a directive.
+fn directive(after: &str) -> Option<After<'_>> {
     let rest = after.trim_start();
     let tool = word(
         rest,
@@ -51,10 +70,39 @@ fn directive(after: &str) -> Option<(&str, &str, &str, usize)> {
     );
     let (verb, rest) = (rest.get(..verb)?, rest.get(verb..)?);
     let rest = rest.strip_prefix('(')?;
-    let closed = rest.find(')')?;
+    if tool.is_empty() || verb.is_empty() {
+        return None;
+    }
+    let opened = after.len() - rest.len();
+    let Some(closed) = rest.find(')') else {
+        looked(after.len());
+        return Some(After::Unclosed);
+    };
+    looked(opened + closed + 1);
     let arguments = rest.get(..closed)?;
-    let length = after.len() - rest.len() + closed + 1;
-    (!tool.is_empty() && !verb.is_empty()).then_some((tool, verb, arguments, length))
+    Some(After::Directive(tool, verb, arguments, opened + closed + 1))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many bytes after a `#` the directives read on this thread have
+    /// looked through for their closing bracket, from the `#` on.
+    static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts `bytes` looked through for a closing bracket, where tests count.
+fn looked(bytes: usize) {
+    #[cfg(test)]
+    LOOKED.with(|looked| looked.set(looked.get() + bytes));
+    #[cfg(not(test))]
+    let _ = bytes;
+}
+
+/// Returns how many bytes the directives read on this thread have looked
+/// through since the last call.
+#[cfg(test)]
+pub(super) fn looked_through() -> usize {
+    LOOKED.with(|looked| looked.replace(0))
 }
 
 /// Returns each directive of `comments`, the places of the comments of
@@ -77,9 +125,12 @@ pub(crate) fn pragmas(
             if at < past {
                 continue;
             }
-            let Some((tool, verb, arguments, length)) = written.get(at + 1..).and_then(directive)
-            else {
-                continue;
+            let (tool, verb, arguments, length) = match written.get(at + 1..).map(after) {
+                Some(After::Directive(tool, verb, arguments, length)) => {
+                    (tool, verb, arguments, length)
+                }
+                Some(After::Unclosed) => break,
+                Some(After::Nothing) | None => continue,
             };
             past = at + 1 + length;
             found.push(Pragma {

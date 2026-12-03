@@ -165,6 +165,47 @@ fn a_fixture_is_a_def_among_whose_decorators_one_is_called_fixture() {
     );
 }
 
+/// A name that the file's own imports bind to pytest's `fixture` is called `fixture`, under its alias, wherever the import stands.
+///
+/// Scenario: a file that runs `from pytest import fixture as fx`, `import pytest as pt` and `from elsewhere import fixture as fz`; then `@fx` on `aliased`, `@pt.fixture(name="n")` on `through_module`, `@fz` on `not_pytest_s`, `@inner` on `bound_later`, and a function `f` whose body runs `from pytest import fixture as inner`, after the `def` that `@inner` decorates.
+///
+/// Expected behavior:
+/// - the fixtures are exactly `aliased`, `through_module` and `bound_later`, each with its decorator as written;
+/// - `through_module` is requested by `n`, the others by their function's name;
+/// - `@fz` makes no fixture: `fixture` of another module is not pytest's.
+#[test]
+fn a_name_that_the_file_s_imports_bind_to_pytest_s_fixture_is_called_fixture() {
+    let source = "from pytest import fixture as fx\nimport pytest as pt\nfrom elsewhere import fixture as fz\n@fx\ndef aliased():\n    pass\n@pt.fixture(name=\"n\")\ndef through_module():\n    pass\n@fz\ndef not_pytest_s():\n    pass\n@inner\ndef bound_later():\n    pass\ndef f():\n    from pytest import fixture as inner\n";
+
+    let found = fixtures(&read(source));
+
+    let fixture = |defined: &str, decorator: &str, name: FixtureName, line: u32| {
+        (
+            defined.to_owned(),
+            text(Some(decorator)),
+            name,
+            Autouse::Absent,
+            Extent::Whole,
+            at(line, 5),
+            vec![],
+            vec![function(defined)],
+        )
+    };
+    assert_eq!(
+        found,
+        [
+            fixture("aliased", "fx", FixtureName::Function, 5),
+            fixture(
+                "through_module",
+                "pt.fixture",
+                FixtureName::Given("n".to_owned()),
+                8
+            ),
+            fixture("bound_later", "inner", FixtureName::Function, 14),
+        ]
+    );
+}
+
 /// A named parameter is a request of a `def` that pytest could collect or call, standing in its body, and not of a function nested in a function.
 ///
 /// Scenario: the file `FIXTURES`: the fixture `plain` has a positional-only `tmp_path`, `size=3`, `*args`, a keyword-only `flag` and `**kwargs`; the fixture `computed` has `request`; the method `inner` has `self` and holds `helper(hidden)`; the method `test_one` has `self` and `inner`; and the function `test_two` has `plain` and `db=None`, and holds `nested(lost)`.

@@ -30,7 +30,8 @@ Owns:
 - **definition**: a name that a `class` statement, a `def` statement or an assignment binds at the module's top level or in a class's body, as written, `Definition`: every such assignment, to a name list's name too.
 - **import**: one name that an import statement imports, `Import`, with what it names, `Imported`, in the form of its statement.
 - **origin**: the module that a `from` statement names: from the top, or by its level of dots, `Origin`.
-- **bound name**: the name that an import binds in its module: its alias, else the first part of its module, else the name it imports; a star import binds none.
+- **bound name**: the name that an import binds in its module: its alias, else the first part of its module, else the name it imports; a star import binds none, `Imported::binds`.
+- **identifier**: a name as Python reads one, by Unicode's table, `identifier`.
 - **body**: the body of a class, a function or a method that a statement stands in, `Body`.
 - **guard**: a block that a statement stands in: under `TypeChecking`, a clause of a `try` statement, or an `if`, a `with`, a `for`, a `while` or a `match`, `Guard`.
 - **enclosure**: a body or a guard that statements stand in, held once, `Enclosure`.

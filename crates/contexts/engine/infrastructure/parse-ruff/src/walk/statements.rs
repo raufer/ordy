@@ -14,8 +14,8 @@ use ruff_python_ast::{
     StmtMatch, StmtTry, StmtWhile, StmtWith,
 };
 
-use super::chains::imported;
 use super::every::Look;
+use super::imports::bound;
 use super::own::Own;
 use super::shape::{Shape, shape};
 use super::spelled::{Scope, Spelled};
@@ -90,7 +90,9 @@ pub(super) struct Walk<'a> {
     /// The steps that wait, of the expression being read.
     pub(super) steps: Vec<Step<'a>>,
     /// The names that the imports of the module bind, at any depth, sorted.
-    pub(super) imported: Vec<&'a str>,
+    pub(super) imported: Vec<String>,
+    /// Those of them that bind pytest's `fixture`, sorted.
+    pub(super) fixtures: Vec<String>,
     /// A list that the expressions being looked at are gathered in, in
     /// the order written, before their steps are added in the other order:
     /// kept from one use to the next, so that gathering allocates nothing.
@@ -116,6 +118,7 @@ pub(super) struct Walk<'a> {
 /// of `left_out`, in the order of the text: what follows it is read as
 /// after a statement that may bind any name.
 pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &[usize]) -> Read {
+    let bound = bound(statements);
     let mut walk = Walk {
         lines,
         within: Vec::new(),
@@ -129,7 +132,8 @@ pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &
         own: Own::default(),
         spelled: Spelled::default(),
         steps: Vec::new(),
-        imported: imported(statements),
+        imported: bound.names,
+        fixtures: bound.fixtures,
         looks: Vec::new(),
         gathered: Vec::new(),
         parts: Vec::new(),

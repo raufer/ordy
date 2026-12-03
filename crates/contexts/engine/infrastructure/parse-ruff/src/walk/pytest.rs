@@ -5,7 +5,10 @@
 //!
 //! A fixture is a `def`, at any depth, among whose decorators one is called
 //! `fixture`: a plain name or an attribute of that name, called or bare
-//! (`@pytest.fixture`, `@fixture(name="db")`), the first such one counting.
+//! (`@pytest.fixture`, `@fixture(name="db")`, `@pt.fixture` after `import
+//! pytest as pt`), or is a plain name that a `from pytest import fixture as
+//! …` of the file binds, at any depth (`@fx`), the first such one counting.
+//! What the name refers to where the decorator stands is not followed.
 //! Its options are read from that call's keywords: `name` as a string
 //! literal or computed, `autouse` as `True`, `False` or computed, and any
 //! `**` as options that the text does not give. The body of a fixture is
@@ -60,16 +63,22 @@ fn called_name(called: &Expr) -> Option<&str> {
     }
 }
 
-/// Returns what the first of `decorators` called `fixture` says, and
-/// nothing where none is.
-fn declared(decorators: &[Decorator]) -> Option<Declared> {
+/// Returns what the first of `decorators` called `fixture`, or called by a
+/// name among `fixtures`, says, and nothing where none is.
+fn declared(decorators: &[Decorator], fixtures: &[String]) -> Option<Declared> {
     decorators.iter().find_map(|decorator| {
         let (target, call) = if let Expr::Call(call) = &decorator.expression {
             (&*call.func, Some(call))
         } else {
             (&decorator.expression, None)
         };
-        (called_name(target)? == "fixture").then(|| {
+        let called = called_name(target)?;
+        let fixture = called == "fixture"
+            || matches!(target, Expr::Name(_))
+                && fixtures
+                    .binary_search_by(|name| name.as_str().cmp(called))
+                    .is_ok();
+        fixture.then(|| {
             let mut declared = Declared {
                 decorator: plain(target),
                 name: FixtureName::Function,
@@ -138,7 +147,7 @@ impl<'a> Walk<'a> {
             self.every(&decorator.expression);
         }
         self.every_type_parameter(function.type_params.as_deref());
-        let declared = declared(&function.decorator_list);
+        let declared = declared(&function.decorator_list, &self.fixtures);
         let keeps = declared.is_some() || self.functions == 0;
         let mut opened = None;
         if let Some(declared) = declared {

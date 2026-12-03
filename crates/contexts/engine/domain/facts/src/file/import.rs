@@ -97,9 +97,8 @@ pub enum Origin {
 }
 
 impl Import {
-    /// Returns the name that the import binds in its module: its alias,
-    /// else the first part of its module for `import a.b.c`, else the name
-    /// that it imports; none for a star import.
+    /// Returns the name that the import binds in its module, by the rule of
+    /// [`Imported::binds`].
     ///
     /// # Examples
     ///
@@ -120,7 +119,18 @@ impl Import {
     /// ```
     #[must_use]
     pub fn binds(&self) -> Option<&str> {
-        match &self.imported {
+        self.imported.binds()
+    }
+}
+
+impl Imported {
+    /// Returns the name that an import of this form binds in its module:
+    /// its alias, else the first part of its module for `import a.b.c`,
+    /// else the name that it imports; none for a star import. The one rule
+    /// of a bound name, which [`Import::binds`] gives.
+    #[must_use]
+    pub fn binds(&self) -> Option<&str> {
+        match self {
             Imported::Module {
                 alias: Some(alias), ..
             }

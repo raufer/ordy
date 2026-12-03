@@ -12,7 +12,8 @@ use super::place::Place;
 /// decorator that is called `fixture` makes it one. A decorator is called
 /// `fixture` when it is, or calls, a name or an attribute of that name:
 /// `fixture`, `pytest.fixture` and `pytest.fixture(...)` are, whatever the
-/// name refers to.
+/// name refers to; or a name that an import of the file binds to pytest's
+/// `fixture`, as `fx` after `from pytest import fixture as fx`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fixture {
     /// The function's name, as written.

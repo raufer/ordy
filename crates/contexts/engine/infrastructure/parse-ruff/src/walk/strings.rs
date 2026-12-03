@@ -4,9 +4,7 @@
 //! function.
 //!
 //! A value reads so where it is two or more parts joined by dots, each a
-//! name as the parser reads one: a first character that Unicode gives
-//! `XID_Start`, or `_`, then characters that it gives `XID_Continue`, by
-//! the same table, `unicode-ident`, that the parser reads names with. The
+//! name as the parser reads one, by the one rule of `facts::identifier`. The
 //! value is the literal's whole, with an implicit concatenation of
 //! literals joined. A bytes literal is no string, and neither is a literal
 //! part of an f-string or of a t-string: the string is computed, which a
@@ -50,7 +48,9 @@ impl Kept for Chain {
 /// met and no copy of its text, so that a thing written often costs little.
 /// The hash is keyed at random, by the standard library's hasher, so that
 /// no text can be written to make hashes meet; where two meet all the same,
-/// the things kept are each compared, and the answer is still exact.
+/// the things kept are each compared, and the answer is still exact. That
+/// comparison of every thing kept is held by no test: a meeting of two
+/// keyed hashes of 64 bits is not one that a test can write.
 #[derive(Default)]
 pub(super) struct Once {
     /// The keys of the hash.
@@ -98,18 +98,9 @@ impl Hasher for Hashed {
     }
 }
 
-/// Returns whether `text` is a name as the parser reads one.
-fn name(text: &str) -> bool {
-    let mut characters = text.chars();
-    characters
-        .next()
-        .is_some_and(|first| first == '_' || unicode_ident::is_xid_start(first))
-        && characters.all(unicode_ident::is_xid_continue)
-}
-
 /// Returns whether `text` is two or more names joined by dots.
 pub(super) fn dotted(text: &str) -> bool {
-    text.contains('.') && text.split('.').all(name)
+    text.contains('.') && text.split('.').all(facts::identifier)
 }
 
 impl Walk<'_> {

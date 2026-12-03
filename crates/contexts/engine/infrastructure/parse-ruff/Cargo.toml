@@ -23,10 +23,6 @@ facts.workspace = true
 ports.workspace = true
 ruff_python_ast = "0.0.23"
 ruff_python_parser = "0.0.23"
-# The table of Unicode's identifier characters that the parser reads names
-# with, at the version that `EXTRACTOR` was made with: a dotted string's
-# parts are names by the same table.
-unicode-ident = { version = "1.0.27", default-features = false }
 
 # The seeded tests' draws: `fastrand`'s generator, fixed by the seed that
 # each test states, as the tests of `facts` draw theirs.

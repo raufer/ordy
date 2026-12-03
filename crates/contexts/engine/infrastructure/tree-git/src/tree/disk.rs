@@ -454,13 +454,7 @@ pub(super) fn stamped(metadata: &Metadata) -> Stamp {
     }
     #[cfg(not(unix))]
     {
-        let at = |time: std::io::Result<std::time::SystemTime>| {
-            time.ok()
-                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .map_or(0, |since| {
-                    i128::try_from(since.as_nanos()).unwrap_or(i128::MAX)
-                })
-        };
+        let at = |time: std::io::Result<std::time::SystemTime>| time.map_or(0, ports::nanoseconds);
         Stamp {
             size: metadata.len(),
             modified: at(metadata.modified()),

@@ -139,7 +139,7 @@ where
             .map_err(|refused| unanswered(folder, refused))?;
         let outside = &self.outside;
         let place = tree.place();
-        let cache = place.map(|place| outside.caches.at(&place, outside.parser.extractor()));
+        let cache = place.and_then(|place| outside.caches.at(&place, outside.parser.extractor()));
         let (parser, projects) = (&outside.parser, &outside.projects);
         let read = build::read(&tree, parser, projects, outside.threads, cache.as_ref())
             .map_err(|refused| not_read(folder, refused))?;

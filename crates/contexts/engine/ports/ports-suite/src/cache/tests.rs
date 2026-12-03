@@ -7,6 +7,7 @@ use super::planted::{Lie, planted};
 use super::{
     assert_keeps_each_place_apart, assert_keeps_for_the_next_run, assert_keeps_from_threads,
     assert_reads_damage_as_nothing, assert_refuses_nothing_when_not_written,
+    assert_trusts_a_stamp_only_once_settled,
 };
 
 /// A cache that says that it wrote and keeps nothing fails the check.
@@ -45,6 +46,18 @@ fn a_cache_that_keeps_what_the_run_did_not_use_fails_the_check() {
 #[should_panic(expected = "a stamp that differs from the one kept gives nothing")]
 fn a_cache_that_trusts_any_stamp_fails_the_check() {
     assert_keeps_for_the_next_run(&planted(Lie::TrustsAnyStamp));
+}
+
+/// A cache that gives a stamp's facts for whichever path is asked fails the check.
+///
+/// Scenario: a cache that gives the facts kept with a stamp for whichever path is asked is held to keeping for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a stamp kept for another path gives nothing.
+#[test]
+#[should_panic(expected = "a stamp kept for another path gives nothing")]
+fn a_cache_that_ignores_the_path_fails_the_check() {
+    assert_keeps_for_the_next_run(&planted(Lie::IgnoresThePath));
 }
 
 /// A cache that gives what its own run kept fails the check.
@@ -187,14 +200,75 @@ fn a_cache_that_drops_what_was_kept_when_closed_fails_the_check() {
     assert_refuses_nothing_when_not_written(&caches, || caches.close());
 }
 
+/// A cache that trusts every equal stamp fails the check.
+///
+/// Scenario: a cache that trusts every stamp equal to the one kept, settled or not, is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start.
+#[test]
+#[should_panic(
+    expected = "a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start"
+)]
+fn a_cache_that_trusts_every_equal_stamp_fails_the_check() {
+    let caches = planted(Lie::TrustsEveryEqualStamp);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// A cache that trusts a stamp changed within the tick of its run fails the check.
+///
+/// Scenario: a cache that trusts a stamp whose file was changed before the run that kept it began, with no margin, is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start.
+#[test]
+#[should_panic(
+    expected = "a later run trusts no stamp of a file whose bytes were changed within SETTLED of that start"
+)]
+fn a_cache_that_trusts_within_the_tick_fails_the_check() {
+    let caches = planted(Lie::TrustsWithinTheTick);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// A cache that trusts a stamp of the future fails the check.
+///
+/// Scenario: a cache that trusts a stamp whose file was changed after the run that asks began is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a run that began before a file was changed trusts no stamp of the future.
+#[test]
+#[should_panic(
+    expected = "a run that began before a file was changed trusts no stamp of the future"
+)]
+fn a_cache_that_trusts_the_future_fails_the_check() {
+    let caches = planted(Lie::TrustsTheFuture);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// A cache that writes nothing over stamps that it did not trust fails the check.
+///
+/// Scenario: a cache that says that nothing changed when the run kept what it read, with stamps that it did not trust, is held to trusting a stamp only once settled.
+///
+/// Expected behavior:
+/// - the check panics, saying that a run that keeps the stamps that it did not trust, as it read them, writes them.
+#[test]
+#[should_panic(
+    expected = "a run that keeps the stamps that it did not trust, as it read them, writes them"
+)]
+fn a_cache_that_keeps_unsettled_stamps_unwritten_fails_the_check() {
+    let caches = planted(Lie::UnchangedOverUnsettledStamps);
+    assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
 /// A cache that does not lie passes every check.
 ///
-/// Scenario: caches that lie in no way are held to keeping for the next run, keeping each place apart, keeping from several threads, reading damage as nothing and refusing nothing when closed to writing, each on caches of their own.
+/// Scenario: caches that lie in no way are held to keeping for the next run, keeping each place apart, keeping from several threads, trusting a stamp only once settled, reading damage as nothing and refusing nothing when closed to writing, each on caches of their own.
 ///
 /// Expected behavior:
 /// - each check passes, its every outcome holding: what one run keeps is what the next reads, and nothing else;
 /// - each place, repository and extractor is kept apart, and a tree that no run wrote starts from its repository's newest;
 /// - what several threads keep at once is all kept;
+/// - a stamp is trusted only once settled, and never from the future;
 /// - what was damaged is read as nothing, and written over;
 /// - a store closed to writing refuses nothing, and the next run reads what the earlier run kept.
 #[test]
@@ -202,6 +276,8 @@ fn a_cache_that_does_not_lie_passes_every_check() {
     assert_keeps_for_the_next_run(&planted(Lie::None));
     assert_keeps_each_place_apart(&planted(Lie::None));
     assert_keeps_from_threads(&planted(Lie::None));
+    let settled = planted(Lie::None);
+    assert_trusts_a_stamp_only_once_settled(|begun| settled.begun_at(begun));
     let damaged = planted(Lie::None);
     assert_reads_damage_as_nothing(&damaged, || damaged.damage());
     let closed = planted(Lie::None);

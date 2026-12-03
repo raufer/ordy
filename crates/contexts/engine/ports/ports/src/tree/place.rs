@@ -4,6 +4,7 @@
 //! trusted.
 
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Holds where a tree stands: its repository, and the tree itself.
 ///
@@ -28,9 +29,12 @@ pub struct Place {
 ///
 /// A stamp is its tree's own, as a token is, and decides less: two equal
 /// stamps of one path say that the file was not written in between, save
-/// within one tick of the clock of the system that keeps it, which a
-/// cache guards by trusting no stamp whose file was changed as late as
-/// the cache was written; a stamp that differs says nothing of the bytes.
+/// within one tick of the clock of the system that keeps it, which may be
+/// as coarse as two seconds. A cache guards that by trusting a stamp only
+/// where its file was changed [`SETTLED`] or more before the start of the
+/// run that kept it, and not after the start of the run that asks, as
+/// [`Stamp::settled`] says; a stamp that differs says nothing of the
+/// bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Stamp {
     /// The file's size in bytes.
@@ -45,4 +49,48 @@ pub struct Stamp {
     pub record: u64,
     /// Its mode.
     pub mode: u32,
+}
+
+/// How long before the start of the run that kept a stamp its file must
+/// have been changed for the stamp to be trusted, in nanoseconds: two
+/// seconds, the coarsest tick of the clocks that stamps are read from, so
+/// that a file written again within one tick of a run, whose stamp then
+/// stays the same, is read anew.
+pub const SETTLED: i128 = 2_000_000_000;
+
+impl Stamp {
+    /// Returns whether this stamp, kept by a run that began at `kept`, is
+    /// trusted by a run that began at `asked`, each in nanoseconds since
+    /// the Unix epoch: where the file's bytes and its record were last
+    /// changed [`SETTLED`] or more before `kept`, and neither after
+    /// `asked`, so that a stamp of the future is never trusted.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_ports::{SETTLED, Stamp};
+    ///
+    /// let at = |time: i128| Stamp { size: 1, modified: time, changed: time, device: 1, record: 1, mode: 0 };
+    /// let kept = 10 * SETTLED;
+    /// assert!(at(kept - SETTLED).settled(kept, kept));
+    /// assert!(!at(kept - SETTLED + 1).settled(kept, kept));
+    /// assert!(!at(kept - SETTLED).settled(kept, kept - 2 * SETTLED));
+    /// ```
+    #[must_use]
+    pub const fn settled(&self, kept: i128, asked: i128) -> bool {
+        let before = kept.saturating_sub(SETTLED);
+        self.modified <= before
+            && self.changed <= before
+            && self.modified <= asked
+            && self.changed <= asked
+    }
+}
+
+/// Returns `time` in nanoseconds since the Unix epoch, as a stamp holds
+/// its times: naught for a time before it.
+#[must_use]
+pub fn nanoseconds(time: SystemTime) -> i128 {
+    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        i128::try_from(since.as_nanos()).unwrap_or(i128::MAX)
+    })
 }

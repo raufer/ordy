@@ -6,7 +6,7 @@
 
 use ports::{Cache, Caches, Stored};
 
-use super::kept::{EXTRACTOR, file, gives, gives_nothing, keep_made, place};
+use super::kept::{EXTRACTOR, file, gives, gives_nothing, keep_made, opened, place};
 
 /// Asserts that what `caches` kept, once `damage` has damaged it, is read
 /// as nothing kept, and that a run writes over it. It checks that:
@@ -25,7 +25,7 @@ use super::kept::{EXTRACTOR, file, gives, gives_nothing, keep_made, place};
 /// Where the cache fails one of these.
 pub fn assert_reads_damage_as_nothing(caches: &impl Caches, damage: impl FnOnce()) {
     let (here, one, two) = (place("/damaged", "/damaged"), file(1), file(2));
-    let first = caches.at(&here, EXTRACTOR);
+    let first = opened(caches, &here, EXTRACTOR);
     keep_made(&first, &one);
     keep_made(&first, &two);
     assert_eq!(
@@ -34,7 +34,7 @@ pub fn assert_reads_damage_as_nothing(caches: &impl Caches, damage: impl FnOnce(
         "a run keeps two files and writes them"
     );
     damage();
-    let second = caches.at(&here, EXTRACTOR);
+    let second = opened(caches, &here, EXTRACTOR);
     assert!(
         gives_nothing(&second, &one) && gives_nothing(&second, &two),
         "once damaged, the next run reads neither file"
@@ -46,7 +46,7 @@ pub fn assert_reads_damage_as_nothing(caches: &impl Caches, damage: impl FnOnce(
         "the run keeps one file again and writes it"
     );
     assert!(
-        gives(&caches.at(&here, EXTRACTOR), &one),
+        gives(&opened(caches, &here, EXTRACTOR), &one),
         "the run after it reads that file"
     );
 }
@@ -69,7 +69,7 @@ pub fn assert_reads_damage_as_nothing(caches: &impl Caches, damage: impl FnOnce(
 /// Where the cache fails one of these.
 pub fn assert_refuses_nothing_when_not_written(caches: &impl Caches, close: impl FnOnce()) {
     let (here, one, two) = (place("/closed", "/closed"), file(1), file(2));
-    let first = caches.at(&here, EXTRACTOR);
+    let first = opened(caches, &here, EXTRACTOR);
     keep_made(&first, &one);
     assert_eq!(
         first.write(),
@@ -77,14 +77,14 @@ pub fn assert_refuses_nothing_when_not_written(caches: &impl Caches, close: impl
         "a run keeps a file and writes it"
     );
     close();
-    let second = caches.at(&here, EXTRACTOR);
+    let second = opened(caches, &here, EXTRACTOR);
     keep_made(&second, &one);
     keep_made(&second, &two);
     assert!(
         matches!(second.write(), Stored::NotWritten(why) if !why.is_empty()),
         "once closed, a run is told that it was not written, and why"
     );
-    let third = caches.at(&here, EXTRACTOR);
+    let third = opened(caches, &here, EXTRACTOR);
     assert!(
         gives(&third, &one) && gives_nothing(&third, &two),
         "the next run reads the file that the earlier run kept, and not the other"

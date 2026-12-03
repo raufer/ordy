@@ -29,6 +29,11 @@ const SEAL: usize = 8;
 /// Where the body starts: after the major and the seal.
 const BODY: usize = 4 + SEAL;
 
+/// The most bytes that a pack holds, a gibibyte: a run writes no larger
+/// pack, and reads none, so that what stands in a pack's place is never
+/// read without bound.
+pub(super) const LARGEST: u64 = 1 << 30;
+
 /// A content id: the 32 bytes of the SHA-256 of a file's bytes.
 pub(super) type Content = [u8; 32];
 
@@ -140,7 +145,8 @@ impl Pack {
 }
 
 /// Returns the bytes of the pack of `facts` and `paths`, written by a run
-/// that began at `begun`.
+/// that began at `begun`: none where it would hold more than a pack can
+/// count, or more than [`LARGEST`] bytes.
 pub(super) fn written(
     begun: i128,
     facts: &BTreeMap<Content, &[u8]>,
@@ -179,6 +185,9 @@ pub(super) fn written(
     }
     for kept in facts.values() {
         bytes.extend(*kept);
+    }
+    if u64::try_from(bytes.len()).ok()? > LARGEST {
+        return None;
     }
     let seal = sealed(&MAJOR.to_le_bytes(), bytes.get(BODY..)?);
     bytes.get_mut(4..BODY)?.copy_from_slice(&seal);

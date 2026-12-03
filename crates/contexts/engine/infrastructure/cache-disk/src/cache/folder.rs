@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where the cache's folder stands, by the variables that a host reads,
-//! and what stands in it: the tag that marks it as a cache, and a folder
-//! for each codec's major and extractor, which holds a folder for each
-//! repository, which holds a pack for each of its trees and the name of
-//! its newest.
+//! whether it is the user's own, and what stands in it: the tag that marks
+//! it as a cache, and a folder for each codec's major and extractor, which
+//! holds a folder for each repository, which holds a pack for each of its
+//! trees and the name of its newest.
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -69,10 +69,11 @@ pub struct Variables {
 }
 
 /// Returns the cache's folder on `system`, by `variables`: `cache_dir`
-/// where it is set and not empty; else, on a system other than Windows,
+/// where it is an absolute path; else, on a system other than Windows,
 /// `ordy` in `xdg_cache_home` where it is an absolute path; else the
-/// system's own place under the user's folders. None where none of these
-/// is known, and then nothing is kept.
+/// system's own place under the user's folders, where they are absolute
+/// paths. None where none of these is known, and then nothing is kept: a
+/// relative path, read from wherever the run stands, is not used.
 ///
 /// # Examples
 ///
@@ -87,16 +88,18 @@ pub struct Variables {
 #[must_use]
 pub fn folder(variables: &Variables, system: System) -> Option<PathBuf> {
     let set = |value: &Option<OsString>| value.clone().filter(|value| !value.is_empty());
-    if let Some(asked) = set(&variables.cache_dir) {
-        return Some(PathBuf::from(asked));
+    let absolute = |value: Option<PathBuf>| value.filter(|path| path.is_absolute());
+    if set(&variables.cache_dir).is_some() {
+        return absolute(set(&variables.cache_dir).map(PathBuf::from));
     }
-    let xdg = set(&variables.xdg_cache_home).map(PathBuf::from);
+    let xdg = absolute(set(&variables.xdg_cache_home).map(PathBuf::from));
+    let home = absolute(variables.home.clone());
     match (system, xdg) {
-        (System::MacOs | System::Other, Some(xdg)) if xdg.is_absolute() => Some(xdg.join("ordy")),
-        (System::MacOs, _) => Some(variables.home.as_ref()?.join("Library/Caches/ordy")),
-        (System::Other, _) => Some(variables.home.as_ref()?.join(".cache/ordy")),
+        (System::MacOs | System::Other, Some(xdg)) => Some(xdg.join("ordy")),
+        (System::MacOs, None) => Some(home?.join("Library/Caches/ordy")),
+        (System::Other, None) => Some(home?.join(".cache/ordy")),
         (System::Windows, _) => Some(
-            PathBuf::from(set(&variables.local_app_data)?)
+            absolute(set(&variables.local_app_data).map(PathBuf::from))?
                 .join("ordy")
                 .join("cache"),
         ),
@@ -121,4 +124,37 @@ pub(super) fn named(place: &Path) -> String {
             let _ = write!(name, "{byte:02x}");
             name
         })
+}
+
+/// Returns whether the cache's folder `root` is the user's own, as git
+/// asks of a repository before it reads one: on Unix, where it stands, it
+/// and its `facts` are folders that the user owns and that neither the
+/// group nor others may write, links followed. A folder that does not
+/// stand yet is the user's own, for the run that writes makes it. Another
+/// user could otherwise plant facts that change the answer, with a seal
+/// that anyone computes.
+pub(super) fn usable(root: &Path) -> bool {
+    [root.to_path_buf(), root.join("facts")]
+        .iter()
+        .all(|folder| match std::fs::metadata(folder) {
+            Ok(metadata) => owned(&metadata),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        })
+}
+
+/// Returns whether `metadata` is of a folder that this process's user owns
+/// and that neither the group nor others may write.
+#[cfg(unix)]
+fn owned(metadata: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    metadata.is_dir()
+        && metadata.uid() == rustix::process::geteuid().as_raw()
+        && metadata.mode() & 0o022 == 0
+}
+
+/// Returns whether `metadata` is of a folder: a system other than Unix
+/// guards a user's folders by its own rules.
+#[cfg(not(unix))]
+fn owned(metadata: &std::fs::Metadata) -> bool {
+    metadata.is_dir()
 }

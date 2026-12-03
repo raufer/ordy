@@ -6,15 +6,16 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
-use ports::{Cache, Caches, Kept, Place, Stamp, Stored, TreePath};
+use ports::{Cache, Caches, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
 
-use super::folder::{NEWEST, PACK, TAG, TAGGED, named, of_facts};
-use super::pack::{Content, Pack, written};
+use super::folder::{NEWEST, PACK, named, of_facts, usable};
+use super::opened::{bounded, writable};
+use super::pack::{Content, LARGEST, Pack, written};
 use super::prune::{DAY, pruned};
-use super::written::whole;
+use super::written::{made, whole};
 
 /// Gives the cache of each tree's place from one folder: a folder for each
 /// codec's major and extractor, a folder in it for each repository, and in
@@ -25,6 +26,12 @@ use super::written::whole;
 /// repository's newest pack, by content id alone. A run's write is a whole
 /// pack, renamed over the old, and names the tree as its repository's
 /// newest; once a day at most, it removes what no run kept for 30 days.
+///
+/// The folder is the user's own: one that another user owns, or that the
+/// group or others may write, is not used, and the run reads and writes
+/// no cache, as git reads no repository that is not the user's own.
+/// The folder that it makes holds the tag that marks it as a cache, and a
+/// folder that it did not make is never pruned.
 #[derive(Clone, Debug)]
 pub struct DiskCaches {
     /// The folder, where one is known.
@@ -34,8 +41,8 @@ pub struct DiskCaches {
 }
 
 impl DiskCaches {
-    /// Returns the caches in `root` for a run that began at `begun`: none
-    /// where no folder is known, which give nothing and write nothing.
+    /// Returns the caches in `root` for a run that began at `begun`, which
+    /// give no cache where no folder is known.
     #[must_use]
     pub const fn new(root: Option<PathBuf>, begun: SystemTime) -> Self {
         Self { root, begun }
@@ -45,41 +52,35 @@ impl DiskCaches {
 impl Caches for DiskCaches {
     type Cache = DiskCache;
 
-    fn at(&self, place: &Place, extractor: Extractor) -> DiskCache {
-        let root = self.root.clone();
-        let folder = root
-            .as_ref()
-            .map(|root| of_facts(root, extractor).join(named(&place.repository)));
+    fn at(&self, place: &Place, extractor: Extractor) -> Option<DiskCache> {
+        let root = self.root.clone().filter(|root| usable(root))?;
+        let folder = of_facts(&root, extractor).join(named(&place.repository));
         let tree = named(&place.tree);
-        let own = folder
-            .as_ref()
-            .and_then(|folder| read(&folder.join(format!("{tree}{PACK}"))));
-        let read = own
-            .or_else(|| newest(folder.as_deref()?).map(Pack::without_paths))
+        let read = read(&folder.join(format!("{tree}{PACK}")))
+            .or_else(|| newest(&folder).map(Pack::without_paths))
             .unwrap_or_default();
-        DiskCache {
+        Some(DiskCache {
             root,
             folder,
             tree,
             read,
             begun: self.begun,
             kept: Mutex::default(),
-        }
+        })
     }
 }
 
 /// Returns the pack at `place`, or none where it cannot be read.
 fn read(place: &Path) -> Option<Pack> {
-    Pack::read(fs::read(place).ok()?)
+    Pack::read(bounded(place, LARGEST)?)
 }
 
 /// Returns the newest pack of the repository whose folder is `folder`.
 fn newest(folder: &Path) -> Option<Pack> {
-    let name = fs::read_to_string(folder.join(NEWEST)).ok()?;
-    let named = name.len() == 32 && name.bytes().all(|byte| byte.is_ascii_hexdigit());
-    named
-        .then(|| read(&folder.join(format!("{name}{PACK}"))))
-        .flatten()
+    let name = bounded(&folder.join(NEWEST), 33)?;
+    let named = name.len() == 32 && name.iter().all(u8::is_ascii_hexdigit);
+    let name = String::from_utf8(name).ok().filter(|_| named)?;
+    read(&folder.join(format!("{name}{PACK}")))
 }
 
 /// Holds what a run keeps: facts by content id, those that it made or none
@@ -95,15 +96,16 @@ struct Held {
 /// Is the cache on disk of one tree's place: its pack as read, and what
 /// this run keeps for the next.
 ///
-/// A stamp is trusted only where the file's bytes and record were last
-/// changed before the run that kept it began, so that a file written
-/// again within one tick of the clock of the stamp's system is read anew.
+/// A stamp is trusted as the port says: only where the file's bytes and
+/// record were last changed two seconds or more before the run that kept
+/// it began, and not after this run began, so that a file written again
+/// within one tick of the clock of the stamp's system is read anew.
 #[derive(Debug)]
 pub struct DiskCache {
-    /// The cache's folder, where one is known.
-    root: Option<PathBuf>,
+    /// The cache's folder.
+    root: PathBuf,
     /// The folder of the tree's repository, for its extractor.
-    folder: Option<PathBuf>,
+    folder: PathBuf,
     /// The name of the tree's pack, without its ending.
     tree: String,
     /// What was read: the tree's pack, or its repository's newest with no
@@ -118,9 +120,7 @@ pub struct DiskCache {
 impl DiskCache {
     /// Returns whether `stamp`, kept as `kept`, is trusted.
     fn trusted(&self, kept: Option<Stamp>, stamp: &Stamp) -> bool {
-        kept.as_ref() == Some(stamp)
-            && stamp.modified < self.read.begun
-            && stamp.changed < self.read.begun
+        kept.as_ref() == Some(stamp) && stamp.settled(self.read.begun, nanoseconds(self.begun))
     }
 
     /// Returns whether what was kept is what was read, and every stamp kept
@@ -140,13 +140,6 @@ impl DiskCache {
                 })
             })
     }
-}
-
-/// Returns `time` in nanoseconds since the Unix epoch: naught before it.
-fn nanoseconds(time: SystemTime) -> i128 {
-    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
-        i128::try_from(since.as_nanos()).unwrap_or(i128::MAX)
-    })
 }
 
 impl Cache for DiskCache {
@@ -176,9 +169,7 @@ impl Cache for DiskCache {
     }
 
     fn write(self) -> Stored {
-        let (Some(root), Some(folder)) = (&self.root, &self.folder) else {
-            return Stored::NotWritten("no folder is known for the cache".to_owned());
-        };
+        let (root, folder) = (&self.root, &self.folder);
         let Ok(held) = self.kept.lock() else {
             return Stored::NotWritten("a thread stopped while it kept facts".to_owned());
         };
@@ -198,18 +189,18 @@ impl Cache for DiskCache {
                 })
                 .collect();
             let Some(bytes) = written(nanoseconds(self.begun), &facts, &held.paths) else {
-                return Stored::NotWritten("the pack holds more than a pack can count".to_owned());
+                return Stored::NotWritten(
+                    "the pack would be larger than a pack may be".to_owned(),
+                );
             };
-            let tag = root.join(TAG);
-            let done = whole(&own, &bytes)
-                .and_then(|()| whole(&folder.join(NEWEST), self.tree.as_bytes()))
+            let done = made(root)
                 .and_then(|()| {
-                    if tag.exists() {
-                        Ok(())
-                    } else {
-                        whole(&tag, TAGGED.as_bytes())
-                    }
-                });
+                    usable(root)
+                        .then_some(())
+                        .ok_or_else(|| format!("{}: not the user's own", root.display()))
+                })
+                .and_then(|()| whole(&own, &bytes))
+                .and_then(|()| whole(&folder.join(NEWEST), self.tree.as_bytes()));
             match done {
                 Ok(()) => Stored::Written,
                 Err(why) => return Stored::NotWritten(why),
@@ -226,10 +217,7 @@ fn refreshed(own: &Path, begun: SystemTime) {
     let old = fs::metadata(own)
         .and_then(|metadata| metadata.modified())
         .is_ok_and(|modified| modified + DAY < begun);
-    if old {
-        let _ = fs::File::options()
-            .write(true)
-            .open(own)
-            .and_then(|file| file.set_modified(begun));
+    if old && let Some(file) = writable(own) {
+        let _ = file.set_modified(begun);
     }
 }

@@ -53,6 +53,6 @@ pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot};
 
 pub use tree::{
     Carried, Changes, Entry, LeftOut, MemoryFolders, MemoryRevisions, MemoryTree, Moved, NotATree,
-    NotThrough, Place, ReadThrough, Revision, Revisions, Stamp, Standing, Stands, Token, Tree,
-    TreeError, TreePath, WorkingTrees, read_through,
+    NotThrough, Place, ReadThrough, Revision, Revisions, SETTLED, Stamp, Standing, Stands, Token,
+    Tree, TreeError, TreePath, WorkingTrees, nanoseconds, read_through,
 };

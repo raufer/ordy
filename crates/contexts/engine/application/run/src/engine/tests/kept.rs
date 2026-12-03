@@ -40,7 +40,7 @@ fn tree() -> MemoryTree {
 
 /// Returns, for each file, whether the cache of `place` for `extractor` in `caches` gives facts for its bytes.
 fn kept(caches: &MemoryCaches, place: &Place, extractor: Extractor) -> Vec<bool> {
-    let cache = caches.at(place, extractor);
+    let cache = caches.at(place, extractor).unwrap();
     FILES
         .iter()
         .map(|(_, bytes)| cache.by_content(&ContentId::of(bytes.as_bytes())).is_some())

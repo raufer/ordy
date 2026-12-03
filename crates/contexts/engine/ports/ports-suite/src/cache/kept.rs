@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use facts::{ContentId, Extractor};
-use ports::{Cache, Kept, Place, Stamp, TreePath};
+use ports::{Cache, Caches, Kept, Place, Stamp, TreePath};
 
 /// The extractor whose facts the checks keep.
 pub const EXTRACTOR: Extractor = Extractor::new(4);
@@ -18,6 +18,22 @@ pub(super) fn place(repository: &str, tree: &str) -> Place {
     Place {
         repository: PathBuf::from(repository),
         tree: PathBuf::from(tree),
+    }
+}
+
+/// Returns the cache of `place` that `caches` gives for `extractor`.
+///
+/// # Panics
+///
+/// Where `caches` gives none: a cache that the check is given keeps.
+#[expect(
+    clippy::panic,
+    reason = "a check of the suite fails as an assertion does, by a panic: only tests call it"
+)]
+pub(super) fn opened<C: Caches>(caches: &C, place: &Place, extractor: Extractor) -> C::Cache {
+    match caches.at(place, extractor) {
+        Some(cache) => cache,
+        None => panic!("caches that a check is given give a cache of every place"),
     }
 }
 

@@ -6,11 +6,11 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use ordy_cache_disk::DiskCaches;
-use ports::{Cache, Caches, Kept, Place, Stored, TreePath};
+use ports::{Caches, Place};
 use ports_suite::cache::{
     EXTRACTOR, assert_keeps_each_place_apart, assert_keeps_for_the_next_run,
     assert_keeps_from_threads, assert_reads_damage_as_nothing,
-    assert_refuses_nothing_when_not_written,
+    assert_refuses_nothing_when_not_written, assert_trusts_a_stamp_only_once_settled,
 };
 
 use crate::{at, files, fresh};
@@ -47,7 +47,7 @@ fn packs(root: &Path) -> Vec<PathBuf> {
 /// Expected behavior:
 /// - a place that no run wrote gives nothing, and what a run keeps is not read back by that run;
 /// - a run that kept something writes it, and the next run reads each file kept with its stamp by that stamp and by its content id;
-/// - a file kept with no stamp is read by its content id alone, and a stamp that differs gives nothing;
+/// - a file kept with no stamp is read by its content id alone, and a stamp that differs, or kept for another path, gives nothing;
 /// - a run that keeps what it read, as it read it, writes nothing;
 /// - a run that keeps less writes, and the next run reads only what it kept.
 #[test]
@@ -165,114 +165,33 @@ fn the_caches_on_disk_refuse_nothing_when_their_folder_may_not_be_written() {
     });
 }
 
-/// Caches that know no folder give nothing and write nothing, and say why.
+/// Caches that know no folder give no cache.
 ///
-/// Scenario: caches with no folder give the cache of a place, which keeps a file's facts and writes.
+/// Scenario: caches with no folder are asked the cache of a place.
 ///
 /// Expected behavior:
-/// - the cache gives nothing for the file;
-/// - its write says that it was not written, because no folder is known for the cache.
+/// - they give none, so that nothing is held or written for a cache.
 #[test]
-fn caches_that_know_no_folder_give_nothing_and_write_nothing() {
+fn caches_that_know_no_folder_give_no_cache() {
     let caches = DiskCaches::new(None, at(BEGUN));
     let place = Place {
         repository: PathBuf::from("/repository"),
         tree: PathBuf::from("/repository"),
     };
-    let path = TreePath::new("a.py").expect("a path");
-    let content = facts::ContentId::of(b"a = 1\n");
-    let cache = caches.at(&place, EXTRACTOR);
 
-    cache.keep(&path, None, content, Kept::Made(b"facts".to_vec()));
-
-    assert_eq!(
-        cache.by_content(&content),
-        None,
-        "the cache gives nothing for the file"
-    );
-    assert_eq!(
-        cache.write(),
-        Stored::NotWritten("no folder is known for the cache".to_owned()),
-        "its write says that no folder is known for the cache"
-    );
+    assert!(caches.at(&place, EXTRACTOR).is_none(), "they give none");
 }
 
-/// A stamp of a file changed as late as the run that kept it began is not trusted, and the file is read by its content id.
+/// The caches on disk trust a stamp only once it is settled.
 ///
-/// Scenario: in a fresh folder, a run that began at a second keeps one file with a stamp of its bytes and its record changed a second earlier, one with a stamp of its bytes changed at that very second and its record earlier, and one with a stamp of its bytes changed earlier and its record at that very second; the next run asks for each by its stamp and by its content id.
+/// Scenario: caches in a fresh folder, each given for a run that began at the time the suite states, are held to the suite's trusting a stamp only once settled.
 ///
 /// Expected behavior:
-/// - the file changed before the run began is given by its stamp;
-/// - the file whose bytes changed as the run began is given by its content id alone, and by its stamp nothing;
-/// - the file whose record changed as the run began is given by its content id alone, and by its stamp nothing.
+/// - a later run trusts the stamp of a file changed SETTLED before the run that kept it began, and not one whose bytes or record were changed within SETTLED of it, which it gives by content id alone;
+/// - a run that began as the settled file was changed trusts its stamp, and one that began a nanosecond before trusts no stamp of the future;
+/// - a run that keeps the stamps that it did not trust, as it read them, writes them, and the run after it trusts every stamp.
 #[test]
-fn a_stamp_changed_as_late_as_its_run_began_is_not_trusted() {
-    let (_, caches) = caches("racy");
-    let place = Place {
-        repository: PathBuf::from("/racy"),
-        tree: PathBuf::from("/racy"),
-    };
-    let begun = i128::from(BEGUN) * 1_000_000_000;
-    let stamp = |modified: i128, changed: i128| ports::Stamp {
-        size: 6,
-        modified,
-        changed,
-        device: 1,
-        record: 2,
-        mode: 0o100_644,
-    };
-    let earlier = begun - 1_000_000_000;
-    let (early, late, touched) = (
-        stamp(earlier, earlier),
-        stamp(begun, earlier),
-        stamp(earlier, begun),
-    );
-    let (one, other, third) = (
-        TreePath::new("early.py").expect("a path"),
-        TreePath::new("late.py").expect("a path"),
-        TreePath::new("touched.py").expect("a path"),
-    );
-    let (first, second, last) = (
-        facts::ContentId::of(b"early = 1\n"),
-        facts::ContentId::of(b"late = 1\n"),
-        facts::ContentId::of(b"touched = 1\n"),
-    );
-    let cache = caches.at(&place, EXTRACTOR);
-    cache.keep(
-        &one,
-        Some(early),
-        first,
-        Kept::Made(b"early facts".to_vec()),
-    );
-    cache.keep(
-        &other,
-        Some(late),
-        second,
-        Kept::Made(b"late facts".to_vec()),
-    );
-    cache.keep(
-        &third,
-        Some(touched),
-        last,
-        Kept::Made(b"touched facts".to_vec()),
-    );
-    assert_eq!(cache.write(), Stored::Written, "the run writes");
-
-    let next = caches.at(&place, EXTRACTOR);
-
-    assert_eq!(
-        next.by_stamp(&one, &early),
-        Some(&b"early facts"[..]),
-        "the file changed before the run is given by its stamp"
-    );
-    assert_eq!(
-        (next.by_stamp(&other, &late), next.by_content(&second)),
-        (None, Some(&b"late facts"[..])),
-        "the file whose bytes changed as the run began is given by its content id alone"
-    );
-    assert_eq!(
-        (next.by_stamp(&third, &touched), next.by_content(&last)),
-        (None, Some(&b"touched facts"[..])),
-        "the file whose record changed as the run began is given by its content id alone"
-    );
+fn the_caches_on_disk_trust_a_stamp_only_once_settled() {
+    let root = fresh("settled");
+    assert_trusts_a_stamp_only_once_settled(|begun| DiskCaches::new(Some(root.clone()), begun));
 }

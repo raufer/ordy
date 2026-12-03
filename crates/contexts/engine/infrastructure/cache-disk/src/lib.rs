@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The cache on disk: what is kept by its key, and the frozen graph's file mapped into memory.
+//! The cache on disk: what is kept by its key, and the frozen graph's file.
 //!
 //! An adapter of the engine's `infrastructure`. It holds what a run kept of
 //! a tree's facts today: [`DiskCaches`] gives the cache of a tree's place,

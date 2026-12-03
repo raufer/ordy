@@ -32,12 +32,12 @@ fn a_codebase_read_with_its_cache_cold_or_warm_is_the_one_read_with_none() {
             let tree = tree.standing_at(here());
             let alone = read(&tree, &parser, &projects, Threads::ONE, NO_CACHE).unwrap();
             let caches = MemoryCaches::new();
-            let cold = caches.at(&here(), blank().header.extractor);
+            let cold = caches.at(&here(), blank().header.extractor).unwrap();
 
             let first = read(&tree, &parser, &projects, threads(4), Some(&cold)).unwrap();
             let stored = cold.write();
             let asking = Refusing::of(tree, &[]);
-            let warm = caches.at(&here(), blank().header.extractor);
+            let warm = caches.at(&here(), blank().header.extractor).unwrap();
             let second = read(&asking, &parser, &projects, threads(4), Some(&warm)).unwrap();
 
             assert_eq!(first, alone, "{count} files, seed {seed}: cold");
@@ -69,7 +69,7 @@ fn a_codebase_read_warm_after_an_edit_is_the_one_read_with_none() {
     let (tree, parser, projects) = drawn_tree(7, 64);
     let tree = tree.standing_at(here());
     let caches = MemoryCaches::new();
-    let cold = caches.at(&here(), blank().header.extractor);
+    let cold = caches.at(&here(), blank().header.extractor).unwrap();
     let before = read(&tree, &parser, &projects, threads(4), Some(&cold)).unwrap();
     let _ = cold.write();
     let mut edited = tree.clone();
@@ -87,7 +87,7 @@ fn a_codebase_read_warm_after_an_edit_is_the_one_read_with_none() {
     }
 
     let alone = read(&edited, &parser, &projects, Threads::ONE, NO_CACHE).unwrap();
-    let warm = caches.at(&here(), blank().header.extractor);
+    let warm = caches.at(&here(), blank().header.extractor).unwrap();
     let after = read(&edited, &parser, &projects, threads(4), Some(&warm)).unwrap();
 
     assert_eq!(after, alone, "the warm read of the edited tree");
@@ -127,11 +127,11 @@ fn facts_of(extractor: Extractor, content: &[u8]) -> Vec<u8> {
 impl Caches for Lying {
     type Cache = Self;
 
-    fn at(&self, _: &Place, _: Extractor) -> Self {
-        Self {
+    fn at(&self, _: &Place, _: Extractor) -> Option<Self> {
+        Some(Self {
             gives: self.gives,
             bytes: self.bytes.clone(),
-        }
+        })
     }
 }
 
@@ -186,7 +186,7 @@ fn a_codebase_read_with_a_cache_that_gives_what_is_not_the_parser_s_is_the_one_r
     ];
 
     for (gives, bytes) in lies {
-        let cache = Lying { gives, bytes }.at(&here(), extractor);
+        let cache = Lying { gives, bytes }.at(&here(), extractor).unwrap();
         let read = read(&tree, &parser, &projects, threads(4), Some(&cache)).unwrap();
 
         assert_eq!(read, alone, "{gives:?}");

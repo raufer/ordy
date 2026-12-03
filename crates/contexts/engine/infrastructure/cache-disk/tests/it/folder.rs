@@ -20,7 +20,7 @@ fn variables(cache_dir: &str, xdg: &str, local: &str, home: &str) -> Variables {
 
 /// The cache's folder is the one that the variable asks for, else the user's own place for caches on each system.
 ///
-/// Scenario: the folder is asked on macOS, on Windows and on another system, with every variable set, with no `ORDY_CACHE_DIR`, with `XDG_CACHE_HOME` relative or unset, with an `ORDY_CACHE_DIR` that is empty, and with nothing known.
+/// Scenario: the folder is asked on macOS, on Windows and on another system, with every variable set, with no `ORDY_CACHE_DIR`, with `XDG_CACHE_HOME` relative or unset, with an `ORDY_CACHE_DIR` that is empty, with one that is relative, with a relative home and `LOCALAPPDATA`, and with nothing known.
 ///
 /// Expected behavior:
 /// - `ORDY_CACHE_DIR`, where it is set and not empty, is the folder on every system;
@@ -28,6 +28,7 @@ fn variables(cache_dir: &str, xdg: &str, local: &str, home: &str) -> Variables {
 /// - where `XDG_CACHE_HOME` is relative or unset, the folder is `~/Library/Caches/ordy` on macOS and `~/.cache/ordy` on another system;
 /// - on Windows, it is `ordy\cache` in `LOCALAPPDATA`;
 /// - an empty `ORDY_CACHE_DIR` is read as unset;
+/// - a relative `ORDY_CACHE_DIR` gives no folder on any system, and a relative home or `LOCALAPPDATA` gives none where the folder is under it;
 /// - where nothing is known, there is no folder.
 #[test]
 fn the_cache_s_folder_is_the_one_asked_else_the_user_s_place_for_caches() {
@@ -38,6 +39,8 @@ fn the_cache_s_folder_is_the_one_asked_else_the_user_s_place_for_caches() {
         cache_dir: Some(OsString::new()),
         ..variables("", "", "/local", "/home/one")
     };
+    let relative_asked = variables("asked", "/xdg", "/local", "/home/one");
+    let relative_home = variables("", "", "local", "home/one");
     let systems = [System::MacOs, System::Windows, System::Other];
     let of = |asked: &Variables| systems.map(|system| folder(asked, system));
     let path = |text: &str| Some(PathBuf::from(text));
@@ -69,6 +72,16 @@ fn the_cache_s_folder_is_the_one_asked_else_the_user_s_place_for_caches() {
         of(&empty),
         of(&variables("", "", "/local", "/home/one")),
         "an empty `ORDY_CACHE_DIR` is unset"
+    );
+    assert_eq!(
+        of(&relative_asked),
+        [None, None, None],
+        "a relative `ORDY_CACHE_DIR`, no folder"
+    );
+    assert_eq!(
+        of(&relative_home),
+        [None, None, None],
+        "a relative home or `LOCALAPPDATA`, no folder"
     );
     assert_eq!(
         of(&Variables::default()),

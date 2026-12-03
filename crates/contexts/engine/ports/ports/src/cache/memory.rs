@@ -5,12 +5,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
 
 use super::kept::{Kept, Stored};
 use super::port::{Cache, Caches};
-use crate::tree::{Place, Stamp, TreePath};
+use crate::tree::{Place, Stamp, TreePath, nanoseconds};
 
 /// Holds what was kept of one tree: facts by content id, and each path's
 /// stamp, where it was given one, with the content id of its bytes.
@@ -26,8 +27,9 @@ struct Held {
 /// repository was written last.
 #[derive(Debug, Default)]
 struct Store {
-    /// What was kept of each place, for each extractor.
-    places: BTreeMap<(Place, Extractor), Held>,
+    /// What was kept of each place, for each extractor, with the start of
+    /// the run that wrote it.
+    places: BTreeMap<(Place, Extractor), (Held, i128)>,
     /// The tree of each repository that was written last, for each
     /// extractor.
     last: BTreeMap<(PathBuf, Extractor), PathBuf>,
@@ -39,29 +41,53 @@ struct Store {
 /// Its clones share one store, so a run's write is read by the next run
 /// that a clone gives a cache to. A place that no run wrote starts from
 /// the facts of the tree of its repository that was written last, the
-/// newest, with no stamp.
-#[derive(Clone, Debug, Default)]
+/// newest, with no stamp. A stamp is trusted as the port says, between
+/// the start of the run that kept it and that of the run that asks.
+#[derive(Clone, Debug)]
 pub struct MemoryCaches {
     /// What every place's last write kept.
     store: Arc<Mutex<Store>>,
+    /// The start of the run that these caches are given to, in
+    /// nanoseconds since the Unix epoch.
+    begun: i128,
+}
+
+impl Default for MemoryCaches {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl MemoryCaches {
-    /// Returns caches that hold nothing.
+    /// Returns caches that hold nothing, for runs that begin after every
+    /// stamp that a test gives, so that each stamp they keep is trusted.
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            store: Arc::default(),
+            begun: i128::MAX,
+        }
+    }
+
+    /// Returns these caches, sharing their store, for a run that began at
+    /// `begun`.
+    #[must_use]
+    pub fn begun_at(&self, begun: SystemTime) -> Self {
+        Self {
+            store: Arc::clone(&self.store),
+            begun: nanoseconds(begun),
+        }
     }
 }
 
 impl Caches for MemoryCaches {
     type Cache = MemoryCache;
 
-    fn at(&self, place: &Place, extractor: Extractor) -> MemoryCache {
-        let read = self.store.lock().map_or_else(
-            |_| Held::default(),
+    fn at(&self, place: &Place, extractor: Extractor) -> Option<MemoryCache> {
+        let (read, written) = self.store.lock().map_or_else(
+            |_| (Held::default(), 0),
             |store| match store.places.get(&(place.clone(), extractor)) {
-                Some(held) => held.clone(),
+                Some((held, written)) => (held.clone(), *written),
                 None => store
                     .last
                     .get(&(place.repository.clone(), extractor))
@@ -72,19 +98,25 @@ impl Caches for MemoryCaches {
                         };
                         store.places.get(&(other, extractor))
                     })
-                    .map_or_else(Held::default, |other| Held {
-                        facts: other.facts.clone(),
-                        paths: BTreeMap::new(),
-                    }),
+                    .map_or_else(
+                        || (Held::default(), 0),
+                        |(other, _)| {
+                            let facts = other.facts.clone();
+                            let paths = BTreeMap::new();
+                            (Held { facts, paths }, 0)
+                        },
+                    ),
             },
         );
-        MemoryCache {
+        Some(MemoryCache {
             place: place.clone(),
             extractor,
             store: Arc::clone(&self.store),
             read,
+            written,
+            begun: self.begun,
             kept: Mutex::new(Held::default()),
-        }
+        })
     }
 }
 
@@ -99,6 +131,10 @@ pub struct MemoryCache {
     store: Arc<Mutex<Store>>,
     /// What an earlier run kept, as read.
     read: Held,
+    /// The start of the run that wrote what was read.
+    written: i128,
+    /// The start of this run.
+    begun: i128,
     /// What this run keeps.
     kept: Mutex<Held>,
 }
@@ -106,7 +142,9 @@ pub struct MemoryCache {
 impl Cache for MemoryCache {
     fn by_stamp(&self, path: &TreePath, stamp: &Stamp) -> Option<&[u8]> {
         match self.read.paths.get(path) {
-            Some((Some(kept), content)) if kept == stamp => self.by_content(content),
+            Some((Some(kept), content)) if kept == stamp && self.trusted(stamp) => {
+                self.by_content(content)
+            }
             Some(_) | None => None,
         }
     }
@@ -130,15 +168,31 @@ impl Cache for MemoryCache {
         let Ok(kept) = self.kept.into_inner() else {
             return Stored::NotWritten("a thread stopped while it kept facts".to_owned());
         };
-        if kept == self.read {
+        let (written, begun) = (self.written, self.begun);
+        let settled = kept.paths.values().all(|(stamp, _)| {
+            stamp
+                .as_ref()
+                .is_none_or(|stamp| stamp.settled(written, begun))
+        });
+        if kept == self.read && settled {
             return Stored::Unchanged;
         }
         let Ok(mut store) = self.store.lock() else {
             return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
         };
         let (repository, tree) = (self.place.repository.clone(), self.place.tree.clone());
-        store.places.insert((self.place, self.extractor), kept);
+        store
+            .places
+            .insert((self.place, self.extractor), (kept, self.begun));
         store.last.insert((repository, self.extractor), tree);
         Stored::Written
+    }
+}
+
+impl MemoryCache {
+    /// Returns whether a stamp kept by the run that wrote what was read is
+    /// trusted by this one.
+    const fn trusted(&self, stamp: &Stamp) -> bool {
+        stamp.settled(self.written, self.begun)
     }
 }

@@ -27,9 +27,12 @@ fn place(repository: &str, tree: &str) -> Place {
 }
 
 /// Writes, by a run that began at `begun`, one file's facts for the tree at
-/// `place`.
+/// `place`: not written where the caches give no cache.
 fn written(root: &Path, place: &Place, begun: SystemTime) -> Stored {
-    let cache = DiskCaches::new(Some(root.to_path_buf()), begun).at(place, EXTRACTOR);
+    let caches = DiskCaches::new(Some(root.to_path_buf()), begun);
+    let Some(cache) = caches.at(place, EXTRACTOR) else {
+        return Stored::NotWritten("no cache is given".to_owned());
+    };
     let content = facts::ContentId::of(place.tree.as_os_str().as_encoded_bytes());
     if let Ok(path) = TreePath::new("a.py") {
         cache.keep(&path, None, content, Kept::Made(b"facts".to_vec()));
@@ -63,7 +66,7 @@ fn names(root: &Path) -> Vec<String> {
 
 /// The prune removes, once a day at most, the packs that no run wrote for 30 days, and the folders it leaves empty.
 ///
-/// Scenario: in a fresh folder, two repositories' trees are written and every file is aged to the first run's second; a run 31 days later writes a third repository's tree; a run of the next hour ages nothing more and writes once more; and a run 62 days after the first writes the third again.
+/// Scenario: in a folder that the first run makes, two repositories' trees are written and every file is aged to the first run's second; a run 31 days later writes a third repository's tree; a run of the next hour ages nothing more and writes once more; and a run 62 days after the first writes the third again.
 ///
 /// Expected behavior:
 /// - after the run 31 days later, the cache holds the tag, the time of the last prune and the third repository's pack and newest, and nothing of the first two;
@@ -71,7 +74,7 @@ fn names(root: &Path) -> Vec<String> {
 /// - the run 62 days after the first, the next day's, prunes that pack.
 #[test]
 fn the_prune_removes_once_a_day_what_no_run_wrote_for_thirty_days() {
-    let root = fresh("prune");
+    let root = fresh("prune").join("cache");
     let (one, two, three) = (
         place("/one", "/one"),
         place("/two", "/two"),
@@ -178,7 +181,8 @@ fn a_run_that_writes_nothing_refreshes_a_pack_older_than_a_day() {
             .expect("a time")
     };
     let reread = |begun| {
-        let cache = DiskCaches::new(Some(root.clone()), begun).at(&here, EXTRACTOR);
+        let caches = DiskCaches::new(Some(root.clone()), begun);
+        let cache = caches.at(&here, EXTRACTOR).expect("a cache");
         let path = TreePath::new("a.py").expect("a path");
         cache.keep(
             &path,

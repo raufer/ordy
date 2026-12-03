@@ -2,6 +2,7 @@
 //! The program on a repository with its cache empty, warm, stale, damaged, out of reach or absent, and on a second worktree that starts from the first's: the same line as with no cache.
 
 use std::ffi::OsStr;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
@@ -70,14 +71,15 @@ fn line(printed: &Output) -> String {
 
 /// The program prints the same line whatever its cache holds, and whether or not it can be read or written.
 ///
-/// Scenario: in a folder of its own, a repository of 40 files that make one cycle is recorded. The program is asked `profile` of it, with `ORDY_CACHE_DIR` naming an empty folder; again, warm; once `pkg0/m0.py` no longer imports the next file, warm; with a second empty folder; once every pack of the first folder is replaced by bytes that are no pack; with `ORDY_CACHE_DIR` naming a file, where no folder can be made; and with no `HOME` and no `ORDY_CACHE_DIR`.
+/// Scenario: in a folder of its own, a repository of 40 files that make one cycle is recorded. The program is asked `profile` of it, with `ORDY_CACHE_DIR` naming an empty folder; again, warm; once `pkg0/m0.py` no longer imports the next file, warm; with a second empty folder; once every pack of the first folder is replaced by bytes that are no pack; with `ORDY_CACHE_DIR` naming a file, where no folder can be made; naming a folder that everyone may write; naming a relative path; and with no `HOME` and no `ORDY_CACHE_DIR`.
 ///
 /// Expected behavior:
 /// - each run exits `0` and prints one line;
 /// - the first run's line carries a profile of 40 source files and one cycle, and the first folder then holds the cache's tag and a pack;
 /// - the warm run prints the first run's line, byte for byte;
 /// - once the file is edited, the warm run prints a line that carries no cycle, and the same line as the run with the second, empty, folder;
-/// - with its packs damaged, with a file for its folder, and with no folder known, the program prints that same line.
+/// - with its packs damaged, with a file for its folder, with a folder that everyone may write, with a relative path and with no folder known, the program prints that same line;
+/// - the folder that everyone may write holds no pack, and the relative path stands nowhere under the repository.
 #[test]
 fn the_program_prints_the_same_line_whatever_its_cache_holds() {
     let (top, home) = fresh("cache").unwrap();
@@ -104,6 +106,11 @@ fn the_program_prints_the_same_line_whatever_its_cache_holds() {
     }
     let damaged = profile(Some(&first));
     let unwritable = profile(Some(&file));
+    let open = home.join("open");
+    std::fs::create_dir(&open).unwrap();
+    std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o777)).unwrap();
+    let opened = profile(Some(&open));
+    let relative = profile(Some(Path::new("relative-cache")));
     let nowhere = line(&ran(program, &["profile"], &top, &[]).unwrap());
 
     assert_eq!(
@@ -122,9 +129,19 @@ fn the_program_prints_the_same_line_whatever_its_cache_holds() {
         "the warm run after the edit prints the line of an empty cache"
     );
     assert_eq!(
-        [damaged.as_str(), unwritable.as_str(), nowhere.as_str()],
-        [afresh.as_str(); 3],
-        "damaged, unwritable and absent, the same line"
+        [
+            damaged.as_str(),
+            unwritable.as_str(),
+            opened.as_str(),
+            relative.as_str(),
+            nowhere.as_str()
+        ],
+        [afresh.as_str(); 5],
+        "damaged, unwritable, open to all, relative and absent, the same line"
+    );
+    assert!(
+        packs(&open).is_empty() && !top.join("relative-cache").exists(),
+        "no pack in the open folder, and nothing at the relative path"
     );
 }
 

@@ -8,9 +8,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
+use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
-use ports::{Cache, Caches, Kept, Place, Stamp, Stored, TreePath};
+use ports::{Cache, Caches, Kept, Place, SETTLED, Stamp, Stored, TreePath, nanoseconds};
 
 /// Names one way in which a cache lies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +48,19 @@ pub(super) enum Lie {
     SaysWrittenWhenClosed,
     /// It drops what was kept when it was closed to writing.
     DropsWhenClosed,
+    /// It trusts every stamp equal to the one kept, settled or not.
+    TrustsEveryEqualStamp,
+    /// It trusts a stamp whose file was changed before the run that kept
+    /// it began, with no margin.
+    TrustsWithinTheTick,
+    /// It trusts a stamp whose file was changed after the run that asks
+    /// began.
+    TrustsTheFuture,
+    /// It says that nothing changed when the run kept what it read, with
+    /// stamps that it did not trust.
+    UnchangedOverUnsettledStamps,
+    /// It gives the facts kept with a stamp for whichever path is asked.
+    IgnoresThePath,
 }
 
 /// Holds what was kept of one place.
@@ -61,8 +75,9 @@ struct Held {
 /// Holds every place's last write, in the order written.
 #[derive(Debug, Default)]
 struct Store {
-    /// What was kept of each place, by its repository, tree and extractor.
-    places: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), Held>,
+    /// What was kept of each place, by its repository, tree and extractor,
+    /// with the start of the run that wrote it.
+    places: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), (Held, i128)>,
     /// The places in the order written, each once, the newest last.
     written: Vec<(PathBuf, PathBuf, Option<Extractor>)>,
 }
@@ -79,6 +94,8 @@ pub(super) struct Planted {
     damaged: Arc<AtomicBool>,
     /// Whether the store is closed to writing.
     closed: Arc<AtomicBool>,
+    /// The start of the run that these caches are given to.
+    begun: i128,
 }
 
 /// Returns caches that lie as `lie` says.
@@ -88,10 +105,20 @@ pub(super) fn planted(lie: Lie) -> Planted {
         store: Arc::default(),
         damaged: Arc::default(),
         closed: Arc::default(),
+        begun: i128::MAX,
     }
 }
 
 impl Planted {
+    /// Returns these caches, sharing their store, for a run that began at
+    /// `begun`.
+    pub(super) fn begun_at(&self, begun: SystemTime) -> Self {
+        Self {
+            begun: nanoseconds(begun),
+            ..self.clone()
+        }
+    }
+
     /// Damages what was written.
     pub(super) fn damage(&self) {
         self.damaged.store(true, Ordering::SeqCst);
@@ -108,16 +135,17 @@ impl Planted {
         (place.repository.clone(), place.tree.clone(), extractor)
     }
 
-    /// Returns what a run of the place under `key` reads.
-    fn read(&self, key: &(PathBuf, PathBuf, Option<Extractor>)) -> Held {
+    /// Returns what a run of the place under `key` reads, with the start
+    /// of the run that wrote it.
+    fn read(&self, key: &(PathBuf, PathBuf, Option<Extractor>)) -> (Held, i128) {
         if self.damaged.load(Ordering::SeqCst) && self.lie != Lie::ReadsDamage {
-            return Held::default();
+            return (Held::default(), 0);
         }
         let Ok(store) = self.store.lock() else {
-            return Held::default();
+            return (Held::default(), 0);
         };
-        if let Some(held) = store.places.get(key) {
-            return held.clone();
+        if let Some((held, written)) = store.places.get(key) {
+            return (held.clone(), *written);
         }
         let ours = |written: &&(PathBuf, PathBuf, Option<Extractor>)| {
             (self.lie == Lie::SeedsFromAnyRepository || written.0 == key.0) && written.2 == key.2
@@ -128,32 +156,33 @@ impl Planted {
         } else {
             candidates.next_back()
         };
-        let Some(seed) = seed.and_then(|seed| store.places.get(seed)) else {
-            return Held::default();
+        let Some((seed, written)) = seed.and_then(|seed| store.places.get(seed)) else {
+            return (Held::default(), 0);
         };
-        Held {
-            facts: seed.facts.clone(),
-            paths: if self.lie == Lie::SeedsStamps {
-                seed.paths.clone()
-            } else {
-                BTreeMap::new()
-            },
-        }
+        let paths = if self.lie == Lie::SeedsStamps {
+            seed.paths.clone()
+        } else {
+            BTreeMap::new()
+        };
+        let facts = seed.facts.clone();
+        (Held { facts, paths }, *written)
     }
 }
 
 impl Caches for Planted {
     type Cache = PlantedCache;
 
-    fn at(&self, place: &Place, extractor: Extractor) -> PlantedCache {
+    fn at(&self, place: &Place, extractor: Extractor) -> Option<PlantedCache> {
         let key = self.key(place, extractor);
-        PlantedCache {
-            read: self.read(&key),
+        let (read, written) = self.read(&key);
+        Some(PlantedCache {
+            read,
+            written,
             caches: self.clone(),
             key,
             made_on: std::thread::current().id(),
             kept: Mutex::default(),
-        }
+        })
     }
 }
 
@@ -166,6 +195,8 @@ pub(super) struct PlantedCache {
     key: (PathBuf, PathBuf, Option<Extractor>),
     /// What was read.
     read: Held,
+    /// The start of the run that wrote what was read.
+    written: i128,
     /// The thread that made it.
     made_on: ThreadId,
     /// What this run keeps.
@@ -179,13 +210,25 @@ impl PlantedCache {
         let kept = self.kept.lock().ok()?;
         kept.facts.get(content).cloned()
     }
+
+    /// Returns whether a stamp kept by the run that wrote what was read is
+    /// trusted by this one.
+    const fn trusted(&self, stamp: &Stamp) -> bool {
+        trusts(self.caches.lie, self.written, self.caches.begun, stamp)
+    }
 }
 
 impl Cache for PlantedCache {
     fn by_stamp(&self, path: &TreePath, stamp: &Stamp) -> Option<&[u8]> {
+        if self.caches.lie == Lie::IgnoresThePath {
+            let mut paths = self.read.paths.values();
+            let found = paths.find(|(kept, _)| kept.as_ref() == Some(stamp));
+            return found.and_then(|(_, content)| self.by_content(content));
+        }
         match self.read.paths.get(path) {
             Some((Some(kept), content))
-                if kept == stamp || self.caches.lie == Lie::TrustsAnyStamp =>
+                if (kept == stamp && self.trusted(stamp))
+                    || self.caches.lie == Lie::TrustsAnyStamp =>
             {
                 self.by_content(content)
             }
@@ -222,7 +265,14 @@ impl Cache for PlantedCache {
         let Ok(mut kept) = self.kept.into_inner() else {
             return Stored::NotWritten("a thread stopped".to_owned());
         };
-        if kept == self.read && lie != Lie::SaysWrittenWhenUnchanged {
+        let (written, begun) = (self.written, self.caches.begun);
+        let settled = lie == Lie::UnchangedOverUnsettledStamps
+            || kept.paths.values().all(|(stamp, _)| {
+                stamp
+                    .as_ref()
+                    .is_none_or(|stamp| trusts(lie, written, begun, stamp))
+            });
+        if kept == self.read && settled && lie != Lie::SaysWrittenWhenUnchanged {
             return Stored::Unchanged;
         }
         if self.caches.closed.load(Ordering::SeqCst) {
@@ -253,7 +303,21 @@ impl Cache for PlantedCache {
         };
         store.written.retain(|written| *written != self.key);
         store.written.push(self.key.clone());
-        store.places.insert(self.key, kept);
+        store.places.insert(self.key, (kept, self.caches.begun));
         Stored::Written
+    }
+}
+
+/// Returns whether caches that lie as `lie` says, for a run that began at
+/// `begun`, trust `stamp`, kept by the run that began at `written`.
+const fn trusts(lie: Lie, written: i128, begun: i128, stamp: &Stamp) -> bool {
+    if matches!(lie, Lie::TrustsEveryEqualStamp) {
+        true
+    } else if matches!(lie, Lie::TrustsWithinTheTick) {
+        stamp.settled(written.saturating_add(SETTLED), begun)
+    } else if matches!(lie, Lie::TrustsTheFuture) {
+        stamp.settled(written, i128::MAX)
+    } else {
+        stamp.settled(written, begun)
     }
 }

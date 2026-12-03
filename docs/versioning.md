@@ -73,7 +73,7 @@ A change names the surfaces it touches by the names in the first column. A comma
 
 The options `--human`, `--help` and `--version`, and the variable `ORDY_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
 
-The variables `ORDY_CACHE_DIR`, the folder that ordy keeps its cache in, and `ORDY_THREADS`, the most threads that read a codebase's files at once, are stable as names and as what they set; neither changes an answer. A value of `ORDY_THREADS` that is not a whole number above zero, in digits alone, is not taken, and ordy reads on as many threads as the machine runs at once.
+The variables `ORDY_CACHE_DIR`, the folder that ordy keeps its cache in, and `ORDY_THREADS`, the most threads that read a codebase's files at once, are stable as names and as what they set; neither changes an answer. A value of `ORDY_THREADS` that is not a whole number above zero, in digits alone, is not taken, and ordy reads on as many threads as the machine runs at once. The cache's folder is the user's own: a relative path is not taken, and, on Unix, a folder, or its `facts`, that another user owns or that the group or others may write is not used, as git reads no repository that is not the user's own; ordy then runs with no cache and says nothing of it in its line. ordy marks as a cache, and prunes, only a folder that it made.
 
 Not covered, in any release:
 

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use super::lookup::{Lookup, Path, Stands, Taken};
-use super::order::{Group, NOTHING, Orders};
+use super::order::{Group, NOTHING, Orders, Place};
 
 mod imported;
 mod way;
@@ -56,6 +56,18 @@ struct State {
     passes: bool,
     /// The prefix with one more part, by that part.
     next: BTreeMap<Box<str>, usize>,
+}
+
+/// What a name is where one way alone gives it, on every order of those
+/// that it is read on, and no place but one folder may hold what stands
+/// under it.
+pub(super) struct Alone {
+    /// The file that the name gives, where it gives one.
+    pub(super) file: Option<usize>,
+    /// The folder under which its longer names stand; none for a module.
+    pub(super) place: Option<Place>,
+    /// Whether every part of it is a namespace package.
+    pub(super) open: bool,
 }
 
 /// The names looked up in one codebase, each prefix read once for each
@@ -128,6 +140,8 @@ impl<'index, 'given> Lookups<'index, 'given> {
                 some: Rc::from([]),
                 group,
             };
+            #[cfg(test)]
+            super::order::counted::read();
             self.states.push(State {
                 first,
                 group,
@@ -287,6 +301,8 @@ impl<'index, 'given> Lookups<'index, 'given> {
             next: BTreeMap::new(),
         };
         let next = self.states.len();
+        #[cfg(test)]
+        super::order::counted::read();
         self.states.push(read);
         if let Some(state) = self.states.get_mut(from) {
             state.next.insert(part.into(), next);
@@ -367,6 +383,32 @@ impl<'index, 'given> Lookups<'index, 'given> {
         let ways = self.ways(state);
         let live = ways.iter().filter(|way| way.lacks.is_none());
         live.flat_map(|way| self.index.held_in(&way.path)).collect()
+    }
+
+    /// Returns what the prefix at `state`, which passes through no
+    /// namespace package of which several roots hold an `__init__.py`,
+    /// gives with `part` after it, where `name` is the dotted name that
+    /// it ends and one way alone gives it: the one way of the prefix that
+    /// lacks no part takes the part as one thing on every order, with one
+    /// folder at most below it. None where it is taken in another way;
+    /// where nothing holds the part; and where the name passes there
+    /// through such a package (2.59). The longer prefix is not kept as
+    /// read.
+    pub(super) fn alone(&mut self, state: usize, part: &str, name: &str) -> Option<Alone> {
+        let ways = self.ways(state);
+        let mut live = ways.iter().filter(|way| way.lacks.is_none());
+        let (Some(way), None) = (live.next(), live.next()) else {
+            return None;
+        };
+        let Taken::One(stands, path) = self.part_in(&way.path, part) else {
+            return None;
+        };
+        let passes = self.passes_at(way, stands, name);
+        (path.closed() && !passes).then(|| Alone {
+            file: stands.file(),
+            place: path.places().next().copied(),
+            open: way.open && stands.namespace(),
+        })
     }
 
     /// Returns the prefix at `state` with `part` after it, read, where

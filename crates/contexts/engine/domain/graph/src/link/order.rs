@@ -389,13 +389,14 @@ pub(super) fn searched(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<
     }
 }
 
-/// Four counts of this thread, so that a test can hold the lookups to
+/// Five counts of this thread, so that a test can hold the lookups to
 /// asking little of the order and to reading little: the questions put,
 /// one for each way and each choice that it is asked to take; the steps
 /// taken to answer them, one for each project that a pair of roots asks
 /// of and each time a project that waits is looked at; the files visited
-/// where ways that are alike are made one; and the names that the walk
-/// of the names goes below.
+/// where ways that are alike are made one; the names that the walk of
+/// the names goes below; and the prefixes read, one for each project
+/// that stands first and each group of orders.
 #[cfg(test)]
 pub(super) mod counted {
     use std::cell::Cell;
@@ -464,5 +465,20 @@ pub(super) mod counted {
     /// thread, and starts the count again.
     pub(in crate::link) fn walked() -> usize {
         WALKED.with(Cell::take)
+    }
+    thread_local! {
+        /// How many prefixes were read on this thread.
+        static READ: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Counts one prefix read.
+    pub(in crate::link) fn read() {
+        READ.with(|read| read.set(read.get() + 1));
+    }
+
+    /// Returns how many prefixes were read on this thread, and starts
+    /// the count again.
+    pub(in crate::link) fn prefixes() -> usize {
+        READ.with(Cell::take)
     }
 }

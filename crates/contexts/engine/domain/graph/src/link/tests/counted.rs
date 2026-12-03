@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The lookups held to asking few questions of the order on a tree whose orders no program could go over: a name that passes through a package of many `__init__.py` (2.36, 2.57 and 2.59 of `docs/spec/graph.md`).
+//! The lookups held, by counts and no clock, to asking few questions of the order on a tree whose orders no program could go over, a name that passes through a package of many `__init__.py`; and to questions, files visited and prefixes read that grow with a codebase's projects as they are said to (2.36, 2.54, 2.57 and 2.59 of `docs/spec/graph.md`).
 
 use super::super::lookup::Lookup;
 use super::super::order::{NOTHING, counted};
@@ -222,6 +222,42 @@ fn ways_are_made_one_by_one_visit_of_each_file_that_each_of_them_met() {
     assert_eq!(of_8, (3 * 8, 3 * 8 * 8));
     assert_eq!(of_16, (3 * 16, 3 * 16 * 16));
     assert_eq!(of_32, (3 * 32, 3 * 32 * 32));
+}
+
+/// Returns a codebase of `projects` projects, each of one root, its own folder, that holds one package of its own, with a module in it, and shares no name with another.
+fn apart(projects: usize) -> Made {
+    let empty = || says(vec![], vec![]);
+    let (mut files, mut stating) = (Vec::new(), Vec::new());
+    for at in 0..projects {
+        let package = format!("p{at:03}/pkg{at}");
+        files.push((format!("{package}/__init__.py"), empty()));
+        files.push((format!("{package}/mod.py"), empty()));
+        stating.push((format!("p{at:03}"), vec![format!("p{at:03}")]));
+    }
+    (files, stating)
+}
+
+/// The names of projects that share none are read once, and not once for each project that stands first.
+///
+/// Scenario: the members are the codebases of 8, 16 and 32 projects that each hold one package of their own, with one module in it, which no other holds. The whole codebase, in which no file imports another, is linked, and the prefixes read are counted: one for each prefix of a name, the name of no part among them, and each project that it is read with first.
+///
+/// Expected behavior:
+/// - with each project first, the name of no part, its package and its module are read for the names of its own files, three for each project; with the first one, the package and the module of each other project too, two for each other; and with no other project is another's package or module read again: 38, 78 and 158 prefixes, as many as five for each project less two.
+#[test]
+fn names_that_one_folder_alone_holds_are_read_once_for_all_the_projects() {
+    let prefixes = |size: usize| {
+        over(&apart(size), |codebase| {
+            counted::prefixes();
+            link(codebase).unwrap();
+            counted::prefixes()
+        })
+    };
+
+    let read = [8, 16, 32].map(prefixes);
+
+    let expected = [8, 16, 32].map(|size| 3 * size + 2 * (size - 1));
+    assert_eq!(read, expected);
+    assert_eq!(read, [38, 78, 158]);
 }
 
 /// A package that every project lists among its roots is walked once for them all, and not once for each project.

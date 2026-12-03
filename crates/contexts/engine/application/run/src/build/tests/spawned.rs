@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use facts::Facts;
+use facts::{Extractor, Facts};
 use ports::{MemoryParser, Parser, TreePath};
 
 use super::threads::{Refusing, plain, threads};
@@ -13,6 +13,10 @@ use crate::build::facts::{ahead, spread};
 
 /// How much of its stack a frame of [`spends`] holds: 16 KiB.
 const FRAME: usize = 16 << 10;
+
+/// What a reading of [`Deep`] leaves of the stack that it states: 512 KiB,
+/// for the frames of the thread and of the reading around it.
+const SPARED: usize = 512 << 10;
 
 /// Returns 0, once it has held `frames` frames of [`FRAME`] bytes, one
 /// above the other, on the stack of the thread it runs on.
@@ -25,14 +29,18 @@ fn spends(frames: usize) -> usize {
     spends(frames - 1) + usize::from(held[FRAME - 1])
 }
 
-/// Reads as the in-memory parser that it holds, after spending half of
-/// the stack that it states.
+/// Reads as the in-memory parser that it holds, after spending all of the
+/// stack that it states but [`SPARED`].
 struct Deep(MemoryParser);
 
 impl Parser for Deep {
     fn facts(&self, bytes: &[u8]) -> Facts {
-        std::hint::black_box(spends(self.0.stack() / 2 / FRAME));
+        std::hint::black_box(spends((self.0.stack() - SPARED) / FRAME));
         self.0.facts(bytes)
+    }
+
+    fn extractor(&self) -> Extractor {
+        self.0.extractor()
     }
 
     fn stack(&self) -> usize {
@@ -142,13 +150,13 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
 
 /// Each thread is asked of the system with the stack that the parser states its reading takes, and is given it.
 ///
-/// Scenario: a tree of 8 files is read on 4 threads, by a parser that states 3 MiB of stack and by one that states 24 MiB, through a seam that records the stack that each thread is asked with and gives each; then by a parser that states 16 MiB and spends 8 MiB of it on each file, four times a thread's default of 2 MiB, through the system alone.
+/// Scenario: a tree of 8 files is read on 4 threads, by a parser that states 3 MiB of stack and by one that states 24 MiB, through a seam that records the stack that each thread is asked with and gives each; then by a parser that states 16 MiB and spends all of it but 512 KiB on each file, through the system alone.
 ///
 /// Expected behavior:
 /// - with the first parser, 4 threads are asked, each with 3 MiB;
 /// - with the second, 4, each with 24 MiB;
 /// - on each, the facts are those that one thread reads;
-/// - the third reads every file on the threads that it was given, none on the one that asked, with the facts that one thread reads: a thread given a default stack would stop the test.
+/// - the third reads every file on the threads that it was given, none on the one that asked, with the facts that one thread reads: a thread given 15 MiB or less, 12 MiB among them, would stop the test.
 #[test]
 fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
     let names = named(8);
@@ -177,10 +185,10 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
         assert_eq!(read, one, "{stack} bytes");
     }
     let parser = MemoryParser::new(blank()).with_stack(16 << 20);
-    let one = ahead(&plain(), &parser, &files, Threads::ONE);
+    let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
     let tree = Refusing::of(plain(), &[]);
 
-    let read = ahead(&tree, &Deep(parser), &files, threads(4));
+    let read = ahead(&tree, &Deep(parser), &files, threads(4), NO_CACHE);
 
     assert_eq!(read, one, "16 MiB");
     let (read_once, on) = tree.asked();

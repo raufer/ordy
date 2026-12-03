@@ -11,8 +11,10 @@ use ports::{
     Revision, StatedRoot, TreePath,
 };
 
-use super::{Linked, Stated, Threads, linked, profiled, read, roots_found};
-use crate::profile::{NotThrough, Profile};
+use super::{Stated, Threads, read};
+use crate::profile::NotThrough;
+
+use linking::{cycles, passed_over, profile_of};
 
 /// No cache: a codebase read here reads every file from the tree.
 const NO_CACHE: Option<&MemoryCache> = None;
@@ -23,6 +25,7 @@ mod dropped;
 mod founding;
 mod judged;
 mod left;
+mod linking;
 mod links;
 mod projects;
 mod recording;
@@ -206,38 +209,6 @@ fn reading_with(files: &[(&[u8], &str)], projects: &impl Projects) -> super::rea
         parser = parser.with(text.as_bytes(), facts);
     }
     read(&tree, &parser, projects, Threads::ONE, NO_CACHE).unwrap()
-}
-
-/// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or why it has none.
-fn profile_of(read: &super::read::AsRead, given: &[&str]) -> Result<Profile, graph::Unfound> {
-    let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
-    let found = roots_found(read, &given)?;
-    let builder = linked(read, &found).unwrap();
-    let statements = builder.statements();
-    let snapshot = builder.freeze().unwrap();
-    let linked = Linked { found, statements };
-    Ok(profiled(&snapshot, read, &linked, Revision::Working))
-}
-
-/// Returns the cycles of `read` linked under the roots that `given` gives, or why it has none.
-fn cycles(read: &super::read::AsRead, given: &[&str]) -> Result<Vec<Vec<String>>, graph::Unfound> {
-    Ok(profile_of(read, given)?
-        .cycles()
-        .iter()
-        .map(|cycle| cycle.files().to_vec())
-        .collect())
-}
-
-/// Returns the files of the projects that the profile of `read`, linked under the roots of its projects, says were passed over, or why it has no roots.
-fn passed_over(read: &super::read::AsRead) -> Result<Vec<String>, graph::Unfound> {
-    profile_of(read, &[]).map(|profile| {
-        profile
-            .roots()
-            .passed()
-            .iter()
-            .map(|passed| passed.file.clone())
-            .collect()
-    })
 }
 
 /// The codebase is linked under the roots given, or under those inferred from its projects, and a given root under which no file stands is named.
@@ -479,4 +450,33 @@ fn a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it()
             ]
         ))
     );
+}
+
+/// The paths of the tree's files that a project's file is read with are those whose path is text: a nested tree, and a file whose path is no text, are none of them.
+///
+/// Scenario: a tree holds `pyproject.toml` and `app.py`; the nested tree `vendor`; and `odd\xff.py`, named by a byte that is no UTF-8. It is read with a reader that keeps what it is asked.
+///
+/// Expected behavior:
+/// - the reader is asked once, of `.`, with the paths `app.py` and `pyproject.toml` alone.
+#[test]
+fn the_paths_beside_a_project_s_file_are_the_tree_s_files_whose_path_is_text() {
+    let tree = MemoryTree::new(Revision::Working)
+        .with_file(at(b"pyproject.toml"), "[top]\n")
+        .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
+        .and_then(|tree| tree.with_nested(at(b"vendor")))
+        .and_then(|tree| tree.with_file(at(b"odd\xff.py"), "y = 2\n"))
+        .unwrap();
+    let recording = Recording::of(MemoryProjects::new());
+
+    read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &recording,
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
+
+    let beside = vec!["app.py".to_owned(), "pyproject.toml".to_owned()];
+    assert_eq!(recording.asked.into_inner(), [(".".to_owned(), beside)]);
 }

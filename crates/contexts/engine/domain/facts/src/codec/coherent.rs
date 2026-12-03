@@ -7,15 +7,15 @@ use crate::file::{Facts, ParseStatus};
 
 /// What is said of facts of a file whose text was not read that say
 /// something.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list or a cap";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request or a pragma";
 
 /// What is said of facts that name an enclosure that they do not hold.
-const STANDS_NOWHERE: &str = "a definition, an import or an enclosure stands in an enclosure that the facts do not hold before it";
+const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
 
 /// Returns what `facts` say that cannot be, and nothing where they hold
 /// together: a file whose text was not read says nothing, and whatever
 /// stands in an enclosure names one that the facts hold, an enclosure one
-/// before itself.
+/// before itself, as a fixture's body is one that they hold.
 pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
     let read_nothing = match facts.header.parse {
         ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => true,
@@ -26,7 +26,13 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
         && facts.imports.is_empty()
         && facts.lazy_modules.is_empty()
         && facts.all.is_empty()
-        && facts.header.caps.is_empty());
+        && facts.header.caps.is_empty()
+        && facts.strings.is_empty()
+        && facts.chains.is_empty()
+        && facts.fixtures.is_empty()
+        && facts.requests.is_empty()
+        && facts.pytest_plugins.is_empty()
+        && facts.pragmas.is_empty());
     if read_nothing && said {
         return Some(SAYS_NOTHING);
     }
@@ -41,5 +47,13 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
     let all = facts.enclosures.len();
     let definitions = facts.definitions.iter().all(|each| held(each.within, all));
     let imports = facts.imports.iter().all(|each| held(each.within, all));
-    (!(enclosures && definitions && imports)).then_some(STANDS_NOWHERE)
+    let strings = facts.strings.iter().all(|each| held(each.within, all));
+    let chains = facts.chains.iter().all(|each| held(each.within, all));
+    let fixtures = facts
+        .fixtures
+        .iter()
+        .all(|each| held(each.within, all) && held(Some(each.body), all));
+    let requests = facts.requests.iter().all(|each| held(each.within, all));
+    let stands = enclosures && definitions && imports && strings && chains && fixtures && requests;
+    (!stands).then_some(STANDS_NOWHERE)
 }

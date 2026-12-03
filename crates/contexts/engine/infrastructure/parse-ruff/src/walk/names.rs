@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reads the statements at a module's top level that change one of its two
-//! lists of names, `__all__` and `__lazy_modules__`.
+//! Reads the statements at a module's top level that change one of its
+//! three lists of names, `__all__`, `__lazy_modules__` and pytest's plugin
+//! list, `pytest_plugins`.
 //!
 //! A statement is read where it stands in no body. It is read with its
 //! string literals where it is an assignment to the name, plain or
-//! annotated, which sets the list; an augmented one, which extends it with
+//! annotated, which sets the list, and where it assigns one string literal
+//! alone to `pytest_plugins`, which pytest reads as one name, that name,
+//! whole; an augmented one, which extends it with
 //! `+=` or `|=` and removes from it with `-=`; a call, alone in its
 //! statement, of the name's `extend`, `update`, `append`, `add` or
 //! `insert`, which extends it, of its `remove`, `discard`,
@@ -17,7 +20,7 @@
 //! list assigned or deleted, and the name bound by an import, a `def`, a
 //! `class`, `:=`, an `except`, a `case` or a `type` statement, and a
 //! statement at the top that is not read, past the bound on
-//! nesting, which sets both lists so where it stands. What is not
+//! nesting, which sets the three lists so where it stands. What is not
 //! seen: a change through another name of the list, a call that is a part
 //! of a larger expression, and a star import that brings the name.
 
@@ -49,6 +52,9 @@ const LEAVES: [&str; 13] = [
     "union",
     "__contains__",
 ];
+
+/// The name of pytest's plugin list.
+const PLUGINS: &str = "pytest_plugins";
 
 /// Returns no name, of a statement that gives names that the text does not
 /// spell.
@@ -116,6 +122,16 @@ fn gathered(expression: &Expr, names: &mut Vec<String>) -> usize {
     partial
 }
 
+/// Returns the names that `value`, assigned to the list named `name`,
+/// gives: one string literal alone gives its value as one name, whole, to
+/// the plugin list, and is read as any other value of the two others.
+fn assigned_to(name: &str, value: &Expr) -> Given {
+    if let (PLUGINS, Shape::Text(text)) = (name, shape(value)) {
+        return (vec![text.value.to_str().to_owned()], Extent::Whole);
+    }
+    literals(value)
+}
+
 /// Returns the one name that `arguments` give at the position `at`, where
 /// they are so many positional arguments alone and that one is a string
 /// literal.
@@ -141,8 +157,8 @@ fn every(arguments: &Arguments) -> Given {
 
 impl Walk<'_> {
     /// Keeps a statement that starts at `offset` and changes the list named
-    /// `name`, where that is one of the two lists and the statement stands
-    /// in no body.
+    /// `name`, where that is one of the three lists and the statement
+    /// stands in no body.
     fn lists(&mut self, name: &str, offset: usize, change: Change, given: Given) {
         if self.bodies > 0 {
             return;
@@ -150,6 +166,7 @@ impl Walk<'_> {
         let list = match name {
             "__all__" => &mut self.found.all,
             "__lazy_modules__" => &mut self.found.lazy_modules,
+            PLUGINS => &mut self.found.pytest_plugins,
             _ => return,
         };
         let guards: Vec<Guard> = self
@@ -171,12 +188,12 @@ impl Walk<'_> {
     }
 
     /// Takes a statement at the top that is not read, at `offset`,
-    /// past the bound on nesting, which may bind any name: each of the two
-    /// lists is set there to names that the text does not give, and every
-    /// spelling of `TYPE_CHECKING` ends.
+    /// past the bound on nesting, which may bind any name: each of the
+    /// three lists is set there to names that the text does not give, and
+    /// every spelling of `TYPE_CHECKING` ends.
     pub(super) fn left_out(&mut self, offset: usize) {
         self.spelled.left_out();
-        for list in ["__all__", "__lazy_modules__"] {
+        for list in ["__all__", "__lazy_modules__", PLUGINS] {
             self.lists(list, offset, Change::Sets, unread());
         }
     }
@@ -219,7 +236,7 @@ impl Walk<'_> {
         for target in &assign.targets {
             if let Shape::Name(name) = shape(target) {
                 self.spelled.assigned(name.id.as_str(), &assign.value);
-                let given = literals(&assign.value);
+                let given = assigned_to(name.id.as_str(), &assign.value);
                 self.lists(name.id.as_str(), offset, Change::Sets, given);
             } else {
                 self.rebound(target);
@@ -236,7 +253,8 @@ impl Walk<'_> {
         let offset = assign.range.start().to_usize();
         if let Shape::Name(name) = shape(&assign.target) {
             self.spelled.assigned(name.id.as_str(), value);
-            self.lists(name.id.as_str(), offset, Change::Sets, literals(value));
+            let given = assigned_to(name.id.as_str(), value);
+            self.lists(name.id.as_str(), offset, Change::Sets, given);
         } else {
             self.rebound(&assign.target);
         }
@@ -294,7 +312,7 @@ impl Walk<'_> {
     }
 
     /// Reads a call that is alone in its statement, of a method of one of
-    /// the two lists: a method that this file does not know is read as
+    /// the three lists: a method that this file does not know is read as
     /// changing the list in a way that the text does not spell, save those
     /// that leave a list or a set as it is.
     pub(super) fn called(&mut self, statement: &StmtExpr) {

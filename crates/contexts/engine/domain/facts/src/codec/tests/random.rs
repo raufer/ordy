@@ -7,8 +7,9 @@
 use std::num::NonZeroU32;
 
 use crate::{
-    Body, Cap, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts,
-    Guard, Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
+    Autouse, Body, Cap, Chain, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent,
+    Extractor, Facts, Fixture, FixtureName, FixtureValue, Guard, Header, Import, Imported, Literal,
+    Names, Origin, ParseStatus, Place, Pragma, Request, Requested, Unparsed, Within,
 };
 
 /// Texts that reach each length of a varint's first byte and each width of UTF-8.
@@ -29,10 +30,10 @@ pub(super) const NUMBERS: [u32; 7] = [0, 1, 127, 128, 16_383, 16_384, u32::MAX];
 /// Offsets at each end of a varint's widths, of 64 bits.
 pub(super) const OFFSETS: [u64; 5] = [0, 1, 127, 128, u64::MAX];
 
-/// Small bytes, 0 more often than not: drawn from them, the bytes after a
+/// Small bytes, 0 thirteen times in sixteen: drawn from them, the bytes after a
 /// content id often read as facts, a length as 0 and an index as one that
-/// its sum has.
-pub(super) const LOW: [u8; 8] = [0, 0, 0, 0, 0, 1, 2, 3];
+/// its sum has, even with the six lists of minor 1 to read past minor 0's.
+pub(super) const LOW: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
 
 /// A source of random draws, fixed by its seed.
 pub(super) struct Random(fastrand::Rng);
@@ -211,6 +212,87 @@ impl Random {
         }
     }
 
+    /// Returns a string of a text, at a place.
+    fn literal(&mut self) -> Literal {
+        Literal {
+            text: self.text(),
+            place: self.place(),
+            within: None,
+        }
+    }
+
+    /// Returns a chain of a text, at a place.
+    fn chain(&mut self) -> Chain {
+        Chain {
+            text: self.text(),
+            place: self.place(),
+            within: None,
+        }
+    }
+
+    /// Returns a fixture of any name, autouse and options, its body the
+    /// first enclosure.
+    fn fixture(&mut self) -> Fixture {
+        let given = self.text();
+        Fixture {
+            function: self.text(),
+            decorator: self.maybe_text(),
+            name: self.pick(&[
+                FixtureName::Function,
+                FixtureName::Given(given),
+                FixtureName::Computed,
+            ]),
+            autouse: self.pick(&[
+                Autouse::Absent,
+                Autouse::False,
+                Autouse::True,
+                Autouse::Computed,
+            ]),
+            options: self.pick(&[Extent::Whole, Extent::Partial]),
+            body: 0,
+            place: self.place(),
+            within: None,
+        }
+    }
+
+    /// Returns a request of any of the three kinds.
+    fn request(&mut self) -> Request {
+        let requested = match self.below(3) {
+            0 => Requested::Parameter {
+                name: self.text(),
+                defaulted: self.below(2) == 0,
+            },
+            1 => Requested::UseFixtures {
+                called: self.maybe_text(),
+                names: self.some(Self::text),
+                extent: self.pick(&[Extent::Whole, Extent::Partial]),
+            },
+            _ => Requested::Value {
+                called: self.maybe_text(),
+                value: if self.below(2) == 0 {
+                    FixtureValue::Named(self.text())
+                } else {
+                    FixtureValue::Computed
+                },
+            },
+        };
+        Request {
+            requested,
+            place: self.place(),
+            within: None,
+        }
+    }
+
+    /// Returns a pragma of any tool, verb and arguments.
+    fn pragma(&mut self) -> Pragma {
+        Pragma {
+            tool: self.text(),
+            verb: self.text(),
+            arguments: self.some(Self::text),
+            place: self.place(),
+        }
+    }
+
     /// Returns a parse status of any of the four kinds.
     fn parse(&mut self) -> ParseStatus {
         match self.below(4) {
@@ -249,13 +331,35 @@ impl Random {
             imports: self.some(Self::import),
             lazy_modules: self.some(Self::names),
             all: self.some(Self::names),
+            strings: self.some(Self::literal),
+            chains: self.some(Self::chain),
+            fixtures: Vec::new(),
+            requests: self.some(Self::request),
+            pytest_plugins: self.some(Self::names),
+            pragmas: self.some(Self::pragma),
         };
         let held = facts.enclosures.len();
+        if held > 0 {
+            facts.fixtures = self.some(Self::fixture);
+        }
         for definition in &mut facts.definitions {
             definition.within = self.stands(held);
         }
         for import in &mut facts.imports {
             import.within = self.stands(held);
+        }
+        for string in &mut facts.strings {
+            string.within = self.stands(held);
+        }
+        for chain in &mut facts.chains {
+            chain.within = self.stands(held);
+        }
+        for fixture in &mut facts.fixtures {
+            fixture.within = self.stands(held);
+            fixture.body = u32::try_from(self.below(held)).unwrap();
+        }
+        for request in &mut facts.requests {
+            request.within = self.stands(held);
         }
         facts
     }
@@ -308,4 +412,10 @@ fn silence(facts: &mut Facts) {
     facts.imports.clear();
     facts.lazy_modules.clear();
     facts.all.clear();
+    facts.strings.clear();
+    facts.chains.clear();
+    facts.fixtures.clear();
+    facts.requests.clear();
+    facts.pytest_plugins.clear();
+    facts.pragmas.clear();
 }

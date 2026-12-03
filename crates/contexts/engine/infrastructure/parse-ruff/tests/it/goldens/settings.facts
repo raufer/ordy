@@ -1,7 +1,7 @@
 Facts {
     header: Header {
         extractor: Extractor(
-            4,
+            5,
         ),
         content: ContentId(9ec68aa4c5b209c1164625a17461f6132caa8946610fba519aed30b013392be2),
         parse: Valid,
@@ -446,4 +446,123 @@ Facts {
         },
     ],
     all: [],
+    strings: [
+        Literal {
+            text: "app.heavy",
+            place: Place {
+                line: 8,
+                column: 29,
+            },
+            within: None,
+        },
+        Literal {
+            text: "base.yaml",
+            place: Place {
+                line: 25,
+                column: 35,
+            },
+            within: None,
+        },
+        Literal {
+            text: "local.yaml",
+            place: Place {
+                line: 25,
+                column: 48,
+            },
+            within: None,
+        },
+    ],
+    chains: [
+        Chain {
+            text: "sys.version_info",
+            place: Place {
+                line: 14,
+                column: 4,
+            },
+            within: None,
+        },
+        Chain {
+            text: "sys.platform",
+            place: Place {
+                line: 16,
+                column: 6,
+            },
+            within: None,
+        },
+        Chain {
+            text: "t.TYPE_CHECKING",
+            place: Place {
+                line: 21,
+                column: 4,
+            },
+            within: None,
+        },
+        Chain {
+            text: "t.Callable",
+            place: Place {
+                line: 26,
+                column: 15,
+            },
+            within: None,
+        },
+        Chain {
+            text: "logging.getLogger",
+            place: Place {
+                line: 35,
+                column: 11,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Chain {
+            text: "yaml.safe_load",
+            place: Place {
+                line: 38,
+                column: 39,
+            },
+            within: None,
+        },
+        Chain {
+            text: "configparser.ConfigParser",
+            place: Place {
+                line: 45,
+                column: 20,
+            },
+            within: Some(
+                6,
+            ),
+        },
+    ],
+    fixtures: [],
+    requests: [
+        Request {
+            requested: Parameter {
+                name: "path",
+                defaulted: false,
+            },
+            place: Place {
+                line: 38,
+                column: 10,
+            },
+            within: Some(
+                5,
+            ),
+        },
+        Request {
+            requested: Parameter {
+                name: "loader",
+                defaulted: true,
+            },
+            place: Place {
+                line: 38,
+                column: 22,
+            },
+            within: Some(
+                5,
+            ),
+        },
+    ],
+    pytest_plugins: [],
+    pragmas: [],
 }

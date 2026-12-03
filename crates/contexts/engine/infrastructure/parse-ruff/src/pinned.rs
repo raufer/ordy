@@ -6,7 +6,7 @@
 //!
 //! The inputs are the crate's own sources (the three goldens and the
 //! benchmark's sample), the cases below, each written to give a part of the
-//! facts, statements at the bound of depth for each weight that
+//! facts, statements at the bound of depth that hold every weight that
 //! `src/syntax/weight.rs` states, and texts drawn from a fixed seed, each two
 //! to five cases joined, some of them inside a class. The digest is the
 //! seal, the first 8 bytes of the SHA-256, of the facts of each input as
@@ -31,7 +31,7 @@ use facts::seal;
 use crate::extract::{EXTRACTOR, PINNED, extract};
 
 /// The cases: each a text written to give a part of the facts.
-const CASES: [&str; 19] = [
+const CASES: [&str; 20] = [
     "import os.path\nimport a.b as c\nfrom x import y\nfrom x import y as z\nfrom . import w\nfrom ..p import *\nlazy import heavy\nos.path.join(p)\nc.d.e\n",
     "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import typed\n",
     "try:\n    import t1\nexcept (ImportError, errors.Bad):\n    import t2\nelse:\n    import t3\nfinally:\n    import t4\n",
@@ -49,6 +49,7 @@ const CASES: [&str; 19] = [
     "from elsewhere import fixture as fz\n@fz\ndef not_one(e):\n    pass\n# tool: loads(a # inner: verb(b)) # after: go(c)\n",
     "for k in ks:\n    pass\nelse:\n    import fe\n",
     "import json\ny = (\"\u{e9}\", json.dumps)\n",
+    "# -*- coding: utf-8 -*-\nimport u\n",
     "# coding: utf8\nimport u\n",
     "import c1\r\nimport c2\r\n",
 ];
@@ -58,53 +59,44 @@ const SEED: u64 = 10;
 /// See `SEED`.
 const DRAWN: usize = 200;
 
-/// A statement of so many levels, and the most levels that the bound admits.
-type Weighed = (fn(usize) -> String, usize);
+/// Returns a well-formed statement at the bound of depth and `past` units
+/// more, which holds every kind of token that weighs something, each once,
+/// at its deepest token: an indentation, the nineteen kinds that weigh one
+/// (from `not` to `:=`), `lambda`, `yield`, `async`, each bracket and the
+/// start of an f-string and of a t-string, so that any of their weights
+/// raised or lowered by one moves it across the bound. It counts 55 units
+/// before the run of `-` that fills it.
+fn formed(past: usize) -> String {
+    format!(
+        "async def f():\n    x = not await -+~a * b ** c / d // e % g @ h << i >> j & k | l ^ m.n if o else lambda: (yield [p async for p in {{f\"{{t\"{{(y := {}z)}}\"}}\"}}])\n",
+        "-".repeat(4_041 + past)
+    )
+}
 
-/// Each weight that `src/syntax/weight.rs` states, as a statement of
-/// `levels` levels that spends its depth on that weight, one to a line, and
-/// the most levels that the bound admits: one unit for an operator, two
-/// for an indentation (one, beside 4,094 operators), four for a bracket,
-/// five for an f-string's field, three for a `lambda` and two for `async`.
-/// Each is written at the most levels and with one level more, so that a
-/// weight raised puts the first past the bound, and a weight lowered brings
-/// the second within it.
-const WEIGHTS: [Weighed; 6] = [
-    (|levels| format!("x = {}a\n", "-".repeat(levels)), 4_096),
-    (|levels| format!("if x:\n {}a\n", "-".repeat(levels)), 4_094),
-    (
-        |levels| format!("{}{}\n", "[".repeat(levels), "]".repeat(levels)),
-        1_024,
-    ),
-    (
-        |levels| format!("{}x{}\n", "f\"{".repeat(levels), "}\"".repeat(levels)),
-        819,
-    ),
-    (|levels| format!("{}0\n", "lambda: ".repeat(levels)), 1_365),
-    (|levels| format!("{}pass\n", "async ".repeat(levels)), 2_048),
-];
-
-/// Returns a statement that is not well formed, a bracket left open, whose
-/// count is the bound and `past` units more: each character and each word
-/// that a text not well formed weighs stands in it, so that any of their
-/// weights raised or lowered moves it across the bound.
+/// Returns a statement that is not well formed, a bracket left open, at
+/// the bound and `past` units more, which holds every character and every
+/// word that such a text weighs, each once, and a word written against a
+/// number, so that any of their weights raised or lowered by one moves it
+/// across the bound. It counts 44 units before the run of `-` that fills
+/// it.
 fn unformed(past: usize) -> String {
     format!(
-        "x = ({}{}\n",
-        "\"\" - not await if async lambda yield ".repeat(292),
-        "-".repeat(4 + past)
+        "x = (\n [] {{}} '' \"\" - + ~ * / % @ < > & | ^ . : not await if async lambda yield 0if {}\n",
+        "-".repeat(4_052 + past)
     )
 }
 
 /// Returns each input at the bound of depth, with how many caps its facts
-/// hold: each weight's two statements, one cap, the second's; and the
-/// statement that is not well formed, at the bound and one unit past it.
+/// hold: the well-formed statement at the bound and one unit past it, in
+/// one input, one cap, the second's; and the statement that is not well
+/// formed, which runs to the end of its file, at the bound and one unit
+/// past it, in two.
 fn at_the_bound() -> Vec<(String, usize)> {
-    WEIGHTS
-        .iter()
-        .map(|(statement, levels)| (statement(*levels) + &statement(levels + 1), 1))
-        .chain([(unformed(0), 0), (unformed(1), 1)])
-        .collect()
+    vec![
+        (formed(0) + &formed(1), 1),
+        (unformed(0), 0),
+        (unformed(1), 1),
+    ]
 }
 
 /// Returns every input, in a fixed order: the crate's sources, the cases,
@@ -254,13 +246,13 @@ const GUARDS: [&str; 7] = [
 
 /// What the extractor gives over the fixed inputs moves only with the extractor's number, as the pin beside `EXTRACTOR` holds them.
 ///
-/// Scenario: the inputs are the three goldens, the benchmark's sample, nineteen cases each written to give a part of the facts (a `for` loop's `else`, a column past a character of two bytes, `utf8` declared, `\r\n` line ends among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, for each of six weights two statements at the bound and one level past it, a statement that is not well formed at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
+/// Scenario: the inputs are the three goldens, the benchmark's sample, twenty cases each written to give a part of the facts (a `for` loop's `else`, a column past a character of two bytes, `utf-8` and `utf8` declared, `\r\n` line ends among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, a well-formed statement that holds every kind of token that weighs something at the bound and one unit past it, a statement that is not well formed that holds every character and word that weighs something at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `EXTRACTOR` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where a reading changed, or the line to write at the same number where none did, with the reason in the change;
 /// - otherwise the pin is `EXTRACTOR`'s number and the digest, and the message gives the line to write where they differ;
 /// - the facts of the inputs hold every list of the facts and every alternative of their sums, each guard among them;
-/// - each input at the bound holds the caps it is written for: one for each weight's two statements, none for the statement that is not well formed at the bound, and one for it a unit past.
+/// - each input at the bound holds the caps it is written for: one for the two well-formed statements, none for the statement that is not well formed at the bound, and one for it a unit past.
 #[test]
 fn what_the_extractor_gives_moves_only_with_its_number() {
     let written = written();

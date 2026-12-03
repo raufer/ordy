@@ -6,16 +6,16 @@ use std::num::NonZeroU32;
 use fastrand::Rng;
 
 use super::sample::{frozen, frozen_again, parts, resealed};
-use crate::{Builder, Certainty, Fault, Graph, Head, Kind, Loads, OpenError, Section};
+use crate::{Builder, Certainty, Fault, Graph, Head, Kind, Loads, OpenError, Section, Snapshot};
 
 /// Returns what opening `bytes` says: nothing, or why they are no snapshot.
 fn opened(bytes: &[u8]) -> Result<(), OpenError> {
-    Graph::<Head>::open(bytes).map(|_| ())
+    Snapshot::open(bytes.to_vec()).map(|_| ())
 }
 
 /// Returns the first section, in the table's order, that ends past `length` bytes of the small graph's snapshot.
 fn first_past(length: usize) -> Section {
-    let mut end = 540;
+    let mut end = 524;
     for (section, part) in Section::ALL.into_iter().zip(parts().0) {
         end += part.len();
         if end > length {
@@ -27,7 +27,7 @@ fn first_past(length: usize) -> Section {
 
 /// Every prefix of a snapshot is refused, by the first part of it that the prefix cuts.
 ///
-/// Scenario: the members are the 944 prefixes of the small graph's snapshot, of 0 to 943 bytes, each opened as it is.
+/// Scenario: the members are the 896 prefixes of the small graph's snapshot, of 0 to 895 bytes, each opened as it is.
 ///
 /// Expected behavior:
 /// - the whole snapshot opens;
@@ -51,16 +51,16 @@ fn every_prefix_of_a_snapshot_is_refused_by_the_first_part_that_it_cuts() {
 
 /// Every prefix of a snapshot that is sealed again is refused, by the first section that it cuts.
 ///
-/// Scenario: the members are the prefixes of the small graph's snapshot of 28 to 943 bytes, each sealed again as a whole snapshot is, so that the seal holds and the table is read. A prefix that cuts the table cuts the first section too, which lies after it.
+/// Scenario: the members are the prefixes of the small graph's snapshot of 28 to 895 bytes, each sealed again as a whole snapshot is, so that the seal holds and the table is read. A prefix that cuts the table cuts the first section too, which lies after it.
 ///
 /// Expected behavior:
-/// - each prefix is refused as `OutOfBounds`, at the first section in the table's order that ends past the prefix: the first section for each prefix of fewer than 556 bytes.
+/// - each prefix is refused as `OutOfBounds`, at the first section in the table's order that ends past the prefix: the first section for each prefix of fewer than 540 bytes.
 #[test]
 fn every_prefix_that_is_sealed_again_is_refused_by_the_first_section_that_it_cuts() {
     let whole = frozen().into_bytes();
 
     for length in 28..whole.len() {
-        let section = if length < 556 {
+        let section = if length < 540 {
             Section::PathOffsets
         } else {
             first_past(length)
@@ -76,7 +76,7 @@ fn every_prefix_that_is_sealed_again_is_refused_by_the_first_section_that_it_cut
 
 /// A snapshot with one byte changed is refused: by its signature, by its major, or as corrupt.
 ///
-/// Scenario: the members are the 944 bytes of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the bytes opened with their seal left as it was.
+/// Scenario: the members are the 896 bytes of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the bytes opened with their seal left as it was.
 ///
 /// Expected behavior:
 /// - a change in the first 12 bytes, the signature, is refused as `Unrecognised`;
@@ -155,21 +155,21 @@ fn what_a_later_minor_appends_is_ignored_and_bytes_after_this_minor_s_sections_a
     assert_eq!(own, Err(OpenError::Trailing { minor: 0, bytes: 3 }));
     for (minor, appended) in [(1, &[1, 2, 3][..]), (7, &[1, 2, 3][..]), (1, &[][..])] {
         let later = under(minor, appended);
-        let graph = Graph::<Head>::open(&later).unwrap();
-        assert_eq!(frozen_again(&graph), whole, "minor {minor}");
+        let snapshot = Snapshot::open(later).unwrap();
+        assert_eq!(frozen_again(&Graph::of(&snapshot)), whole, "minor {minor}");
     }
 }
 
-/// Bytes laid out with a table of 29 entries, as a layout with no section of lines states them, hold their seal and do not open.
+/// Bytes laid out with a table of 28 entries, as a layout with no section of lines states them, hold their seal and do not open.
 ///
-/// Scenario: the sections of the small graph less its three sections of lines, the edges', the external edges' and the missing imports', are put together as the layout states a snapshot, under the version 1.0 and behind a table of their 29 entries, so that the first section starts at byte 492, and sealed.
+/// Scenario: the sections of the small graph less its three sections of lines, the rows', the external edges' and the missing imports', are put together as the layout states a snapshot, under the version 1.0 and behind a table of their 28 entries, so that the first section starts at byte 476, and sealed.
 ///
 /// Expected behavior:
-/// - the bytes are refused as `Misplaced`, at the first section, which this layout's table of 32 entries places at byte 540.
+/// - the bytes are refused as `Misplaced`, at the first section, which this layout's table of 31 entries places at byte 524.
 #[test]
-fn bytes_laid_out_with_a_table_of_29_entries_hold_their_seal_and_do_not_open() {
+fn bytes_laid_out_with_a_table_of_28_entries_hold_their_seal_and_do_not_open() {
     let mut sections = parts();
-    for lines in [22, 19, 4] {
+    for lines in [21, 18, 4] {
         sections.0.remove(lines);
     }
     let without_lines = sections.assembled();
@@ -180,18 +180,18 @@ fn bytes_laid_out_with_a_table_of_29_entries_hold_their_seal_and_do_not_open() {
         section: Section::PathOffsets,
         fault: Fault::Misplaced,
     };
-    assert_eq!(without_lines[28..36], 492_u64.to_le_bytes());
+    assert_eq!(without_lines[28..36], 476_u64.to_le_bytes());
     assert_eq!(refused, Err(misplaced));
 }
 
 /// A change of one byte after the header, sealed again, is refused or opens as the bytes that its own content freezes to.
 ///
-/// Scenario: the members are the 916 bytes after the header of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the snapshot sealed again each time. Whatever opens is read whole, its content given to a fresh builder and frozen.
+/// Scenario: the members are the 872 bytes after the header of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the snapshot sealed again each time. Whatever opens is read whole, its content given to a fresh builder and frozen.
 ///
 /// Expected behavior:
-/// - every change of the table, bytes 28 to 539, is refused;
+/// - every change of the table, bytes 28 to 523, is refused;
 /// - every changed snapshot that opens is, byte for byte, what a freeze of its own content writes;
-/// - the lowest bit changed in each of the 3 bytes of the kinds, bytes 852 to 854, opens as the same graph with that one file of the other kind.
+/// - the lowest bit changed in each of the 3 bytes of the kinds, bytes 804 to 806, opens as the same graph with that one file of the other kind.
 #[test]
 fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_freezes_to() {
     let whole = frozen().into_bytes();
@@ -201,16 +201,16 @@ fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_f
             let mut changed = whole.clone();
             changed[at] ^= change;
             let changed = resealed(changed);
-            let opened = Graph::<Head>::open(&changed);
-            if at < 540 {
+            let opened = Snapshot::open(changed.clone());
+            if at < 524 {
                 assert!(
                     opened.is_err(),
                     "byte {at} of the table changed by {change:#04x}"
                 );
             }
-            if let Ok(graph) = opened {
+            if let Ok(snapshot) = &opened {
                 assert_eq!(
-                    frozen_again(&graph),
+                    frozen_again(&Graph::of(snapshot)),
                     changed,
                     "byte {at} changed by {change:#04x}"
                 );
@@ -218,11 +218,11 @@ fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_f
         }
     }
     let kinds = [Kind::Source, Kind::Source, Kind::Test];
-    for (file, at) in (852..855).enumerate() {
+    for (file, at) in (804..807).enumerate() {
         let mut changed = whole.clone();
         changed[at] ^= 0x01;
-        let changed = resealed(changed);
-        let graph = Graph::<Head>::open(&changed).unwrap();
+        let snapshot = Snapshot::open(resealed(changed)).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
         let read: Vec<Kind> = graph.files().map(|id| graph.kind(id).unwrap()).collect();
         let mut expected = kinds;
         expected[file] = match kinds[file] {
@@ -311,8 +311,8 @@ fn damaged_bytes_of_drawn_graphs_are_refused_or_open_as_what_their_content_freez
     for seed in 0..200 {
         let mut rng = Rng::with_seed(seed);
         let whole = drawn(&mut rng);
-        let graph = Graph::<Head>::open(&whole).unwrap();
-        assert_eq!(frozen_again(&graph), whole, "seed {seed}");
+        let snapshot = Snapshot::open(whole.clone()).unwrap();
+        assert_eq!(frozen_again(&Graph::of(&snapshot)), whole, "seed {seed}");
         for _ in 0..40 {
             let mut damaged = whole.clone();
             for _ in 0..rng.usize(1..=3) {
@@ -320,8 +320,9 @@ fn damaged_bytes_of_drawn_graphs_are_refused_or_open_as_what_their_content_freez
                 damaged[at] = rng.u8(..);
             }
             let damaged = resealed(damaged);
-            match Graph::<Head>::open(&damaged) {
-                Ok(graph) => {
+            match Snapshot::open(damaged.clone()) {
+                Ok(snapshot) => {
+                    let graph = Graph::of(&snapshot);
                     assert_eq!(frozen_again(&graph), damaged, "seed {seed}");
                     read += 1;
                 }

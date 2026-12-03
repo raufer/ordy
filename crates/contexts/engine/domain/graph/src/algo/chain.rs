@@ -2,13 +2,13 @@
 //! The witness from one set to another: the chain on the certain graph followed, and else on the possible one, each hop the first edge that joins its two nodes (3.5, 3.6 and 3.11 to 3.18 of `docs/spec/graph.md`).
 
 use crate::edge::{Certainty, Edge, Loads};
-use crate::graph::{External, Graph};
+use crate::graph::{External, Graph, Onward};
 use crate::id::{ExternalId, FileId, Role};
 use crate::row::Row;
 use crate::select::Set;
 use crate::view::Followed;
 
-use super::walk::{Nodes, Ways};
+use super::walk::{Nodes, Walked, Ways};
 
 /// A node of a graph: a file, or an external package (2.26 of
 /// `docs/spec/graph.md`). A file comes before a package, and two of one
@@ -146,6 +146,11 @@ impl<R: Role> Graph<'_, R> {
 struct Search<'s, 'bytes, R: Role> {
     /// The edges followed.
     ways: &'s Ways<'bytes, R>,
+    /// The graph's edge rows, read onward.
+    rows: Onward<'bytes, R>,
+    /// The target sets read: a target set's files are reached at the layer
+    /// after the first file that reads it, so no later layer finds one new.
+    walked: Walked,
     /// The second set.
     to: &'s Nodes<R>,
     /// The set avoided.
@@ -178,6 +183,8 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
         let graph = ways.view.graph();
         let mut search = Self {
             ways,
+            rows: graph.onward(),
+            walked: Walked::default(),
             to,
             avoided,
             file_layer: vec![0; graph.files().len()],
@@ -247,19 +254,22 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
         let next_layer = layer_of(depth);
         let last = self.layers.last().cloned().unwrap_or_default();
         let mut next = Vec::new();
+        let (ways, rows) = (self.ways, self.rows);
+        let mut walked = std::mem::take(&mut self.walked);
         for file in last {
             if depth > 1 && self.avoided.0.contains(file) {
                 continue;
             }
-            for edge in self.ways.view.edges_from(file) {
-                if self.mark(Node::File(edge.to), next_layer) {
-                    next.push(edge.to);
+            ways.onward(&rows, file, &mut walked, |to| {
+                if self.mark(Node::File(to), next_layer) {
+                    next.push(to);
                 }
-            }
-            for package in self.ways.out_of(file) {
+            });
+            for package in ways.out_of(file) {
                 self.mark(Node::External(package), next_layer);
             }
         }
+        self.walked = walked;
         self.layers.push(next);
     }
 
@@ -272,11 +282,7 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
         depth: usize,
     ) -> impl Iterator<Item = Node<R>> + use<'_, 's, 'bytes, R> {
         let next = layer_of(depth + 1);
-        let files = self
-            .ways
-            .view
-            .edges_from(file)
-            .map(|edge| Node::File(edge.to));
+        let files = self.ways.files_after(&self.rows, file).map(Node::File);
         let packages = self.ways.out_of(file).map(Node::External);
         files
             .chain(packages)

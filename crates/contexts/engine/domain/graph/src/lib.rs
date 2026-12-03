@@ -48,9 +48,9 @@
 //! standard library, from the name alone.
 //!
 //! A [`Graph`] reads a snapshot's bytes in place and never changes them:
-//! [`Graph::of`] reads what a freeze gave, and [`Graph::open`] any bytes,
-//! those of a file mapped into memory among them, after it has held them to
-//! everything that reading relies on; bytes that are no snapshot are an
+//! [`Graph::of`] reads a [`Snapshot`]: what a freeze gave, or any bytes
+//! that [`Snapshot::open`] has held to everything that reading relies on,
+//! those read from a file among them; bytes that are no snapshot are an
 //! [`OpenError`]. A snapshot states the [`Version`] of its layout: a reader
 //! reads its own major alone, and every minor of it.
 //!
@@ -94,7 +94,7 @@
 //! # Examples
 //!
 //! ```
-//! use ordy_graph::{Builder, Certainty, Given, Graph, Head, Kind, Loads};
+//! use ordy_graph::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Snapshot};
 //!
 //! let mut builder = Builder::default();
 //! builder.file("billing/ledger.py", Kind::Source);
@@ -111,7 +111,8 @@
 //! );
 //! let snapshot = builder.freeze()?;
 //!
-//! let graph: Graph<'_, Head> = Graph::open(snapshot.as_bytes())?;
+//! let kept = Snapshot::open(snapshot.into_bytes())?;
+//! let graph: Graph<'_, Head> = Graph::of(&kept);
 //! let app = graph.file("app.py").ok_or("the graph holds the file")?;
 //! let loaded: Vec<_> = graph
 //!     .edges_from(app)

@@ -24,7 +24,7 @@ use std::io::Write as _;
 use std::time::{Duration, Instant};
 
 use ordy_graph::{
-    Builder, Certainty, Direction, FileId, Followed, Graph, Head, Kind, Loads, Point, Set,
+    Builder, Certainty, Direction, FileId, Followed, Graph, Head, Kind, Loads, Point, Set, Snapshot,
 };
 
 /// How many pairs of files the first measure asks of.
@@ -88,7 +88,8 @@ fn printed(line: &str) -> std::io::Result<()> {
 fn the_witness_between_pairs_of_files_of_a_snapshot_is_timed() {
     let path = std::env::var("ORDY_MEASURE_SNAPSHOT").expect("the snapshot's path is given");
     let bytes = std::fs::read(&path).expect("the snapshot is read");
-    let graph: Graph<'_, Head> = Graph::open(&bytes).expect("the snapshot opens");
+    let snapshot = Snapshot::open(bytes).expect("the snapshot opens");
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let files: Vec<FileId<Head>> = graph.files().collect();
     let every = Followed::up_to(Point::Mentioned);
     let none = Set::of_files([], []);

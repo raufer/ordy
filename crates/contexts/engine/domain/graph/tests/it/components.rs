@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use fastrand::Rng;
-use ordy_graph::{Certainty, Followed, Graph, Head, Point, View};
+use ordy_graph::{Certainty, Followed, Graph, Head, Point, Snapshot, View};
 
 use crate::drawn::content;
 
@@ -103,7 +103,8 @@ fn a_view_s_components_are_the_sets_that_the_model_s_reach_gives_on_drawn_graphs
         let model = content.modelled().unwrap();
         let order = content.order(&mut rng);
         let kept = content.frozen(&order, &mut rng).unwrap().into_bytes();
-        let graph: Graph<'_, Head> = Graph::open(&kept).unwrap();
+        let snapshot = Snapshot::open(kept).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
         for reading in readings() {
             let components = found(&view(&graph, reading));
@@ -141,7 +142,8 @@ fn the_components_of_a_view_of_the_source_files_are_the_model_s_on_its_source_fi
         let model = content.modelled().unwrap();
         let order = content.order(&mut rng);
         let kept = content.frozen(&order, &mut rng).unwrap().into_bytes();
-        let graph: Graph<'_, Head> = Graph::open(&kept).unwrap();
+        let snapshot = Snapshot::open(kept).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
         let tests: BTreeSet<String> = model.tests().iter().cloned().collect();
 
         for reading in readings() {

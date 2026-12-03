@@ -141,7 +141,8 @@ pub(super) fn folded<'ways>(
         // package on the way: where a shorter prefix gives it too, it is
         // loaded on the way as well.
         let mut its_own = gave.named;
-        for file in way.every.iter().chain(way.some.iter()) {
+        let every = way.every.files();
+        for file in every.iter().chain(way.some.iter()) {
             if its_own == Some(*file) {
                 its_own = None;
             } else {
@@ -150,10 +151,10 @@ pub(super) fn folded<'ways>(
         }
         loaded.extend(gave.named.map(|file| (file, IMPORT_STATEMENT)));
         let unsure = gave.named.filter(|_| !gave.sure);
-        let twice = |file: usize| way.every.iter().filter(|met| **met == file).count() > 1;
+        let twice = |file: usize| every.iter().filter(|met| **met == file).count() > 1;
         let surely = |file: &usize| way.loads(*file) && (Some(*file) != unsure || twice(*file));
         sure = Some(match sure {
-            None => way.every.iter().copied().filter(surely).collect(),
+            None => every.iter().copied().filter(surely).collect(),
             Some(so_far) => so_far.into_iter().filter(surely).collect(),
         });
         match gave.writes {
@@ -199,8 +200,9 @@ impl Folded {
     /// statement starts (2.30 and 2.31 of `docs/spec/graph.md`), and each
     /// statement that names an external package or writes a missing
     /// import, to be counted; and keeps its edges among `edges`, those of
-    /// its file, save one to the file itself (2.25). `from` is the file's
-    /// path and its place.
+    /// its file, save one to the file itself (2.25), for [`put_edges`] to give
+    /// once the file's statements are all read. `from` is the file's path
+    /// and its place.
     pub(super) fn put(
         &self,
         builder: &mut Builder,
@@ -231,5 +233,32 @@ impl Folded {
                 *kept = given;
             }
         }
+    }
+}
+
+/// Gives `builder` the edges of one file, `edges`, which go from the file at
+/// `from`, in groups: those of one hop word, one label, one certainty and
+/// one line are one group, into the files at their targets' paths, which
+/// `path` gives by their places. So the builder is given each edge of a file
+/// once, and each of the file's edge rows as one group.
+pub(super) fn put_edges<'paths>(
+    builder: &mut Builder,
+    from: &str,
+    edges: Edges,
+    path: &dyn Fn(usize) -> Option<&'paths str>,
+) {
+    let mut grouped: Vec<(Loads, &'static str, Kept, usize)> = edges
+        .into_iter()
+        .map(|((target, loads, mechanism), kept)| (loads, mechanism, kept, target))
+        .collect();
+    grouped.sort_unstable();
+    let mut to: Vec<&str> = Vec::new();
+    for group in grouped.chunk_by(|one, next| (one.0, one.1, one.2) == (next.0, next.1, next.2)) {
+        let Some((loads, mechanism, (certainty, line), _)) = group.first() else {
+            continue;
+        };
+        to.clear();
+        to.extend(group.iter().filter_map(|edge| path(edge.3)));
+        builder.edges(from, &to, *certainty, *loads, mechanism, *line);
     }
 }

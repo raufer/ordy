@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the frozen graph's reading: the order of each list, an id that names nothing, and that reading changes nothing; `names.rs` holds those of the names, the external packages and the missing imports, and `lines.rs` those of the line that each edge and each missing import is asked.
+//! The tests of the frozen graph's reading: the order of each list, an id that names nothing, and that reading changes nothing; `names.rs` holds those of the names, the external packages and the missing imports, `lines.rs` those of the line that each edge and each missing import is asked, and `order.rs` the law that no answer depends on the order in which the edges are read.
 
 mod lines;
 mod names;
+mod order;
 
 use crate::{Builder, Certainty, Graph, Head, Kind, Loads, MechanismId, Snapshot};
 
@@ -92,19 +93,18 @@ fn the_files_stand_in_the_order_of_their_paths_and_each_is_found_by_its_path() {
     assert_eq!(kinds, [source, source, source, Kind::Test, source, source]);
 }
 
-/// The edges at a file stand by the file at their other end, then their mechanism, then their hop word.
+/// The edges at a file stand in the order of their edge rows.
 ///
 /// Scenario: five edges are given out of their order among the files `a.py`, `b.py` and `c.py`: from `a.py` to `c.py` later by an import statement; from `a.py` to `b.py` at import by a parent package, for types only by an import statement, and at import by an import statement; and from `c.py` to `b.py` at import by an import statement. The edges from `a.py` and the edges to `b.py` are read.
 ///
 /// Expected behavior:
 /// - the mechanisms are `import statement`, then `parent package`, and each is found by its label, and `folded` by none;
-/// - the edges from `a.py` are those to `b.py`, by an import statement at import and then for types only, then by a parent package; and then the one to `c.py`;
-/// - the edges to `b.py` are the three from `a.py` in the same order, then the one from `c.py`;
-/// - the edges from `a.py`, and those to `b.py`, rise in the order in which two edges compare;
+/// - the edges from `a.py` stand by their manner, its mechanism, then its hop word, then its certainty: by an import statement, to `b.py` at import, to `c.py` later, and to `b.py` for types only; then by a parent package, to `b.py` at import;
+/// - the edges to `b.py`, all of the one target set that holds `b.py` alone, stand by their edge row: the three from `a.py` in the same order, then the one from `c.py`;
 /// - the edges from `a.py` say that they are 4 before one is taken and 3 after, and 3 more arrive;
 /// - no edge goes from `b.py`, and none to `a.py`.
 #[test]
-fn the_edges_at_a_file_stand_by_their_other_end_then_their_mechanism_then_their_hop_word() {
+fn the_edges_at_a_file_stand_in_the_order_of_their_edge_rows() {
     let mut builder = Builder::default();
     for path in ["c.py", "a.py", "b.py"] {
         builder.file(path, Kind::Source);
@@ -150,14 +150,12 @@ fn the_edges_at_a_file_stand_by_their_other_end_then_their_mechanism_then_their_
     let from_c = (c, b, STATEMENT, Loads::AtImport, Certainty::Certain);
     assert_eq!(
         from_a,
-        [to_b_from_a[0], to_b_from_a[1], to_b_from_a[2], to_c]
+        [to_b_from_a[0], to_c, to_b_from_a[1], to_b_from_a[2]]
     );
     assert_eq!(
         to_b,
         [to_b_from_a[0], to_b_from_a[1], to_b_from_a[2], from_c]
     );
-    assert!(graph.edges_from(a).is_sorted());
-    assert!(graph.edges_to(b).is_sorted());
     let mut left = graph.edges_from(a);
     assert_eq!((left.len(), left.size_hint()), (4, (4, Some(4))));
     left.next();
@@ -302,7 +300,7 @@ const fn assert_copied_bit_by_bit<T: Copy>(_: &T) {}
 ///
 /// Expected behavior:
 /// - the graph's type is copied bit by bit, so it owns nothing that a method could change;
-/// - the opened graph is equal to the graph that the freeze gave, and reads the very bytes that it was given;
+/// - the opened graph is equal to the graph that the freeze gave, and reads the very bytes that opening was given, kept in place and not copied;
 /// - after every list was read, the snapshot's bytes are what they were.
 #[test]
 fn a_frozen_graph_is_a_copied_borrow_of_its_bytes_and_reading_it_changes_none() {
@@ -310,7 +308,10 @@ fn a_frozen_graph_is_a_copied_borrow_of_its_bytes_and_reading_it_changes_none() 
     let before = snapshot.as_bytes().to_vec();
     let given: Graph<'_, Head> = Graph::of(&snapshot);
 
-    let opened: Graph<'_, Head> = Graph::open(snapshot.as_bytes()).unwrap();
+    let kept = before.clone();
+    let place = kept.as_ptr();
+    let reopened = Snapshot::open(kept).unwrap();
+    let opened: Graph<'_, Head> = Graph::of(&reopened);
     for graph in [given, opened] {
         for file in graph.files() {
             let _ = (
@@ -332,7 +333,8 @@ fn a_frozen_graph_is_a_copied_borrow_of_its_bytes_and_reading_it_changes_none() 
 
     assert_copied_bit_by_bit(&given);
     assert_eq!(opened, given);
-    assert!(std::ptr::eq(opened.as_bytes(), snapshot.as_bytes()));
+    assert!(std::ptr::eq(opened.as_bytes(), reopened.as_bytes()));
+    assert_eq!(opened.as_bytes().as_ptr(), place);
     assert_eq!(snapshot.as_bytes(), before);
 }
 

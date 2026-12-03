@@ -101,6 +101,27 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             })
     }
 
+    /// Returns the edges into `package`, by their file and then their hop
+    /// word; none for a package that the graph does not hold. The first
+    /// ask of a graph's snapshot derives the edges into every package,
+    /// once.
+    pub fn externals_to(
+        &self,
+        package: ExternalId<R>,
+    ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
+        let offsets = self.sections.numbers(Section::ExternalOffsets);
+        let loads = self.sections.bytes(Section::ExternalLoads);
+        let edges = self.entering().edges_into(place(package.index()));
+        edges.iter().filter_map(move |edge| {
+            let after = offsets.partition_point(|start| start.get() <= *edge);
+            Some(External {
+                from: FileId::new(u32::try_from(after.checked_sub(1)?).ok()?),
+                package,
+                loads: Loads::of(*loads.get(place(*edge))?)?,
+            })
+        })
+    }
+
     /// Returns the missing imports of `file`, by their name and then their
     /// hop word; none for a file that the graph does not hold.
     pub fn missing_from(

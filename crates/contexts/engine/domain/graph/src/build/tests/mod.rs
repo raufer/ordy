@@ -11,6 +11,7 @@
 
 mod freeze;
 mod given;
+mod groups;
 mod library;
 mod lines;
 mod refusals;

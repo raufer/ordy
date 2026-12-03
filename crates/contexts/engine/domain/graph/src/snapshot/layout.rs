@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The layout of a snapshot: a header of 28 bytes, a table of 32 entries, then the 32 sections, one after the other in the table's order.
+//! The layout of a snapshot: a header of 28 bytes, a table of 31 entries, then the 31 sections, one after the other in the table's order.
 //!
 //! The header is the signature, 12 bytes; the version, its major and then
 //! its minor, a number of 4 bytes each; and the seal, 8 bytes: the seal of
@@ -24,7 +24,7 @@ pub(crate) const SIGNATURE: [u8; 12] = *b"frozen graph";
 /// A minor appends bytes after the last section of the minor before it,
 /// and changes nothing that an earlier minor wrote, so that a reader of an
 /// earlier minor reads a later one whole and ignores what it appends. Any
-/// other change, a section added among the 32 or a number of another
+/// other change, a section added among the 31 or a number of another
 /// width among them, is a new major, which a reader of another major
 /// refuses. A snapshot is kept to save a freeze, so a new major costs one
 /// freeze of each graph. Before the first release no snapshot has a
@@ -51,7 +51,7 @@ pub(crate) const HEADER: usize = 28;
 pub(crate) const ENTRY: usize = 16;
 
 /// How many sections a snapshot holds.
-pub(crate) const SECTIONS: usize = 32;
+pub(crate) const SECTIONS: usize = 31;
 
 /// How many external packages a snapshot holds at most: 65,536, so that
 /// opening keeps the list of the packages in use on the stack.
@@ -59,6 +59,11 @@ pub(crate) const EXTERNALS: usize = 1 << 16;
 
 /// Where the table ends and the first section starts.
 pub(crate) const TABLE_END: usize = HEADER + SECTIONS * ENTRY;
+
+/// The bit that marks an edge row's target as one file that the edge row
+/// holds itself, and not a target set: the highest bit of a number of 4
+/// bytes, so that a snapshot holds fewer files than that bit's value.
+pub(crate) const ONE_FILE: u32 = 1 << 31;
 
 /// The number that stands for "none" where a section keeps a unit or a
 /// module name for each file, or a file for each dotted name: no list of
@@ -74,27 +79,28 @@ pub enum Section {
     /// For each file in the order of the paths, where its path starts in
     /// [`Section::PathText`], and where the last one ends.
     PathOffsets,
-    /// For each file, where its edges start in [`Section::OutTargets`] and
-    /// [`Section::OutManners`], and where the last file's end.
-    OutOffsets,
-    /// For each edge, by its source, its target and its manner in order, the
-    /// file that it goes to.
-    OutTargets,
-    /// For each edge in the order of [`Section::OutTargets`], its manner.
-    OutManners,
-    /// For each edge in the order of [`Section::OutTargets`], the line
-    /// that it keeps, or 0 where it keeps none. The edges by their target
-    /// keep no second copy.
-    OutLines,
-    /// For each file, where the edges that go to it start in
-    /// [`Section::InSources`] and [`Section::InManners`], and where the last
-    /// file's end.
-    InOffsets,
-    /// For each edge, by its target, its source and its manner in order, the
-    /// file that it goes from.
-    InSources,
-    /// For each edge in the order of [`Section::InSources`], its manner.
-    InManners,
+    /// For each file, where its edge rows start in [`Section::RowTargets`],
+    /// [`Section::RowManners`] and [`Section::RowLines`], and where the
+    /// last file's end. An edge row is the file's edges of one manner and one
+    /// line, one into each file of a target set.
+    RowOffsets,
+    /// For each edge row, by its file, its manner and its line in order,
+    /// what its edges go to: where they go to one file, that file with the
+    /// highest bit set, so that the row holds it itself; otherwise the target
+    /// set of two files or more that they go to.
+    RowTargets,
+    /// For each edge row in the order of [`Section::RowTargets`], its manner.
+    RowManners,
+    /// For each edge row in the order of [`Section::RowTargets`], the line that
+    /// its edges keep, or 0 where they keep none. The edges by their
+    /// target are no section: a graph derives them from the edge rows.
+    RowLines,
+    /// For each target set, in the order of their files, where its files
+    /// start in [`Section::TargetFiles`], and where the last target set's end.
+    TargetOffsets,
+    /// For each target set, its files in order: two or more, since an edge
+    /// row into one file holds it itself, and no two target sets the same.
+    TargetFiles,
     /// For each label in order, where it starts in [`Section::LabelText`],
     /// and where the last one ends.
     LabelOffsets,
@@ -174,13 +180,12 @@ impl Section {
     /// Every section, in the order of the table.
     pub const ALL: [Self; SECTIONS] = [
         Self::PathOffsets,
-        Self::OutOffsets,
-        Self::OutTargets,
-        Self::OutManners,
-        Self::OutLines,
-        Self::InOffsets,
-        Self::InSources,
-        Self::InManners,
+        Self::RowOffsets,
+        Self::RowTargets,
+        Self::RowManners,
+        Self::RowLines,
+        Self::TargetOffsets,
+        Self::TargetFiles,
         Self::LabelOffsets,
         Self::UnitNameOffsets,
         Self::UnitFileOffsets,
@@ -211,13 +216,12 @@ impl Section {
     pub(crate) const fn holds_numbers(self) -> bool {
         match self {
             Self::PathOffsets
-            | Self::OutOffsets
-            | Self::OutTargets
-            | Self::OutManners
-            | Self::OutLines
-            | Self::InOffsets
-            | Self::InSources
-            | Self::InManners
+            | Self::RowOffsets
+            | Self::RowTargets
+            | Self::RowManners
+            | Self::RowLines
+            | Self::TargetOffsets
+            | Self::TargetFiles
             | Self::LabelOffsets
             | Self::UnitNameOffsets
             | Self::UnitFileOffsets
@@ -257,7 +261,7 @@ pub(crate) struct Span {
 }
 
 /// Where each section of one snapshot lies: the sections stand one after
-/// the other in the order of the table, so 33 places bound the 32 of them.
+/// the other in the order of the table, so 32 places bound the 31 of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Layout {
     /// Where the first section starts, then where each section ends.

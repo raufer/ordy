@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
 use super::intern::Interner;
+use super::sets::Sets;
 use crate::edge::{Certainty, Loads};
 use crate::kind::Kind;
 use crate::name::first_part;
@@ -22,12 +23,15 @@ pub(super) enum Stated {
     Both,
 }
 
-/// An edge as it is given: its two paths and its label by their numbers.
+/// Edges as they are given: one path's edges of one manner and line, one
+/// into each path of a set; the path, the set and the label by their
+/// numbers.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Drawn {
-    /// The path that the edge goes from.
+    /// The path that the edges go from.
     pub(super) from: u32,
-    /// The path that it goes to.
+    /// The set of the paths that they go to, by its number among the
+    /// builder's sets.
     pub(super) to: u32,
     /// The label of its mechanism.
     pub(super) label: u32,
@@ -138,8 +142,10 @@ pub struct Builder {
     pub(super) kinds: Vec<Stated>,
     /// Every label that an edge gave.
     pub(super) labels: Interner,
-    /// The edges.
+    /// The edges, one entry for each group of them given at once.
     pub(super) edges: Vec<Drawn>,
+    /// Every set of paths that a group of edges goes to, each kept once.
+    pub(super) sets: Sets,
     /// The units: each name, and its paths.
     pub(super) units: Vec<(Box<str>, Vec<u32>)>,
     /// The files' module names: each path, and the name given to it.
@@ -362,8 +368,39 @@ impl Builder {
         mechanism: &str,
         line: Option<NonZeroU32>,
     ) {
+        self.edges(from, &[to], certainty, loads, mechanism, line);
+    }
+
+    /// Gives an edge from the file at `from` to each file at `to`, each as
+    /// [`Builder::edge`] gives one, all of `certainty`, `loads`,
+    /// `mechanism` and `line`: so that one statement's edges into many
+    /// files are kept as one entry and one set of the files, and a set
+    /// that many files' statements go to is kept once. A graph given its
+    /// edges one by one and in groups freezes to the same bytes. No file
+    /// at `to` gives nothing, not even its label.
+    pub fn edges(
+        &mut self,
+        from: &str,
+        to: &[&str],
+        certainty: Certainty,
+        loads: Loads,
+        mechanism: &str,
+        line: Option<NonZeroU32>,
+    ) {
+        if to.is_empty() {
+            return;
+        }
         let label = self.labels.number(mechanism);
-        let (Some(from), Some(to), Some(label)) = (self.path(from), self.path(to), label) else {
+        let from = self.path(from);
+        let mut targets = Vec::with_capacity(to.len());
+        for path in to {
+            targets.extend(self.path(path));
+        }
+        let (Some(from), Some(label)) = (from, label) else {
+            self.full = true;
+            return;
+        };
+        let Some(to) = self.sets.number(targets) else {
             self.full = true;
             return;
         };
@@ -375,6 +412,21 @@ impl Builder {
             loads,
             line,
         });
+    }
+
+    /// Returns how many groups of edges were given, each one entry
+    /// however many files it goes to, so that a test holds linking to
+    /// giving a statement's edges into many files at once.
+    #[cfg(test)]
+    pub(crate) const fn groups(&self) -> usize {
+        self.edges.len()
+    }
+
+    /// Returns how many sets of paths the groups of edges go to, each set
+    /// kept once.
+    #[cfg(test)]
+    pub(crate) const fn sets(&self) -> usize {
+        self.sets.len()
     }
 
     /// Gives the unit `name`, which holds the files at `files`.

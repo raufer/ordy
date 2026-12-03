@@ -63,38 +63,84 @@ struct Table {
     /// The orders that count, with the projects in any order, for the
     /// files that ask now; none until one of their names is read so.
     any: Option<BTreeSet<Group>>,
+    /// The parts below the roots, read with a project first, that one
+    /// way alone does not give under one folder; none until the first
+    /// files that ask with a project first read the roots. Every project
+    /// that stands first reads the roots on one way, through the roots'
+    /// one path, so each part there is the same thing for each of them:
+    /// a part that one folder alone holds was read by the first, is
+    /// walked, and gives each of the others the file that it gave the
+    /// first. Those that ask later read the rest alone, so a codebase of
+    /// projects that share no name asks each name below the roots once,
+    /// and not once for each project that stands first, which the count
+    /// of names asked whether one way alone gives them in
+    /// `tests/counted.rs` holds.
+    top: Option<Vec<String>>,
 }
 
 impl Table {
     /// Reads each name that is `visit` and one part more, a part that a
     /// folder of `visit` holds, as `class` reads it.
     fn read_below(&mut self, lookups: &mut Lookups<'_, '_>, class: &[&Asker], visit: &Visit) {
-        for part in lookups.held_below(visit.state) {
-            let name = if visit.name.is_empty() {
-                part.to_owned()
-            } else {
-                format!("{}.{part}", visit.name)
-            };
-            if visit.any.is_none() && self.alone_again(lookups, visit.state, part, &name) {
-                continue;
+        let at_the_roots = visit.name.is_empty() && visit.any.is_none();
+        if at_the_roots && let Some(rest) = self.top.clone() {
+            for part in &rest {
+                self.read_part(lookups, class, visit, part);
             }
-            let (state, passes) = lookups.longer(visit.state, part, &name);
-            if passes && visit.any.is_none() {
-                self.in_any_order(lookups, class, &name);
-                continue;
-            }
-            let read = Visit {
-                name,
-                state,
-                any: visit.any,
-            };
-            self.arrive(lookups, read);
+            return;
         }
+        let mut rest = Vec::new();
+        for part in lookups.held_below(visit.state) {
+            if !self.read_part(lookups, class, visit, part) {
+                rest.push(part.to_owned());
+            }
+        }
+        if at_the_roots {
+            self.top = Some(rest);
+        }
+    }
+
+    /// Reads the name that is `visit` and `part` after it, as `class`
+    /// reads it; returns whether one way alone gives it under one folder
+    /// as it is read with a project first.
+    fn read_part(
+        &mut self,
+        lookups: &mut Lookups<'_, '_>,
+        class: &[&Asker],
+        visit: &Visit,
+        part: &str,
+    ) -> bool {
+        let name = if visit.name.is_empty() {
+            part.to_owned()
+        } else {
+            format!("{}.{part}", visit.name)
+        };
+        let alone = if visit.any.is_none() {
+            self.alone_again(lookups, visit.state, part, &name)
+        } else {
+            None
+        };
+        if alone == Some(true) {
+            return true;
+        }
+        let (state, passes) = lookups.longer(visit.state, part, &name);
+        if passes && visit.any.is_none() {
+            self.in_any_order(lookups, class, &name);
+            return alone.is_some();
+        }
+        let read = Visit {
+            name,
+            state,
+            any: visit.any,
+        };
+        self.arrive(lookups, read);
+        alone.is_some()
     }
 
     /// Returns whether `name`, the name of `state` with `part` after it as
     /// it is read with a project first, stands under one folder alone
-    /// where a walk made met it; the file that it gives is then kept.
+    /// where a walk made met it, the file that it gives then kept; none
+    /// where it stands under no one folder alone.
     /// Nothing else is left to do for it, so that the prefix need not be
     /// read: read as any other, the name would give that file, pass
     /// through no package of several `__init__.py`, and not be walked
@@ -113,16 +159,14 @@ impl Table {
         state: usize,
         part: &str,
         name: &str,
-    ) -> bool {
-        let Some(alone) = lookups.alone(state, part, name) else {
-            return false;
-        };
+    ) -> Option<bool> {
+        let alone = lookups.alone(state, part, name)?;
         let under = (name.to_owned(), vec![(alone.place, alone.open)]);
         let again = self.walked.contains(&under);
         if again && let Some(given) = self.given.get_mut(name) {
             given.extend(alone.file);
         }
-        again
+        Some(again)
     }
 
     /// Reads `name` with the projects in any order, on the orders that

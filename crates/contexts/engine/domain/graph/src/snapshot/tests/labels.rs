@@ -3,7 +3,7 @@
 
 use super::sample::Parts;
 use crate::Section::{LabelOffsets, LabelText};
-use crate::{Builder, Certainty, Fault, Graph, Head, Kind, Loads, OpenError};
+use crate::{Builder, Certainty, Fault, Graph, Head, Kind, Loads, OpenError, Snapshot};
 
 /// A snapshot of 65,536 labels opens, and one of 65,537, the last the mechanism of no edge, is refused.
 ///
@@ -34,8 +34,9 @@ fn a_snapshot_of_65_536_labels_opens_and_one_of_65_537_is_refused_for_its_unused
         .of(LabelOffsets)
         .extend((5 * 65_537_u32).to_le_bytes());
 
-    let opened = Graph::<Head>::open(&whole).map(|graph| graph.mechanisms().len());
-    let one_more = Graph::<Head>::open(&parts.assembled()).map(|_| ());
+    let opened =
+        Snapshot::open(whole).map(|snapshot| Graph::<Head>::of(&snapshot).mechanisms().len());
+    let one_more = Snapshot::open(parts.assembled()).map(|_| ());
 
     assert_eq!(opened, Ok(65_536));
     let refused = OpenError::Malformed {

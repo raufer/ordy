@@ -22,7 +22,7 @@
 use std::io::Write as _;
 use std::time::{Duration, Instant};
 
-use ordy_graph::{Certainty, Followed, Graph, Head, Point, Selector, Signs};
+use ordy_graph::{Certainty, Followed, Graph, Head, Point, Selector, Signs, Snapshot};
 
 /// How many times the selector is read and asked.
 const TIMES: usize = 101;
@@ -44,8 +44,10 @@ fn a_selector_asked_of_a_snapshot_names_a_set_and_its_times_are_printed() {
     let path = std::env::var("ORDY_MEASURE_SNAPSHOT").expect("the snapshot's path is given");
     let text = std::env::var("ORDY_MEASURE_SELECTOR").expect("the selector is given");
     let bytes = std::fs::read(&path).expect("the snapshot is read");
+    let length = bytes.len();
     let started = Instant::now();
-    let graph: Graph<'_, Head> = Graph::open(&bytes).expect("the snapshot opens");
+    let snapshot = Snapshot::open(bytes).expect("the snapshot opens");
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let opening = started.elapsed();
     let every = Followed::up_to(Point::Mentioned);
     let signs = Signs {
@@ -73,7 +75,7 @@ fn a_selector_asked_of_a_snapshot_names_a_set_and_its_times_are_printed() {
         "graph: {} files, {} edges, {} bytes; opened in {opening:?}; read and asked in {:?} at least, {:?} in the middle of {TIMES}; set: {} files, {} external packages",
         graph.files().len(),
         graph.edge_count(),
-        bytes.len(),
+        length,
         times.first().copied().unwrap_or_default(),
         times.get(TIMES / 2).copied().unwrap_or_default(),
         set.files(&graph).count(),

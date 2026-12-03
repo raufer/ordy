@@ -307,13 +307,14 @@ fn built(files: &[(&str, Facts)], found: &Found) -> crate::Builder {
 
 /// Returns the edges that go from the file at `path` in `graph`, each as
 /// the path that it goes to, its certainty, its hop word and its label,
-/// in the graph's order.
+/// by the path, then the label, then the hop word: the order that these
+/// tests write them in, whatever order the graph reads them in.
 fn loaded<'bytes>(
     graph: &Graph<'bytes, Head>,
     path: &str,
 ) -> Vec<(&'bytes str, Certainty, Loads, &'bytes str)> {
     let file = graph.file(path).unwrap();
-    graph
+    let mut edges: Vec<_> = graph
         .edges_from(file)
         .map(|edge| {
             (
@@ -323,7 +324,9 @@ fn loaded<'bytes>(
                 graph.label(edge.mechanism).unwrap(),
             )
         })
-        .collect()
+        .collect();
+    edges.sort_unstable_by_key(|(to, _, loads, label)| (*to, *label, *loads));
+    edges
 }
 
 /// Returns the edges that go from the file at `path` of the codebase of

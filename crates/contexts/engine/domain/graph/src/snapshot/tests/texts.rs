@@ -17,7 +17,7 @@ fn each_reason_why_bytes_do_not_open_says_what_happened_and_what_to_do() {
         OpenError::UnknownMajor { major: 2 },
         OpenError::Corrupt,
         OpenError::Malformed {
-            section: Section::OutTargets,
+            section: Section::RowTargets,
             fault: Fault::Unsorted,
         },
         OpenError::Trailing { minor: 0, bytes: 3 },
@@ -32,7 +32,7 @@ fn each_reason_why_bytes_do_not_open_says_what_happened_and_what_to_do() {
             "The bytes end before they state the layout's version, so they hold no graph. Freeze the graph again, and keep its bytes in place of these.",
             "The snapshot is written in major 2 of the layout, and this reader reads major 1 alone. Freeze the graph again, and keep its bytes in place of these.",
             "The bytes do not hold their seal, so they were damaged. Freeze the graph again, and keep its bytes in place of these.",
-            "The bytes hold their seal and are no snapshot of major 1: the section `OutTargets` is `Unsorted`. Freeze the graph again, and keep its bytes in place of these.",
+            "The bytes hold their seal and are no snapshot of major 1: the section `RowTargets` is `Unsorted`. Freeze the graph again, and keep its bytes in place of these.",
             "The snapshot is written in version 1.0 of the layout, and 3 bytes follow its last section that the minor does not write. Freeze the graph again, and keep its bytes in place of these.",
         ]
     );

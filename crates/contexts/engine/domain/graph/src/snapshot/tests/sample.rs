@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 32 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
+//! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 31 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
 
 use crate::line::numbered as line;
 use crate::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Section, Snapshot};
@@ -8,8 +8,9 @@ use crate::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Section, Snapsh
 pub(super) const NONE: u32 = 0xFFFF_FFFF;
 
 /// Returns the small graph, frozen: three files, `a.py` and `b.py` source
-/// files and `t.py` a test file; four edges of two mechanisms, every hop
-/// word and both certainties; the unit `lib` of `a.py` and `b.py`, and the
+/// files and `t.py` a test file; five edges of two mechanisms, every hop
+/// word and both certainties, two of them one edge row into a target set
+/// of `a.py` and `b.py`; the unit `lib` of `a.py` and `b.py`, and the
 /// unit `old` of no file; the module names `a` and `pkg.b`, which give
 /// those files, and the dotted name `pkg`, which gives a package with no
 /// file; three edges into the external packages `httpx`
@@ -62,6 +63,14 @@ pub(super) fn frozen() -> Snapshot {
         "import statement",
         None,
     );
+    builder.edge(
+        "t.py",
+        "b.py",
+        Certainty::Certain,
+        Loads::ForTypes,
+        "import statement",
+        None,
+    );
     builder.unit("lib", &["b.py", "a.py"]);
     builder.missing("a.py", "pkg.gone", Loads::AtImport, line(5));
     builder.file("a.py", Kind::Source);
@@ -89,13 +98,13 @@ pub(super) fn numbers(numbers: &[u32]) -> Vec<u8> {
         .collect()
 }
 
-/// The 32 sections of a snapshot, each as its bytes, in the table's order.
+/// The 31 sections of a snapshot, each as its bytes, in the table's order.
 #[derive(Clone)]
 pub(super) struct Parts(pub(super) Vec<Vec<u8>>);
 
 impl Parts {
     /// Returns the sections of the snapshot `bytes`, each read where the
-    /// table of 32 entries says that it lies.
+    /// table of 31 entries says that it lies.
     pub(super) fn of_snapshot(bytes: &[u8]) -> Self {
         let number = |at: usize| {
             let number = u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
@@ -105,7 +114,7 @@ impl Parts {
             let (start, length) = (number(28 + 16 * entry), number(36 + 16 * entry));
             bytes[start..start + length].to_vec()
         };
-        Self((0..32).map(section).collect())
+        Self((0..31).map(section).collect())
     }
 
     /// Returns the bytes of `section`, to be changed.
@@ -148,30 +157,31 @@ impl Parts {
 /// Returns the sections of the small graph, written out by hand from the
 /// layout: the files `a.py`, `b.py` and `t.py` are 0, 1 and 2; the labels
 /// `import statement` and `parent package` 0 and 1; the units `lib` and
-/// `old` 0 and 1; the external packages `httpx` and `pytest` 0 and 1. An edge's
+/// `old` 0 and 1; the external packages `httpx` and `pytest` 0 and 1; the
+/// one target set, of `a.py` and `b.py`, 0. A row into one file holds the
+/// file with the highest bit set: `b.py` alone is `0x8000_0001`. A row's
 /// manner is four bytes, lowest first: 0 certain or 1 possible; 0 at
-/// import, 1 later or 2 for types only; then its label in two. A line is
-/// its number, and 0 where none is kept.
+/// import, 1 later or 2 for types only; then its label in two. A line is its
+/// number, and 0 where none is kept.
 pub(super) fn parts() -> Parts {
     Parts(vec![
         // The paths' offsets: three paths of four bytes each.
         numbers(&[0, 4, 8, 12]),
-        // Where each file's edges start: two from `a.py`, none from `b.py`, two from `t.py`.
+        // Where each file's rows start: two of `a.py`, none of `b.py`, two of `t.py`.
         numbers(&[0, 2, 2, 4]),
-        // Each edge's target: `a.py` to `b.py` twice, `t.py` to `a.py` and to `b.py`.
-        numbers(&[1, 1, 0, 1]),
+        // Each row's target, by its manner and then its line: `a.py`'s two to `b.py`
+        // alone; `t.py`'s to `b.py` alone, then to the target set of `a.py` and `b.py`.
+        numbers(&[0x8000_0001, 0x8000_0001, 0x8000_0001, 0]),
         // Their manners: certain at import by label 0; possible later by label 1;
-        // certain for types only by label 0; possible at import by label 0.
-        numbers(&[0x0000_0000, 0x0001_0101, 0x0000_0200, 0x0000_0001]),
+        // possible at import by label 0; certain for types only by label 0.
+        numbers(&[0x0000_0000, 0x0001_0101, 0x0000_0001, 0x0000_0200]),
         // Their lines: 9, where the edge is given as certain, and not 2, where it
-        // is given as possible; 4; none; 7.
-        numbers(&[9, 4, 0, 7]),
-        // Where the edges to each file start: one to `a.py`, three to `b.py`, none to `t.py`.
-        numbers(&[0, 1, 4, 4]),
-        // Each one's source: `t.py`; then `a.py` twice and `t.py`.
-        numbers(&[2, 0, 0, 2]),
-        // Their manners, as above.
-        numbers(&[0x0000_0200, 0x0000_0000, 0x0001_0101, 0x0000_0001]),
+        // is given as possible; 4; 7; none.
+        numbers(&[9, 4, 7, 0]),
+        // Where the one target set's files start, and end: two files.
+        numbers(&[0, 2]),
+        // Its files: `a.py` and `b.py`.
+        numbers(&[0, 1]),
         // The labels' offsets: 16 bytes, then 14.
         numbers(&[0, 16, 30]),
         // The units' names' offsets: `lib`, `old`.

@@ -7,12 +7,11 @@
 //! order, so the same content freezes to the same bytes, or is refused in
 //! the same way, whatever order it was given in.
 
-use super::builder::{Builder, Stated};
+use super::builder::{Builder, Drawn, Stated};
 use super::error::BuildError;
-use crate::edge::{Manner, identity};
+use super::rows::Rows;
 use crate::kind::Kind;
-use crate::line;
-use crate::snapshot::{Arc, Content, Snapshot, written};
+use crate::snapshot::{Content, Snapshot, written};
 
 /// Returns the place of the text at `number` among the texts that `ranks`
 /// counts; none where it counts no such text.
@@ -60,17 +59,19 @@ impl Builder {
         }
         let files = self.files()?;
         let (paths, kinds) = self.ordered(&files);
-        let (labels, edges) = self.arcs(&files)?;
+        let (labels, rows) = self.arcs(&files)?;
         let units = self.listed(&files, &paths)?;
         let (modules, own) = self.names(&files, &paths)?;
         let outside = self.entering(&files, &modules)?;
         let missing = self.missed(&files, &paths, &modules)?;
         let (externals, entering) = outside.ok_or(BuildError::TooLarge)?;
+        let (rows, sets) = rows.ok_or(BuildError::TooLarge)?;
         let content = Content {
             paths,
             kinds,
             labels,
-            edges: edges.ok_or(BuildError::TooLarge)?,
+            rows,
+            sets,
             units,
             modules,
             own,
@@ -128,16 +129,18 @@ impl Builder {
         (paths, kinds)
     }
 
-    /// Returns the labels in order, and the edges by their source, their
-    /// target and their manner, each once and certain where it was given as
-    /// certain, with the first line among those that it was given with as
-    /// it is kept, a line before none; no edges where the labels are more
-    /// than the two bytes of an edge's mechanism tell apart.
-    fn arcs(&self, files: &[Option<u32>]) -> Result<(Vec<&str>, Option<Vec<Arc>>), BuildError> {
+    /// Returns the labels in order, and the edge rows of the edges and their
+    /// target sets as [`Builder::edge rows`] gives them: each edge once and
+    /// certain where it was given as certain, with the first line among those
+    /// that it was given with as it is kept, a line before none; no edge rows
+    /// where the labels are more than the two bytes of an edge's mechanism tell
+    /// apart.
+    fn arcs(&self, files: &[Option<u32>]) -> Result<(Vec<&str>, Option<Rows>), BuildError> {
+        let into = |edge: &Drawn| self.sets.paths(edge.to);
         let stranger = self
             .edges
             .iter()
-            .flat_map(|edge| [edge.from, edge.to])
+            .flat_map(|edge| std::iter::once(edge.from).chain(into(edge).iter().copied()))
             .filter(|path| rank(files, *path).is_none())
             .map(|path| self.paths.text(path))
             .min();
@@ -155,33 +158,7 @@ impl Builder {
                 *slot = self.labels.text(number);
             }
         }
-        let edges: Option<Vec<Arc>> = self
-            .edges
-            .iter()
-            .map(|edge| {
-                let manner = Manner {
-                    certainty: edge.certainty,
-                    loads: edge.loads,
-                    mechanism: u16::try_from(rank(&ranks, edge.label)?).ok()?,
-                };
-                Some(Arc {
-                    from: rank(files, edge.from)?,
-                    to: rank(files, edge.to)?,
-                    manner: manner.word(),
-                    line: line::word(edge.line),
-                })
-            })
-            .collect();
-        let edges = edges.map(|mut edges| {
-            // Of one edge, the certain giving stands before the possible
-            // one, and of one certainty the least line first.
-            edges.sort_unstable_by_key(|edge| {
-                (edge.from, edge.to, edge.manner, line::rank(edge.line))
-            });
-            edges.dedup_by_key(|edge| (edge.from, edge.to, identity(edge.manner)));
-            edges
-        });
-        Ok((labels, edges))
+        Ok((labels, self.rows(files, &ranks)))
     }
 
     /// Returns the units by their names in order, each with its files in

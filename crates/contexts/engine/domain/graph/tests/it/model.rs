@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use fastrand::Rng;
 use model::{Followed, Point};
-use ordy_graph::{Certainty, Given, Graph, Head, Kind, Loads};
+use ordy_graph::{Certainty, FileId, Given, Graph, Head, Kind, Loads, MechanismId, Snapshot};
 
 use crate::drawn::{Content, LABELS, content};
 
@@ -196,7 +196,8 @@ fn the_frozen_graph_answers_as_the_reference_model_does_on_drawn_graphs() {
         let order = content.order(&mut rng);
         let kept = content.frozen(&order, &mut rng).unwrap().into_bytes();
 
-        let graph: Graph<'_, Head> = Graph::open(&kept).unwrap();
+        let snapshot = Snapshot::open(kept).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
         let back = read_back(&graph).unwrap();
 
         let paths: Vec<String> = back.files().to_vec();
@@ -266,15 +267,39 @@ fn the_frozen_graph_answers_as_the_reference_model_does_on_drawn_graphs() {
     }
 }
 
-/// The edges at each file of a drawn graph rise in the order in which two edges compare.
+/// An edge's manner as the edge rows stand by it: its mechanism, its hop word and its certainty.
+type Manner = (MechanismId<Head>, Loads, Certainty);
+
+/// An edge as it stands among the edge rows: its manner, its line, 0 for none, and its file at the other end.
+type Placed = (Manner, u32, FileId<Head>);
+
+/// Returns the edge rows of `graph`, each its file, its manner and its line, with its target set, the files that its edges go to, rising; each row as the edges from its file stand, by its manner and then its line.
+fn edge_rows(graph: &Graph<'_, Head>) -> Vec<(FileId<Head>, Placed, Vec<FileId<Head>>)> {
+    let mut rows = Vec::new();
+    for from in graph.files() {
+        let mut by_row: BTreeMap<(Manner, u32), Vec<FileId<Head>>> = BTreeMap::new();
+        for edge in graph.edges_from(from) {
+            let line = graph.line(edge).map_or(0, std::num::NonZeroU32::get);
+            let manner = (edge.mechanism, edge.loads, edge.certainty);
+            by_row.entry((manner, line)).or_default().push(edge.to);
+        }
+        for ((manner, line), mut targets) in by_row {
+            targets.sort_unstable();
+            rows.push((from, (manner, line, from), targets));
+        }
+    }
+    rows
+}
+
+/// The edges at each file of a drawn graph stand in the order of the edge rows.
 ///
-/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, each given to a builder in a shuffled order and frozen; the edges that go from each file, and those that go to it, are read.
+/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, each given to a builder in a shuffled order and frozen; the edges that go from each file, and those that go to it, are read, and the edge rows and their target sets are put together from the edges that go from each file, as the layout states them.
 ///
 /// Expected behavior:
-/// - the edges that go from each file rise, each greater than the one before it;
-/// - the edges that go to each file rise so too.
+/// - the edges that go from each file rise by their manner, its mechanism, then its hop word, then its certainty; then their line, none first; then the file that they go to, each greater than the one before it;
+/// - the edges that go to each file stand first by the edge rows into it alone, then by the target set of two files or more that holds the file, the target sets in the order of their files, and the edge rows that go to it; the edge rows of each by their file, their manner and their line, as the edge rows put together from the edges from each file give them.
 #[test]
-fn the_edges_at_each_file_of_a_drawn_graph_rise_in_the_order_in_which_two_edges_compare() {
+fn the_edges_at_each_file_of_a_drawn_graph_stand_in_the_order_of_the_edge_rows() {
     for seed in 0..SEEDS {
         let mut rng = Rng::with_seed(seed);
         let content = content(&mut rng);
@@ -283,10 +308,37 @@ fn the_edges_at_each_file_of_a_drawn_graph_rise_in_the_order_in_which_two_edges_
 
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
+        let rows = edge_rows(&graph);
+        let targets: BTreeSet<&Vec<FileId<Head>>> = rows.iter().map(|(_, _, set)| set).collect();
         for file in graph.files() {
-            let rising = |before: &_, after: &_| before < after;
-            assert!(graph.edges_from(file).is_sorted_by(rising), "seed {seed}");
-            assert!(graph.edges_to(file).is_sorted_by(rising), "seed {seed}");
+            let placed: Vec<Placed> = graph
+                .edges_from(file)
+                .map(|edge| {
+                    let line = graph.line(edge).map_or(0, std::num::NonZeroU32::get);
+                    ((edge.mechanism, edge.loads, edge.certainty), line, edge.to)
+                })
+                .collect();
+            assert!(
+                placed.is_sorted_by(|before, after| before < after),
+                "seed {seed}"
+            );
+            let alone = vec![file];
+            let into_sets = targets
+                .iter()
+                .filter(|set| set.len() > 1 && set.binary_search(&file).is_ok());
+            let expected: Vec<(FileId<Head>, Manner)> = std::iter::once(&&alone)
+                .chain(into_sets)
+                .flat_map(|set| {
+                    rows.iter()
+                        .filter(move |(_, _, into)| into == *set)
+                        .map(|(from, (manner, _, _), _)| (*from, *manner))
+                })
+                .collect();
+            let read: Vec<_> = graph
+                .edges_to(file)
+                .map(|edge| (edge.from, (edge.mechanism, edge.loads, edge.certainty)))
+                .collect();
+            assert_eq!(read, expected, "seed {seed}");
         }
     }
 }

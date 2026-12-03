@@ -1,61 +1,38 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The frozen graph of one role, and the two ways to it: from the bytes that a freeze gave, and from bytes kept elsewhere, which are opened.
+//! The frozen graph of one role, read from a snapshot: the bytes that a freeze gave, or bytes kept elsewhere once they are opened.
 
 use std::fmt;
 use std::marker::PhantomData;
 
 use crate::id::Role;
-use crate::snapshot::{OpenError, Section, Sections, Snapshot, opened};
+use crate::snapshot::{Entering, Sections, Snapshot, Towards};
 
 /// A frozen graph of the role `R`, read in place from the bytes of a
 /// snapshot.
 ///
-/// The graph borrows the bytes and holds nothing else, so it is copied
+/// The graph borrows the snapshot and holds nothing else, so it is copied
 /// freely, and nothing changes it: it has no method that takes it
 /// mutably, it gives out no part of the bytes mutably, and the borrow
 /// keeps their owner from changing them while a graph reads them. Every
-/// answer is in the order of the paths, of the labels or of the names, so
-/// none depends on the order in which the content was given.
+/// answer is in the order of the paths, of the labels, of the names or of
+/// the edge rows, so none depends on the order in which the content was given.
 #[derive(Clone, Copy)]
 pub struct Graph<'bytes, R: Role> {
     /// The snapshot's sections.
     pub(super) sections: Sections<'bytes>,
+    /// The snapshot, which keeps what is derived from its bytes.
+    snapshot: &'bytes Snapshot,
     /// The role whose ids the graph gives and takes.
     role: PhantomData<fn() -> R>,
 }
 
 impl<'bytes, R: Role> Graph<'bytes, R> {
-    /// Returns the graph that `bytes` hold, read where they lie: from a
-    /// file mapped into memory as from any other bytes.
-    ///
-    /// Everything that the graph's methods later rely on is held here:
-    /// the seal, each section's place inside the bytes, each count, each
-    /// order, and each index. So no method of an opened graph reads
-    /// outside the bytes, whatever bytes were given.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`OpenError::Unrecognised`] for bytes that do not open
-    /// with the signature of a snapshot, [`OpenError::Unversioned`] for
-    /// bytes that end before their version does,
-    /// [`OpenError::UnknownMajor`] for a major that this crate does not
-    /// read, [`OpenError::Corrupt`] for bytes that do not hold their
-    /// seal, [`OpenError::Malformed`] for a section that holds what the
-    /// layout does not admit, and [`OpenError::Trailing`] for bytes after
-    /// the last section of a minor that writes none.
-    pub fn open(bytes: &'bytes [u8]) -> Result<Self, OpenError> {
-        let layout = opened(bytes)?;
-        Ok(Self {
-            sections: Sections::new(bytes, &layout),
-            role: PhantomData,
-        })
-    }
-
     /// Returns the graph that `snapshot` holds, as a graph of the role `R`.
     #[must_use]
     pub fn of(snapshot: &'bytes Snapshot) -> Self {
         Self {
             sections: snapshot.sections(),
+            snapshot,
             role: PhantomData,
         }
     }
@@ -66,10 +43,16 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         self.sections.whole()
     }
 
-    /// Returns how many edges the graph holds.
-    #[must_use]
-    pub fn edge_count(&self) -> usize {
-        self.sections.numbers(Section::OutTargets).len()
+    /// Returns the edges by the file that they go to, which the snapshot
+    /// derives on the first ask.
+    pub(super) fn towards(&self) -> &'bytes Towards {
+        self.snapshot.towards()
+    }
+
+    /// Returns the edges into each external package, which the snapshot
+    /// derives on the first ask.
+    pub(super) fn entering(&self) -> &'bytes Entering {
+        self.snapshot.entering()
     }
 }
 

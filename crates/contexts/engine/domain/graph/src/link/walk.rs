@@ -16,7 +16,7 @@ mod way;
 use imported::After;
 pub(super) use imported::Outcomes;
 pub(super) use way::Way;
-use way::merged;
+use way::{Every, merged};
 /// How the ways of a prefix are kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kept {
@@ -136,7 +136,7 @@ impl<'index, 'given> Lookups<'index, 'given> {
                 open: true,
                 passes: false,
                 last: None,
-                every: Rc::from([]),
+                every: Every::default(),
                 some: Rc::from([]),
                 group,
             };
@@ -400,6 +400,8 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// through such a package (2.59). The longer prefix is not kept as
     /// read.
     pub(super) fn alone(&mut self, state: usize, part: &str, name: &str) -> Option<Alone> {
+        #[cfg(test)]
+        super::order::counted::ask_alone();
         let ways = self.ways(state);
         let mut live = ways.iter().filter(|way| way.lacks.is_none());
         let (Some(way), None) = (live.next(), live.next()) else {

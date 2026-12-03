@@ -54,7 +54,6 @@ impl Caches for DiskCaches {
         let own = folder
             .as_ref()
             .and_then(|folder| read(&folder.join(format!("{tree}{PACK}"))));
-        let seeded = own.is_none();
         let read = own
             .or_else(|| newest(folder.as_deref()?).map(Pack::without_paths))
             .unwrap_or_default();
@@ -63,7 +62,6 @@ impl Caches for DiskCaches {
             folder,
             tree,
             read,
-            seeded,
             begun: self.begun,
             kept: Mutex::default(),
         }
@@ -111,8 +109,6 @@ pub struct DiskCache {
     /// What was read: the tree's pack, or its repository's newest with no
     /// path, or nothing.
     read: Pack,
-    /// Whether the tree had no pack that could be read.
-    seeded: bool,
     /// When the run began.
     begun: SystemTime,
     /// What this run keeps.
@@ -131,8 +127,7 @@ impl DiskCache {
     /// is trusted, so that writing would change nothing.
     fn unchanged(&self, held: &Held) -> bool {
         let (facts, paths) = self.read.sizes();
-        !self.seeded
-            && (held.facts.len(), held.paths.len()) == (facts, paths)
+        (held.facts.len(), held.paths.len()) == (facts, paths)
             && held
                 .facts
                 .keys()

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the witness and of what a question reaches, each against a statement of `docs/spec/graph.md` or `docs/spec/questions.md`, and the witness against a search of every route.
 
-use std::collections::BTreeSet;
-
 use crate::graph::{Certainty, Edge, External, Followed, Graph, Loads, Point};
 use crate::laws::{Hand, Mix, Model, Random, followed, grown, set, tree};
 use crate::selector::{Node, Nodes};
 use crate::{Implementation, Selector};
 
 use super::{Hop, Way, reached, witness};
+
+mod brute;
 
 use Certainty::{Certain, Possible};
 use Loads::{AtImport, ForTypes, Later};
@@ -214,7 +214,7 @@ fn a_chain_ends_at_a_package_by_the_edge_into_it_and_a_file_comes_first() {
     assert_eq!(first, Some(vec!["a.py".to_owned(), "b.py".to_owned()]));
 }
 
-/// A hop shows the first of the edges that join its two files: certain before possible, then by hop word, then by mechanism.
+/// A hop shows the first of the edges that join its two files: by hop word, then certain before possible, then by mechanism.
 ///
 /// Scenario: `a.py` reaches `b.py` by four edges: possible at import by an import statement, certain for types only by an import statement, certain later by `parent package`, and certain later by `import statement`; the witness from `a.py` to `b.py`, asked up to `mentioned` and up to `at-import`.
 ///
@@ -260,6 +260,62 @@ fn a_hop_shows_the_first_of_the_edges_that_join_its_files() {
         Some((Possible, AtImport))
     );
     assert_eq!(at_import.certainty(), Possible);
+}
+
+/// A hop of a possible chain shows the edge that loads first, a possible edge at import before a certain one for types only.
+///
+/// Scenario: `w.py` imports `pkg/u.py` perhaps at import; `pkg/u.py` imports `a/b/c.py` perhaps at import and surely for types only; the witness from `w.py` to `a/b/c.py`, every edge followed.
+///
+/// Expected behavior:
+/// - the witness is possible, by `pkg/u.py`;
+/// - its second hop shows the possible edge at import, and its weakest hop word is at import.
+#[test]
+fn a_hop_of_a_possible_chain_shows_the_edge_that_loads_first() {
+    let graph = given(
+        &["w.py", "pkg/u.py", "a/b/c.py"],
+        &[
+            ("w.py", "pkg/u.py", Possible, AtImport, "import statement"),
+            (
+                "pkg/u.py",
+                "a/b/c.py",
+                Possible,
+                AtImport,
+                "import statement",
+            ),
+            (
+                "pkg/u.py",
+                "a/b/c.py",
+                Certain,
+                ForTypes,
+                "import statement",
+            ),
+        ],
+        &[],
+    );
+
+    let found = witness(
+        &graph,
+        &files(&["w.py"]),
+        &files(&["a/b/c.py"]),
+        &Followed::default(),
+        &Nodes::new(),
+    )
+    .unwrap();
+
+    assert_eq!(found.certainty(), Possible);
+    assert_eq!(
+        found.route(),
+        [
+            Node::File("w.py".to_owned()),
+            Node::File("pkg/u.py".to_owned()),
+            Node::File("a/b/c.py".to_owned())
+        ]
+    );
+    assert_eq!(
+        found.hops.get(1).map(|hop| (hop.certainty, hop.loads)),
+        Some((Possible, AtImport))
+    );
+    assert_eq!(found.weakest(), Some(AtImport));
 }
 
 /// A question's reach holds every node of the possible graph, each certain where certain edges alone reach it.
@@ -318,7 +374,7 @@ fn a_question_reaches_the_possible_graph_each_member_with_its_certainty() {
 
 /// The model's witness is the route that a search of every route finds, and each hop the first edge, on drawn graphs.
 ///
-/// Scenario: over the seeds 0 to 499, a tree of possible edges grown by certain ones, two sets and a set to avoid drawn as selectors and the edges followed drawn; the model's witness against every route that passes no node twice, on the certain view and then the possible one, each hop's edge the least of those that join its nodes by certainty, hop word and mechanism.
+/// Scenario: over the seeds 0 to 499, a tree of possible edges grown by certain ones, two sets and a set to avoid drawn as selectors and the edges followed drawn; the model's witness against every route that passes no node twice, on the certain view and then the possible one, each hop's edge the least of those that join its nodes by hop word, certainty and mechanism.
 ///
 /// Expected behavior:
 /// - on each seed the two give the same route and the same hops;
@@ -352,119 +408,4 @@ fn the_witness_is_the_first_shortest_route_that_a_search_of_every_route_finds() 
         found += usize::from(model.is_some_and(|chain| !chain.hops.is_empty()));
     }
     assert!(found > 50, "{found}");
-}
-
-/// The witness read again from the page's definitions alone, by a search of
-/// every route.
-mod brute {
-    use super::{BTreeSet, Certainty, Followed, Graph, Hop, Node, Nodes};
-    use crate::graph::IMPORT_STATEMENT;
-
-    /// Returns the edges of `graph` on the view `certainty` that `followed`
-    /// follows, each with its manner, and each followed edge into a package.
-    fn edges(graph: &Graph, certainty: Certainty, followed: &Followed) -> BTreeSet<Hop> {
-        let files = graph.edges().iter().filter(|edge| {
-            (certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
-                && followed.up_to.includes(edge.loads)
-                && followed
-                    .mechanisms
-                    .as_ref()
-                    .is_none_or(|named| named.is_empty() || named.contains(&edge.mechanism))
-        });
-        let outside = graph.externals().iter().filter(|edge| {
-            followed.up_to.includes(edge.loads)
-                && followed
-                    .mechanisms
-                    .as_ref()
-                    .is_none_or(|named| named.is_empty() || named.contains(IMPORT_STATEMENT))
-        });
-        files
-            .map(|edge| Hop {
-                from: edge.from.clone(),
-                to: Node::File(edge.to.clone()),
-                certainty: edge.certainty,
-                loads: edge.loads,
-                mechanism: edge.mechanism.clone(),
-            })
-            .chain(outside.map(|edge| Hop {
-                from: edge.file.clone(),
-                to: Node::External(edge.package.clone()),
-                certainty: Certainty::Certain,
-                loads: edge.loads,
-                mechanism: IMPORT_STATEMENT.to_owned(),
-            }))
-            .collect()
-    }
-
-    /// Returns the witness's route and hops: on the certain view, and else
-    /// the possible one, of every route from a node of `from` to a node of
-    /// `to` that passes no node twice and has no step in `avoided`, the
-    /// shortest and then the least by its nodes; each hop the least edge
-    /// that joins its two nodes.
-    pub(super) fn witness(
-        graph: &Graph,
-        from: &Nodes,
-        to: &Nodes,
-        followed: &Followed,
-        avoided: &Nodes,
-    ) -> Option<(Vec<Node>, Vec<Hop>)> {
-        [Certainty::Certain, Certainty::Possible]
-            .into_iter()
-            .find_map(|certainty| {
-                let edges = edges(graph, certainty, followed);
-                let mut best: Option<Vec<Node>> = None;
-                for start in from {
-                    search(&edges, to, avoided, &mut vec![start.clone()], &mut best);
-                }
-                let route = best?;
-                let hops = route
-                    .windows(2)
-                    .map(|pair| {
-                        edges
-                            .iter()
-                            .filter(|hop| {
-                                Node::File(hop.from.clone()) == pair[0] && hop.to == pair[1]
-                            })
-                            .min_by_key(|hop| (hop.certainty, hop.loads, hop.mechanism.clone()))
-                            .cloned()
-                    })
-                    .collect::<Option<Vec<Hop>>>()?;
-                Some((route, hops))
-            })
-    }
-
-    /// Extends `route` by each edge out of its last node, keeping in `best`
-    /// the shortest and least route that ends in `to`; a route stops at its
-    /// first node of `to`, and goes on from no avoided node but its first.
-    fn search(
-        edges: &BTreeSet<Hop>,
-        to: &Nodes,
-        avoided: &Nodes,
-        route: &mut Vec<Node>,
-        best: &mut Option<Vec<Node>>,
-    ) {
-        let last = route.last().cloned().unwrap();
-        if to.contains(&last) {
-            if best
-                .as_ref()
-                .is_none_or(|best| (route.len(), &*route) < (best.len(), best))
-            {
-                *best = Some(route.clone());
-            }
-            return;
-        }
-        if route.len() > 1 && avoided.contains(&last) {
-            return;
-        }
-        for hop in edges
-            .iter()
-            .filter(|hop| Node::File(hop.from.clone()) == last)
-        {
-            if !route.contains(&hop.to) {
-                route.push(hop.to.clone());
-                search(edges, to, avoided, route, best);
-                route.pop();
-            }
-        }
-    }
 }

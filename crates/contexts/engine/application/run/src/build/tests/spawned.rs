@@ -86,10 +86,17 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
         let tree = Refusing::of(plain(), &[]);
         let counted = Mutex::new(0_usize);
 
-        let read = spread(&tree, &parser, &files, threads(4), NO_CACHE, &|thread, _| {
-            *counted.lock().unwrap() += 1;
-            thread < given
-        });
+        let read = spread(
+            &tree,
+            &parser,
+            &files,
+            threads(4),
+            NO_CACHE,
+            &|thread, _| {
+                *counted.lock().unwrap() += 1;
+                thread < given
+            },
+        );
 
         assert_eq!(counted.into_inner().unwrap(), asked, "{given} given");
         assert_eq!(read, one, "{given} given");
@@ -123,10 +130,17 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
         let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
         let asked = Mutex::new(Vec::new());
 
-        let read = spread(&plain(), &parser, &files, threads(4), NO_CACHE, &|_, with| {
-            asked.lock().unwrap().push(with);
-            true
-        });
+        let read = spread(
+            &plain(),
+            &parser,
+            &files,
+            threads(4),
+            NO_CACHE,
+            &|_, with| {
+                asked.lock().unwrap().push(with);
+                true
+            },
+        );
 
         assert_eq!(asked.into_inner().unwrap(), [stack; 4], "{stack} bytes");
         assert_eq!(read, one, "{stack} bytes");

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The pack's codec: what is written is read back, and bytes that are no
-//! pack are read as none, whatever is wrong with them.
+//! pack are read as none, whatever is wrong with them; and a file of the
+//! cache read with care: a pipe or a device gives no bytes, however many
+//! it holds.
 
 use std::collections::BTreeMap;
 
 use ports::Stamp;
 
+use super::opened::bounded;
 use super::pack::{Content, Pack, sealed, written};
 
 /// The stamp of the checks' one stamped path.
@@ -171,4 +174,59 @@ fn a_sealed_pack_of_another_major_out_of_order_or_too_long_is_no_pack() {
         Pack::read(resealed(1, &body)).is_some(),
         "the pack sealed anew as it was is read"
     );
+}
+
+/// A pipe or a device where a file of the cache should be gives no bytes, even where it holds as many as are read.
+///
+/// Scenario: in a fresh folder of the system's for temporary files, a regular file of 16 bytes, a pipe that holds 16 bytes, written through a handle that the test keeps open, and a link to the device of zeros are each read bounded to 16 bytes; and the regular file bounded to 15. Either guard alone, the kind of file asked of its handle or the read bounded by the file's length, keeps the pipe's and the device's bytes out; this test fails where both are gone.
+///
+/// Expected behavior:
+/// - the regular file gives its 16 bytes;
+/// - bounded to 15, it gives none;
+/// - the pipe gives none;
+/// - the link to the device of zeros gives none.
+#[test]
+fn a_pipe_or_a_device_gives_no_bytes_even_where_it_holds_as_many_as_are_read() {
+    use std::io::Write as _;
+    use std::os::unix::fs::symlink;
+    let folder =
+        std::env::temp_dir().join(format!("ordy-cache-disk-opened-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let (regular, pipe, zeros) = (
+        folder.join("regular"),
+        folder.join("pipe"),
+        folder.join("zeros"),
+    );
+    std::fs::write(&regular, [b'a'; 16]).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(&pipe)
+        .status()
+        .unwrap();
+    assert!(made.success(), "the pipe is made");
+    let mut held = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&pipe)
+        .unwrap();
+    held.write_all(&[b'a'; 16]).unwrap();
+    symlink("/dev/zero", &zeros).unwrap();
+
+    let read = [
+        bounded(&regular, 16),
+        bounded(&regular, 15),
+        bounded(&pipe, 16),
+        bounded(&zeros, 16),
+    ];
+
+    drop(held);
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(
+        read[0],
+        Some(vec![b'a'; 16]),
+        "the regular file gives its bytes"
+    );
+    assert_eq!(read[1], None, "bounded below its length, none");
+    assert_eq!(read[2], None, "the pipe gives none");
+    assert_eq!(read[3], None, "the link to the device of zeros gives none");
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Six counts of this thread, so that a test can hold the lookups to asking little of the order and to reading little: the questions put, one for each way and each choice that it is asked to take; the steps taken to answer them, one for each project that a pair of roots asks of and each time a project that waits is looked at; the files visited where ways that are alike are made one; the ways asked whether every order of them loads a file; the names that the walk of the names goes below; and the prefixes read, one for each project that stands first and each group of orders.
+//! Seven counts of this thread, so that a test can hold the lookups to asking little of the order and to reading little: the questions put, one for each way and each choice that it is asked to take; the steps taken to answer them, one for each project that a pair of roots asks of and each time a project that waits is looked at; the files visited where ways that are alike are made one; the readings of a way's files that every order of it loads; the names that the walk of the names goes below; the prefixes read, one for each project that stands first and each group of orders; and the names asked whether one way alone gives them under one folder.
 
 use std::cell::Cell;
 
@@ -53,18 +53,18 @@ pub(in crate::link) fn visited() -> usize {
 }
 
 thread_local! {
-    /// How many ways were asked on this thread whether every order of
-    /// them loads a file.
+    /// How many times the files that every order of a way loads were
+    /// read on this thread.
     static LOOKED: Cell<usize> = const { Cell::new(0) };
 }
 
-/// Counts one way asked whether every order of it loads a file.
+/// Counts one reading of the files that every order of a way loads.
 pub(in crate::link) fn look() {
     LOOKED.with(|looked| looked.set(looked.get() + 1));
 }
 
-/// Returns how many ways were asked on this thread whether every
-/// order of them loads a file, and starts the count again.
+/// Returns how many times the files that every order of a way loads
+/// were read on this thread, and starts the count again.
 pub(in crate::link) fn looked() -> usize {
     LOOKED.with(Cell::take)
 }
@@ -99,4 +99,22 @@ pub(in crate::link) fn read() {
 /// the count again.
 pub(in crate::link) fn prefixes() -> usize {
     READ.with(Cell::take)
+}
+
+thread_local! {
+    /// How many names were asked on this thread whether one way alone
+    /// gives them under one folder.
+    static ALONE: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Counts one name asked whether one way alone gives it under one
+/// folder.
+pub(in crate::link) fn ask_alone() {
+    ALONE.with(|alone| alone.set(alone.get() + 1));
+}
+
+/// Returns how many names were asked on this thread whether one way
+/// alone gives them under one folder, and starts the count again.
+pub(in crate::link) fn asked_alone() -> usize {
+    ALONE.with(Cell::take)
 }

@@ -141,7 +141,8 @@ pub(super) fn folded<'ways>(
         // package on the way: where a shorter prefix gives it too, it is
         // loaded on the way as well.
         let mut its_own = gave.named;
-        for file in way.every.iter().chain(way.some.iter()) {
+        let every = way.every.files();
+        for file in every.iter().chain(way.some.iter()) {
             if its_own == Some(*file) {
                 its_own = None;
             } else {
@@ -150,10 +151,10 @@ pub(super) fn folded<'ways>(
         }
         loaded.extend(gave.named.map(|file| (file, IMPORT_STATEMENT)));
         let unsure = gave.named.filter(|_| !gave.sure);
-        let twice = |file: usize| way.every.iter().filter(|met| **met == file).count() > 1;
+        let twice = |file: usize| every.iter().filter(|met| **met == file).count() > 1;
         let surely = |file: &usize| way.loads(*file) && (Some(*file) != unsure || twice(*file));
         sure = Some(match sure {
-            None => way.every.iter().copied().filter(surely).collect(),
+            None => every.iter().copied().filter(surely).collect(),
             Some(so_far) => so_far.into_iter().filter(surely).collect(),
         });
         match gave.writes {

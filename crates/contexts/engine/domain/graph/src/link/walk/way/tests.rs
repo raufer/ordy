@@ -27,7 +27,7 @@ fn loading(every: &[usize], some: &[usize]) -> Way {
 
 /// Returns the files that `way` is said to load: those on every order, each as many times as it loads it, and those on some.
 fn files(way: &Way) -> (Rc<[usize]>, Rc<[usize]>) {
-    (Rc::clone(&way.every), Rc::clone(&way.some))
+    (way.every.files().into(), Rc::clone(&way.some))
 }
 
 /// Ways that are alike are one way, which loads a file on every order as many times as the fewest of them, and on some where one of them does, or loads it once more.
@@ -61,7 +61,7 @@ fn ways_that_are_alike_are_one_way_of_the_files_that_each_loads_and_those_that_s
         let (mut every, mut some) = (Vec::new(), BTreeSet::new());
         let (mut oftener, mut twice) = (false, false);
         for file in 0..3 {
-            let times = |way: &Way| way.every.iter().filter(|met| **met == file).count();
+            let times = |way: &Way| way.every.files().iter().filter(|met| **met == file).count();
             let least = ways.iter().map(times).min().unwrap();
             let most = ways.iter().map(times).max().unwrap();
             every.extend(std::iter::repeat_n(file, least));

@@ -9,6 +9,10 @@ use super::super::lookup::{Path, Stands};
 use super::super::order::counted;
 use super::super::order::{Group, Orders};
 
+mod every;
+
+pub(in crate::link) use every::Every;
+
 /// One way in which the orders of a group take a prefix of a dotted name
 /// (2.54): what the last part taken is, where the next is looked up, and
 /// what was met on the way.
@@ -33,8 +37,9 @@ pub(in crate::link) struct Way {
     pub(in crate::link) last: Option<usize>,
     /// The files that every order of the way loads, in their order: one
     /// for each prefix that gives a file on every order, so that a file
-    /// that two prefixes give stands twice.
-    pub(in crate::link) every: Rc<[usize]>,
+    /// that two prefixes give stands twice. Read only through
+    /// [`Every::files`], which a test counts.
+    pub(in crate::link) every: Every,
     /// The files that some of its orders load and others do not, or
     /// load for one prefix more than the others.
     pub(in crate::link) some: Rc<[usize]>,
@@ -67,19 +72,15 @@ impl Way {
 
     /// Returns whether every order of the way loads `file`.
     pub(in crate::link) fn loads(&self, file: usize) -> bool {
-        #[cfg(test)]
-        counted::look();
-        self.every.binary_search(&file).is_ok()
+        self.every.files().binary_search(&file).is_ok()
     }
 
     /// Returns whether every order of the way loads `file` before the
     /// last part of the name: for a part other than the one that the
     /// whole name gives.
     pub(in crate::link) fn loads_before_the_last(&self, file: usize) -> bool {
-        #[cfg(test)]
-        counted::look();
         let given = usize::from(self.gives() == Some(file));
-        let times = self.every.iter().filter(|loaded| **loaded == file);
+        let times = self.every.files().iter().filter(|loaded| **loaded == file);
         times.count() > given
     }
 
@@ -94,7 +95,7 @@ impl Way {
     /// of `group`, the next looked up in `path`.
     pub(super) fn taking(&self, stands: Stands, path: Path, group: Group) -> Self {
         let file = stands.file();
-        let mut every = self.every.to_vec();
+        let mut every = self.every.files().to_vec();
         every.extend(file);
         every.sort_unstable();
         Self {
@@ -132,7 +133,7 @@ struct Met {
 fn files_met(ways: &[Way]) -> (Vec<usize>, Vec<usize>) {
     let mut files: BTreeMap<usize, Met> = BTreeMap::new();
     for way in ways {
-        for loads in way.every.chunk_by(|one, next| one == next) {
+        for loads in way.every.files().chunk_by(|one, next| one == next) {
             #[cfg(test)]
             counted::visit(loads.len());
             let Some(file) = loads.first() else {

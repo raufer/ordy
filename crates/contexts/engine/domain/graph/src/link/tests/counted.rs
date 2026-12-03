@@ -194,13 +194,13 @@ fn linking_asks_of_the_holders_of_a_package_once_and_not_once_for_each_project_f
     assert_eq!(of_the_shared, [2 * 9, 2 * 17, 2 * 33]);
 }
 
-/// Ways that are alike are made one by a visit of each file that each of them met, and of no file for each other way.
+/// Ways that are alike are made one by a visit of each file that each of them met, and by one reading of each way's files.
 ///
-/// Scenario: the members are the codebases of 8, 16 and 32 projects that each hold the packages `a` and `a.b`, whose `__init__.py` bind `__path__`, and a module of their own in them. The first project's module is read with the projects in any order, and then the whole codebase is linked; the files visited where ways are made one are counted for each, and, while the module is read, the ways asked whether every order of them loads a file. A way of `a.b` is of one `__init__.py` of `a` and the one of `a.b` beside it, so that no two are alike; the ways of a module are, one for each project, and each met three files: those two and the module.
+/// Scenario: the members are the codebases of 8, 16 and 32 projects that each hold the packages `a` and `a.b`, whose `__init__.py` bind `__path__`, and a module of their own in them. The first project's module is read with the projects in any order, and then the whole codebase is linked; the files visited where ways are made one are counted for each, and, while the module is read, the readings of the files that every order of a way loads, which are read through one door that counts. A way of `a.b` is of one `__init__.py` of `a` and the one of `a.b` beside it, so that no two are alike; the ways of a module are, one for each project, and each met three files: those two and the module.
 ///
 /// Expected behavior:
-/// - the one module is read with three visits for each project: 24, 48 and 96, and no way is asked whether it loads a file: the merge does not look for one file in each way, which would ask each of the ways for each file that each of them met, 8 times 24 for the 8;
-/// - the whole codebase is linked with as many for each of its modules, each read in any order once: three times the square of the projects, 192, 768 and 3,072, for as many names as projects, each of as many ways.
+/// - the one module is read with three visits for each project, 24, 48 and 96, and with four readings of a way's files for each project, 32, 64 and 128;
+/// - the whole codebase is linked with three visits for each project and each of its modules, each read in any order once: three times the square of the projects, 192, 768 and 3,072.
 #[test]
 fn ways_are_made_one_by_one_visit_of_each_file_that_each_of_them_met() {
     let visits = |size: usize| {
@@ -220,9 +220,9 @@ fn ways_are_made_one_by_one_visit_of_each_file_that_each_of_them_met() {
     let of_16 = visits(16);
     let of_32 = visits(32);
 
-    assert_eq!(of_8, ((3 * 8, 0), 3 * 8 * 8));
-    assert_eq!(of_16, ((3 * 16, 0), 3 * 16 * 16));
-    assert_eq!(of_32, ((3 * 32, 0), 3 * 32 * 32));
+    assert_eq!(of_8, ((3 * 8, 4 * 8), 3 * 8 * 8));
+    assert_eq!(of_16, ((3 * 16, 4 * 16), 3 * 16 * 16));
+    assert_eq!(of_32, ((3 * 32, 4 * 32), 3 * 32 * 32));
 }
 
 /// Returns a codebase of `projects` projects, each of one root, its own folder, that holds one package of its own, with a module in it, and shares no name with another.
@@ -326,4 +326,25 @@ fn a_package_that_every_project_lists_is_walked_once_for_them_all() {
         assert!(edges.contains(&module), "{at}");
     }
     assert!(of_the_shared < 150, "{of_the_shared}");
+}
+
+/// A name below the roots that one folder alone holds is asked whether one way alone gives it once, and not once for each project that stands first.
+///
+/// Scenario: the members are the codebases of 8, 16 and 32 projects that each hold one package of their own, with one module in it, which no other holds. The whole codebase, in which no file imports another, is linked, and the names asked whether one way alone gives them under one folder are counted.
+///
+/// Expected behavior:
+/// - each project's package is asked once, by the first project that stands first, and each package's module once, as its package is walked: two for each project, 16, 32 and 64, where asking each package for each project that stands first gives the square of the projects and their number again.
+#[test]
+fn a_name_below_the_roots_that_one_folder_alone_holds_is_asked_of_once() {
+    let asked = |size: usize| {
+        over(&apart(size), |codebase| {
+            counted::asked_alone();
+            link(codebase).unwrap();
+            counted::asked_alone()
+        })
+    };
+
+    let of_each = [8, 16, 32].map(asked);
+
+    assert_eq!(of_each, [2 * 8, 2 * 16, 2 * 32]);
 }

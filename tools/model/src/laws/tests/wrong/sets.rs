@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::graph::{Files, Graph};
 use crate::laws::{Implementation, Model};
 use crate::rules::{Breach, Declared, Form, Holds, Judgment, OnUnits, Rule, State, Subject};
-use crate::selector::{Node, Own, Selector, Set, Unbound};
+use crate::selector::{Node, Own, Refused, Selector, Set, Unbound};
 
 /// The one place in which each implementation is wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +33,17 @@ pub(crate) enum Wrong {
     UnitsJoinAsFiles,
     /// A set holds the first package given alone: selector 1.5.
     FirstPackage,
+    /// A selector is read with the two parts of an `intersect` swapped:
+    /// selector 8.27.
+    SwapsWhatItReads,
+    /// The first operand of an operation has no parentheses: selector 8.27.
+    NoParentheses,
+    /// A relative path is read from the top: selector 8.25.
+    ReadsFromTheTop,
+    /// A reach is read with no set to avoid: selector 8.27.
+    ReadsNoAvoided,
+    /// A call is written with no point: selector 8.28.
+    WritesNoPoint,
     /// A rule's sign is that of its sets with none to avoid: rules 4.5.
     SignOfNoneAvoided,
 }
@@ -72,6 +83,18 @@ fn rewritten(set: &Selector, at: &dyn Fn(Selector) -> Selector) -> Selector {
 fn avoiding_nothing(mut selector: Selector) -> Selector {
     if let Selector::Reach(_, own) | Selector::Dependents(_, own) = &mut selector {
         own.avoiding = None;
+    }
+    selector
+}
+
+/// Returns `selector` with no point of its own, where it is a call that takes
+/// one.
+fn without_a_point(mut selector: Selector) -> Selector {
+    if let Selector::Reach(_, own) | Selector::Dependents(_, own) = &mut selector {
+        own.when = None;
+    }
+    if let Selector::Imports(_, when) | Selector::Importers(_, when) = &mut selector {
+        *when = None;
     }
     selector
 }
@@ -192,8 +215,47 @@ impl Implementation for WrongSets {
             Wrong::FilesKeepPackages => of(&sets_for_files),
             Wrong::UnitsJoinAsFiles => of(&unions_of_files),
             Wrong::FirstPackage => Ok(first_package(graph, Model.set(graph, selector)?)),
-            Wrong::SignOfNoneAvoided => Model.set(graph, selector),
+            Wrong::SignOfNoneAvoided
+            | Wrong::SwapsWhatItReads
+            | Wrong::NoParentheses
+            | Wrong::ReadsFromTheTop
+            | Wrong::ReadsNoAvoided
+            | Wrong::WritesNoPoint => Model.set(graph, selector),
         }
+    }
+    fn read(&self, text: &str, base: &str) -> Result<Selector, Refused> {
+        let base = if self.0 == Wrong::ReadsFromTheTop {
+            ""
+        } else {
+            base
+        };
+        let read = Model.read(text, base)?;
+        Ok(if self.0 == Wrong::SwapsWhatItReads {
+            rewritten(&read, &|selector| {
+                if let Selector::Intersection(one, other) = selector {
+                    return Selector::Intersection(other, one);
+                }
+                selector
+            })
+        } else if self.0 == Wrong::ReadsNoAvoided {
+            rewritten(&read, &avoiding_nothing)
+        } else {
+            read
+        })
+    }
+    fn canonical(&self, selector: &Selector) -> Option<String> {
+        if self.0 == Wrong::NoParentheses {
+            return Model
+                .canonical(selector)
+                .map(|text| match text.strip_prefix('(') {
+                    Some(rest) => rest.replacen(')', "", 1),
+                    None => text,
+                });
+        }
+        if self.0 == Wrong::WritesNoPoint {
+            return Model.canonical(&rewritten(selector, &|selector| without_a_point(selector)));
+        }
+        Model.canonical(selector)
     }
     fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
         Model.judge(graph, rule)

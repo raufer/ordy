@@ -5,15 +5,17 @@
 //! [`Model`]'s answers; `harness.rs` runs a property over a range of seeds
 //! and gives an [`Outcome`]; `random.rs` and `strategy.rs` make the cases,
 //! `strategy/derived.rs` the graphs that a law compares with a case's own,
-//! `strategy/universes.rs` the universes of a rule, and `strategy/sets.rs`
-//! trees, and selectors and rules of the whole selector page;
+//! `strategy/universes.rs` the universes of a rule, `strategy/sets.rs`
+//! trees, and selectors and rules of the whole selector page, and
+//! `strategy/spelled.rs` the texts that write a selector, and broken ones;
 //! `held.rs` says what broke a law, and what a case that held met.
 //! Each other file is one law, named for what it says, and holds statements
 //! of the pages: `verdicts.rs` the three verdicts (section 5 of the rules
 //! page), `signs.rs` a rule's sign (4.5 of the rules page), `algebra.rs` the
 //! algebra of selectors (sections 2 and 3 of the selector page), `sets.rs`
 //! four of sets that hold packages or units and of sets to avoid (1.5, 2.1
-//! to 2.6, 3.17 to 3.25 and section 7 of that page), `units.rs`
+//! to 2.6, 3.17 to 3.25 and section 7 of that page), `spelled.rs` that the written form reads
+//! back (8.25, 8.27 and 8.28 of that page), `units.rs`
 //! what the unit graph proves (section 6 of the rules page), `order.rs` that
 //! no answer depends on order (8.1 of the rules page, 3.5 to 3.7 of the
 //! graph page), with the strategy that gives a rule in another order, `comparison.rs` two graphs compared (section 7 of the
@@ -46,6 +48,7 @@ mod points;
 mod random;
 mod sets;
 mod signs;
+mod spelled;
 mod strategy;
 mod units;
 mod verdicts;
@@ -73,10 +76,11 @@ pub use sets::{
     sets_that_hold_packages_are_an_algebra, units_and_files_go_there_and_back,
 };
 pub use signs::{a_rule_holds_where_its_sign_says, a_rule_of_wider_sets_holds_where_its_sign_says};
+pub use spelled::the_written_form_reads_back;
 pub use strategy::{
-    Hand, MECHANISMS, Mix, at_a_negative_place, between, changed, edge, followed, graph, grown,
-    lacking, larger, later, learnt, named, nested, rewired, rule, selector, set, shuffled, smaller,
-    subject, tree, universe, wide_rule,
+    Hand, MECHANISMS, Mix, at_a_negative_place, between, broken, changed, edge, followed, graph,
+    grown, lacking, larger, later, learnt, named, nested, rewired, rule, selector, set, shuffled,
+    smaller, spelled, subject, tree, universe, wide_rule,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

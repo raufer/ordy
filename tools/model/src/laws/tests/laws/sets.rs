@@ -4,7 +4,8 @@
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_route_passes_nothing_of_the_set_that_it_avoids,
     a_rule_of_wider_sets_holds_where_its_sign_says, a_set_depends_on_no_order, check,
-    sets_that_hold_packages_are_an_algebra, units_and_files_go_there_and_back,
+    sets_that_hold_packages_are_an_algebra, the_written_form_reads_back,
+    units_and_files_go_there_and_back,
 };
 
 use super::super::wrong::sets::{Wrong, WrongSets};
@@ -118,5 +119,26 @@ fn a_rule_of_wider_sets_holds_where_its_sign_says_and_not_where_the_sign_reads_n
     assert_holds_on_the_model_alone(
         a_rule_of_wider_sets_holds_where_its_sign_says,
         &[(Wrong::SignOfNoneAvoided, "rules 4.5, on larger graphs")],
+    );
+}
+
+/// The written form reads back on the model, and the law fails where a text is read or written as another selector.
+///
+/// Scenario: `the_written_form_reads_back` runs over the seeds 0 to 999 on the model, and on implementations that read an intersection with its operands swapped, write a first operand with no parentheses, read a relative path from the top, read a reach with no set to avoid, and write a call with no point.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - on the five it is broken at 8.27, at 8.27, at 8.25, at 8.27 and at 8.28 of the selector page, and each exits `1`.
+#[test]
+fn the_written_form_reads_back_on_the_model_and_not_where_another_selector_is_read_or_written() {
+    assert_holds_on_the_model_alone(
+        the_written_form_reads_back,
+        &[
+            (Wrong::SwapsWhatItReads, "selector 8.27"),
+            (Wrong::NoParentheses, "selector 8.27"),
+            (Wrong::ReadsFromTheTop, "selector 8.25"),
+            (Wrong::ReadsNoAvoided, "selector 8.27"),
+            (Wrong::WritesNoPoint, "selector 8.28"),
+        ],
     );
 }

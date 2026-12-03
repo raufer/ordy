@@ -3,7 +3,7 @@
 
 use crate::graph::{Files, Graph};
 use crate::rules::{self, Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
-use crate::selector::{self, Selector, Set, Unbound};
+use crate::selector::{self, Refused, Selector, Set, Unbound};
 
 /// What an implementation of the three pages answers. Each law of
 /// [`crate::laws`] is a property of these answers, so that the model and
@@ -27,6 +27,22 @@ pub trait Implementation {
     /// Returns [`Unbound`] as [`Implementation::select`] does.
     fn set(&self, graph: &Graph, selector: &Selector) -> Result<Set, Unbound> {
         selector::set(selector, graph, rules::strict(), None)
+    }
+
+    /// Returns the selector that `text` writes, its paths read from the folder
+    /// `base`.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the text writes none.
+    fn read(&self, text: &str, base: &str) -> Result<Selector, Refused> {
+        selector::read(text, base)
+    }
+
+    /// Returns the canonical form of `selector`, and `None` where no text
+    /// writes it.
+    fn canonical(&self, selector: &Selector) -> Option<String> {
+        selector::canonical(selector)
     }
 
     /// Returns the judgment of `rule` on `graph`.

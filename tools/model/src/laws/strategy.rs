@@ -13,10 +13,12 @@ use super::random::Random;
 
 mod derived;
 mod sets;
+mod spelled;
 mod universes;
 
 pub use derived::{between, changed, lacking, larger, learnt, rewired, shuffled, smaller};
 pub use sets::{grown, set, tree, wide_rule};
+pub use spelled::{broken, spelled};
 pub use universes::{named, nested, universe};
 
 /// Whether a selector may name a member in hand: `self` and `siblings(self)`.

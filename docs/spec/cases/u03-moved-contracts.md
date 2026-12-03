@@ -22,7 +22,7 @@ The selector of the dependents of the library, asked outside a rule, follows eve
 
 Sketches:
 
-- **Sketch, [`rules.md`](../rules.md) 9:** how a contract is read into a rule file, and how `direct`, a point, the tests and a universe that the rule names are spelled there. Here each rule is written in the pages' words, and the contract's universe as the list of the files of its modules.
+- **Sketch, [`rules.md`](../rules.md) 9:** how a contract is read into a rule file, and how `direct`, a point, the tests and a universe that the rule names are spelled there. Here each rule is written in the pages' words, and the contract's universe as the union of the folders that hold its modules on this tree, from the top, `//contexts/billing union //contexts/orders/application union //sdk`: the union does not follow a module folder added later, as the contract's graph would.
 - **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its statements; here each edge is written out as 2.21 and 2.22 give it for the second layer's statements, `from sdk.pay import client` naming `sdk/pay/client.py` and loading `sdk/pay/__init__.py` on the way, with the hop word that the order of 2.6 gives where its statement stands, and less what the graph leaves out: the contexts' own `__init__.py` files and `sdk/__init__.py`, with the edges by a parent package to them, and the edge by a parent package, for types only, from `charge.py` to `sdk/pay/__init__.py`.
 
 ```toml layer-1
@@ -56,7 +56,7 @@ id = "only-the-gateway-loads-the-sdk"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = "sdk/pay"
+to = "//sdk/pay"
 when = "loaded"
 
 [[rules]]
@@ -64,7 +64,7 @@ id = "only-the-gateway-names-the-sdk"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = "sdk/pay"
+to = "//sdk/pay"
 direct = true
 when = "loaded"
 
@@ -73,7 +73,7 @@ id = "only-the-gateway-names-the-sdk-even-for-types"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = "sdk/pay"
+to = "//sdk/pay"
 direct = true
 
 [[rules]]
@@ -81,7 +81,7 @@ id = "only-the-gateway-names-the-sdk-tests-included"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = "sdk/pay"
+to = "//sdk/pay"
 direct = true
 when = "loaded"
 tests = true
@@ -91,29 +91,29 @@ id = "only-the-gateway-names-the-sdk-in-the-contract"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = "sdk/pay"
+to = "//sdk/pay"
 direct = true
 when = "loaded"
-universe = "contexts/billing union contexts/orders/application union sdk"
+universe = "//contexts/billing union //contexts/orders/application union //sdk"
 
 [[rules]]
 id = "only-the-gateway-loads-the-sdk-in-the-contract"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = "sdk/pay"
+to = "//sdk/pay"
 when = "loaded"
-universe = "contexts/billing union contexts/orders/application union sdk"
+universe = "//contexts/billing union //contexts/orders/application union //sdk"
 
 [[rules]]
 id = "only-the-gateway-names-the-sdk-in-every-file-of-the-roots"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "contexts/orders/scripts/seed.py", "tests/test_checkout.py"]
 grain = "files"
-to = "sdk/pay"
+to = "//sdk/pay"
 direct = true
 when = "loaded"
-universe = "contexts union sdk"
+universe = "//contexts union //sdk"
 
 # On loads, checkout reaches both files of the library; charge's import for types only is not followed, and neither test is judged.
 [[judged]]

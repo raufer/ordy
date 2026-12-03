@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each text that writes no selector, with the byte at which it is refused and why (8.5, 8.8, 8.11, 8.13, 8.18, 8.19, 8.21 to 8.24 and 8.29 of `docs/spec/selector.md`).
+//! Each text that writes no selector, with the byte at which it is refused and why (8.5, 8.8, 8.11, 8.13, 8.16, 8.18, 8.19, 8.21 to 8.24 and 8.29 of `docs/spec/selector.md`).
 
 use crate::laws::{Hand, Mix, Random, broken, set, spelled, tree};
-use crate::selector::{Place, Why, read};
+use crate::selector::{Place, Selector, Why, read};
 
 /// Returns the byte at which `text`, read from the folder `shop`, is
 /// refused, and why.
@@ -250,9 +250,45 @@ fn a_path_that_climbs_above_the_top_or_has_one_slash_or_climbs_from_a_glob_is_re
     }
 }
 
+/// An external package's name with an empty part is refused, as no dotted name.
+///
+/// Scenario: `ext:` with a name that ends with a dot, one that begins with one, one that holds two together in double quotes, and one dot alone.
+///
+/// Expected behavior:
+/// - each is refused at the byte where its `ext:` starts, as no dotted name.
+#[test]
+fn an_external_package_with_an_empty_part_is_refused() {
+    for (text, at) in [
+        ("ext:google.", 0),
+        ("//a union ext:.google", 10),
+        ("ext:\"google..cloud\"", 0),
+        ("ext:.", 0),
+    ] {
+        assert_eq!(refused(text), (at, Why::NotDotted), "{text}");
+    }
+}
+
+/// A path read from a home that climbs above the top is refused, and one from the top is read from any home.
+///
+/// Scenario: the path `x` is read from the homes `..` and `a/../..`; an operation of a path from the top and one from the home, from `..`; and a path from the top, from `..`.
+///
+/// Expected behavior:
+/// - each path from the home is refused at the byte where it starts, as read from a home that climbs above the top;
+/// - the path from the top is read.
+#[test]
+fn a_path_read_from_a_home_that_climbs_above_the_top_is_refused() {
+    let refusal =
+        |text: &str, home: &str| read(text, home).map_err(|refused| (refused.at, refused.why));
+
+    assert_eq!(refusal("x", ".."), Err((0, Why::HomeClimbs)));
+    assert_eq!(refusal("x", "a/../.."), Err((0, Why::HomeClimbs)));
+    assert_eq!(refusal("//a union x", ".."), Err((10, Why::HomeClimbs)));
+    assert_eq!(read("//a", ".."), Ok(Selector::paths(&["a"])));
+}
+
 /// Sixty-five parentheses and calls within each other are refused at the sixty-fifth.
 ///
-/// Scenario: a path is read inside 65 pairs of parentheses, inside 65 calls of `units`, and inside 64 parentheses as a call's argument.
+/// Scenario: a path is read inside 65 pairs of parentheses, inside 65 calls of `units`, and inside 64 parentheses as a call's argument; and `siblings(self)` inside 64 parentheses, its own the 65th.
 ///
 /// Expected behavior:
 /// - each is refused as too deep, at the 65th opening parenthesis.
@@ -265,6 +301,8 @@ fn sixty_five_parentheses_and_calls_within_each_other_are_refused() {
     assert_eq!(refused(&parentheses), (64, Why::TooDeep));
     assert_eq!(refused(&calls), (64 * 6 + 5, Why::TooDeep));
     assert_eq!(refused(&both), (64 + 5, Why::TooDeep));
+    let siblings = format!("{}siblings(self){}", "(".repeat(64), ")".repeat(64));
+    assert_eq!(refused(&siblings), (64 + 8, Why::TooDeep));
 }
 
 /// A text broken in one place is read, or is refused at a byte of it.

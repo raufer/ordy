@@ -23,7 +23,7 @@ fn path(path: &str) -> Selector {
 ///
 /// Expected behavior:
 /// - each of the first is the atom of its name;
-/// - each of the last four is a path, read from the base.
+/// - each of the last four is a path, read from the home.
 #[test]
 fn each_atom_is_read_by_its_prefix_or_word_and_any_other_word_is_a_path() {
     assert_eq!(reads("//a.py"), path("a.py"));
@@ -160,14 +160,14 @@ fn each_call_is_read_with_the_options_that_it_takes_in_any_order() {
     }
 }
 
-/// A path is read from the base, or from the top where it begins with `//`, its dots and its empty parts read away.
+/// A path is read from the home, or from the top where it begins with `//`, its dots and its empty parts read away.
 ///
-/// Scenario: from the folder `shop/web`, a path, one with dots, one with two dots, one that climbs to the top, the base itself by one dot and the top by `//`, paths with empty parts, and globs, one of which `..` follows a part before.
+/// Scenario: from the folder `shop/web`, a path, one with dots, one with two dots, one that climbs to the top, the home itself by one dot and the top by `//`, paths with empty parts, and globs, one of which `..` follows a part before.
 ///
 /// Expected behavior:
 /// - each is the path from the top that its parts give.
 #[test]
-fn a_path_is_read_from_the_base_or_the_top_with_its_dots_read_away() {
+fn a_path_is_read_from_the_home_or_the_top_with_its_dots_read_away() {
     for (text, from_the_top) in [
         ("a.py", "shop/web/a.py"),
         ("./a.py", "shop/web/a.py"),
@@ -190,13 +190,34 @@ fn a_path_is_read_from_the_base_or_the_top_with_its_dots_read_away() {
     assert_eq!(read("a.py", ""), Ok(path("a.py")));
 }
 
+/// A home is read as a path is, its dots and its empty parts read away.
+///
+/// Scenario: the path `x` and one from the top are read from the homes `.`, `./shop/`, `a/../shop`, `shop/web/..` and `shop/./web//`.
+///
+/// Expected behavior:
+/// - `x` is `x` from the top, from the first; `shop/x` from the next three; and `shop/web/x` from the last;
+/// - the path from the top is that path from each.
+#[test]
+fn a_home_is_read_as_a_path_is() {
+    for (home, x) in [
+        (".", "x"),
+        ("./shop/", "shop/x"),
+        ("a/../shop", "shop/x"),
+        ("shop/web/..", "shop/x"),
+        ("shop/./web//", "shop/web/x"),
+    ] {
+        assert_eq!(read("x", home), Ok(path(x)), "{home}");
+        assert_eq!(read("//a", home), Ok(path("a")), "{home}");
+    }
+}
+
 /// What stands in double quotes is a path or a name whole, and never a word of the form.
 ///
 /// Scenario: paths and names that hold each character which ends a word are read in double quotes, and so are the words `union`, `reach` and `self`, a word with a colon, and no character.
 ///
 /// Expected behavior:
-/// - each is the path or the name whole, a path read from the base;
-/// - no character is the base itself.
+/// - each is the path or the name whole, a path read from the home;
+/// - no character is the home itself.
 #[test]
 fn what_stands_in_double_quotes_is_read_whole_and_never_as_a_word_of_the_form() {
     for held in [
@@ -227,7 +248,7 @@ fn what_stands_in_double_quotes_is_read_whole_and_never_as_a_word_of_the_form() 
 /// Scenario: each word of the form is read after `./`, and so are `unit:a` and `a:b`; and a path whose second part has a colon is read with none.
 ///
 /// Expected behavior:
-/// - each is a path, from the base.
+/// - each is a path, from the home.
 #[test]
 fn a_dot_and_a_slash_before_a_word_of_the_form_make_it_a_path() {
     for word in [
@@ -276,10 +297,10 @@ fn white_space_between_words_is_not_read() {
 
 /// Sixty-four parentheses and calls within each other are read.
 ///
-/// Scenario: a path is read inside 64 pairs of parentheses, inside 64 calls of `units`, and, inside 63 parentheses, as a call's set to avoid; and in a union of 1,000 paths, which nests nothing.
+/// Scenario: a path is read inside 64 pairs of parentheses, inside 64 calls of `units`, and, inside 63 parentheses, as a call's set to avoid; in a union of 1,000 paths, which nests nothing; and `siblings(self)` is read inside 63 parentheses, its own the 64th.
 ///
 /// Expected behavior:
-/// - the first is the path, and each of the others is read.
+/// - the first is the path, the last the siblings of the member, and each of the others is read.
 #[test]
 fn sixty_four_parentheses_and_calls_within_each_other_are_read() {
     let parentheses = format!("{}//a{}", "(".repeat(64), ")".repeat(64));
@@ -295,4 +316,12 @@ fn sixty_four_parentheses_and_calls_within_each_other_are_read() {
     assert!(read(&calls, "").is_ok());
     assert!(read(&avoided, "").is_ok());
     assert!(read(&long, "").is_ok());
+    assert_eq!(
+        reads(&format!(
+            "{}siblings(self){}",
+            "(".repeat(63),
+            ")".repeat(63)
+        )),
+        Selector::Siblings
+    );
 }

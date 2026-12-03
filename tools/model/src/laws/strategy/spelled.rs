@@ -8,11 +8,11 @@ use super::super::random::Random;
 
 /// Returns a text that writes `selector`, each place of it spelled at
 /// random: the spaces between its words; parentheses that nothing asks for;
-/// a path from the top, or from `base` where it is under it, in quotes or
+/// a path from the top, or from `home` where it is under it, in quotes or
 /// not; and the two orders of two options. `None` where no text writes it.
 #[must_use]
-pub fn spelled(random: &mut Random, selector: &Selector, base: &str) -> Option<String> {
-    let text = operand(random, selector, base, Beside::Nothing)?;
+pub fn spelled(random: &mut Random, selector: &Selector, home: &str) -> Option<String> {
+    let text = operand(random, selector, home, Beside::Nothing)?;
     Some(format!("{}{text}{}", gap(random), gap(random)))
 }
 
@@ -45,8 +45,8 @@ fn space(random: &mut Random) -> &'static str {
 
 /// Returns `selector` spelled, in the parentheses that what stands beside it
 /// asks for, and once in four in more.
-fn operand(random: &mut Random, selector: &Selector, base: &str, beside: Beside) -> Option<String> {
-    let (text, operator) = written(random, selector, base)?;
+fn operand(random: &mut Random, selector: &Selector, home: &str, beside: Beside) -> Option<String> {
+    let (text, operator) = written(random, selector, home)?;
     let needed = match (operator, beside) {
         (Some(_), Beside::Before) => true,
         (Some(inner), Beside::After(outer)) => inner != outer,
@@ -63,16 +63,16 @@ fn operand(random: &mut Random, selector: &Selector, base: &str, beside: Beside)
 fn written(
     random: &mut Random,
     selector: &Selector,
-    base: &str,
+    home: &str,
 ) -> Option<(String, Option<&'static str>)> {
     let operation = |random: &mut Random, one: &Selector, word: &'static str, other: &Selector| {
-        let first = operand(random, one, base, Beside::After(word))?;
-        let second = operand(random, other, base, Beside::Before)?;
+        let first = operand(random, one, home, Beside::After(word))?;
+        let second = operand(random, other, home, Beside::Before)?;
         let (before, after) = (space(random), space(random));
         Some((format!("{first}{before}{word}{after}{second}"), Some(word)))
     };
     let call = |random: &mut Random, word: &str, set: &Selector, own: &Own| {
-        called(random, word, set, own, base).map(|text| (text, None))
+        called(random, word, set, own, home).map(|text| (text, None))
     };
     let at = |when: &Option<Point>| Own {
         when: *when,
@@ -82,7 +82,7 @@ fn written(
         Selector::Paths(paths) => {
             let (last, rest) = paths.split_last()?;
             if rest.is_empty() {
-                return Some((path(random, last, base)?, None));
+                return Some((path(random, last, home)?, None));
             }
             let rest = Selector::Paths(rest.to_vec());
             operation(random, &rest, "union", &Selector::paths(&[last]))
@@ -111,12 +111,12 @@ fn called(
     word: &str,
     set: &Selector,
     own: &Own,
-    base: &str,
+    home: &str,
 ) -> Option<String> {
     if own.mechanisms.is_some() {
         return None;
     }
-    let set = operand(random, set, base, Beside::Nothing)?;
+    let set = operand(random, set, home, Beside::Nothing)?;
     let mut options = Vec::new();
     if let Some(point) = own.when {
         let point = match point {
@@ -127,7 +127,7 @@ fn called(
         options.push(format!("when{}={}{point}", gap(random), gap(random)));
     }
     if let Some(avoided) = &own.avoiding {
-        let avoided = operand(random, avoided, base, Beside::Nothing)?;
+        let avoided = operand(random, avoided, home, Beside::Nothing)?;
         options.push(format!("avoiding{}={}{avoided}", gap(random), gap(random)));
     }
     if random.one_in(2) {
@@ -145,16 +145,16 @@ fn called(
     Some(text)
 }
 
-/// Returns the path `from_the_top` spelled from the top, or from `base`
+/// Returns the path `from_the_top` spelled from the top, or from `home`
 /// where it is under it or above it.
-fn path(random: &mut Random, from_the_top: &str, base: &str) -> Option<String> {
+fn path(random: &mut Random, from_the_top: &str, home: &str) -> Option<String> {
     let under = from_the_top
-        .strip_prefix(base)
+        .strip_prefix(home)
         .and_then(|rest| rest.strip_prefix('/'));
     let text = match under {
         Some(rest) if random.one_in(2) => format!("./{rest}"),
         None if random.one_in(3) => {
-            let folders = base.split('/').filter(|part| !part.is_empty());
+            let folders = home.split('/').filter(|part| !part.is_empty());
             let above = "../".repeat(folders.count());
             format!("{above}./{from_the_top}")
         }

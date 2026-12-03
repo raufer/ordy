@@ -46,6 +46,9 @@ pub enum Reason {
     NotUnquoted,
     /// What follows `unit:` or `ext:` is missing.
     NoName,
+    /// What follows `ext:` is no dotted name: a part between its dots, or
+    /// before or after them, is empty.
+    NotDotted,
     /// An option is missing after a `,`.
     NoOption,
     /// The `=` or the value of an option is missing.
@@ -86,6 +89,8 @@ pub enum Reason {
     },
     /// A path climbs above the codebase's top.
     Climbs,
+    /// A path is read from a home that climbs above the codebase's top.
+    HomeClimbs,
     /// A path begins with one `/`.
     OneSlash,
     /// A `..` of a path would take away a part that holds `*`.
@@ -213,6 +218,9 @@ impl Display for Reason {
             Self::NoName => {
                 "a name is missing. Write it against its prefix, with no space between the two."
             }
+            Self::NotDotted => {
+                "what follows `ext:` is no dotted name: one of its parts is empty. Write the package's parts with one dot between each two."
+            }
             Self::NoOption => "an option is missing. Write it after the `,`, or leave the `,` out.",
             Self::NoValue => "an option has no value. Write `=` and the value after its key.",
             Self::NotSelf => {
@@ -227,8 +235,11 @@ impl Display for Reason {
             Self::Climbs => {
                 "a path climbs above the codebase's top. Write a path of the codebase, from its top with `//`."
             }
+            Self::HomeClimbs => {
+                "a path is read from a home that climbs above the codebase's top. Read the selector from a folder of the codebase, or write the path from its top with `//`."
+            }
             Self::OneSlash => {
-                "a path begins with one `/`. Write a path from the codebase's top with `//`, or one from the base with no `/`."
+                "a path begins with one `/`. Write a path from the codebase's top with `//`, or one from the selector's home with no `/`."
             }
             Self::UpFromAGlob => {
                 "a `..` stands after a part that holds `*`. Write the path without the part and the `..`."

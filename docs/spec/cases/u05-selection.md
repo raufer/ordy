@@ -58,12 +58,12 @@ possible = [
 
 [[selected]]
 on = "base"
-selector = "dependents(tests/api/conftest.py union shop/prices.yaml union uv.lock union shop/rates.py union tests/api/test_orders.py) intersect kind:test"
+selector = "dependents(//tests/api/conftest.py union //shop/prices.yaml union //uv.lock union //shop/rates.py union //tests/api/test_orders.py) intersect kind:test"
 files = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/test_rates.py"]
 
 [[selected]]
 on = "head"
-selector = "dependents(tests/api/conftest.py union shop/prices.yaml union uv.lock union shop/rates.py union tests/api/test_orders.py) intersect kind:test"
+selector = "dependents(//tests/api/conftest.py union //shop/prices.yaml union //uv.lock union //shop/rates.py union //tests/api/test_orders.py) intersect kind:test"
 files = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/api/test_orders.py", "tests/test_rates.py"]
 ```
 

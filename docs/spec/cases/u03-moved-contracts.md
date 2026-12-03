@@ -56,7 +56,7 @@ id = "only-the-gateway-loads-the-sdk"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = ["sdk/pay/__init__.py", "sdk/pay/client.py"]
+to = "sdk/pay"
 when = "loaded"
 
 [[rules]]
@@ -64,7 +64,7 @@ id = "only-the-gateway-names-the-sdk"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = ["sdk/pay/__init__.py", "sdk/pay/client.py"]
+to = "sdk/pay"
 direct = true
 when = "loaded"
 
@@ -73,7 +73,7 @@ id = "only-the-gateway-names-the-sdk-even-for-types"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = ["sdk/pay/__init__.py", "sdk/pay/client.py"]
+to = "sdk/pay"
 direct = true
 
 [[rules]]
@@ -81,7 +81,7 @@ id = "only-the-gateway-names-the-sdk-tests-included"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = ["sdk/pay/__init__.py", "sdk/pay/client.py"]
+to = "sdk/pay"
 direct = true
 when = "loaded"
 tests = true
@@ -91,51 +91,29 @@ id = "only-the-gateway-names-the-sdk-in-the-contract"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = ["sdk/pay/__init__.py", "sdk/pay/client.py"]
+to = "sdk/pay"
 direct = true
 when = "loaded"
-universe = [
-  "contexts/billing/domain/charge.py",
-  "contexts/billing/infrastructure/gateway.py",
-  "contexts/orders/application/checkout.py",
-  "contexts/orders/application/test_totals.py",
-  "sdk/pay/__init__.py",
-  "sdk/pay/client.py",
-]
+universe = "contexts/billing union contexts/orders/application union sdk"
 
 [[rules]]
 id = "only-the-gateway-loads-the-sdk-in-the-contract"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "tests/test_checkout.py"]
 grain = "files"
-to = ["sdk/pay/__init__.py", "sdk/pay/client.py"]
+to = "sdk/pay"
 when = "loaded"
-universe = [
-  "contexts/billing/domain/charge.py",
-  "contexts/billing/infrastructure/gateway.py",
-  "contexts/orders/application/checkout.py",
-  "contexts/orders/application/test_totals.py",
-  "sdk/pay/__init__.py",
-  "sdk/pay/client.py",
-]
+universe = "contexts/billing union contexts/orders/application union sdk"
 
 [[rules]]
 id = "only-the-gateway-names-the-sdk-in-every-file-of-the-roots"
 form = "forbid"
 subject = ["contexts/billing/domain/charge.py", "contexts/orders/application/checkout.py", "contexts/orders/application/test_totals.py", "contexts/orders/scripts/seed.py", "tests/test_checkout.py"]
 grain = "files"
-to = ["sdk/pay/__init__.py", "sdk/pay/client.py"]
+to = "sdk/pay"
 direct = true
 when = "loaded"
-universe = [
-  "contexts/billing/domain/charge.py",
-  "contexts/billing/infrastructure/gateway.py",
-  "contexts/orders/application/checkout.py",
-  "contexts/orders/application/test_totals.py",
-  "contexts/orders/scripts/seed.py",
-  "sdk/pay/__init__.py",
-  "sdk/pay/client.py",
-]
+universe = "contexts union sdk"
 
 # On loads, checkout reaches both files of the library; charge's import for types only is not followed, and neither test is judged.
 [[judged]]

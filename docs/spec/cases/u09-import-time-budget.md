@@ -63,7 +63,7 @@ certain = [
 [[rules]]
 id = "the-api-starts-light"
 form = "bound"
-count = { reach = ["hosts/api.py"], when = "at-import" }
+count = "reach(hosts/api.py, when=at-import)"
 at_most = 4
 
 [[judged]]
@@ -98,19 +98,19 @@ breaches = [
 # What the API loads at import on the wider head, as the first command asks it.
 [[selected]]
 on = "wider"
-selector = { reach = ["hosts/api.py"], when = "at-import" }
+selector = "reach(hosts/api.py, when=at-import)"
 files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/report.py"]
 
 # Up to `loaded`, the imports inside the function are followed, and neither import for types only.
 [[selected]]
 on = "wider"
-selector = { reach = ["hosts/api.py"], when = "loaded" }
+selector = "reach(hosts/api.py, when=loaded)"
 files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/sheet.py"]
 
 # Asked with no point, the reach follows every edge.
 [[selected]]
 on = "wider"
-selector = { reach = ["hosts/api.py"] }
+selector = "reach(hosts/api.py)"
 files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/sheet.py", "shop/stubs.py", "shop/types.py"]
 ```
 

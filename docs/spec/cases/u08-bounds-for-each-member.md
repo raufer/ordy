@@ -52,28 +52,25 @@ certain = [
 [[rules]]
 id = "one-host-per-router"
 form = "bound"
-subject = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+subject = "contexts/*/api/router.py"
 grain = "files"
-count = { intersection = [{ importers = "self" }, ["hosts/web/main.py", "hosts/worker/main.py"]] }
+count = "importers(self) intersect hosts"
 at_least = 1
 at_most = 1
 
 [[rules]]
 id = "two-tests-per-router"
 form = "bound"
-subject = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+subject = "contexts/*/api/router.py"
 grain = "files"
-count = { intersection = [{ dependents = "self" }, { kind = "test" }] }
+count = "dependents(self) intersect kind:test"
 at_least = 2
 tests = true
 
 [[rules]]
 id = "nothing-unused"
 form = "bound"
-count = { difference = [
-  { kind = "source" },
-  { reach = { union = [["hosts/web/main.py", "hosts/worker/main.py"], { kind = "test" }] } },
-] }
+count = "kind:source except reach(hosts union kind:test)"
 at_most = 0
 tests = true
 
@@ -82,12 +79,12 @@ id = "kernel-loads-no-router"
 form = "forbid"
 subject = ["kernel/app.py"]
 grain = "files"
-to = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+to = "contexts/*/api/router.py"
 
 [[rules]]
 id = "web-beyond-worker"
 form = "bound"
-count = { difference = [{ reach = ["hosts/web/main.py"] }, { reach = ["hosts/worker/main.py"] }] }
+count = "reach(hosts/web) except reach(hosts/worker)"
 at_most = 2
 
 [[judged]]

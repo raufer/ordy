@@ -78,6 +78,13 @@ impl<'bytes, R: Role> View<'bytes, R> {
         self.graph
     }
 
+    /// Returns the graph that the view reads, borrowed: a walk asks it of
+    /// each file that it meets, and a graph is some hundreds of bytes to
+    /// copy.
+    pub(crate) const fn graph_borrowed(&self) -> &Graph<'bytes, R> {
+        &self.graph
+    }
+
     /// Returns whether the view follows `edge`, an edge of its graph.
     #[must_use]
     pub fn follows(&self, edge: &Edge<R>) -> bool {

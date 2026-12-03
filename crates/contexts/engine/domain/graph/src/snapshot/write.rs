@@ -12,13 +12,15 @@ use super::owned::Snapshot;
 use crate::kind::Kind;
 
 /// An edge row as a snapshot keeps it: one file's edges of one manner
-/// and one line, one into each file of a target set.
+/// and one line, into one file or one into each file of a target set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct EdgeRow {
     /// The file that the edges go from, by its place among the paths.
     pub(crate) from: u32,
-    /// The target set that they go to, by its place among the target sets.
-    pub(crate) set: u32,
+    /// What they go to, as the section of the edge rows' targets keeps it:
+    /// one file with the highest bit set, or a target set by its place
+    /// among the target sets.
+    pub(crate) target: u32,
     /// Their manner, as one number.
     pub(crate) manner: u32,
     /// Their line, as one number: 0 for none.
@@ -37,7 +39,8 @@ pub(crate) struct Content<'given> {
     /// two of one file, one manner and one line, and no edge in two edge rows.
     pub(crate) rows: Vec<EdgeRow>,
     /// The target sets that edge rows go to, in the order of their files,
-    /// each its files rising, none empty, none twice and each an edge row's.
+    /// each its files rising, two or more, none twice and each an edge
+    /// row's.
     pub(crate) sets: Vec<Vec<u32>>,
     /// The units by their names, rising, none twice, each with its files,
     /// rising, none twice, and no file in two units.
@@ -84,7 +87,7 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     let mut writer = Writer::default();
     writer.offsets(content.paths.iter().map(|path| path.len()))?;
     writer.offsets(degrees(files, content.rows.iter().map(|row| row.from)).into_iter())?;
-    writer.numbers(content.rows.iter().map(|row| row.set));
+    writer.numbers(content.rows.iter().map(|row| row.target));
     writer.numbers(content.rows.iter().map(|row| row.manner));
     writer.numbers(content.rows.iter().map(|row| row.line));
     writer.offsets(content.sets.iter().map(Vec::len))?;

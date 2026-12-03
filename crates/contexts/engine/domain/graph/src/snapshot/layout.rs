@@ -60,6 +60,11 @@ pub(crate) const EXTERNALS: usize = 1 << 16;
 /// Where the table ends and the first section starts.
 pub(crate) const TABLE_END: usize = HEADER + SECTIONS * ENTRY;
 
+/// The bit that marks an edge row's target as one file that the edge row
+/// holds itself, and not a target set: the highest bit of a number of 4
+/// bytes, so that a snapshot holds fewer files than that bit's value.
+pub(crate) const ONE_FILE: u32 = 1 << 31;
+
 /// The number that stands for "none" where a section keeps a unit or a
 /// module name for each file, or a file for each dotted name: no list of
 /// a snapshot is long enough to hold an item at it.
@@ -79,8 +84,10 @@ pub enum Section {
     /// last file's end. An edge row is the file's edges of one manner and one
     /// line, one into each file of a target set.
     RowOffsets,
-    /// For each edge row, by its file, its manner and its line in order, the
-    /// target set that its edges go to.
+    /// For each edge row, by its file, its manner and its line in order,
+    /// what its edges go to: where they go to one file, that file with the
+    /// highest bit set, so that the row holds it itself; otherwise the target
+    /// set of two files or more that they go to.
     RowTargets,
     /// For each edge row in the order of [`Section::RowTargets`], its manner.
     RowManners,
@@ -91,8 +98,8 @@ pub enum Section {
     /// For each target set, in the order of their files, where its files
     /// start in [`Section::TargetFiles`], and where the last target set's end.
     TargetOffsets,
-    /// For each target set, its files in order: one or more, and no two target
-    /// sets the same.
+    /// For each target set, its files in order: two or more, since an edge
+    /// row into one file holds it itself, and no two target sets the same.
     TargetFiles,
     /// For each label in order, where it starts in [`Section::LabelText`],
     /// and where the last one ends.

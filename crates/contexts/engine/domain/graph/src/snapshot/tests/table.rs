@@ -17,7 +17,7 @@ fn refusal_with_number_at(mut bytes: Vec<u8>, at: usize, number: u64) -> Option<
 
 /// An entry of the table that leaves the bytes is refused as out of bounds, whatever number it states.
 ///
-/// Scenario: the members are the start and the length of each of the 31 entries of the small graph's table, 62 numbers, each set in turn to 900, the snapshot's length; to 901; to 2 to the power of 63; and to the largest number of 8 bytes; and the snapshot sealed again each time. Every section of the small graph holds a byte, so each of the 248 entries ends past the bytes.
+/// Scenario: the members are the start and the length of each of the 31 entries of the small graph's table, 62 numbers, each set in turn to 896, the snapshot's length; to 897; to 2 to the power of 63; and to the largest number of 8 bytes; and the snapshot sealed again each time. Every section of the small graph holds a byte, so each of the 248 entries ends past the bytes.
 ///
 /// Expected behavior:
 /// - each change is refused as `OutOfBounds`, at the entry's own section.
@@ -27,7 +27,7 @@ fn an_entry_of_the_table_that_leaves_the_bytes_is_refused_as_out_of_bounds() {
 
     for (entry, section) in Section::ALL.into_iter().enumerate() {
         for at in [28 + 16 * entry, 36 + 16 * entry] {
-            for number in [900, 901, 1 << 63, u64::MAX] {
+            for number in [896, 897, 1 << 63, u64::MAX] {
                 let opened = refusal_with_number_at(whole.clone(), at, number);
 
                 let fault = Fault::OutOfBounds;
@@ -101,7 +101,7 @@ fn a_section_of_numbers_of_a_ragged_length_is_refused_and_a_section_of_bytes_is_
 
 /// After the seal, the table is held first, then the bytes after the last section, then the sections.
 ///
-/// Scenario: the members are 3 snapshots of the small graph, each sealed again. The first holds three faults: the start of its second section one byte early, one byte appended after its last section, and a kind of 2 in the first byte of its kinds, at byte 808. The second holds the last two, and the third the kind of 2 alone.
+/// Scenario: the members are 3 snapshots of the small graph, each sealed again. The first holds three faults: the start of its second section one byte early, one byte appended after its last section, and a kind of 2 in the first byte of its kinds, at byte 804. The second holds the last two, and the third the kind of 2 alone.
 ///
 /// Expected behavior:
 /// - the first is refused as `Misplaced`, at its second section;
@@ -110,7 +110,7 @@ fn a_section_of_numbers_of_a_ragged_length_is_refused_and_a_section_of_bytes_is_
 #[test]
 fn after_the_seal_the_table_is_held_first_then_the_trailing_bytes_then_the_sections() {
     let mut unknown = parts().assembled();
-    unknown[808] = 2;
+    unknown[804] = 2;
     let mut trailing = unknown.clone();
     trailing.push(0);
 

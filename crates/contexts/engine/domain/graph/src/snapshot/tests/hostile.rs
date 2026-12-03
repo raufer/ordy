@@ -27,7 +27,7 @@ fn first_past(length: usize) -> Section {
 
 /// Every prefix of a snapshot is refused, by the first part of it that the prefix cuts.
 ///
-/// Scenario: the members are the 900 prefixes of the small graph's snapshot, of 0 to 899 bytes, each opened as it is.
+/// Scenario: the members are the 896 prefixes of the small graph's snapshot, of 0 to 895 bytes, each opened as it is.
 ///
 /// Expected behavior:
 /// - the whole snapshot opens;
@@ -51,7 +51,7 @@ fn every_prefix_of_a_snapshot_is_refused_by_the_first_part_that_it_cuts() {
 
 /// Every prefix of a snapshot that is sealed again is refused, by the first section that it cuts.
 ///
-/// Scenario: the members are the prefixes of the small graph's snapshot of 28 to 899 bytes, each sealed again as a whole snapshot is, so that the seal holds and the table is read. A prefix that cuts the table cuts the first section too, which lies after it.
+/// Scenario: the members are the prefixes of the small graph's snapshot of 28 to 895 bytes, each sealed again as a whole snapshot is, so that the seal holds and the table is read. A prefix that cuts the table cuts the first section too, which lies after it.
 ///
 /// Expected behavior:
 /// - each prefix is refused as `OutOfBounds`, at the first section in the table's order that ends past the prefix: the first section for each prefix of fewer than 540 bytes.
@@ -76,7 +76,7 @@ fn every_prefix_that_is_sealed_again_is_refused_by_the_first_section_that_it_cut
 
 /// A snapshot with one byte changed is refused: by its signature, by its major, or as corrupt.
 ///
-/// Scenario: the members are the 900 bytes of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the bytes opened with their seal left as it was.
+/// Scenario: the members are the 896 bytes of the small graph's snapshot, each changed in turn in its lowest bit, in its highest bit and in every bit, and the bytes opened with their seal left as it was.
 ///
 /// Expected behavior:
 /// - a change in the first 12 bytes, the signature, is refused as `Unrecognised`;
@@ -191,7 +191,7 @@ fn bytes_laid_out_with_a_table_of_28_entries_hold_their_seal_and_do_not_open() {
 /// Expected behavior:
 /// - every change of the table, bytes 28 to 523, is refused;
 /// - every changed snapshot that opens is, byte for byte, what a freeze of its own content writes;
-/// - the lowest bit changed in each of the 3 bytes of the kinds, bytes 808 to 810, opens as the same graph with that one file of the other kind.
+/// - the lowest bit changed in each of the 3 bytes of the kinds, bytes 804 to 806, opens as the same graph with that one file of the other kind.
 #[test]
 fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_freezes_to() {
     let whole = frozen().into_bytes();
@@ -218,7 +218,7 @@ fn a_changed_byte_that_is_sealed_again_is_refused_or_opens_as_what_its_content_f
         }
     }
     let kinds = [Kind::Source, Kind::Source, Kind::Test];
-    for (file, at) in (808..811).enumerate() {
+    for (file, at) in (804..807).enumerate() {
         let mut changed = whole.clone();
         changed[at] ^= 0x01;
         let snapshot = Snapshot::open(resealed(changed)).unwrap();

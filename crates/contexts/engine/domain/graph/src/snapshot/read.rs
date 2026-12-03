@@ -10,7 +10,7 @@ use std::ops::Range;
 use zerocopy::FromBytes;
 use zerocopy::byteorder::little_endian::U32;
 
-use super::layout::{Layout, Section};
+use super::layout::{Layout, ONE_FILE, Section};
 
 /// The bytes of one snapshot, and where each of its sections lies.
 #[derive(Clone, Copy, Debug)]
@@ -59,6 +59,28 @@ impl<'bytes> Sections<'bytes> {
 /// machine's places are narrower than the number.
 pub(crate) fn place(number: u32) -> usize {
     usize::try_from(number).unwrap_or(usize::MAX)
+}
+
+/// What an edge row's edges go to, as its number of
+/// [`Section::RowTargets`] says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Target {
+    /// One file, by its place among the paths, which the edge row holds
+    /// itself.
+    File(usize),
+    /// A target set of two files or more, by its place among the target
+    /// sets.
+    Set(usize),
+}
+
+/// Returns what the edge row whose number of [`Section::RowTargets`] is
+/// `number` goes to.
+pub(crate) fn target(number: u32) -> Target {
+    if number & ONE_FILE == 0 {
+        Target::Set(place(number))
+    } else {
+        Target::File(place(number & !ONE_FILE))
+    }
 }
 
 /// Returns the places that the numbers `at` and `at + 1` of `offsets`

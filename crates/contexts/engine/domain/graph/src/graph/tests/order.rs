@@ -167,20 +167,20 @@ fn read(graph: &Graph<'_, Head>) -> Vec<String> {
 }
 
 /// Returns what the walks read of `graph` in the order in which they read
-/// it: the edge rows from each file and the target sets that hold it; and
+/// it: the edge rows from each file, those into it alone and the target sets
+/// that hold it; and
 /// the files of each target set and the edge rows into it.
 fn walked(graph: &Graph<'_, Head>) -> Vec<String> {
+    let (onward, back) = (graph.onward(), graph.back());
     let mut read = Vec::new();
     for file in graph.files() {
-        read.push(format!("{:?}", graph.rows_from(file).collect::<Vec<_>>()));
-        read.push(format!(
-            "{:?}",
-            graph.sets_holding(file).collect::<Vec<_>>()
-        ));
+        read.push(format!("{:?}", onward.rows(file).collect::<Vec<_>>()));
+        read.push(format!("{:?}", back.alone(file).collect::<Vec<_>>()));
+        read.push(format!("{:?}", back.sets(file).collect::<Vec<_>>()));
     }
     for set in 0..graph.target_set_count() {
-        read.push(format!("{:?}", graph.target_files(set).collect::<Vec<_>>()));
-        read.push(format!("{:?}", graph.rows_into(set).collect::<Vec<_>>()));
+        read.push(format!("{:?}", onward.files(set).collect::<Vec<_>>()));
+        read.push(format!("{:?}", back.rows(set).collect::<Vec<_>>()));
     }
     read
 }

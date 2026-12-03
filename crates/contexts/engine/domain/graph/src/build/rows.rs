@@ -1,23 +1,28 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Puts a builder's edges in their edge rows: each file's edges of one manner and one line are one edge row into a target set, each target set is kept once, and an edge given twice is one edge.
+//! Puts a builder's edges in their edge rows: each file's edges of one manner and one line are one edge row, into one file that it holds itself or into a target set kept once, and an edge given twice is one edge.
 //!
 //! An edge row is a function of the edges alone: of an edge given by several
 //! groups, the certain giving and then the least line is kept (2.3, 2.32 of
 //! `docs/spec/graph.md`), and the edges that one file keeps of one manner and
 //! one line are one edge row. So a graph given its edges one by one and in
 //! groups, in any order, has the same edge rows and the same target sets.
+//!
+//! The groups are sorted once; a file's groups of one mechanism and one hop
+//! word are a run, and a run of one group is its edge row. A longer run is
+//! put in its edge rows through two lists that every run reuses, so that no
+//! run allocates, and a target set is copied only the first time it is met.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::builder::Builder;
 use super::freeze::rank;
 use crate::edge::Manner;
 use crate::line;
-use crate::snapshot::EdgeRow;
+use crate::snapshot::{EdgeRow, ONE_FILE};
 
-/// The edge rows of a graph's edges, each with the number of its target set,
-/// and the target sets in their order.
+/// The edge rows of a graph's edges, each with its target, and the target
+/// sets in their order.
 pub(super) type Rows = (Vec<EdgeRow>, Vec<Vec<u32>>);
 
 /// One group of edges as the freeze reads it: its file's place, its
@@ -25,13 +30,18 @@ pub(super) type Rows = (Vec<EdgeRow>, Vec<Vec<u32>>);
 /// its line's rank and its line, and its target set by the builder's number.
 type Group = (u32, u32, u32, u32, u32, u32);
 
+/// One edge of a run as the freeze reads it: its target, its manner, its
+/// line's rank and its line.
+type Edge = (u32, u32, u32, u32);
+
 impl Builder {
     /// Returns the edge rows of the edges, by their file, then their manner,
-    /// then their line, each with the number of its target set; and the target
-    /// sets, each its files rising, in the order of their files, none twice and
-    /// each the target set of an edge row. `files` ranks the paths as files and
-    /// `labels` the labels. None where a number of 4 bytes counts too few, or a
-    /// path or a label has no rank.
+    /// then their line, each with its target: one file, or the number of its
+    /// target set; and the target sets, each its files rising, two or more,
+    /// in the order of their files, none twice and each the target set of an
+    /// edge row. `files` ranks the paths as files and `labels` the labels.
+    /// None where a number of 4 bytes counts too few, or a path or a label
+    /// has no rank.
     pub(super) fn rows(&self, files: &[Option<u32>], labels: &[Option<u32>]) -> Option<Rows> {
         let mut groups: Vec<Group> = Vec::with_capacity(self.edges.len());
         for edge in &self.edges {
@@ -55,51 +65,56 @@ impl Builder {
             ));
         }
         groups.sort_unstable();
+        let ranked: Vec<Vec<u32>> = (0..self.sets.len())
+            .map(|set| ranked(self.sets.paths(u32::try_from(set).ok()?), files))
+            .collect::<Option<_>>()?;
+        let given = |set: u32| ranked.get(usize::try_from(set).ok()?);
         let mut sets = Sets::default();
-        let mut by_given: Vec<Option<u32>> = vec![None; self.sets.len()];
+        let mut by_given: Vec<Option<u32>> = vec![None; ranked.len()];
         let mut rows = Vec::new();
+        let mut edges: Vec<Edge> = Vec::new();
+        let mut into: Vec<u32> = Vec::new();
         for run in groups.chunk_by(|one, next| (one.0, one.1) == (next.0, next.1)) {
             let Some(from) = run.first().map(|group| group.0) else {
                 continue;
             };
             if let [(_, _, manner, _, line, set)] = run {
-                // A target set that the builder kept is one target set here
-                // too: it is ranked once, however many edge rows go to it.
+                // A target set that the builder kept is one target here too:
+                // it is ranked once, however many edge rows go to it.
                 let slot = by_given.get_mut(usize::try_from(*set).ok()?)?;
-                let set = match slot {
-                    Some(number) => *number,
-                    None => *slot.insert(sets.number(ranked(self.sets.paths(*set), files)?)?),
+                let target = match slot {
+                    Some(target) => *target,
+                    None => *slot.insert(sets.target(given(*set)?)?),
                 };
                 rows.push(EdgeRow {
                     from,
-                    set,
+                    target,
                     manner: *manner,
                     line: *line,
                 });
                 continue;
             }
-            let mut kept: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
-            {
-                let mut edges: Vec<(u32, u32, u32, u32)> = Vec::new();
-                for (_, _, manner, rank, line, set) in run {
-                    let into = ranked(self.sets.paths(*set), files)?;
-                    edges.extend(into.into_iter().map(|to| (to, *manner, *rank, *line)));
-                }
-                // Of one edge, the certain giving stands first, and of one
-                // certainty the least line.
-                edges.sort_unstable();
-                edges.dedup_by_key(|edge| edge.0);
-                for (to, manner, _, line) in edges {
-                    kept.entry((manner, line)).or_default().push(to);
-                }
+            edges.clear();
+            for (_, _, manner, rank, line, set) in run {
+                let into = given(*set)?;
+                edges.extend(into.iter().map(|to| (*to, *manner, *rank, *line)));
             }
-            for ((manner, line), files) in kept {
-                let set = sets.number(files)?;
+            // Of one edge, the certain giving stands first, and of one
+            // certainty the least line.
+            edges.sort_unstable();
+            edges.dedup_by_key(|edge| edge.0);
+            edges.sort_unstable_by_key(|(to, manner, _, line)| (*manner, *line, *to));
+            for row in edges.chunk_by(|one, next| (one.1, one.3) == (next.1, next.3)) {
+                let Some((_, manner, _, line)) = row.first() else {
+                    continue;
+                };
+                into.clear();
+                into.extend(row.iter().map(|edge| edge.0));
                 rows.push(EdgeRow {
                     from,
-                    set,
-                    manner,
-                    line,
+                    target: sets.target(&into)?,
+                    manner: *manner,
+                    line: *line,
                 });
             }
         }
@@ -108,7 +123,9 @@ impl Builder {
         // by their manner and then their line.
         let (sets, renumbered) = sets.ordered();
         for row in &mut rows {
-            row.set = *renumbered.get(usize::try_from(row.set).ok()?)?;
+            if row.target & ONE_FILE == 0 {
+                row.target = *renumbered.get(usize::try_from(row.target).ok()?)?;
+            }
         }
         Some((rows, sets))
     }
@@ -136,13 +153,20 @@ struct Sets {
 }
 
 impl Sets {
-    /// Returns the number of `files`, rising; none past what a number of
-    /// 4 bytes counts.
-    fn number(&mut self, files: Vec<u32>) -> Option<u32> {
-        if let Some(number) = self.numbers.get(files.as_slice()) {
+    /// Returns the target of an edge row into `files`, rising and one or
+    /// more: the one file with the highest bit set, or the number of the
+    /// target set of `files`, which is copied the first time it is met.
+    /// None past what a number of 4 bytes counts below that highest bit.
+    fn target(&mut self, files: &[u32]) -> Option<u32> {
+        if let [file] = files {
+            return (*file < ONE_FILE).then_some(ONE_FILE | *file);
+        }
+        if let Some(number) = self.numbers.get(files) {
             return Some(*number);
         }
-        let number = u32::try_from(self.sets.len()).ok()?;
+        let number = u32::try_from(self.sets.len())
+            .ok()
+            .filter(|number| *number < ONE_FILE)?;
         let set: Rc<[u32]> = files.into();
         self.numbers.insert(Rc::clone(&set), number);
         self.sets.push(set);

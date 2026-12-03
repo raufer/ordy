@@ -3,7 +3,8 @@
 //! header, the table and the sections, and the version that this crate
 //! writes; `write.rs` writes a graph's content as bytes;
 //! `open.rs` reads the header and the table, and `check.rs`, `rows.rs`
-//! and `names.rs` hold every section to what a reader will trust;
+//! and `names.rs` hold every section to what a reader will trust, with the
+//! one list of `bits.rs`;
 //! `read.rs` reads a section in place; `owned.rs` holds a snapshot's
 //! bytes, and `towards.rs` the edges by their target and `entering.rs`
 //! those into each external package, which it derives from them on the
@@ -25,18 +26,28 @@
 //!   reader panic or read outside them, and what opens is, byte for byte,
 //!   what a freeze of its own content writes. Held by the planted cases of
 //!   `tests/`.
-//! - Opening allocates one bit for each target set or each file, whichever
-//!   are more, bounded by the bytes, and nothing else. Its time is linear
-//!   in the bytes and in the edges of the runs of more than one edge row,
-//!   one file's edge rows of one mechanism and one hop word, a target set
-//!   that several such runs share read once for each: bounded by the
-//!   graph's edges, the same order as one reach, and not by the bytes
-//!   alone. Held by `tests/counts.rs`, which counts the bits and the marks.
+//! - Opening allocates one list alone, `bits.rs`' one bit for each target
+//!   set or each file, whichever are more, so bounded by the bytes; `open.rs`,
+//!   `check.rs`, `rows.rs`, `names.rs` and `read.rs` name no type that owns
+//!   memory. Held by `tests/counts.rs`, which counts the bits and reads
+//!   those five files.
+//! - Opening's time is linear in the bytes, and in the edges of the runs of
+//!   more than one edge row, one file's edge rows of one mechanism and one
+//!   hop word: each file that such a run goes to is marked once, an edge row
+//!   into one file with one mark, and a target set that several runs go to
+//!   is read once for each. So the bytes alone do not bound it, and its worst
+//!   shape is many runs into the same large target sets: `f` files whose
+//!   runs each go into the same two target sets of `n / 2` files take bytes
+//!   linear in `f + n` and `f × n` marks, the square of the bytes where `f`
+//!   and `n` are alike. The graph's edges bound it, as they bound
+//!   a walk that follows every edge one by one. Held by `tests/counts.rs`,
+//!   which counts the marks on that shape and on drawn graphs.
 //! - The bytes are read where they lie, through `zerocopy`'s checked casts,
 //!   as numbers of no alignment, so that a file mapped into memory is read
 //!   as any other bytes; the crate holds no file. Held by `unsafe_code` and
 //!   UNSAFE-001.
 
+mod bits;
 mod check;
 mod entering;
 mod error;
@@ -58,7 +69,7 @@ pub use layout::{Section, VERSION};
 pub use owned::Snapshot;
 
 pub(crate) use entering::Entering;
-pub(crate) use layout::{EXTERNALS, NONE};
-pub(crate) use read::{Sections, between, place};
-pub(crate) use towards::Towards;
+pub(crate) use layout::{EXTERNALS, NONE, ONE_FILE};
+pub(crate) use read::{Sections, Target, between, place, target};
+pub(crate) use towards::{RowFrom, Towards};
 pub(crate) use write::{Content, EdgeRow, written};

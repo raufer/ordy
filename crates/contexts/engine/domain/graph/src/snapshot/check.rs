@@ -4,9 +4,9 @@
 //! The checks run in one order, these, those of `rows.rs` among them, and then
 //! those of `names.rs`, and each names the section and the fault that it found.
 //! A snapshot that passes them all is the bytes that a freeze of its own
-//! content writes. One check allocates, that of the edge rows, one bit for each
-//! target set or each file; the labels in use are a fixed array of bits on the
-//! stack.
+//! content writes. One check allocates, that of the edge rows, the bits of
+//! `bits.rs`, one for each target set or each file; the labels in use are a
+//! fixed array of bits on the stack.
 
 use zerocopy::byteorder::little_endian::U32;
 

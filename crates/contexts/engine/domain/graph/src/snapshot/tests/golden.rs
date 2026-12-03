@@ -6,7 +6,7 @@ use crate::line::numbered as line;
 use crate::{Certainty, Edge, Given, Graph, Head, Kind, Loads, Section, Snapshot};
 
 /// The seal of the small graph's snapshot.
-const SEAL: [u8; 8] = [0x55, 0xa2, 0x94, 0x79, 0xdf, 0x6b, 0x5d, 0x7b];
+const SEAL: [u8; 8] = [0x40, 0x15, 0x61, 0x07, 0xdc, 0x1e, 0x8b, 0xb6];
 
 /// Where each section of the small graph starts and how many bytes it
 /// holds, in the table's order: the first starts where the 28 bytes of the
@@ -18,32 +18,32 @@ const TABLE: [(u64, u64); 31] = [
     (556, 16),
     (572, 16),
     (588, 16),
-    (604, 12),
-    (616, 8),
-    (624, 12),
-    (636, 12),
-    (648, 12),
-    (660, 8),
-    (668, 12),
-    (680, 16),
-    (696, 12),
-    (708, 12),
-    (720, 12),
-    (732, 16),
-    (748, 12),
-    (760, 12),
-    (772, 16),
-    (788, 12),
-    (800, 8),
-    (808, 3),
-    (811, 3),
-    (814, 2),
-    (816, 12),
-    (828, 30),
-    (858, 6),
-    (864, 9),
-    (873, 11),
-    (884, 16),
+    (604, 8),
+    (612, 8),
+    (620, 12),
+    (632, 12),
+    (644, 12),
+    (656, 8),
+    (664, 12),
+    (676, 16),
+    (692, 12),
+    (704, 12),
+    (716, 12),
+    (728, 16),
+    (744, 12),
+    (756, 12),
+    (768, 16),
+    (784, 12),
+    (796, 8),
+    (804, 3),
+    (807, 3),
+    (810, 2),
+    (812, 12),
+    (824, 30),
+    (854, 6),
+    (860, 9),
+    (869, 11),
+    (880, 16),
 ];
 
 /// Returns the whole snapshot of the small graph, written out: the
@@ -64,10 +64,10 @@ fn golden() -> Vec<u8> {
 
 /// A freeze writes the small graph as the bytes written out by hand.
 ///
-/// Scenario: the small graph of three files, four edges, two units, three dotted names that give something, two of them module names, three edges into two external packages and two missing imports, each with the line that it is given on or with none, is given to a builder out of its order, with one edge given as possible on one line and as certain on another, and frozen; the 900 bytes expected are the header, the table and the 31 sections written out in this file and in `sample.rs`.
+/// Scenario: the small graph of three files, five edges, two of them one edge row into a target set, two units, three dotted names that give something, two of them module names, three edges into two external packages and two missing imports, each with the line that it is given on or with none, is given to a builder out of its order, with one edge given as possible on one line and as certain on another, and frozen; the 896 bytes expected are the header, the table and the 31 sections written out in this file and in `sample.rs`.
 ///
 /// Expected behavior:
-/// - the snapshot is 900 bytes;
+/// - the snapshot is 896 bytes;
 /// - its bytes are exactly the bytes written out;
 /// - the first entry of the table, at byte 28, is the numbers 524 and 16 in eight bytes each, the lowest byte first;
 /// - the first section, at byte 524, is the numbers 0, 4, 8 and 12 in four bytes each, the lowest byte first;
@@ -78,7 +78,7 @@ fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
 
     let snapshot = frozen();
 
-    assert_eq!(snapshot.as_bytes().len(), 900);
+    assert_eq!(snapshot.as_bytes().len(), 896);
     assert_eq!(snapshot.as_bytes(), expected);
     assert_eq!(
         snapshot.as_bytes()[28..44],
@@ -93,13 +93,13 @@ fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
 
 /// The bytes written out by hand open as the small graph.
 ///
-/// Scenario: the 900 bytes written out are opened as a snapshot and read as a graph of the head, and each of its lists is read.
+/// Scenario: the 896 bytes written out are opened as a snapshot and read as a graph of the head, and each of its lists is read.
 ///
 /// Expected behavior:
 /// - the files are `a.py`, `b.py` and `t.py`, of the kinds source, source and test;
 /// - the labels are `import statement` and `parent package`;
-/// - the edges from `a.py`, in the order of its rows, are a certain one at import by `import statement` and a possible one later by `parent package`, both to `b.py`; none goes from `b.py`; those from `t.py` are a possible one at import to `b.py` and a certain one for types only to `a.py`;
-/// - the edges to `b.py` are the two from `a.py`, then the one from `t.py`; the one edge to `a.py` is from `t.py`;
+/// - the edges from `a.py`, in the order of its rows, are a certain one at import by `import statement` and a possible one later by `parent package`, both to `b.py`; none goes from `b.py`; those from `t.py` are a possible one at import to `b.py`, then a certain one for types only to `a.py` and one to `b.py`, the files of one target set;
+/// - the edges to `b.py` are the two from `a.py` and the first from `t.py`, by the rows into it alone, then the one from `t.py` by the row into the target set; the one edge to `a.py` is from `t.py`;
 /// - the units are `lib`, of `a.py` and `b.py`, and `old`, of no file; `t.py` is in no unit;
 /// - the module names are `a` for `a.py` and `pkg.b` for `b.py`, and `t.py` has none;
 /// - the dotted names that give something are `a`, which gives `a.py`, `pkg`, which gives a package with no file, and `pkg.b`, which gives `b.py`;
@@ -138,14 +138,17 @@ fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
     let second = edge(a, b, Certainty::Possible, Loads::Later, package);
     let third = edge(t, a, Certainty::Certain, Loads::ForTypes, statement);
     let fourth = edge(t, b, Certainty::Possible, Loads::AtImport, statement);
-    assert_eq!(graph.edges_from(a).collect::<Vec<_>>(), [first, second]);
-    assert_eq!(graph.edges_from(b).collect::<Vec<_>>(), []);
-    assert_eq!(graph.edges_from(t).collect::<Vec<_>>(), [fourth, third]);
+    let fifth = edge(t, b, Certainty::Certain, Loads::ForTypes, statement);
+    let from = |file| graph.edges_from(file).collect::<Vec<_>>();
+    let to = |file| graph.edges_to(file).collect::<Vec<_>>();
     assert_eq!(
-        graph.edges_to(b).collect::<Vec<_>>(),
-        [first, second, fourth]
+        [from(a), from(b), from(t)],
+        [vec![first, second], vec![], vec![fourth, third, fifth]]
     );
-    assert_eq!(graph.edges_to(a).collect::<Vec<_>>(), [third]);
+    assert_eq!(
+        [to(a), to(b)],
+        [vec![third], vec![first, second, fourth, fifth]]
+    );
     let units: Vec<_> = graph.units().collect();
     let names: Vec<_> = units.iter().map(|unit| graph.unit_name(*unit)).collect();
     assert_eq!(names, [Some("lib"), Some("old")]);
@@ -177,26 +180,22 @@ fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
         entering(t),
         [("httpx", Loads::Later), ("pytest", Loads::AtImport)]
     );
-    let missing: Vec<_> = graph
-        .missing_from(a)
-        .map(|missing| (missing.name, missing.loads))
-        .collect();
-    assert_eq!(
-        missing,
-        [("pkg.gone", Loads::AtImport), ("pkg.gone", Loads::Later)]
-    );
-    assert_eq!(
-        (graph.missing_count(), graph.missing_from(t).count()),
-        (2, 0)
-    );
+    let missing = |file| {
+        graph
+            .missing_from(file)
+            .map(|missing| (missing.name, missing.loads))
+    };
+    let gone = [("pkg.gone", Loads::AtImport), ("pkg.gone", Loads::Later)];
+    assert_eq!(missing(a).collect::<Vec<_>>(), gone);
+    assert_eq!((graph.missing_count(), missing(t).count()), (2, 0));
 }
 
 /// The bytes written out by hand open with the line that each edge, each edge into an external package and each missing import keeps.
 ///
-/// Scenario: the 900 bytes written out are opened as a snapshot and read as a graph of the head, and each edge that goes from a file, each edge into an external package and each missing import is asked its line, file by file.
+/// Scenario: the 896 bytes written out are opened as a snapshot and read as a graph of the head, and each edge that goes from a file, each edge into an external package and each missing import is asked its line, file by file.
 ///
 /// Expected behavior:
-/// - the four edges, in the order of the rows, keep the lines 9, 4, 7 and none: the first is the line on which the edge was given as certain, and not 2, on which it was given as possible;
+/// - the five edges, in the order of the rows, keep the lines 9, 4, 7, none and none: the first is the line on which the edge was given as certain, and not 2, on which it was given as possible, and the last two are of one row;
 /// - the three edges into external packages keep the lines 3, 6, the lesser of the two given, and none;
 /// - the two missing imports keep line 5 and none.
 #[test]
@@ -219,7 +218,7 @@ fn the_bytes_written_out_by_hand_open_with_the_line_that_each_edge_keeps() {
         .flat_map(|file| graph.missing_from(file))
         .map(|import| graph.missing_line(import))
         .collect();
-    assert_eq!(edges, [line(9), line(4), line(7), None]);
+    assert_eq!(edges, [line(9), line(4), line(7), None, None]);
     assert_eq!(entering, [line(3), line(6), None]);
     assert_eq!(missing, [line(5), None]);
 }

@@ -50,6 +50,9 @@ pub enum Fault {
     OutOfRange,
     /// A target set holds no file.
     Empty,
+    /// A target set holds one file alone, which the edge row into it holds
+    /// itself.
+    Alone,
     /// One file's edge rows of one mechanism and one hop word hold an edge into
     /// one file twice: in two edge rows, which differ in certainty or in line.
     Twice,

@@ -6,7 +6,7 @@ use std::fmt;
 use std::collections::BTreeMap;
 
 use super::codebase::{Codebase, Written};
-use super::fold::{Asks, Folded, folded};
+use super::fold::{Asks, Edges, Folded, folded, put_edges};
 use super::lazy::LazyModules;
 use super::lookup::{Lookup, Stands};
 use super::makes::Makes;
@@ -353,13 +353,14 @@ impl<'index, 'given> Linking<'index, 'given> {
     }
 
     /// Gives `builder` what each import of each file gives: its edges,
-    /// in groups, and the external packages and the missing imports of
-    /// each statement.
+    /// each once for its file and in groups of one manner and one line,
+    /// and the external packages and the missing imports of each statement.
     fn edges(&mut self, builder: &mut Builder) {
         for file in 0..self.statements.len() {
             let Some(from) = self.path(file) else {
                 continue;
             };
+            let mut edges = Edges::new();
             let own = self.statements.get(file).cloned().unwrap_or_default();
             for statement in &own {
                 let named = self.named.get(file).and_then(Option::as_ref);
@@ -373,13 +374,9 @@ impl<'index, 'given> Linking<'index, 'given> {
                         ..Folded::default()
                     },
                 };
-                gives.put(
-                    builder,
-                    (from, file),
-                    &|target| self.path(target),
-                    statement,
-                );
+                gives.put(builder, &mut edges, (from, file), statement);
             }
+            put_edges(builder, from, edges, &|target| self.path(target));
         }
     }
 }

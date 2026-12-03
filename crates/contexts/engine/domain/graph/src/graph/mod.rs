@@ -17,6 +17,7 @@ mod view;
 mod tests;
 
 pub use edges::Edges;
+pub(crate) use edges::{Back, Onward};
 pub use modules::{Given, Resolved, Several};
 pub use outside::{External, Missing};
 pub use view::Graph;

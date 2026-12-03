@@ -297,7 +297,7 @@ fn edge_rows(graph: &Graph<'_, Head>) -> Vec<(FileId<Head>, Placed, Vec<FileId<H
 ///
 /// Expected behavior:
 /// - the edges that go from each file rise by their manner, its mechanism, then its hop word, then its certainty; then their line, none first; then the file that they go to, each greater than the one before it;
-/// - the edges that go to each file stand by the target set that holds the file, the target sets in the order of their files, then by the edge row that goes to it, by its file, its manner and its line, as the edge rows put together from the edges from each file give them.
+/// - the edges that go to each file stand first by the edge rows into it alone, then by the target set of two files or more that holds the file, the target sets in the order of their files, and the edge rows that go to it; the edge rows of each by their file, their manner and their line, as the edge rows put together from the edges from each file give them.
 #[test]
 fn the_edges_at_each_file_of_a_drawn_graph_stand_in_the_order_of_the_edge_rows() {
     for seed in 0..SEEDS {
@@ -322,9 +322,12 @@ fn the_edges_at_each_file_of_a_drawn_graph_stand_in_the_order_of_the_edge_rows()
                 placed.is_sorted_by(|before, after| before < after),
                 "seed {seed}"
             );
-            let expected: Vec<(FileId<Head>, Manner)> = targets
+            let alone = vec![file];
+            let into_sets = targets
                 .iter()
-                .filter(|set| set.binary_search(&file).is_ok())
+                .filter(|set| set.len() > 1 && set.binary_search(&file).is_ok());
+            let expected: Vec<(FileId<Head>, Manner)> = std::iter::once(&&alone)
+                .chain(into_sets)
                 .flat_map(|set| {
                     rows.iter()
                         .filter(move |(_, _, into)| into == *set)

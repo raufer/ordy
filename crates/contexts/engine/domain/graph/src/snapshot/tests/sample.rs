@@ -8,8 +8,9 @@ use crate::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Section, Snapsh
 pub(super) const NONE: u32 = 0xFFFF_FFFF;
 
 /// Returns the small graph, frozen: three files, `a.py` and `b.py` source
-/// files and `t.py` a test file; four edges of two mechanisms, every hop
-/// word and both certainties; the unit `lib` of `a.py` and `b.py`, and the
+/// files and `t.py` a test file; five edges of two mechanisms, every hop
+/// word and both certainties, two of them one edge row into a target set
+/// of `a.py` and `b.py`; the unit `lib` of `a.py` and `b.py`, and the
 /// unit `old` of no file; the module names `a` and `pkg.b`, which give
 /// those files, and the dotted name `pkg`, which gives a package with no
 /// file; three edges into the external packages `httpx`
@@ -57,6 +58,14 @@ pub(super) fn frozen() -> Snapshot {
     builder.edge(
         "t.py",
         "a.py",
+        Certainty::Certain,
+        Loads::ForTypes,
+        "import statement",
+        None,
+    );
+    builder.edge(
+        "t.py",
+        "b.py",
         Certainty::Certain,
         Loads::ForTypes,
         "import statement",
@@ -149,28 +158,29 @@ impl Parts {
 /// layout: the files `a.py`, `b.py` and `t.py` are 0, 1 and 2; the labels
 /// `import statement` and `parent package` 0 and 1; the units `lib` and
 /// `old` 0 and 1; the external packages `httpx` and `pytest` 0 and 1; the
-/// sets of files, `a.py` alone and `b.py` alone, 0 and 1. A row's manner is
-/// four bytes, lowest first: 0 certain or 1 possible; 0 at import, 1 later
-/// or 2 for types only; then its label in two. A line is its number, and 0
-/// where none is kept.
+/// one target set, of `a.py` and `b.py`, 0. A row into one file holds the
+/// file with the highest bit set: `b.py` alone is `0x8000_0001`. A row's
+/// manner is four bytes, lowest first: 0 certain or 1 possible; 0 at
+/// import, 1 later or 2 for types only; then its label in two. A line is its
+/// number, and 0 where none is kept.
 pub(super) fn parts() -> Parts {
     Parts(vec![
         // The paths' offsets: three paths of four bytes each.
         numbers(&[0, 4, 8, 12]),
         // Where each file's rows start: two of `a.py`, none of `b.py`, two of `t.py`.
         numbers(&[0, 2, 2, 4]),
-        // Each row's set, by its manner and then its line: `a.py`'s two to `b.py`'s set;
-        // `t.py`'s to `b.py`'s, then to `a.py`'s.
-        numbers(&[1, 1, 1, 0]),
+        // Each row's target, by its manner and then its line: `a.py`'s two to `b.py`
+        // alone; `t.py`'s to `b.py` alone, then to the target set of `a.py` and `b.py`.
+        numbers(&[0x8000_0001, 0x8000_0001, 0x8000_0001, 0]),
         // Their manners: certain at import by label 0; possible later by label 1;
         // possible at import by label 0; certain for types only by label 0.
         numbers(&[0x0000_0000, 0x0001_0101, 0x0000_0001, 0x0000_0200]),
         // Their lines: 9, where the edge is given as certain, and not 2, where it
         // is given as possible; 4; 7; none.
         numbers(&[9, 4, 7, 0]),
-        // Where each set's files start: one in each.
-        numbers(&[0, 1, 2]),
-        // The files of each set: `a.py`; `b.py`.
+        // Where the one target set's files start, and end: two files.
+        numbers(&[0, 2]),
+        // Its files: `a.py` and `b.py`.
         numbers(&[0, 1]),
         // The labels' offsets: 16 bytes, then 14.
         numbers(&[0, 16, 30]),

@@ -349,16 +349,16 @@ fn a_name_below_the_roots_that_one_folder_alone_holds_is_asked_of_once() {
     assert_eq!(of_each, [2 * 8, 2 * 16, 2 * 32]);
 }
 
-/// A statement's edges into the many files of one name are given to the builder as one group.
+/// A file's edges into the many files of one name are given to the builder as one group, each edge once.
 ///
 /// Scenario: codebases of 8, 16 and 32 projects, each of one root, its own folder, that holds the package `a` and in it the package `a.b`, each `__init__.py` of which binds `__path__`, so that every project's two `__init__.py` files bear `a` and `a.b`; and in `a.b` a module of the project's own that imports the next project's module by name, `import a.b.m…`, and from the package, `from a.b import m…`. Each is linked, and the groups that the builder was given are counted beside the edges of the frozen graph.
 ///
 /// Expected behavior:
-/// - the builder is given 4 groups for each project, 2 for each of its module's two statements: the edges into the `__init__.py` files of `a` and of `a.b`, every project's, as one group, and the edge into the next module as another;
+/// - the builder is given 2 groups for each project, one for each edge row of its module: the edges into the `__init__.py` files of `a` and of `a.b`, every project's, as one group, and the edge into the next module as another, each on the first statement's line, since the second statement gives the same edges again and a file's edges are given once;
 /// - the builder keeps n + 1 sets of files: the one set of every package's `__init__.py` file, which every group into them goes to, once, and each module;
 /// - the graph holds 2n² + n edges for n projects, 2n from each module into the packages' files and one into the next module, each once however many statements give it: 136, 528 and 2,080.
 #[test]
-fn a_statement_s_edges_into_the_many_files_of_one_name_are_given_as_one_group() {
+fn a_file_s_edges_into_the_many_files_of_one_name_are_given_as_one_group_each_edge_once() {
     let mut counted = Vec::new();
     for projects in [8, 16, 32] {
         counted.push(over(&stacked(projects), |codebase| {
@@ -373,9 +373,9 @@ fn a_statement_s_edges_into_the_many_files_of_one_name_are_given_as_one_group() 
     assert_eq!(
         counted,
         [
-            (4 * 8, 8 + 1, 136),
-            (4 * 16, 16 + 1, 528),
-            (4 * 32, 32 + 1, 2_080)
+            (2 * 8, 8 + 1, 136),
+            (2 * 16, 16 + 1, 528),
+            (2 * 32, 32 + 1, 2_080)
         ]
     );
 }

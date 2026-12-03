@@ -3,17 +3,19 @@
 //!
 //! A reach or a dependents reads each target set once: the files of a
 //! target set are what every edge row into it goes to, so a walk that has
-//! read them once finds nothing new there again. Its time is linear in the
-//! files, the edge rows and the target sets' files that it meets, and not in
-//! the edges, which on a graph whose files share their targets are many
-//! more.
+//! read them once finds nothing new there again. An edge row into one file
+//! is one edge, read as it is met, with no target set and no mark. A walk's
+//! time is linear in the files, the edge rows and the target sets' files
+//! that it meets, and not in the edges, which on a graph whose files share
+//! their targets are many more.
 
 #[cfg(test)]
 use std::cell::Cell;
 
-use crate::graph::Graph;
+use crate::graph::{Back, Graph, Onward};
 use crate::id::{ExternalId, FileId, Role};
 use crate::row::Row;
+use crate::snapshot::Target;
 use crate::view::{Point, View};
 
 #[cfg(test)]
@@ -36,6 +38,28 @@ fn counted() {
     READ.with(|read| read.set(read.get() + 1));
 }
 
+/// The target sets that a walk has read, one bit each, the list grown as
+/// the walk meets a target set further on: a walk that meets few target
+/// sets allocates little, whatever the graph holds.
+#[derive(Default)]
+struct Walked(Vec<u64>);
+
+impl Walked {
+    /// Marks `set`; returns whether it was not marked yet.
+    fn first(&mut self, set: usize) -> bool {
+        let word = set / 64;
+        if self.0.len() <= word {
+            self.0.resize(word + 1, 0);
+        }
+        self.0.get_mut(word).is_some_and(|held| {
+            let bit = 1 << (set % 64);
+            let first = *held & bit == 0;
+            *held |= bit;
+            first
+        })
+    }
+}
+
 /// Some files of a graph, and some of its external packages.
 pub(crate) type Nodes<R> = (Row<FileId<R>>, Row<ExternalId<R>>);
 
@@ -53,8 +77,8 @@ pub(crate) struct Ways<'bytes, R: Role> {
 
 impl<'bytes, R: Role> Ways<'bytes, R> {
     /// Returns the graph that the edges are of.
-    fn graph(&self) -> Graph<'bytes, R> {
-        self.view.graph()
+    const fn graph(&self) -> &Graph<'bytes, R> {
+        self.view.graph_borrowed()
     }
 
     /// Returns the external packages that `file` has a followed edge into.
@@ -82,25 +106,39 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
             .collect()
     }
 
-    /// Gives `each` the files that `file` has a followed edge into, by the
-    /// edge rows whose target sets `walked` does not mark yet, and marks
-    /// them: one mark for each target set of the graph.
-    fn onward(&self, file: FileId<R>, walked: &mut [bool], mut each: impl FnMut(FileId<R>)) {
-        let graph = self.graph();
+    /// Gives `each` the files that `file` has a followed edge into, read
+    /// by `rows`: by the edge rows into one file and those whose target sets
+    /// `walked` does not mark yet, and marks those: one mark for each target
+    /// set of the graph.
+    fn onward(
+        &self,
+        rows: &Onward<'bytes, R>,
+        file: FileId<R>,
+        walked: &mut Walked,
+        mut each: impl FnMut(FileId<R>),
+    ) {
         if !self.view.holds(file) {
             return;
         }
-        for (manner, set) in graph.rows_from(file) {
+        for (manner, target) in rows.rows(file) {
             if !self.view.reads_manner(manner) {
                 continue;
             }
-            let Some(mark) = walked.get_mut(set) else {
-                continue;
+            let set = match target {
+                Target::Set(set) => set,
+                Target::File(to) => {
+                    counted();
+                    let to = u32::try_from(to).map(FileId::new);
+                    if let Some(to) = to.ok().filter(|to| self.view.holds(*to)) {
+                        each(to);
+                    }
+                    continue;
+                }
             };
-            if std::mem::replace(mark, true) {
+            if !walked.first(set) {
                 continue;
             }
-            for to in graph.target_files(set) {
+            for to in rows.files(set) {
                 counted();
                 if self.view.holds(to) {
                     each(to);
@@ -109,22 +147,31 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         }
     }
 
-    /// Gives `each` the files that have a followed edge into `file`, by the
-    /// target sets that hold it and that `walked` does not mark yet, and
-    /// marks them: one mark for each target set of the graph.
-    fn back(&self, file: FileId<R>, walked: &mut [bool], mut each: impl FnMut(FileId<R>)) {
-        let graph = self.graph();
+    /// Gives `each` the files that have a followed edge into `file`, read
+    /// by `rows`: by the edge rows into it alone and the target sets that
+    /// hold it and that `walked` does not mark yet, and marks those: one mark
+    /// for each target set of the graph.
+    fn back(
+        &self,
+        rows: Back<'bytes, R>,
+        file: FileId<R>,
+        walked: &mut Walked,
+        mut each: impl FnMut(FileId<R>),
+    ) {
         if !self.view.holds(file) {
             return;
         }
-        for set in graph.sets_holding(file) {
-            let Some(mark) = walked.get_mut(set) else {
-                continue;
-            };
-            if std::mem::replace(mark, true) {
+        for (from, manner) in rows.alone(file) {
+            counted();
+            if self.view.reads_manner(manner) && self.view.holds(from) {
+                each(from);
+            }
+        }
+        for set in rows.sets(file) {
+            if !walked.first(set) {
                 continue;
             }
-            for (from, manner) in graph.rows_into(set) {
+            for (from, manner) in rows.rows(set) {
                 counted();
                 if self.view.reads_manner(manner) && self.view.holds(from) {
                     each(from);
@@ -141,9 +188,10 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
 pub(crate) fn reach<R: Role>(ways: &Ways<'_, R>, from: Nodes<R>, avoided: &Nodes<R>) -> Nodes<R> {
     let (mut files, mut externals) = from;
     let mut frontier: Vec<FileId<R>> = files.iter().collect();
-    let mut walked = vec![false; ways.graph().target_set_count()];
+    let rows = ways.graph().onward();
+    let mut walked = Walked::default();
     while let Some(file) = frontier.pop() {
-        ways.onward(file, &mut walked, |to| {
+        ways.onward(&rows, file, &mut walked, |to| {
             if files.insert(to) && !avoided.0.contains(to) {
                 frontier.push(to);
             }
@@ -171,9 +219,10 @@ pub(crate) fn dependents<R: Role>(
             frontier.push(file);
         }
     }
-    let mut walked = vec![false; ways.graph().target_set_count()];
+    let rows = ways.graph().back();
+    let mut walked = Walked::default();
     while let Some(file) = frontier.pop() {
-        ways.back(file, &mut walked, |from| {
+        ways.back(rows, file, &mut walked, |from| {
             if files.insert(from) && !avoided.0.contains(from) {
                 frontier.push(from);
             }

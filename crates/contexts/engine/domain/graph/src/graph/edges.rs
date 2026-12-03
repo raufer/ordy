@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges of a frozen graph, in both directions: those that go from a file, read from its edge rows; those that go to it, read through the target sets that hold it; the line that each keeps; and the labels of their mechanisms.
+//! The edges of a frozen graph, in both directions: those that go from a file, read from its edge rows; those that go to it, read from the edge rows into it alone and through the target sets that hold it; the line that each keeps; and the labels of their mechanisms.
 
 use std::iter::Zip;
+use std::marker::PhantomData;
 use std::num::NonZeroU32;
 use std::slice::Iter;
 
@@ -12,7 +13,7 @@ use super::view::Graph;
 use crate::edge::{Edge, Manner, identity};
 use crate::id::{FileId, MechanismId, Role};
 use crate::line;
-use crate::snapshot::{Section, Towards, between, place};
+use crate::snapshot::{RowFrom, Section, Target, Towards, between, place, target};
 
 #[cfg(test)]
 thread_local! {
@@ -69,9 +70,10 @@ impl<I: DoubleEndedIterator> Iterator for AsRead<I> {
 
 /// The edges at one file of a frozen graph, in the order of its edge rows: by
 /// their manner, then their line, then the file at their other end. Those that
-/// go to a file come by the target set that holds it, then by the edge row that
-/// goes to the target set, which is by the file that the edge row goes from,
-/// then its manner and its line.
+/// go to a file come first by the edge rows into it alone, then by the target
+/// set that holds it and the edge row that goes to the target set; the edge
+/// rows of each by the file that they go from, then their manner and their
+/// line.
 #[derive(Clone, Debug)]
 pub struct Edges<'bytes, R: Role> {
     /// The file.
@@ -85,10 +87,10 @@ pub struct Edges<'bytes, R: Role> {
 /// Where the edges at a file are read from.
 #[derive(Clone, Debug)]
 enum Way<'bytes> {
-    /// From the file: its edge rows, each a target set and a manner; the target
+    /// From the file: its edge rows, each a target and a manner; the target
     /// sets' files; and the files of the edge row being read, with its manner.
     From {
-        /// The edge rows still to read: each one's target set and manner.
+        /// The edge rows still to read: each one's target and manner.
         rows: Zip<Iter<'bytes, U32>, Iter<'bytes, U32>>,
         /// Where each target set's files start.
         set_offsets: &'bytes [U32],
@@ -100,23 +102,23 @@ enum Way<'bytes> {
         manner: u32,
     },
     /// To the file: the target sets that hold it; the edge rows that go to each
-    /// target set, each edge row's file and manner; and the edge rows of the
-    /// target set being read.
+    /// target set; and the edge rows being read, each its file and its
+    /// manner, first those into the file alone, then those of a target set.
     To {
         /// The target sets still to read.
         sets: Iter<'bytes, u32>,
         /// The edges by the file that they go to.
         towards: &'bytes Towards,
-        /// Each edge row's manner.
-        manners: &'bytes [U32],
-        /// The edge rows of the target set being read.
-        rows: Iter<'bytes, u32>,
+        /// The edge rows being read: into the file alone, then into the
+        /// target set being read.
+        rows: Iter<'bytes, RowFrom>,
     },
 }
 
 impl<R: Role> Edges<'_, R> {
-    /// Returns the next edge from the file: the next file of its edge row, or
-    /// the first of the next edge row.
+    /// Returns the next edge from the file: the next file of its edge row's
+    /// target set, or the first of the next edge row, which is its one file
+    /// where it goes to one alone.
     fn next_from(&mut self) -> Option<Edge<R>> {
         let Way::From {
             rows,
@@ -133,36 +135,53 @@ impl<R: Role> Edges<'_, R> {
                 let manner = Manner::of(*manner)?;
                 return Some(edge(self.file, FileId::new(to.get()), manner));
             }
-            let (set, word) = next(rows)?;
-            let range = between(set_offsets, place(set.get()))?;
-            *files = set_files.get(range)?.iter();
-            *manner = word.get();
+            let (to, word) = next(rows)?;
+            match target(to.get()) {
+                Target::File(to) => {
+                    let to = FileId::new(u32::try_from(to).ok()?);
+                    return Some(edge(self.file, to, Manner::of(word.get())?));
+                }
+                Target::Set(set) => {
+                    *files = set_files.get(between(set_offsets, set)?)?.iter();
+                    *manner = word.get();
+                }
+            }
         }
     }
 
-    /// Returns the next edge to the file: the next edge row into the target set
-    /// being read, or the first into the next target set that holds the file.
+    /// Returns the next edge to the file: the next edge row being read, or the
+    /// first into the next target set that holds the file.
     fn next_to(&mut self) -> Option<Edge<R>> {
         let Way::To {
             sets,
             towards,
-            manners,
             rows,
         } = &mut self.way
         else {
             return None;
         };
         loop {
-            if let Some(row) = next(rows) {
-                let row = place(*row);
-                let from = towards.source(row)?;
-                let manner = Manner::of(manners.get(row)?.get())?;
-                return Some(edge(FileId::new(from), self.file, manner));
+            if let Some((from, manner)) = next(rows) {
+                let manner = Manner::of(*manner)?;
+                return Some(edge(FileId::new(*from), self.file, manner));
             }
             let set = next(sets)?;
             *rows = towards.rows_of(place(*set)).iter();
         }
     }
+}
+
+/// Returns how many edges the edge rows whose targets are `targets` hold:
+/// one for each row into one file, and its target set's files for each
+/// other, whose offsets are `set_offsets`.
+fn edges_of(targets: &[U32], set_offsets: &[U32]) -> usize {
+    targets
+        .iter()
+        .map(|to| match target(to.get()) {
+            Target::File(_) => 1,
+            Target::Set(set) => between(set_offsets, set).map_or(0, |range| range.len()),
+        })
+        .sum()
 }
 
 /// Returns the edge from `from` to `to` of `manner`.
@@ -205,21 +224,16 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     pub fn edges_from(&self, file: FileId<R>) -> Edges<'bytes, R> {
         let offsets = self.sections.numbers(Section::RowOffsets);
         let range = between(offsets, place(file.index())).unwrap_or_default();
-        let sets = self.sections.numbers(Section::RowTargets);
+        let targets = self.sections.numbers(Section::RowTargets);
         let manners = self.sections.numbers(Section::RowManners);
-        let sets = sets.get(range.clone()).unwrap_or_default();
+        let targets = targets.get(range.clone()).unwrap_or_default();
         let manners = manners.get(range).unwrap_or_default();
         let set_offsets = self.sections.numbers(Section::TargetOffsets);
-        let left = sets
-            .iter()
-            .filter_map(|set| between(set_offsets, place(set.get())))
-            .map(|range| range.len())
-            .sum();
         Edges {
             file,
-            left,
+            left: edges_of(targets, set_offsets),
             way: Way::From {
-                rows: sets.iter().zip(manners),
+                rows: targets.iter().zip(manners),
                 set_offsets,
                 set_files: self.sections.numbers(Section::TargetFiles),
                 files: [].iter(),
@@ -228,44 +242,39 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         }
     }
 
-    /// Returns the edges that go to `file`, what can load it: by the target
-    /// set that holds it, in the order of the target sets, then by the edge
-    /// row that goes to the target set, which is by the file that the edge
-    /// row goes from, then its manner, then its line. None for a file that the
-    /// graph does not hold. A source that several edges go from arrives once
-    /// for each edge. The first ask of a graph's snapshot derives these edges
-    /// for every file, once.
+    /// Returns the edges that go to `file`, what can load it: first by the
+    /// edge rows into it alone, then by the target set that holds it, in the
+    /// order of the target sets, and the edge rows that go to the target set;
+    /// the edge rows of each by the file that they go from, then their manner,
+    /// then their line. None for a file that the graph does not hold. A source
+    /// that several edges go from arrives once for each edge. The first ask
+    /// of a graph's snapshot derives these edges for every file, once.
     #[must_use]
     pub fn edges_to(&self, file: FileId<R>) -> Edges<'bytes, R> {
         let towards = self.towards();
+        let alone = towards.rows_alone(place(file.index()));
         let sets = towards.sets_of(place(file.index()));
-        let left = sets
+        let into_sets: usize = sets
             .iter()
             .map(|set| towards.rows_of(place(*set)).len())
             .sum();
         Edges {
             file,
-            left,
+            left: alone.len() + into_sets,
             way: Way::To {
                 sets: sets.iter(),
                 towards,
-                manners: self.sections.numbers(Section::RowManners),
-                rows: [].iter(),
+                rows: alone.iter(),
             },
         }
     }
 
     /// Returns how many edges the graph holds: the files of each edge row's
-    /// target set.
+    /// target.
     #[must_use]
     pub fn edge_count(&self) -> usize {
         let set_offsets = self.sections.numbers(Section::TargetOffsets);
-        self.sections
-            .numbers(Section::RowTargets)
-            .iter()
-            .filter_map(|set| between(set_offsets, place(set.get())))
-            .map(|range| range.len())
-            .sum()
+        edges_of(self.sections.numbers(Section::RowTargets), set_offsets)
     }
 
     /// Returns the line that `edge` keeps: the line, counted from 1, on
@@ -280,7 +289,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     pub fn line(&self, edge: Edge<R>) -> Option<NonZeroU32> {
         let offsets = self.sections.numbers(Section::RowOffsets);
         let range = between(offsets, place(edge.from.index()))?;
-        let sets = self
+        let targets = self
             .sections
             .numbers(Section::RowTargets)
             .get(range.clone())?;
@@ -300,85 +309,49 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         let first = manners.partition_point(|word| identity(word.get()) < asked);
         let set_offsets = self.sections.numbers(Section::TargetOffsets);
         let set_files = self.sections.numbers(Section::TargetFiles);
-        let rows = sets.iter().zip(manners).zip(lines).skip(first);
-        for ((set, word), line) in rows {
+        let rows = targets.iter().zip(manners).zip(lines).skip(first);
+        for ((to, word), line) in rows {
             if identity(word.get()) != asked {
                 break;
             }
-            let files = set_files.get(between(set_offsets, place(set.get()))?)?;
-            if files
-                .binary_search_by_key(&edge.to.index(), |file| file.get())
-                .is_ok()
-            {
+            let holds = match target(to.get()) {
+                Target::File(file) => file == place(edge.to.index()),
+                Target::Set(set) => set_files
+                    .get(between(set_offsets, set)?)?
+                    .binary_search_by_key(&edge.to.index(), |file| file.get())
+                    .is_ok(),
+            };
+            if holds {
                 return line::of(line.get());
             }
         }
         None
     }
 
-    /// Returns the edge rows from `file`, each its manner and its target
-    /// set, in their order; none for a file that the graph does not hold.
-    pub(crate) fn rows_from(
-        &self,
-        file: FileId<R>,
-    ) -> AsRead<impl DoubleEndedIterator<Item = (Manner, usize)> + use<'bytes, R>> {
-        let offsets = self.sections.numbers(Section::RowOffsets);
-        let range = between(offsets, place(file.index())).unwrap_or_default();
-        let sets = self.sections.numbers(Section::RowTargets);
-        let manners = self.sections.numbers(Section::RowManners);
-        let sets = sets.get(range.clone()).unwrap_or_default();
-        let manners = manners.get(range).unwrap_or_default();
-        AsRead(
-            sets.iter()
-                .zip(manners)
-                .filter_map(|(set, word)| Some((Manner::of(word.get())?, place(set.get())))),
-        )
+    /// Returns the edge rows read onward from each file, their sections
+    /// found once.
+    pub(crate) fn onward(&self) -> Onward<'bytes, R> {
+        Onward {
+            offsets: self.sections.numbers(Section::RowOffsets),
+            targets: self.sections.numbers(Section::RowTargets),
+            manners: self.sections.numbers(Section::RowManners),
+            set_offsets: self.sections.numbers(Section::TargetOffsets),
+            set_files: self.sections.numbers(Section::TargetFiles),
+            role: PhantomData,
+        }
     }
 
-    /// Returns the files of the target set `set`, rising; none past the
-    /// graph's target sets.
-    pub(crate) fn target_files(
-        &self,
-        set: usize,
-    ) -> AsRead<impl DoubleEndedIterator<Item = FileId<R>> + use<'bytes, R>> {
-        let offsets = self.sections.numbers(Section::TargetOffsets);
-        let range = between(offsets, set).unwrap_or_default();
-        let files = self.sections.numbers(Section::TargetFiles);
-        AsRead(
-            files
-                .get(range)
-                .unwrap_or_default()
-                .iter()
-                .map(|file| FileId::new(file.get())),
-        )
-    }
-
-    /// Returns the target sets that hold `file`, rising. The first ask of a
+    /// Returns the edge rows read back into each file. The first ask of a
     /// graph's snapshot derives them for every file, once.
-    pub(crate) fn sets_holding(
-        &self,
-        file: FileId<R>,
-    ) -> AsRead<impl DoubleEndedIterator<Item = usize> + use<'bytes, R>> {
-        let sets = self.towards().sets_of(place(file.index()));
-        AsRead(sets.iter().map(|set| place(*set)))
-    }
-
-    /// Returns the edge rows into the target set `set`, each its file and
-    /// its manner, by their file, then their manner and their line.
-    pub(crate) fn rows_into(
-        &self,
-        set: usize,
-    ) -> AsRead<impl DoubleEndedIterator<Item = (FileId<R>, Manner)> + use<'bytes, R>> {
-        let towards = self.towards();
-        let manners = self.sections.numbers(Section::RowManners);
-        AsRead(towards.rows_of(set).iter().filter_map(move |row| {
-            let row = place(*row);
-            let from = FileId::new(towards.source(row)?);
-            Some((from, Manner::of(manners.get(row)?.get())?))
-        }))
+    pub(crate) fn back(&self) -> Back<'bytes, R> {
+        Back {
+            towards: self.towards(),
+            role: PhantomData,
+        }
     }
 
     /// Returns how many target sets the graph holds.
+    #[cfg(test)]
     pub(crate) fn target_set_count(&self) -> usize {
         self.sections
             .numbers(Section::TargetOffsets)
@@ -412,4 +385,107 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             .texts(Section::LabelOffsets, Section::LabelText)
             .text(place(mechanism.index()))
     }
+}
+
+/// The edge rows of a graph as a walk reads them onward, from each file, and
+/// the target sets' files, their sections found once: a walk meets each file
+/// at the cost of its edge rows alone, which on most graphs are one or two.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Onward<'bytes, R: Role> {
+    /// Where each file's edge rows start.
+    offsets: &'bytes [U32],
+    /// Each edge row's target.
+    targets: &'bytes [U32],
+    /// Each edge row's manner.
+    manners: &'bytes [U32],
+    /// Where each target set's files start.
+    set_offsets: &'bytes [U32],
+    /// The target sets' files.
+    set_files: &'bytes [U32],
+    /// The role whose ids the edge rows give.
+    role: PhantomData<fn() -> R>,
+}
+
+impl<'bytes, R: Role> Onward<'bytes, R> {
+    /// Returns the edge rows from `file`, each its manner and its target, in
+    /// their order; none for a file that the graph does not hold.
+    pub(crate) fn rows(
+        &self,
+        file: FileId<R>,
+    ) -> AsRead<impl DoubleEndedIterator<Item = (Manner, Target)> + use<'bytes, R>> {
+        let range = between(self.offsets, place(file.index())).unwrap_or_default();
+        let targets = self.targets.get(range.clone()).unwrap_or_default();
+        let manners = self.manners.get(range).unwrap_or_default();
+        AsRead(
+            targets
+                .iter()
+                .zip(manners)
+                .filter_map(|(to, word)| Some((Manner::of(word.get())?, target(to.get())))),
+        )
+    }
+
+    /// Returns the files of the target set `set`, rising; none past the
+    /// graph's target sets.
+    pub(crate) fn files(
+        &self,
+        set: usize,
+    ) -> AsRead<impl DoubleEndedIterator<Item = FileId<R>> + use<'bytes, R>> {
+        let range = between(self.set_offsets, set).unwrap_or_default();
+        AsRead(
+            self.set_files
+                .get(range)
+                .unwrap_or_default()
+                .iter()
+                .map(|file| FileId::new(file.get())),
+        )
+    }
+}
+
+/// The edge rows of a graph as a walk reads them back, into each file, from
+/// what its snapshot derives once.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Back<'bytes, R: Role> {
+    /// The edges by the file that they go to.
+    towards: &'bytes Towards,
+    /// The role whose ids the edge rows give.
+    role: PhantomData<fn() -> R>,
+}
+
+impl<'bytes, R: Role> Back<'bytes, R> {
+    /// Returns the edge rows into `file` alone, each its file and its manner,
+    /// by their file, then their manner and their line.
+    pub(crate) fn alone(
+        self,
+        file: FileId<R>,
+    ) -> AsRead<impl DoubleEndedIterator<Item = (FileId<R>, Manner)> + use<'bytes, R>> {
+        sources_of(self.towards.rows_alone(place(file.index())))
+    }
+
+    /// Returns the target sets that hold `file`, rising.
+    pub(crate) fn sets(
+        self,
+        file: FileId<R>,
+    ) -> AsRead<impl DoubleEndedIterator<Item = usize> + use<'bytes, R>> {
+        let sets = self.towards.sets_of(place(file.index()));
+        AsRead(sets.iter().map(|set| place(*set)))
+    }
+
+    /// Returns the edge rows into the target set `set`, each its file and
+    /// its manner, by their file, then their manner and their line.
+    pub(crate) fn rows(
+        self,
+        set: usize,
+    ) -> AsRead<impl DoubleEndedIterator<Item = (FileId<R>, Manner)> + use<'bytes, R>> {
+        sources_of(self.towards.rows_of(set))
+    }
+}
+
+/// Returns the edge rows `rows`, each its file and its manner.
+fn sources_of<R: Role>(
+    rows: &[RowFrom],
+) -> AsRead<impl DoubleEndedIterator<Item = (FileId<R>, Manner)> + use<'_, R>> {
+    AsRead(
+        rows.iter()
+            .filter_map(|(from, manner)| Some((FileId::new(*from), Manner::of(*manner)?))),
+    )
 }

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What an implementation of the pages answers, which each law is asked of, and the model's own answers.
 
-use crate::graph::{Files, Graph};
+use crate::graph::{Files, Followed, Graph};
 use crate::rules::{self, Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
-use crate::selector::{self, Refused, Selector, Set, Unbound};
+use crate::selector::{self, Nodes, Refused, Selector, Set, Unbound};
+use crate::witness::{self, Reached, Way, Witness};
 
 /// What an implementation of the three pages answers. Each law of
 /// [`crate::laws`] is a property of these answers, so that the model and
@@ -43,6 +44,34 @@ pub trait Implementation {
     /// writes it.
     fn canonical(&self, selector: &Selector) -> Option<String> {
         selector::canonical(selector)
+    }
+
+    /// Returns the witness from `from` to `to` on `graph`, following what
+    /// `followed` follows and avoiding `avoided`, or `None` where there is
+    /// none.
+    fn witness(
+        &self,
+        graph: &Graph,
+        from: &Nodes,
+        to: &Nodes,
+        followed: &Followed,
+        avoided: &Nodes,
+    ) -> Option<Witness> {
+        witness::witness(graph, from, to, followed, avoided)
+    }
+
+    /// Returns what a question's reach, or dependents, of `asked` holds on
+    /// `graph`, following what `followed` follows and avoiding `avoided`,
+    /// each node with how surely.
+    fn reached(
+        &self,
+        graph: &Graph,
+        asked: &Nodes,
+        followed: &Followed,
+        avoided: &Nodes,
+        way: Way,
+    ) -> Reached {
+        witness::reached(graph, asked, followed, avoided, way)
     }
 
     /// Returns the judgment of `rule` on `graph`.

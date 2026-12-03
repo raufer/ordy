@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! How a leaf that asks a question is declared: its parameters, its result, the options it takes, and the command that runs it.
+
+use std::sync::Arc;
+
+use ::run::Engine;
+use formats::{Effect, Leaf, Reason};
+use serde_json::{Map, Value, json};
+
+use crate::Command;
+use crate::line::ECHO;
+
+use super::{args, run};
+
+/// The reasons that a question meets where the current folder is such as
+/// each names, as 4.6 of `docs/spec/questions.md` names them: no line
+/// states one, since no word of a question names the folder.
+pub(crate) const HERE: [Reason; 6] = [
+    Reason::NoRepository,
+    Reason::BareRepository,
+    Reason::InsideRepository,
+    Reason::UnreadableFolder,
+    Reason::NotATree,
+    Reason::UnbuiltGraph,
+];
+
+/// Every reason that a line to a question can meet, in the order of 4.7 of
+/// `docs/spec/questions.md`, which is the leaf's `errors`.
+pub(crate) const MEETS: [Reason; 14] = [
+    Reason::InvalidWord,
+    Reason::UnknownOption,
+    Reason::InvalidSetting,
+    Reason::InvalidOptionUse,
+    Reason::MissingOption,
+    Reason::InvalidPoint,
+    Reason::NoRepository,
+    Reason::BareRepository,
+    Reason::InsideRepository,
+    Reason::UnreadableFolder,
+    Reason::InvalidSelector,
+    Reason::NotATree,
+    Reason::UnbuiltGraph,
+    Reason::NamesNothing,
+];
+
+/// The options that a question takes as its own, each with one value.
+pub(crate) const TAKING: [&str; 5] = ["--to", "--when", "--avoiding", "--only", "--exclude"];
+
+/// Names which question a leaf asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Of {
+    /// `why`.
+    Why,
+    /// `reach`.
+    Reach,
+    /// `dependents`.
+    Dependents,
+}
+
+impl Of {
+    /// Returns the leaf's path.
+    pub(crate) const fn path(self) -> &'static str {
+        match self {
+            Self::Why => "why",
+            Self::Reach => "reach",
+            Self::Dependents => "dependents",
+        }
+    }
+
+    /// Returns the key of the leaf's positional words among its
+    /// arguments, as its template names them.
+    pub(crate) const fn asked(self) -> &'static str {
+        match self {
+            Self::Why | Self::Reach => "from",
+            Self::Dependents => "to",
+        }
+    }
+
+    /// Returns the options that the leaf takes as its own: `why` takes
+    /// `--to`, which the others do not.
+    pub(crate) fn taking(self) -> &'static [&'static str] {
+        match self {
+            Self::Why => &TAKING,
+            Self::Reach | Self::Dependents => TAKING.get(1..).unwrap_or_default(),
+        }
+    }
+}
+
+/// What a leaf that asks a question declares of its own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Declared {
+    /// Which question it asks.
+    pub(crate) of: Of,
+    /// What it does, in one sentence.
+    pub(crate) description: &'static str,
+    /// Its template.
+    pub(crate) template: &'static str,
+    /// Its examples, each a command line that runs as written.
+    pub(crate) examples: &'static [&'static str],
+    /// The command lines that it states will be refused, each with its reason.
+    pub(crate) refusing: &'static [(Reason, &'static str)],
+    /// The schema of its result.
+    pub(crate) result: fn() -> Value,
+}
+
+/// Returns the schema of a text that a caller gives, carried as an output carries it.
+fn given(described: &str) -> Value {
+    json!({
+        "description": described,
+        "type": "string",
+        "minLength": 1,
+        "maxLength": ECHO + 1
+    })
+}
+
+/// Returns the schema of the parameters of the leaf that asks `of`.
+fn parameters(of: Of) -> Value {
+    let mut properties = Map::new();
+    properties.insert(
+        of.asked().to_owned(),
+        given("The set asked of, a selector; its words may be given apart, and are joined by one space."),
+    );
+    if of == Of::Why {
+        properties.insert(
+            "to".to_owned(),
+            given("The second set, a selector, which the chain ends in."),
+        );
+    }
+    properties.insert(
+        "when".to_owned(),
+        given("The point that the edges are followed up to: `at-import`, `loaded` or `mentioned`, the last where none is given."),
+    );
+    properties.insert(
+        "avoiding".to_owned(),
+        given("The set that each route avoids, a selector."),
+    );
+    properties.insert(
+        "only".to_owned(),
+        given("The set whose files and packages alone the answer keeps, a selector."),
+    );
+    properties.insert(
+        "exclude".to_owned(),
+        given("The set whose files and packages the answer drops, a selector."),
+    );
+    json!({ "type": "object", "properties": properties, "additionalProperties": false })
+}
+
+/// Returns `schema` as the object it is, and an empty object for any other value.
+fn object(schema: Value) -> Map<String, Value> {
+    match schema {
+        Value::Object(fields) => fields,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+            Map::new()
+        }
+    }
+}
+
+/// Returns the leaf that `declared` declares, as a command of a tree, which asks `engine`.
+pub(crate) fn command(declared: Declared, engine: Arc<dyn Engine>) -> Command {
+    let leaf = Leaf {
+        path: declared.of.path().to_owned(),
+        description: declared.description.to_owned(),
+        template: declared.template.to_owned(),
+        parameters: object(parameters(declared.of)),
+        result: object((declared.result)()),
+        examples: declared
+            .examples
+            .iter()
+            .map(|line| (*line).to_owned())
+            .collect(),
+        effect: Effect::Read,
+        errors: MEETS.to_vec(),
+    };
+    let of = declared.of;
+    let resolve = match of {
+        Of::Why | Of::Reach => args::from,
+        Of::Dependents => args::to,
+    };
+    declared.refusing.iter().fold(
+        Command::asking(leaf, resolve, move |asking, args| {
+            run::run(of, engine.as_ref(), asking, args)
+        })
+        .taking(of.taking())
+        .meeting_here(&HERE),
+        |command, (reason, line)| command.refusing(*reason, line),
+    )
+}

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["set.v0"]
+text = "The result of `ordy reach` and `ordy dependents` is published at version 0 of its format, `set.v0`, in preview: what wrote it and which state of the files it read, the canonical form of the set answered, the point, and its files and its external packages, each list with how many members it holds and how many are certain, and its first 100 members, each with its certainty."

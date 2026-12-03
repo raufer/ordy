@@ -11,7 +11,7 @@ What a run leaves for a program to read: the run's record, with the record of ea
 A record:
 
 ```json
-{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}
+{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain","when":"at import","mechanism":"import statement"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}
 ```
 
 ## 2. The fields of a record
@@ -55,14 +55,16 @@ A **finding** is one breach that a run found (2.1 of [`rules.md`](rules.md)), as
 | `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it. |
 | `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file that it reaches; for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
 
-A hop:
+A hop, the one shape of a hop wherever a chain is shown, as in the result of `why` (section 2 of [`questions.md`](questions.md)):
 
 | Field | Type | Meaning |
 |---|---|---|
 | `file` | text | The path of the file that the edge goes from. |
-| `line` | whole number | The line of `file`, from `1`, that states the edge. |
-| `imports` | text | The path of the file that the edge goes to. |
+| `line` | whole number | The line of `file`, from `1`, that states the edge (3.12 of [`graph.md`](graph.md)). A record's hop always holds it, since every edge read from a codebase keeps its line; the result of `why` leaves it out of a hop whose edge keeps none. |
+| `imports` | text | The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into (3.17 of [`graph.md`](graph.md)). |
 | `edge` | text | `certain` or `possible` (2.2 of [`graph.md`](graph.md)). |
+| `when` | text | The edge's hop word, `at import`, `later` or `for types only` (2.6 of [`graph.md`](graph.md)). |
+| `mechanism` | text | The label of the edge's mechanism (2.7 of [`graph.md`](graph.md)), such as `import statement`. |
 
 1. `new` and `owed` are the states of 7.2 of [`rules.md`](rules.md). A breach is **accepted** when a declaration takes it on, with a reason, to be cleared later, and it is **design** when a declaration says that its route is the architecture.
 2. The **cause** of a new breach is the edges that the head holds on its chain and the base does not. The `span` of a new breach of a forbid is at the first of them.
@@ -135,7 +137,7 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 - That an object holds only the fields this page lists: fields are added (section 5).
 - The order of the fields, and of the members of `rules` and `findings` (section 7).
 - The wording of `producer` after the program's name, of `message`, of `why` and of `fix`.
-- A cut and an item of work; a bound's proof, its count and what it lacks; when the file that an edge loads is loaded, and by what mechanism an edge is known.
+- A cut and an item of work; a bound's proof, its count and what it lacks.
 - Where a rule's mode, the verdict `not_judged`, the states `accepted` and `design`, and the cause of a new breach are defined: [`rules.md`](rules.md) does not state them, so this page defines each as far as a record uses it (3.1, 3.2, 4.1, 4.2), and once that page states one, its definition is that page's and leaves this one.
 - What a run is asked, and how: no command of this version writes a record, or takes a base.
 - How records are stored, gathered or exported.

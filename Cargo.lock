@@ -1798,6 +1798,7 @@ dependencies = [
  "ordy-parse-ruff",
  "ordy-ports",
  "ordy-ports-suite",
+ "ordy-spelling",
 ]
 
 [[package]]

@@ -131,7 +131,7 @@ What a rule says of a graph, the files that it judges, what of its declaration m
 - What a run that judges rules does with a finding of the declarations, and how it then exits: that waits for the command that judges them, and no command of this version judges a rule.
 - A finding of the declarations other than what matches nothing, such as a declaration that says two of the three of 1.11; a finding for a path or a unit that names no file in a selector asked outside a rule, which names none (1.2, 1.3 of [`selector.md`](selector.md)); and a finding for a forbid whose second set, or a bound whose count, can hold no file of the rule's universe, or for a bound with no subject whose universe holds none: this version states none (1.24), and does not promise that none is stated where a set can name what the codebase does not hold, such as a package outside it, by `ext:` (1.14 of [`selector.md`](selector.md)).
 - A rule one of whose sets holds `ext:`, or that names its universe with it: what the rule judges, what of it matches nothing, and whether it is an error.
-- How a rule's point and mechanisms are declared, and the point of a rule whose declaration names none; the hop word and the mechanism of each hop of a chain, as a proof would show them.
+- How a rule's point and mechanisms are declared, and the point of a rule whose declaration names none.
 - A bound on a measure, as against the size of a set; and, in the proof of an upper side, which part of the count adds most to it.
 - Doors, grants, exceptions, a rule's mode, a state other than new and owed, and the verdict of a rule that could not be judged.
 - The cause of a new breach, a cut, and an item of work.

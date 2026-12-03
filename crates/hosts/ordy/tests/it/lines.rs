@@ -92,7 +92,7 @@ fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
     clippy::panic,
     reason = "what runs a test's line fails as an assertion does, by a panic: only the test calls it"
 )]
-fn as_written(line: &str, folder: &Path, home: &Path) -> Output {
+pub(crate) fn as_written(line: &str, folder: &Path, home: &Path) -> Output {
     let program = Path::new(env!("CARGO_BIN_EXE_ordy"));
     let mut path = program.parent().unwrap_or(folder).as_os_str().to_owned();
     path.push(":");
@@ -245,4 +245,64 @@ fn what_a_killed_run_left_is_given_its_mode_back_and_removed() {
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(kept.ok(), Some(0o500));
     assert!(nothing.is_ok(), "{nothing:?}");
+}
+
+/// Each question is refused for the current folder where the program runs in no repository and in a repository with no working tree.
+///
+/// Scenario: the tree of the test above is prepared with `git`. The first example of each leaf that meets a reason where the current folder is such as it names is run as written, by `bash`, from `/tmp`, for `no_repository`, and from `shop.git`, for `bare_repository`; a reason whose folder no prepared tree gives is set apart.
+///
+/// Expected behavior:
+/// - the repositories are made, and `/tmp` is in no repository on this machine;
+/// - the leaves that meet such reasons are `why`, `reach` and `dependents`;
+/// - each example run from `/tmp` is refused `no_repository`, and each run from `shop.git` `bare_repository`, each with its reason's exit;
+/// - the reasons set apart, for each of the three, are `inside_repository`, `unreadable_folder`, `not_a_tree` and `unbuilt_graph`, which `cli`'s stand-in proves.
+#[test]
+fn each_question_is_refused_for_the_folder_where_the_program_runs() {
+    let (room, home) =
+        fresh("here").unwrap_or_else(|error| panic!("the room is not made: {error}"));
+    let _made = Made(vec![room.clone(), home.clone()]);
+    let made = prepared(&room, &home).unwrap_or_else(|error| {
+        panic!(
+            "the tree is not prepared with `git` at `{}`: {error}",
+            room.display()
+        )
+    });
+    let tree = cli::tree(Arc::new(run::InMemory::new()));
+    let (mut leaves, mut wrong, mut set_apart) = (Vec::new(), Vec::new(), Vec::new());
+
+    for command in tree
+        .commands()
+        .iter()
+        .filter(|command| !command.met_here().is_empty())
+    {
+        leaves.push(command.leaf().path.clone());
+        let example = command.leaf().examples.first().cloned().unwrap_or_default();
+        for reason in command.met_here() {
+            let folder = if *reason == Reason::NoRepository {
+                PathBuf::from("/tmp")
+            } else if *reason == Reason::BareRepository {
+                room.join("shop.git")
+            } else {
+                set_apart.push(reason.name());
+                continue;
+            };
+            let told = answered(&as_written(&example, &folder, &home));
+            let exit = i32::from(reason.code().exit_class().number());
+            if told != (Ok(Some(reason.name().to_owned())), Some(exit)) {
+                wrong.push(format!("`{example}` in `{}`: {told:?}", folder.display()));
+            }
+        }
+    }
+
+    assert_eq!(made, [true; 3]);
+    assert_tmp_is_in_no_repository(&home);
+    assert_eq!(leaves, ["why", "reach", "dependents"]);
+    assert_eq!(wrong, Vec::<String>::new());
+    let apart = [
+        "inside_repository",
+        "unreadable_folder",
+        "not_a_tree",
+        "unbuilt_graph",
+    ];
+    assert_eq!(set_apart, [apart, apart, apart].concat());
 }

@@ -39,6 +39,47 @@ pub fn assert_stands_at<W: WorkingTrees>(trees: &W, folder: &Path, prepared: &Pr
     assert_holds(&tree, prepared);
 }
 
+/// Asserts that `trees` gives, from `top` and from the folder `beneath`
+/// it, the working tree of the repository whose top `top` is, as
+/// `prepared` says it. It checks that:
+///
+/// - from `top`, the tree is given with an empty path from the top;
+/// - from the folder at `beneath`, a path from `top` of names joined by
+///   `/`, the same tree is given with `beneath` as its path from the top;
+/// - each tree says that it is the working tree and holds exactly what
+///   `prepared` says, in each thing that [`assert_holds`] checks.
+///
+/// # Panics
+///
+/// Where a folder is refused, or a tree or a path fails one of these.
+#[expect(
+    clippy::panic,
+    reason = "a check of the suite fails as an assertion does, by a panic: only tests call it"
+)]
+pub fn assert_holds_from<W: WorkingTrees>(
+    trees: &W,
+    top: &Path,
+    beneath: &str,
+    prepared: &Prepared,
+) {
+    for (folder, home) in [(top.to_path_buf(), ""), (top.join(beneath), beneath)] {
+        let (tree, from_top) = match trees.holding(&folder) {
+            Ok(held) => held,
+            Err(error) => panic!(
+                "the working tree that holds {} is given: {error}",
+                folder.display()
+            ),
+        };
+        assert_eq!(from_top, home, "the folder's path from the top is given");
+        assert_eq!(
+            tree.revision(),
+            Revision::Working,
+            "the tree says that it is the working tree"
+        );
+        assert_holds(&tree, prepared);
+    }
+}
+
 /// Asserts that `trees` refuses, each in its own way, what is no folder
 /// that it can read. It checks that:
 ///

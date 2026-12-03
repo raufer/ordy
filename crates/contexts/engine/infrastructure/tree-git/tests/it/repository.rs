@@ -7,7 +7,9 @@ use std::path::{Component, Path, PathBuf};
 
 use ordy_tree_git::{Repositories, Repository};
 use ports::{Tree as _, TreeError, WorkingTrees as _};
-use ports_suite::tree::{Folder, Prepared, assert_holds, assert_refuses_folders, assert_stands_at};
+use ports_suite::tree::{
+    Folder, Prepared, assert_holds, assert_holds_from, assert_refuses_folders, assert_stands_at,
+};
 
 use crate::git::{SETTINGS, checkout, commit, git, repository, states};
 use crate::room::{Locked, opened, room};
@@ -19,11 +21,12 @@ fn refusal(folder: &Path) -> Result<(), TreeError> {
 
 /// The working tree at a folder is given, and what is no folder that can be read is refused, each in its own way.
 ///
-/// Scenario: the suite's head is recorded in a repository; beside it stands a folder at the mode `000`. The working trees at the repository's folder, at a place where nothing stands, at the repository's file `README.md`, beneath that file, and at the folder at the mode `000` are asked.
+/// Scenario: the suite's head is recorded in a repository; beside it stands a folder at the mode `000`. The working trees at the repository's folder, at a place where nothing stands, at the repository's file `README.md`, beneath that file, and at the folder at the mode `000` are asked, and the working tree that holds the repository's folder and its folder `pkg/sub`.
 ///
 /// Expected behavior:
 /// - the folder at the mode `000` is one that the test's user cannot list;
 /// - the working tree at the repository's folder is given, says that it is the working tree, and holds what the suite's head holds;
+/// - the same tree holds the repository's folder, with an empty path from the top, and `pkg/sub`, with `pkg/sub`;
 /// - the place where nothing stands is refused as no such folder, with the folder asked;
 /// - the file is refused as not a folder, with the folder asked;
 /// - the place beneath the file is refused as no such folder, with the folder asked;
@@ -37,6 +40,7 @@ fn the_working_tree_at_a_folder_is_given_and_what_is_no_readable_folder_is_refus
 
     assert!(std::fs::read_dir(other.path()).is_err());
     assert_stands_at(&trees, folder.path(), &Prepared::head());
+    assert_holds_from(&trees, folder.path(), "pkg/sub", &Prepared::head());
     assert_refuses_folders(
         &trees,
         &room().join("folders-absent"),

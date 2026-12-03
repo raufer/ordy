@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The reach and the dependents of some files and external packages, by the routes that avoid a set, and the imports and the importers, one edge away (3.1 to 3.4 of `docs/spec/graph.md`, 3.8 to 3.22 of `docs/spec/selector.md`).
 
-use crate::graph::Graph;
+use crate::edge::Certainty;
+use crate::graph::{External, Graph};
 use crate::id::{ExternalId, FileId, Role};
+use crate::link::IMPORT_STATEMENT;
 use crate::row::Row;
-use crate::view::{Point, View};
+use crate::view::{Followed, Point, View};
 
 /// Some files of a graph, and some of its external packages.
 pub(crate) type Nodes<R> = (Row<FileId<R>>, Row<ExternalId<R>>);
@@ -22,18 +24,46 @@ pub(crate) struct Ways<'bytes, R: Role> {
 }
 
 impl<'bytes, R: Role> Ways<'bytes, R> {
+    /// Returns what a reach or a dependents follows on `graph` read at
+    /// `certainty` where it is given nothing of its own: the edges that
+    /// `followed` follows, and the edges into external packages up to its
+    /// point where it names no mechanism or names the import statement
+    /// (3.7 and 3.17 of `docs/spec/selector.md`).
+    pub(crate) fn following(
+        graph: &Graph<'bytes, R>,
+        certainty: Certainty,
+        followed: &Followed,
+    ) -> Self {
+        let outward = followed.labels().len() == 0
+            || followed.labels().any(|label| label == IMPORT_STATEMENT);
+        Self {
+            view: graph.view(certainty, followed),
+            outward: outward.then_some(followed.point()),
+        }
+    }
+
     /// Returns the graph that the edges are of.
     fn graph(&self) -> Graph<'bytes, R> {
         self.view.graph()
     }
 
-    /// Returns the external packages that `file` has a followed edge into.
-    fn out_of(&self, file: FileId<R>) -> impl Iterator<Item = ExternalId<R>> + use<'bytes, R> {
+    /// Returns the followed edges from `file` into external packages.
+    pub(super) fn followed_out(
+        &self,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
         let outward = self.outward;
         self.graph()
             .externals_from(file)
             .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
-            .map(|edge| edge.package)
+    }
+
+    /// Returns the external packages that `file` has a followed edge into.
+    pub(super) fn out_of(
+        &self,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = ExternalId<R>> + use<'bytes, R> {
+        self.followed_out(file).map(|edge| edge.package)
     }
 
     /// Returns the files that have a followed edge into a package of

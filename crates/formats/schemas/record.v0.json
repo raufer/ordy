@@ -157,7 +157,7 @@
       ]
     },
     "Hop": {
-      "description": "One edge of a chain.",
+      "description": "One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word and its mechanism.",
       "type": "object",
       "properties": {
         "file": {
@@ -177,13 +177,26 @@
             "certain",
             "possible"
           ]
+        },
+        "when": {
+          "enum": [
+            "at import",
+            "later",
+            "for types only"
+          ]
+        },
+        "mechanism": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
         "file",
         "line",
         "imports",
-        "edge"
+        "edge",
+        "when",
+        "mechanism"
       ]
     }
   }

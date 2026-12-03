@@ -3,13 +3,12 @@
 
 use formats::{
     Bounded, Cycles, DroppedRoot, External, Imports, LeftLink, Listed, Missing, PROGRAM, Package,
-    PassedOver, Possible, Project, Refusal, RootSource, Roots, Several, StandardLibrary, UsedRoot,
-    echo,
+    PassedOver, Possible, Project, RootSource, Roots, Several, StandardLibrary, UsedRoot, echo,
 };
 
 use ports::Revision;
 
-use crate::engine::{Asked, Engine, Unanswered};
+use crate::engine::{Asked, Engine};
 use crate::profile::{Dropped, NotThrough, Profile, Root, Source, Why, counted};
 
 use super::refused::Refused;
@@ -189,29 +188,8 @@ pub fn profile(
     asked: &Asked,
     version: &str,
 ) -> Result<formats::Profile, Box<Refused>> {
-    let folder = echo(asked.folder());
-    let (refusal, found) = match engine.profile(asked) {
-        Ok(profile) => return Ok(spelled(&profile, version)),
-        Err(Unanswered::NoSuchFolder { .. }) => (Refusal::unknown_folder(&folder), None),
-        Err(Unanswered::NoRepository { .. }) => (Refusal::no_repository(&folder), None),
-        Err(Unanswered::InsideRepository { top, resolved, .. }) => {
-            let top = echo(&top);
-            (
-                Refusal::inside_repository(&folder, &top),
-                resolved.then_some(top),
-            )
-        }
-        Err(Unanswered::BareRepository { .. }) => (Refusal::bare_repository(&folder), None),
-        Err(Unanswered::Unreadable { why, .. }) => {
-            (Refusal::unreadable_folder(&folder, &echo(&why)), None)
-        }
-        Err(Unanswered::NotATree { path, twice, .. }) => {
-            let why = if twice { "twice" } else { "beneath" };
-            (Refusal::not_a_tree(&folder, &echo(&path), why), None)
-        }
-        Err(Unanswered::Unbuilt { why, .. }) => {
-            (Refusal::unbuilt_graph(&folder, &echo(&why)), None)
-        }
-    };
-    Err(Box::new(Refused { refusal, found }))
+    match engine.profile(asked) {
+        Ok(profile) => Ok(spelled(&profile, version)),
+        Err(unanswered) => Err(Box::new(Refused::of(asked.folder(), unanswered))),
+    }
 }

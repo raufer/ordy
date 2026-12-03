@@ -1,0 +1,386 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A question asked of a frozen graph: its sets named, a set that names nothing refused, and the witness or the members found (sections 2 to 4 of `docs/spec/questions.md`).
+
+use std::collections::BTreeSet;
+
+use graph::{
+    Certainty, Direction, Followed, Graph, Head, Hop as Hopped, Loads, Node, Selector, Set,
+    Witness as Witnessed,
+};
+use spelling::distance;
+
+use super::answer::{Chain, Counted, Found, Given, Hop, HopWord, Members, Posed, Sure, Witness};
+use super::asked::{Part, Unasked};
+use super::read::{Read, spelled, strict};
+
+/// How many of the nearest names a set that names nothing offers, at most.
+const NEAREST: usize = 3;
+
+/// Returns how surely `certainty` holds, in the question's words.
+const fn sure(certainty: Certainty) -> Sure {
+    match certainty {
+        Certainty::Certain => Sure::Certain,
+        Certainty::Possible => Sure::Possible,
+    }
+}
+
+/// Returns `loads` as a hop word.
+const fn word(loads: Loads) -> HopWord {
+    match loads {
+        Loads::AtImport => HopWord::AtImport,
+        Loads::Later => HopWord::Later,
+        Loads::ForTypes => HopWord::ForTypes,
+    }
+}
+
+/// Returns the name of `node` on `graph`: a file's path from the top, or
+/// `ext:` and a package's dotted name.
+fn named(graph: &Graph<'_, Head>, node: Node<Head>) -> String {
+    match node {
+        Node::File(file) => graph.path(file).unwrap_or_default().to_owned(),
+        Node::External(package) => {
+            format!("ext:{}", graph.external_name(package).unwrap_or_default())
+        }
+    }
+}
+
+/// Returns `hop` in the question's words: the edge that it shows, with its
+/// line where it keeps one.
+fn hop(graph: &Graph<'_, Head>, hop: &Hopped<Head>) -> Hop {
+    let (line, mechanism) = match hop {
+        Hopped::File(edge) => (
+            graph.line(*edge),
+            graph.label(edge.mechanism).unwrap_or_default(),
+        ),
+        Hopped::External(edge) => (graph.external_line(*edge), graph::IMPORT_STATEMENT),
+    };
+    Hop {
+        file: named(graph, Node::File(hop.from())),
+        line: line.map(std::num::NonZeroU32::get),
+        imports: named(graph, hop.to()),
+        sure: sure(hop.certainty()),
+        when: word(hop.loads()),
+        mechanism: mechanism.to_owned(),
+    }
+}
+
+/// Returns `witness` in the question's words.
+fn witness(graph: &Graph<'_, Head>, witness: &Witnessed<Head>) -> Witness {
+    Witness {
+        sure: sure(witness.certainty()),
+        weakest: witness.weakest().map(word),
+        start: named(graph, witness.start),
+        end: named(graph, witness.end()),
+        hops: witness.hops.iter().map(|each| hop(graph, each)).collect(),
+    }
+}
+
+/// Returns the names of `names` nearest to `text`, at most [`NEAREST`],
+/// the nearest first, and those equally near in their order.
+fn nearest<'n>(names: impl Iterator<Item = &'n str>, text: &str) -> Vec<String> {
+    let mut measured: Vec<(usize, &str)> = names.map(|each| (distance(text, each), each)).collect();
+    measured.sort_unstable();
+    measured
+        .into_iter()
+        .take(NEAREST)
+        .map(|(_, each)| each.to_owned())
+        .collect()
+}
+
+/// Returns what a set that `selector` writes and that names nothing of
+/// `graph` offers in its place: where it is one path, the paths of the
+/// graph's files nearest to it; where it is one external package, `ext:`
+/// and the names of the graph's packages nearest to it; nothing otherwise.
+fn instead(graph: &Graph<'_, Head>, selector: &Selector) -> Vec<String> {
+    if let Some(path) = selector.path() {
+        return nearest(graph.files().filter_map(|file| graph.path(file)), path);
+    }
+    selector.package().map_or_else(Vec::new, |name| {
+        let names = graph
+            .externals()
+            .filter_map(|package| graph.external_name(package));
+        nearest(names, name)
+            .into_iter()
+            .map(|name| format!("ext:{name}"))
+            .collect()
+    })
+}
+
+/// Returns the one node that `set` names on `graph`, written `//` and its
+/// path or `ext:` and its name, where it names one and nothing else.
+fn one(graph: &Graph<'_, Head>, set: &Set<Head>) -> Option<String> {
+    let files: Vec<_> = set.files(graph).take(2).collect();
+    let externals: Vec<_> = set.externals().take(2).collect();
+    match (files.as_slice(), externals.as_slice()) {
+        ([file], []) => Some(format!("//{}", graph.path(*file)?)),
+        ([], [package]) => Some(format!("ext:{}", graph.external_name(*package)?)),
+        _ => None,
+    }
+}
+
+/// Returns the one file that `set` names on `graph`, written `//` and its
+/// path, where it names one file and nothing else.
+fn one_file(graph: &Graph<'_, Head>, set: &Set<Head>) -> Option<String> {
+    one(graph, set).filter(|node| node.starts_with("//"))
+}
+
+/// Names where a set stands in a question: where it is kept, as a set
+/// asked of, a second set and `--only` are, read on the possible graph;
+/// or where it is turned from, as a set to avoid and `--exclude` are, read
+/// on the certain graph (3.9 of `docs/spec/selector.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// Kept.
+    Kept,
+    /// Turned from.
+    Turned,
+}
+
+/// The graph that a question is asked of, with what its walk follows.
+struct On<'g, 'bytes> {
+    /// The graph.
+    graph: &'g Graph<'bytes, Head>,
+    /// What the question's own walk follows: every edge up to its point.
+    followed: Followed,
+    /// What a call within a set follows where it gives no point of its
+    /// own: every edge up to `mentioned`, whatever the question's point
+    /// (3.7 and 3.11 of `docs/spec/selector.md`).
+    within: Followed,
+    /// The question, as the program wrote it.
+    posed: Posed,
+}
+
+impl<'g, 'bytes> On<'g, 'bytes> {
+    /// Returns the graph `graph`, asked what `read` asks.
+    fn of(graph: &'g Graph<'bytes, Head>, read: &Read) -> Self {
+        Self {
+            graph,
+            followed: Followed::up_to(read.point),
+            within: Followed::up_to(graph::Point::Mentioned),
+            posed: Posed {
+                asked: read.asked.to_string(),
+                to: read.to.as_ref().map(Selector::to_string),
+                given: given(read),
+            },
+        }
+    }
+
+    /// Returns the set that `selector` names at `place`; an empty set
+    /// where it is bound to a member in hand, which [`Read`] refuses first.
+    fn set(&self, selector: &Selector, place: Place) -> Set<Head> {
+        let signs = match place {
+            Place::Kept => strict(&self.within),
+            Place::Turned => strict(&self.within).flipped(),
+        };
+        selector
+            .set(self.graph, signs, None)
+            .unwrap_or_else(|_| Set::of_files([], []))
+    }
+
+    /// Returns the set that `selector`, the part `part`, names at `place`,
+    /// refused where it names no file and no package of the graph that the
+    /// question answers over, the possible graph, as a set kept is read,
+    /// wherever it is given.
+    fn named(&self, selector: &Selector, part: Part, place: Place) -> Result<Set<Head>, Unasked> {
+        let kept = self.set(selector, Place::Kept);
+        if kept.files(self.graph).next().is_some() || kept.externals().next().is_some() {
+            return Ok(match place {
+                Place::Kept => kept,
+                Place::Turned => self.set(selector, place),
+            });
+        }
+        Err(Unasked::NamesNothing {
+            part,
+            selector: selector.to_string(),
+            nearest: instead(self.graph, selector),
+            posed: Box::new(self.posed.clone()),
+        })
+    }
+
+    /// Returns the set that `selector`, the part `part`, names at `place`,
+    /// where it is given, refused where it names nothing; the empty set
+    /// where it is not given.
+    fn given(
+        &self,
+        selector: Option<&Selector>,
+        part: Part,
+        place: Place,
+    ) -> Result<Set<Head>, Unasked> {
+        selector.map_or_else(
+            || Ok(Set::of_files([], [])),
+            |selector| self.named(selector, part, place),
+        )
+    }
+}
+
+/// Returns the parts beside its sets that `read` was asked with.
+fn given(read: &Read) -> Given {
+    Given {
+        when: read.when.map(|when| spelled(when).to_owned()),
+        avoiding: read.avoiding.as_ref().map(Selector::to_string),
+        only: read.only.as_ref().map(Selector::to_string),
+        exclude: read.exclude.as_ref().map(Selector::to_string),
+    }
+}
+
+/// Returns the selector that the text `set`, a canonical form, writes,
+/// narrowed: intersected with `only` and with `exclude` taken away, each
+/// where it is given.
+///
+/// # Errors
+///
+/// [`Unasked::NoSelector`], where the text so made does not read, which a
+/// canonical form always does (8.26 of `docs/spec/selector.md`).
+fn narrowed(
+    set: &str,
+    only: Option<&Selector>,
+    exclude: Option<&Selector>,
+) -> Result<Selector, Unasked> {
+    let mut text = format!("({set})");
+    if let Some(only) = only {
+        text = format!("({text} intersect ({only}))");
+    }
+    if let Some(exclude) = exclude {
+        text = format!("({text} except ({exclude}))");
+    }
+    Selector::read(&text, "").map_err(|refusal| Unasked::NoSelector {
+        part: if exclude.is_some() {
+            Part::Exclude
+        } else {
+            Part::Only
+        },
+        at: refusal.at,
+        why: refusal.reason.to_string(),
+    })
+}
+
+/// Returns what `why` answers on `graph` of `read`: the witness from the
+/// first set to the second, narrowed, avoiding the set to avoid.
+///
+/// # Errors
+///
+/// [`Unasked::NamesNothing`], where the first set, the second before it
+/// is narrowed, or a set to avoid, to keep or to drop names nothing of the
+/// graph.
+pub(crate) fn why(graph: &Graph<'_, Head>, read: &Read) -> Result<Chain, Unasked> {
+    let on = On::of(graph, read);
+    let Some(to) = &read.to else {
+        return Err(Unasked::NoSelector {
+            part: Part::To,
+            at: 0,
+            why: "`why` asks for a second set.".to_owned(),
+        });
+    };
+    let from_set = on.named(&read.asked, Part::Asked, Place::Kept)?;
+    let to_set = on.named(to, Part::To, Place::Kept)?;
+    let avoided = on.given(read.avoiding.as_ref(), Part::Avoiding, Place::Turned)?;
+    on.given(read.only.as_ref(), Part::Only, Place::Kept)?;
+    on.given(read.exclude.as_ref(), Part::Exclude, Place::Turned)?;
+    let to = narrowed(&to.to_string(), read.only.as_ref(), read.exclude.as_ref())?;
+    let ends = on.set(&to, Place::Kept);
+    let found = graph
+        .witness(&from_set, &ends, &on.followed, &avoided)
+        .map(|chain| witness(graph, &chain));
+    Ok(Chain {
+        from: read.asked.to_string(),
+        to: to.to_string(),
+        when: spelled(read.point).to_owned(),
+        avoiding: read.avoiding.as_ref().map(Selector::to_string),
+        witness: found,
+        found: Found {
+            asked: one_file(graph, &from_set),
+            to: one(graph, &to_set),
+            given: given(read),
+        },
+    })
+}
+
+/// Returns what `reach`, or `dependents`, answers on `graph` of `read`, as
+/// `direction` says: every file and package of the possible graph's
+/// answer, each with how surely, narrowed.
+///
+/// # Errors
+///
+/// [`Unasked::NamesNothing`], where the set asked of, or a set to avoid, to
+/// keep or to drop names nothing of the graph.
+pub(crate) fn reached(
+    graph: &Graph<'_, Head>,
+    read: &Read,
+    direction: Direction,
+) -> Result<Members, Unasked> {
+    let on = On::of(graph, read);
+    let asked = on.named(&read.asked, Part::Asked, Place::Kept)?;
+    let avoided = on.given(read.avoiding.as_ref(), Part::Avoiding, Place::Turned)?;
+    let kept = read
+        .only
+        .as_ref()
+        .map(|only| on.named(only, Part::Only, Place::Kept))
+        .transpose()?;
+    let dropped = on.given(read.exclude.as_ref(), Part::Exclude, Place::Turned)?;
+    let all = graph.reached(&asked, &on.followed, &avoided, direction);
+    let kept_packages: Option<BTreeSet<_>> = kept.as_ref().map(|kept| kept.externals().collect());
+    let dropped_packages: BTreeSet<_> = dropped.externals().collect();
+    let files = counted(
+        &all.files,
+        |file| {
+            kept.as_ref()
+                .is_none_or(|kept| kept.holds_file(graph, file))
+                && !dropped.holds_file(graph, file)
+        },
+        |file| named(graph, Node::File(file)),
+    );
+    let packages = counted(
+        &all.externals,
+        |package| {
+            kept_packages
+                .as_ref()
+                .is_none_or(|kept| kept.contains(&package))
+                && !dropped_packages.contains(&package)
+        },
+        |package| graph.external_name(package).unwrap_or_default().to_owned(),
+    );
+    let call = match direction {
+        Direction::Reach => "reach",
+        Direction::Dependents => "dependents",
+    };
+    let mut parts = vec![read.asked.to_string()];
+    parts.extend(read.when.map(|when| format!("when={}", spelled(when))));
+    parts.extend(
+        read.avoiding
+            .as_ref()
+            .map(|avoiding| format!("avoiding=({avoiding})")),
+    );
+    let set = format!("{call}({})", parts.join(", "));
+    Ok(Members {
+        selector: narrowed(&set, read.only.as_ref(), read.exclude.as_ref())?.to_string(),
+        when: spelled(read.point).to_owned(),
+        files,
+        packages,
+        found: Found {
+            asked: one_file(graph, &asked),
+            to: None,
+            given: given(read),
+        },
+    })
+}
+
+/// Returns the members of `all` that `kept` keeps, in their order,
+/// counted, each of the first [`Counted::FIRST`] named by `name`, so that
+/// no name is written for a member past them.
+fn counted<T: Copy>(
+    all: &[(T, Certainty)],
+    kept: impl Fn(T) -> bool,
+    name: impl Fn(T) -> String,
+) -> Counted {
+    let mut counted = Counted::default();
+    for (member, certainty) in all.iter().copied().filter(|(member, _)| kept(*member)) {
+        counted.total += 1;
+        if certainty == Certainty::Certain {
+            counted.certain += 1;
+        }
+        if counted.first.len() < Counted::FIRST {
+            counted.first.push((name(member), sure(certainty)));
+        }
+    }
+    counted
+}

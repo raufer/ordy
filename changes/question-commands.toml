@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["ordy describe", "ordy profile", "ordy why", "ordy reach", "ordy dependents"]
+text = "`ordy describe` lists the leaves `why`, `reach` and `dependents`, which ask the graph of the repository that holds the current folder: `why` answers whether one set of files can load another and by which chain, and `reach` and `dependents` list what a set can load and what can load it, over every edge that may be there, each member saying whether a chain of certain edges joins it; each takes `--when`, `--avoiding`, `--only` and `--exclude`."

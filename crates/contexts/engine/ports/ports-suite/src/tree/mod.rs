@@ -8,7 +8,8 @@
 //! every adapter is given for it and that tree's reading written out,
 //! `refusals.rs` of what it refuses, `changes.rs` of what it tells of two
 //! trees, `revisions.rs` of the trees that a history
-//! gives, and `folders.rs` of the working trees that stand at folders;
+//! gives, and `folders.rs` of the working trees that stand at folders and that
+//! hold them;
 //! `asked.rs` holds what the checks ask a tree with; and `disk.rs` what
 //! prepares a folder on disk, which starts no program.
 
@@ -27,7 +28,7 @@ mod tests;
 
 pub use changes::{assert_follows_bytes, assert_tells};
 pub use disk::{Folder, add, on_disk, write};
-pub use folders::{assert_refuses_folders, assert_stands_at};
+pub use folders::{assert_holds_from, assert_refuses_folders, assert_stands_at};
 pub use links::{ThroughLinks, assert_reads_links_through};
 pub use listing::{assert_gives_bytes_to_threads, assert_holds, assert_tokens_as_asked};
 pub use prepared::{Placed, Prepared};

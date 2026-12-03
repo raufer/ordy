@@ -119,8 +119,8 @@ fn the_six_codes_are_spelt_as_the_page_spells_them_and_each_sets_its_own_exit_cl
 /// Scenario: every reason of the registry is asked for its name, its code and the keys of its details.
 ///
 /// Expected behavior:
-/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree` and `unbuilt_graph`, in that order;
-/// - `unknown_command`, `unknown_option`, `invalid_setting` and `invalid_word` have the code `usage`; `unknown_name`, `unknown_folder` and `no_repository` the code `not_found`; `inside_repository` and `bare_repository` the code `invalid_input`; and `unreadable_folder`, `not_a_tree` and `unbuilt_graph` the code `generic`;
+/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector` and `names_nothing`, in that order;
+/// - `unknown_command`, `unknown_option`, `invalid_setting`, `invalid_word`, `invalid_option_use` and `missing_option` have the code `usage`; `unknown_name`, `unknown_folder` and `no_repository` the code `not_found`; `inside_repository`, `bare_repository`, `invalid_point`, `invalid_selector` and `names_nothing` the code `invalid_input`; and `unreadable_folder`, `not_a_tree` and `unbuilt_graph` the code `generic`;
 /// - each declares the keys that the page's table gives it.
 #[test]
 fn every_reason_has_the_page_s_code_and_declared_keys() {
@@ -155,6 +155,19 @@ fn every_reason_has_the_page_s_code_and_declared_keys() {
             ("unreadable_folder", Code::Generic, vec!["folder", "why"]),
             ("not_a_tree", Code::Generic, vec!["folder", "path", "why"]),
             ("unbuilt_graph", Code::Generic, vec!["folder", "why"]),
+            ("invalid_option_use", Code::Usage, vec!["option", "why"]),
+            ("missing_option", Code::Usage, vec!["option"]),
+            ("invalid_point", Code::InvalidInput, vec!["option", "value"]),
+            (
+                "invalid_selector",
+                Code::InvalidInput,
+                vec!["option", "at", "why"]
+            ),
+            (
+                "names_nothing",
+                Code::InvalidInput,
+                vec!["option", "selector"]
+            ),
         ]
     );
     for reason in Reason::ALL {
@@ -186,6 +199,11 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::UnreadableFolder => Refusal::unreadable_folder("a", "b"),
             Reason::NotATree => Refusal::not_a_tree("a", "b", "c"),
             Reason::UnbuiltGraph => Refusal::unbuilt_graph("a", "b"),
+            Reason::InvalidOptionUse => Refusal::invalid_option_use("a", "b"),
+            Reason::MissingOption => Refusal::missing_option("a"),
+            Reason::InvalidPoint => Refusal::invalid_point("a", "b"),
+            Reason::InvalidSelector => Refusal::invalid_selector("a", "b", "c"),
+            Reason::NamesNothing => Refusal::names_nothing("a", "b"),
         };
 
         let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();

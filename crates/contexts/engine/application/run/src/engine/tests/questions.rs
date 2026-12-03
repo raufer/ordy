@@ -4,6 +4,7 @@
 use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
 
 use super::importing;
+use crate::build::Threads;
 use crate::engine::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 use crate::question::{Part, Question, Unasked};
 
@@ -30,6 +31,7 @@ fn billing() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
         trees: MemoryFolders::new().with("shop", tree),
         parser,
         projects: MemoryProjects::new().with(b"[project]\n", Reading::Nothing),
+        threads: Threads::ONE,
     }
 }
 

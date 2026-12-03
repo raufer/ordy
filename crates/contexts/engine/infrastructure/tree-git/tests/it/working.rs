@@ -4,8 +4,8 @@
 
 use ports::{Revision, Tree, TreeError, TreePath};
 use ports_suite::tree::{
-    Folder, Prepared, assert_follows_bytes, assert_holds, assert_refuses, assert_tells,
-    assert_tokens_as_asked,
+    Folder, Prepared, assert_follows_bytes, assert_gives_bytes_to_threads, assert_holds,
+    assert_refuses, assert_tells, assert_tokens_as_asked,
 };
 
 use crate::git::{add, checkout, commit, git, listed_by_git};
@@ -65,6 +65,22 @@ fn the_working_tree_gives_its_tokens_as_asked_and_each_is_the_id_that_git_gives_
         .map(|byte| format!("{byte:02x}"))
         .collect();
     assert_eq!(written.concat(), String::from_utf8_lossy(&id).trim());
+}
+
+/// The working tree gives its files' bytes to several threads at once.
+///
+/// Scenario: on a clean checkout of the suite's head, four threads that start together each ask once for the bytes of every file, from a file of its own on in the order of the paths.
+///
+/// Expected behavior:
+/// - the prepared tree holds two files or more;
+/// - each thread is given each file's bytes as the head holds them.
+#[test]
+fn the_working_tree_gives_its_files_bytes_to_several_threads_at_once() {
+    let folder = checkout(room(), "working-threads", &Prepared::head());
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    assert_gives_bytes_to_threads(&tree, &Prepared::head());
 }
 
 /// The working tree refuses what is no file of it, whatever the disk gives there.

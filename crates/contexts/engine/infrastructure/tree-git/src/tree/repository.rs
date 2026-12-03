@@ -215,7 +215,7 @@ impl Repository {
     pub fn working_tree(&self) -> Result<GitTree, TreeError> {
         match &self.top {
             Some(top) => GitTree::working(
-                self.inner.clone(),
+                &self.inner,
                 top.clone(),
                 self.fold,
                 self.stated.as_deref(),

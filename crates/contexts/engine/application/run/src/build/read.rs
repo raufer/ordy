@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A tree read into the codebase as read: the tree read through its links, each file of the codebase by each path at which it stands, with its facts, and what the tree holds and the codebase leaves out.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use facts::{Facts, ParseStatus};
 use graph::TOP;
@@ -10,6 +10,8 @@ use ports::{
     read_through,
 };
 
+use super::facts::ahead;
+use super::threads::Threads;
 use crate::profile::{LeftOut, NotThrough};
 
 /// How the name of a codebase's file ends, after one character at least.
@@ -151,7 +153,7 @@ const fn not_through(why: ports::NotThrough) -> NotThrough {
     }
 }
 
-/// Returns the codebase that `tree` holds, read through its links, each of its files read by `parser` and each project's file by `projects`.
+/// Returns the codebase that `tree` holds, read through its links, each of its files read by `parser` on `threads` threads and each project's file by `projects`.
 ///
 /// The tree's entries are read through their links by
 /// [`read_through`], from the entries alone (1.33 of
@@ -169,7 +171,11 @@ const fn not_through(why: ports::NotThrough) -> NotThrough {
 /// The bytes of a file are asked of the tree by the path at which the
 /// tree lists it, never by a path through a link, which no tree answers
 /// for; and they are read, and their facts extracted, once for each file
-/// whose bytes are held, at however many paths it stands.
+/// whose bytes are held, at however many paths it stands. They are read
+/// ahead, on `threads` threads at once, and kept by path: the codebase,
+/// and the refusal where one file's bytes cannot be read, are the same
+/// however many threads read them, and the refusal is the one for the
+/// first such file in the order of the paths, as one thread meets it.
 ///
 /// A folder in which the tree lists a file `pyproject.toml`, and whose
 /// path is text, is a project (1.15, 1.75), and its file is read for what
@@ -187,12 +193,19 @@ const fn not_through(why: ports::NotThrough) -> NotThrough {
 /// read; [`NotRead::NotATree`], when the entries that it lists are no
 /// tree's (1.74).
 pub(crate) fn read(
-    tree: &impl Tree,
-    parser: &impl Parser,
+    tree: &(impl Tree + Sync),
+    parser: &(impl Parser + Sync),
     projects: &impl Projects,
+    threads: Threads,
 ) -> Result<AsRead, NotRead> {
     let entries = tree.entries()?;
     let through = read_through(&entries)?;
+    let mut held = BTreeSet::new();
+    let codebase = through.files.iter().filter(|file| {
+        python(file.path.as_bytes()) && file.path.text().is_some() && held.insert(file.bytes_of)
+    });
+    let files: Vec<&TreePath> = codebase.map(|file| file.bytes_of).collect();
+    let mut ahead = ahead(tree, parser, &files, threads);
     let standing: Vec<String> = through
         .files
         .iter()
@@ -210,9 +223,11 @@ pub(crate) fn read(
                 continue;
             };
             let read = first.get(*of).and_then(|place| files.get(*place));
-            let facts = match read {
-                Some((_, facts)) => facts.clone(),
-                None => parser.facts(&tree.bytes(of)?),
+            let facts = match (read, ahead.remove(*of)) {
+                (Some((_, facts)), _) => facts.clone(),
+                (None, Some(read)) => read?,
+                // Every file that the codebase holds was read ahead; one that was not is read here, as it would be by one thread.
+                (None, None) => parser.facts(&tree.bytes(of)?),
             };
             first.entry(*of).or_insert(files.len());
             files.push((text.to_owned(), facts));

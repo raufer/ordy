@@ -124,27 +124,83 @@ impl Import {
 }
 
 impl Imported {
-    /// Returns the name that an import of this form binds in its module:
-    /// its alias, else the first part of its module for `import a.b.c`,
-    /// else the name that it imports; none for a star import. The one rule
-    /// of a bound name, which [`Import::binds`] gives.
+    /// Returns the name that an import of this form binds in its module,
+    /// by the rule of [`Binding::binds`].
     #[must_use]
     pub fn binds(&self) -> Option<&str> {
+        self.binding().binds()
+    }
+
+    /// Returns what the import's statement writes of it, as borrowed text.
+    #[must_use]
+    pub fn binding(&self) -> Binding<'_> {
         match self {
-            Imported::Module {
+            Imported::Module { module, alias } => Binding::Module {
+                module,
+                alias: alias.as_deref(),
+            },
+            Imported::Name { name, alias, .. } => Binding::Name {
+                name,
+                alias: alias.as_deref(),
+            },
+            Imported::Star { .. } => Binding::Star,
+        }
+    }
+}
+
+/// What an import statement writes of one name, as borrowed text: the form
+/// that the rule of a bound name reads, so that a reader of the statement
+/// asks the rule without making an [`Imported`]. It is no part of the facts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Binding<'text> {
+    /// `import a.b.c`, with its alias, if it writes one.
+    Module {
+        /// The module, as written.
+        module: &'text str,
+        /// The name that `as` gives it.
+        alias: Option<&'text str>,
+    },
+    /// A name of a `from` statement, with its alias, if it writes one.
+    Name {
+        /// The name, as written.
+        name: &'text str,
+        /// The name that `as` gives it.
+        alias: Option<&'text str>,
+    },
+    /// The star of a `from` statement.
+    Star,
+}
+
+impl<'text> Binding<'text> {
+    /// Returns the name that an import binds in its module: its alias,
+    /// else the first part of its module for `import a.b.c`, else the name
+    /// that it imports; none for a star import. The one rule of a bound
+    /// name, which [`Imported::binds`] and [`Import::binds`] give.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_facts::Binding;
+    ///
+    /// assert_eq!(Binding::Module { module: "os.path", alias: None }.binds(), Some("os"));
+    /// assert_eq!(Binding::Name { name: "fixture", alias: Some("fx") }.binds(), Some("fx"));
+    /// assert_eq!(Binding::Star.binds(), None);
+    /// ```
+    #[must_use]
+    pub fn binds(self) -> Option<&'text str> {
+        match self {
+            Binding::Module {
                 alias: Some(alias), ..
             }
-            | Imported::Name {
+            | Binding::Name {
                 alias: Some(alias), ..
             } => Some(alias),
-            Imported::Module {
+            Binding::Module {
                 module,
                 alias: None,
             } => module.split('.').next(),
-            Imported::Name {
-                name, alias: None, ..
-            } => Some(name),
-            Imported::Star { .. } => None,
+            Binding::Name { name, alias: None } => Some(name),
+            Binding::Star => None,
         }
     }
 }

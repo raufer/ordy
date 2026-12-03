@@ -65,7 +65,7 @@ fn called_name(called: &Expr) -> Option<&str> {
 
 /// Returns what the first of `decorators` called `fixture`, or called by a
 /// name among `fixtures`, says, and nothing where none is.
-fn declared(decorators: &[Decorator], fixtures: &[String]) -> Option<Declared> {
+fn declared(decorators: &[Decorator], fixtures: &[&str]) -> Option<Declared> {
     decorators.iter().find_map(|decorator| {
         let (target, call) = if let Expr::Call(call) = &decorator.expression {
             (&*call.func, Some(call))
@@ -74,10 +74,7 @@ fn declared(decorators: &[Decorator], fixtures: &[String]) -> Option<Declared> {
         };
         let called = called_name(target)?;
         let fixture = called == "fixture"
-            || matches!(target, Expr::Name(_))
-                && fixtures
-                    .binary_search_by(|name| name.as_str().cmp(called))
-                    .is_ok();
+            || matches!(target, Expr::Name(_)) && fixtures.binary_search(&called).is_ok();
         fixture.then(|| {
             let mut declared = Declared {
                 decorator: plain(target),

@@ -4,7 +4,7 @@
 
 use std::num::NonZeroU32;
 
-use facts::{Import, Imported, Origin, Place};
+use facts::{Binding, Import, Imported, Origin, Place};
 use ruff_python_ast::{Alias, Stmt, StmtImport, StmtImportFrom};
 
 use super::spelled::Spelled;
@@ -36,17 +36,21 @@ impl<'a> Walk<'a> {
         };
         for alias in &import.names {
             let module = alias.name.id.as_str();
-            let Some(imported) = module_of(alias) else {
+            if module.is_empty() {
                 continue;
+            }
+            let imported = Imported::Module {
+                module: module.to_owned(),
+                alias: given(alias),
             };
-            let first = module.split('.').next().unwrap_or(module);
-            let binds = alias
-                .asname
-                .as_ref()
-                .map_or(first, |given| given.id.as_str());
-            self.imported(imported, Some(binds), written);
+            let binds = Binding::Module {
+                module,
+                alias: written_as(alias),
+            }
+            .binds();
+            self.imported(imported, binds, written);
             // The import binds its name before it can give a spelling.
-            if alias.asname.is_none() {
+            if let (None, Some(first)) = (&alias.asname, binds) {
                 self.spelled.module(first);
             }
         }
@@ -60,8 +64,15 @@ impl<'a> Walk<'a> {
             place: self.lines.place(import.range.start().to_usize()),
             lazy: import.is_lazy,
         };
-        let Some(origin) = origin_of(import) else {
-            return;
+        let module = import
+            .module
+            .as_ref()
+            .map(|module| module.id.to_string())
+            .filter(|module| !module.is_empty());
+        let origin = match (NonZeroU32::new(import.level), module) {
+            (Some(level), module) => Origin::Relative { level, module },
+            (None, Some(module)) => Origin::Absolute { module },
+            (None, None) => return,
         };
         for alias in &import.names {
             let name = alias.name.id.as_str();
@@ -73,14 +84,19 @@ impl<'a> Walk<'a> {
                 self.imported(Imported::Star { origin }, None, written);
                 continue;
             }
-            let binds = alias
-                .asname
-                .as_ref()
-                .map_or(name, |given| given.id.as_str());
+            let binds = Binding::Name {
+                name,
+                alias: written_as(alias),
+            }
+            .binds();
             let gives = alias.asname.is_none()
                 && matches!(&origin, Origin::Absolute { module } if Spelled::gives(module, name));
-            let imported = name_of(origin, alias);
-            self.imported(imported, Some(binds), written);
+            let imported = Imported::Name {
+                origin,
+                name: name.to_owned(),
+                alias: given(alias),
+            };
+            self.imported(imported, binds, written);
             // The import binds its name before it can give a spelling.
             if gives {
                 self.spelled.named();
@@ -119,87 +135,65 @@ impl<'a> Walk<'a> {
 }
 
 /// Returns the name that `as` gives `alias`, if its statement writes one.
+fn written_as(alias: &Alias) -> Option<&str> {
+    alias.asname.as_ref().map(|name| name.id.as_str())
+}
+
+/// Returns the name that `as` gives `alias`, if its statement writes one,
+/// owned.
 fn given(alias: &Alias) -> Option<String> {
-    alias.asname.as_ref().map(|name| name.id.to_string())
-}
-
-/// Returns the import of a module that `alias`, of an `import` statement,
-/// writes; none where it writes no module.
-fn module_of(alias: &Alias) -> Option<Imported> {
-    let module = alias.name.id.as_str();
-    (!module.is_empty()).then(|| Imported::Module {
-        module: module.to_owned(),
-        alias: given(alias),
-    })
-}
-
-/// Returns the origin that a `from` statement writes; none where it writes
-/// none, which the grammar refuses.
-fn origin_of(import: &StmtImportFrom) -> Option<Origin> {
-    let module = import
-        .module
-        .as_ref()
-        .map(|module| module.id.to_string())
-        .filter(|module| !module.is_empty());
-    match (NonZeroU32::new(import.level), module) {
-        (Some(level), module) => Some(Origin::Relative { level, module }),
-        (None, Some(module)) => Some(Origin::Absolute { module }),
-        (None, None) => None,
-    }
-}
-
-/// Returns the import of the name that `alias`, of a `from` statement of
-/// `origin`, writes, which is not its star.
-fn name_of(origin: Origin, alias: &Alias) -> Imported {
-    Imported::Name {
-        origin,
-        name: alias.name.id.to_string(),
-        alias: given(alias),
-    }
+    written_as(alias).map(str::to_owned)
 }
 
 /// The names that the imports of a module bind, at any depth, each as
-/// `Imported::binds` states the name that an import binds; and those of
+/// `Binding::binds` states the name that an import binds; and those of
 /// them that a `from pytest import fixture` binds, under its alias or not.
 /// Each list is sorted, once each, so that a name is looked up among the
-/// few that a file binds by halving.
+/// few that a file binds by halving; each name is the text's own, so that
+/// reading them allocates nothing but the lists.
 #[derive(Default)]
-pub(super) struct Bound {
+pub(super) struct Bound<'a> {
     /// Every name that an import binds.
-    pub(super) names: Vec<String>,
+    pub(super) names: Vec<&'a str>,
     /// The names that bind pytest's `fixture`.
-    pub(super) fixtures: Vec<String>,
+    pub(super) fixtures: Vec<&'a str>,
 }
 
-impl Bound {
+impl<'a> Bound<'a> {
     /// Adds the names that `import`, an `import` statement, binds.
-    fn import(&mut self, import: &StmtImport) {
-        self.names.extend(
-            import
-                .names
-                .iter()
-                .filter_map(module_of)
-                .filter_map(|imported| imported.binds().map(str::to_owned)),
-        );
+    fn import(&mut self, import: &'a StmtImport) {
+        self.names.extend(import.names.iter().filter_map(|alias| {
+            Binding::Module {
+                module: alias.name.id.as_str(),
+                alias: written_as(alias),
+            }
+            .binds()
+        }));
     }
 
     /// Adds the names that `import`, a `from` statement, binds, and those
     /// of them that bind pytest's `fixture`.
-    fn import_from(&mut self, import: &StmtImportFrom) {
-        let Some(origin) = origin_of(import) else {
-            return;
-        };
-        let pytest = matches!(&origin, Origin::Absolute { module } if module == PYTEST);
+    fn import_from(&mut self, import: &'a StmtImportFrom) {
+        let pytest = import.level == 0
+            && import
+                .module
+                .as_ref()
+                .is_some_and(|module| module.id.as_str() == PYTEST);
         for alias in &import.names {
             let name = alias.name.id.as_str();
-            if name.is_empty() || name == STAR {
-                continue;
-            }
-            let Some(binds) = name_of(origin.clone(), alias).binds().map(str::to_owned) else {
+            let binding = if name == STAR {
+                Binding::Star
+            } else {
+                Binding::Name {
+                    name,
+                    alias: written_as(alias),
+                }
+            };
+            let Some(binds) = binding.binds() else {
                 continue;
             };
             if pytest && name == FIXTURE {
-                self.fixtures.push(binds.clone());
+                self.fixtures.push(binds);
             }
             self.names.push(binds);
         }
@@ -207,7 +201,7 @@ impl Bound {
 }
 
 /// Returns what the imports among `statements` bind, at any depth.
-pub(super) fn bound(statements: &[Stmt]) -> Bound {
+pub(super) fn bound(statements: &[Stmt]) -> Bound<'_> {
     let mut bound = Bound::default();
     let mut bodies = vec![statements];
     while let Some(body) = bodies.pop() {

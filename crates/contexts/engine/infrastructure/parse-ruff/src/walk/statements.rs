@@ -90,9 +90,9 @@ pub(super) struct Walk<'a> {
     /// The steps that wait, of the expression being read.
     pub(super) steps: Vec<Step<'a>>,
     /// The names that the imports of the module bind, at any depth, sorted.
-    pub(super) imported: Vec<String>,
+    pub(super) imported: Vec<&'a str>,
     /// Those of them that bind pytest's `fixture`, sorted.
-    pub(super) fixtures: Vec<String>,
+    pub(super) fixtures: Vec<&'a str>,
     /// A list that the expressions being looked at are gathered in, in
     /// the order written, before their steps are added in the other order:
     /// kept from one use to the next, so that gathering allocates nothing.

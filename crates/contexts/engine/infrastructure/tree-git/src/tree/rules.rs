@@ -22,7 +22,6 @@
 //! goes on: `tests/it/rules.rs` and `tests/it/place/bound.rs` hold the
 //! two.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use gix::bstr::ByteSlice as _;
@@ -107,7 +106,7 @@ pub(super) type LeftOff<'tree> = dyn Fn(&[u8]) -> Result<Option<Vec<u8>>, TreeEr
 /// when the object holds more than [`MOST`] bytes, which is asked before
 /// it is read.
 pub(super) fn left_off(
-    repository: &gix::Repository,
+    objects: &(impl gix::objs::Find + gix::objs::FindHeader),
     index: &gix::index::State,
     rules: &[u8],
 ) -> Result<Option<Vec<u8>>, TreeError> {
@@ -127,42 +126,23 @@ pub(super) fn left_off(
             "the git library does not give them",
         ))
     };
-    let size = repository
-        .find_header(entry.id)
+    let missing = || refused(&"the git library does not give them");
+    let size = objects
+        .try_header(&entry.id)
         .map_err(|error| ungiven(&error))?
-        .size();
+        .ok_or_else(missing)?
+        .size;
     if usize::try_from(size).map_or(true, |size| size > MOST) {
         return Err(refused(&format!(
             "they hold more than {MOST} bytes, the most that is read of one file"
         )));
     }
-    match repository.find_object(entry.id) {
-        Ok(object) => Ok(Some(object.data.clone())),
+    let mut bytes = Vec::new();
+    match objects.try_find(&entry.id, &mut bytes) {
+        Ok(Some(object)) => Ok(Some(object.data.to_vec())),
+        Ok(None) => Err(missing()),
         Err(error) => Err(ungiven(&error)),
     }
-}
-
-/// The rules that the index holds for each folder's `.gitignore` that a
-/// sparse checkout left off the disk, by the file's path, as [`left_off`]
-/// gives them, or why it does not.
-pub(super) type HeldOff = BTreeMap<Vec<u8>, Result<Option<Vec<u8>>, TreeError>>;
-
-/// Returns the rules that `index` holds for each `.gitignore` that a
-/// sparse checkout left off the disk, read from `repository` as
-/// [`left_off`] reads them, by the file's path: read when a tree is made,
-/// with its index, so that a listing asks nothing more of the repository,
-/// and a refusal is kept for the listing that asks for those rules.
-pub(super) fn held_off(repository: &gix::Repository, index: &gix::index::State) -> HeldOff {
-    let mut held = HeldOff::new();
-    for entry in index.entries() {
-        let path: &[u8] = entry.path(index);
-        let named = path.rsplit(|byte| *byte == b'/').next() == Some(b".gitignore".as_slice());
-        let skipped = entry.flags.contains(Flags::SKIP_WORKTREE);
-        if named && skipped && !held.contains_key(path) {
-            held.insert(path.to_vec(), left_off(repository, index, path));
-        }
-    }
-    held
 }
 
 /// Holds the rules of one listing of a working tree: the ones that stand

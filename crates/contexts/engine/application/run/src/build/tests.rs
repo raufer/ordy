@@ -26,6 +26,7 @@ mod left;
 mod links;
 mod projects;
 mod recording;
+mod spawned;
 mod threads;
 mod through;
 

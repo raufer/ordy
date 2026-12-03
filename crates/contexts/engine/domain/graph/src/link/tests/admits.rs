@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The test of whether an allowed order stands as a set of pairs of roots asks (2.36 of `docs/spec/graph.md`), held equal on drawn projects and pairs to a judge that tries every choice of the project that brings each root, and held by a count of its steps on projects that each state the same folders.
+//! The test of whether an allowed order stands as a set of pairs of roots asks (2.36 of `docs/spec/graph.md`), held equal on drawn projects and pairs to a judge that tries every choice of the project that brings each root, and held by a count of its steps on projects that each state the same folders; and the holder that the project that stands first decides, held to the same judge.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use fastrand::Rng;
 
-use super::super::order::{Before, Givers, admits, counted};
+use super::super::order::{Before, Givers, NOTHING, Orders, admits, counted};
 use super::super::{Codebase, LazyMode, Written, link};
 use super::{defines, from, module, says, stated};
 use crate::Kind;
@@ -207,6 +207,123 @@ fn the_test_of_an_order_answers_as_the_judge_that_tries_every_choice_of_bringers
     }
     let floors = [2_700, 6_200, 4_500, 6_400, 800];
     for (count, floor) in census.iter().zip(floors) {
+        assert!(*count >= floor, "{census:?}");
+    }
+}
+
+/// How a part that several roots hold is taken, with a project first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum By {
+    /// By the holder that the project first decides, with the orders kept as they are, where it decides one; and else by asking the orders of each.
+    TheFirst,
+    /// By asking the orders of each holder.
+    Asking,
+}
+
+/// Returns the ways in which the orders that have the project `first` first take the parts held by `lists`, one after the other, each part as `by` says: for each way the roots that it took, one of each list.
+fn taken(givers: &Givers, first: u32, lists: &[Vec<u32>], by: By) -> Vec<Vec<u32>> {
+    let mut orders = Orders::of(givers.clone());
+    let mut ways = vec![(Vec::new(), NOTHING)];
+    for holders in lists {
+        let forced = match by {
+            By::TheFirst => orders.forced(first, holders),
+            By::Asking => None,
+        };
+        let mut next = Vec::new();
+        for (roots, group) in ways {
+            for root in holders {
+                let chosen = match forced {
+                    Some(forced) => (forced == *root).then_some(group),
+                    None => orders.choose(Some(first), group, *root, holders),
+                };
+                if let Some(group) = chosen {
+                    let mut roots: Vec<u32> = roots.clone();
+                    roots.push(*root);
+                    next.push((roots, group));
+                }
+            }
+        }
+        ways = next;
+    }
+    ways.into_iter().map(|(roots, _)| roots).collect()
+}
+
+/// Returns each way of taking one root of each of `lists` that an allowed order with the project `first` first takes, in the lists' order, by the judge: each root before the others of its list.
+fn judged(givers: &Givers, first: u32, lists: &[Vec<u32>]) -> Vec<Vec<u32>> {
+    let mut ways: Vec<Vec<u32>> = vec![Vec::new()];
+    for holders in lists {
+        let longer = |roots: &Vec<u32>| {
+            let roots = roots.clone();
+            let with = move |root: &u32| [roots.as_slice(), &[*root]].concat();
+            holders.iter().map(with).collect::<Vec<_>>()
+        };
+        ways = ways.iter().flat_map(longer).collect();
+    }
+    let stands = |roots: &Vec<u32>| {
+        let mut pairs: Vec<Before> = Vec::new();
+        for (root, holders) in roots.iter().zip(lists) {
+            let others = holders.iter().filter(|other| *other != root);
+            pairs.extend(others.map(|other| (*root, *other)));
+        }
+        exhaustive(givers, Some(first), &pairs)
+    };
+    ways.retain(stands);
+    ways
+}
+
+/// Where the project that stands first gives a holder of a part, the holder that it decides is taken with nothing asked and nothing more assumed, and no way is lost or gained, at that part or after it.
+///
+/// Scenario: 1,000 readings are drawn from the seeds 0 to 999: two to five projects, each giving one to four of two to six roots in an order of its own; one of them to stand first; and two or three parts, each held by two or three of the roots. The parts are taken one after the other: with the holder that the project first decides where it gives one, and the orders kept as they are, which record no pair of roots for it; with each holder of each part asked of the orders; and by the judge, which goes over every choice of one holder for each part and tries each project that gives a root as the one that brings it. The pairs that the first way does not record are those that the project first implies: it stands first, so each root that it gives stands at its own place, before every root that it does not give.
+///
+/// Expected behavior:
+/// - the three give the same ways for each reading, each way the holders taken;
+/// - the draws hold at least 950 readings in which the project first decides a part, 80 in which it decides one and leaves to the orders one that is taken after it, and 40 of these that are taken in several ways.
+#[test]
+fn a_holder_that_the_project_first_decides_is_taken_with_nothing_asked_and_no_way_is_lost() {
+    let mut census = [0_usize; 3];
+    for seed in 0..1_000 {
+        let mut rng = Rng::with_seed(seed);
+        let mut givers = drawn(&mut rng).givers;
+        // The roots that no project drew stand last in the one that gives
+        // them, at one place: each at its own here, as a project has them.
+        for (root, given) in (0_u32..).zip(&mut givers) {
+            let last = given.iter_mut().filter(|(_, place)| *place == 9);
+            last.for_each(|(_, place)| *place += root);
+        }
+        let giving: BTreeSet<u32> = givers.iter().flatten().map(|given| given.0).collect();
+        let first = rng.choice(giving.iter().copied()).unwrap();
+        let roots = u32::try_from(givers.len()).unwrap();
+        let list = |rng: &mut Rng| {
+            let mut held: Vec<u32> = (0..roots).collect();
+            rng.shuffle(&mut held);
+            held.truncate(rng.usize(2..=3));
+            held.sort_unstable();
+            held
+        };
+        let lists: Vec<Vec<u32>> = (0..rng.usize(2..=3)).map(|_| list(&mut rng)).collect();
+
+        let kept = taken(&givers, first, &lists, By::TheFirst);
+        let asked = taken(&givers, first, &lists, By::Asking);
+
+        let by_the_judge = judged(&givers, first, &lists);
+        assert_eq!(kept, asked, "seed {seed}: {givers:?} {first} {lists:?}");
+        assert_eq!(
+            asked, by_the_judge,
+            "seed {seed}: {givers:?} {first} {lists:?}"
+        );
+        let orders = Orders::of(givers);
+        let decides = lists
+            .iter()
+            .map(|held| orders.forced(first, held).is_some());
+        let decides: Vec<bool> = decides.collect();
+        let then = decides.iter().skip_while(|decided| !**decided);
+        let mixed = then.clone().any(|decided| !*decided);
+        let met = [decides.contains(&true), mixed, mixed && kept.len() > 1];
+        for (count, met) in census.iter_mut().zip(met) {
+            *count += usize::from(met);
+        }
+    }
+    for (count, floor) in census.iter().zip([950, 80, 40]) {
         assert!(*count >= floor, "{census:?}");
     }
 }

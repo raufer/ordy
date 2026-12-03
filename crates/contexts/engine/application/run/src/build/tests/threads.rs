@@ -90,7 +90,7 @@ pub(super) fn drawn_tree(seed: u64, count: usize) -> (MemoryTree, MemoryParser, 
 
 /// A codebase read on several threads is the one that one thread reads, on every tree drawn.
 ///
-/// Scenario: trees of 0, 1, 2, 7, 64 and 300 files, three of each size drawn from seeds of their own, each with a project's file, links read through and left out, a nested tree and a file whose path is no text, are read on one thread and then on 2, 3, 8 and 64.
+/// Scenario: trees of 0, 1, 2, 7, 64 and 300 files, three of each size drawn from seeds of their own, each with a project's file, links read through and left out, a nested tree and a file whose path is no text, are read on one thread and then on 2 and 3.
 ///
 /// Expected behavior:
 /// - on each number of threads, each tree is read into the codebase that one thread reads: its files with their facts, in the same order, what it leaves out and its projects;
@@ -102,7 +102,7 @@ fn a_codebase_read_on_several_threads_is_the_one_that_one_thread_reads() {
             let (tree, parser, projects) = drawn_tree(seed, count);
             let one = read(&tree, &parser, &projects, Threads::ONE, NO_CACHE).unwrap();
             let profile = profile_of(&one, &[]).unwrap();
-            for many in [2, 3, 8, 64] {
+            for many in [2, 3] {
                 let read = read(&tree, &parser, &projects, threads(many), NO_CACHE).unwrap();
 
                 assert_eq!(read, one, "{count} files, seed {seed}, {many} threads");
@@ -181,7 +181,7 @@ impl Tree for Refusing {
 }
 
 /// Returns a tree that holds a file at each of `paths`, each saying nothing.
-fn plain(paths: &[&str]) -> MemoryTree {
+pub(super) fn plain(paths: &[&str]) -> MemoryTree {
     let mut tree = MemoryTree::new(Revision::Working);
     for path in paths {
         tree = tree.with_file(at(path.as_bytes()), "x = 1\n").unwrap();
@@ -268,37 +268,32 @@ fn one_thread_reads_every_file_on_the_thread_that_asked_each_once() {
 
 /// Several threads read every file's bytes, each once, and none on the thread that asked for the codebase.
 ///
-/// Scenario: a tree of `a.py`, `b.py`, `c.py` and `d.py`, with the link `e.py` to `a.py`, is read on 2 threads, and then on 64.
+/// Scenario: a tree of `a.py`, `b.py`, `c.py` and `d.py`, with the link `e.py` to `a.py`, is read on 2 threads.
 ///
 /// Expected behavior:
-/// - on each, the bytes of `a.py`, `b.py`, `c.py` and `d.py` are asked, each once, and none by the link's path;
+/// - the bytes of `a.py`, `b.py`, `c.py` and `d.py` are asked, each once, and none by the link's path;
 /// - none on the thread that asked for the codebase;
-/// - on 2 threads, on 2 threads at most, and on 64, on 4 at most, one for each file.
+/// - on 2 threads at most.
 #[test]
 fn several_threads_read_every_file_each_once_and_none_on_the_thread_that_asked() {
-    let reading = |many: usize| {
-        let tree = plain(&["a.py", "b.py", "c.py", "d.py"])
-            .with_link(at(b"e.py"), "a.py")
-            .unwrap();
-        let tree = Refusing::of(tree, &[]);
-        read(
-            &tree,
-            &MemoryParser::new(blank()),
-            &MemoryProjects::new(),
-            threads(many),
-            NO_CACHE,
-        )
+    let tree = plain(&["a.py", "b.py", "c.py", "d.py"])
+        .with_link(at(b"e.py"), "a.py")
         .unwrap();
-        tree.asked()
-    };
+    let tree = Refusing::of(tree, &[]);
 
-    for (many, most) in [(2, 2), (64, 4)] {
-        let (asked, on) = reading(many);
+    read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &MemoryProjects::new(),
+        threads(2),
+        NO_CACHE,
+    )
+    .unwrap();
 
-        assert_eq!(asked, ["a.py", "b.py", "c.py", "d.py"]);
-        assert!(!on.contains(&std::thread::current().id()));
-        assert!(on.len() <= most, "{} threads for {many}", on.len());
-    }
+    let (asked, on) = tree.asked();
+    assert_eq!(asked, ["a.py", "b.py", "c.py", "d.py"]);
+    assert!(!on.contains(&std::thread::current().id()));
+    assert!(on.len() <= 2, "{} threads", on.len());
 }
 
 /// A codebase of one file is read on the thread that asked for it, however many threads are asked for.

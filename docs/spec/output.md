@@ -112,7 +112,7 @@ The reasons:
 | `missing_option` | `usage` | a command line lacks a part that its leaf asks for (4.4 of [`questions.md`](questions.md)) | `option` |
 | `invalid_point` | `invalid_input` | the value of `--when` is no point (4.2 of [`questions.md`](questions.md)) | `option`, `value` |
 | `invalid_selector` | `invalid_input` | a selector that a question is given does not read, or names the member in hand (4.1 of [`questions.md`](questions.md)) | `option`, `at`, `why` |
-| `names_nothing` | `invalid_input` | a set that a question asks from or to names nothing of the graph (4.5 of [`questions.md`](questions.md)) | `option`, `selector` |
+| `names_nothing` | `invalid_input` | a set that a question is asked with names nothing of the graph (4.5 of [`questions.md`](questions.md)) | `option`, `selector` |
 
 How a command line's words are read, which decides the reason:
 

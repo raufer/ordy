@@ -68,12 +68,14 @@ pub struct Variables {
     pub home: Option<PathBuf>,
 }
 
-/// Returns the cache's folder on `system`, by `variables`: `cache_dir`
-/// where it is an absolute path; else, on a system other than Windows,
-/// `ordy` in `xdg_cache_home` where it is an absolute path; else the
-/// system's own place under the user's folders, where they are absolute
-/// paths. None where none of these is known, and then nothing is kept: a
-/// relative path, read from wherever the run stands, is not used.
+/// Returns the cache's folder on `system`, by `variables`: where
+/// `cache_dir` is set, it where it is an absolute path, and none where it
+/// is relative, with no fall back to the places below, so that a run
+/// asked for a relative folder keeps no cache; else, on a system other
+/// than Windows, `ordy` in `xdg_cache_home` where it is an absolute path;
+/// else the system's own place under the user's folders, where they are
+/// absolute paths. None where none of these is known, and then nothing is
+/// kept: a relative path, read from wherever the run stands, is not used.
 ///
 /// # Examples
 ///

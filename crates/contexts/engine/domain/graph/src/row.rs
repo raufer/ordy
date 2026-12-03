@@ -109,3 +109,6 @@ impl<I: Id> FromIterator<I> for Row<I> {
         row
     }
 }
+
+#[cfg(test)]
+mod tests;

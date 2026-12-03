@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of a selector read and written, of its refusals and of sets, each against a statement of `docs/spec/selector.md`: `reading.rs` the selectors that texts write and their canonical forms, `refusals.rs` each refusal, its byte and its text, `rows.rs` the rows of bits and `sets.rs` the sets.
+//! The tests of a selector read and written, of its refusals, of sets and of the sets that it names, each against a statement of `docs/spec/selector.md`: `asked.rs` the sets that selectors name on a graph, `paths.rs` what a path, a glob and a dotted name stand for, `reading.rs` the selectors that texts write and their canonical forms, `refusals.rs` each refusal, its byte and its text, and `sets.rs` the sets.
 
+mod asked;
+mod paths;
 mod reading;
 mod refusals;
-mod rows;
 mod sets;

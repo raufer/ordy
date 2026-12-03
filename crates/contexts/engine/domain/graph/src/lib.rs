@@ -6,8 +6,9 @@
 //! dotted names give, the external packages and the missing imports, the
 //! view of a graph as it is followed, the components of a view, linking,
 //! the roots of a codebase, a file's kind, the names of Python's standard
-//! library, the text of a selector, and sets. It holds no alignment of two graphs, and no reach,
-//! dependents or chain: no selector is asked of a graph.
+//! library, a selector's text and the set that it names on a graph, and
+//! the walk: reach, dependents, imports and importers. It holds no
+//! alignment of two graphs, and no chain.
 //!
 //! [`roots`] gives what finding a codebase's roots gives, a [`Found`]:
 //! the roots as given, or else each [`Project`]'s folder with how it is
@@ -70,7 +71,12 @@
 //! A [`Selector`] is read from its text, and displays as its canonical
 //! form; a text that writes none is a [`Refusal`] at a byte, for a
 //! [`Reason`]. A [`Set`] is what a selector names: some files and external
-//! packages of a graph, or some of its units.
+//! packages of a graph, or some of its units. [`Selector::set`] asks a
+//! selector of a graph, read at each sign as its [`Signs`] say, with the
+//! member in hand, a [`Binding`], or none; where it names `self` with none
+//! in hand, it names no set, [`Unbound`]. Its reach and dependents walk the
+//! edges that a view follows and those into external packages, by the
+//! routes that avoid a set's steps, never their ends.
 //!
 //! A graph is of one [`Role`], [`Base`] or [`Head`], and so is each
 //! [`FileId`], [`MechanismId`], [`UnitId`] and [`ExternalId`] that it
@@ -113,6 +119,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod algo;
 mod build;
 mod edge;
 mod graph;
@@ -122,6 +129,7 @@ mod line;
 mod link;
 mod name;
 mod roots;
+mod row;
 mod select;
 mod snapshot;
 mod stdlib;
@@ -136,7 +144,7 @@ pub use link::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP, Twice,
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };
-pub use select::{Place, Reason, Refusal, Selector, Set};
+pub use select::{Binding, Place, Reason, Refusal, Selector, Set, Signs, Unbound};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use stdlib::standard_library;
 pub use view::{Components, Followed, Point, View};

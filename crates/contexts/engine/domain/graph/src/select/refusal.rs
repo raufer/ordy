@@ -132,9 +132,12 @@ impl Place {
         }
     }
 
-    /// Returns the word known in the place that is nearest to `word`, the
-    /// first of them as near; none where each is further from it than a
-    /// third of its characters, rounded up.
+    /// Returns the word known in the place that is nearest to `word` by the
+    /// distance of `spelling`, and where several are as near, the first of
+    /// them in the order of [`Place::known`]; none where each is further
+    /// from `word` than a third of `word`'s characters, rounded up. The page
+    /// promises no measure (8.23 of `docs/spec/selector.md`): this is the
+    /// engine's.
     fn nearest(self, word: &str) -> Option<&'static str> {
         let near = word.chars().count().div_ceil(3);
         self.known()

@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The set that a selector names, held equal to the reference model's on drawn trees: nested folders, units, external packages of dotted names, edges of every hop word, certainty and mechanism, read at each sign, up to each point, with and without a member in hand.
+
+use std::collections::BTreeSet;
+
+use model::graph::{Certainty as Sure, External, Followed as Follows, Kind as Of};
+use model::laws::{Hand, Mix, Random, followed, set, spelled, tree};
+use ordy_graph::{
+    Binding, Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector, Set, Signs,
+};
+
+/// The folders that a selector is spelled from.
+const BASES: [&str; 3] = ["", "app", "lib"];
+
+/// What a set holds, each by its name: whether it is a set of units, then
+/// its files or its units, then its external packages; or that it names
+/// none, with no member in hand.
+type Named = Option<(bool, Vec<String>, Vec<String>)>;
+
+/// Returns `graph`, a drawn tree, with what makes it one that a builder
+/// freezes: where it names an external package of a dotted name, the first
+/// part of that name is a package of the codebase with no file, a namespace
+/// package that the external one stands under, and so no edge goes into an
+/// external package of that one part; the model's refusal where it makes
+/// no graph.
+fn freezable(graph: model::Graph) -> Result<model::Graph, model::Malformed> {
+    let dotted: BTreeSet<String> = graph
+        .externals()
+        .iter()
+        .filter_map(|edge| edge.package.split_once('.'))
+        .map(|(first, _)| first.to_owned())
+        .collect();
+    let kept: Vec<External> = graph
+        .externals()
+        .iter()
+        .filter(|edge| !dotted.contains(&edge.package))
+        .cloned()
+        .collect();
+    graph.with_externals(kept)
+}
+
+/// Returns `loads` in the engine's words.
+const fn loads(loads: model::graph::Loads) -> Loads {
+    match loads {
+        model::graph::Loads::AtImport => Loads::AtImport,
+        model::graph::Loads::Later => Loads::Later,
+        model::graph::Loads::ForTypes => Loads::ForTypes,
+    }
+}
+
+/// Returns `certainty` in the engine's words.
+const fn certainty(certainty: Sure) -> Certainty {
+    match certainty {
+        Sure::Certain => Certainty::Certain,
+        Sure::Possible => Certainty::Possible,
+    }
+}
+
+/// Returns `point` in the engine's words.
+const fn point(point: model::graph::Point) -> Point {
+    match point {
+        model::graph::Point::AtImport => Point::AtImport,
+        model::graph::Point::Loaded => Point::Loaded,
+        model::graph::Point::Mentioned => Point::Mentioned,
+    }
+}
+
+/// Returns `graph` given to a builder and frozen; the freeze's refusal where
+/// it makes no graph.
+fn frozen(graph: &model::Graph) -> Result<ordy_graph::Snapshot, ordy_graph::BuildError> {
+    let mut builder = Builder::default();
+    for file in graph.files() {
+        let kind = match graph.kind(file) {
+            Of::Source => Kind::Source,
+            Of::Test => Kind::Test,
+        };
+        builder.file(file, kind);
+    }
+    for edge in graph.edges() {
+        let (sure, when) = (certainty(edge.certainty), loads(edge.loads));
+        builder.edge(&edge.from, &edge.to, sure, when, &edge.mechanism, None);
+    }
+    for unit in graph.units() {
+        let files: Vec<&str> = unit.files.iter().map(String::as_str).collect();
+        builder.unit(&unit.name, &files);
+    }
+    let mut namespaces = BTreeSet::new();
+    for edge in graph.externals() {
+        if let Some((first, _)) = edge.package.split_once('.')
+            && namespaces.insert(first)
+        {
+            builder.package(first);
+        }
+        builder.external(&edge.file, &edge.package, loads(edge.loads), None);
+    }
+    builder.freeze()
+}
+
+/// Returns some of the files of `graph`, each once in three.
+fn some(random: &mut Random, graph: &model::Graph) -> model::graph::Files {
+    let files = graph.files().iter().filter(|_| random.one_in(3));
+    files.cloned().collect()
+}
+
+/// Returns what the model's set holds.
+fn by_the_model(named: Result<model::Set, model::Unbound>) -> Named {
+    let nodes = match named.ok()? {
+        model::Set::Units(units) => return Some((true, units.into_iter().collect(), Vec::new())),
+        model::Set::Files(nodes) => nodes,
+    };
+    let mut paths = Vec::new();
+    let mut packages = Vec::new();
+    for node in nodes {
+        match node {
+            model::Node::File(path) => paths.push(path),
+            model::Node::External(name) => packages.push(name),
+        }
+    }
+    Some((false, paths, packages))
+}
+
+/// Returns what the engine's set holds on `graph`.
+fn by_the_engine(graph: &Graph<'_, Head>, named: Result<Set<Head>, ordy_graph::Unbound>) -> Named {
+    let set = named.ok()?;
+    let owned = |name: Option<&str>| name.map(str::to_owned);
+    if set.is_of_units() {
+        let units = set
+            .units(graph)
+            .filter_map(|unit| owned(graph.unit_name(unit)));
+        return Some((true, units.collect(), Vec::new()));
+    }
+    let paths = set.files(graph).filter_map(|file| owned(graph.path(file)));
+    let packages = set
+        .externals()
+        .filter_map(|package| owned(graph.external_name(package)));
+    Some((false, paths.collect(), packages.collect()))
+}
+
+/// Returns the engine's set of the files at `paths` of `graph`.
+fn files(graph: &Graph<'_, Head>, paths: &model::graph::Files) -> Set<Head> {
+    Set::of_files(paths.iter().filter_map(|path| graph.file(path)), [])
+}
+
+/// A drawn selector names on a drawn tree the set that the model's names, at each sign, up to each point, of each set of mechanisms, with a member in hand and without.
+///
+/// Scenario: over the seeds 0 to 5,999, a tree is drawn, its edges of both certainties, and frozen; a selector of it is drawn, with `self` and `siblings(self)` where a member is in hand, once in two, and spelled from a drawn folder; signs are drawn, each sign's graph certain or possible and what is followed drawn as the model draws it; and the files of the member and of its siblings are drawn at each sign. The engine and the model each read the text and ask it of the tree.
+///
+/// Expected behavior:
+/// - the engine's set is the model's: of the same sort, with the same files, units and external packages; or neither names one, with no member in hand;
+/// - one set in four at least holds a file, one in fifty at least an external package, and one in twenty at least is a set of units.
+#[test]
+fn a_drawn_selector_names_the_set_that_the_model_names() {
+    let mut held = [0_usize; 3];
+    for seed in 0..6000 {
+        let mut random = Random::new(seed);
+        let modelled = freezable(tree(&mut random, Mix::Mixed)).unwrap();
+        let snapshot = frozen(&modelled).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let hand = if random.one_in(2) {
+            Hand::Member
+        } else {
+            Hand::Nothing
+        };
+        let drawn = set(&mut random, &modelled, 4, hand);
+        let base = random.pick(&BASES).copied().unwrap_or_default();
+        let Some(text) = spelled(&mut random, &drawn, base) else {
+            continue;
+        };
+        let mut sure = || {
+            if random.one_in(2) {
+                Sure::Certain
+            } else {
+                Sure::Possible
+            }
+        };
+        let (positive, negative) = (sure(), sure());
+        let follows: Follows = followed(&mut random);
+        let hands = [0; 4].map(|_| some(&mut random, &modelled));
+        let labels: Vec<&str> = follows
+            .mechanisms
+            .iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        let following = Followed::naming(point(follows.up_to), &labels);
+        let engine_hands = hands.each_ref().map(|paths| files(&graph, paths));
+
+        let by_model = by_the_model(model::selector::set(
+            &model::selector::read(&text, base).unwrap(),
+            &modelled,
+            model::Reading {
+                positive,
+                negative,
+                followed: &follows,
+            },
+            (hand == Hand::Member).then_some(model::Binding {
+                member: &hands[0],
+                siblings: &hands[1],
+                member_flipped: &hands[2],
+                siblings_flipped: &hands[3],
+            }),
+        ));
+        let by_engine = by_the_engine(
+            &graph,
+            Selector::read(&text, base).unwrap().set(
+                &graph,
+                Signs {
+                    positive: certainty(positive),
+                    negative: certainty(negative),
+                    followed: &following,
+                },
+                (hand == Hand::Member).then_some(Binding {
+                    member: &engine_hands[0],
+                    siblings: &engine_hands[1],
+                    member_flipped: &engine_hands[2],
+                    siblings_flipped: &engine_hands[3],
+                }),
+            ),
+        );
+
+        assert_eq!(by_engine, by_model, "{seed}: {text:?} from {base:?}");
+        if let Some((units, paths, packages)) = by_engine {
+            held[0] += usize::from(!units && !paths.is_empty());
+            held[1] += usize::from(!packages.is_empty());
+            held[2] += usize::from(units);
+        }
+    }
+
+    assert!(
+        held[0] >= 1500 && held[1] >= 120 && held[2] >= 300,
+        "{held:?}"
+    );
+}

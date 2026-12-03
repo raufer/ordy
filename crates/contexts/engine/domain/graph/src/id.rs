@@ -16,6 +16,8 @@ mod sealed {
 /// A graph and every id of it carry their role as a type, so that an id of
 /// the base is never given to the graph of the head: the two do not unify.
 /// The snapshot's bytes say no role, which is chosen where they are read.
+/// The type does not tell two graphs of one role apart: an id of one given
+/// to the other names nothing there, or another file.
 ///
 /// # Examples
 ///

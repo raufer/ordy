@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use fastrand::Rng;
 
 use crate::id::Id;
-use crate::select::row::Row;
+use crate::row::Row;
 use crate::{FileId, Head};
 
 /// The places that a drawn row takes some of: on both sides of where each

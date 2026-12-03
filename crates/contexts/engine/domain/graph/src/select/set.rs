@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The set that a selector names: some files and external packages of a graph, or some of its units (1.1, 2.1 to 2.6 and 7.1 to 7.5 of `docs/spec/selector.md`).
 
-use super::row::Row;
+use crate::algo::Nodes;
 use crate::graph::Graph;
 use crate::id::{ExternalId, FileId, Role, UnitId};
+use crate::row::Row;
 
 /// The set that a selector names on a graph, of one of two sorts: a set of
 /// files, some files of the graph and some of its external packages; or a set
@@ -49,6 +50,11 @@ impl<R: Role> Set<R> {
             files.into_iter().collect(),
             externals.into_iter().collect(),
         ))
+    }
+
+    /// Returns the set of files that holds `nodes`.
+    pub(super) fn of_nodes(nodes: Nodes<R>) -> Self {
+        Self(Sort::Files(nodes.0, nodes.1))
     }
 
     /// Returns the set of units that holds `units`.
@@ -138,12 +144,12 @@ impl<R: Role> Set<R> {
 
     /// Returns the files and the external packages of the set on `graph`:
     /// its own, or the files of its units, for which it stands.
-    fn nodes(&self, graph: &Graph<'_, R>) -> (Row<FileId<R>>, Row<ExternalId<R>>) {
+    fn nodes(&self, graph: &Graph<'_, R>) -> Nodes<R> {
         self.clone().into_nodes(graph)
     }
 
     /// Returns what [`Set::nodes`] returns, of a set that is no longer read.
-    fn into_nodes(self, graph: &Graph<'_, R>) -> (Row<FileId<R>>, Row<ExternalId<R>>) {
+    pub(super) fn into_nodes(self, graph: &Graph<'_, R>) -> Nodes<R> {
         match self.0 {
             Sort::Files(files, externals) => (files, externals),
             Sort::Units(units) => (

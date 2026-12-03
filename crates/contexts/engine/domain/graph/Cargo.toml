@@ -20,6 +20,9 @@ workspace = true
 # crate's own.
 [dependencies]
 facts.workspace = true
+# The distance by which a refusal of a selector finds the known word nearest
+# to the one written.
+spelling.workspace = true
 # Unicode's rule of what may start an identifier and what may continue
 # one, by which linking tells a part of a dotted name that an import
 # statement can write.

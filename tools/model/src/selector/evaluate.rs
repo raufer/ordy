@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The set that a selector names on a reading of a graph, with the member in hand, and what a graph's files name on it (sections 1 to 4 of `docs/spec/selector.md`).
+//! The set that a selector names on a reading of a graph, with the member in hand, and what a graph's files name on it (sections 1 to 4 and 7 of `docs/spec/selector.md`).
+
+use std::collections::BTreeSet;
 
 use crate::graph::{
-    Certainty, Edges, Files, Followed, Graph, Point, dependents, importers, imports, reach,
+    Certainty, Edges, External, Files, Followed, Graph, Point, dependents_avoiding, importers,
+    imports, reach_avoiding,
 };
 
-use super::set::Selector;
+use super::named::{Join, Node, Nodes, Set};
+use super::path;
+use super::set::{Own, Selector};
 
 /// A reading of a graph: the graph read at every positive position, and
 /// the one read at every negative position (5.1 of `docs/spec/rules.md`),
 /// with the edges that a reach or a dependents follows for what it is not
 /// given itself: the rule's, or every edge outside a rule (3.7). The right
-/// part of a difference is read with the two swapped (4.4).
+/// part of a difference and a set to avoid are read with the two swapped
+/// (4.4).
 #[derive(Clone, Copy, Debug)]
 pub struct Reading<'c> {
     /// The graph that reach and dependents follow at a positive position.
@@ -84,8 +90,9 @@ impl Binding<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unbound;
 
-/// Returns the set that `selector` names on `graph`, read as `reading`
-/// gives, with `binding` as the member in hand.
+/// Returns the files of the set that `selector` names on `graph`, read as
+/// `reading` gives, with `binding` as the member in hand: the files that a
+/// set of units stands for, and no external package.
 ///
 /// # Errors
 ///
@@ -97,50 +104,131 @@ pub fn evaluate(
     reading: Reading<'_>,
     binding: Option<Binding<'_>>,
 ) -> Result<Files, Unbound> {
-    let set = |part: &Selector, reading: Reading<'_>| evaluate(part, graph, reading, binding);
+    Ok(set(selector, graph, reading, binding)?.files(graph))
+}
+
+/// Returns the set that `selector` names on `graph`, read as `reading`
+/// gives, with `binding` as the member in hand.
+///
+/// # Errors
+///
+/// Returns [`Unbound`] as [`evaluate`] does.
+pub fn set(
+    selector: &Selector,
+    graph: &Graph,
+    reading: Reading<'_>,
+    binding: Option<Binding<'_>>,
+) -> Result<Set, Unbound> {
+    let of = |part: &Selector| set(part, graph, reading, binding);
+    let flipped = |part: &Selector| {
+        set(
+            part,
+            graph,
+            reading.flipped(),
+            binding.map(Binding::flipped),
+        )
+    };
+    let avoided = |own: &Own| {
+        own.avoiding.as_deref().map_or_else(
+            || Ok(Nodes::new()),
+            |set| flipped(set).map(|avoided| avoided.nodes(graph)),
+        )
+    };
     Ok(match selector {
-        Selector::Paths(paths) => {
-            let files = graph.file_set();
-            paths
+        Selector::Paths(paths) => Set::Files(
+            graph
+                .file_set()
+                .into_iter()
+                .filter(|file| paths.iter().any(|path| path::names(path, file)))
+                .map(Node::File)
+                .collect(),
+        ),
+        Selector::Unit(name) => Set::Units(
+            graph
+                .units()
                 .iter()
-                .filter(|path| files.contains(*path))
-                .cloned()
-                .collect()
+                .filter(|unit| path::is_named(name, &unit.name))
+                .map(|unit| unit.name.clone())
+                .collect(),
+        ),
+        Selector::Kind(kind) => Set::of(&graph.files_of(*kind)),
+        Selector::External(name) => Set::Files(
+            graph
+                .externals()
+                .iter()
+                .filter(|edge| path::holds_package(name, &edge.package))
+                .map(|edge| Node::External(edge.package.clone()))
+                .collect(),
+        ),
+        Selector::Union(first, second) => of(first)?.joined(&of(second)?, graph, Join::Union),
+        Selector::Intersection(first, second) => {
+            of(first)?.joined(&of(second)?, graph, Join::Intersection)
         }
-        Selector::Unit(name) => graph.unit_files(name),
-        Selector::Kind(kind) => graph.files_of(*kind),
-        Selector::Union(first, second) => set(first, reading)?
-            .union(&set(second, reading)?)
-            .cloned()
-            .collect(),
-        Selector::Intersection(first, second) => set(first, reading)?
-            .intersection(&set(second, reading)?)
-            .cloned()
-            .collect(),
         Selector::Difference(first, second) => {
-            let second = evaluate(
-                second,
-                graph,
-                reading.flipped(),
-                binding.map(Binding::flipped),
-            )?;
-            set(first, reading)?.difference(&second).cloned().collect()
+            of(first)?.joined(&flipped(second)?, graph, Join::Difference)
         }
-        Selector::Reach(part, own) => reach(
-            &set(part, reading)?,
-            &graph.followed(reading.positive, &own.over(reading.followed)),
-        ),
-        Selector::Dependents(part, own) => dependents(
-            &set(part, reading)?,
-            &graph.followed(reading.positive, &own.over(reading.followed)),
-        ),
-        Selector::Imports(part, own) => imports(&set(part, reading)?, &names(graph, reading, *own)),
-        Selector::Importers(part, own) => {
-            importers(&set(part, reading)?, &names(graph, reading, *own))
-        }
-        Selector::Member => binding.ok_or(Unbound)?.member.clone(),
-        Selector::Siblings => binding.ok_or(Unbound)?.siblings.clone(),
+        Selector::Reach(part, own) => Set::Files(reach_avoiding(
+            &of(part)?.nodes(graph),
+            &routed(graph, reading, &own.over(reading.followed)),
+            &avoided(own)?,
+        )),
+        Selector::Dependents(part, own) => Set::Files(dependents_avoiding(
+            &of(part)?.nodes(graph),
+            &routed(graph, reading, &own.over(reading.followed)),
+            &avoided(own)?,
+        )),
+        Selector::Imports(part, own) => Set::Files(imports(
+            &of(part)?.nodes(graph),
+            &naming(graph, reading, *own),
+        )),
+        Selector::Importers(part, own) => Set::Files(importers(
+            &of(part)?.nodes(graph),
+            &naming(graph, reading, *own),
+        )),
+        Selector::Units(part) => Set::Units(of(part)?.units(graph)),
+        Selector::Files(part) => Set::of(&of(part)?.files(graph)),
+        Selector::Member => Set::of(binding.ok_or(Unbound)?.member),
+        Selector::Siblings => Set::of(binding.ok_or(Unbound)?.siblings),
     })
+}
+
+/// Edges between files and external packages.
+type Hops = BTreeSet<(Node, Node)>;
+
+/// Returns the edges that a route follows on the graph that `reading` reads
+/// at a positive place: those of `followed`, with the edges into external
+/// packages, each certain and by an import statement (3.17).
+fn routed(graph: &Graph, reading: Reading<'_>, followed: &Followed) -> Hops {
+    let outside = graph
+        .externals()
+        .iter()
+        .filter(|edge| followed.follows_out(edge));
+    hops(graph.followed(reading.positive, followed), outside)
+}
+
+/// Returns what the files of `graph` name, as [`names`] gives it, with the
+/// external packages that they name up to the same point (3.17, 3.20).
+fn naming(graph: &Graph, reading: Reading<'_>, own: Option<Point>) -> Hops {
+    let point = own.unwrap_or(reading.followed.up_to);
+    let outside = graph
+        .externals()
+        .iter()
+        .filter(|edge| point.includes(edge.loads));
+    hops(names(graph, reading, own), outside)
+}
+
+/// Returns `edges` between files, and `outside` into external packages.
+fn hops<'e>(edges: Edges, outside: impl Iterator<Item = &'e External>) -> Hops {
+    edges
+        .into_iter()
+        .map(|(before, after)| (Node::File(before), Node::File(after)))
+        .chain(outside.map(|edge| {
+            (
+                Node::File(edge.file.clone()),
+                Node::External(edge.package.clone()),
+            )
+        }))
+        .collect()
 }
 
 /// Returns what the files of `graph` name on the graph that `reading` reads

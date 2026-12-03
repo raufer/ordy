@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A first layer's selectors and rules, in the pages' words: each operator of the selector page by its name, and each form of the rules page with its parts.
 //!
-//! A selector is a list of paths; the text `self` or `siblings(self)`; or
+//! A selector is its text, as section 8 of the selector page writes one, read
+//! from the case's top, each path of which names a file of the layer, each
+//! unit one of its units, and none of which names an external package, since
+//! a layer's graphs have none; a list of paths; or
 //! a table of one operator: `unit`, a name; `kind`, `source` or `test`;
 //! `reach` or `dependents`, a selector, given its own point, `when`, and
 //! its own `mechanisms`, each where the table gives it; `imports` or
@@ -17,11 +20,11 @@
 //! with `mentioned` where none is given, `mechanisms`, the labels it
 //! names, with every mechanism where none is given, and `tests`, whether it
 //! judges the tests too, the source files alone where it is not given, or
-//! `universe`, a selector that names the files that it judges, which holds
-//! paths, `unit`, `kind`, `union`, `intersection` and `difference` alone,
-//! and is never given with `tests`. A list of mechanisms holds a label at
+//! `universe`, a selector that names the files that it judges, which follows
+//! no edge and names no member, and is never given with `tests`. A list of mechanisms holds a label at
 //! least: a table names none by leaving the key out.
 
+use model::selector::{is_named, path_names, read};
 use model::{
     Followed, Forbids, Form, Grain, Kind, Own, Plain, Point, Rule, Selector, Subject, Universe,
 };
@@ -43,13 +46,18 @@ pub(crate) fn selector(at: At<'_>, value: &Value<'_>, known: &Known) -> Result<S
                 None => Ok(Selector::Paths(paths)),
             }
         }
-        DeValue::String(name) => match name.as_ref() {
-            "self" => Ok(Selector::Member),
-            "siblings(self)" => Ok(Selector::Siblings),
-            other => Err(fault(&format!(
-                "`{other}` names no set: a path is given in a list, `self` and `siblings(self)` alone are text."
-            ))),
-        },
+        DeValue::String(text) => {
+            let read = read(text, "").map_err(|refused| {
+                fault(&format!(
+                    "`{text}` is refused at its byte {}: {:?}.",
+                    refused.at, refused.why
+                ))
+            })?;
+            match nameless(&read, known) {
+                Some(what) => Err(fault(&what)),
+                None => Ok(read),
+            }
+        }
         DeValue::Table(operator) => {
             let mut fields = Fields::new(at, operator, value.span().start);
             let reach = fields.optional("reach");
@@ -80,6 +88,40 @@ pub(crate) fn selector(at: At<'_>, value: &Value<'_>, known: &Known) -> Result<S
         DeValue::Integer(_) | DeValue::Float(_) | DeValue::Boolean(_) | DeValue::Datetime(_) => {
             Err(fault("The value names no set."))
         }
+    }
+}
+
+/// Returns what is wrong with the first atom of `selector` that names
+/// nothing of the layer: a path that names no file, a unit that is none, an
+/// external package.
+fn nameless(selector: &Selector, known: &Known) -> Option<String> {
+    let none = |text: &str, what: &str| {
+        Some(format!(
+            "`{text}` is no {what} of any graph of the layer, so it names nothing."
+        ))
+    };
+    let avoided = |own: &Own| own.avoiding.as_ref().and_then(|set| nameless(set, known));
+    match selector {
+        Selector::Paths(paths) => paths
+            .iter()
+            .find(|path| !known.files.iter().any(|file| path_names(path, file)))
+            .and_then(|path| none(path, "file")),
+        Selector::Unit(name) if known.units.iter().any(|unit| is_named(name, unit)) => None,
+        Selector::Unit(name) => none(name, "unit"),
+        Selector::External(name) => none(name, "external package"),
+        Selector::Kind(_) | Selector::Member | Selector::Siblings => None,
+        Selector::Union(one, other)
+        | Selector::Intersection(one, other)
+        | Selector::Difference(one, other) => {
+            nameless(one, known).or_else(|| nameless(other, known))
+        }
+        Selector::Reach(set, own) | Selector::Dependents(set, own) => {
+            nameless(set, known).or_else(|| avoided(own))
+        }
+        Selector::Imports(set, _)
+        | Selector::Importers(set, _)
+        | Selector::Units(set)
+        | Selector::Files(set) => nameless(set, known),
     }
 }
 
@@ -251,7 +293,7 @@ fn universe(at: At<'_>, fields: &mut Fields<'_, '_>, known: &Known) -> Result<Un
             .ok_or_else(|| {
                 at.fault(
                     set.span().start,
-                    "A `universe` follows no edge and names no member: its set holds paths, `unit`, `kind`, `union`, `intersection` and `difference` alone.",
+                    "A `universe` follows no edge and names no member: its set holds paths, units, kinds, `units`, `files` and the operations on them alone.",
                 )
             }),
         (None, tests) => Ok(
@@ -314,7 +356,11 @@ fn own(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Own, String> {
         }
         None => None,
     };
-    Ok(Own { when, mechanisms })
+    Ok(Own {
+        when,
+        mechanisms,
+        avoiding: None,
+    })
 }
 
 /// Returns the subject that `subject` and `grain` give, or none where the

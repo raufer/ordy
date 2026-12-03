@@ -39,12 +39,12 @@ certain = [
 
 [[selected]]
 on = "tree"
-selector = { intersection = [{ dependents = ["kernel/util.py"] }, { kind = "test" }] }
+selector = "dependents(//kernel/util.py) intersect kind:test"
 files = ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
 
 [[selected]]
 on = "cut"
-selector = { intersection = [{ dependents = ["kernel/util.py"] }, { kind = "test" }] }
+selector = "dependents(//kernel/util.py) intersect kind:test"
 files = ["tests/test_ledger.py"]
 ```
 
@@ -53,7 +53,7 @@ files = ["tests/test_ledger.py"]
 The answers are sketches:
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
-- **Sketch, [`selector.md`](../selector.md) 5:** how a selector is spelled on a command line, in `query` and in `--only`; the first layer writes each set in the pages' words.
+- **Sketch, [`selector.md`](../selector.md) 5:** which command reads a selector, `query` and `--only` here; the first layer writes each set in the pages' words.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9", "selector.md 5"]

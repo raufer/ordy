@@ -71,7 +71,7 @@ fn rewritten(set: &Selector, atom: fn(&Selector) -> Selector) -> Selector {
     };
     match set {
         Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => atom(set),
-        Selector::Member | Selector::Siblings => set.clone(),
+        Selector::External(_) | Selector::Member | Selector::Siblings => set.clone(),
         Selector::Union(first, second) => {
             let (first, second) = both(first, second);
             Selector::Union(first, second)
@@ -92,6 +92,8 @@ fn rewritten(set: &Selector, atom: fn(&Selector) -> Selector) -> Selector {
         Selector::Importers(part, own) => {
             Selector::Importers(Box::new(rewritten(part, atom)), *own)
         }
+        Selector::Units(part) => Selector::Units(Box::new(rewritten(part, atom))),
+        Selector::Files(part) => Selector::Files(Box::new(rewritten(part, atom))),
     }
 }
 
@@ -108,6 +110,9 @@ fn no_kind(set: &Selector) -> Selector {
         | Selector::Dependents(..)
         | Selector::Imports(..)
         | Selector::Importers(..)
+        | Selector::External(_)
+        | Selector::Units(_)
+        | Selector::Files(_)
         | Selector::Member
         | Selector::Siblings => set.clone(),
     }
@@ -127,6 +132,9 @@ fn first_path(set: &Selector) -> Selector {
         | Selector::Dependents(..)
         | Selector::Imports(..)
         | Selector::Importers(..)
+        | Selector::External(_)
+        | Selector::Units(_)
+        | Selector::Files(_)
         | Selector::Member
         | Selector::Siblings => set.clone(),
     }

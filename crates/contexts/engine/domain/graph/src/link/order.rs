@@ -7,6 +7,8 @@ use std::rc::Rc;
 use super::codebase::{Codebase, TOP, Written};
 use crate::roots::{Found, Rooted};
 
+#[cfg(test)]
+pub(super) mod counted;
 mod standing;
 
 pub(super) use standing::admits;
@@ -90,7 +92,7 @@ impl Orders {
     /// Returns what is known of the order where `givers` give the roots,
     /// with nothing assumed yet but the empty set, the one member of
     /// [`NOTHING`].
-    fn of(givers: Givers) -> Self {
+    pub(super) fn of(givers: Givers) -> Self {
         let mut orders = Self {
             givers,
             assumed: vec![None],
@@ -118,6 +120,20 @@ impl Orders {
         let givers = roots.iter().flat_map(|root| self.givers(*root));
         let projects: BTreeSet<u32> = givers.map(|(project, _)| *project).collect();
         projects.len()
+    }
+
+    /// Returns the root of `holders` that stands before each other of them
+    /// on every order that has the project `first` first (2.36): the one
+    /// that the project gives at its earliest place, since each root that
+    /// it does not give stands after all of its own; none where it gives
+    /// none of them, so that the order of the others decides.
+    pub(super) fn forced(&self, first: u32, holders: &[u32]) -> Option<u32> {
+        let own = holders.iter().filter_map(|root| {
+            let mut givers = self.givers(*root).iter();
+            let given = givers.find(|(project, _)| *project == first);
+            given.map(|(_, place)| (*place, *root))
+        });
+        own.min().map(|(_, root)| root)
     }
 
     /// Returns each choice that `assumed` holds, the last first.
@@ -372,65 +388,5 @@ pub(super) fn searched(codebase: &Codebase<'_>, number: &dyn Fn(&str) -> Option<
         places: places.into(),
         first,
         orders: Orders::of(givers),
-    }
-}
-
-/// Three counts of this thread, so that a test can hold the lookups to
-/// asking little of the order: the questions put, one for each way and
-/// each choice that it is asked to take; the steps taken to answer
-/// them, one for each project that a pair of roots asks of and each
-/// time a project that waits is looked at; and the names that the walk
-/// of the names goes below.
-#[cfg(test)]
-pub(super) mod counted {
-    use std::cell::Cell;
-
-    thread_local! {
-        /// How many questions were put on this thread.
-        static ASKED: Cell<usize> = const { Cell::new(0) };
-    }
-
-    /// Counts one question.
-    pub(super) fn count() {
-        ASKED.with(|asked| asked.set(asked.get() + 1));
-    }
-
-    /// Returns how many questions were put on this thread, and starts
-    /// the count again.
-    pub(in crate::link) fn taken() -> usize {
-        ASKED.with(Cell::take)
-    }
-
-    thread_local! {
-        /// How many steps were taken on this thread.
-        static STEPS: Cell<usize> = const { Cell::new(0) };
-    }
-
-    /// Counts one step.
-    pub(in crate::link) fn step() {
-        STEPS.with(|steps| steps.set(steps.get() + 1));
-    }
-
-    /// Returns how many steps were taken on this thread, and starts the
-    /// count again.
-    pub(in crate::link) fn steps() -> usize {
-        STEPS.with(Cell::take)
-    }
-
-    thread_local! {
-        /// How many names the walk of the names went below on this
-        /// thread.
-        static WALKED: Cell<usize> = const { Cell::new(0) };
-    }
-
-    /// Counts one name that the walk of the names goes below.
-    pub(in crate::link) fn walk() {
-        WALKED.with(|walked| walked.set(walked.get() + 1));
-    }
-
-    /// Returns how many names the walk of the names went below on this
-    /// thread, and starts the count again.
-    pub(in crate::link) fn walked() -> usize {
-        WALKED.with(Cell::take)
     }
 }

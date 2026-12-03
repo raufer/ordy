@@ -46,7 +46,6 @@ impl Sets {
     }
 
     /// Returns how many sets are kept.
-    #[cfg(test)]
     pub(super) const fn len(&self) -> usize {
         self.sets.len()
     }

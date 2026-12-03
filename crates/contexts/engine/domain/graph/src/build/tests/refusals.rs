@@ -3,7 +3,7 @@
 
 use super::given::{edge, labelled};
 use crate::build::intern::Interner;
-use crate::{BuildError, Builder, Graph, Head, Kind, Loads};
+use crate::{BuildError, Builder, Graph, Head, Kind, Loads, Snapshot};
 
 /// A content that makes no graph: what gives it to a builder, and the
 /// refusal that a freeze owes it.
@@ -354,8 +354,8 @@ fn a_graph_of_65_536_labels_freezes_and_one_of_65_537_is_refused_as_too_large() 
     let (fits, one_more) = (labelled(65_536), labelled(65_537));
 
     let fits = fits.unwrap();
-    let opened = Graph::<Head>::open(fits.as_bytes()).unwrap();
-    assert_eq!(opened.mechanisms().len(), 65_536);
+    let opened = Snapshot::open(fits.into_bytes()).unwrap();
+    assert_eq!(Graph::<Head>::of(&opened).mechanisms().len(), 65_536);
     assert_eq!(one_more.err(), Some(BuildError::TooLarge));
 }
 

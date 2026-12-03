@@ -9,7 +9,7 @@ use crate::Section::{
     ExternalTargets, FileModules, MissingLines, MissingLoads, MissingNameOffsets, MissingNameText,
     MissingOffsets, ModuleFiles, ModuleNameOffsets, ModuleNameText,
 };
-use crate::{Builder, Fault, Graph, Head, Kind, Loads, OpenError};
+use crate::{Builder, Fault, Graph, Head, Kind, Loads, OpenError, Snapshot};
 
 /// A count of the names or of the outside that does not agree with those beside it is refused as miscounted.
 ///
@@ -313,8 +313,9 @@ fn a_snapshot_of_65_536_external_packages_opens_and_one_of_65_537_is_refused() {
         .of(ExternalNameOffsets)
         .extend((5 * 65_537_u32).to_le_bytes());
 
-    let opened = Graph::<Head>::open(&whole).map(|graph| graph.externals().len());
-    let one_more = Graph::<Head>::open(&parts.assembled()).map(|_| ());
+    let opened =
+        Snapshot::open(whole).map(|snapshot| Graph::<Head>::of(&snapshot).externals().len());
+    let one_more = Snapshot::open(parts.assembled()).map(|_| ());
 
     assert_eq!(opened, Ok(65_536));
     let refused = OpenError::Malformed {

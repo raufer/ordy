@@ -131,10 +131,11 @@ fn a_view_follows_an_edge_by_its_certainty_its_hop_word_and_its_mechanism() {
     let c = graph.file("c.py").unwrap();
     let targets = |certainty, followed: &Followed| -> String {
         let view = graph.view(certainty, followed);
-        let paths: Vec<_> = view
+        let mut paths: Vec<_> = view
             .edges_from(a)
             .map(|edge| graph.path(edge.to).unwrap())
             .collect();
+        paths.sort_unstable();
         paths.join(" ")
     };
     let certain = |followed: &Followed| targets(Certainty::Certain, followed);

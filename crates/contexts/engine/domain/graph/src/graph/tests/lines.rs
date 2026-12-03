@@ -42,7 +42,7 @@ fn graph(down: u32) -> Snapshot {
 /// Scenario: in the graph of `app.py`, `lib.py` and `util.py`, each edge that goes from `app.py` is asked its line as the graph gives it, and again with the other certainty; each edge that goes to `lib.py` and to `util.py` is asked as the graph gives it from that end.
 ///
 /// Expected behavior:
-/// - the edges from `app.py` keep, in the graph's order, the lines 7, 12 and 3 to `lib.py`, and none to `util.py`;
+/// - the edges from `app.py` keep, in the order of their edge rows, none to `util.py`, then the lines 7, 12 and 3 to `lib.py`;
 /// - each, asked with the other certainty, gives the same line;
 /// - the three edges read as they go to `lib.py` give 7, 12 and 3, and the two that go to `util.py` none, from `app.py`, and 4, from `lib.py`.
 #[test]
@@ -66,7 +66,7 @@ fn an_edge_is_asked_its_line_by_what_tells_it_apart_whatever_its_certainty_and_i
     let to_lib: Vec<_> = graph.edges_to(lib).map(|edge| graph.line(edge)).collect();
     let to_util: Vec<_> = graph.edges_to(util).map(|edge| graph.line(edge)).collect();
 
-    assert_eq!(from, [line(7), line(12), line(3), None]);
+    assert_eq!(from, [None, line(7), line(12), line(3)]);
     assert_eq!(turned, from);
     assert_eq!(to_lib, [line(7), line(12), line(3)]);
     assert_eq!(to_util, [None, line(4)]);
@@ -208,7 +208,7 @@ fn an_external_edge_and_a_missing_import_are_asked_their_lines_and_what_is_not_h
 ///
 /// Expected behavior:
 /// - the two graphs give the same four edges, the same two edges into `httpx` and the same two missing imports, and their bytes differ;
-/// - in the first the edges keep 7, 12, 3 and none, the edges into `httpx` 2 and 21, and the missing imports 5 and 9;
+/// - in the first the edges keep none, 7, 12 and 3, the edges into `httpx` 2 and 21, and the missing imports 5 and 9;
 /// - in the second each line is 30 more, and the edge with no line still has none.
 #[test]
 fn an_edge_whose_statement_moves_is_the_same_edge_and_keeps_the_other_line() {
@@ -238,7 +238,7 @@ fn an_edge_whose_statement_moves_is_the_same_edge_and_keeps_the_other_line() {
     assert_eq!((held.0.len(), held.1.len(), held.2.len()), (4, 2, 2));
     assert_ne!(first.as_bytes(), second.as_bytes());
     let on = |down: u32| {
-        [7, 12, 3, 0, 2, 21, 5, 9].map(|number: u32| line(number).and(line(number + down)))
+        [0, 7, 12, 3, 2, 21, 5, 9].map(|number: u32| line(number).and(line(number + down)))
     };
     assert_eq!(lines, on(0));
     assert_eq!(further, on(30));

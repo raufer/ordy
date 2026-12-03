@@ -24,11 +24,12 @@ fn files(paths: &[&str]) -> Builder {
 
 /// Returns each edge that goes from `a.py` in the graph of `snapshot`, as
 /// the path that it goes to, its certainty, its hop word, its label and
-/// the line that it keeps, in the graph's order.
+/// the line that it keeps, by the path, then the label, then the hop word:
+/// the order that these tests write them in.
 fn kept(snapshot: &Snapshot) -> Vec<(&str, Certainty, Loads, &str, Option<NonZeroU32>)> {
     let graph: Graph<'_, Head> = Graph::of(snapshot);
     let from = graph.file("a.py").unwrap();
-    graph
+    let mut kept: Vec<_> = graph
         .edges_from(from)
         .map(|edge| {
             (
@@ -39,7 +40,9 @@ fn kept(snapshot: &Snapshot) -> Vec<(&str, Certainty, Loads, &str, Option<NonZer
                 graph.line(edge),
             )
         })
-        .collect()
+        .collect();
+    kept.sort_unstable_by_key(|(to, _, loads, label, _)| (*to, *label, *loads));
+    kept
 }
 
 /// An edge that is given on several lines keeps the least of them, in whatever order they are given.
@@ -278,7 +281,7 @@ fn what_a_file_keeps_of_one_package_and_of_one_missing_name_stands_by_hop_word_w
     }
 
     let snapshot = builder.freeze().unwrap();
-    let opened = Graph::<Head>::open(snapshot.as_bytes()).map(|_| ());
+    let opened = Snapshot::open(snapshot.as_bytes().to_vec()).map(|_| ());
 
     assert_eq!(opened, Ok(()));
     let graph: Graph<'_, Head> = Graph::of(&snapshot);

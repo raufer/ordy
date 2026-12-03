@@ -99,7 +99,7 @@ impl<'bytes, R: Role> View<'bytes, R> {
     }
 
     /// Returns the edges that the view follows from `file`, in the graph's
-    /// order: by their target, then their mechanism, then their hop word.
+    /// order, that of its edge rows.
     pub fn edges_from(
         &self,
         file: FileId<R>,
@@ -110,7 +110,7 @@ impl<'bytes, R: Role> View<'bytes, R> {
     }
 
     /// Returns the edges that the view follows to `file`, in the graph's
-    /// order: by their source, then their mechanism, then their hop word.
+    /// order, that of the target sets that hold it and of their edge rows.
     pub fn edges_to(&self, file: FileId<R>) -> impl Iterator<Item = Edge<R>> + use<'_, 'bytes, R> {
         self.graph.edges_to(file).filter(|edge| self.follows(edge))
     }

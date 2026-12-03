@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use fastrand::Rng;
-use ordy_graph::{Given, Graph, Head, Loads};
+use ordy_graph::{Given, Graph, Head, Loads, Snapshot};
 
 use crate::drawn::{content, hop_word};
 
@@ -42,7 +42,8 @@ fn what_a_frozen_graph_keeps_of_names_and_of_the_outside_is_what_was_drawn() {
         let order = content.order(&mut rng);
         let kept = content.frozen(&order, &mut rng).unwrap().into_bytes();
 
-        let graph: Graph<'_, Head> = Graph::open(&kept).unwrap();
+        let snapshot = Snapshot::open(kept).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
         let path = |file| graph.path(file).unwrap().to_owned();
         let given = given(&graph);

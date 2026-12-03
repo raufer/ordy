@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Holds the sections of a snapshot's files, edges, labels and units to what a reader will trust: their counts, their offsets, their orders, each index in range, and the two directions of each pairing; `names.rs` holds the rest.
+//! Holds the sections of a snapshot's files, labels and units to what a reader will trust: their counts, their offsets, their orders, each index in range, and the two directions of each pairing; `rows.rs` holds the edge rows and their target sets, and `names.rs` the rest.
 //!
-//! The checks run in one order, these and then those of `names.rs`, and
-//! each names the section and the fault that it found. A snapshot that
-//! passes them all is the bytes that a freeze of its own content writes.
-//! No check allocates: the one list that is kept, the labels in use, is a
-//! fixed array of bits on the stack.
-
-use std::cmp::Ordering;
+//! The checks run in one order, these, those of `rows.rs` among them, and then
+//! those of `names.rs`, and each names the section and the fault that it found.
+//! A snapshot that passes them all is the bytes that a freeze of its own
+//! content writes. One check allocates, that of the edge rows, one bit for each
+//! target set or each file; the labels in use are a fixed array of bits on the
+//! stack.
 
 use zerocopy::byteorder::little_endian::U32;
 
@@ -15,7 +14,8 @@ use super::error::{Fault, OpenError};
 use super::layout::{NONE, Section};
 use super::names;
 use super::read::{Sections, Texts, between, place};
-use crate::edge::{Manner, identity};
+use super::rows;
+use crate::edge::Manner;
 use crate::kind::Kind;
 
 /// How many labels a snapshot can hold: as many as the two bytes of an
@@ -38,8 +38,11 @@ pub(super) fn checked(sections: &Sections<'_>) -> Result<(), OpenError> {
     let bytes = |section| sections.bytes(section).len();
     for (offsets, bound) in [
         (Section::PathOffsets, bytes(Section::PathText)),
-        (Section::OutOffsets, counts.edges),
-        (Section::InOffsets, counts.edges),
+        (Section::RowOffsets, counts.rows),
+        (
+            Section::TargetOffsets,
+            sections.numbers(Section::TargetFiles).len(),
+        ),
         (Section::LabelOffsets, bytes(Section::LabelText)),
         (Section::UnitNameOffsets, bytes(Section::UnitNameText)),
         (
@@ -63,30 +66,24 @@ pub(super) fn checked(sections: &Sections<'_>) -> Result<(), OpenError> {
     {
         return Err(refused(Section::Kinds, Fault::Unknown));
     }
-    let out = [
-        Section::OutOffsets,
-        Section::OutTargets,
-        Section::OutManners,
-    ];
-    let into = [Section::InOffsets, Section::InSources, Section::InManners];
-    adjacent(sections, out, &counts)?;
-    adjacent(sections, into, &counts)?;
-    mirrored(sections, &counts)?;
+    rows::checked(sections, &counts)?;
     used(sections, &counts)?;
     listed(sections, &counts)?;
     names::checked(sections, counts.files)
 }
 
-/// How many files, edges, labels and units a snapshot holds.
-struct Counts {
+/// How many files, edge rows, target sets, labels and units a snapshot holds.
+pub(super) struct Counts {
     /// The files.
-    files: usize,
-    /// The edges.
-    edges: usize,
+    pub(super) files: usize,
+    /// The edge rows.
+    pub(super) rows: usize,
+    /// The target sets.
+    pub(super) sets: usize,
     /// The labels.
-    labels: usize,
+    pub(super) labels: usize,
     /// The units.
-    units: usize,
+    pub(super) units: usize,
 }
 
 /// Returns how many items the offsets of `section` bound: one fewer than
@@ -103,21 +100,19 @@ pub(super) fn bounded(sections: &Sections<'_>, section: Section) -> Result<usize
 /// to the count of the sections that it stands beside.
 fn counted(sections: &Sections<'_>) -> Result<Counts, OpenError> {
     let files = sections.bytes(Section::Kinds).len();
-    let edges = sections.numbers(Section::OutTargets).len();
+    let rows = sections.numbers(Section::RowTargets).len();
     let counts = Counts {
         files,
-        edges,
+        rows,
+        sets: bounded(sections, Section::TargetOffsets)?,
         labels: bounded(sections, Section::LabelOffsets)?,
         units: bounded(sections, Section::UnitNameOffsets)?,
     };
     for (section, count) in [
         (Section::PathOffsets, files.saturating_add(1)),
-        (Section::OutOffsets, files.saturating_add(1)),
-        (Section::OutManners, edges),
-        (Section::OutLines, edges),
-        (Section::InOffsets, files.saturating_add(1)),
-        (Section::InSources, edges),
-        (Section::InManners, edges),
+        (Section::RowOffsets, files.saturating_add(1)),
+        (Section::RowManners, rows),
+        (Section::RowLines, rows),
         (Section::UnitFileOffsets, counts.units.saturating_add(1)),
         (Section::FileUnits, files),
         (Section::FileModules, files),
@@ -166,91 +161,10 @@ pub(super) fn ordered(section: Section, texts: Texts<'_>) -> Result<(), OpenErro
     Ok(())
 }
 
-/// Holds one direction of the edges, the sections `offsets`, `ends` and
-/// `manners`: each end is a file, each manner is one of a label that the
-/// snapshot holds, and the edges of each file stand in the order of their
-/// end and then of what tells two edges apart, none twice.
-fn adjacent(
-    sections: &Sections<'_>,
-    [offsets, ends, manner]: [Section; 3],
-    counts: &Counts,
-) -> Result<(), OpenError> {
-    let offsets = sections.numbers(offsets);
-    let (all_ends, all_manners) = (sections.numbers(ends), sections.numbers(manner));
-    for file in 0..counts.files {
-        let range = between(offsets, file).ok_or(refused(ends, Fault::Offsets))?;
-        let of_file = all_ends.get(range.clone()).unwrap_or_default();
-        let their_manners = all_manners.get(range).unwrap_or_default();
-        let mut before = None;
-        for (end, word) in of_file.iter().zip(their_manners) {
-            if place(end.get()) >= counts.files {
-                return Err(refused(ends, Fault::OutOfRange));
-            }
-            let Some(read) = Manner::of(word.get()) else {
-                return Err(refused(manner, Fault::Unknown));
-            };
-            if usize::from(read.mechanism) >= counts.labels {
-                return Err(refused(manner, Fault::OutOfRange));
-            }
-            let key = (end.get(), identity(word.get()));
-            if before.is_some_and(|before| before >= key) {
-                return Err(refused(ends, Fault::Unsorted));
-            }
-            before = Some(key);
-        }
-    }
-    Ok(())
-}
-
-/// Holds the two directions to each other: each edge that goes from a file
-/// is among the edges that go to its target, with the same manner. Both
-/// directions hold as many edges, none twice, so the two are one set.
-fn mirrored(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
-    let out_offsets = sections.numbers(Section::OutOffsets);
-    let targets = sections.numbers(Section::OutTargets);
-    let out_manners = sections.numbers(Section::OutManners);
-    let in_offsets = sections.numbers(Section::InOffsets);
-    let sources = sections.numbers(Section::InSources);
-    let in_manners = sections.numbers(Section::InManners);
-    let unmirrored = refused(Section::InSources, Fault::Unmirrored);
-    for file in 0..counts.files {
-        let range = between(out_offsets, file).ok_or(unmirrored)?;
-        let of_file = targets.get(range.clone()).unwrap_or_default();
-        let their_manners = out_manners.get(range).unwrap_or_default();
-        for (target, word) in of_file.iter().zip(their_manners) {
-            let into = between(in_offsets, place(target.get())).ok_or(unmirrored)?;
-            let from = sources.get(into.clone()).unwrap_or_default();
-            let words = in_manners.get(into).unwrap_or_default();
-            if !holds(from, words, file, word.get()) {
-                return Err(unmirrored);
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Returns whether the edges that go to one file, `sources` and their
-/// `words` in order, hold the edge from `file` with the manner `word`.
-fn holds(sources: &[U32], words: &[U32], file: usize, word: u32) -> bool {
-    let (mut low, mut high) = (0, sources.len().min(words.len()));
-    while low < high {
-        let middle = low + (high - low) / 2;
-        let (Some(source), Some(held)) = (sources.get(middle), words.get(middle)) else {
-            return false;
-        };
-        match (place(source.get()), identity(held.get())).cmp(&(file, identity(word))) {
-            Ordering::Less => low = middle + 1,
-            Ordering::Greater => high = middle,
-            Ordering::Equal => return held.get() == word,
-        }
-    }
-    false
-}
-
-/// Holds that each label is the mechanism of some edge.
+/// Holds that each label is the mechanism of some edge row.
 fn used(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
     let mut seen = [0_u64; LABELS / 64];
-    for word in sections.numbers(Section::OutManners) {
+    for word in sections.numbers(Section::RowManners) {
         let mechanism = usize::from(Manner::of(word.get()).map_or(0, |manner| manner.mechanism));
         if let Some(bits) = seen.get_mut(mechanism / 64) {
             *bits |= 1 << (mechanism % 64);

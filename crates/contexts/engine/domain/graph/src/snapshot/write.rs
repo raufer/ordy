@@ -2,27 +2,26 @@
 //! Writes a graph's content as the bytes of a snapshot: the header, the table, and each section in the table's order.
 //!
 //! The content arrives in its order: the paths, the labels, the units'
-//! names and the module names each rising and none twice, and the edges by
-//! their source, their target and their manner, each with its line. The
-//! writer derives the rest: the edges by their target, each file's unit
-//! and each file's module name.
+//! names and the module names each rising and none twice, the edge rows of
+//! edges by their file, their manner and their line, and the target sets
+//! that they go to in the order of their files. The writer derives the
+//! rest: each file's unit and each file's module name.
 
 use super::layout::{HEADER, Layout, NONE, SEALED_FROM, SECTIONS, SIGNATURE, TABLE_END, VERSION};
 use super::owned::Snapshot;
 use crate::kind::Kind;
 
-/// An edge as a snapshot keeps it: its two files, each by its place among
-/// the paths, the number that keeps its manner, and the number that keeps
-/// its line.
+/// An edge row as a snapshot keeps it: one file's edges of one manner
+/// and one line, one into each file of a target set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Arc {
-    /// The file that the edge goes from.
+pub(crate) struct EdgeRow {
+    /// The file that the edges go from, by its place among the paths.
     pub(crate) from: u32,
-    /// The file that it goes to.
-    pub(crate) to: u32,
-    /// Its manner, as one number.
+    /// The target set that they go to, by its place among the target sets.
+    pub(crate) set: u32,
+    /// Their manner, as one number.
     pub(crate) manner: u32,
-    /// Its line, as one number: 0 for none.
+    /// Their line, as one number: 0 for none.
     pub(crate) line: u32,
 }
 
@@ -34,9 +33,12 @@ pub(crate) struct Content<'given> {
     pub(crate) kinds: Vec<Kind>,
     /// The labels of the mechanisms, rising, none twice.
     pub(crate) labels: Vec<&'given str>,
-    /// The edges, by their source, their target and their manner, no two of
-    /// one source, one target, one mechanism and one hop word.
-    pub(crate) edges: Vec<Arc>,
+    /// The edge rows, by their file, their manner and their line, no
+    /// two of one file, one manner and one line, and no edge in two edge rows.
+    pub(crate) rows: Vec<EdgeRow>,
+    /// The target sets that edge rows go to, in the order of their files,
+    /// each its files rising, none empty, none twice and each an edge row's.
+    pub(crate) sets: Vec<Vec<u32>>,
     /// The units by their names, rising, none twice, each with its files,
     /// rising, none twice, and no file in two units.
     pub(crate) units: Vec<(&'given str, Vec<u32>)>,
@@ -62,7 +64,6 @@ pub(crate) struct Content<'given> {
 /// than a number of 4 bytes counts.
 pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     let files = content.paths.len();
-    let (in_offsets, in_sources, in_manners) = towards(content)?;
     let mut file_units = vec![NONE; files];
     for (unit, (_, members)) in content.units.iter().enumerate() {
         for member in members {
@@ -82,13 +83,12 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
 
     let mut writer = Writer::default();
     writer.offsets(content.paths.iter().map(|path| path.len()))?;
-    writer.offsets(degrees(files, content.edges.iter().map(|edge| edge.from)).into_iter())?;
-    writer.numbers(content.edges.iter().map(|edge| edge.to));
-    writer.numbers(content.edges.iter().map(|edge| edge.manner));
-    writer.numbers(content.edges.iter().map(|edge| edge.line));
-    writer.numbers(in_offsets.into_iter());
-    writer.numbers(in_sources.into_iter());
-    writer.numbers(in_manners.into_iter());
+    writer.offsets(degrees(files, content.rows.iter().map(|row| row.from)).into_iter())?;
+    writer.numbers(content.rows.iter().map(|row| row.set));
+    writer.numbers(content.rows.iter().map(|row| row.manner));
+    writer.numbers(content.rows.iter().map(|row| row.line));
+    writer.offsets(content.sets.iter().map(Vec::len))?;
+    writer.numbers(content.sets.iter().flatten().copied());
     writer.offsets(content.labels.iter().map(|label| label.len()))?;
     writer.offsets(unit_names.iter().map(|name| name.len()))?;
     writer.offsets(unit_sizes)?;
@@ -140,36 +140,6 @@ fn degrees(files: usize, of: impl Iterator<Item = u32>) -> Vec<usize> {
         }
     }
     degrees
-}
-
-/// Returns the edges of `content` by their target: for each file where the
-/// edges that go to it start, one number more than the files; then each
-/// edge's source and its manner. The edges arrive by their source, so those
-/// of one target keep the order of their sources and their manner.
-fn towards(content: &Content<'_>) -> Option<(Vec<u32>, Vec<u32>, Vec<u32>)> {
-    let files = content.paths.len();
-    let mut offsets = vec![0_u32; files.checked_add(1)?];
-    for edge in &content.edges {
-        let after = usize::try_from(edge.to).ok()?.checked_add(1)?;
-        let count = offsets.get_mut(after)?;
-        *count = count.checked_add(1)?;
-    }
-    let mut total = 0_u32;
-    for offset in &mut offsets {
-        total = total.checked_add(*offset)?;
-        *offset = total;
-    }
-    let mut next: Vec<u32> = offsets.clone();
-    let mut sources = vec![0_u32; content.edges.len()];
-    let mut manner = vec![0_u32; content.edges.len()];
-    for edge in &content.edges {
-        let slot = next.get_mut(usize::try_from(edge.to).ok()?)?;
-        let at = usize::try_from(*slot).ok()?;
-        *sources.get_mut(at)? = edge.from;
-        *manner.get_mut(at)? = edge.manner;
-        *slot = slot.checked_add(1)?;
-    }
-    Some((offsets, sources, manner))
 }
 
 /// The sections of a snapshot as they are written, one after the other.

@@ -8,8 +8,8 @@ use facts::{Body, Facts, Guard, Import, Place, Within};
 use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statements::at_line;
 use super::{
-    Codebase, LazyMode, Placed, TOP, Written, defines, from, link, linked, loaded, module, says,
-    standing, star,
+    Codebase, LazyMode, Placed, TOP, Written, defines, from, link, linked, module, says, standing,
+    star,
 };
 use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 
@@ -18,13 +18,21 @@ use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
 type Kept<'bytes> = ((&'bytes str, Certainty, Loads, &'bytes str), u32);
 
 /// Returns the edges that go from the file at `path` in `graph`, each
-/// with the line that it keeps, in the graph's order; 0 stands for none.
+/// with the line that it keeps, 0 for none, by the path that it goes to,
+/// then its label, then its hop word, as the link tests write them.
 fn kept<'bytes>(graph: &Graph<'bytes, Head>, path: &str) -> Vec<Kept<'bytes>> {
     let file = graph.file(path).unwrap();
-    let lines = graph
+    let mut kept: Vec<Kept<'bytes>> = graph
         .edges_from(file)
-        .map(|edge| graph.line(edge).map_or(0, NonZeroU32::get));
-    loaded(graph, path).into_iter().zip(lines).collect()
+        .map(|edge| {
+            let to = graph.path(edge.to).unwrap();
+            let label = graph.label(edge.mechanism).unwrap();
+            let line = graph.line(edge).map_or(0, NonZeroU32::get);
+            ((to, edge.certainty, edge.loads, label), line)
+        })
+        .collect();
+    kept.sort_unstable_by_key(|((to, _, loads, label), _)| (*to, *label, *loads));
+    kept
 }
 
 /// What a file keeps of the outside, of one sort: each by its name, its

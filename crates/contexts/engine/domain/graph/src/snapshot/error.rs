@@ -48,11 +48,13 @@ pub enum Fault {
     /// A number of the section names a file, a mechanism or an external
     /// package that the snapshot does not hold.
     OutOfRange,
-    /// An edge that goes from a file is not among the edges that go to its
-    /// target, with the same manner.
-    Unmirrored,
-    /// A label is the mechanism of no edge, or no edge goes into an
-    /// external package.
+    /// A target set holds no file.
+    Empty,
+    /// One file's edge rows of one mechanism and one hop word hold an edge into
+    /// one file twice: in two edge rows, which differ in certainty or in line.
+    Twice,
+    /// A label is the mechanism of no edge row, a target set is the target set
+    /// of no edge row, or no edge goes into an external package.
     Unused,
     /// A file's unit does not list the file, or a file's module name does
     /// not give the file.

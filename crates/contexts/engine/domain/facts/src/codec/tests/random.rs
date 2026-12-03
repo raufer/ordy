@@ -7,9 +7,10 @@
 use std::num::NonZeroU32;
 
 use crate::{
-    Autouse, Body, Cap, Chain, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent,
-    Extractor, Facts, Fixture, FixtureName, FixtureValue, Guard, Header, Import, Imported, Literal,
-    Names, Origin, ParseStatus, Place, Pragma, Request, Requested, Unparsed, Within,
+    Anchor, Autouse, Body, Cap, Chain, Change, Clause, ContentId, Defined, Definition, Enclosure,
+    Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded, Guard, Header, Import,
+    Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request, Requested, Unparsed,
+    Values, Within,
 };
 
 /// Texts that reach each length of a varint's first byte and each width of UTF-8.
@@ -32,7 +33,8 @@ pub(super) const OFFSETS: [u64; 5] = [0, 1, 127, 128, u64::MAX];
 
 /// Small bytes, 0 thirteen times in sixteen: drawn from them, the bytes after a
 /// content id often read as facts, a length as 0 and an index as one that
-/// its sum has, even with the six lists of minor 1 to read past minor 0's.
+/// its sum has, even with the six lists of minor 1 and the list of minor 2 to
+/// read past minor 0's.
 pub(super) const LOW: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
 
 /// A source of random draws, fixed by its seed.
@@ -293,6 +295,35 @@ impl Random {
         }
     }
 
+    /// Returns a folded string of any anchor and either kind of value, its
+    /// known strings in order and each once, and an import that it names
+    /// the first: [`Random::shaped`] names one that the facts hold.
+    fn folded(&mut self) -> Folded {
+        let start = match self.below(4) {
+            0 => None,
+            1 => Some(Anchor::Module),
+            2 => Some(Anchor::Package),
+            _ => Some(Anchor::Imported(0)),
+        };
+        let value = if self.below(2) == 0 {
+            let mut strings = self.some(Self::text);
+            strings.sort();
+            strings.dedup();
+            Values::Known(strings)
+        } else {
+            Values::Open {
+                prefix: self.text(),
+                suffix: self.text(),
+            }
+        };
+        Folded {
+            start,
+            value,
+            place: self.place(),
+            within: None,
+        }
+    }
+
     /// Returns a parse status of any of the four kinds.
     fn parse(&mut self) -> ParseStatus {
         match self.below(4) {
@@ -337,6 +368,7 @@ impl Random {
             requests: self.some(Self::request),
             pytest_plugins: self.some(Self::names),
             pragmas: self.some(Self::pragma),
+            folded: self.some(Self::folded),
         };
         let held = facts.enclosures.len();
         if held > 0 {
@@ -361,6 +393,17 @@ impl Random {
         for request in &mut facts.requests {
             request.within = self.stands(held);
         }
+        let imports = facts.imports.len();
+        for folded in &mut facts.folded {
+            folded.within = self.stands(held);
+            if let Some(Anchor::Imported(index)) = &mut folded.start {
+                if imports == 0 {
+                    folded.start = Some(Anchor::Package);
+                } else {
+                    *index = u32::try_from(self.below(imports)).unwrap();
+                }
+            }
+        }
         facts
     }
 
@@ -376,9 +419,12 @@ impl Random {
 
     /// Returns facts of any shape, those that do not hold together among
     /// them: of the facts of a file whose text was not read, half hold
-    /// nothing but their header, and half whatever was drawn; and one in
-    /// eight of the others has its first import, where it has one, name an
-    /// enclosure past those that the facts hold. The writer refuses both.
+    /// nothing but their header, and half whatever was drawn; one in eight
+    /// of the others has its first import, where it has one, name an
+    /// enclosure past those that the facts hold; and one in eight has its
+    /// first folded string, where it has one, start with an import past
+    /// those that the facts hold, or, where its known strings are two or
+    /// more, list them in the other order. The writer refuses each.
     pub(super) fn facts(&mut self) -> Facts {
         let mut facts = self.shaped();
         if not_read(&facts) {
@@ -389,6 +435,16 @@ impl Random {
             let past = u32::try_from(facts.enclosures.len()).ok();
             if let Some(import) = facts.imports.first_mut() {
                 import.within = past;
+            }
+        } else if self.below(7) == 0 {
+            let past = u32::try_from(facts.imports.len()).unwrap();
+            if let Some(folded) = facts.folded.first_mut() {
+                match &mut folded.value {
+                    Values::Known(strings) if strings.len() > 1 => strings.reverse(),
+                    Values::Known(_) | Values::Open { .. } => {
+                        folded.start = Some(Anchor::Imported(past));
+                    }
+                }
             }
         }
         facts
@@ -418,4 +474,5 @@ fn silence(facts: &mut Facts) {
     facts.requests.clear();
     facts.pytest_plugins.clear();
     facts.pragmas.clear();
+    facts.folded.clear();
 }

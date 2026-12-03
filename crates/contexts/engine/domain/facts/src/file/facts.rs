@@ -2,12 +2,14 @@
 //! The facts of one file, whole: its header, and what it defines, imports
 //! and lists, each in the order that the file writes it; then what minor 1
 //! of the codec appends: its dotted strings, its chains, what pytest reads
-//! of it, and its pragmas.
+//! of it, and its pragmas; then what minor 2 appends: the values of its
+//! computed strings.
 
 use serde::{Deserialize, Serialize};
 
 use super::chain::Chain;
 use super::definition::Definition;
+use super::folded::Folded;
 use super::header::{Extractor, Header, ParseStatus};
 use super::import::Import;
 use super::names::Names;
@@ -21,9 +23,11 @@ use super::within::{Enclosure, Within};
 ///
 /// Each list is in the order that the file writes its items, so that the
 /// same bytes give the same facts whatever reads them, and in whatever
-/// order a tree's files are read. The lists from `strings` on are those that
-/// minor 1 of the codec appends: facts read from the bytes of minor 0 hold
-/// none, and are not [`Facts::whole`] for an extractor that reads them.
+/// order a tree's files are read. The lists from `strings` to `pragmas` are
+/// those that minor 1 of the codec appends, and `folded` the one that minor 2
+/// appends: facts read from the bytes of an earlier minor hold none of what
+/// a later one appends, and are not [`Facts::whole`] for an extractor that
+/// reads them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Facts {
     /// What read the file, which bytes, and how far.
@@ -58,6 +62,9 @@ pub struct Facts {
     pub pytest_plugins: Vec<Names>,
     /// Each directive to a tool that the file's comments write.
     pub pragmas: Vec<Pragma>,
+    /// Each computed string's values that may name a module or a package,
+    /// once for each anchor and value in each innermost enclosure.
+    pub folded: Vec<Folded>,
 }
 
 impl Facts {
@@ -94,6 +101,7 @@ impl Facts {
     ///     requests: Vec::new(),
     ///     pytest_plugins: Vec::new(),
     ///     pragmas: Vec::new(),
+    ///     folded: Vec::new(),
     /// };
     ///
     /// assert_eq!(facts.within(Some(1)), [&class, &Within::Guard(Guard::If)]);

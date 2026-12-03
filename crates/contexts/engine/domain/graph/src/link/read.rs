@@ -106,6 +106,7 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 ///     requests: Vec::new(),
 ///     pytest_plugins: Vec::new(),
 ///     pragmas: Vec::new(),
+///     folded: Vec::new(),
 /// };
 /// let import = Import {
 ///     imported: Imported::Module { module: "billing.ledger".to_owned(), alias: None },

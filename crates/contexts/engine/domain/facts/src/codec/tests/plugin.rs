@@ -126,6 +126,7 @@ fn bare(header: Header) -> Facts {
         requests: Vec::new(),
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
+        folded: Vec::new(),
     }
 }
 

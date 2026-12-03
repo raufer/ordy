@@ -7,10 +7,10 @@ use ports::{NotATree, Parser, Projects, Revision, Tree, TreeError, WorkingTrees}
 
 use super::asked::{Asked, Unanswered};
 use super::port::Engine;
-use crate::build::{self, AsRead, NotRead};
+use crate::build::{self, AsRead, NotRead, Threads};
 use crate::profile::Profile;
 
-/// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, and `projects`, which reads a project's file into what it states of its roots.
+/// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, and `projects`, which reads a project's file into what it states of its roots; and on how many `threads` a codebase's files are read, which the host gives, one where none is given.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outside<W, P, J> {
     /// What gives the working tree at a folder.
@@ -19,6 +19,8 @@ pub struct Outside<W, P, J> {
     pub parser: P,
     /// What reads a project's file into what it states of its roots.
     pub projects: J,
+    /// How many threads read a codebase's files at once.
+    pub threads: Threads,
 }
 
 /// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, read through its links, each file read by the parser, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile.
@@ -121,6 +123,7 @@ pub(super) fn answered(
 impl<W, P, J> Engine for Building<W, P, J>
 where
     W: WorkingTrees + Send + Sync,
+    W::Tree: Sync,
     P: Parser + Send + Sync,
     J: Projects + Send + Sync,
 {
@@ -131,7 +134,8 @@ where
             .trees
             .working_tree(Path::new(folder))
             .map_err(|refused| unanswered(folder, refused))?;
-        let read = build::read(&tree, &self.outside.parser, &self.outside.projects)
+        let outside = &self.outside;
+        let read = build::read(&tree, &outside.parser, &outside.projects, outside.threads)
             .map_err(|refused| not_read(folder, refused))?;
         answered(folder, &read, asked.roots(), tree.revision())
     }

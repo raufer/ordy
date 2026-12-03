@@ -11,7 +11,7 @@ use ports::{
     StatedRoot, TreePath,
 };
 
-use super::{Linked, Stated, linked, profiled, read, roots_found};
+use super::{Linked, Stated, Threads, linked, profiled, read, roots_found};
 use crate::profile::{NotThrough, Profile};
 
 mod beside;
@@ -22,6 +22,7 @@ mod left;
 mod links;
 mod projects;
 mod recording;
+mod threads;
 mod through;
 
 use recording::Recording;
@@ -77,7 +78,7 @@ fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
         .unwrap();
     let parser = MemoryParser::new(blank());
 
-    let read = read(&tree, &parser, &MemoryProjects::new()).unwrap();
+    let read = read(&tree, &parser, &MemoryProjects::new(), Threads::ONE).unwrap();
 
     let expected = vec![
         ("alias.py".to_owned(), parser.facts(b"x = 1\n")),
@@ -137,7 +138,7 @@ fn a_file_is_not_admitted_when_the_grammar_refuses_it_and_capped_when_a_part_pas
         .and_then(|tree| tree.with_file(at(b"old.py"), "# coding: latin-1\n"))
         .unwrap();
 
-    let read = read(&tree, &parser, &MemoryProjects::new()).unwrap();
+    let read = read(&tree, &parser, &MemoryProjects::new(), Threads::ONE).unwrap();
 
     assert_eq!(
         read.not_admitted(),
@@ -185,7 +186,7 @@ fn reading_with(files: &[(&[u8], &str)], projects: &impl Projects) -> super::rea
         }
         parser = parser.with(text.as_bytes(), facts);
     }
-    read(&tree, &parser, projects).unwrap()
+    read(&tree, &parser, projects, Threads::ONE).unwrap()
 }
 
 /// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or why it has none.
@@ -414,7 +415,7 @@ fn a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it()
         .unwrap();
     let recording = Recording::of(MemoryProjects::new());
 
-    read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
+    read(&tree, &MemoryParser::new(blank()), &recording, Threads::ONE).unwrap();
 
     let paths: Vec<String> = [
         "alias.py",
@@ -470,7 +471,7 @@ fn the_paths_beside_a_project_s_file_are_the_tree_s_files_whose_path_is_text() {
         .unwrap();
     let recording = Recording::of(MemoryProjects::new());
 
-    read(&tree, &MemoryParser::new(blank()), &recording).unwrap();
+    read(&tree, &MemoryParser::new(blank()), &recording, Threads::ONE).unwrap();
 
     let beside = vec!["app.py".to_owned(), "pyproject.toml".to_owned()];
     assert_eq!(recording.asked.into_inner(), [(".".to_owned(), beside)]);

@@ -4,7 +4,7 @@
 use ports::{MemoryParser, MemoryProjects, MemoryTree, Revision};
 
 use super::{at, blank};
-use crate::build::read;
+use crate::build::{Threads, read};
 use crate::profile::NotThrough;
 
 /// A link is left out at each path at which it stands, its own and one under a link that is read through, with the why of that path: as leading outside, or as a loop.
@@ -23,7 +23,13 @@ fn a_link_is_left_out_at_a_path_under_a_link_that_is_read_through_with_the_why_o
         .and_then(|tree| tree.with_link(at(b"mirror"), "lib"))
         .unwrap();
 
-    let read = read(&tree, &MemoryParser::new(blank()), &MemoryProjects::new()).unwrap();
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &MemoryProjects::new(),
+        Threads::ONE,
+    )
+    .unwrap();
 
     assert_eq!(
         read.left_out.links(),
@@ -51,7 +57,13 @@ fn a_nested_tree_is_left_out_by_its_path_as_the_tree_writes_one() {
         .and_then(|tree| tree.with_nested(at(b"ven\\dor/li\xffb")))
         .unwrap();
 
-    let read = read(&tree, &MemoryParser::new(blank()), &MemoryProjects::new()).unwrap();
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &MemoryProjects::new(),
+        Threads::ONE,
+    )
+    .unwrap();
 
     assert_eq!(read.left_out.nested(), ["ven\\\\dor/li\\xffb"]);
 }

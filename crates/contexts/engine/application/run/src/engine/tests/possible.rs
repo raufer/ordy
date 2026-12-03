@@ -4,6 +4,7 @@
 use ports::{MemoryFolders, MemoryParser, MemoryProjects, MemoryTree, Reading, Revision, TreePath};
 
 use super::{importing, said};
+use crate::build::Threads;
 use crate::engine::{Asked, Building, Engine, Outside};
 use crate::profile::Cycle;
 
@@ -48,6 +49,7 @@ fn a_possible_component_that_holds_a_certain_cycle_and_more_files_is_a_possible_
         trees: MemoryFolders::new().with("shop", tree),
         parser,
         projects: MemoryProjects::new().with(b"[project]\n", Reading::Nothing),
+        threads: Threads::ONE,
     };
 
     let profile = Building::new(outside).profile(&Asked::at("shop")).unwrap();

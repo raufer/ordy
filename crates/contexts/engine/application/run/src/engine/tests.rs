@@ -15,7 +15,7 @@ use ports::{
 
 use super::building::answered;
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
-use crate::build::{AsRead, Stated};
+use crate::build::{AsRead, Stated, Threads};
 use crate::profile::{
     Cycle, Dropped, Files, LeftOut, NotThrough, Passed, Profile, Root, Source, Unread, Why,
 };
@@ -239,6 +239,7 @@ fn shop() -> Outside<MemoryFolders, MemoryParser, MemoryProjects> {
             b"[project]\n",
             Reading::NotRead("`setup.py` stands beside the file".to_owned()),
         ),
+        threads: Threads::ONE,
     }
 }
 

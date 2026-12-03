@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use super::lookup::{Lookup, Path, Stands, Taken};
-use super::order::{Group, NOTHING, Orders};
+use super::order::{Group, NOTHING, Orders, Place};
 
 mod imported;
 mod way;
@@ -56,6 +56,18 @@ struct State {
     passes: bool,
     /// The prefix with one more part, by that part.
     next: BTreeMap<Box<str>, usize>,
+}
+
+/// What a name is where one way alone gives it, on every order of those
+/// that it is read on, and no place but one folder may hold what stands
+/// under it.
+pub(super) struct Alone {
+    /// The file that the name gives, where it gives one.
+    pub(super) file: Option<usize>,
+    /// The folder under which its longer names stand; none for a module.
+    pub(super) place: Option<Place>,
+    /// Whether every part of it is a namespace package.
+    pub(super) open: bool,
 }
 
 /// The names looked up in one codebase, each prefix read once for each
@@ -128,6 +140,8 @@ impl<'index, 'given> Lookups<'index, 'given> {
                 some: Rc::from([]),
                 group,
             };
+            #[cfg(test)]
+            super::order::counted::read();
             self.states.push(State {
                 first,
                 group,
@@ -178,11 +192,36 @@ impl<'index, 'given> Lookups<'index, 'given> {
         taken
     }
 
+    /// Returns `way` with `part`, what its next part is and where the one
+    /// after it is looked up, taken on the orders of `group`, where
+    /// `prefix` is the dotted prefix that the part ends. The way keeps
+    /// whether it passed at an earlier part as well: no reading tells this
+    /// from marking the part alone, since a prefix one of whose ways
+    /// passes is marked so, and every longer prefix read from it, and the
+    /// mark of a way only keeps it apart from a way alike in all else,
+    /// which gives the same files on the same orders.
+    fn with_the_part(
+        &mut self,
+        way: &Way,
+        part: (Stands, Path),
+        group: Group,
+        prefix: &str,
+    ) -> Way {
+        let (stands, path) = part;
+        let mut taken = way.taking(stands, path, group);
+        taken.passes |= self.passes_at(way, stands, prefix);
+        taken
+    }
+
     /// Returns each way in which the orders of `way`, which took `parts`
     /// parts, take `part` after them, the part that ends the dotted
     /// `prefix`: one where one holder decides, one for each holder that
     /// some of its orders may take first, and the way itself, lacking the
-    /// part, where nothing holds it (2.20, 2.36).
+    /// part, where nothing holds it (2.20, 2.36). Where the project
+    /// `first` gives one of several holders, its own earliest decides on
+    /// every order that has it first: the way keeps its orders, nothing
+    /// is asked of them, and nothing more is assumed, since what would be
+    /// holds on each of them already.
     fn taken(
         &mut self,
         first: Option<u32>,
@@ -201,22 +240,25 @@ impl<'index, 'given> Lookups<'index, 'given> {
                 ..way.clone()
             }],
             Taken::One(stands, path) => {
-                let mut taken = way.taking(stands, path, way.group);
-                taken.passes |= self.passes_at(way, stands, prefix);
-                vec![taken]
+                vec![self.with_the_part(way, (stands, path), way.group, prefix)]
             }
             Taken::Choices(choices) => {
                 let mut holders: Vec<u32> = choices.iter().map(|(root, _, _)| *root).collect();
                 holders.sort_unstable();
+                let forced = first.and_then(|first| self.orders.forced(first, &holders));
+                if let Some((_, stands, path)) =
+                    choices.iter().find(|(root, _, _)| Some(*root) == forced)
+                {
+                    let part = (*stands, path.clone());
+                    return vec![self.with_the_part(way, part, way.group, prefix)];
+                }
                 let mut ways = Vec::new();
                 for (root, stands, path) in choices {
                     let chosen = self.orders.choose(first, way.group, root, &holders);
                     let Some(group) = chosen else {
                         continue;
                     };
-                    let mut taken = way.taking(stands, path, group);
-                    taken.passes |= self.passes_at(way, stands, prefix);
-                    ways.push(taken);
+                    ways.push(self.with_the_part(way, (stands, path), group, prefix));
                 }
                 ways
             }
@@ -264,6 +306,8 @@ impl<'index, 'given> Lookups<'index, 'given> {
             next: BTreeMap::new(),
         };
         let next = self.states.len();
+        #[cfg(test)]
+        super::order::counted::read();
         self.states.push(read);
         if let Some(state) = self.states.get_mut(from) {
             state.next.insert(part.into(), next);
@@ -344,6 +388,32 @@ impl<'index, 'given> Lookups<'index, 'given> {
         let ways = self.ways(state);
         let live = ways.iter().filter(|way| way.lacks.is_none());
         live.flat_map(|way| self.index.held_in(&way.path)).collect()
+    }
+
+    /// Returns what the prefix at `state`, which passes through no
+    /// namespace package of which several roots hold an `__init__.py`,
+    /// gives with `part` after it, where `name` is the dotted name that
+    /// it ends and one way alone gives it: the one way of the prefix that
+    /// lacks no part takes the part as one thing on every order, with one
+    /// folder at most below it. None where it is taken in another way;
+    /// where nothing holds the part; and where the name passes there
+    /// through such a package (2.59). The longer prefix is not kept as
+    /// read.
+    pub(super) fn alone(&mut self, state: usize, part: &str, name: &str) -> Option<Alone> {
+        let ways = self.ways(state);
+        let mut live = ways.iter().filter(|way| way.lacks.is_none());
+        let (Some(way), None) = (live.next(), live.next()) else {
+            return None;
+        };
+        let Taken::One(stands, path) = self.part_in(&way.path, part) else {
+            return None;
+        };
+        let passes = self.passes_at(way, stands, name);
+        (path.closed() && !passes).then(|| Alone {
+            file: stands.file(),
+            place: path.places().next().copied(),
+            open: way.open && stands.namespace(),
+        })
     }
 
     /// Returns the prefix at `state` with `part` after it, read, where

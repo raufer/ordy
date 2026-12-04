@@ -84,13 +84,13 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
     assert_eq!(page, committed);
 }
 
-/// The committed table holds the thirteen surfaces of the tree, four stable
-/// and nine in preview, each with its files.
+/// The committed table holds the fourteen surfaces of the tree, four stable
+/// and ten in preview, each with its files.
 ///
 /// Scenario: the committed table of surfaces is read.
 ///
 /// Expected behavior:
-/// - it holds thirteen rows, in this order: the command `ordy describe`,
+/// - it holds fourteen rows, in this order: the command `ordy describe`,
 ///   stated by the goldens of the JSON output; the line, and what
 ///   `describe` returns, each stated by its schema; the registry, stated by
 ///   its data and the data's schema; the record, stated by its schema; the
@@ -99,10 +99,11 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
 ///   stated by the goldens of its JSON output; what `why` returns, and
 ///   what `reach` and `dependents` return, each stated by its schema; and
 ///   the commands `ordy why`, `ordy reach` and `ordy dependents`, each
-///   stated by the goldens of its JSON output;
-/// - the first four are stable, and the other nine are in preview.
+///   stated by the goldens of its JSON output; and a decision's record,
+///   stated by its schema;
+/// - the first four are stable, and the other ten are in preview.
 #[test]
-fn the_committed_table_holds_the_thirteen_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
+fn the_committed_table_holds_the_fourteen_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
     let rows: Vec<(String, Tier, Vec<String>)> = table()
         .expect("the committed table reads")
         .rows
@@ -181,6 +182,11 @@ fn the_committed_table_holds_the_thirteen_surfaces_of_the_tree_each_with_its_tie
                 "ordy dependents",
                 Tier::Preview,
                 "crates/faces/cli/tests/it/goldens/questions/json/dependents*.json"
+            ),
+            row(
+                "decision.v0",
+                Tier::Preview,
+                "crates/formats/schemas/decision.v0.json"
             ),
         ]
     );

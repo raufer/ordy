@@ -98,3 +98,11 @@ files = ["crates/faces/cli/tests/it/goldens/questions/json/reach*.json"]
 name = "ordy dependents"
 tier = "preview"
 files = ["crates/faces/cli/tests/it/goldens/questions/json/dependents*.json"]
+
+# What a run answers of one change, at version 0 and in preview: the test
+# files that it owes, or every test; the comparers of `tools/replay` read it,
+# and no command writes it.
+[[surface]]
+name = "decision.v0"
+tier = "preview"
+files = ["crates/formats/schemas/decision.v0.json"]

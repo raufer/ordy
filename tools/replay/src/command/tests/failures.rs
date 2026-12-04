@@ -145,7 +145,7 @@ fn a_command_line_that_the_comparer_does_not_take_is_a_failed_comparer_with_its_
         let ran = ran(words, &sides(KEPT));
         assert_eq!(
             (ran.err, ran.exit),
-            (vec!["error: the command line is not one that the comparer takes; usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>] [--root <folder>]...".to_owned()], 2),
+            (vec!["error: the command line is not one that the comparer takes; usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>] [--root <folder>]... | replay decisions <the oracle's decisions> <records> [--explained <explanations>]".to_owned()], 2),
             "{words}"
         );
     }

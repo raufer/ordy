@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The command: the command line read, each file read through the reader that it is given, the comparison, and what it prints with its exit.
 
-use super::args::{Asked, USAGE, parse};
+use super::args::{Asked, DecisionFiles, USAGE, parse};
 use super::report::{failed, lines};
 use crate::compare::{Failure, compare};
+use crate::decisions::{self, Paths};
 use crate::records::Roots;
 use crate::{Answers, Unread, explained, import_linter, records};
 
@@ -49,9 +50,11 @@ fn side<T>(
 /// Answers `words`, the words after the program's name, reading each file that they name through `read`.
 ///
 /// A command line that holds `--help` or `-h` prints the usage on standard
-/// output and exits `0`. Each name of the records and of the explanations
-/// is read under the roots that `--root` gives, the codebase's top alone
-/// where it gives none. A command line that the comparer does not take, a
+/// output and exits `0`. A comparison of decisions, `decisions`, is
+/// answered by [`crate::decisions`], with no roots. In a comparison of
+/// verdicts, each name of the records and of the explanations is read
+/// under the roots that `--root` gives, the codebase's top alone where it
+/// gives none. A command line that the comparer does not take, a
 /// root that is no folder's path or is given twice, a file that cannot be
 /// read or that is not of its format, and a comparison that gives no
 /// outcome each exit `2`, with one line or more on standard
@@ -63,6 +66,7 @@ fn side<T>(
 pub fn run(words: &[String], read: &dyn Fn(&str) -> Result<String, String>) -> Ran {
     let asked = match parse(words) {
         Some(Asked::Verdicts(files)) => files,
+        Some(Asked::Decisions(files)) => return decided(&files, read),
         Some(Asked::Usage) => return Ran::of(&[USAGE.to_owned()], &[], 0),
         None => {
             return Ran::failed(format!(
@@ -90,5 +94,61 @@ pub fn run(words: &[String], read: &dyn Fn(&str) -> Result<String, String>) -> R
     match compare(&oracle, &engine, &explanations) {
         Ok(comparison) => Ran::of(&lines(&comparison), &[], comparison.outcome.exit()),
         Err(failure) => Ran::of(&[], &failed(&failure), Failure::EXIT),
+    }
+}
+
+/// Returns the line that says why the file at `path` is not of its format, as `unread` says.
+fn unread_in(path: &str, unread: &Unread) -> String {
+    format!("error: `{path}`, {unread}")
+}
+
+/// Answers a comparison of decisions of `files`, reading each file through `read`: the oracle's first, then the records, then the explanations, each test's path numbered once for both sides.
+///
+/// A file that cannot be read or that is not of its format, and a
+/// comparison that gives no outcome, each exit `2`, with one line or more
+/// on standard error. Otherwise the lines of the comparison go to standard
+/// output, and the exit is the outcome's.
+fn decided(files: &DecisionFiles, read: &dyn Fn(&str) -> Result<String, String>) -> Ran {
+    let mut paths = Paths::default();
+    let text = |path: &str| {
+        read(path).map_err(|said| format!("error: the file `{path}` cannot be read: {said}"))
+    };
+    let oracle = text(&files.oracle).and_then(|given| {
+        decisions::read::oracle(&given, &mut paths)
+            .map_err(|unread| unread_in(&files.oracle, &unread))
+    });
+    let oracle = match oracle {
+        Ok(oracle) => oracle,
+        Err(line) => return Ran::failed(line),
+    };
+    let records = text(&files.records).and_then(|given| {
+        decisions::read::records(&given, &mut paths)
+            .map_err(|unread| unread_in(&files.records, &unread))
+    });
+    let records = match records {
+        Ok(records) => records,
+        Err(line) => return Ran::failed(line),
+    };
+    let explanations = match &files.explained {
+        None => Ok(Vec::new()),
+        Some(path) => text(path).and_then(|given| {
+            decisions::explained::read(&given).map_err(|unread| unread_in(path, &unread))
+        }),
+    };
+    let explanations = match explanations {
+        Ok(explanations) => explanations,
+        Err(line) => return Ran::failed(line),
+    };
+    match decisions::compare(&oracle, &records, &explanations, &paths) {
+        Ok(comparison) => Ran::of(
+            &decisions::report::lines(&comparison),
+            &[],
+            comparison.outcome.exit(),
+        ),
+        Err(failure) => Ran::of(
+            &[],
+            &decisions::report::failed(&failure),
+            decisions::Failure::EXIT,
+        ),
     }
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The command line that the comparer takes.
 
-/// The command line, in one sentence for a person.
-pub const USAGE: &str = "usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>] [--root <folder>]...";
+/// The command line, in one sentence for a person: its two comparisons.
+pub const USAGE: &str = "usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>] [--root <folder>]... | replay decisions <the oracle's decisions> <records> [--explained <explanations>]";
 
 /// The files of a comparison: the file of each side, the explanations when given, and the codebase's roots.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,6 +17,17 @@ pub struct Files {
     pub roots: Vec<String>,
 }
 
+/// The files of a comparison of decisions: the oracle's decisions, the records, and the explanations when given.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DecisionFiles {
+    /// The path of the file of the oracle's decisions.
+    pub oracle: String,
+    /// The path of the file of decisions' records.
+    pub records: String,
+    /// The path of the file of explanations, when one is given.
+    pub explained: Option<String>,
+}
+
 /// What the command line asks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Asked {
@@ -24,6 +35,8 @@ pub enum Asked {
     Usage,
     /// A comparison of import-linter's verdicts with records.
     Verdicts(Files),
+    /// A comparison of an oracle's decisions with decisions' records.
+    Decisions(DecisionFiles),
 }
 
 /// Returns what `words`, the words after the program's name, ask, or `None` for a command line that the comparer does not take.
@@ -31,7 +44,8 @@ pub enum Asked {
 /// `--help` or `-h`, anywhere on the command line, asks for the usage and
 /// nothing else. After `verdicts` and its two files, `--explained` with
 /// its file may stand once, and `--root` with its folder any number of
-/// times, in any order.
+/// times, in any order. After `decisions` and its two files,
+/// `--explained` with its file may stand once, and nothing else.
 #[must_use]
 pub fn parse(words: &[String]) -> Option<Asked> {
     if words.iter().any(|word| word == "--help" || word == "-h") {
@@ -40,6 +54,18 @@ pub fn parse(words: &[String]) -> Option<Asked> {
     let [command, oracle, records, options @ ..] = words else {
         return None;
     };
+    if command == "decisions" {
+        let explained = match options {
+            [] => None,
+            [flag, file] if flag == "--explained" => Some(file.clone()),
+            _ => return None,
+        };
+        return Some(Asked::Decisions(DecisionFiles {
+            oracle: oracle.clone(),
+            records: records.clone(),
+            explained,
+        }));
+    }
     if command != "verdicts" {
         return None;
     }

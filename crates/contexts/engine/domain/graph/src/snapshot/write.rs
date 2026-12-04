@@ -147,7 +147,7 @@ fn degrees(files: usize, of: impl Iterator<Item = u32>) -> Vec<usize> {
 
 /// The sections of a snapshot as they are written, one after the other.
 #[derive(Default)]
-struct Writer {
+pub(crate) struct Writer {
     /// The sections' bytes, in the table's order.
     body: Vec<u8>,
     /// How many bytes each section written so far holds.
@@ -155,8 +155,16 @@ struct Writer {
 }
 
 impl Writer {
+    /// Returns a writer that holds `bytes` of sections before it grows.
+    pub(crate) fn with_capacity(bytes: usize) -> Self {
+        Self {
+            body: Vec::with_capacity(bytes),
+            lengths: Vec::with_capacity(SECTIONS),
+        }
+    }
+
     /// Writes a section of numbers.
-    fn numbers(&mut self, numbers: impl Iterator<Item = u32>) {
+    pub(crate) fn numbers(&mut self, numbers: impl Iterator<Item = u32>) {
         let before = self.body.len();
         for number in numbers {
             self.body.extend_from_slice(&number.to_le_bytes());
@@ -166,7 +174,7 @@ impl Writer {
 
     /// Writes a section of offsets: 0, then where each item of `sizes`
     /// ends; none where an offset is past what a number of 4 bytes counts.
-    fn offsets(&mut self, sizes: impl Iterator<Item = usize>) -> Option<()> {
+    pub(crate) fn offsets(&mut self, sizes: impl Iterator<Item = usize>) -> Option<()> {
         let mut offsets = vec![0_u32];
         let mut end = 0_usize;
         for size in sizes {
@@ -178,21 +186,34 @@ impl Writer {
     }
 
     /// Writes a section of bytes.
-    fn bytes(&mut self, bytes: impl Iterator<Item = u8>) {
+    pub(crate) fn bytes(&mut self, bytes: impl Iterator<Item = u8>) {
         let before = self.body.len();
         self.body.extend(bytes);
         self.lengths.push(self.body.len() - before);
     }
 
+    /// Writes a section that is `bytes` as they are, as another
+    /// snapshot holds it.
+    pub(crate) fn copied(&mut self, bytes: &[u8]) {
+        self.section(|body| body.extend_from_slice(bytes));
+    }
+
+    /// Writes a section of what `write` appends to the bytes.
+    pub(crate) fn section(&mut self, write: impl FnOnce(&mut Vec<u8>)) {
+        let before = self.body.len();
+        write(&mut self.body);
+        self.lengths.push(self.body.len() - before);
+    }
+
     /// Writes a section of texts, one after the other.
-    fn texts(&mut self, texts: &[&str]) {
+    pub(crate) fn texts(&mut self, texts: &[&str]) {
         self.bytes(texts.iter().flat_map(|text| text.bytes()));
     }
 
     /// Returns the snapshot of the sections written: the header, the table
     /// that states where each lies, the sections, and the seal of them all;
     /// none unless every section of the table was written.
-    fn sealed(self) -> Option<Snapshot> {
+    pub(crate) fn sealed(self) -> Option<Snapshot> {
         let lengths: [usize; SECTIONS] = self.lengths.try_into().ok()?;
         let mut bounds = [TABLE_END; SECTIONS + 1];
         let mut bytes = Vec::with_capacity(TABLE_END.checked_add(self.body.len())?);

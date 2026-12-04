@@ -143,3 +143,107 @@ fn a_string_and_a_chain_are_kept_once_by_a_lookup() {
         (Some(at(50_002, 5)), Some(at(50_002, 17)))
     );
 }
+
+/// The folding of a file makes at most 64 characters for each of its bytes and 4,096 besides, and every value after that is any string.
+///
+/// Scenario: a module assigns `A` 100 times, each a distinct string of 250 characters that starts `pkg.m`, so that `A` is 100 known strings; then writes 5,000 lines `f"{A}{A}.x<n>"`, each of which pairs the strings of `A` until the width's 100 strings are passed, some 150,000 characters made for each line. A reading with no fuel makes some 750 million characters; the file's 125,000 bytes give a fuel of some 8 million.
+///
+/// Expected behavior:
+/// - the file is read whole;
+/// - the first line's value is kept, at line 101: its prefix the 248 characters that the strings of `A` share, and its suffix `.x0`;
+/// - fewer than 1 line in 50 is kept: after the fuel runs out, each value is any string, which is not kept;
+/// - the last line's value is not kept.
+#[test]
+fn the_folding_of_a_file_makes_at_most_its_fuel() {
+    const LINES: usize = 5_000;
+    let shared = format!("pkg.m{}", "x".repeat(243));
+    let assigned: Vec<String> = (0..100)
+        .map(|index| format!("A = \"{shared}{index:02}\"\n"))
+        .collect();
+    let written: Vec<String> = (0..LINES)
+        .map(|index| format!("f\"{{A}}{{A}}.x{index}\"\n"))
+        .collect();
+    let text = format!("{}{}", assigned.concat(), written.concat());
+
+    let facts = extract(text.as_bytes());
+
+    assert_eq!(facts.header.caps, []);
+    let first = facts.folded.first();
+    assert_eq!(first.map(|folded| folded.place), Some(at(101, 1)));
+    assert_eq!(
+        first.map(|folded| &folded.value),
+        Some(&facts::Values::Open {
+            prefix: shared,
+            suffix: ".x0".to_owned()
+        })
+    );
+    assert!(
+        (1..LINES / 50).contains(&facts.folded.len()),
+        "{}",
+        facts.folded.len()
+    );
+    let last = u32::try_from(100 + LINES).unwrap();
+    assert!(
+        facts
+            .folded
+            .last()
+            .is_some_and(|folded| folded.place.line.get() < last)
+    );
+}
+
+/// The facts keep a value that many names share no more often than the fuel pays for: each copy burns its characters.
+///
+/// Scenario: a module assigns `W` a value of 64 strings of 996 characters each, by six conditionals in a row, and `A = __name__ + "." + W`; then 2,000 functions each return `f"{A}"`, a value that starts with the module's anchor and is kept in each function's body, where nothing but the facts' copy burns, since `A`'s value is shared.
+///
+/// Expected behavior:
+/// - the file is read whole;
+/// - the facts hold no more characters of folded strings than the fuel of the file's size: 64 for each byte and 4,096 besides;
+/// - `A`'s own value is kept first, at line 3, and the first function's after it; the last function's is not.
+#[test]
+fn the_facts_keep_a_shared_value_no_more_often_than_the_fuel_pays_for() {
+    const FUNCTIONS: usize = 2_000;
+    let wide: Vec<String> = (0..6u8)
+        .map(|at| {
+            let one = char::from(b'a' + at).to_string().repeat(166);
+            let other = char::from(b'n' + at).to_string().repeat(166);
+            format!("('{one}' if c else '{other}')")
+        })
+        .collect();
+    let functions = (0..FUNCTIONS)
+        .map(|at| format!("def f{at}():\n    return f\"{{A}}\"\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let text = format!(
+        "c = 1\nW = {}\nA = __name__ + \".\" + W\n{functions}",
+        wide.join(" + ")
+    );
+
+    let facts = extract(text.as_bytes());
+
+    assert_eq!(facts.header.caps, []);
+    let held: usize = facts
+        .folded
+        .iter()
+        .map(|folded| match &folded.value {
+            facts::Values::Known(strings) => strings.iter().map(|text| text.chars().count()).sum(),
+            facts::Values::Open { prefix, suffix } => {
+                prefix.chars().count() + suffix.chars().count()
+            }
+        })
+        .sum();
+    assert!(held <= text.len() * 64 + 4_096, "{held}");
+    let places: Vec<_> = facts
+        .folded
+        .iter()
+        .take(2)
+        .map(|folded| folded.place)
+        .collect();
+    assert_eq!(places, [at(3, 5), at(5, 12)]);
+    let last = u32::try_from(3 + 2 * FUNCTIONS).unwrap();
+    assert!(
+        facts
+            .folded
+            .last()
+            .is_some_and(|folded| folded.place.line.get() < last)
+    );
+}

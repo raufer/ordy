@@ -9,8 +9,9 @@
 //! the first 8 bytes of the SHA-256 of the version and of every byte after
 //! the seal, as Python's `hashlib` gives it for the bytes written out here.
 //! These are the bytes that minor 0 wrote, kept as its golden: the reader
-//! reads them, and the writer writes the same fields under minor 1, then
-//! the six lists that minor 1 appends, which `appended.rs` writes out.
+//! reads them, and the writer writes the same fields under minor 2, then
+//! the six lists that minor 1 appends, which `appended.rs` writes out, and
+//! the list that minor 2 appends, which `folded.rs` writes out.
 
 use super::plugin::{
     DECLARED, DECLARED_ID, LATIN, LATIN_ID, NESTED, NESTED_ID, OPEN, OPEN_ID, PLUGIN, PLUGIN_ID,
@@ -161,13 +162,13 @@ fn imports_from_typing() -> Vec<u8> {
     ])
 }
 
-/// Returns the bytes that minor 1 writes of facts whose bytes under minor 0
-/// are `minor_0`: the same fields under version 2.1, then six empty lists,
-/// sealed as the codec seals them.
-fn under_minor_1(minor_0: &[u8]) -> Vec<u8> {
+/// Returns the bytes that minor 2 writes of facts whose bytes under minor 0
+/// are `minor_0`: the same fields under version 2.2, then six empty lists of
+/// minor 1 and the empty list of minor 2, sealed as the codec seals them.
+fn under_minor_2(minor_0: &[u8]) -> Vec<u8> {
     sealed(
-        &[0x02, 0x01],
-        &joined(&[minor_0.get(10..).unwrap(), &[0x00; 6]]),
+        &[0x02, 0x02],
+        &joined(&[minor_0.get(10..).unwrap(), &[0x00; 7]]),
     )
 }
 
@@ -205,8 +206,8 @@ fn plugin_bytes() -> Vec<u8> {
 ///
 /// Expected behavior:
 /// - the module holds 663 bytes;
-/// - minor 0's bytes, 398 of them, the seal among them, read as the facts, each list of minor 1 empty;
-/// - the facts are written as the same fields under version 2.1, then six bytes, one for each empty list of minor 1, sealed: 404 bytes;
+/// - minor 0's bytes, 398 of them, the seal among them, read as the facts, each list of minor 1 and minor 2 empty;
+/// - the facts are written as the same fields under version 2.2, then seven bytes, one for each empty list of minor 1 and of minor 2, sealed: 405 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its_type() {
@@ -218,8 +219,8 @@ fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its
     assert_eq!(PLUGIN.len(), 663);
     assert_eq!(minor_0.len(), 398);
     assert_eq!(Facts::decode(&minor_0), Ok(facts.clone()));
-    assert_eq!(encoded, under_minor_1(&minor_0));
-    assert_eq!(encoded.len(), 404);
+    assert_eq!(encoded, under_minor_2(&minor_0));
+    assert_eq!(encoded.len(), 405);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 
@@ -233,7 +234,7 @@ fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its
 /// - the third is `Valid` with one cap, `Depth`, index 0, bound 1 and line 3;
 /// - the fourth is `Encoded`, index 3, with the encoding's name as written, and holds nothing else;
 /// - under minor 0 each is 51, 75, 53 and 58 bytes, its seal among them, and reads as the facts;
-/// - each is written as those fields under version 2.1, then six empty lists, sealed: 57, 81, 59 and 64 bytes;
+/// - each is written as those fields under version 2.2, then seven empty lists, sealed: 58, 82, 60 and 65 bytes;
 /// - each reads back as the facts that wrote it.
 #[test]
 fn each_parse_status_and_a_cap_are_written_as_their_index_and_their_fields() {
@@ -288,11 +289,11 @@ fn each_parse_status_and_a_cap_are_written_as_their_index_and_their_fields() {
         read_0,
         [Ok(latin()), Ok(open()), Ok(nested()), Ok(declared())]
     );
-    assert_eq!(encoded[0], under_minor_1(&minor_0[0]));
-    assert_eq!(encoded[1], under_minor_1(&minor_0[1]));
-    assert_eq!(encoded[2], under_minor_1(&minor_0[2]));
-    assert_eq!(encoded[3], under_minor_1(&minor_0[3]));
-    assert_eq!(encoded.each_ref().map(Vec::len), [57, 81, 59, 64]);
+    assert_eq!(encoded[0], under_minor_2(&minor_0[0]));
+    assert_eq!(encoded[1], under_minor_2(&minor_0[1]));
+    assert_eq!(encoded[2], under_minor_2(&minor_0[2]));
+    assert_eq!(encoded[3], under_minor_2(&minor_0[3]));
+    assert_eq!(encoded.each_ref().map(Vec::len), [58, 82, 60, 65]);
     assert_eq!(Facts::decode(&encoded[0]), Ok(latin()));
     assert_eq!(Facts::decode(&encoded[1]), Ok(open()));
     assert_eq!(Facts::decode(&encoded[2]), Ok(nested()));

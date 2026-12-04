@@ -10,14 +10,16 @@
 //! oracle. [`compare`](mod@compare) judges the two sides over the oracle's
 //! commits, as section 8 of the page states, and its [`Outcome`] is one of
 //! three: equal, an explained superset, or unexplained; a superset is the
-//! engine saying more, never less. [`command`] reads the command line,
+//! engine saying more, never less. [`decisions`] holds the decisions of
+//! changes against an oracle's in the same three outcomes, as section 10
+//! of the page states. [`command`] reads the command line,
 //! the files and the comparison into what the program prints and its exit.
 //!
 //! | Exit | Meaning |
 //! |---|---|
 //! | `0` | equal, or an explained superset; and the usage, for `--help` or `-h` |
 //! | `1` | unexplained: each difference on standard output, one a line |
-//! | `2` | the comparer failed: a file it cannot read or that is not whole, a side that failed at any commit, or a side that answers no commit; one line on standard error |
+//! | `2` | the comparer failed: a file it cannot read or that is not whole, a side that failed at any commit or decision, a side that answers no commit or decision, or decisions given other recordings; one line on standard error |
 //!
 //! [`cases`] reads a case of the specification, `docs/spec/cases/`, into
 //! its two layers, which the integration tests judge on the reference model
@@ -27,6 +29,7 @@ pub mod answers;
 pub mod cases;
 pub mod command;
 pub mod compare;
+pub mod decisions;
 pub mod explained;
 pub mod import_linter;
 pub mod records;

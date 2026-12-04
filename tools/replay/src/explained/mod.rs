@@ -7,4 +7,5 @@ mod read;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use fields::repeated;
 pub use read::{Explanation, read};

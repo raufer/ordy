@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use graph::{
-    Binding, Certainty, FileId, Followed, Graph, Kind, Part, Point, Role, Selector, Set, Signs,
+    Binding, Certainty, FileId, Followed, Graph, Kind, Point, Position, Role, Selector, Set, Signs,
     Unbound, View,
 };
 
@@ -148,7 +148,10 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
         reading: Reading,
         followed: &Followed,
     ) -> Result<usize, Unbound> {
-        let walks = selector.parts().iter().any(|(part, _)| *part == Part::Walk);
+        let walks = selector
+            .positions()
+            .iter()
+            .any(|(position, _)| *position == Position::Walk);
         let read = walks.then(|| {
             let labels = followed.labels().map(str::to_owned).collect();
             (reading, followed.point(), labels)

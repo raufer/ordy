@@ -177,7 +177,8 @@ pub(crate) fn hops(graph: &Graph, certainty: Certainty, followed: &Followed) -> 
 /// label (3.11), every edge of the certain graph being certain; into a
 /// package, the edge of the first hop word, certain and by an import
 /// statement (3.17).
-pub(crate) fn shown(
+#[must_use]
+pub fn shown(
     graph: &Graph,
     certainty: Certainty,
     followed: &Followed,

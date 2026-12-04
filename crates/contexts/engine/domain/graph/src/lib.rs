@@ -84,7 +84,7 @@
 //! edges that a view follows and those into external packages, by the
 //! routes that avoid a set's steps, never their ends.
 //! [`Selector::set_within`] asks it of the graph of some files alone, a
-//! universe. [`Selector::parts`] gives each [`Part`] of a selector
+//! universe. [`Selector::positions`] gives each [`Position`] of a selector
 //! with the [`Sign`] of its place.
 //!
 //! [`Graph::witness`] gives the [`Witness`] from one set to another: the
@@ -181,7 +181,7 @@ pub use overlay::{Overlay, OverlayError};
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };
-pub use select::{Binding, Part, Place, Reason, Refusal, Selector, Set, Sign, Signs, Unbound};
+pub use select::{Binding, Place, Position, Reason, Refusal, Selector, Set, Sign, Signs, Unbound};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use stdlib::standard_library;
 pub use view::{Closure, Components, Condensed, Followed, Point, View};

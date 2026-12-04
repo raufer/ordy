@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A rule: its id, its form, its subject and its grain, the edges that it follows, and its universe (section 1 of `docs/spec/rules.md`).
 
-use graph::{Followed, Part, Selector};
+use graph::{Followed, Position, Selector};
 
 /// A rule: an id, a form, the edges that it follows, and the files that it
 /// judges (1.1, 1.2, 1.9, 1.10).
@@ -107,10 +107,15 @@ impl Named {
     /// `siblings(self)`, which name a member.
     #[must_use]
     pub fn of(selector: Selector) -> Option<Self> {
-        let plain = selector.parts().iter().all(|(part, _)| match part {
-            Part::Path(_) | Part::Unit(_) | Part::Kind(_) => true,
-            Part::External(_) | Part::Member | Part::Siblings | Part::Walk => false,
-        });
+        let plain = selector
+            .positions()
+            .iter()
+            .all(|(position, _)| match position {
+                Position::Path(_) | Position::Unit(_) | Position::Kind(_) => true,
+                Position::External(_) | Position::Member | Position::Siblings | Position::Walk => {
+                    false
+                }
+            });
         plain.then_some(Self(selector))
     }
 

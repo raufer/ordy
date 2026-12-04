@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use graph::{Certainty, FileId, Followed, Graph, Part, Point, Role, Selector, Signs, Unbound};
+use graph::{Certainty, FileId, Followed, Graph, Point, Position, Role, Selector, Signs, Unbound};
 
 use crate::judge::universe_files;
 use crate::rule::{Form, Rule, Universe};
@@ -54,37 +54,46 @@ pub fn declared<R: Role>(rule: &Rule, head: &Graph<'_, R>) -> Result<Declared, U
     }
     let mut found: Declared = sets
         .into_iter()
-        .flat_map(Selector::parts)
-        .filter_map(|(part, _)| match part {
-            Part::Path(path) => Some((part, Unmatched::Path(path.to_owned()))),
-            Part::Unit(name) => Some((part, Unmatched::Unit(name.to_owned()))),
-            Part::External(_) | Part::Kind(_) | Part::Member | Part::Siblings | Part::Walk => None,
+        .flat_map(Selector::positions)
+        .filter_map(|(position, _)| match position {
+            Position::Path(path) => Some((position, Unmatched::Path(path.to_owned()))),
+            Position::Unit(name) => Some((position, Unmatched::Unit(name.to_owned()))),
+            Position::External(_)
+            | Position::Kind(_)
+            | Position::Member
+            | Position::Siblings
+            | Position::Walk => None,
         })
-        .filter(|(part, _)| named(head, *part).next().is_none())
+        .filter(|(position, _)| named(head, *position).next().is_none())
         .map(|(_, unmatched)| unmatched)
         .collect();
     let nothing = subject
-        .parts()
+        .positions()
         .into_iter()
-        .filter(|(part, _)| matches!(part, Part::Path(_) | Part::Unit(_) | Part::Kind(_)))
-        .all(|(part, _)| named(head, part).all(|file| !judged.contains(&file)));
+        .filter(|(position, _)| {
+            matches!(
+                position,
+                Position::Path(_) | Position::Unit(_) | Position::Kind(_)
+            )
+        })
+        .all(|(position, _)| named(head, position).all(|file| !judged.contains(&file)));
     if nothing {
         found.insert(Unmatched::Rule);
     }
     Ok(found)
 }
 
-/// Returns the files of `graph` that `part`, a path, a unit or a kind,
+/// Returns the files of `graph` that `position`, a path, a unit or a kind,
 /// names, as a selector asked outside a rule names them; none for any
-/// other part.
-fn named<R: Role>(graph: &Graph<'_, R>, part: Part<'_>) -> impl Iterator<Item = FileId<R>> {
+/// other position.
+fn named<R: Role>(graph: &Graph<'_, R>, position: Position<'_>) -> impl Iterator<Item = FileId<R>> {
     let every = Followed::up_to(Point::Mentioned);
     let signs = Signs {
         positive: Certainty::Possible,
         negative: Certainty::Certain,
         followed: &every,
     };
-    let files: Vec<FileId<R>> = part
+    let files: Vec<FileId<R>> = position
         .selector()
         .and_then(|selector| selector.set(graph, signs, None).ok())
         .map_or_else(Vec::new, |set| set.files(graph).collect());

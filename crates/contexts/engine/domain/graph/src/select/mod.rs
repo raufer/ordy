@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A selector: its text read and written in its canonical form, why a text writes none, the sets that selectors name, and its parts with the sign of each place.
+//! A selector: its text read and written in its canonical form, why a text writes none, the sets that selectors name, and its positions, each with the sign of its place.
 
 mod among;
 mod canonical;
 mod evaluate;
-mod parts;
 mod path;
+mod positions;
 mod read;
 mod refusal;
 mod selector;
@@ -16,7 +16,7 @@ mod words;
 mod tests;
 
 pub use evaluate::{Binding, Signs, Unbound};
-pub use parts::{Part, Sign};
+pub use positions::{Position, Sign};
 pub use refusal::{Place, Reason, Refusal};
 pub use selector::Selector;
 pub use set::Set;

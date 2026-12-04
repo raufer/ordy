@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The parts of a selector, each with the sign of its place, read from the selector alone: the atoms that it names, the member in hand and its walks (4.4 and 1.23 of `docs/spec/rules.md`).
+//! The positions of a selector, each with the sign of its place, read from the selector alone: the atoms that it names, the member in hand and its walks (4.4 and 1.23 of `docs/spec/rules.md`).
 
 use super::selector::{Call, Node, Operator, Selector};
 use crate::kind::Kind;
 
-/// A part of a selector: an atom, the member in hand, or a walk of the
+/// A position of a selector: an atom, the member in hand, or a walk of the
 /// graph's edges.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Part<'s> {
+pub enum Position<'s> {
     /// A path or a glob, from the codebase's top.
     Path(&'s str),
     /// A unit, by its name or by a glob.
@@ -25,7 +25,7 @@ pub enum Part<'s> {
     Walk,
 }
 
-/// The sign of a part's place, against the selector's own (4.4 of
+/// The sign of a position's place, against the selector's own (4.4 of
 /// `docs/spec/rules.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sign {
@@ -47,7 +47,7 @@ impl Sign {
     }
 }
 
-impl Part<'_> {
+impl Position<'_> {
     /// Returns the selector of this atom alone, so that the files that it
     /// names may be asked of a graph; none for the member in hand and for a
     /// walk, which are no atom.
@@ -65,15 +65,15 @@ impl Part<'_> {
 }
 
 impl Selector {
-    /// Returns each part of the selector, at any depth and in the order
+    /// Returns each position of the selector, at any depth and in the order
     /// written, with the [`Sign`] of its place. A walk stands at the place
-    /// of its call, and the parts of its set at the same place; those of
+    /// of its call, and the positions of its set at the same place; those of
     /// the set that it avoids at the other sign.
     #[must_use]
-    pub fn parts(&self) -> Vec<(Part<'_>, Sign)> {
-        let mut parts = Vec::new();
-        gather(self.node(), Sign::Same, &mut parts);
-        parts
+    pub fn positions(&self) -> Vec<(Position<'_>, Sign)> {
+        let mut positions = Vec::new();
+        gather(self.node(), Sign::Same, &mut positions);
+        positions
     }
 
     /// Returns whether the selector holds `self` or `siblings(self)`, and so
@@ -81,44 +81,44 @@ impl Selector {
     /// `docs/spec/selector.md`).
     #[must_use]
     pub fn names_a_member(&self) -> bool {
-        self.parts()
+        self.positions()
             .iter()
-            .any(|(part, _)| matches!(part, Part::Member | Part::Siblings))
+            .any(|(position, _)| matches!(position, Position::Member | Position::Siblings))
     }
 }
 
-/// Adds the parts of `node` to `parts`, `sign` the sign of its place.
-fn gather<'s>(node: &'s Node, sign: Sign, parts: &mut Vec<(Part<'s>, Sign)>) {
+/// Adds the positions of `node` to `positions`, `sign` the sign of its place.
+fn gather<'s>(node: &'s Node, sign: Sign, positions: &mut Vec<(Position<'s>, Sign)>) {
     match node {
-        Node::Path(path) => parts.push((Part::Path(path), sign)),
-        Node::Unit(name) => parts.push((Part::Unit(name), sign)),
-        Node::External(name) => parts.push((Part::External(name), sign)),
-        Node::Kind(kind) => parts.push((Part::Kind(*kind), sign)),
-        Node::Member => parts.push((Part::Member, sign)),
-        Node::Siblings => parts.push((Part::Siblings, sign)),
+        Node::Path(path) => positions.push((Position::Path(path), sign)),
+        Node::Unit(name) => positions.push((Position::Unit(name), sign)),
+        Node::External(name) => positions.push((Position::External(name), sign)),
+        Node::Kind(kind) => positions.push((Position::Kind(*kind), sign)),
+        Node::Member => positions.push((Position::Member, sign)),
+        Node::Siblings => positions.push((Position::Siblings, sign)),
         Node::Operation(operator, first, rest) => {
-            gather(first, sign, parts);
+            gather(first, sign, positions);
             let rest_sign = match operator {
                 Operator::Union | Operator::Intersect => sign,
                 Operator::Except => sign.flipped(),
             };
-            for part in rest {
-                gather(part, rest_sign, parts);
+            for one in rest {
+                gather(one, rest_sign, positions);
             }
         }
         Node::Call(call, set) => match call {
             Call::Reach(routes) | Call::Dependents(routes) => {
-                parts.push((Part::Walk, sign));
-                gather(set, sign, parts);
+                positions.push((Position::Walk, sign));
+                gather(set, sign, positions);
                 if let Some(avoided) = &routes.avoiding {
-                    gather(avoided, sign.flipped(), parts);
+                    gather(avoided, sign.flipped(), positions);
                 }
             }
             Call::Imports(_) | Call::Importers(_) => {
-                parts.push((Part::Walk, sign));
-                gather(set, sign, parts);
+                positions.push((Position::Walk, sign));
+                gather(set, sign, positions);
             }
-            Call::Units | Call::Files => gather(set, sign, parts),
+            Call::Units | Call::Files => gather(set, sign, positions),
         },
     }
 }

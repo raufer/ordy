@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A rule's sign: on which graphs a rule kept on a graph stays kept, from the signs of the places where it reads the graph (section 4 of `docs/spec/rules.md`).
 
-use graph::{Part, Selector, Sign};
+use graph::{Position, Selector, Sign};
 
 use crate::rule::{Form, Rule};
 
@@ -84,12 +84,14 @@ pub fn holds(rule: &Rule) -> Holds {
 /// `self` and `siblings(self)` the signs `members` of the subject, taken at
 /// the sign of its place.
 fn reads(selector: &Selector, members: Reads) -> Reads {
-    selector
-        .parts()
-        .into_iter()
-        .fold(Reads::default(), |found, (part, sign)| match part {
-            Part::Walk => found.and(POSITIVE.at(sign)),
-            Part::Member | Part::Siblings => found.and(members.at(sign)),
-            Part::Path(_) | Part::Unit(_) | Part::External(_) | Part::Kind(_) => found,
-        })
+    selector.positions().into_iter().fold(
+        Reads::default(),
+        |found, (position, sign)| match position {
+            Position::Walk => found.and(POSITIVE.at(sign)),
+            Position::Member | Position::Siblings => found.and(members.at(sign)),
+            Position::Path(_) | Position::Unit(_) | Position::External(_) | Position::Kind(_) => {
+                found
+            }
+        },
+    )
 }

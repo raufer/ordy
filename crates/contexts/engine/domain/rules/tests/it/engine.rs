@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The engine as an implementation of the reference model's pages: a model's graph frozen through a builder, a model's rule written in the engine's types through its selectors' canonical texts, and each answer read back into the model's types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{
-    Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Node, Point, Selector, Signs,
-    Snapshot, Witness,
+    Builder, Certainty, Edge, Followed, Graph, Head, Hop, Kind, Loads, Node, Point, Selector,
+    Signs, Snapshot, Witness,
 };
-use model::graph::{Certainty as Sure, Files, Kind as Of};
+use model::graph::{Certainty as Sure, Files, IMPORT_STATEMENT, Kind as Of};
 use model::laws::{Implementation, Model};
 use model::rules::{
     self, Breach, Declared, Holds, Identity, Judgment, OnUnits, Proof, Rule, State,
@@ -60,6 +60,14 @@ const fn certainty(certainty: Sure) -> Certainty {
     match certainty {
         Sure::Certain => Certainty::Certain,
         Sure::Possible => Certainty::Possible,
+    }
+}
+
+/// Returns `certainty` in the model's words.
+const fn sure(certainty: Certainty) -> Sure {
+    match certainty {
+        Certainty::Certain => Sure::Certain,
+        Certainty::Possible => Sure::Possible,
     }
 }
 
@@ -176,6 +184,45 @@ fn route(graph: &Graph<'_, Head>, chain: &Witness<Head>) -> Vec<String> {
         .collect()
 }
 
+/// Returns the paths of the files of `edge`, the one hop that proves a
+/// breach of `rule` found as `certainty`, and after them its hop word and
+/// certainty where the model shows another hop between those files: on
+/// the graph of the rule's universe in `model`, read at `certainty`, by
+/// the import statements up to the rule's point (3.1 and 3.2 of
+/// `docs/spec/rules.md`, 3.11 of `docs/spec/graph.md`).
+fn hop(
+    graph: &Graph<'_, Head>,
+    model: &model::Graph,
+    rule: &Rule,
+    edge: &Edge<Head>,
+    certainty: Sure,
+) -> Vec<String> {
+    let mut paths: Vec<String> = [edge.from, edge.to]
+        .map(|file| graph.path(file).unwrap_or_default().to_owned())
+        .to_vec();
+    let followed = model::graph::Followed {
+        up_to: rule.followed.up_to,
+        mechanisms: Some(BTreeSet::from([IMPORT_STATEMENT.to_owned()])),
+    };
+    let shown = match paths.as_slice() {
+        [from, to] => model::witness::shown(
+            &rule.universe.of(model),
+            certainty,
+            &followed,
+            from,
+            &model::Node::File(to.clone()),
+        ),
+        _ => None,
+    };
+    let same = shown.is_some_and(|hop| {
+        (self::loads(hop.loads), self::certainty(hop.certainty)) == (edge.loads, edge.certainty)
+    });
+    if !same {
+        paths.push(format!("shown by {:?}, {:?}", edge.loads, edge.certainty));
+    }
+    paths
+}
+
 /// Returns `member` in the model's words.
 fn member(member: &engine::Member) -> rules::Member {
     match member {
@@ -184,8 +231,15 @@ fn member(member: &engine::Member) -> rules::Member {
     }
 }
 
-/// Returns `judgment` of the engine in the model's words.
-pub(crate) fn judgment(graph: &Graph<'_, Head>, judgment: &engine::Judgment<Head>) -> Judgment {
+/// Returns `judgment` of the engine, of `rule` on `model`, in the model's
+/// words; a hop that proves a breach is the model's, or its paths are
+/// followed by what it shows.
+pub(crate) fn judgment(
+    graph: &Graph<'_, Head>,
+    model: &model::Graph,
+    rule: &Rule,
+    judgment: &engine::Judgment<Head>,
+) -> Judgment {
     let breaches = judgment
         .breaches
         .iter()
@@ -212,20 +266,15 @@ pub(crate) fn judgment(graph: &Graph<'_, Head>, judgment: &engine::Judgment<Head
             },
             proof: match &breach.proof {
                 engine::Proof::Chain(chain) => Proof::Chain(route(graph, chain)),
-                engine::Proof::Hop(edge) => Proof::Chain(
-                    [edge.from, edge.to]
-                        .map(|file| graph.path(file).unwrap_or_default().to_owned())
-                        .to_vec(),
-                ),
+                engine::Proof::Hop(edge) => {
+                    Proof::Chain(hop(graph, model, rule, edge, sure(breach.certainty)))
+                }
                 engine::Proof::Cycle { there, back } => Proof::Cycle {
                     there: route(graph, there),
                     back: route(graph, back),
                 },
             },
-            certainty: match breach.certainty {
-                Certainty::Certain => Sure::Certain,
-                Certainty::Possible => Sure::Possible,
-            },
+            certainty: sure(breach.certainty),
         })
         .collect();
     Judgment {
@@ -267,11 +316,11 @@ impl Implementation for Engine {
         self::rule(rule).is_some()
     }
 
-    fn judge(&self, graph: &model::Graph, rule: &Rule) -> Result<Judgment, Unbound> {
-        let snapshot = frozen(graph);
+    fn judge(&self, model: &model::Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        let snapshot = frozen(model);
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
         let judged = engine::judge(&graph, &judged(rule)).map_err(unbound)?;
-        Ok(judgment(&graph, &judged))
+        Ok(judgment(&graph, model, rule, &judged))
     }
 
     fn holds(&self, rule: &Rule) -> Holds {

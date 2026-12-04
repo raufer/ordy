@@ -121,7 +121,7 @@ impl Placed {
 type Searched<'a, R> = BTreeMap<&'a [FileId<R>], Vec<Witness<R>>>;
 
 /// Returns how many columns `asks` ask of a closure, a second set asked
-/// by several counted for each: at most as many as the closure takes.
+/// by several counted for each: at least as many as the closure takes.
 fn columns_asked<R: Role>(asks: &[Ask<R>]) -> usize {
     asks.iter()
         .map(|ask| match &ask.target {

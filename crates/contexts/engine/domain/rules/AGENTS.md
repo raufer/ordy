@@ -16,7 +16,7 @@ Owns:
 - **unmatched**: what of a declaration names nothing on a head, `Unmatched`, gathered as `Declared`.
 - **on units**: what the unit graph shows of a rule, `OnUnits`.
 
-Reads from below: view, closure, selector, set, part, witness, hop, edge, certain, possible, point and follows, as [`graph`](../graph/AGENTS.md) defines them.
+Reads from below: view, closure, selector, set, position, witness, hop, edge, certain, possible, point and follows, as [`graph`](../graph/AGENTS.md) defines them.
 
 Reads from the specification: rule, form, forbid, acyclic, subject, member, grain, universe, breach, identity, proof, chain, cycle, reading, strict, lenient, verdict (kept, possibly broken, broken), sign (`Holds`) and unit graph, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) defines them; finding (`Finding`), mode, span (`Span`) and fingerprint, as `docs/spec/record.md` does.
 

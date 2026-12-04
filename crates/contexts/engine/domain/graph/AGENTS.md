@@ -34,16 +34,17 @@ Owns:
 - **target set**: the two or more files an edge row goes to; a row into one file holds it.
 - **view**: a graph as it is followed: certain or possible, to a point, of some mechanisms, in a set or not, `View`.
 - **component**: a largest set of files each of which reaches every other on a view, `Components`.
-- **closure**: the sets each file of a view reaches, `Closure`, by `View::closure`.
+- **closure**: the sets each file of a view reaches, `Closure`.
 - **resolution**: what `resolve` finds for a dotted name, `Resolved`, as its doc says.
 - **unfound**: why a codebase has no roots, `Unfound`.
-- **roots found**: what finding the roots gives of the whole codebase, `Found`, as its doc says.
+- **roots found**: the roots of the whole codebase, `Found`, as its doc says.
 - **rooted**: how one project is rooted, `Rooted`, one of three, as its doc says.
-- **names borne**: each dotted name that several files bear, with its files and its way, `Borne` and `Way`, which the builder keeps beside the content.
-- **statement counts**: what the builder counts of the import statements that name an external package or write a missing import, `Statements`.
-- **twice**: why a codebase is not linked, a path given twice with two kinds or with facts that differ, `Twice`.
+- **names borne**: each dotted name that several files bear, with its files and its way, `Borne` and `Way`, kept by the builder.
+- **statement counts**: the builder's counts of import statements naming an external package or a missing import, `Statements`.
+- **twice**: why a codebase is not linked, a path given twice with other kinds or facts, `Twice`.
 - **signs**: the graph that a selector reads at each sign, and what a reach follows where it is given no point, `Signs`.
 - **binding**: the member in hand, read at each sign, `Binding`; none in hand, `Unbound`.
+- **position**: an atom, member in hand or walk of a selector, with its place's sign, `Position`, `Sign`.
 - **walk**: the reach, dependents, imports and importers of some files and external packages, in `src/algo/`; a question's: `Reached`.
 - **signature**: the 12 bytes that every snapshot opens with.
 - **table**: the 31 entries after the header, each a section's start and length.

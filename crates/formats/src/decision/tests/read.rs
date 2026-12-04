@@ -34,7 +34,7 @@ fn a_narrowed_decision_with_every_field_is_read_as_the_page_states_each() {
 /// Expected behavior:
 /// - the decision has no recording, the one changed path `uv.lock`, and decides everything on the two grounds, `input` then `unrecorded`, each with its sentence.
 #[test]
-fn a_decision_of_everything_is_read_with_each_of_its_reasons() {
+fn a_decision_of_everything_is_read_with_each_of_its_grounds() {
     let read = Decision::read(EVERYTHING);
 
     assert_eq!(read, Ok(everything()));
@@ -69,7 +69,7 @@ fn a_change_that_touches_nothing_and_owes_no_test_is_read() {
 /// - each of the four is read as its own word, in the example's one test;
 /// - each of the eight is read as its own word, in the decision's one ground.
 #[test]
-fn each_word_of_by_that_the_page_lists_is_read_of_a_test_and_of_a_reason() {
+fn each_word_of_by_that_the_page_lists_is_read_of_a_test_and_of_a_ground() {
     let tested = [
         ("changed", TestedBy::Changed),
         ("reached", TestedBy::Reached),
@@ -360,7 +360,7 @@ fn a_value_outside_its_set_is_refused_before_what_does_not_hold_together() {
 /// - the narrowed decision holds its changed paths and its tests in the order of their paths;
 /// - the decision of everything is the made-up one, its grounds in the order of their words.
 #[test]
-fn a_reader_does_not_rely_on_the_order_of_changed_tests_or_reasons() {
+fn a_reader_does_not_rely_on_the_order_of_changed_tests_or_grounds() {
     let narrowed = planted(EXAMPLE, |value| {
         value["changed"] = json!(["uv.lock", "shop/rates.py"]);
         value["tests"]

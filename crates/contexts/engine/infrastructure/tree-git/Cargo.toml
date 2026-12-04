@@ -19,7 +19,11 @@ workspace = true
 # are read; and `index` and `excludes`, which read a working tree's index
 # and match its exclude rules. The folders are this crate's own to walk,
 # and each folder's rules its own to read.
+#
+# The facts' seal, which seals the memory of a tree's folders as the
+# facts' codec seals the facts.
 [dependencies]
+facts.workspace = true
 gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes"] }
 ports.workspace = true
 written.workspace = true

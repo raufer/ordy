@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use ports::{Entry, Place, Revision, Stamp, Token, Tree, TreeError, TreePath};
 
-use super::disk::{Disk, Links};
+use super::disk::{Disk, Links, looked, stamped};
 use super::failure::unreadable;
 use super::fold::Fold;
 use super::index;
@@ -53,8 +53,19 @@ use super::working;
 /// The tree stands at its repository's common folder, the one that git
 /// keeps for all its worktrees, and at its top, each as the system writes
 /// it with no link in it. A file's stamp is what the system said of it
-/// when the listing looked at it, or, for a file that no listing held,
-/// when it is asked.
+/// when the listing looked at it; for a file that the listing took from a
+/// folder taken from a memory, what the system says of its path when the
+/// stamp is first asked, once, outside the tree's memory of the disk, so
+/// that stamps are asked side by side, and trusted by the stamp's own
+/// device and record, which name the file's record whatever way led to it;
+/// and for a file that no listing held, what the folders' names find when
+/// it is asked.
+///
+/// A tree given the memory of its folders that an earlier run of its place
+/// kept, by [`Tree::recall`], takes from it each folder whose stamp is the
+/// same, and settled, and lists through it what a tree given none lists;
+/// [`Tree::memory`] gives the memory of this listing's folders, where one
+/// was read anew.
 ///
 /// A tree answers several threads at once. Where a file stands is found
 /// in the tree's memory of the disk, one request at a time; the bytes are
@@ -75,8 +86,11 @@ pub struct GitTree {
     fold: Fold,
     /// Where the tree stands.
     place: Place,
-    /// The stamp of each file of the last listing.
-    stamps: Mutex<BTreeMap<TreePath, Stamp>>,
+    /// The stamp of each file of the last listing, or none where the
+    /// listing did not look at the file and no one has asked it since.
+    stamps: Mutex<BTreeMap<TreePath, Option<Stamp>>>,
+    /// The folder that the working tree stands in.
+    top: PathBuf,
     /// What the tree remembers of the disk's folders, one request at a
     /// time.
     disk: Mutex<Disk>,
@@ -103,8 +117,9 @@ impl GitTree {
             repository: written(repository.common_dir()),
             tree: written(&top),
         };
-        let disk = Mutex::new(Disk::under(top, fold, &index, links));
+        let disk = Mutex::new(Disk::under(top.clone(), fold, &index, links));
         Ok(Self {
+            top,
             place,
             stamps: Mutex::default(),
             hash: repository.object_hash(),
@@ -178,6 +193,32 @@ impl Tree for GitTree {
 
     fn stamp(&self, path: &TreePath) -> Option<Stamp> {
         let listed = self.stamps.lock().ok()?.get(path).copied();
-        listed.or_else(|| self.disk().ok()?.stands(path).ok()??.stamp)
+        match listed {
+            Some(Some(stamp)) => Some(stamp),
+            Some(None) => {
+                // Asked by its path, outside the memory of the disk: the
+                // stamp's device and record name the file it was taken of.
+                let place = self
+                    .top
+                    .join(gix::path::from_byte_slice(path.as_bytes()).ok()?);
+                let metadata = looked(&place, path.as_bytes()).ok()??;
+                let stamp = metadata.is_file().then(|| stamped(&metadata))?;
+                if let Ok(mut kept) = self.stamps.lock() {
+                    kept.insert(path.clone(), Some(stamp));
+                }
+                Some(stamp)
+            }
+            None => self.disk().ok()?.stands(path).ok()??.stamp,
+        }
+    }
+
+    fn recall(&self, memory: &[u8], begun: i128) {
+        if let Ok(mut disk) = self.disk.lock() {
+            disk.recall(memory, begun);
+        }
+    }
+
+    fn memory(&self, begun: i128) -> Option<Vec<u8>> {
+        self.disk.lock().ok()?.memory(begun)
     }
 }

@@ -17,6 +17,8 @@
 //! the names that it lists, `nested.rs` which folders are nested
 //! repositories, `links/` a checkout on a system without links, and
 //! `reading.rs` what one tree remembers and what it looks at again,
+//! `memory/` the memory of a tree's folders that one tree keeps for the
+//! next,
 //! `stamp.rs` where a tree stands and each file's stamp;
 //! `home.rs` writes a user's files and lists a working tree, `git.rs`
 //! runs the program, and `room.rs` says where the folders are made. The
@@ -32,6 +34,8 @@ mod git;
 mod home;
 #[cfg(unix)]
 mod links;
+#[cfg(unix)]
+mod memory;
 #[cfg(unix)]
 mod names;
 #[cfg(unix)]

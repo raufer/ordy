@@ -44,7 +44,6 @@ Owns:
 - **twice**: why a codebase is not linked, a path given twice with two kinds or with facts that differ, `Twice`.
 - **signs**: the graph that a selector reads at each sign, and what a reach follows where it is given no point, `Signs`.
 - **binding**: the member in hand, read at each sign, `Binding`; none in hand, `Unbound`.
-- **part**: an atom of a selector, its member in hand or a walk, with the sign of its place, `Part`.
 - **walk**: the reach, dependents, imports and importers of some files and external packages, in `src/algo/`; a question's: `Reached`.
 - **signature**: the 12 bytes that every snapshot opens with.
 - **table**: the 31 entries after the header, each a section's start and length.

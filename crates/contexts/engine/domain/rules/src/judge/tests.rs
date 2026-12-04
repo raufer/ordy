@@ -4,7 +4,7 @@
 use graph::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector, Snapshot};
 use model::laws::Random;
 
-use super::judged;
+use super::whole::judged;
 use crate::rule::{Forbids, Form, Grain, Named, Rule, Subject, Universe};
 use crate::verdict::Verdict;
 

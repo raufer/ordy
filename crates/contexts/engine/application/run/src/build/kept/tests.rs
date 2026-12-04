@@ -315,27 +315,28 @@ impl Tree for OnThreads {
 /// What content ids were found, and each file read for them, by its path, with whether it kept its bytes.
 type Given = (Option<Vec<[u8; 32]>>, Vec<(String, bool)>);
 
-/// A row whose stamp is the tree's, settled, gives its content id without the file's bytes; any other path is read once, on one thread or several, and keeps its bytes only where a run that links anew needs them.
-///
-/// Scenario: a tree holds `a.py`, `b.py`, `c.py`, `d.py`, `e.py` and `pyproject.toml`, each with bytes of its own. A record kept at `kept` holds a row for each of the first four and for `pyproject.toml`: `a.py` and `b.py` with the stamp that the tree gives them and a content id that no bytes give; `c.py` with a stamp of another size and the content id of its own bytes; `d.py` with no stamp and a content id that no bytes give; `pyproject.toml` with a stamp of another size and the content id of its bytes; `e.py` has no row. `pyproject.toml` is a project's file. Their content ids are asked as of `now`, once 3 s after the stamps' time with the record kept at 2 s, on one thread and on four, through a seam that keeps the thread that each file is read on, and once with the record kept at 1 s, within `SETTLED` of the stamps; then `f.py`, which the tree does not hold, is asked.
-///
-/// Expected behavior:
-/// - where the stamps are settled, `a.py` and `b.py` give the rows' content ids, and the others the content ids of their bytes; four files are read, and keep their bytes but `c.py`, whose bytes are those of its row: `d.py` and `e.py`, which differ from their row or have none, and `pyproject.toml`, a project's file;
-/// - on four threads, the same, the files read on the threads asked of the system and none on the thread that asked;
-/// - where the stamps are not settled, each of the six gives the content id of its bytes, six read;
-/// - a path whose bytes cannot be read gives no content ids, and nothing read.
-#[test]
-fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_bytes() {
-    let names = ["a.py", "b.py", "c.py", "d.py", "e.py", "pyproject.toml"];
+/// The files of the tree that the content ids are asked of, each holding its own name as its bytes.
+const NAMES: [&str; 6] = ["a.py", "b.py", "c.py", "d.py", "e.py", "pyproject.toml"];
+
+/// When the content ids are asked: 3 s after the stamps' time.
+const NOW: i128 = SETTLED + 1_000_000_000;
+
+/// Returns the content id of the bytes `name`.
+fn own(name: &str) -> [u8; 32] {
+    *ContentId::of(name.as_bytes()).bytes()
+}
+
+/// Returns the tree of `NAMES`, each holding its name as its bytes.
+fn named() -> MemoryTree {
     let mut tree = MemoryTree::new(Revision::Working);
-    for name in names {
+    for name in NAMES {
         tree = tree.with_file(at(name), name.as_bytes()).unwrap();
     }
-    let paths: Vec<TreePath> = names.iter().map(|name| at(name)).collect();
-    let needed: Vec<&TreePath> = paths.iter().collect();
-    let project = at("pyproject.toml");
-    let projects: BTreeSet<&TreePath> = [&project].into_iter().collect();
-    let own = |name: &str| *ContentId::of(name.as_bytes()).bytes();
+    tree
+}
+
+/// Returns a record of `tree` kept by a run that began at `begun`: `a.py` and `b.py` with the stamp that the tree gives them and a content id that no bytes give; `c.py` with a stamp of another size and the content id of its own bytes; `d.py` with no stamp and a content id that no bytes give; `pyproject.toml` with a stamp of another size and the content id of its bytes; and no row of `e.py`.
+fn kept_at(tree: &MemoryTree, begun: i128) -> Record {
     let row = |name: &str, content: [u8; 32], stamp: Option<Stamp>| Row {
         path: name.as_bytes().to_vec(),
         content,
@@ -346,7 +347,7 @@ fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_byt
         other.size += 1;
         Some(other)
     };
-    let kept_at = |begun: i128| Record {
+    Record {
         begun,
         table: vec![
             row("a.py", [7; 32], tree.stamp(&at("a.py"))),
@@ -360,56 +361,31 @@ fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_byt
             ),
         ],
         ..record()
-    };
-    let now = SETTLED + 1_000_000_000;
-    let missing = at("f.py");
-    let four = Threads::new(NonZeroUsize::new(4).unwrap());
+    }
+}
 
-    let settled = contents(
-        &tree,
-        &kept_at(SETTLED),
-        &needed,
-        &projects,
-        now,
-        Threads::ONE,
-    );
-    let seam = OnThreads {
-        tree: tree.clone(),
-        on: Mutex::default(),
-    };
-    let on_four = contents(&seam, &kept_at(SETTLED), &needed, &projects, now, four);
-    let unsettled = contents(&tree, &kept_at(1), &needed, &projects, now, Threads::ONE);
-    let unread = contents(
-        &tree,
-        &kept_at(SETTLED),
-        &[&missing],
-        &projects,
-        now,
-        Threads::ONE,
-    );
+/// Returns what `found` found: its content ids, and each file read, with whether it kept its bytes, each read file's content id held to be that of its bytes.
+fn given(found: &Found<'_>) -> Given {
+    let contents = found.contents.as_ref();
+    let read = found.read.iter().map(|(path, hashed)| {
+        assert_eq!(hashed.content.bytes(), &own(&path.to_string()));
+        (path.to_string(), hashed.bytes.is_some())
+    });
+    (
+        contents.map(|found| found.iter().map(|(_, content)| *content).collect()),
+        read.collect(),
+    )
+}
 
-    let given = |found: &Found<'_>| -> Given {
-        (
-            found
-                .contents
-                .as_ref()
-                .map(|found| found.iter().map(|(_, content)| *content).collect()),
-            found
-                .read
-                .iter()
-                .map(|(path, hashed)| {
-                    assert_eq!(hashed.content.bytes(), &own(&path.to_string()));
-                    (path.to_string(), hashed.bytes.is_some())
-                })
-                .collect(),
-        )
-    };
-    let read = |kept: &[(&str, bool)]| -> Vec<(String, bool)> {
-        kept.iter()
-            .map(|(name, bytes)| ((*name).to_owned(), *bytes))
-            .collect()
-    };
-    let expected: Given = (
+/// What the record kept at `SETTLED` gives on `named`: the rows' content ids for `a.py` and `b.py` and the others' own, and four files read, each keeping its bytes but `c.py`.
+fn settled_expected() -> Given {
+    let read = [
+        ("c.py", false),
+        ("d.py", true),
+        ("e.py", true),
+        ("pyproject.toml", true),
+    ];
+    (
         Some(vec![
             [7; 32],
             [7; 32],
@@ -418,19 +394,84 @@ fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_byt
             own("e.py"),
             own("pyproject.toml"),
         ]),
-        read(&[
-            ("c.py", false),
-            ("d.py", true),
-            ("e.py", true),
-            ("pyproject.toml", true),
-        ]),
+        read.iter()
+            .map(|(name, bytes)| ((*name).to_owned(), *bytes))
+            .collect(),
+    )
+}
+
+/// A row whose stamp is the tree's, settled, gives its content id without the file's bytes; any other path is read once, and keeps its bytes only where a run that links anew needs them.
+///
+/// Scenario: the tree `named` holds `a.py`, `b.py`, `c.py`, `d.py`, `e.py` and `pyproject.toml`, each with bytes of its own, `pyproject.toml` a project's file; the record `kept_at` holds rows for all but `e.py`, two with the tree's stamps. Their content ids are asked as of `NOW`, 3 s after the stamps' time, on one thread: once with the record kept at 2 s, once with it kept at 1 s, within `SETTLED` of the stamps; then `f.py`, which the tree does not hold, is asked.
+///
+/// Expected behavior:
+/// - where the stamps are settled, `a.py` and `b.py` give the rows' content ids, and the others the content ids of their bytes; four files are read, and keep their bytes but `c.py`, whose bytes are those of its row: `d.py` and `e.py`, which differ from their row or have none, and `pyproject.toml`, a project's file;
+/// - where the stamps are not settled, each of the six gives the content id of its bytes, six read;
+/// - a path whose bytes cannot be read gives no content ids, and nothing read.
+#[test]
+fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_bytes() {
+    let tree = named();
+    let paths: Vec<TreePath> = NAMES.iter().map(|name| at(name)).collect();
+    let needed: Vec<&TreePath> = paths.iter().collect();
+    let (project, missing) = (at("pyproject.toml"), at("f.py"));
+    let projects: BTreeSet<&TreePath> = [&project].into_iter().collect();
+    let one = Threads::ONE;
+
+    let settled = contents(
+        &tree,
+        &kept_at(&tree, SETTLED),
+        &needed,
+        &projects,
+        NOW,
+        one,
     );
-    assert_eq!(given(&settled), expected);
-    assert_eq!(given(&on_four), expected);
-    let on = seam.on.into_inner().unwrap();
-    assert!(!on.is_empty() && !on.contains(&thread::current().id()));
+    let unsettled = contents(&tree, &kept_at(&tree, 1), &needed, &projects, NOW, one);
+    let unread = contents(
+        &tree,
+        &kept_at(&tree, SETTLED),
+        &[&missing],
+        &projects,
+        NOW,
+        one,
+    );
+
+    assert_eq!(given(&settled), settled_expected());
     let (all, read_all) = given(&unsettled);
-    assert_eq!(all, Some(names.iter().map(|name| own(name)).collect()));
+    assert_eq!(all, Some(NAMES.iter().map(|name| own(name)).collect()));
     assert_eq!(read_all.len(), 6);
     assert_eq!(given(&unread), (None, Vec::new()));
+}
+
+/// The files read for a kept graph's key on four threads are read on the threads asked of the system, and give what one thread gives.
+///
+/// Scenario: the content ids of the tree `named` are asked as of `NOW`, with the record `kept_at` kept at 2 s, on four threads, through a seam that keeps the thread that each file's bytes are read on.
+///
+/// Expected behavior:
+/// - what is found is what one thread finds: the rows' content ids for `a.py` and `b.py`, the others' own, and four files read, each keeping its bytes but `c.py`;
+/// - the files are read on threads asked of the system, and none on the thread that asked.
+#[test]
+fn the_files_read_for_the_key_on_four_threads_are_read_on_the_threads_asked() {
+    let tree = named();
+    let paths: Vec<TreePath> = NAMES.iter().map(|name| at(name)).collect();
+    let needed: Vec<&TreePath> = paths.iter().collect();
+    let project = at("pyproject.toml");
+    let projects: BTreeSet<&TreePath> = [&project].into_iter().collect();
+    let seam = OnThreads {
+        tree: tree.clone(),
+        on: Mutex::default(),
+    };
+    let four = Threads::new(NonZeroUsize::new(4).unwrap());
+
+    let found = contents(
+        &seam,
+        &kept_at(&tree, SETTLED),
+        &needed,
+        &projects,
+        NOW,
+        four,
+    );
+
+    assert_eq!(given(&found), settled_expected());
+    let on = seam.on.into_inner().unwrap();
+    assert!(!on.is_empty() && !on.contains(&thread::current().id()));
 }

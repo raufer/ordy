@@ -217,8 +217,7 @@ where
             parser,
             projects,
             outside.threads,
-            cache.as_ref(),
-            &hashed,
+            (cache.as_ref(), &hashed),
         )
         .map_err(refused)?;
         drop(hashed);

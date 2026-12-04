@@ -121,12 +121,11 @@ pub(crate) fn read(
         parser,
         projects,
         threads,
-        cache,
-        &Read::new(),
+        (cache, &Read::new()),
     )
 }
 
-/// Returns the codebase that `listed` lists of `through`, the tree `tree` read through its links, each of its files read by `parser` on `threads` threads, or taken from `cache` where one is given and holds it, and each project's file by `projects`; a file that `hashed` holds was read before, for the key of a kept graph, and is not read again where what it gave is enough.
+/// Returns the codebase that `listed` lists of `through`, the tree `tree` read through its links, each of its files read by `parser` on `threads` threads, or taken from `cache` where one is given and holds it, and each project's file by `projects`, where `before` is `cache` and `hashed`; a file that `hashed` holds was read before, for the key of a kept graph, and is not read again where what it gave is enough.
 ///
 /// The tree's entries are read through their links by
 /// [`read_through`](ports::read_through), from the entries alone (1.33 of
@@ -176,9 +175,9 @@ pub(crate) fn read_listed(
     parser: &(impl Parser + Sync),
     projects: &impl Projects,
     threads: Threads,
-    cache: Option<&impl Cache>,
-    hashed: &Read<'_>,
+    before: (Option<&impl Cache>, &Read<'_>),
 ) -> Result<AsRead, NotRead> {
+    let (cache, hashed) = before;
     let mut ahead = ahead(tree, parser, &listed.files, threads, cache, hashed);
     // The place in `files` of the first file read that holds the bytes of each listed file: a second path of those bytes takes its facts from there.
     let mut first: BTreeMap<&TreePath, usize> = BTreeMap::new();
@@ -201,15 +200,15 @@ pub(crate) fn read_listed(
             }
             Wanted::Project { folder, file, path } => {
                 let beside = beside(through, folder);
-                let (content, bytes) = match hashed.get(*path) {
-                    Some(Hashed {
-                        content,
-                        bytes: Some(bytes),
-                    }) => (*content, Cow::Borrowed(bytes.as_slice())),
-                    Some(_) | None => {
-                        let bytes = tree.bytes(path)?;
-                        (ContentId::of(&bytes), Cow::Owned(bytes))
-                    }
+                let (content, bytes) = if let Some(Hashed {
+                    content,
+                    bytes: Some(bytes),
+                }) = hashed.get(*path)
+                {
+                    (*content, Cow::Borrowed(bytes.as_slice()))
+                } else {
+                    let bytes = tree.bytes(path)?;
+                    (ContentId::of(&bytes), Cow::Owned(bytes))
                 };
                 contents.insert((*path).clone(), content);
                 let reading = projects.reading(folder, &bytes, &listed.standing, &beside);

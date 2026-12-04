@@ -178,6 +178,9 @@ may_also_depend_on = ["engine.domain.measures", "engine.domain.graph", "engine.d
 [crate."mechanisms.fold"]
 says = "The values that a string may take, as closed formal machinery."
 
+[crate."utils.encoded"]
+says = "Numbers and runs of bytes written one after another, and read back with no read past their end."
+
 [crate."utils.spelling"]
 says = "How far one text is spelled from another."
 

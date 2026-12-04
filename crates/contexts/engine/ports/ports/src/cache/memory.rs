@@ -36,10 +36,14 @@ struct Store {
     last: BTreeMap<(PathBuf, Extractor), PathBuf>,
     /// The graph that each place's last run kept, with its key.
     graphs: BTreeMap<Place, (GraphKey, Vec<u8>)>,
+    /// The memory of its folders that each place's last run kept, for
+    /// each extractor.
+    folders: BTreeMap<(Place, Extractor), Vec<u8>>,
 }
 
 /// Holds the caches of every place in memory: what a test states that
-/// earlier runs kept, each file's facts and each place's graph.
+/// earlier runs kept, each file's facts, each place's graph and the memory
+/// of its folders.
 ///
 /// Its clones share one store, so a run's write is read by the next run
 /// that a clone gives a cache to. A place that no run wrote starts from
@@ -137,6 +141,21 @@ impl Caches for MemoryCaches {
             return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
         };
         store.graphs.insert(place.clone(), (*key, graph.to_vec()));
+        Stored::Written
+    }
+
+    fn folders(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        let store = self.store.lock().ok()?;
+        store.folders.get(&(place.clone(), extractor)).cloned()
+    }
+
+    fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored {
+        let Ok(mut store) = self.store.lock() else {
+            return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
+        };
+        store
+            .folders
+            .insert((place.clone(), extractor), folders.to_vec());
         Stored::Written
     }
 }

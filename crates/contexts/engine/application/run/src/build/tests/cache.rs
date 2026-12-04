@@ -154,6 +154,14 @@ impl Caches for Lying {
     fn keep_graph(&self, _: &Place, _: &GraphKey, _: &[u8]) -> Stored {
         Stored::NotWritten("it is never written".to_owned())
     }
+
+    fn folders(&self, _: &Place, _: Extractor) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn keep_folders(&self, _: &Place, _: Extractor, _: &[u8]) -> Stored {
+        Stored::NotWritten("it is never written".to_owned())
+    }
 }
 
 impl Cache for Lying {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The checks' own proof: a cache that lies in one way fails the check
 //! that it lies against, by the check's own words, and one that does not
-//! lie passes every check. The caches that lie are in `planted.rs`.
+//! lie passes every check. The caches that lie are in `planted.rs`, and
+//! `tests/folders.rs` holds the checks of the memory of a tree's folders.
 
 use super::planted::{Lie, planted};
 use super::{
@@ -11,6 +12,8 @@ use super::{
     assert_refuses_nothing_when_a_graph_is_not_written, assert_refuses_nothing_when_not_written,
     assert_trusts_a_stamp_only_once_settled,
 };
+
+mod folders;
 
 /// A cache that says that it wrote and keeps nothing fails the check.
 ///

@@ -226,12 +226,8 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
         let around = self.signs.followed;
         let point = routes.when.unwrap_or(around.point());
         let labels: Vec<&str> = around.labels().collect();
-        let outward = labels.is_empty() || labels.contains(&IMPORT_STATEMENT);
         let followed = Followed::naming(point, &labels);
-        Ways {
-            view: self.graph.view(self.signs.positive, &followed),
-            outward: outward.then_some(point),
-        }
+        Ways::of(self.graph.view(self.signs.positive, &followed))
     }
 
     /// Returns what an imports or an importers follows on the graph read at
@@ -242,9 +238,6 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
     fn naming(self, own: Option<Point>) -> Ways<'bytes, R> {
         let point = own.unwrap_or(self.signs.followed.point());
         let followed = Followed::naming(point, &[IMPORT_STATEMENT]);
-        Ways {
-            view: self.graph.view(self.signs.positive, &followed),
-            outward: Some(point),
-        }
+        Ways::of(self.graph.view(self.signs.positive, &followed))
     }
 }

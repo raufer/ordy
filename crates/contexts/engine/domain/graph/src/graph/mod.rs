@@ -19,6 +19,8 @@ mod view;
 mod tests;
 
 pub use edges::Edges;
+#[cfg(test)]
+pub(crate) use edges::given;
 pub use modules::{Given, Resolved, Several};
 pub use outside::{External, Missing};
 pub(crate) use rows::{Back, Onward};

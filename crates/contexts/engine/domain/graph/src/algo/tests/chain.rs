@@ -3,6 +3,8 @@
 
 use std::num::NonZeroU32;
 
+use super::super::walk::read;
+use crate::graph::given;
 use crate::{
     Builder, Certainty, Direction, Followed, Graph, Head, Hop, Kind, Loads, Node, Point, Set,
     Snapshot, Witness,
@@ -365,4 +367,103 @@ fn a_question_reaches_the_possible_graph_each_member_with_its_certainty() {
             ("httpx", Certainty::Certain),
         ]
     );
+}
+
+/// How many files a hub reaches by its one edge row in the test of the
+/// hops' cost.
+const SPOKES: usize = 1_000;
+
+/// Returns a graph of `hub.py` with one edge row, certain at import by an
+/// import statement and on no line, into a target set of [`SPOKES`]
+/// files, frozen.
+fn hub() -> Snapshot {
+    let mut builder = Builder::default();
+    builder.file("hub.py", Kind::Source);
+    for spoke in 0..SPOKES {
+        let path = format!("spoke_{spoke:04}.py");
+        builder.file(&path, Kind::Source);
+        builder.edge(
+            "hub.py",
+            &path,
+            Certainty::Certain,
+            Loads::AtImport,
+            "import statement",
+            None,
+        );
+    }
+    builder.freeze().unwrap()
+}
+
+/// A view's witnesses read each hop from the edge rows of the file that it leaves, and not from its edges.
+///
+/// Scenario: in the graph of `hub.py` with one edge row into a target set of 1,000 files, the witnesses from `hub.py` to every other file are asked of the certain graph up to `mentioned`, the reads of the walks and the edges given by the readers of a file's edges counted from nothing.
+///
+/// Expected behavior:
+/// - there are 1,000 witnesses, each of one hop from `hub.py`;
+/// - the search reads the target set's 1,000 files once, and each hop reads the one edge row of `hub.py` once: 2,000 reads;
+/// - no edge of a file is given by a reader of its edges.
+#[test]
+fn a_view_s_witnesses_read_each_hop_from_the_edge_rows_and_not_from_the_edges() {
+    let snapshot = hub();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let view = graph.view(Certainty::Certain, &Followed::up_to(Point::Mentioned));
+    let from = Set::of_files(graph.file("hub.py"), []);
+    let spokes = Set::of_files(
+        graph
+            .files()
+            .filter(|file| graph.path(*file) != Some("hub.py")),
+        [],
+    );
+    let _ = (read(), given());
+
+    let chains = view.witnesses(&from, &spokes, &Set::of_files([], []));
+
+    let (reads, edges) = (read(), given());
+    assert_eq!(chains.len(), SPOKES);
+    assert!(chains.iter().all(|chain| chain.hops.len() == 1));
+    assert_eq!(reads, 2 * SPOKES);
+    assert_eq!(edges, 0);
+}
+
+/// A view's witnesses search the possible graph for nothing where the certain graph left no node to reach.
+///
+/// Scenario: in a graph where `a.py` loads `b.py` by a certain edge and `c.py` by a possible one, and `c.py` loads `d.py`, the witnesses from `a.py` to `b.py` are asked of the possible graph up to `mentioned`, the reads of the walks counted from nothing.
+///
+/// Expected behavior:
+/// - the one witness is the certain hop from `a.py` to `b.py`;
+/// - the certain search reads the edge row into `b.py` alone, passing the possible one over, and the hop reads the two edge rows of `a.py`: 3 reads, and no search of the possible graph.
+#[test]
+fn a_view_s_witnesses_search_the_possible_graph_for_nothing_where_nothing_is_left() {
+    let mut builder = Builder::default();
+    for path in ["a.py", "b.py", "c.py", "d.py"] {
+        builder.file(path, Kind::Source);
+    }
+    let edge = |builder: &mut Builder, from: &str, to: &str, certainty| {
+        builder.edge(
+            from,
+            to,
+            certainty,
+            Loads::AtImport,
+            "import statement",
+            None,
+        );
+    };
+    edge(&mut builder, "a.py", "b.py", Certainty::Certain);
+    edge(&mut builder, "a.py", "c.py", Certainty::Possible);
+    edge(&mut builder, "c.py", "d.py", Certainty::Certain);
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let view = graph.view(Certainty::Possible, &Followed::up_to(Point::Mentioned));
+    let file = |path| Set::of_files(graph.file(path), []);
+    let _ = read();
+
+    let chains = view.witnesses(&file("a.py"), &file("b.py"), &Set::of_files([], []));
+
+    let reads = read();
+    let ends: Vec<_> = chains
+        .iter()
+        .map(|chain| (chain.hops.len(), chain.certainty()))
+        .collect();
+    assert_eq!(ends, [(1, Certainty::Certain)]);
+    assert_eq!(reads, 3);
 }

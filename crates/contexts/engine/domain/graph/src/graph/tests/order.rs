@@ -9,7 +9,7 @@ use fastrand::Rng;
 use crate::algo::{Nodes, Ways, dependents, importers, imports, reach};
 use crate::graph::edges::shuffled;
 use crate::row::Row;
-use crate::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point};
+use crate::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Set, View};
 
 /// The labels that drawn edges are given.
 const LABELS: [&str; 3] = ["import statement", "parent package", "star import"];
@@ -109,10 +109,37 @@ fn walks(graph: &Graph<'_, Head>, ways: &Ways<'_, Head>, written: &mut String) {
     }
 }
 
+/// Writes to `written` what `view` gives of each node of `graph` alone: for
+/// each file, the nodes whose sets of one node it reaches by the view's
+/// closure, and its witnesses to every node; their numbers, which a reading
+/// may choose, are left out.
+fn closed(graph: &Graph<'_, Head>, view: &View<'_, Head>, written: &mut String) {
+    let files = graph.files().map(|file| Set::of_files([file], []));
+    let packages = graph
+        .externals()
+        .map(|package| Set::of_files([], [package]));
+    let alone: Vec<Set<Head>> = files.chain(packages).collect();
+    let every = alone
+        .iter()
+        .cloned()
+        .reduce(|one, other| one.union(other, graph))
+        .unwrap_or_else(|| Set::of_files([], []));
+    let closure = view.closure(&alone);
+    let none = Set::of_files([], []);
+    for file in graph.files() {
+        let reached: Vec<usize> = (0..alone.len())
+            .filter(|column| closure.reaches(file, *column))
+            .collect();
+        let chains = view.witnesses(&Set::of_files([file], []), &every, &none);
+        let _ = writeln!(written, "{reached:?} {chains:?}");
+    }
+}
+
 /// Returns every answer of `graph` that is made of its edges, written out:
 /// for each reading, at each certainty, up to `at-import` and to
 /// `mentioned`, of every mechanism or of the first label alone, among every
-/// file or the source files alone, the components with their files' paths;
+/// file or the source files alone, the components with their files' paths,
+/// and what the view's closure and witnesses give of each node alone;
 /// the walks on three of the [`ways`], the certain graph of every file up to
 /// `at-import`, of the source files up to `mentioned`, and the possible
 /// graph of every file up to `mentioned`; and for each file the edges that
@@ -134,6 +161,7 @@ fn answers(graph: &Graph<'_, Head>) -> String {
                         .map(|files| files.iter().filter_map(|file| graph.path(*file)).collect())
                         .collect();
                     let _ = writeln!(written, "{components:?}");
+                    closed(graph, &view, &mut written);
                 }
             }
         }
@@ -190,7 +218,7 @@ fn walked(graph: &Graph<'_, Head>) -> Vec<String> {
 /// Scenario: 120 graphs are drawn from the seeds 0 to 119, of up to 12 files and up to 6 edges from each, of every certainty, hop word and label, on drawn lines; and each is read as it is and then 5 times with the edges at each file read in an order drawn from the seeds 0 to 4: each next edge of an edge row, each next edge row, each next target set that holds a file, each next file of a target set and each next edge row into it, taken from the front or the back of what is left; each graph also has up to 2 edges from each file into two external packages.
 ///
 /// Expected behavior:
-/// - each shuffled reading gives every answer as the reading in order does, byte for byte: the components of every view, at both certainties, up to `at-import` and to `mentioned`, of every mechanism and of one, among every file and the source files; the reach and the dependents avoiding the first file, the imports and the importers, of each file and each package, on three of those views; and each file's edges from it and to it, with their lines, sorted;
+/// - each shuffled reading gives every answer as the reading in order does, byte for byte: the components of every view, at both certainties, up to `at-import` and to `mentioned`, of every mechanism and of one, among every file and the source files, and for each file of each such view the nodes that its closure on each node alone says it reaches and its witnesses to every node; the reach and the dependents avoiding the first file, the imports and the importers, of each file and each package, on three of those views; and each file's edges from it and to it, with their lines, sorted;
 /// - the edges at a file, as they are read, come in another order on some shuffled reading of some graph, and so do the edge rows, the target sets and their files as the walks read them, so that the shuffle is seen to reach both;
 /// - each edge at a file is read as many times as its list's length says, shuffled or not.
 #[test]
@@ -239,8 +267,8 @@ enum Going {
 
 /// Returns the reach of `from` on `ways`, or its dependents, as `going`
 /// says, by a walk that reads every edge that the view follows at each
-/// file it meets, and the edges into external packages of every file of
-/// the graph.
+/// file it meets, and the edges into external packages of every file that
+/// the view holds.
 fn by_every_edge(
     ways: &Ways<'_, Head>,
     from: Nodes<Head>,
@@ -253,7 +281,7 @@ fn by_every_edge(
     let (mut files, mut externals) = from;
     let mut frontier: Vec<_> = files.iter().collect();
     if back {
-        for file in graph.files() {
+        for file in graph.files().filter(|file| ways.view.holds(*file)) {
             let into = graph
                 .externals_from(file)
                 .filter(|edge| outward(edge.loads));
@@ -278,7 +306,7 @@ fn by_every_edge(
                 frontier.push(next);
             }
         }
-        if !back {
+        if !back && ways.view.holds(file) {
             let into = graph
                 .externals_from(file)
                 .filter(|edge| outward(edge.loads));
@@ -292,7 +320,7 @@ fn by_every_edge(
 
 /// The walks, which read each target set once and find a package's importers from the edges into it, find what a walk of every edge finds.
 ///
-/// Scenario: 300 graphs are drawn from the seeds 0 to 299, as the law above draws its 120; on each of the 8 ways of the walks, from each file and each package, the reach and the dependents are walked avoiding nothing and avoiding the first file, and walked again by a walk that reads every edge that the view follows at each file it meets, and every file's edges into external packages.
+/// Scenario: 300 graphs are drawn from the seeds 0 to 299, as the law above draws its 120; on each of the 8 ways of the walks, from each file and each package, the reach and the dependents are walked avoiding nothing and avoiding the first file, and walked again by a walk that reads every edge that the view follows at each file it meets, and the edges into external packages of every file that the view holds.
 ///
 /// Expected behavior:
 /// - each reach and each dependents holds the files and the packages that the walk of every edge finds;

@@ -328,7 +328,6 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     }
 
     /// Returns how many target sets the graph holds.
-    #[cfg(test)]
     pub(crate) fn target_set_count(&self) -> usize {
         self.sections
             .numbers(Section::TargetOffsets)

@@ -15,7 +15,6 @@ use std::cell::Cell;
 use crate::edge::Certainty;
 use crate::graph::{Back, External, Graph, Onward};
 use crate::id::{ExternalId, FileId, Role};
-use crate::link::IMPORT_STATEMENT;
 use crate::row::Row;
 use crate::snapshot::Target;
 use crate::view::{Followed, Point, View};
@@ -42,18 +41,25 @@ fn counted() {
 
 /// The target sets that a walk has read, one bit each, the list grown as
 /// the walk meets a target set further on: a walk that meets few target
-/// sets allocates little, whatever the graph holds.
+/// sets allocates little, whatever the graph holds; and whether it passed
+/// over an edge row for its certainty alone.
 #[derive(Default)]
-pub(super) struct Walked(Vec<u64>);
+pub(super) struct Walked {
+    /// The bits of the target sets read.
+    sets: Vec<u64>,
+    /// Whether the walk met an edge row from a file that it walked from
+    /// and did not follow it for its certainty alone.
+    pub(super) passed: bool,
+}
 
 impl Walked {
     /// Marks `set`; returns whether it was not marked yet.
     pub(super) fn first(&mut self, set: usize) -> bool {
         let word = set / 64;
-        if self.0.len() <= word {
-            self.0.resize(word + 1, 0);
+        if self.sets.len() <= word {
+            self.sets.resize(word + 1, 0);
         }
-        self.0.get_mut(word).is_some_and(|held| {
+        self.sets.get_mut(word).is_some_and(|held| {
             let bit = 1 << (set % 64);
             let first = *held & bit == 0;
             *held |= bit;
@@ -78,6 +84,17 @@ pub(crate) struct Ways<'bytes, R: Role> {
 }
 
 impl<'bytes, R: Role> Ways<'bytes, R> {
+    /// Returns what a walk follows on `view`: the edges between files that
+    /// it follows, and the edges into external packages from the files that
+    /// it holds, up to its point, where it follows those (3.7 and 3.17 of
+    /// `docs/spec/selector.md`).
+    pub(crate) fn of(view: View<'bytes, R>) -> Self {
+        Self {
+            outward: view.outward(),
+            view,
+        }
+    }
+
     /// Returns what a reach or a dependents follows on `graph` read at
     /// `certainty` where it is given nothing of its own: the edges that
     /// `followed` follows, and the edges into external packages up to its
@@ -88,12 +105,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         certainty: Certainty,
         followed: &Followed,
     ) -> Self {
-        let outward = followed.labels().len() == 0
-            || followed.labels().any(|label| label == IMPORT_STATEMENT);
-        Self {
-            view: graph.view(certainty, followed),
-            outward: outward.then_some(followed.point()),
-        }
+        Self::of(graph.view(certainty, followed))
     }
 
     /// Returns the graph that the edges are of.
@@ -101,19 +113,20 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         self.view.graph_borrowed()
     }
 
-    /// Returns the followed edges from `file` into external packages.
-    pub(super) fn followed_out(
+    /// Returns the followed edges from `file` into external packages: none
+    /// from a file that the view does not hold.
+    pub(crate) fn followed_out(
         &self,
         file: FileId<R>,
     ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
-        let outward = self.outward;
+        let outward = self.outward.filter(|_| self.view.holds(file));
         self.graph()
             .externals_from(file)
             .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
     }
 
     /// Returns the external packages that `file` has a followed edge into.
-    pub(super) fn out_of(
+    pub(crate) fn out_of(
         &self,
         file: FileId<R>,
     ) -> impl Iterator<Item = ExternalId<R>> + use<'bytes, R> {
@@ -131,7 +144,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         packages
             .iter()
             .flat_map(|package| graph.externals_to(package))
-            .filter(|edge| point.includes(edge.loads))
+            .filter(|edge| point.includes(edge.loads) && self.view.holds(edge.from))
             .map(|edge| edge.from)
             .collect()
     }
@@ -152,6 +165,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         }
         for (manner, target) in rows.rows(file) {
             if !self.view.reads_manner(manner) {
+                walked.passed |= self.view.passes_over(manner);
                 continue;
             }
             let set = match target {

@@ -7,6 +7,9 @@ use crate::edge::{Certainty, Edge, Loads, Manner};
 use crate::graph::Graph;
 use crate::id::{FileId, MechanismId, Role};
 use crate::kind::Kind;
+use crate::link::IMPORT_STATEMENT;
+use crate::row::Row;
+use crate::select::Set;
 
 /// A view of a frozen graph: the certain graph or the possible one,
 /// followed up to a point and of a set of mechanisms.
@@ -16,7 +19,9 @@ use crate::kind::Kind;
 /// graph every edge; of those, the edges whose hop word the point includes
 /// and whose mechanism is named, or of any mechanism where none is named.
 /// A view of the source files alone follows an edge only between two
-/// source files.
+/// source files, and a view within a set only between two files of the
+/// set; either follows an edge into an external package from such a file
+/// alone, where it follows those at all.
 #[derive(Clone, Debug)]
 pub struct View<'bytes, R: Role> {
     /// The graph.
@@ -28,17 +33,23 @@ pub struct View<'bytes, R: Role> {
     /// The mechanisms named that the graph holds, in their order; none
     /// where every mechanism is followed.
     named: Option<Vec<MechanismId<R>>>,
+    /// Whether the edges into external packages up to the point are
+    /// followed: where no mechanism is named, or the import statement is,
+    /// the mechanism of every such edge.
+    outward: bool,
     /// Which files an edge is followed between.
-    among: Among,
+    among: Among<R>,
 }
 
 /// The files that a view follows an edge between.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Among {
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Among<R: Role> {
     /// Every file of the graph.
     Files,
     /// The source files alone.
     Sources,
+    /// The files of a set alone, of either kind.
+    Named(Row<FileId<R>>),
 }
 
 impl<'bytes, R: Role> Graph<'bytes, R> {
@@ -48,6 +59,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     #[must_use]
     pub fn view(&self, certainty: Certainty, followed: &Followed) -> View<'bytes, R> {
         let labels = followed.labels();
+        let outward = labels.len() == 0 || followed.labels().any(|label| label == IMPORT_STATEMENT);
         let named =
             (labels.len() > 0).then(|| labels.filter_map(|label| self.mechanism(label)).collect());
         View {
@@ -55,6 +67,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             certainty,
             point: followed.point(),
             named,
+            outward,
             among: Among::Files,
         }
     }
@@ -70,6 +83,43 @@ impl<'bytes, R: Role> View<'bytes, R> {
             among: Among::Sources,
             ..self
         }
+    }
+
+    /// Returns the same view of the files of `set` alone, of either kind,
+    /// in place of the files that it held: it follows an edge only where
+    /// both its files are of the set, so a file outside it reaches itself
+    /// and nothing else, and nothing else reaches it. Of a set of units,
+    /// its files are taken; its external packages are no files, and none
+    /// is taken.
+    #[must_use]
+    pub fn within(self, set: &Set<R>) -> Self {
+        let files = set.files(&self.graph).collect();
+        Self {
+            among: Among::Named(files),
+            ..self
+        }
+    }
+
+    /// Returns the same view read at `certainty`.
+    pub(crate) fn at(&self, certainty: Certainty) -> Self {
+        Self {
+            certainty,
+            ..self.clone()
+        }
+    }
+
+    /// Returns which of the two graphs the view reads.
+    #[must_use]
+    pub const fn certainty(&self) -> Certainty {
+        self.certainty
+    }
+
+    /// Returns the point up to which an edge into an external package is
+    /// followed, from a file that the view holds; none where the view
+    /// names mechanisms and not the import statement, the mechanism of
+    /// every such edge (3.17 of `docs/spec/selector.md`).
+    pub(crate) const fn outward(&self) -> Option<Point> {
+        if self.outward { Some(self.point) } else { None }
     }
 
     /// Returns the graph that the view reads.
@@ -100,6 +150,17 @@ impl<'bytes, R: Role> View<'bytes, R> {
         self.reads(manner.certainty, manner.loads, mechanism)
     }
 
+    /// Returns whether the view, of the certain graph, follows no edge of
+    /// `manner` for its certainty alone: the view of the possible graph
+    /// that follows the same would follow it between two files that it
+    /// holds.
+    pub(crate) fn passes_over(&self, manner: Manner) -> bool {
+        let mechanism = MechanismId::new(u32::from(manner.mechanism));
+        self.certainty == Certainty::Certain
+            && manner.certainty == Certainty::Possible
+            && self.admits(manner.loads, mechanism)
+    }
+
     /// Returns whether the view follows an edge of `certainty`, `loads` and
     /// `mechanism` between two files that it holds.
     fn reads(&self, certainty: Certainty, loads: Loads, mechanism: MechanismId<R>) -> bool {
@@ -107,19 +168,27 @@ impl<'bytes, R: Role> View<'bytes, R> {
             Certainty::Certain => certainty == Certainty::Certain,
             Certainty::Possible => true,
         };
+        read && self.admits(loads, mechanism)
+    }
+
+    /// Returns whether the point includes `loads` and `mechanism` is named,
+    /// or every mechanism is.
+    fn admits(&self, loads: Loads, mechanism: MechanismId<R>) -> bool {
         let named = self
             .named
             .as_ref()
             .is_none_or(|named| named.binary_search(&mechanism).is_ok());
-        read && self.point.includes(loads) && named
+        self.point.includes(loads) && named
     }
 
     /// Returns whether the view follows edges from and to `file`: any file,
-    /// or a source file alone in a view of the source files.
+    /// a source file alone in a view of the source files, or a file of the
+    /// set alone in a view within a set.
     pub(crate) fn holds(&self, file: FileId<R>) -> bool {
-        match self.among {
+        match &self.among {
             Among::Files => true,
             Among::Sources => self.graph.kind(file) == Some(Kind::Source),
+            Among::Named(files) => files.contains(file),
         }
     }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The witness and what a question reaches, held equal to the reference model's on drawn trees: nested folders, external packages of dotted names, pairs of files joined by edges of several manners, each point, sets avoided; and each hop's line, the least of those that its edge was given with.
+//! The witness and what a question reaches, held equal to the reference model's on drawn trees: nested folders, external packages of dotted names, pairs of files joined by edges of several manners, each point, sets avoided; and each hop's line, the least of those that its edge was given with. `views.rs` holds the witness on a view to the model's.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -13,6 +13,8 @@ use ordy_graph::{
     BuildError, Builder, Certainty, Direction, Followed, Graph, Head, Hop, Kind, Loads, Node,
     Point, Set, Snapshot,
 };
+
+mod views;
 
 /// A hop as both sides write it: the file it leaves, the node it reaches,
 /// the certainty, hop word and mechanism of the edge it shows, and the

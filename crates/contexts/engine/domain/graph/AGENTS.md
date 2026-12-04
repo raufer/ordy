@@ -13,7 +13,7 @@ A crate of the engine's `domain`. It holds what its line names, save two graphs 
 - **A snapshot is one run of bytes, laid out, refused by its major and seal, opened, and read in place through `zerocopy`'s checked casts, as the doc of `src/snapshot/mod.rs` says in full.** Held by `src/snapshot/tests/golden.rs`, written out by hand, `src/snapshot/tests/hostile.rs`, the planted cases and marks of `src/snapshot/tests/`, `opening_allocates_nothing_but_its_bits_as_its_files_name_no_type_that_owns_memory`, `unsafe_code` and UNSAFE-001.
 - **The builder and the frozen graph take what a dotted name gives as given, and so a file's kind and its module name:** neither looks a name up in roots or reads a path; `link` looks names up, and `kind` reads a path. A name gives each file that it is said to give, by their paths, or a package with no file, and its parent gives something too; several files may bear one name, and a file's module name is one of the names that give it. Held by `src/graph/tests/names.rs` and `src/build/tests/wellmade.rs`.
 - **An external package is a node that is no file: edges go into it, none leaves it, and no view follows one; a missing import is kept by its file, its name and its hop word.** A package's name gives nothing, of one part or under a first part that gives something; its import root is its first part. A missing import's name from the top stands under a first part that gives something. Held by `src/graph/tests/names.rs`, `src/build/tests/wellmade.rs` and `tests/it/outside.rs`.
-- **A view follows the edges of the graph that it reads up to its point, of the mechanisms named or of every one, and lists its components, a file alone among them, in the one order that `src/view/components.rs` states; a witness and members as graph 3.11 to 3.18 say;** what a page counts of them is that page's. Held against the model by `tests/it/components.rs` and `tests/it/chains.rs`, by `src/view/tests.rs` and `src/algo/tests/chain.rs`.
+- **A view follows the edges of the graph that it reads up to its point, of the mechanisms named or of every one, within a set or not, and lists its components, a file alone among them, in the order that `src/view/components.rs` states or sinks first; its closure, a witness and members as graph 3.3, 3.11 to 3.18 say;** what a page counts of them is that page's. Held against the model by `tests/it/components.rs` and `tests/it/chains.rs`, by `src/view/tests.rs` and `src/algo/tests/chain.rs`.
 - **A codebase is read from what is given, and from no file, clock or other setting: `link` reads its files with their facts, what is found of its roots and its lazy mode into a builder, each name looked up part by part on the orders that count, each edge with its statement's line; `roots` gives what is found of its roots, `Found`; `kind` gives a file's kind from its path. `link` and `roots` each refuse what builds no graph, as `src/link/read.rs` and `src/roots.rs` say.** Held equal to the model's by `tests/it/link.rs`, `tests/it/several.rs`, `tests/it/roots.rs` and `tests/it/kinds.rs`, to CPython's answers by `tests/it/recorded.rs`, and by hand in the tests of `src/link/`, `src/roots/` and `src/kind/`.
 - **Every change to what `link`, `roots`, `kind` and a freeze give raises `LINKER`,** so that a cache keyed by it keeps no other linking's graph. Held by `tests/it/link/pinned.rs`: `LINKER_READS` whole, its census both ways, what its inputs reach; no path given twice, no name opening with a dot.
 
@@ -59,8 +59,8 @@ Never says: rule, breach, selection, contract; a parser's node; the name of a pa
 ## Commands
 
 ```sh
-cargo nextest run -p ordy-graph  # the crate's tests, the model held equal
-cargo test --doc -p ordy-graph  # the examples in the documentation
+cargo nextest run -p ordy-graph  # the tests
+cargo test --doc -p ordy-graph  # the doc examples
 ```
 
 ## Pointers

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use ports::Stamp;
 
-use super::opened::bounded;
+use super::opened::{Found, Opened};
 use super::pack::{Content, Pack, sealed, written};
 
 /// The stamp of the checks' one stamped path.
@@ -233,7 +233,7 @@ fn a_sealed_pack_of_another_major_out_of_order_or_too_long_is_no_pack() {
 
 /// A pipe or a device where a file of the cache should be gives no bytes, even where it holds as many as are read.
 ///
-/// Scenario: in a fresh folder of the system's for temporary files, a regular file of 16 bytes, a pipe that holds 16 bytes, written through a handle that the test keeps open, and a link to the device of zeros are each read bounded to 16 bytes; and the regular file bounded to 15. Either guard alone, the kind of file asked of its handle or the read bounded by the file's length, keeps the pipe's and the device's bytes out; this test fails where both are gone.
+/// Scenario: in a fresh folder of the system's for temporary files, opened, a regular file of 16 bytes, a pipe that holds 16 bytes, written through a handle that the test keeps open, and a link to the device of zeros are each read bounded to 16 bytes; and the regular file bounded to 15. Either guard alone, the kind of file asked of its handle or the read bounded by the file's length, keeps the pipe's bytes out, and a link is not followed; this test fails where both guards are gone.
 ///
 /// Expected behavior:
 /// - the regular file gives its 16 bytes;
@@ -248,6 +248,7 @@ fn a_pipe_or_a_device_gives_no_bytes_even_where_it_holds_as_many_as_are_read() {
         std::env::temp_dir().join(format!("ordy-cache-disk-opened-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
+    std::fs::set_permissions(&folder, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
     let (regular, pipe, zeros) = (
         folder.join("regular"),
         folder.join("pipe"),
@@ -266,12 +267,15 @@ fn a_pipe_or_a_device_gives_no_bytes_even_where_it_holds_as_many_as_are_read() {
         .unwrap();
     held.write_all(&[b'a'; 16]).unwrap();
     symlink("/dev/zero", &zeros).unwrap();
+    let Found::Opened(opened) = Opened::root(&folder) else {
+        panic!("the folder is opened");
+    };
 
     let read = [
-        bounded(&regular, 16),
-        bounded(&regular, 15),
-        bounded(&pipe, 16),
-        bounded(&zeros, 16),
+        opened.bounded("regular", 16),
+        opened.bounded("regular", 15),
+        opened.bounded("pipe", 16),
+        opened.bounded("zeros", 16),
     ];
 
     drop(held);

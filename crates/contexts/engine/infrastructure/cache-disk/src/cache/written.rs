@@ -1,74 +1,169 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A file written whole: to a file of its own beside it, then renamed over
-//! it, so that a reader finds the old whole or the new whole. No `fsync`:
-//! a file that a crash cut short fails its seal, and is read as nothing.
-//! The folders that it makes are the user's alone, and the cache's folder,
-//! where a run makes it, holds the tag that marks it as a cache.
+//! A file written whole: to a file of its own beside it, in the folder
+//! opened, then renamed over it there, so that a reader finds the old
+//! whole or the new whole. No `fsync`: a file that a crash cut short fails
+//! its seal, and is read as nothing. The folders that it makes are the
+//! user's alone, and the cache's folder, where a run makes it, holds the
+//! tag that marks it as a cache.
 
-use std::fs::{self, DirBuilder, OpenOptions};
+use std::fs::{self, DirBuilder};
 use std::io::{ErrorKind, Write as _};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::SystemTime;
 
 use super::folder::{TAG, TAGGED};
+use super::opened::{Found, Opened};
+use super::prune::DAY;
 
 /// The number of the next file written in this process, which, with the
 /// process's own, names the file that is renamed into place.
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-/// Writes `bytes` whole as the file at `place`, making the folders above
-/// it.
-///
-/// # Errors
-///
-/// Why it was not written, naming the file, where a folder could not be
-/// made or the file could not be written or renamed into place; nothing
-/// of it is left behind.
-pub(super) fn whole(place: &Path, bytes: &[u8]) -> Result<(), String> {
-    let said = |error: std::io::Error| format!("{}: {error}", place.display());
-    let (Some(folder), Some(name)) = (place.parent(), place.file_name()) else {
-        return Err(format!("{}: no folder holds it", place.display()));
-    };
-    builder().recursive(true).create(folder).map_err(said)?;
-    let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    let mut beside = name.to_os_string();
-    beside.push(format!(".{}.{number}.new", std::process::id()));
-    let beside = folder.join(beside);
-    let written = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&beside)
-        .and_then(|mut file| file.write_all(bytes))
-        .and_then(|()| fs::rename(&beside, place));
-    if written.is_err() {
-        let _ = fs::remove_file(&beside);
+impl Opened {
+    /// Writes `bytes` whole as the file `name` in this folder.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not written, naming the file, where it could not be
+    /// written or renamed into place; nothing of it is left behind.
+    pub(super) fn whole(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let said = |error: std::io::Error| format!("{}: {error}", self.path.join(name).display());
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let beside = format!("{name}.{}.{number}.new", std::process::id());
+        let written = self.made_new(&beside).and_then(|mut file| {
+            file.write_all(bytes)?;
+            self.renamed(&beside, name)
+        });
+        if written.is_err() {
+            self.removed(&beside);
+        }
+        written.map_err(said)
     }
-    written.map_err(said)
+
+    /// Returns the folder `name` in this folder, made where nothing stands
+    /// there, only the user's.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not made or opened, naming it, where it could not be
+    /// made, or what stands there is not a folder of the user's own.
+    pub(super) fn made_below(&self, name: &str) -> Result<Self, String> {
+        let place = self.path.join(name);
+        if matches!(self.below(name), Found::Absent) {
+            match self.folder_made(name) {
+                Ok(()) => {}
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(format!("{}: {error}", place.display())),
+            }
+        }
+        match self.below(name) {
+            Found::Opened(opened) => Ok(opened),
+            Found::Absent | Found::Refused => Err(format!(
+                "{}: not a folder of the user's own",
+                place.display()
+            )),
+        }
+    }
+
+    /// Sets the time of the file `name` in this folder to `begun` where it
+    /// is older than a day, so that a file that runs read and never
+    /// rewrite is not pruned.
+    pub(super) fn refreshed(&self, name: &str, begun: SystemTime) {
+        if let Some(file) = self.writable(name) {
+            let old = file
+                .metadata()
+                .and_then(|metadata| metadata.modified())
+                .is_ok_and(|modified| modified + DAY < begun);
+            if old {
+                let _ = file.set_modified(begun);
+            }
+        }
+    }
+
+    /// Returns a file made new as `name` in this folder, to write.
+    #[cfg(unix)]
+    fn made_new(&self, name: &str) -> std::io::Result<fs::File> {
+        use rustix::fs::{Mode, OFlags};
+        let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW;
+        rustix::fs::openat(
+            &self.handle,
+            name,
+            flags | OFlags::CLOEXEC,
+            Mode::from_raw_mode(0o666),
+        )
+        .map(fs::File::from)
+        .map_err(std::io::Error::from)
+    }
+
+    /// Returns a file made new as `name` in this folder, to write.
+    #[cfg(not(unix))]
+    fn made_new(&self, name: &str) -> std::io::Result<fs::File> {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(self.path.join(name))
+    }
+
+    /// Renames `from` over `to`, both in this folder.
+    fn renamed(&self, from: &str, to: &str) -> std::io::Result<()> {
+        #[cfg(unix)]
+        return rustix::fs::renameat(&self.handle, from, &self.handle, to)
+            .map_err(std::io::Error::from);
+        #[cfg(not(unix))]
+        return fs::rename(self.path.join(from), self.path.join(to));
+    }
+
+    /// Removes the file `name` from this folder, where it can.
+    fn removed(&self, name: &str) {
+        #[cfg(unix)]
+        let _ = rustix::fs::unlinkat(&self.handle, name, rustix::fs::AtFlags::empty());
+        #[cfg(not(unix))]
+        let _ = fs::remove_file(self.path.join(name));
+    }
+
+    /// Makes the folder `name` in this folder, only the user's.
+    fn folder_made(&self, name: &str) -> std::io::Result<()> {
+        #[cfg(unix)]
+        return rustix::fs::mkdirat(&self.handle, name, rustix::fs::Mode::from_raw_mode(0o700))
+            .map_err(std::io::Error::from);
+        #[cfg(not(unix))]
+        return builder().create(self.path.join(name));
+    }
 }
 
-/// Makes the cache's folder `root` where it does not stand, with the
-/// folders above it, and writes the tag into it where this run made it:
-/// a folder that stands already is the user's, and is not marked.
+/// Returns the cache's folder `root`, opened: made where it does not
+/// stand, with the folders above it, holding the tag that marks it as a
+/// cache where this run made it: a folder that stands already is the
+/// user's, and is not marked.
 ///
 /// # Errors
 ///
-/// Why it was not made, naming the folder.
-pub(super) fn made(root: &Path) -> Result<(), String> {
-    if fs::symlink_metadata(root).is_ok() {
-        return Ok(());
-    }
+/// Why it was not made or opened, naming the folder, and where it is not
+/// the user's own.
+pub(super) fn made(root: &Path) -> Result<Opened, String> {
     let said = |error: std::io::Error| format!("{}: {error}", root.display());
-    if let Some(above) = root.parent() {
-        DirBuilder::new()
-            .recursive(true)
-            .create(above)
-            .map_err(said)?;
+    let mut tag = false;
+    if fs::symlink_metadata(root).is_err() {
+        if let Some(above) = root.parent() {
+            DirBuilder::new()
+                .recursive(true)
+                .create(above)
+                .map_err(said)?;
+        }
+        match builder().create(root) {
+            Ok(()) => tag = true,
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(said(error)),
+        }
     }
-    match builder().create(root) {
-        Ok(()) => whole(&root.join(TAG), TAGGED.as_bytes()),
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
-        Err(error) => Err(said(error)),
+    let Found::Opened(opened) = Opened::root(root) else {
+        return Err(format!("{}: not the user's own", root.display()));
+    };
+    if tag {
+        opened.whole(TAG, TAGGED.as_bytes())?;
     }
+    Ok(opened)
 }
 
 /// Returns what makes a folder that only the user may read or write.

@@ -23,9 +23,10 @@ ports.workspace = true
 sha2 = { version = "0.11.1", default-features = false }
 
 # On Unix, the user that the process runs as, whose own the cache's folder
-# must be, and a file opened without waiting, so that a pipe that stands
-# where a pack should is not waited on: `rustix`, which the git library
-# brings already, in safe Rust.
+# must be; each folder of the cache opened once and each file opened,
+# written and renamed relative to it; and a file opened without waiting, so
+# that a pipe that stands where a pack should is not waited on: `rustix`,
+# which the git library brings already, in safe Rust.
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.6", default-features = false, features = ["std", "fs", "process"] }
 

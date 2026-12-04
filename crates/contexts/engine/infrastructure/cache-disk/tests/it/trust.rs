@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The trust that the cache's folder asks: a folder that is not the
-//! user's own is not used; what stands where a pack or the name of the
-//! newest should, and is no regular file, is read as nothing, and never
-//! waited on; and the prune removes only what the cache writes, in a
-//! folder that the cache made.
+//! user's own is not used; a write goes to the folder that was checked,
+//! whatever is put in its place since; what stands where a pack or the
+//! name of the newest should, and is no regular file, is read as nothing,
+//! and never waited on; and the prune removes only what the cache writes,
+//! in a folder that the cache made.
 
 use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
@@ -102,14 +103,15 @@ fn linked_to_zeros(place: &Path) {
 
 /// A folder that is not the user's own, or that the group or others may write, is not used.
 ///
-/// Scenario: caches are asked the cache of a place in `/`, which another user owns; in a fresh folder that everyone may write; in one that the group may write; in one that only the user may write, whose `facts` the group may write; and in one that only the user may write, whose `facts` others may read.
+/// Scenario: caches are asked the cache of a place in `/`, which another user owns; in a fresh folder that everyone may write; in one that the group may write; in one that only the user may write, whose `facts` the group may write; in one that only the user may write, whose `facts` others may read; and in one whose `facts` is a link to a folder of the user's own.
 ///
 /// Expected behavior:
 /// - in `/`, they give no cache;
 /// - in the folder that everyone may write, none;
 /// - in the folder that the group may write, none;
 /// - in the folder whose `facts` the group may write, none;
-/// - in the folder whose `facts` others may only read, a cache.
+/// - in the folder whose `facts` others may only read, a cache;
+/// - in the folder whose `facts` is a link, none.
 #[test]
 fn a_folder_that_is_not_the_user_s_own_is_not_used() {
     let here = place("/trusted");
@@ -124,6 +126,10 @@ fn a_folder_that_is_not_the_user_s_own_is_not_used() {
     let own = fresh("own");
     fs::create_dir(own.join("facts")).expect("facts is made");
     moded(&own.join("facts"), 0o755);
+    let facts_linked = fresh("facts-linked");
+    fs::create_dir(facts_linked.join("elsewhere")).expect("a folder is made");
+    moded(&facts_linked.join("elsewhere"), 0o700);
+    symlink(facts_linked.join("elsewhere"), facts_linked.join("facts")).expect("the link is made");
 
     assert!(!given(Path::new("/")), "in `/`, no cache");
     assert!(
@@ -142,14 +148,69 @@ fn a_folder_that_is_not_the_user_s_own_is_not_used() {
         given(&own),
         "in the folder whose `facts` others may only read, a cache"
     );
+    assert!(
+        !given(&facts_linked),
+        "in the folder whose `facts` is a link, none"
+    );
+}
+
+/// A run writes into the folder that was checked when its cache was given, and never into one put in its place since.
+///
+/// Scenario: in a fresh folder, a run writes a tree's pack; a second run is given the cache of the tree; the cache's folder is then moved aside and an empty folder, that everyone may write, is made at its path; the second run keeps another file and writes.
+///
+/// Expected behavior:
+/// - the second run writes;
+/// - the folder moved aside holds one pack, which a run given that folder reads with the second run's file;
+/// - nothing is written into the folder made in its place.
+#[test]
+fn a_run_writes_into_the_folder_that_was_checked_and_never_into_one_put_in_its_place() {
+    let outside = fresh("swapped");
+    let (root, aside) = (outside.join("cache"), outside.join("aside"));
+    let here = place("/swapped");
+    assert_eq!(written(&root, &here, at(FIRST)), Stored::Written, "written");
+    let cache = caches(&root, at(FIRST))
+        .at(&here, EXTRACTOR)
+        .expect("a cache");
+    fs::rename(&root, &aside).expect("the folder is moved aside");
+    fs::create_dir(&root).expect("a folder is made in its place");
+    moded(&root, 0o777);
+    let other = facts::ContentId::of(b"another file");
+    cache.keep(
+        &TreePath::new("b.py").expect("a path"),
+        None,
+        other,
+        Kept::Made(b"other facts".to_vec()),
+    );
+
+    let stored = cache.write();
+
+    assert_eq!(stored, Stored::Written, "the second run writes");
+    let reads_aside = caches(&aside, at(FIRST))
+        .at(&here, EXTRACTOR)
+        .is_some_and(|cache| cache.by_content(&other).is_some());
+    assert!(
+        reads_aside
+            && files(&aside)
+                .iter()
+                .filter(|file| file.to_string_lossy().ends_with(".pack"))
+                .count()
+                == 1,
+        "the folder moved aside holds the one pack, with the second run's file"
+    );
+    assert_eq!(
+        files(&root),
+        Vec::<PathBuf>::new(),
+        "nothing in the folder put in its place"
+    );
 }
 
 /// A pipe or a link to a device where a pack or the newest's name should be is read as nothing, and not waited on.
 ///
-/// Scenario: in a fresh folder, a tree's pack is written; then a pipe stands in its place, and a run reads it; then a link to the device of zeros stands in its place, and a run reads it. In another fresh folder, a tree's pack is written, and another tree of its repository, that no run wrote, starts from it; then a pipe stands where the newest's name was, and a run of the other tree reads; then a link to the device of zeros.
+/// Scenario: in a fresh folder, a tree's pack is written; then it is moved aside and a link to it stands in its place, and a run reads it; then a pipe stands in its place, and a run reads it; then a link to the device of zeros stands in its place, and a run reads it. In another fresh folder, a tree's pack is written, and another tree of its repository, that no run wrote, starts from it; then a pipe stands where the newest's name was, and a run of the other tree reads; then a link to the device of zeros.
 ///
 /// Expected behavior:
 /// - the run reads the pack that was written;
+/// - with a link to it in its place, the run reads nothing;
 /// - with a pipe in its place, the run reads nothing, and returns;
 /// - with a link to the device of zeros in its place, the run reads nothing, and returns;
 /// - the other tree starts from the newest pack of its repository;
@@ -166,6 +227,10 @@ fn a_pipe_or_a_device_where_a_file_of_the_cache_should_be_is_read_as_nothing() {
     assert_eq!(written(&root, &here, at(FIRST)), Stored::Written, "written");
     let read_before = reads(&root, &here, at(FIRST));
     let pack = found(&root, ".pack").expect("a pack");
+    let aside = root.join("aside.pack");
+    fs::rename(&pack, &aside).expect("the pack is moved aside");
+    symlink(&aside, &pack).expect("a link stands in its place");
+    let read_through_a_link = reads(&root, &here, at(FIRST));
     piped(&pack);
     let read_through_a_pipe = reads(&root, &here, at(FIRST));
     linked_to_zeros(&pack);
@@ -189,6 +254,10 @@ fn a_pipe_or_a_device_where_a_file_of_the_cache_should_be_is_read_as_nothing() {
     let started_through_a_device = starts();
 
     assert!(read_before, "the run reads the pack that was written");
+    assert!(
+        !read_through_a_link,
+        "with a link to it in its place, nothing"
+    );
     assert!(!read_through_a_pipe, "with a pipe in its place, nothing");
     assert!(
         !read_through_a_device,

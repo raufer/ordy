@@ -3,20 +3,18 @@
 //! of one tree's place.
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
 use ports::{Cache, Caches, GraphKey, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
 
-use super::folder::{GRAPH, NEWEST, PACK, named, of_facts, usable};
+use super::folder::{GRAPH, NEWEST, PACK, named, repository, repository_made};
 use super::graph;
-use super::opened::{bounded, writable};
+use super::opened::{Found, Opened};
 use super::pack::{Content, LARGEST, Pack, written};
-use super::prune::{DAY, pruned};
-use super::written::{made, whole};
+use super::prune::pruned;
 
 /// Gives the cache of each tree's place from one folder: a folder for each
 /// codec's major and extractor, a folder in it for each repository, and in
@@ -34,7 +32,15 @@ use super::written::{made, whole};
 ///
 /// The folder is the user's own: one that another user owns, or that the
 /// group or others may write, is not used, and the run reads and writes
-/// no cache, as git reads no repository that is not the user's own.
+/// no cache, as git reads no repository that is not the user's own, since
+/// another user could otherwise plant facts that change the answer, with a
+/// seal that anyone computes; and so is each folder in it on the way to a
+/// repository's, which is opened through no link. Each is opened once and
+/// checked by its handle, and each file is read and written relative to
+/// the handle that was checked, so that a folder put in the place of one
+/// checked is never used. A relative path is not used. The folders above
+/// the cache's own are not checked, as git does not check those above a
+/// repository.
 /// The folder that it makes holds the tag that marks it as a cache, and a
 /// folder that it did not make is never pruned.
 #[derive(Clone, Debug)]
@@ -58,15 +64,25 @@ impl Caches for DiskCaches {
     type Cache = DiskCache;
 
     fn at(&self, place: &Place, extractor: Extractor) -> Option<DiskCache> {
-        let root = self.root.clone().filter(|root| usable(root))?;
-        let folder = of_facts(&root, extractor).join(named(&place.repository));
+        let root = self.root.clone()?;
+        let name = named(&place.repository);
+        let folder = match repository(&root, extractor, &name) {
+            Found::Opened(folder) => Some(folder),
+            Found::Absent => None,
+            Found::Refused => return None,
+        };
         let tree = named(&place.tree);
-        let read = read(&folder.join(format!("{tree}{PACK}")))
-            .or_else(|| newest(&folder).map(Pack::without_paths))
+        let read = folder
+            .as_ref()
+            .and_then(|folder| {
+                read(folder, &format!("{tree}{PACK}"))
+                    .or_else(|| newest(folder).map(Pack::without_paths))
+            })
             .unwrap_or_default();
         Some(DiskCache {
             root,
             folder,
+            repository: (extractor, name),
             tree,
             read,
             begun: self.begun,
@@ -79,32 +95,32 @@ impl Caches for DiskCaches {
     }
 
     fn graph(&self, place: &Place, key: &GraphKey) -> Option<Vec<u8>> {
-        let (root, own, pack) = self.graph_at(place, key)?;
-        let graph = graph::read(bounded(&own, LARGEST)?, key)?;
-        refreshed(&own, self.begun);
-        refreshed(&pack, self.begun);
+        let root = self.root.as_ref()?;
+        let Found::Opened(folder) = repository(root, key.extractor, &named(&place.repository))
+        else {
+            return None;
+        };
+        let tree = named(&place.tree);
+        let own = format!("{tree}{GRAPH}");
+        let graph = graph::read(folder.bounded(&own, LARGEST)?, key)?;
+        folder.refreshed(&own, self.begun);
+        folder.refreshed(&format!("{tree}{PACK}"), self.begun);
         // A run that takes its graph writes no pack, so it prunes here, once a day at most, as a write does.
-        pruned(&root, self.begun);
+        pruned(root, self.begun);
         Some(graph)
     }
 
     fn keep_graph(&self, place: &Place, key: &GraphKey, graph: &[u8]) -> Stored {
-        let Some((root, own, _)) = self.graph_at(place, key) else {
-            return Stored::NotWritten(
-                "no folder of the cache is known, or it is not the user's own".to_owned(),
-            );
+        let Some(root) = self.root.as_ref() else {
+            return Stored::NotWritten("no folder of the cache is known".to_owned());
         };
         let bytes = graph::written(key, graph);
         if u64::try_from(bytes.len()).map_or(true, |length| length > LARGEST) {
             return Stored::NotWritten("the graph would be larger than a pack may be".to_owned());
         }
-        let done = made(&root)
-            .and_then(|()| {
-                usable(&root)
-                    .then_some(())
-                    .ok_or_else(|| format!("{}: not the user's own", root.display()))
-            })
-            .and_then(|()| whole(&own, &bytes));
+        let own = format!("{}{GRAPH}", named(&place.tree));
+        let done = repository_made(root, key.extractor, &named(&place.repository))
+            .and_then(|folder| folder.whole(&own, &bytes));
         match done {
             Ok(()) => Stored::Written,
             Err(why) => Stored::NotWritten(why),
@@ -112,33 +128,17 @@ impl Caches for DiskCaches {
     }
 }
 
-impl DiskCaches {
-    /// Returns the cache's folder, where the graph of the tree at `place` is
-    /// kept for `key`, and where its pack is, where the folder is known and
-    /// usable.
-    fn graph_at(&self, place: &Place, key: &GraphKey) -> Option<(PathBuf, PathBuf, PathBuf)> {
-        let root = self.root.clone().filter(|root| usable(root))?;
-        let folder = of_facts(&root, key.extractor).join(named(&place.repository));
-        let tree = named(&place.tree);
-        Some((
-            root,
-            folder.join(format!("{tree}{GRAPH}")),
-            folder.join(format!("{tree}{PACK}")),
-        ))
-    }
-}
-
-/// Returns the pack at `place`, or none where it cannot be read.
-fn read(place: &Path) -> Option<Pack> {
-    Pack::read(bounded(place, LARGEST)?)
+/// Returns the pack `name` in `folder`, or none where it cannot be read.
+fn read(folder: &Opened, name: &str) -> Option<Pack> {
+    Pack::read(folder.bounded(name, LARGEST)?)
 }
 
 /// Returns the newest pack of the repository whose folder is `folder`.
-fn newest(folder: &Path) -> Option<Pack> {
-    let name = bounded(&folder.join(NEWEST), 33)?;
+fn newest(folder: &Opened) -> Option<Pack> {
+    let name = folder.bounded(NEWEST, 33)?;
     let named = name.len() == 32 && name.iter().all(u8::is_ascii_hexdigit);
     let name = String::from_utf8(name).ok().filter(|_| named)?;
-    read(&folder.join(format!("{name}{PACK}")))
+    read(folder, &format!("{name}{PACK}"))
 }
 
 /// Holds what a run keeps: facts by content id, those that it made or none
@@ -162,8 +162,12 @@ struct Held {
 pub struct DiskCache {
     /// The cache's folder.
     root: PathBuf,
-    /// The folder of the tree's repository, for its extractor.
-    folder: PathBuf,
+    /// The folder of the tree's repository, for its extractor, opened,
+    /// where it stood when the cache was given.
+    folder: Option<Opened>,
+    /// The extractor and the name of the tree's repository, by which a
+    /// write makes its folder where none stood.
+    repository: (Extractor, String),
     /// The name of the tree's pack, without its ending.
     tree: String,
     /// What was read: the tree's pack, or its repository's newest with no
@@ -227,13 +231,14 @@ impl Cache for DiskCache {
     }
 
     fn write(self) -> Stored {
-        let (root, folder) = (&self.root, &self.folder);
         let Ok(held) = self.kept.lock() else {
             return Stored::NotWritten("a thread stopped while it kept facts".to_owned());
         };
-        let own = folder.join(format!("{}{PACK}", self.tree));
+        let own = format!("{}{PACK}", self.tree);
         let stored = if self.unchanged(&held) {
-            refreshed(&own, self.begun);
+            if let Some(folder) = &self.folder {
+                folder.refreshed(&own, self.begun);
+            }
             Stored::Unchanged
         } else {
             let facts: BTreeMap<Content, &[u8]> = held
@@ -251,31 +256,27 @@ impl Cache for DiskCache {
                     "the pack would be larger than a pack may be".to_owned(),
                 );
             };
-            let done = made(root)
-                .and_then(|()| {
-                    usable(root)
-                        .then_some(())
-                        .ok_or_else(|| format!("{}: not the user's own", root.display()))
-                })
-                .and_then(|()| whole(&own, &bytes))
-                .and_then(|()| whole(&folder.join(NEWEST), self.tree.as_bytes()));
+            let (extractor, name) = &self.repository;
+            let made;
+            let folder = match &self.folder {
+                Some(folder) => folder,
+                None => match repository_made(&self.root, *extractor, name) {
+                    Ok(folder) => {
+                        made = folder;
+                        &made
+                    }
+                    Err(why) => return Stored::NotWritten(why),
+                },
+            };
+            let done = folder
+                .whole(&own, &bytes)
+                .and_then(|()| folder.whole(NEWEST, self.tree.as_bytes()));
             match done {
                 Ok(()) => Stored::Written,
                 Err(why) => return Stored::NotWritten(why),
             }
         };
-        pruned(root, self.begun);
+        pruned(&self.root, self.begun);
         stored
-    }
-}
-
-/// Sets the time of the pack at `own` to `begun` where it is older than a
-/// day, so that a pack that runs read and never rewrite is not pruned.
-fn refreshed(own: &Path, begun: SystemTime) {
-    let old = fs::metadata(own)
-        .and_then(|metadata| metadata.modified())
-        .is_ok_and(|modified| modified + DAY < begun);
-    if old && let Some(file) = writable(own) {
-        let _ = file.set_modified(begun);
     }
 }

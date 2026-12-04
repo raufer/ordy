@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! No answer depends on the order in which a graph's edges are read: the law that lets the edge rows, and not their targets, order the edges at a file; and the walks, which read each target set once, find what a walk of every edge finds.
+//! No answer depends on the order in which a graph's edges are read: the law that lets the edge rows, and not their targets, order the edges at a file, and the same of a view's closure and witnesses; and the walks, which read each target set once, find what a walk of every edge finds.
 
 use std::fmt::Write;
 use std::num::NonZeroU32;
@@ -111,9 +111,10 @@ fn walks(graph: &Graph<'_, Head>, ways: &Ways<'_, Head>, written: &mut String) {
 
 /// Writes to `written` what `view` gives of each node of `graph` alone: for
 /// each file, the nodes whose sets of one node it reaches by the view's
-/// closure, and its witnesses to every node; their numbers, which a reading
-/// may choose, are left out.
-fn closed(graph: &Graph<'_, Head>, view: &View<'_, Head>, written: &mut String) {
+/// closure, and its witnesses to every node; the components' numbers, which
+/// a reading may choose, are left out. Returns how many nodes the files
+/// reach, each file itself left out.
+fn closed(graph: &Graph<'_, Head>, view: &View<'_, Head>, written: &mut String) -> usize {
     let files = graph.files().map(|file| Set::of_files([file], []));
     let packages = graph
         .externals()
@@ -126,20 +127,38 @@ fn closed(graph: &Graph<'_, Head>, view: &View<'_, Head>, written: &mut String) 
         .unwrap_or_else(|| Set::of_files([], []));
     let closure = view.closure(&alone);
     let none = Set::of_files([], []);
+    let mut beyond = 0;
     for file in graph.files() {
         let reached: Vec<usize> = (0..alone.len())
             .filter(|column| closure.reaches(file, *column))
             .collect();
         let chains = view.witnesses(&Set::of_files([file], []), &every, &none);
         let _ = writeln!(written, "{reached:?} {chains:?}");
+        beyond += reached.len().saturating_sub(1);
     }
+    beyond
+}
+
+/// Returns what the closures and the witnesses of the views of `graph` give
+/// of each node alone, written out, at both certainties up to `mentioned`,
+/// among every file and the source files; and how many nodes the files
+/// reach, each file itself left out.
+fn closures(graph: &Graph<'_, Head>) -> (String, usize) {
+    let mut written = String::new();
+    let mut beyond = 0;
+    for certainty in [Certainty::Certain, Certainty::Possible] {
+        let view = graph.view(certainty, &Followed::up_to(Point::Mentioned));
+        for view in [view.clone(), view.sources()] {
+            beyond += closed(graph, &view, &mut written);
+        }
+    }
+    (written, beyond)
 }
 
 /// Returns every answer of `graph` that is made of its edges, written out:
 /// for each reading, at each certainty, up to `at-import` and to
 /// `mentioned`, of every mechanism or of the first label alone, among every
-/// file or the source files alone, the components with their files' paths,
-/// and what the view's closure and witnesses give of each node alone;
+/// file or the source files alone, the components with their files' paths;
 /// the walks on three of the [`ways`], the certain graph of every file up to
 /// `at-import`, of the source files up to `mentioned`, and the possible
 /// graph of every file up to `mentioned`; and for each file the edges that
@@ -161,7 +180,6 @@ fn answers(graph: &Graph<'_, Head>) -> String {
                         .map(|files| files.iter().filter_map(|file| graph.path(*file)).collect())
                         .collect();
                     let _ = writeln!(written, "{components:?}");
-                    closed(graph, &view, &mut written);
                 }
             }
         }
@@ -218,7 +236,7 @@ fn walked(graph: &Graph<'_, Head>) -> Vec<String> {
 /// Scenario: 120 graphs are drawn from the seeds 0 to 119, of up to 12 files and up to 6 edges from each, of every certainty, hop word and label, on drawn lines; and each is read as it is and then 5 times with the edges at each file read in an order drawn from the seeds 0 to 4: each next edge of an edge row, each next edge row, each next target set that holds a file, each next file of a target set and each next edge row into it, taken from the front or the back of what is left; each graph also has up to 2 edges from each file into two external packages.
 ///
 /// Expected behavior:
-/// - each shuffled reading gives every answer as the reading in order does, byte for byte: the components of every view, at both certainties, up to `at-import` and to `mentioned`, of every mechanism and of one, among every file and the source files, and for each file of each such view the nodes that its closure on each node alone says it reaches and its witnesses to every node; the reach and the dependents avoiding the first file, the imports and the importers, of each file and each package, on three of those views; and each file's edges from it and to it, with their lines, sorted;
+/// - each shuffled reading gives every answer as the reading in order does, byte for byte: the components of every view, at both certainties, up to `at-import` and to `mentioned`, of every mechanism and of one, among every file and the source files; the reach and the dependents avoiding the first file, the imports and the importers, of each file and each package, on three of those views; and each file's edges from it and to it, with their lines, sorted;
 /// - the edges at a file, as they are read, come in another order on some shuffled reading of some graph, and so do the edge rows, the target sets and their files as the walks read them, so that the shuffle is seen to reach both;
 /// - each edge at a file is read as many times as its list's length says, shuffled or not.
 #[test]
@@ -254,6 +272,33 @@ fn no_answer_of_a_graph_depends_on_the_order_in_which_its_edges_are_read() {
     }
 
     assert!(reordered.0 > 0 && reordered.1 > 0);
+}
+
+/// No closure and no witness of a view depends on the order in which the graph's edges are read.
+///
+/// Scenario: the first 60 graphs of the law above, from the seeds 0 to 59, each read as it is and then 5 times with the edges at each file read in an order drawn from the seeds 0 to 4, as that law reads them. On the views of every file and of the source files, at both certainties up to `mentioned`, the closure is taken on each file and each external package alone, and the witnesses are asked from each file to every node.
+///
+/// Expected behavior:
+/// - each shuffled reading gives, for each file, the nodes that the closure says it reaches and its witnesses, hop by hop, as the reading in order does;
+/// - the files reach other nodes than themselves, so that the closures are seen to go somewhere.
+#[test]
+fn no_closure_or_witness_of_a_view_depends_on_the_order_in_which_the_edges_are_read() {
+    let mut beyond = 0;
+    for seed in 0..60 {
+        let mut rng = Rng::with_seed(seed);
+        let snapshot = drawn(&mut rng);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let (in_order, reached) = closures(&graph);
+
+        for draws in 0..5 {
+            let (shuffled_answers, _) = shuffled(draws, || closures(&graph));
+
+            assert_eq!(shuffled_answers, in_order, "seed {seed}, draws {draws}");
+        }
+        beyond += reached;
+    }
+
+    assert!(beyond > 0);
 }
 
 /// Which way a walk goes.

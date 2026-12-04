@@ -30,6 +30,7 @@
 
 use std::collections::BTreeMap;
 
+use encoded::{Cursor, Writer};
 use ports::Stamp;
 
 use super::{Disk, Listed, What, looked, stamped};
@@ -81,72 +82,32 @@ const fn what(byte: u8) -> Option<What> {
 /// Returns the bytes of the memory of `folders`, kept by a run that began
 /// at `begun`.
 pub(super) fn encoded(begun: i128, folders: &[Folder]) -> Vec<u8> {
-    let mut body = Vec::new();
-    let count = |body: &mut Vec<u8>, count: usize| {
-        body.extend(u64::try_from(count).unwrap_or(u64::MAX).to_le_bytes());
-    };
-    let run = |body: &mut Vec<u8>, bytes: &[u8]| {
-        count(body, bytes.len());
-        body.extend(bytes);
-    };
-    body.extend(begun.to_le_bytes());
-    count(&mut body, folders.len());
+    let mut body = Writer::default();
+    body.i128(begun);
+    body.count(folders.len());
     for folder in folders {
-        run(&mut body, &folder.path);
-        body.extend(folder.stamp.encode());
-        match &folder.rules {
-            Some(rules) => {
-                body.push(1);
-                run(&mut body, rules);
-            }
-            None => body.push(0),
+        body.run(&folder.path);
+        body.extend(&folder.stamp.encode());
+        if let Some(rules) = body.flag(folder.rules.as_ref()) {
+            body.run(rules);
         }
         let names: Vec<(&Vec<u8>, u8)> = folder
             .names
             .iter()
             .filter_map(|(name, what)| Some((name, kind(*what)?)))
             .collect();
-        count(&mut body, names.len());
+        body.count(names.len());
         for (name, kind) in names {
-            body.push(kind);
-            run(&mut body, name);
+            body.byte(kind);
+            body.run(name);
         }
     }
+    let body = body.into_bytes();
     let major = MAJOR.to_le_bytes();
     let mut bytes = major.to_vec();
     bytes.extend(facts::seal(&[&major, &body]));
     bytes.extend(body);
     bytes
-}
-
-/// Reads a memory's bytes from the front.
-struct Cursor<'b> {
-    /// What is left to read.
-    bytes: &'b [u8],
-}
-
-impl<'b> Cursor<'b> {
-    /// Returns the next `length` bytes, or none past the end.
-    fn taken(&mut self, length: usize) -> Option<&'b [u8]> {
-        let (head, rest) = self.bytes.split_at_checked(length)?;
-        self.bytes = rest;
-        Some(head)
-    }
-
-    /// Returns the next count, or none past the end.
-    fn count(&mut self) -> Option<usize> {
-        let count = u64::from_le_bytes(self.taken(8)?.try_into().ok()?);
-        let count = usize::try_from(count).ok()?;
-        // No count is larger than what is left to read, so that a damaged
-        // count asks for nothing it cannot hold.
-        (count <= self.bytes.len()).then_some(count)
-    }
-
-    /// Returns the next run of bytes, after its length.
-    fn run(&mut self) -> Option<Vec<u8>> {
-        let length = self.count()?;
-        self.taken(length).map(<[u8]>::to_vec)
-    }
 }
 
 /// Returns the start of the run that kept the memory that `bytes` hold,
@@ -157,22 +118,22 @@ pub(super) fn decoded(bytes: &[u8]) -> Option<(i128, Vec<Folder>)> {
     if major != MAJOR.to_le_bytes() || seal != facts::seal(&[major, body]) {
         return None;
     }
-    let mut at = Cursor { bytes: body };
-    let begun = i128::from_le_bytes(at.taken(16)?.try_into().ok()?);
+    let mut at = Cursor::new(body);
+    let begun = at.i128()?;
     let count = at.count()?;
     let mut folders = Vec::new();
     for _ in 0..count {
-        let path = at.run()?;
-        let stamp = Stamp::decode(at.taken(Stamp::ENCODED)?.try_into().ok()?);
-        let rules = match at.taken(1)? {
-            [0] => None,
-            [1] => Some(at.run()?),
-            _ => return None,
+        let path = at.run()?.to_vec();
+        let stamp = Stamp::decode(at.array()?);
+        let rules = if at.flag()? {
+            Some(at.run()?.to_vec())
+        } else {
+            None
         };
         let mut names = BTreeMap::new();
         for _ in 0..at.count()? {
-            let what = what(*at.taken(1)?.first()?)?;
-            names.insert(at.run()?, what);
+            let what = what(at.byte()?)?;
+            names.insert(at.run()?.to_vec(), what);
         }
         folders.push(Folder {
             path,
@@ -181,7 +142,7 @@ pub(super) fn decoded(bytes: &[u8]) -> Option<(i128, Vec<Folder>)> {
             names,
         });
     }
-    at.bytes.is_empty().then_some((begun, folders))
+    at.ended().then_some((begun, folders))
 }
 
 impl Disk {

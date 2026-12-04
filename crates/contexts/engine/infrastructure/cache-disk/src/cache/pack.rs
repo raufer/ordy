@@ -17,6 +17,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use encoded::{Cursor, Writer};
 use ports::Stamp;
 use sha2::{Digest, Sha256};
 
@@ -64,29 +65,27 @@ impl Pack {
         if major != MAJOR || seal != sealed(&MAJOR.to_le_bytes(), body) {
             return None;
         }
-        let mut at = Cursor {
-            bytes: &bytes,
-            at: BODY,
-        };
-        let begun = i128::from_le_bytes(at.taken()?);
+        let mut at = Cursor::new(&bytes);
+        at.skip(BODY)?;
+        let begun = at.i128()?;
         let mut facts = Vec::new();
-        for _ in 0..at.count()? {
-            facts.push((at.taken()?, at.count()?));
+        for _ in 0..count(&mut at)? {
+            facts.push((at.array()?, count(&mut at)?));
         }
         let mut paths = Vec::new();
-        for _ in 0..at.count()? {
-            let length = at.count()?;
-            let path = at.at..at.at.checked_add(length)?;
+        for _ in 0..count(&mut at)? {
+            let length = count(&mut at)?;
+            let path = at.position()..at.position().checked_add(length)?;
             at.skip(length)?;
-            let content = at.taken()?;
-            let stamp = match at.taken::<1>()? {
-                [0] => None,
-                [1] => Some(at.stamp()?),
-                _ => return None,
+            let content = at.array()?;
+            let stamp = if at.flag()? {
+                Some(Stamp::decode(at.array()?))
+            } else {
+                None
             };
             paths.push((path, content, stamp));
         }
-        let mut start = at.at;
+        let mut start = at.position();
         let facts = facts
             .into_iter()
             .map(|(content, length)| {
@@ -155,32 +154,29 @@ pub(super) fn written(
     let size: usize = facts.values().map(|kept| kept.len()).sum();
     // The pack is made in one buffer, its seal written in place last, so that no second copy of the facts is made.
     let tables = paths.len().saturating_add(facts.len()).saturating_mul(128);
-    let mut bytes = Vec::with_capacity(size.saturating_add(tables));
-    bytes.extend(MAJOR.to_le_bytes());
-    bytes.extend([0; SEAL]);
-    bytes.extend(begun.to_le_bytes());
-    let count = |count: usize| u32::try_from(count).ok().map(u32::to_le_bytes);
-    bytes.extend(count(facts.len())?);
+    let mut writer = Writer::with_capacity(size.saturating_add(tables));
+    writer.u32(MAJOR);
+    writer.extend(&[0; SEAL]);
+    writer.i128(begun);
+    let count = |count: usize| u32::try_from(count).ok();
+    writer.u32(count(facts.len())?);
     for (content, kept) in facts {
-        bytes.extend(content);
-        bytes.extend(count(kept.len())?);
+        writer.extend(content);
+        writer.u32(count(kept.len())?);
     }
-    bytes.extend(count(paths.len())?);
+    writer.u32(count(paths.len())?);
     for (path, (content, stamp)) in paths {
-        bytes.extend(count(path.len())?);
-        bytes.extend(path);
-        bytes.extend(content);
-        match stamp {
-            None => bytes.push(0),
-            Some(stamp) => {
-                bytes.push(1);
-                bytes.extend(stamp.encode());
-            }
+        writer.u32(count(path.len())?);
+        writer.extend(path);
+        writer.extend(content);
+        if let Some(stamp) = writer.flag(stamp.as_ref()) {
+            writer.extend(&stamp.encode());
         }
     }
     for kept in facts.values() {
-        bytes.extend(*kept);
+        writer.extend(kept);
     }
+    let mut bytes = writer.into_bytes();
     if u64::try_from(bytes.len()).ok()? > LARGEST {
         return None;
     }
@@ -202,39 +198,7 @@ pub(super) fn sealed(major: &[u8], body: &[u8]) -> [u8; SEAL] {
     seal
 }
 
-/// Reads a pack's bytes from the front.
-struct Cursor<'bytes> {
-    /// The bytes.
-    bytes: &'bytes [u8],
-    /// Where the next read starts.
-    at: usize,
-}
-
-impl Cursor<'_> {
-    /// Returns the next `N` bytes, or none past the end.
-    fn taken<const N: usize>(&mut self) -> Option<[u8; N]> {
-        let taken = self
-            .bytes
-            .get(self.at..self.at.checked_add(N)?)?
-            .try_into()
-            .ok()?;
-        self.at += N;
-        Some(taken)
-    }
-
-    /// Passes over the next `length` bytes, or none past the end.
-    fn skip(&mut self, length: usize) -> Option<()> {
-        let end = self.at.checked_add(length)?;
-        (end <= self.bytes.len()).then(|| self.at = end)
-    }
-
-    /// Returns the next count, four bytes.
-    fn count(&mut self) -> Option<usize> {
-        usize::try_from(u32::from_le_bytes(self.taken()?)).ok()
-    }
-
-    /// Returns the next stamp, as [`Stamp::decode`] reads it.
-    fn stamp(&mut self) -> Option<Stamp> {
-        Some(Stamp::decode(self.taken()?))
-    }
+/// Returns the next count that `at` reads: four bytes, as a pack counts.
+fn count(at: &mut Cursor<'_>) -> Option<usize> {
+    usize::try_from(at.u32()?).ok()
 }

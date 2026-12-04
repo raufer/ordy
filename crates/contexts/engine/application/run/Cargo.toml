@@ -18,9 +18,12 @@ workspace = true
 # tree is the engine's own profile holds, and through which a tree is read;
 # the facts of a file, which a build reads its parse status and its caps
 # from; the graph, which a build links the codebase into and reads its
-# cycles, missing imports, sets and chains from; and the spelling, by which
-# a set that names nothing offers the files nearest to it.
+# cycles, missing imports, sets and chains from; the spelling, by which a
+# set that names nothing offers the files nearest to it; and the writer and
+# cursor of numbers and runs of bytes, through which its kept record is
+# written and read.
 [dependencies]
+encoded.workspace = true
 facts.workspace = true
 formats.workspace = true
 graph.workspace = true

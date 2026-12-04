@@ -21,8 +21,10 @@ workspace = true
 # and each folder's rules its own to read.
 #
 # The facts' seal, which seals the memory of a tree's folders as the
-# facts' codec seals the facts.
+# facts' codec seals the facts; and the writer and cursor of numbers and
+# runs of bytes, through which that memory is written and read.
 [dependencies]
+encoded.workspace = true
 facts.workspace = true
 gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes"] }
 ports.workspace = true

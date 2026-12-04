@@ -147,3 +147,32 @@ fn the_text_of_a_file_that_holds_a_link_is_read_anew() {
     );
     assert_eq!(target, Some(ports::Stands::Link(b"sub/b.py".to_vec())));
 }
+
+/// A folder that lists a `.git` is read and judged at every run, a nested repository among them.
+///
+/// Scenario: on a fresh checkout of the shape, a nested repository is made in `pkg/inner`; the memory is kept; a tree is given it.
+///
+/// Expected behavior:
+/// - the tree lists as a tree given none and as git, `pkg/inner` a nested tree, and keeps no memory anew: the folders read again hold the stamps kept.
+#[test]
+fn a_nested_repository_is_judged_anew_at_every_run() {
+    let folder = checkout(room(), "memory-rules-inner", &shape());
+    std::fs::create_dir(folder.path().join("pkg/inner")).unwrap();
+    nested(folder.home(), &folder.path().join("pkg/inner"));
+    let memory = kept(&folder, LATER).unwrap();
+
+    let listed = outcome(&folder, &memory, LATER).unwrap();
+    let inner = crate::home::held(folder.path()).ok().and_then(|held| {
+        held.into_iter()
+            .find(|(path, _)| path == "pkg/inner")
+            .map(|(_, stands)| stands)
+    });
+
+    let expected = Outcome {
+        as_fresh: true,
+        as_git: true,
+        kept: false,
+    };
+    assert_eq!(listed, expected);
+    assert_eq!(inner, Some(ports::Stands::Nested));
+}

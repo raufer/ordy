@@ -101,11 +101,11 @@ fn a_memory_not_settled_from_the_future_or_damaged_is_not_trusted() {
 
 /// A folder above a remembered folder made a link, before a listing or during one, is passed no longer, and a file beneath it is never read through it.
 ///
-/// Scenario: on a fresh checkout of the shape, whose memory is kept, `pkg` is replaced by a link to a folder outside the tree that holds the same names, and a tree is given the memory; then, on another such checkout, a tree is given the memory and listed, `pkg` is replaced so, and the tree is asked for the bytes of `pkg/a.py` and for its stamp.
+/// Scenario: on a fresh checkout of the shape, whose memory is kept, `pkg` is replaced by a link to a folder outside the tree that holds the same names, and a tree is given the memory; then, on another such checkout, a tree is given the memory and listed, `pkg/sub`, a folder taken from the memory, is replaced by a link to the outside folder's `sub`, and the tree is asked for the bytes of `pkg/sub/b.py` and for its stamp.
 ///
 /// Expected behavior:
 /// - before the listing, the tree lists as a tree given none, `pkg` a link, which departs from git's listing of the tracked files beneath it, and keeps a memory anew;
-/// - during it, the bytes of `pkg/a.py` are refused as no such file, and its stamp, asked by its path, is not the stamp of the file that the listing held.
+/// - during it, the bytes of `pkg/sub/b.py` are refused as no such file, since a read looks at each folder above it, and its stamp, asked by its path, is not the stamp of the file that the listing held.
 #[test]
 fn a_folder_above_made_a_link_is_passed_no_longer() {
     let outside = Folder::fresh(room(), "memory-times-outside");
@@ -117,16 +117,13 @@ fn a_folder_above_made_a_link_is_passed_no_longer() {
     ] {
         std::fs::write(outside.path().join(name), text).unwrap();
     }
-    let linked = |folder: &Folder| -> std::io::Result<()> {
-        std::fs::remove_dir_all(folder.path().join("pkg"))?;
-        symlink(outside.path(), folder.path().join("pkg"))
-    };
     let before = checkout(room(), "memory-times-link-before", &shape());
     let memory = kept(&before, LATER).unwrap();
-    linked(&before).unwrap();
+    std::fs::remove_dir_all(before.path().join("pkg")).unwrap();
+    symlink(outside.path(), before.path().join("pkg")).unwrap();
     let during = checkout(room(), "memory-times-link-during", &shape());
     let kept_during = kept(&during, LATER).unwrap();
-    let path = TreePath::new("pkg/a.py").unwrap();
+    let path = TreePath::new("pkg/sub/b.py").unwrap();
 
     let listed = outcome(&before, &memory, LATER).unwrap();
     let tree = working(&during).unwrap();
@@ -137,7 +134,8 @@ fn a_folder_above_made_a_link_is_passed_no_longer() {
         let _ = fresh.entries().unwrap();
         fresh.stamp(&path)
     };
-    linked(&during).unwrap();
+    std::fs::remove_dir_all(during.path().join("pkg/sub")).unwrap();
+    symlink(outside.path().join("sub"), during.path().join("pkg/sub")).unwrap();
     let bytes = tree.bytes(&path);
     let stamp = tree.stamp(&path);
 
@@ -169,4 +167,38 @@ fn a_folder_closed_is_refused_as_a_tree_given_no_memory_refuses_it() {
     drop(locked);
     assert!(listed.recalled.is_err());
     assert_eq!(listed.recalled, listed.fresh);
+}
+
+/// A folder taken from a memory is not read: what the memory says it lists is listed.
+///
+/// Scenario: on a fresh checkout of the shape, the memory is kept, and in its bytes the name `a.py` of the folder `pkg` is made `q.py`, which no folder holds, and the bytes sealed anew, as only one who writes the memory can; a tree given it is listed.
+///
+/// Expected behavior:
+/// - the tree lists `pkg/q.py` and not `pkg/a.py`: the folder `pkg`, whose stamp is the one kept, was taken from the memory and not read.
+#[test]
+fn a_folder_taken_from_a_memory_is_not_read() {
+    let folder = checkout(room(), "memory-times-forged", &shape());
+    let memory = kept(&folder, LATER).unwrap();
+    let mut body = memory[12..].to_vec();
+    let named = b"\x04\x00\x00\x00\x00\x00\x00\x00a.py";
+    let at = body
+        .windows(named.len())
+        .position(|run| run == named)
+        .unwrap();
+    body[at + 8] = b'q';
+    let mut forged = memory[..4].to_vec();
+    forged.extend(facts::seal(&[&memory[..4], &body]));
+    forged.extend(body);
+
+    let tree = working(&folder).unwrap();
+    tree.recall(&forged, LATER);
+    let listed: Vec<Vec<u8>> = tree
+        .entries()
+        .unwrap()
+        .into_iter()
+        .map(|entry| entry.path.as_bytes().to_vec())
+        .collect();
+
+    assert!(listed.contains(&b"pkg/q.py".to_vec()));
+    assert!(!listed.contains(&b"pkg/a.py".to_vec()));
 }

@@ -2,6 +2,7 @@
 //! An edge and its manner, which is its certainty, its hop word and its mechanism, and the number that a snapshot keeps a manner in.
 
 use crate::id::{FileId, MechanismId, Role};
+use crate::line;
 
 /// Says how sure the graph is of an edge: surely there, or perhaps there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -121,4 +122,34 @@ impl Manner {
 /// edge given as certain and as possible is one edge.
 pub(crate) const fn identity(word: u32) -> u32 {
     word >> 8
+}
+
+/// One edge of a file as its edge rows are made of it: its target, its
+/// manner and its line, each as one number.
+pub(crate) type Placed = (u32, u32, u32);
+
+/// Puts `edges`, one file's edges, in its edge rows, and gives `row` each
+/// one, by its manner and then its line, with its manner, its line and its
+/// targets rising, which `into` holds while `row` reads them. Of an edge
+/// given more than once, by its two files, its mechanism and its hop word,
+/// the certain giving is kept and of one certainty the least line, a line
+/// before none (2.3 and 2.32 of `docs/spec/graph.md`). Stops at the first
+/// edge row that `row` refuses, and returns none then.
+pub(crate) fn rows_of(
+    edges: &mut Vec<Placed>,
+    into: &mut Vec<u32>,
+    mut row: impl FnMut(u32, u32, &[u32]) -> Option<()>,
+) -> Option<()> {
+    edges.sort_unstable_by_key(|(to, manner, line)| (*to, *manner, line::rank(*line)));
+    edges.dedup_by_key(|(to, manner, _)| (*to, identity(*manner)));
+    edges.sort_unstable_by_key(|(to, manner, line)| (*manner, *line, *to));
+    for run in edges.chunk_by(|one, next| (one.1, one.2) == (next.1, next.2)) {
+        let Some((_, manner, line)) = run.first() else {
+            continue;
+        };
+        into.clear();
+        into.extend(run.iter().map(|(to, ..)| *to));
+        row(*manner, *line, into)?;
+    }
+    Some(())
 }

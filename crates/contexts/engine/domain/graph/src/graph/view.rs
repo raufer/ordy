@@ -43,6 +43,11 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         self.sections.whole()
     }
 
+    /// Returns the snapshot's sections, to be read in place.
+    pub(crate) const fn sections(&self) -> Sections<'bytes> {
+        self.sections
+    }
+
     /// Returns the edges by the file that they go to, which the snapshot
     /// derives on the first ask.
     pub(super) fn towards(&self) -> &'bytes Towards {

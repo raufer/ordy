@@ -131,3 +131,29 @@ impl<'bytes> Texts<'bytes> {
         (self.bytes(low)? == text.as_bytes()).then_some(low)
     }
 }
+
+/// Returns the target set of `sections` whose files are `files`, by their
+/// places, rising; none where the snapshot holds no such target set. The
+/// target sets stand in the order of their files, so it is one search.
+pub(crate) fn target_set(sections: &Sections<'_>, files: &[u32]) -> Option<u32> {
+    let offsets = sections.numbers(Section::TargetOffsets);
+    let set_files = sections.numbers(Section::TargetFiles);
+    let files_of = |set: usize| {
+        let range = between(offsets, set).unwrap_or_default();
+        set_files.get(range).unwrap_or_default()
+    };
+    let (mut low, mut high) = (0, offsets.len().saturating_sub(1));
+    while low < high {
+        let middle = low + (high - low) / 2;
+        match files_of(middle)
+            .iter()
+            .map(|file| file.get())
+            .cmp(files.iter().copied())
+        {
+            Ordering::Less => low = middle + 1,
+            Ordering::Greater => high = middle,
+            Ordering::Equal => return u32::try_from(middle).ok(),
+        }
+    }
+    None
+}

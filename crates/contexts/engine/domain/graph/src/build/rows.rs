@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use super::builder::Builder;
 use super::freeze::rank;
-use crate::edge::Manner;
+use crate::edge::{Manner, Placed, rows_of};
 use crate::line;
 use crate::snapshot::{EdgeRow, ONE_FILE};
 
@@ -29,10 +29,6 @@ pub(super) type Rows = (Vec<EdgeRow>, Vec<Vec<u32>>);
 /// mechanism and hop word as a manner of certain edges, its certainty,
 /// its line's rank and its line, and its target set by the builder's number.
 type Group = (u32, u32, u32, u32, u32, u32);
-
-/// One edge of a run as the freeze reads it: its target, its manner, its
-/// line's rank and its line.
-type Edge = (u32, u32, u32, u32);
 
 impl Builder {
     /// Returns the edge rows of the edges, by their file, then their manner,
@@ -72,7 +68,7 @@ impl Builder {
         let mut sets = Sets::default();
         let mut by_given: Vec<Option<u32>> = vec![None; ranked.len()];
         let mut rows = Vec::new();
-        let mut edges: Vec<Edge> = Vec::new();
+        let mut edges: Vec<Placed> = Vec::new();
         let mut into: Vec<u32> = Vec::new();
         for run in groups.chunk_by(|one, next| (one.0, one.1) == (next.0, next.1)) {
             let Some(from) = run.first().map(|group| group.0) else {
@@ -95,28 +91,19 @@ impl Builder {
                 continue;
             }
             edges.clear();
-            for (_, _, manner, rank, line, set) in run {
+            for (_, _, manner, _, line, set) in run {
                 let into = given(*set)?;
-                edges.extend(into.iter().map(|to| (*to, *manner, *rank, *line)));
+                edges.extend(into.iter().map(|to| (*to, *manner, *line)));
             }
-            // Of one edge, the certain giving stands first, and of one
-            // certainty the least line.
-            edges.sort_unstable();
-            edges.dedup_by_key(|edge| edge.0);
-            edges.sort_unstable_by_key(|(to, manner, _, line)| (*manner, *line, *to));
-            for row in edges.chunk_by(|one, next| (one.1, one.3) == (next.1, next.3)) {
-                let Some((_, manner, _, line)) = row.first() else {
-                    continue;
-                };
-                into.clear();
-                into.extend(row.iter().map(|edge| edge.0));
+            rows_of(&mut edges, &mut into, |manner, line, targets| {
                 rows.push(EdgeRow {
                     from,
-                    target: sets.target(&into)?,
-                    manner: *manner,
-                    line: *line,
+                    target: sets.target(targets)?,
+                    manner,
+                    line,
                 });
-            }
+                Some(())
+            })?;
         }
         // The edge rows stand in their order already: the groups are by their
         // file and then their mechanism and hop word, and each run's edge rows

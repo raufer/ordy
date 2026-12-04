@@ -2,6 +2,7 @@
 //! The key that a run keeps its graph under: the context, every input of linking that is not the tree, and what the tree holds, every entry and the content id of each file whose bytes linking reads.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use facts::{ContentId, Extractor};
@@ -21,6 +22,11 @@ pub(crate) const LAZY: LazyMode = LazyMode::Normal;
 
 /// The stack that each thread that reads files for their content ids is asked with: 256 KiB, for a read and a digest alone.
 const STACK: usize = 256 << 10;
+
+/// The most threads that ask the stamps of the files that linking reads: two.
+///
+/// A stamp is one call of the system, and the calls of many threads at once cost more system time than they save in wall time. Measured on a warm run of an unchanged tree, five runs each, the rest of the run on every thread, at a load of 42 to 47 on a machine of 18 cores: home-assistant (20,686 Python files) took 0.25 s user+sys at the median on one thread, 0.28 on two, 0.31 on four and 0.53 on all, with a wall of 0.79, 0.38, 0.39 and 0.40 s; airflow (8,697 Python files) took 0.17, 0.17, 0.19 and 0.28 s, with a wall of 0.20, 0.19, 0.17 and 0.16 s. Two gives the least user+sys of those whose wall is within half again of the least.
+const STAMPING: NonZeroUsize = NonZeroUsize::MIN.saturating_add(1);
 
 /// Holds every input of linking that is not the tree, which the key's context digests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,7 +132,7 @@ pub(crate) struct Found<'t> {
     pub(crate) read: Read<'t>,
 }
 
-/// Returns the content id of the bytes of each of `needed`, in their order, as the tree `tree` holds them now, and each file read for it: a path whose row in `record` holds the stamp that the tree gives it, settled between the start of the run that kept the record and `now`, as the stamp says, is not read, each stamp asked once on `threads` threads; any other is read and its bytes hashed, on `threads` threads, each once, until one file's bytes are not those that the record holds for its path, which settles that the key differs: no thread reads a file after that, and the build reads those left once each. A file read keeps its bytes where they are not those that the record holds for its path, or where it is one of `projects`, the projects' files, which a reading needs again: what a run that misses the graph reads them for. No content ids where a file's bytes cannot be read, or where a file was left unread once one differed.
+/// Returns the content id of the bytes of each of `needed`, in their order, as the tree `tree` holds them now, and each file read for it: a path whose row in `record` holds the stamp that the tree gives it, settled between the start of the run that kept the record and `now`, as the stamp says, is not read, each stamp asked once, on as many of `threads` threads as [`asking`] gives; any other is read and its bytes hashed, on `threads` threads, each once, until one file's bytes are not those that the record holds for its path, which settles that the key differs: no thread reads a file after that, and the build reads those left once each. A file read keeps its bytes where they are not those that the record holds for its path, or where it is one of `projects`, the projects' files, which a reading needs again: what a run that misses the graph reads them for. No content ids where a file's bytes cannot be read, or where a file was left unread once one differed.
 pub(crate) fn contents<'t>(
     tree: &(impl Tree + Sync),
     record: &Record,
@@ -135,13 +141,13 @@ pub(crate) fn contents<'t>(
     now: i128,
     threads: Threads,
 ) -> Found<'t> {
-    // Each stamp is asked once, on the run's threads: a tree may ask the system for it.
+    // Each stamp is asked once, on two of the run's threads at most: a tree may ask the system for it.
     let settled = |path: &TreePath| -> Option<[u8; 32]> {
         let stamp = tree.stamp(path)?;
         let row = record.row(path.as_bytes())?;
         (row.stamp == Some(stamp) && stamp.settled(record.begun, now)).then_some(row.content)
     };
-    let asked = on_threads(needed, threads, STACK, &|_, _| true, &settled);
+    let asked = on_threads(needed, asking(threads), STACK, &|_, _| true, &settled);
     let kept: Vec<Option<[u8; 32]>> = needed
         .iter()
         .map(|path| asked.get(path).copied().flatten())
@@ -183,6 +189,11 @@ pub(crate) fn contents<'t>(
         })
         .collect();
     Found { contents, read }
+}
+
+/// Returns the threads that the stamps of the files that linking reads are asked on, of a run's `threads`: as many, and [`STAMPING`] at most.
+pub(crate) fn asking(threads: Threads) -> Threads {
+    threads.min(Threads::new(STAMPING))
 }
 
 /// Returns the table of `needed`, in their order: each path with the content id that `contents` gives it and the stamp that `tree` gives it; none where `contents` gives a path none.

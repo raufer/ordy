@@ -23,8 +23,14 @@ pub(super) fn listed(
     place: &Path,
 ) -> Result<Listed, TreeError> {
     let refused = |error: std::io::Error| failure::folder(folder, &error);
-    // The folder's own stamp is taken before it is read, so that a name
-    // that reaches it during the read moves the stamp that is kept.
+    // The folder's own stamp is taken before it is read. A name that
+    // reaches the folder during the read changes it after the run began,
+    // since a host takes the run's start before any listing, so the stamp
+    // kept is not settled against that run and the next run reads the
+    // folder again, whichever stamp was kept. The order counts only where
+    // the file system's clock runs behind the machine's: the stamp kept is
+    // then the one from before the name came, which the next run's differs
+    // from.
     let stamp = looked(place, folder)?.map(|metadata| stamped(&metadata));
     let mut names = BTreeMap::new();
     for entry in std::fs::read_dir(place).map_err(refused)? {

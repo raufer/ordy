@@ -8,8 +8,8 @@ use std::process::Command;
 
 use ports_suite::tree::Folder;
 
-use super::given::{LATER, Outcome, kept, outcome, shape};
-use crate::git::checkout;
+use super::given::{LATER, Outcome, kept, next, outcome, shape};
+use crate::git::{checkout, nested, states};
 use crate::room::room;
 
 /// A change made to a tree's folders.
@@ -28,7 +28,7 @@ fn after(name: &str, change: Change) -> Option<Outcome> {
 
 /// A name added, removed or renamed in a folder after a memory was kept is listed as a tree given no memory lists it.
 ///
-/// Scenario: on fresh checkouts of the shape, each with its memory kept: nothing is changed; `pkg/new.py` is added; `pkg/a.py` is removed; it is renamed `pkg/c.py`; it is renamed `pkg/A.py`, in another case; a folder `pkg/fresh` with a file is added; a link `pkg/k` to `sub` is added; and `pkg/sub/new.py` is added, beneath a folder whose own names do not change. Each tree is then given the memory.
+/// Scenario: on fresh checkouts of the shape, each with its memory kept: nothing is changed; `pkg/new.py` is added; `pkg/a.py` is removed; it is renamed `pkg/c.py`; it is renamed `pkg/A.py`, in another case, in a repository that then states that it ignores case, as git sets one up on a disk that folds case; a folder `pkg/fresh` with a file is added; a link `pkg/k` to `sub` is added; and `pkg/sub/new.py` is added, beneath a folder whose own names do not change. Each tree is then given the memory.
 ///
 /// Expected behavior:
 /// - unchanged, the tree lists as a tree given none and as git, and keeps no memory anew;
@@ -46,6 +46,7 @@ fn a_name_added_removed_or_renamed_is_listed_as_a_tree_given_no_memory_lists_it(
             std::fs::rename(top.join("pkg/a.py"), top.join("pkg/c.py"))
         }),
         ("cased", |top, _| {
+            states(top, "[core]\n\tignorecase = true\n");
             std::fs::rename(top.join("pkg/a.py"), top.join("pkg/A.py"))
         }),
         ("folder", |top, _| {
@@ -147,6 +148,55 @@ fn what_stands_at_a_name_replaced_is_listed_as_a_tree_given_no_memory_lists_it()
                 as_fresh: true,
                 as_git: name != "file-to-folder",
                 kept: true,
+            }),
+            "{name}"
+        );
+    }
+}
+
+/// What stands at a name replaced is listed as a tree given no memory lists it at the run after the change too.
+///
+/// Scenario: on fresh checkouts of the shape, each with its memory kept: the folder `pkg/sub` is made a link to a folder `pkg/other` that holds `b.py`, the name of the file that the index holds beneath it; and the file `pkg/a.py` is made a nested repository, whose name as a folder a rule of `.gitignore` then ignores. Each tree is given the memory and keeps one anew, and the tree of the next run is given that one, which takes `pkg` from it.
+///
+/// Expected behavior:
+/// - at the next run, the tree lists as a tree given none, which lists as git does but beneath the folder made a link, where git still lists the tracked `pkg/sub/b.py` that the link's target holds, and keeps no memory anew.
+#[test]
+fn what_stands_at_a_name_replaced_is_listed_as_a_tree_given_no_memory_lists_it_at_the_next_run() {
+    let cases: [(&str, Change); 2] = [
+        ("folder-to-link", |top, _| {
+            std::fs::create_dir(top.join("pkg/other"))?;
+            std::fs::write(top.join("pkg/other/b.py"), "b = 2\n")?;
+            std::fs::remove_dir_all(top.join("pkg/sub"))?;
+            symlink("other", top.join("pkg/sub"))
+        }),
+        ("file-to-nested", |top, home| {
+            std::fs::remove_file(top.join("pkg/a.py"))?;
+            std::fs::create_dir(top.join("pkg/a.py"))?;
+            std::fs::write(top.join("pkg/a.py/x.py"), "x = 1\n")?;
+            nested(home, &top.join("pkg/a.py"));
+            std::fs::write(top.join(".gitignore"), "*.log\na.py/\n")
+        }),
+    ];
+
+    let outcomes: Vec<(&str, Option<Outcome>)> = cases
+        .iter()
+        .map(|(name, change)| {
+            let folder: Folder = checkout(room(), &format!("memory-next-{name}"), &shape());
+            let outcome = kept(&folder, LATER).and_then(|memory| {
+                change(folder.path(), folder.home()).ok()?;
+                next(&folder, &memory, LATER).ok().flatten()
+            });
+            (*name, outcome)
+        })
+        .collect();
+
+    for (name, outcome) in outcomes {
+        assert_eq!(
+            outcome,
+            Some(Outcome {
+                as_fresh: true,
+                as_git: name != "folder-to-link",
+                kept: false,
             }),
             "{name}"
         );

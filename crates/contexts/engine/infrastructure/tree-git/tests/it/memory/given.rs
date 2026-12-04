@@ -107,6 +107,20 @@ pub(super) fn outcome(folder: &Folder, memory: &[u8], begun: i128) -> Result<Out
     })
 }
 
+/// Returns what the tree of `folder` lists at the run after the one given
+/// `memory` at `begun`, given the memory that that run kept, beside a tree
+/// given none and git; nothing where that run kept none.
+///
+/// # Errors
+///
+/// Where the repository gives no working tree.
+pub(super) fn next(folder: &Folder, memory: &[u8], begun: i128) -> Result<Option<Outcome>, TreeError> {
+    let Some(again) = listings(folder, memory, begun)?.memory else {
+        return Ok(None);
+    };
+    outcome(folder, &again, begun).map(Some)
+}
+
 /// Returns `memory` with the name `a.py` of the folder that lists it made
 /// `q.py`, a name that no folder holds, and its bytes sealed anew, as only
 /// one who writes the memory can: a tree that takes the folder from it

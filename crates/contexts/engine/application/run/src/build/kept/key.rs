@@ -2,6 +2,7 @@
 //! The key that a run keeps its graph under: the context, every input of linking that is not the tree, and what the tree holds, every entry and the content id of each file whose bytes linking reads.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use facts::{ContentId, Extractor};
 use graph::{LINKER, LazyMode};
@@ -125,7 +126,7 @@ pub(crate) struct Found<'t> {
     pub(crate) read: Read<'t>,
 }
 
-/// Returns the content id of the bytes of each of `needed`, in their order, as the tree `tree` holds them now, and each file read for it: a path whose row in `record` holds the stamp that the tree gives it, settled between the start of the run that kept the record and `now`, as the stamp says, is not read; any other is read and its bytes hashed, on `threads` threads, each once. A file read keeps its bytes where they are not those that the record holds for its path, or where it is one of `projects`, the projects' files, which a reading needs again: what a run that misses the graph reads them for. No content ids where a file's bytes cannot be read.
+/// Returns the content id of the bytes of each of `needed`, in their order, as the tree `tree` holds them now, and each file read for it: a path whose row in `record` holds the stamp that the tree gives it, settled between the start of the run that kept the record and `now`, as the stamp says, is not read; any other is read and its bytes hashed, on `threads` threads, each once, until one file's bytes are not those that the record holds for its path, which settles that the key differs: no thread reads a file after that, and the build reads those left once each. A file read keeps its bytes where they are not those that the record holds for its path, or where it is one of `projects`, the projects' files, which a reading needs again: what a run that misses the graph reads them for. No content ids where a file's bytes cannot be read, or where a file was left unread once one differed.
 pub(crate) fn contents<'t>(
     tree: &(impl Tree + Sync),
     record: &Record,
@@ -145,11 +146,19 @@ pub(crate) fn contents<'t>(
         .zip(&kept)
         .filter_map(|(path, kept)| kept.is_none().then_some(*path))
         .collect();
+    // A file whose bytes are not its row's settles that the key differs: the files that no thread has reached are left to the build, which reads each once.
+    let differs = AtomicBool::new(false);
     let hashed = on_threads(&unsettled, threads, STACK, &|_, _| true, &|path| {
+        if differs.load(Ordering::Relaxed) {
+            return None;
+        }
         let bytes = tree.bytes(path).ok()?;
         let content = ContentId::of(&bytes);
         let row = record.row(path.as_bytes());
         let same = row.is_some_and(|row| row.content == *content.bytes());
+        if !same {
+            differs.store(true, Ordering::Relaxed);
+        }
         let needs = !same || projects.contains(path);
         Some(Hashed {
             content,

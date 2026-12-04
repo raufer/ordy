@@ -66,24 +66,19 @@ impl WorkingTrees for Shared {
 }
 
 /// Holds a parser in memory that notes, at each file's facts, the bytes
-/// allocated at that moment: the first such count, and the last.
+/// allocated at that moment, and keeps the most.
 #[derive(Clone, Debug)]
 struct Counting {
     /// The parser.
     parser: MemoryParser,
-    /// The bytes allocated at the first file's facts, where no file was read yet: none.
-    first: Arc<AtomicUsize>,
-    /// The bytes allocated at the last file's facts.
-    last: Arc<AtomicUsize>,
+    /// The most bytes allocated at a file's facts.
+    most: Arc<AtomicUsize>,
 }
 
 impl Parser for Counting {
     fn facts(&self, bytes: &[u8]) -> Facts {
-        let now = ALLOCATED.current_usage();
-        let _ = self
-            .first
-            .compare_exchange(0, now, Ordering::SeqCst, Ordering::SeqCst);
-        self.last.store(now, Ordering::SeqCst);
+        self.most
+            .fetch_max(ALLOCATED.current_usage(), Ordering::SeqCst);
         self.parser.facts(bytes)
     }
 
@@ -144,21 +139,19 @@ fn tree(fill: u8) -> Option<Shared> {
     Some(Shared(Arc::new(tree)))
 }
 
-/// A run in which every file read for the key of the graph kept changed holds at most one file's bytes beyond what it held before, at its last file's facts.
+/// A run in which every file changed since the graph kept holds, at each file's facts, at most the one file's bytes beyond what it held before.
 ///
-/// Scenario: a tree of 16 files of a mebibyte each, under a project that states the root `src`, is profiled on one thread with caches in memory, which keep its graph; then every file is rewritten with other bytes of the same size, and the tree is profiled again with the same caches, its parser counting the bytes allocated at each file's facts.
+/// Scenario: a tree of 16 files of a mebibyte each, under a project that states the root `src`, is profiled on one thread with caches in memory, which keep its graph; then every file is rewritten with other bytes of the same size, and the tree is profiled again with the same caches, its parser noting the bytes allocated at each file's facts.
 ///
 /// Expected behavior:
 /// - the second run answers;
-/// - at its first file's facts it holds 15 files' bytes or more beyond what it held before it began: each file was read for the key, and its bytes kept;
-/// - at its last file's facts it holds less than two files' bytes beyond what it held before: each file's bytes were let go once its facts were made.
+/// - at no file's facts does it hold one and a half files' bytes beyond what it held before it began: the reading for the key ends at the first file that differs from its row, and each file's bytes are let go once its facts are made.
 #[test]
 fn a_run_lets_each_file_s_bytes_go_once_its_facts_are_made() {
     let caches = MemoryCaches::new();
     let counting = Counting {
         parser: MemoryParser::new(blank()),
-        first: Arc::default(),
-        last: Arc::default(),
+        most: Arc::default(),
     };
     let run = |tree: Shared| {
         Building::new(Outside {
@@ -174,21 +167,16 @@ fn a_run_lets_each_file_s_bytes_go_once_its_facts_are_made() {
         .profile(&Asked::at("big"))
     };
     let _ = run(tree(b'a').unwrap()).unwrap();
-    counting.first.store(0, Ordering::SeqCst);
+    counting.most.store(0, Ordering::SeqCst);
     let edited = tree(b'b').unwrap();
     let before = ALLOCATED.current_usage();
 
     let answered = run(edited);
 
     assert!(answered.is_ok(), "the second run answers");
-    let first = counting.first.load(Ordering::SeqCst).saturating_sub(before);
-    let last = counting.last.load(Ordering::SeqCst).saturating_sub(before);
+    let most = counting.most.load(Ordering::SeqCst).saturating_sub(before);
     assert!(
-        first >= (FILES - 1) * SIZE,
-        "at the first file's facts, {first} bytes beyond"
-    );
-    assert!(
-        last < 2 * SIZE,
-        "at the last file's facts, {last} bytes beyond"
+        most < SIZE + SIZE / 2,
+        "at a file's facts, {most} bytes beyond"
     );
 }

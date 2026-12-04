@@ -59,6 +59,64 @@ fn a_file_touched_but_unchanged_meets_the_graph_kept_and_is_kept_with_its_new_st
     assert_eq!((&first, &second), (&expected, &expected));
 }
 
+/// Every file touched and one edited is linked anew with each file's bytes read once: those read for the key are not read again.
+///
+/// Scenario: counted caches in memory are primed with the tree `shop`; then a tree whose `cart.py` imports `shop.cart`, with every file that linking reads, `__init__.py`, `cart.py`, `price.py` and the project's file, given a stamp of a later change, is answered: the profile, which misses the graph kept and links anew, and the question, which takes the graph that the profile kept.
+///
+/// Expected behavior:
+/// - the run asks for the cache of the tree's facts once, for the profile;
+/// - it reads four files' bytes in all, each of the four once;
+/// - its answer is the one that a run with caches that hold nothing gives.
+#[test]
+fn every_file_touched_and_one_edited_is_linked_anew_with_each_file_read_once() {
+    let caches = Counted::default();
+    let run = |tree: &Stamped| {
+        answers(
+            tree,
+            &parser(),
+            &projects(),
+            caches.clone(),
+            &Asked::at("shop"),
+        )
+    };
+    let _ = run(&shop());
+    let primed = caches.asked();
+    let files: Vec<(&str, &str)> = FILES
+        .iter()
+        .map(|(path, bytes)| {
+            let bytes = if *path == "src/shop/cart.py" {
+                "import shop.cart\n"
+            } else {
+                *bytes
+            };
+            (*path, bytes)
+        })
+        .collect();
+    let mut touched = tree(
+        &files,
+        &[("src/shop/alias.py", "cart.py")],
+        &[],
+        Some(here()),
+    );
+    for path in [
+        "pyproject.toml",
+        "src/shop/__init__.py",
+        "src/shop/cart.py",
+        "src/shop/price.py",
+    ] {
+        let mut later = stamp_of(&touched, path);
+        later.modified += 1_000_000_000;
+        later.changed += 1_000_000_000;
+        touched.stamps.insert(TreePath::new(path).unwrap(), later);
+    }
+
+    let answered = run(&touched);
+
+    assert_eq!(caches.asked() - primed, 1);
+    assert_eq!(touched.read.load(Ordering::SeqCst), 4);
+    assert_eq!(answered, fresh(&touched));
+}
+
 /// A stamp not settled when the graph was kept reads the file: unchanged bytes meet the graph, and bytes changed under the same stamp do not.
 ///
 /// Scenario: counted caches in memory, for runs that began 1 s after the epoch, within `SETTLED` of every stamp of the tree, are primed with the tree `shop`; the tree is answered again; then a tree whose `cart.py` imports `shop.cart`, given the stamp that the first `cart.py` had, is answered.

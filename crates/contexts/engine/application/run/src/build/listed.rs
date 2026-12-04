@@ -161,12 +161,20 @@ pub(crate) fn listed<'t>(through: &'t ReadThrough<'_>) -> Listed<'t> {
 impl<'t> Listed<'t> {
     /// Returns each path whose bytes the build reads, in the order of the paths, each once: each file whose bytes the codebase holds, and each project's file.
     pub(crate) fn needed(&self) -> Vec<&'t TreePath> {
-        let projects = self.wanted.iter().filter_map(|wanted| match wanted {
-            Wanted::Project { path, .. } => Some(*path),
-            Wanted::Code { .. } => None,
-        });
-        let needed: BTreeSet<&TreePath> = self.files.iter().copied().chain(projects).collect();
+        let needed: BTreeSet<&TreePath> =
+            self.files.iter().copied().chain(self.projects()).collect();
         needed.into_iter().collect()
+    }
+
+    /// Returns the path of each project's file, at which the tree lists it.
+    pub(crate) fn projects(&self) -> BTreeSet<&'t TreePath> {
+        self.wanted
+            .iter()
+            .filter_map(|wanted| match wanted {
+                Wanted::Project { path, .. } => Some(*path),
+                Wanted::Code { .. } => None,
+            })
+            .collect()
     }
 
     /// Returns each file of the codebase, by the path at which it stands, with the path of the file whose bytes it holds, in the order of the paths.

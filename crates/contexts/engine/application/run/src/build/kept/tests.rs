@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a run keeps of its graph, by hand: a record read back as it was written, and bytes that are none; the key's context and the key, each moved by each of its inputs; and the content ids that a kept table gives without reading a file.
+//! What a run keeps of its graph, by hand: a record read back as it was written, and bytes that are none; the key's context and the key, each moved by each of its inputs; and the content ids that a kept table gives without reading a file, and what is read for the others.
 
-use facts::{ContentId, Extractor};
-use graph::Statements;
+use std::collections::BTreeSet;
+use std::num::NonZeroUsize;
+
+use facts::{ContentId, Extractor, seal};
+use graph::{LINKER, LazyMode, Statements};
 use ports::{
     Entry, MemoryTree, Reading, Revision, SETTLED, Stamp, Stands, StatedRoot, Tree, TreePath,
 };
 
-use super::key::{Contents, contents, context, key};
+use super::key::{Context, Found, LAZY, contents, context, key};
 use super::record::{Record, Row};
 use crate::build::read::Stated;
+use crate::build::threads::Threads;
 
 /// Returns the path `path`.
 fn at(path: &str) -> TreePath {
@@ -130,34 +134,95 @@ fn bytes_of_another_major_unsealed_or_cut_are_no_record() {
     assert!(Record::decode(bytes).is_some());
 }
 
-/// The key's context moves with the extractor, the reader's number and the roots given, their order among them.
+/// A head that holds a byte past what it reads is no record, though its seal holds.
 ///
-/// Scenario: the context of extractor 5, reader 1 and the roots `a` and `b` is computed again as it is, and with each input changed alone: extractor 6, reader 2, the roots `b` and `a`, the root `a` alone, and no root.
+/// Scenario: the head of a record's bytes is given one more byte, naught, at its end, its length raised by one and its seal made again over it, so that the seal holds; and, as a control, the head is sealed again as it is.
 ///
 /// Expected behavior:
-/// - the same inputs give the same context, with the extractor 5;
-/// - each of the five changes gives a context that differs from it, and from each other.
+/// - the bytes whose head holds the byte more are no record;
+/// - the head sealed again as it is reads back as the record written.
 #[test]
-fn the_context_moves_with_the_extractor_the_reader_and_the_roots_given() {
-    let roots =
-        |given: &[&str]| -> Vec<String> { given.iter().map(|root| (*root).to_owned()).collect() };
-    let first = context(Extractor::new(5), 1, &roots(&["a", "b"]));
+fn a_head_that_holds_a_byte_past_what_it_reads_is_no_record() {
+    let written = record();
+    let bytes = written.encode();
+    let length = usize::try_from(u64::from_le_bytes(bytes[12..20].try_into().unwrap())).unwrap();
+    let (head, snapshot) = (&bytes[20..20 + length], &bytes[20 + length..]);
+    let framed = |head: &[u8]| -> Vec<u8> {
+        let mut framed = bytes[..4].to_vec();
+        framed.extend(seal(&[head]));
+        framed.extend(u64::try_from(head.len()).unwrap().to_le_bytes());
+        framed.extend(head);
+        framed.extend(snapshot);
+        framed
+    };
+    let mut longer = head.to_vec();
+    longer.push(0);
+
+    let read = (
+        Record::decode(framed(&longer)),
+        Record::decode(framed(head)),
+    );
+
+    assert_eq!(read, (None, Some(written)));
+}
+
+/// The key's context moves with each input of linking that is not the tree, and a run's context is this build's.
+///
+/// Scenario: the context of a run of this build, with extractor 5, reader 1 and the roots `a` and `b`, is computed again as it is, and with each input changed alone: the snapshot's layout's major and its minor, the facts' codec's major and its minor, linking's number, the extractor, the reader's number, the lazy mode, the roots in the other order, the root `a` alone, and no root.
+///
+/// Expected behavior:
+/// - a run's inputs are the versions of `graph` and `facts`, `LINKER` and `LAZY`, the normal mode, with the extractor, the reader and the roots given; and `context` digests them;
+/// - the same inputs give the same context, with the extractor 5;
+/// - each of the eleven changes gives a context that differs from it, and from each other.
+#[test]
+fn the_context_moves_with_each_input_of_linking_that_is_not_the_tree() {
+    let (ab, ba, a) = (
+        ["a".to_owned(), "b".to_owned()],
+        ["b".to_owned(), "a".to_owned()],
+        ["a".to_owned()],
+    );
+    let run = Context::now(Extractor::new(5), 1, &ab);
+    let changed = |change: fn(&mut Context<'_>)| {
+        let mut changed = run;
+        change(&mut changed);
+        changed
+    };
 
     let others = [
-        context(Extractor::new(6), 1, &roots(&["a", "b"])),
-        context(Extractor::new(5), 2, &roots(&["a", "b"])),
-        context(Extractor::new(5), 1, &roots(&["b", "a"])),
-        context(Extractor::new(5), 1, &roots(&["a"])),
-        context(Extractor::new(5), 1, &[]),
+        changed(|context| context.layout.0 += 1),
+        changed(|context| context.layout.1 += 1),
+        changed(|context| context.codec.0 += 1),
+        changed(|context| context.codec.1 += 1),
+        changed(|context| context.linker += 1),
+        changed(|context| context.extractor = Extractor::new(6)),
+        changed(|context| context.reader = 2),
+        changed(|context| context.lazy = LazyMode::All),
+        Context { given: &ba, ..run },
+        Context { given: &a, ..run },
+        Context { given: &[], ..run },
     ];
 
-    assert_eq!(context(Extractor::new(5), 1, &roots(&["a", "b"])), first);
-    assert_eq!(first.extractor, Extractor::new(5));
-    let mut contexts: Vec<ContentId> = others.iter().map(|other| other.context).collect();
-    contexts.push(first.context);
+    assert_eq!(
+        (run.layout, run.codec, run.linker, run.lazy, LAZY),
+        (
+            (graph::VERSION.major, graph::VERSION.minor),
+            (facts::VERSION.major, facts::VERSION.minor),
+            LINKER,
+            LazyMode::Normal,
+            LazyMode::Normal
+        )
+    );
+    assert_eq!(
+        (run.extractor, run.reader, run.given),
+        (Extractor::new(5), 1, &ab[..])
+    );
+    assert_eq!(context(Extractor::new(5), 1, &ab), run.key());
+    assert_eq!(run.key().extractor, Extractor::new(5));
+    let mut contexts: Vec<ContentId> = others.iter().map(|other| other.key().context).collect();
+    contexts.push(run.key().context);
     contexts.sort();
     contexts.dedup();
-    assert_eq!(contexts.len(), 6);
+    assert_eq!(contexts.len(), 12);
 }
 
 /// The key moves with each entry, with what stands there, and with each content id.
@@ -212,69 +277,119 @@ fn the_key_moves_with_each_entry_what_stands_there_and_each_content_id() {
     assert_eq!(keys.len(), 6);
 }
 
-/// A row whose stamp is the tree's, settled, gives its content id without the file's bytes; any other path is read.
+/// What content ids were found, and each file read for them, by its path, with whether it kept its bytes.
+type Given = (Option<Vec<[u8; 32]>>, Vec<(String, bool)>);
+
+/// A row whose stamp is the tree's, settled, gives its content id without the file's bytes; any other path is read once, on one thread or several, and keeps its bytes only where a run that links anew needs them.
 ///
-/// Scenario: a tree holds `a.py`, `b.py`, `c.py`, `d.py` and `e.py`, each with bytes of its own. A record kept at `kept` holds a row for each of the first four, each with a content id that no bytes give: `a.py` and `b.py` with the stamp that the tree gives them, `c.py` with a stamp of another size and `d.py` with none; `e.py` has no row. Their content ids are asked as of `now`, once 3 s after the stamps' time with the record kept at 2 s, and once with the record kept at 1 s, within `SETTLED` of the stamps; then `f.py`, which the tree does not hold, is asked.
+/// Scenario: a tree holds `a.py`, `b.py`, `c.py`, `d.py`, `e.py` and `pyproject.toml`, each with bytes of its own. A record kept at `kept` holds a row for each of the first four and for `pyproject.toml`: `a.py` and `b.py` with the stamp that the tree gives them and a content id that no bytes give; `c.py` with a stamp of another size and the content id of its own bytes; `d.py` with no stamp and a content id that no bytes give; `pyproject.toml` with a stamp of another size and the content id of its bytes; `e.py` has no row. `pyproject.toml` is a project's file. Their content ids are asked as of `now`, once 3 s after the stamps' time with the record kept at 2 s, on one thread and on four, and once with the record kept at 1 s, within `SETTLED` of the stamps; then `f.py`, which the tree does not hold, is asked.
 ///
 /// Expected behavior:
-/// - where the stamps are settled, `a.py` and `b.py` give the rows' content ids, and `c.py`, `d.py` and `e.py` the content ids of their bytes, three files read;
-/// - where they are not, each of the five gives the content id of its bytes, five read;
-/// - a path whose bytes cannot be read gives nothing.
+/// - where the stamps are settled, `a.py` and `b.py` give the rows' content ids, and the others the content ids of their bytes; four files are read, and keep their bytes but `c.py`, whose bytes are those of its row: `d.py` and `e.py`, which differ from their row or have none, and `pyproject.toml`, a project's file;
+/// - on four threads, the same;
+/// - where the stamps are not settled, each of the six gives the content id of its bytes, six read;
+/// - a path whose bytes cannot be read gives no content ids, and nothing read.
 #[test]
 fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_bytes() {
-    let names = ["a.py", "b.py", "c.py", "d.py", "e.py"];
+    let names = ["a.py", "b.py", "c.py", "d.py", "e.py", "pyproject.toml"];
     let mut tree = MemoryTree::new(Revision::Working);
     for name in names {
         tree = tree.with_file(at(name), name.as_bytes()).unwrap();
     }
     let paths: Vec<TreePath> = names.iter().map(|name| at(name)).collect();
     let needed: Vec<&TreePath> = paths.iter().collect();
+    let project = at("pyproject.toml");
+    let projects: BTreeSet<&TreePath> = [&project].into_iter().collect();
     let own = |name: &str| *ContentId::of(name.as_bytes()).bytes();
-    let row = |name: &str, stamp: Option<Stamp>| Row {
+    let row = |name: &str, content: [u8; 32], stamp: Option<Stamp>| Row {
         path: name.as_bytes().to_vec(),
-        content: [7; 32],
+        content,
         stamp,
     };
-    let mut other = tree.stamp(&at("c.py")).unwrap();
-    other.size += 1;
+    let other = |name: &str| {
+        let mut other = tree.stamp(&at(name)).unwrap();
+        other.size += 1;
+        Some(other)
+    };
     let kept_at = |begun: i128| Record {
         begun,
         table: vec![
-            row("a.py", tree.stamp(&at("a.py"))),
-            row("b.py", tree.stamp(&at("b.py"))),
-            row("c.py", Some(other)),
-            row("d.py", None),
+            row("a.py", [7; 32], tree.stamp(&at("a.py"))),
+            row("b.py", [7; 32], tree.stamp(&at("b.py"))),
+            row("c.py", own("c.py"), other("c.py")),
+            row("d.py", [7; 32], None),
+            row(
+                "pyproject.toml",
+                own("pyproject.toml"),
+                other("pyproject.toml"),
+            ),
         ],
         ..record()
     };
     let now = SETTLED + 1_000_000_000;
     let missing = at("f.py");
+    let four = Threads::new(NonZeroUsize::new(4).unwrap());
 
-    let settled = contents(&tree, &kept_at(SETTLED), &needed, now);
-    let unsettled = contents(&tree, &kept_at(1), &needed, now);
-    let unread = contents(&tree, &kept_at(SETTLED), &[&missing], now);
+    let settled = contents(
+        &tree,
+        &kept_at(SETTLED),
+        &needed,
+        &projects,
+        now,
+        Threads::ONE,
+    );
+    let on_four = contents(&tree, &kept_at(SETTLED), &needed, &projects, now, four);
+    let unsettled = contents(&tree, &kept_at(1), &needed, &projects, now, Threads::ONE);
+    let unread = contents(
+        &tree,
+        &kept_at(SETTLED),
+        &[&missing],
+        &projects,
+        now,
+        Threads::ONE,
+    );
 
-    let given = |found: &Option<(Contents<'_>, usize)>| {
-        found.as_ref().map(|(found, read)| {
-            (
-                found
-                    .iter()
-                    .map(|(_, content)| *content)
-                    .collect::<Vec<_>>(),
-                *read,
-            )
-        })
+    let given = |found: &Found<'_>| -> Given {
+        (
+            found
+                .contents
+                .as_ref()
+                .map(|found| found.iter().map(|(_, content)| *content).collect()),
+            found
+                .read
+                .iter()
+                .map(|(path, hashed)| {
+                    assert_eq!(hashed.content.bytes(), &own(&path.to_string()));
+                    (path.to_string(), hashed.bytes.is_some())
+                })
+                .collect(),
+        )
     };
-    assert_eq!(
-        given(&settled),
-        Some((
-            vec![[7; 32], [7; 32], own("c.py"), own("d.py"), own("e.py")],
-            3
-        ))
+    let read = |kept: &[(&str, bool)]| -> Vec<(String, bool)> {
+        kept.iter()
+            .map(|(name, bytes)| ((*name).to_owned(), *bytes))
+            .collect()
+    };
+    let expected: Given = (
+        Some(vec![
+            [7; 32],
+            [7; 32],
+            own("c.py"),
+            own("d.py"),
+            own("e.py"),
+            own("pyproject.toml"),
+        ]),
+        read(&[
+            ("c.py", false),
+            ("d.py", true),
+            ("e.py", true),
+            ("pyproject.toml", true),
+        ]),
     );
-    assert_eq!(
-        given(&unsettled),
-        Some((names.iter().map(|name| own(name)).collect(), 5))
-    );
-    assert_eq!(unread, None);
+    assert_eq!(given(&settled), expected);
+    assert_eq!(given(&on_four), expected);
+    let (all, read_all) = given(&unsettled);
+    assert_eq!(all, Some(names.iter().map(|name| own(name)).collect()));
+    assert_eq!(read_all.len(), 6);
+    assert_eq!(given(&unread), (None, Vec::new()));
 }

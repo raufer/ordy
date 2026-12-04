@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A tree read into the codebase as read: the tree read through its links and listed, each file of the codebase by each path at which it stands, with its facts, each project's file read, and what the tree holds and the codebase leaves out.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use facts::{ContentId, Facts, ParseStatus};
 use ports::{Cache, NotATree, Parser, Projects, ReadThrough, Reading, Tree, TreeError, TreePath};
 
-use super::facts::ahead;
+use super::facts::{Hashed, Read, ahead};
 use super::listed::{Listed, Said, Wanted, beside};
 use super::threads::Threads;
 use crate::profile::LeftOut;
@@ -72,15 +73,6 @@ impl AsRead {
             .collect()
     }
 
-    /// Returns how many files of the codebase stand at paths through links: those that hold the bytes of a file at another path (1.57 and 1.58 of `docs/spec/graph.md`).
-    #[cfg(test)]
-    pub(crate) fn through_links(&self) -> usize {
-        self.bytes_of
-            .iter()
-            .filter(|(path, of)| path.as_bytes() != of.as_bytes())
-            .count()
-    }
-
     /// Returns the paths of the capped files, each read but for its part past a cap.
     pub(crate) fn capped(&self) -> Vec<String> {
         self.files
@@ -130,10 +122,11 @@ pub(crate) fn read(
         projects,
         threads,
         cache,
+        &Read::new(),
     )
 }
 
-/// Returns the codebase that `listed` lists of `through`, the tree `tree` read through its links, each of its files read by `parser` on `threads` threads, or taken from `cache` where one is given and holds it, and each project's file by `projects`.
+/// Returns the codebase that `listed` lists of `through`, the tree `tree` read through its links, each of its files read by `parser` on `threads` threads, or taken from `cache` where one is given and holds it, and each project's file by `projects`; a file that `hashed` holds was read before, for the key of a kept graph, and is not read again where what it gave is enough.
 ///
 /// The tree's entries are read through their links by
 /// [`read_through`](ports::read_through), from the entries alone (1.33 of
@@ -151,7 +144,9 @@ pub(crate) fn read(
 /// The bytes of a file are asked of the tree by the path at which the
 /// tree lists it, never by a path through a link, which no tree answers
 /// for; and they are read, and their facts extracted, once for each file
-/// whose bytes are held, at however many paths it stands. They are read
+/// whose bytes are held, at however many paths it stands, and never again
+/// where `hashed` holds what they gave: its content id, which takes the
+/// facts kept for it, and the bytes where they were kept. They are read
 /// ahead, on `threads` threads at once, and kept by path: the codebase,
 /// and the refusal where one file's bytes cannot be read, are the same
 /// however many threads read them, and the refusal is the one for the
@@ -182,8 +177,9 @@ pub(crate) fn read_listed(
     projects: &impl Projects,
     threads: Threads,
     cache: Option<&impl Cache>,
+    hashed: &Read<'_>,
 ) -> Result<AsRead, NotRead> {
-    let mut ahead = ahead(tree, parser, &listed.files, threads, cache);
+    let mut ahead = ahead(tree, parser, &listed.files, threads, cache, hashed);
     // The place in `files` of the first file read that holds the bytes of each listed file: a second path of those bytes takes its facts from there.
     let mut first: BTreeMap<&TreePath, usize> = BTreeMap::new();
     let mut files: Vec<(String, Facts)> = Vec::new();
@@ -205,8 +201,17 @@ pub(crate) fn read_listed(
             }
             Wanted::Project { folder, file, path } => {
                 let beside = beside(through, folder);
-                let bytes = tree.bytes(path)?;
-                contents.insert((*path).clone(), ContentId::of(&bytes));
+                let (content, bytes) = match hashed.get(*path) {
+                    Some(Hashed {
+                        content,
+                        bytes: Some(bytes),
+                    }) => (*content, Cow::Borrowed(bytes.as_slice())),
+                    Some(_) | None => {
+                        let bytes = tree.bytes(path)?;
+                        (ContentId::of(&bytes), Cow::Owned(bytes))
+                    }
+                };
+                contents.insert((*path).clone(), content);
                 let reading = projects.reading(folder, &bytes, &listed.standing, &beside);
                 stated.push(Stated {
                     folder: folder.clone(),

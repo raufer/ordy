@@ -2,11 +2,12 @@
 //! What a profile and a question take from the graph that the last run of the tree's place kept: the answer is the one that a run with no cache gives, whether the graph is taken, where nothing that linking reads changed, or not, where anything that the key holds changed. `kept_stamps.rs` holds the stamps, the record and the place.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use facts::Extractor;
+use facts::{Cap, Extractor, ParseStatus, Unparsed};
 use ports::{
     Caches, Changes, Entry, GraphKey, MemoryCache, MemoryCaches, MemoryParser, MemoryProjects,
     MemoryTree, Place, Reading, Revision, Stamp, StatedRoot, Stored, Token, Tree, TreeError,
@@ -408,4 +409,61 @@ fn a_graph_kept_by_another_reader_extractor_or_roots_is_not_taken() {
         let expected = answers(&tree, &parser_of, &projects_of, MemoryCaches::new(), asked);
         assert_eq!(answered, expected, "{member}");
     }
+}
+
+/// On a graph taken, the files not admitted and the capped ones come back in their places.
+///
+/// Scenario: the tree `shop` with two files more under `src/shop`: `broken.py`, which the grammar refuses, and `deep.py`, a part of which passes a cap of depth, is answered with counted caches in memory that hold nothing, then answered again.
+///
+/// Expected behavior:
+/// - the second run asks for no cache of the tree's facts: it takes the graph kept;
+/// - in both, the files not admitted are `src/shop/broken.py` alone, and the capped files `src/shop/deep.py` alone;
+/// - each answer is the one that a run with caches that hold nothing gives.
+#[test]
+fn on_a_graph_taken_the_files_not_admitted_and_the_capped_ones_come_back_in_their_places() {
+    let line = NonZeroU32::MIN;
+    let mut broken = importing(&[]);
+    broken.header.parse = ParseStatus::Invalid(vec![Unparsed {
+        line,
+        message: "expected an expression".to_owned(),
+    }]);
+    let mut deep = importing(&[]);
+    deep.header.caps = vec![Cap::Depth { bound: 64, line }];
+    let parser = parser()
+        .with(b"def (\n", broken)
+        .with(b"if a:\n  pass\n", deep);
+    let mut files = FILES.to_vec();
+    files.extend([
+        ("src/shop/broken.py", "def (\n"),
+        ("src/shop/deep.py", "if a:\n  pass\n"),
+    ]);
+    let tree = tree(&files, &ALIAS, &[], Some(here()));
+    let caches = Counted::default();
+    let run = |caches: Counted| answers(&tree, &parser, &projects(), caches, &Asked::at("shop"));
+
+    let first = run(caches.clone());
+    let after_first = caches.asked();
+    let second = run(caches.clone());
+
+    assert_eq!((after_first, caches.asked()), (1, 1));
+    let unread = |answers: &Answers| {
+        answers.0.as_ref().ok().map(|profile| {
+            let unread = profile.unread();
+            (unread.not_admitted().to_vec(), unread.capped().to_vec())
+        })
+    };
+    let expected = (
+        vec!["src/shop/broken.py".to_owned()],
+        vec!["src/shop/deep.py".to_owned()],
+    );
+    assert_eq!(unread(&first), Some(expected.clone()));
+    assert_eq!(unread(&second), Some(expected));
+    let none = answers(
+        &tree,
+        &parser,
+        &projects(),
+        MemoryCaches::new(),
+        &Asked::at("shop"),
+    );
+    assert_eq!((&first, &second), (&none, &none));
 }

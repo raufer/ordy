@@ -184,22 +184,28 @@ where
             tree,
             entries: &entries,
             listed: &listed,
+            threads: outside.threads,
         });
-        if let Some(taken) = here
+        let taken = here
             .as_ref()
-            .and_then(|here| build::taken(&outside.caches, here))
-        {
-            let said = listed.said(taken.projects, taken.unread);
-            let files: Vec<&str> = said
-                .bytes_of
-                .iter()
-                .map(|(path, _)| path.as_str())
-                .collect();
-            let found = build::roots_found(&files, &said.projects, given)
-                .map_err(|unfound| unbuilt(folder, &unfound))?;
-            let statements = taken.statements;
-            return Ok((taken.snapshot, said, Linked { found, statements }));
-        }
+            .map(|here| build::taken(&outside.caches, here));
+        // A graph not taken leaves what was read for its key, so that no file is read twice.
+        let hashed = match taken {
+            Some(Err(hashed)) => hashed,
+            None => build::Read::new(),
+            Some(Ok(taken)) => {
+                let said = listed.said(taken.projects, taken.unread);
+                let files: Vec<&str> = said
+                    .bytes_of
+                    .iter()
+                    .map(|(path, _)| path.as_str())
+                    .collect();
+                let found = build::roots_found(&files, &said.projects, given)
+                    .map_err(|unfound| unbuilt(folder, &unfound))?;
+                let statements = taken.statements;
+                return Ok((taken.snapshot, said, Linked { found, statements }));
+            }
+        };
         let cache = place
             .as_ref()
             .and_then(|place| outside.caches.at(place, extractor));
@@ -212,8 +218,10 @@ where
             projects,
             outside.threads,
             cache.as_ref(),
+            &hashed,
         )
         .map_err(refused)?;
+        drop(hashed);
         // What the write did, written, unchanged or not written and why, is the run's record's, which no command writes yet: the answer is the same whatever it did. It is written before linking, so that the cache's bytes are let go before linking's peak.
         let _ = cache.map(Cache::write);
         let (snapshot, said, linked) = frozen(folder, &read, given)?;

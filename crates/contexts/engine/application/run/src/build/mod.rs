@@ -22,6 +22,7 @@ mod threads;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use facts::Read;
 pub(crate) use kept::{Here, context, keep, taken};
 pub(crate) use link::{Linked, linked, roots_found};
 pub(crate) use listed::{Said, listed};

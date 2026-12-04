@@ -6,10 +6,12 @@ use std::collections::BTreeMap;
 use graph::{Snapshot, Statements};
 use ports::{Caches, Entry, GraphKey, Place, Stored, Tree, TreePath};
 
-use super::key;
+use super::key::{self, Found};
 use super::record::Record;
+use crate::build::facts::Read;
 use crate::build::listed::{Listed, Said};
 use crate::build::read::{AsRead, Stated};
+use crate::build::threads::Threads;
 
 /// Holds a graph taken from where it was kept: its snapshot, opened with every check, and what was kept beside it.
 #[derive(Debug)]
@@ -24,7 +26,7 @@ pub(crate) struct Taken {
     pub(crate) unread: (Vec<String>, Vec<String>),
 }
 
-/// Holds where a tree's graph is kept, and what the tree holds now: its place, the key's context, the tree, the entries that it lists, and what they list.
+/// Holds where a tree's graph is kept, and what the tree holds now: its place, the key's context, the tree, the entries that it lists, and what they list; and on how many threads its files are read.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Here<'a, 't, T> {
     /// The tree's place.
@@ -37,23 +39,39 @@ pub(crate) struct Here<'a, 't, T> {
     pub(crate) entries: &'a [Entry],
     /// What those entries list: the files whose bytes linking reads.
     pub(crate) listed: &'a Listed<'t>,
+    /// How many threads read its files at once.
+    pub(crate) threads: Threads,
 }
 
-/// Returns the graph that `caches` keep at `here`, where the key that the tree gives now is the key that it was kept under: none where none was kept, where what was kept cannot be read, where a file's bytes cannot be read or where the key differs. Where a file was read for its content id, for its stamp was not the one kept or not settled, the graph is kept again with the stamps that the tree gives now.
-pub(crate) fn taken<T: Tree>(caches: &impl Caches, here: &Here<'_, '_, T>) -> Option<Taken> {
+/// Returns the graph that `caches` keep at `here`, where the key that the tree gives now is the key that it was kept under; else each file read for the key, with what it gave, so that a run that links anew reads no file twice: none where no graph was kept or what was kept cannot be read, some where a file's bytes cannot be read, where the key differs or where the snapshot does not open. Where a file was read for its content id, for its stamp was not the one kept or not settled, the graph taken is kept again with the stamps that the tree gives now.
+///
+/// # Errors
+///
+/// Each file read for the key, with what it gave, where no graph is taken.
+pub(crate) fn taken<'t, T: Tree + Sync>(
+    caches: &impl Caches,
+    here: &Here<'_, 't, T>,
+) -> Result<Taken, Read<'t>> {
     let Here {
         place,
         context,
         tree,
         entries,
         listed,
+        threads,
     } = *here;
-    let record = Record::decode(caches.graph(place, context)?)?;
+    let Some(record) = caches.graph(place, context).and_then(Record::decode) else {
+        return Err(Read::new());
+    };
     let needed = listed.needed();
     let now = caches.begun();
-    let (contents, read) = key::contents(tree, &record, &needed, now)?;
+    let projects = listed.projects();
+    let Found { contents, read } = key::contents(tree, &record, &needed, &projects, now, threads);
+    let Some(contents) = contents else {
+        return Err(read);
+    };
     if key::key(context, entries, &contents) != record.key {
-        return None;
+        return Err(read);
     }
     let Record {
         key,
@@ -65,8 +83,10 @@ pub(crate) fn taken<T: Tree>(caches: &impl Caches, here: &Here<'_, '_, T>) -> Op
         snapshot,
         ..
     } = record;
-    let snapshot = Snapshot::open(snapshot).ok()?;
-    if read > 0 {
+    let Ok(snapshot) = Snapshot::open(snapshot) else {
+        return Err(read);
+    };
+    if !read.is_empty() {
         let contents: BTreeMap<&TreePath, [u8; 32]> = contents.into_iter().collect();
         let again = Record {
             key,
@@ -81,7 +101,7 @@ pub(crate) fn taken<T: Tree>(caches: &impl Caches, here: &Here<'_, '_, T>) -> Op
         // What the write did changes no answer: a graph not kept again is taken again, its files read once more.
         let _ = caches.keep_graph(place, context, &again.encode());
     }
-    Some(Taken {
+    Ok(Taken {
         snapshot,
         statements,
         projects,
@@ -102,6 +122,7 @@ pub(crate) fn keep<T: Tree>(
         tree,
         entries,
         listed,
+        ..
     } = *here;
     let (read, said) = read;
     let (statements, snapshot) = built;

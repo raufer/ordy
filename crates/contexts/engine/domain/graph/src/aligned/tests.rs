@@ -28,6 +28,36 @@ fn frozen(
     builder.freeze().unwrap()
 }
 
+/// Returns the difference of the base `old` and the head `new`, aligned:
+/// the edges removed and the edges added, each as its two paths.
+fn read(old: &Snapshot, new: &Snapshot) -> (Vec<String>, Vec<String>) {
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(old), Graph::of(new));
+    let difference = Alignment::of(base, head).difference();
+    let removed: Vec<String> = difference
+        .removed
+        .iter()
+        .map(|edge| {
+            format!(
+                "{} > {}",
+                base.path(edge.from).unwrap(),
+                base.path(edge.to).unwrap()
+            )
+        })
+        .collect();
+    let added: Vec<String> = difference
+        .added
+        .iter()
+        .map(|edge| {
+            format!(
+                "{} > {}",
+                head.path(edge.from).unwrap(),
+                head.path(edge.to).unwrap()
+            )
+        })
+        .collect();
+    (removed, added)
+}
+
 /// Two graphs are aligned by their paths: a file is paired with the other graph's file at its path, or with none.
 ///
 /// Scenario: a base of `a.py`, `b.py` and `d.py` and a head of `b.py`, `c.py` and `d.py`, each with no edge, are aligned, and each file of each is asked its pair.
@@ -178,33 +208,6 @@ fn the_difference_reads_a_target_set_by_its_files_and_never_by_its_place() {
         &[("a.py", "b.py", certain), ("a.py", "d.py", certain)],
         &[],
     );
-    let read = |old: &Snapshot, new: &Snapshot| {
-        let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(old), Graph::of(new));
-        let difference = Alignment::of(base, head).difference();
-        let removed: Vec<String> = difference
-            .removed
-            .iter()
-            .map(|edge| {
-                format!(
-                    "{} > {}",
-                    base.path(edge.from).unwrap(),
-                    base.path(edge.to).unwrap()
-                )
-            })
-            .collect();
-        let added: Vec<String> = difference
-            .added
-            .iter()
-            .map(|edge| {
-                format!(
-                    "{} > {}",
-                    head.path(edge.from).unwrap(),
-                    head.path(edge.to).unwrap()
-                )
-            })
-            .collect();
-        (removed, added)
-    };
     let expected = (
         vec!["a.py > c.py".to_owned()],
         vec!["a.py > d.py".to_owned()],
@@ -212,4 +215,52 @@ fn the_difference_reads_a_target_set_by_its_files_and_never_by_its_place() {
 
     assert_eq!(read(&first_base, &first_head), expected);
     assert_eq!(read(&second_base, &second_head), expected);
+}
+
+/// The difference pairs a target set only with one of all its files, and takes the two graphs' target sets as paired in place only where they hold the same files.
+///
+/// Scenario: two pairs of graphs, each edge certain, at import, by an import statement. In the first, a file is dropped: the base's `f.py` loads `a.py`, `b.py` and `gone.py` in one edge row, and the head, without `gone.py`, has `f.py` load `a.py` and `b.py`, a target set of the files that the base's has at the head's paths. In the second, a file is renamed in place: the base's `f.py` loads `a.py` and `c.py`, and the head's `f.py` loads `a.py` and `d.py`, `d.py` standing where `c.py` stood, so that the two graphs' target sets and edge rows are the same bytes. Each pair is aligned and asked its difference.
+///
+/// Expected behavior:
+/// - in the first, the edge removed is the base's from `f.py` to `gone.py`, and none is added;
+/// - in the second, the edge removed is the base's from `f.py` to `c.py`, and the edge added the head's from `f.py` to `d.py`.
+#[test]
+fn the_difference_pairs_a_target_set_whole_and_in_place_only_with_the_same_files() {
+    let certain = Certainty::Certain;
+    let dropped_base = frozen(
+        &["a.py", "b.py", "f.py", "gone.py"],
+        &[
+            ("f.py", "a.py", certain),
+            ("f.py", "b.py", certain),
+            ("f.py", "gone.py", certain),
+        ],
+        &[],
+    );
+    let dropped_head = frozen(
+        &["a.py", "b.py", "f.py"],
+        &[("f.py", "a.py", certain), ("f.py", "b.py", certain)],
+        &[],
+    );
+    let renamed_base = frozen(
+        &["a.py", "c.py", "f.py"],
+        &[("f.py", "a.py", certain), ("f.py", "c.py", certain)],
+        &[],
+    );
+    let renamed_head = frozen(
+        &["a.py", "d.py", "f.py"],
+        &[("f.py", "a.py", certain), ("f.py", "d.py", certain)],
+        &[],
+    );
+
+    assert_eq!(
+        read(&dropped_base, &dropped_head),
+        (vec!["f.py > gone.py".to_owned()], vec![])
+    );
+    assert_eq!(
+        read(&renamed_base, &renamed_head),
+        (
+            vec!["f.py > c.py".to_owned()],
+            vec!["f.py > d.py".to_owned()]
+        )
+    );
 }

@@ -6,7 +6,9 @@
 //! among the graph's own: every list that a snapshot keeps in the order of
 //! the files keeps its order.
 
-use std::collections::BTreeSet;
+#[cfg(test)]
+use std::cell::Cell;
+use std::collections::{BTreeSet, HashMap};
 
 use super::assumed::Overlay;
 use super::error::OverlayError;
@@ -53,15 +55,25 @@ impl<'given> Files<'given> {
     /// Returns the first path added, in order, that a file of the graph
     /// overlaid stands under, or that stands under one, with the first such
     /// file.
+    ///
+    /// The files under a path added are found by one lower-bound search of
+    /// the graph's paths and one of the paths added, both sorted; the files
+    /// above it, by one lookup in [`Folders`] for each of its folders, from
+    /// the top down. Its time is the bytes of the paths, times the
+    /// logarithm of the files.
     fn nested(&self, sections: &Sections<'_>) -> Option<(&'given str, String)> {
+        if self.added.is_empty() {
+            return None;
+        }
         let paths = sections.texts(Section::PathOffsets, Section::PathText);
-        let held =
-            |path: &str| paths.find(path).is_some() || self.added.binary_search(&path).is_ok();
+        let held = (0..paths.len()).filter_map(|file| paths.text(file));
+        let folders = Folders::of(held.chain(self.added.iter().copied()));
         for path in &self.added {
             let folder = format!("{path}/");
             let (mut first, mut high) = (0, paths.len());
             while first < high {
                 let middle = first + (high - first) / 2;
+                read(folder.len());
                 if paths
                     .bytes(middle)
                     .is_some_and(|text| text < folder.as_bytes())
@@ -72,15 +84,16 @@ impl<'given> Files<'given> {
                 }
             }
             let under_held = paths.text(first).filter(|text| text.starts_with(&folder));
+            let under = self.added.partition_point(|other| {
+                read(folder.len());
+                other.as_bytes() < folder.as_bytes()
+            });
             let under_added = self
                 .added
-                .iter()
-                .find(|other| other.starts_with(&folder))
+                .get(under)
+                .filter(|other| other.starts_with(&folder))
                 .copied();
-            let above = path
-                .match_indices('/')
-                .map(|(at, _)| path.get(..at).unwrap_or_default())
-                .find(|above| held(above));
+            let above = folders.file_above(path);
             let others = [under_held, under_added, above];
             if let Some(other) = others.into_iter().flatten().min() {
                 return Some((path, other.to_owned()));
@@ -187,4 +200,77 @@ impl<'given> Files<'given> {
         let file = self.places.binary_search(&place).ok()?;
         u32::try_from(file).ok()
     }
+}
+
+/// The files of the graph overlaid, the graph's and those added, as a tree
+/// of their names: each name keyed by the folder that holds it. A file
+/// above a path is found by one lookup for each of the path's folders, from
+/// the top down, each reading that folder's own name and never the whole
+/// path to it.
+struct Folders<'text> {
+    /// Each name, by the number of the folder that holds it, 0 for the
+    /// top: the number of the folder that it names, and whether a file
+    /// stands at it.
+    names: HashMap<(usize, &'text str), (usize, bool)>,
+}
+
+impl<'text> Folders<'text> {
+    /// Returns the tree of the names of `paths`.
+    fn of(paths: impl Iterator<Item = &'text str>) -> Self {
+        let mut names = HashMap::new();
+        for path in paths {
+            let mut folder = 0;
+            let mut rest = path.split('/').peekable();
+            while let Some(name) = rest.next() {
+                read(name.len() + 1);
+                let next = names.len() + 1;
+                let entry: &mut (usize, bool) =
+                    names.entry((folder, name)).or_insert((next, false));
+                entry.1 |= rest.peek().is_none();
+                folder = entry.0;
+            }
+        }
+        Self { names }
+    }
+
+    /// Returns the first file, from the top down, that `path` stands
+    /// under; none where no file of the tree holds it.
+    fn file_above<'path>(&self, path: &'path str) -> Option<&'path str> {
+        let mut folder = 0;
+        let mut start = 0;
+        for (end, _) in path.match_indices('/') {
+            let name = path.get(start..end)?;
+            read(name.len() + 1);
+            let (inside, file) = *self.names.get(&(folder, name))?;
+            if file {
+                return path.get(..end);
+            }
+            (folder, start) = (inside, end + 1);
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many bytes of paths the searches for nested paths of this
+    /// thread have read.
+    static READ: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Counts `bytes` more bytes of paths read by a search for nested paths:
+/// a name looked up or put in [`Folders`], or a path compared in a search,
+/// counted at the length of the path asked.
+fn read(bytes: usize) {
+    #[cfg(test)]
+    READ.with(|read| read.set(read.get() + bytes));
+    #[cfg(not(test))]
+    let _ = bytes;
+}
+
+/// Returns how many bytes of paths the searches for nested paths of this
+/// thread have read, and starts the count again.
+#[cfg(test)]
+pub(super) fn bytes_read() -> usize {
+    READ.with(Cell::take)
 }

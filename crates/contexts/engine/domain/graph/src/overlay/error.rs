@@ -44,7 +44,9 @@ impl fmt::Display for OverlayError {
             ),
             Self::Nested { path, other } => write!(
                 formatter,
-                "The overlay adds `{path}`, and `{other}` stands inside it or holds it, so that one path would be a file and a folder. Add a file at a path that no file of the graph stands under, and under no file."
+                "The overlay adds `{}`, and `{}` stands inside it or holds it, so that one path would be a file and a folder. Add a file at a path that no file of the graph stands under, and under no file.",
+                path.escape_debug(),
+                other.escape_debug()
             ),
             Self::NoFile { path } => write!(
                 formatter,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of an overlay on graphs made by hand: what a cut takes, what an import and a file added bring, an edge held and added, the labels and target sets that a cut empties, and a cut that names no file.
 
+use super::files::bytes_read;
 use crate::line::numbered as line;
 use crate::{
     Builder, Certainty, Graph, Head, Kind, Loads, Overlay, OverlayError, PARENT_PACKAGE, Snapshot,
@@ -318,12 +319,13 @@ fn a_path_that_is_no_path_of_a_file_is_refused_as_it_is_said() {
 
 /// A path added and a file of the graph overlaid that stand one inside the other are refused where the overlay is written, with both paths.
 ///
-/// Scenario: the graph of four files, `tests/test_a.py` among them, is overlaid three ways: with the file `tests`, a folder that holds `tests/test_a.py`; with an import from `b.py` of `a.py/x.py`, under the file `a.py`; and with the files `new` and `new/x.py`, which both stand added.
+/// Scenario: the graph of four files, `tests/test_a.py` among them, is overlaid four ways: with the file `tests`, a folder that holds `tests/test_a.py`; with an import from `b.py` of `a.py/x.py`, under the file `a.py`; with the files `new` and `new/x.py`, which both stand added; and with the files `a\tb` and `a\tb/x.py`, a tab in their first name.
 ///
 /// Expected behavior:
 /// - the first is refused as `tests` beside `tests/test_a.py`;
 /// - the second as `a.py/x.py` beside `a.py`;
-/// - the third as `new` beside `new/x.py`.
+/// - the third as `new` beside `new/x.py`;
+/// - the fourth with a message that gives both paths escaped, `a\\tb` and `a\\tb/x.py`.
 #[test]
 fn a_file_and_a_folder_at_one_path_are_refused_where_the_overlay_is_written() {
     let snapshot = graph();
@@ -352,4 +354,39 @@ fn a_file_and_a_folder_at_one_path_are_refused_where_the_overlay_is_written() {
         refused(&["new", "new/x.py"], &[]),
         nested("new", "new/x.py")
     );
+    let message = refused(&["a\tb", "a\tb/x.py"], &[]).to_string();
+    assert!(message.contains("`a\\tb`"), "{message}");
+    assert!(message.contains("`a\\tb/x.py`"), "{message}");
+}
+
+/// The search for nested paths reads the bytes of the paths a number of times that grows with the logarithm of the files, and never with the files or with a path's depth.
+///
+/// Scenario: the graph of four files is overlaid twice, the count of bytes read by the search started afresh each time: with 4,096 files added side by side, `q/00000.py` to `q/04095.py`; and with one file added at the depth of 20,000 folders, `x/x/…/x/y.py`.
+///
+/// Expected behavior:
+/// - each overlay is written;
+/// - for each, the bytes read are at most the bytes of the paths of the graph overlaid, each with one byte for its end, times twice the sum of 2 and the base-2 logarithm of its files: a search that compared each path added with every other, or each folder above a path with the whole path to it, reads thousands of times more.
+#[test]
+fn the_search_for_nested_paths_reads_each_path_a_logarithmic_number_of_times() {
+    let snapshot = graph();
+    let base: Graph<'_, Head> = Graph::of(&snapshot);
+    let held = ["a.py", "b.py", "c.py", "tests/test_a.py"];
+    let side_by_side: Vec<String> = (0..4096).map(|file| format!("q/{file:05}.py")).collect();
+    let deep = vec![format!("{}y.py", "x/".repeat(20_000))];
+
+    for added in [side_by_side, deep] {
+        let mut overlay = Overlay::default();
+        for path in &added {
+            overlay.file(path).unwrap();
+        }
+        let _ = bytes_read();
+        base.overlaid(&overlay).unwrap();
+        let read = bytes_read();
+
+        let paths = held.iter().copied().chain(added.iter().map(String::as_str));
+        let bytes: usize = paths.map(|path| path.len() + 1).sum();
+        let files = held.len() + added.len();
+        let bound = bytes * 2 * (files.ilog2() as usize + 2);
+        assert!(read <= bound, "{read} bytes read, at most {bound}");
+    }
 }

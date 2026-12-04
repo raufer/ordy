@@ -114,7 +114,11 @@ pub(super) fn outcome(folder: &Folder, memory: &[u8], begun: i128) -> Result<Out
 /// # Errors
 ///
 /// Where the repository gives no working tree.
-pub(super) fn next(folder: &Folder, memory: &[u8], begun: i128) -> Result<Option<Outcome>, TreeError> {
+pub(super) fn next(
+    folder: &Folder,
+    memory: &[u8],
+    begun: i128,
+) -> Result<Option<Outcome>, TreeError> {
     let Some(again) = listings(folder, memory, begun)?.memory else {
         return Ok(None);
     };

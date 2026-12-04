@@ -26,16 +26,16 @@ fn after(name: &str, change: Change) -> Option<Outcome> {
     outcome(&folder, &memory, LATER).ok()
 }
 
-/// A name added, removed or renamed in a folder after a memory was kept is listed as a tree given no memory lists it.
+/// A file's name added, removed or renamed in a folder after a memory was kept is listed as a tree given no memory lists it.
 ///
-/// Scenario: on fresh checkouts of the shape, each with its memory kept: nothing is changed; `pkg/new.py` is added; `pkg/a.py` is removed; it is renamed `pkg/c.py`; it is renamed `pkg/A.py`, in another case, in a repository that then states that it ignores case, as git sets one up on a disk that folds case; a folder `pkg/fresh` with a file is added; a link `pkg/k` to `sub` is added; and `pkg/sub/new.py` is added, beneath a folder whose own names do not change. Each tree is then given the memory.
+/// Scenario: on fresh checkouts of the shape, each with its memory kept: nothing is changed; `pkg/new.py` is added; `pkg/a.py` is removed; it is renamed `pkg/c.py`; and it is renamed `pkg/A.py`, in another case, in a repository that then states that it ignores case, as git sets one up on a disk that folds case. Each tree is then given the memory.
 ///
 /// Expected behavior:
 /// - unchanged, the tree lists as a tree given none and as git, and keeps no memory anew;
 /// - after each change, the tree lists as a tree given none, which lists as git does but for the rename in another case, where the crate lists the name on disk, and keeps a memory anew.
 #[test]
 fn a_name_added_removed_or_renamed_is_listed_as_a_tree_given_no_memory_lists_it() {
-    let cases: [(&str, Change); 7] = [
+    let cases: [(&str, Change); 4] = [
         ("added", |top, _| {
             std::fs::write(top.join("pkg/new.py"), "new = 1\n")
         }),
@@ -48,14 +48,6 @@ fn a_name_added_removed_or_renamed_is_listed_as_a_tree_given_no_memory_lists_it(
         ("cased", |top, _| {
             states(top, "[core]\n\tignorecase = true\n");
             std::fs::rename(top.join("pkg/a.py"), top.join("pkg/A.py"))
-        }),
-        ("folder", |top, _| {
-            std::fs::create_dir(top.join("pkg/fresh"))?;
-            std::fs::write(top.join("pkg/fresh/x.py"), "x = 1\n")
-        }),
-        ("link", |top, _| symlink("sub", top.join("pkg/k"))),
-        ("below", |top, _| {
-            std::fs::write(top.join("pkg/sub/new.py"), "new = 1\n")
         }),
     ];
 
@@ -79,6 +71,43 @@ fn a_name_added_removed_or_renamed_is_listed_as_a_tree_given_no_memory_lists_it(
             Some(Outcome {
                 as_fresh: true,
                 as_git: name != "cased",
+                kept: true,
+            }),
+            "{name}"
+        );
+    }
+}
+
+/// A folder or a link added in a folder after a memory was kept, or a name added beneath it, is listed as a tree given no memory lists it.
+///
+/// Scenario: on fresh checkouts of the shape, each with its memory kept: a folder `pkg/fresh` with a file is added; a link `pkg/k` to `sub` is added; and `pkg/sub/new.py` is added, beneath a folder whose own names do not change. Each tree is then given the memory.
+///
+/// Expected behavior:
+/// - after each change, the tree lists as a tree given none and as git, and keeps a memory anew.
+#[test]
+fn a_folder_or_a_link_added_or_a_name_added_beneath_is_listed_as_a_tree_given_no_memory_lists_it() {
+    let cases: [(&str, Change); 3] = [
+        ("folder", |top, _| {
+            std::fs::create_dir(top.join("pkg/fresh"))?;
+            std::fs::write(top.join("pkg/fresh/x.py"), "x = 1\n")
+        }),
+        ("link", |top, _| symlink("sub", top.join("pkg/k"))),
+        ("below", |top, _| {
+            std::fs::write(top.join("pkg/sub/new.py"), "new = 1\n")
+        }),
+    ];
+
+    let outcomes: Vec<(&str, Option<Outcome>)> = cases
+        .iter()
+        .map(|(name, change)| (*name, after(&format!("memory-names-{name}"), *change)))
+        .collect();
+
+    for (name, outcome) in outcomes {
+        assert_eq!(
+            outcome,
+            Some(Outcome {
+                as_fresh: true,
+                as_git: true,
                 kept: true,
             }),
             "{name}"

@@ -19,16 +19,18 @@
 //! states, each project stating its roots, a root judged by a path under
 //! it, nothing, a form not read or an invalid file, each file of the kind
 //! that `kind` reads, then linked and frozen. The digest is the seal, the
-//! first 8 bytes of the SHA-256, of what each input gives, each part after
-//! its length: the roots found, with the codebase's roots, the roots
-//! dropped and the projects passed over that they give, or why there are
-//! none; then why the codebase is not linked, or the statements counted,
+//! first 8 bytes of the SHA-256, of each list of `LINKER_READS` whole, what
+//! linking reads that no codebase gives, then of what each input gives,
+//! each part after its length: the roots found, with the codebase's roots,
+//! the roots dropped and the projects passed over that they give, or why
+//! there are none; then why it is not linked, or the statements counted,
 //! the names that several files bear and the snapshot's bytes or why it
 //! does not freeze. A census holds that the inputs reach every line of
-//! `pinned/census.rs`, what linking reads and what it gives, so that a
-//! change to any of them can move the digest. No input is refused for a
-//! path given twice with two kinds, and no name that an import looks up
-//! opens with a dot: the pin holds neither.
+//! `pinned/census.rs`, what linking reads and gives, and every line they
+//! reach is one of it. Of the code, the pin holds what its inputs reach; a
+//! change that gives the same for each moves nothing. No input is refused
+//! for a path given twice with two kinds, and no name that an import looks
+//! up opens with a dot: the pin holds neither.
 //!
 //! The digest moves in two ways, and the pin is written again in each, as
 //! the line that the test's message gives in place of `PINNED` below.
@@ -50,8 +52,8 @@ use facts::{
 use fastrand::Rng;
 use model::recorded::families;
 use ordy_graph::{
-    Codebase, Graph, Head, LINKER, LazyMode, Project, StatedRoot, States, Written as File, kind,
-    link, roots,
+    Codebase, Graph, Head, LINKER, LINKER_READS, LazyMode, Project, StatedRoot, States,
+    Written as File, kind, link, roots,
 };
 
 use crate::recorded::facts_of;
@@ -63,19 +65,16 @@ mod census;
 use census::{CENSUS, census};
 
 /// What linking gives over the inputs below, as a digest, with the number
-/// of linking that gave it. A change to what it gives moves the digest, and
-/// the test fails until [`LINKER`] is raised and this pin is written again
-/// at the raised number, as the test's message gives it; a digest moved
-/// with nothing that it gives changed, by the toolchain, the random
-/// generator, the seal, the layout of a snapshot or the inputs, is written
-/// again at the same number, with the reason in that change.
-const PINNED: (u32, &str) = (1, "dd7cd963576473b4");
+/// of linking that gave it: written again at a raised number, or at the
+/// same one with the reason in the change, as the module's doc says.
+const PINNED: (u32, &str) = (1, "500d913598381db2");
 
 /// The files that a varied codebase holds beside its own: a name that
 /// `kind` reads as a test file's in each of its ways, a test folder that is
-/// not the first, names that are close to those ways and are none, and a
-/// folder whose name is a keyword.
-const TESTS: [&str; 10] = [
+/// not the first, names that are close to those ways and are none, a
+/// folder whose name opens with that of a test folder, and a folder whose
+/// name is a keyword.
+const TESTS: [&str; 11] = [
     "tests/drawn.py",
     "test_drawn.py",
     "drawn_test.py",
@@ -85,6 +84,7 @@ const TESTS: [&str; 10] = [
     "testing.py",
     "latest.py",
     "tests.py",
+    "tests_x/drawn.py",
     "async/drawn.py",
 ];
 
@@ -446,15 +446,19 @@ fn digest(parts: &[Vec<u8>]) -> String {
 
 /// What linking gives over the fixed inputs moves only with linking's number, as the pin beside `LINKER` holds them.
 ///
-/// Scenario: the inputs are 120 codebases of each of the three kinds that `written.rs` draws, from the seed 218, each as drawn and varied so that its statements stand in every guard, its packages define classes and functions, `__path__` by a function, names under `if TYPE_CHECKING:` and `__getattr__` by an import, its lists of lazy modules are extended, set twice, guarded, written after the imports, removed from and deleted, an import names `a.b.__init__` and one file in seven is not read, beside the ten files of `TESTS`, each importing five roots of the standard library; each project's file drawn to state its roots, a root judged by a path under it, a root stated twice, nothing, a form not read or an invalid file; the six cases written by hand; and each tree of the reference model's recorded families, under its roots given in their first order and under its projects; each is read by `roots`, `kind` and `link` and frozen, and what it gives is sealed, each part after its length.
+/// Scenario: the inputs are 120 codebases of each of the three kinds that `written.rs` draws, from the seed 218, each as drawn and varied so that its statements stand in every guard, its packages define classes and functions, `__path__` by a function, names under `if TYPE_CHECKING:` and `__getattr__` by an import, its lists of lazy modules are extended, set twice, guarded, written after the imports, removed from and deleted, an import names `a.b.__init__` and one file in seven is not read, beside the eleven files of `TESTS`, each importing five roots of the standard library; each project's file drawn to state its roots, a root judged by a path under it, a root stated twice, nothing, a form not read or an invalid file; the nine cases written by hand; and each tree of the reference model's recorded families, under its roots given in their first order and under its projects; each is read by `roots`, `kind` and `link` and frozen, and what it gives is sealed, each part after its length, after each list of `LINKER_READS` whole.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `LINKER` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where what linking gives changed, or the line to write at the same number where nothing did, with the reason in the change;
 /// - otherwise the pin is `LINKER`'s number and the digest, and the message gives the line to write where they differ;
-/// - the inputs reach every line of the census, what linking reads and what it gives.
+/// - the inputs reach every line of the census, what linking reads and what it gives;
+/// - every line that the inputs reach is a line of the census.
 #[test]
 fn what_linking_gives_moves_only_with_its_number() {
-    let mut parts = Vec::new();
+    let mut parts: Vec<Vec<u8>> = LINKER_READS
+        .iter()
+        .map(|list| format!("{list:?}").into_bytes())
+        .collect();
     let mut reached = BTreeSet::new();
     for input in inputs() {
         let (given, lines) = given(&input);
@@ -465,6 +469,11 @@ fn what_linking_gives_moves_only_with_its_number() {
         .iter()
         .copied()
         .filter(|line| !reached.contains(line))
+        .collect();
+    let unnamed: Vec<&str> = reached
+        .iter()
+        .copied()
+        .filter(|line| !CENSUS.contains(line))
         .collect();
     let digest = digest(&parts);
     let number = LINKER;
@@ -483,5 +492,9 @@ fn what_linking_gives_moves_only_with_its_number() {
     assert!(
         lacking.is_empty(),
         "No input reaches {lacking:?}: add one that does."
+    );
+    assert!(
+        unnamed.is_empty(),
+        "The inputs reach {unnamed:?}, which no line of the census names: add each to `CENSUS` in `tests/it/link/pinned/census.rs`."
     );
 }

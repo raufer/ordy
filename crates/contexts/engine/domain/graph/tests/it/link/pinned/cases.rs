@@ -85,12 +85,27 @@ fn case(files: Vec<(&str, Facts)>, given: &[&str], projects: Vec<(&str, States)>
     }
 }
 
+/// Returns the facts of a package's file that binds `core` on its first
+/// line and again on its second, and imports `core` from itself on the
+/// first: the name is made by the import's line.
+fn bound_twice() -> Facts {
+    let core = (Defined::Assignment, "core", false);
+    let mut facts = holding(&[from("pkg", "core")], &[core, core]);
+    if let Some(second) = facts.definitions.last_mut() {
+        second.place.line = NonZeroU32::MIN.saturating_add(1);
+    }
+    facts
+}
+
 /// Returns the cases written by hand of names, each for a reading that no
 /// drawn codebase meets: a package's file that defines `__path__` by a
 /// function, beside a portion of its package under another root; names that
 /// a package's file defines under `if TYPE_CHECKING:` alone, imported from
-/// it; and `pkg.__init__` imported as a module and as a name, beside a
-/// folder `__init__`.
+/// it; `pkg.__init__` imported as a module and as a name, beside a folder
+/// `__init__`; a package's file that binds a name twice and imports it
+/// from itself between, beside the module of that name; and a folder named
+/// as a package of the standard library, with no `__init__.py`, which
+/// lacks the module that an import names under it.
 fn of_names() -> Vec<Input> {
     let none = || holding(&[], &[]);
     vec![
@@ -147,12 +162,31 @@ fn of_names() -> Vec<Input> {
             &["."],
             Vec::new(),
         ),
+        case(
+            vec![
+                ("pkg/__init__.py", bound_twice()),
+                ("pkg/core.py", none()),
+                ("user.py", holding(&[from("pkg", "core")], &[])),
+            ],
+            &["."],
+            Vec::new(),
+        ),
+        case(
+            vec![
+                ("xml/own.py", none()),
+                ("main.py", holding(&[module("xml.etree.ElementTree")], &[])),
+            ],
+            &["."],
+            Vec::new(),
+        ),
     ]
 }
 
 /// Returns the cases written by hand of roots, each for a reading that no
 /// drawn codebase meets: projects inside projects, a `src` folder in the
-/// innermost; a root judged by a file; and a root that two projects give.
+/// innermost; a root judged by a file; a root that two projects give; and
+/// a root beside a folder whose name opens with the root's, which holds a
+/// package that binds a name and imports it from itself.
 fn of_roots() -> Vec<Input> {
     let none = || holding(&[], &[]);
     vec![
@@ -195,6 +229,23 @@ fn of_roots() -> Vec<Input> {
                 (".", States::Roots(vec![StatedRoot::itself("lib")])),
                 ("lib", States::Nothing),
             ],
+        ),
+        case(
+            vec![
+                ("lib/a.py", holding(&[module("_extra.m")], &[])),
+                ("lib_extra/m.py", none()),
+                (
+                    "lib_extra/pkg/__init__.py",
+                    holding(
+                        &[from("lib_extra.pkg", "core")],
+                        &[(Defined::Assignment, "core", false)],
+                    ),
+                ),
+                ("lib_extra/pkg/core.py", none()),
+                ("user.py", holding(&[from("lib_extra.pkg", "core")], &[])),
+            ],
+            &[".", "lib"],
+            Vec::new(),
         ),
     ]
 }

@@ -19,11 +19,11 @@
 //!
 //! let file = b"[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build.targets.wheel]\npackages = [\"src\"]\n";
 //!
-//! let paths = vec!["members/product/src/__init__.py".to_owned()];
+//! let paths = vec!["packages/app/src/__init__.py".to_owned()];
 //!
-//! let reading = ProjectFiles.reading("members/product", file, &paths, &[]);
+//! let reading = ProjectFiles.reading("packages/app", file, &paths, &[]);
 //!
-//! let stated = StatedRoot::judged_by("members/product", "members/product/src");
+//! let stated = StatedRoot::judged_by("packages/app", "packages/app/src");
 //! assert_eq!(Some(reading), stated.map(|stated| Reading::Roots(vec![stated])));
 //! ```
 

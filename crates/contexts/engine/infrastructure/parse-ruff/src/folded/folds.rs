@@ -7,7 +7,7 @@ use ruff_python_ast::{Expr, Stmt};
 
 use super::anchor::Start;
 use super::forms::Folder;
-use super::fuel::characters;
+use super::fuel::weight;
 use super::gather::Gather;
 use super::kept;
 use super::scopes::Unseen;
@@ -60,7 +60,7 @@ pub(crate) fn folds(statements: &[Stmt], bytes: usize, left_out: &[usize]) -> Fo
         // The facts' copy burns what it copies, so that a value shared by
         // many names is kept no more often than the fuel pays for.
         if let Some((start, values)) = kept::kept(&folding)
-            && folder.fuel.burns(characters(&folding.rest))
+            && folder.fuel.burns(weight(&folding.rest))
         {
             kept.push((std::ptr::from_ref(expression).addr(), start, values));
         }

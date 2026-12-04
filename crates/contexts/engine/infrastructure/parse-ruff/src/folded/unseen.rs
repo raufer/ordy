@@ -6,13 +6,17 @@
 //! a star import, a statement that is not read, and a read of `globals`,
 //! `locals`, `vars`, `exec` or `eval`, bare or as an attribute of
 //! `builtins` (or `__builtins__`), save a call of `exec` or `eval` that
-//! gives the code a namespace built in place (`expressions.rs`); by
-//! `sys.modules`, which reaches the module itself; and by a function's
-//! `__globals__` or a frame's `f_globals`, read on any object. A frame's
-//! `f_locals` may bind every scope's names: a function's too. `sys` and
-//! `builtins` are also each name that an import of the module binds, and
-//! an import of `sys.modules`, or of one of those five from `builtins`, is
-//! itself such a write.
+//! gives the code a namespace built in place (`expressions.rs`); by a
+//! write through a module that `sys.modules` gives, by a subscript or
+//! `.get(…)`: an attribute assigned or deleted on it, `setattr` or
+//! `delattr` given it, or its `__dict__` read; and by a function's
+//! `__globals__` or a frame's `f_globals`, read on any object. Any other
+//! use of `sys.modules`, a read, `in`, `.pop`, a patch of the mapping
+//! itself, keeps the file's names. A frame's `f_locals` may bind every
+//! scope's names: a function's too. `sys` and `builtins` are also each name
+//! that an import of the module binds, `sys.modules` each name that an
+//! import of it from `sys` binds, and an import of one of those five from
+//! `builtins` is itself such a write.
 
 use std::collections::HashSet;
 
@@ -22,11 +26,13 @@ use super::scopes::Unseen;
 /// text does not say.
 const WRITERS: [&str; 5] = ["eval", "exec", "globals", "locals", "vars"];
 
-/// The module whose attribute is read, as a chain of attributes names it.
+/// What a name may be, through which a write reaches a module's names.
 #[derive(Clone, Copy)]
-enum Through {
+pub(super) enum Through {
     /// `sys`, whose `modules` holds the module itself.
     System,
+    /// `sys.modules`, imported under this name.
+    Modules,
     /// `builtins`, whose writers are the bare names'.
     Builtins,
 }
@@ -40,6 +46,8 @@ pub(super) struct Writes<'a> {
     systems: HashSet<&'a str>,
     /// The names that an import binds to `builtins`.
     builtins: HashSet<&'a str>,
+    /// The names that an import binds to `sys.modules`.
+    modules: HashSet<&'a str>,
     /// Each name whose attribute was read, where the attribute writes
     /// through the module that the name may be.
     reached: Vec<(&'a str, Through)>,
@@ -64,9 +72,6 @@ impl<'a> Writes<'a> {
         match attribute {
             "f_locals" => self.may(Unseen::Every),
             "f_globals" | "__globals__" => self.may(Unseen::Namespaces),
-            "modules" => self
-                .reached
-                .extend(owner.map(|owner| (owner, Through::System))),
             _ if WRITERS.contains(&attribute) => {
                 self.reached
                     .extend(owner.map(|owner| (owner, Through::Builtins)));
@@ -88,15 +93,21 @@ impl<'a> Writes<'a> {
         }
     }
 
-    /// Keeps an import of `name` from the module `module`.
-    pub(super) fn import_from(&mut self, module: &str, name: &str) {
-        let writes = match module {
-            "sys" => name == "modules",
-            "builtins" => WRITERS.contains(&name),
-            _ => false,
-        };
-        if writes {
-            self.may(Unseen::Namespaces);
+    /// Keeps a write through a module that `sys.modules` gives, the mapping
+    /// read on the name `owner`, which may be `through`.
+    pub(super) fn module(&mut self, owner: &'a str, through: Through) {
+        self.reached.push((owner, through));
+    }
+
+    /// Keeps an import of `name` from the module `module`, which binds
+    /// `bound`.
+    pub(super) fn import_from(&mut self, module: &str, name: &str, bound: &'a str) {
+        match module {
+            "sys" if name == "modules" => {
+                self.modules.insert(bound);
+            }
+            "builtins" if WRITERS.contains(&name) => self.may(Unseen::Namespaces),
+            _ => {}
         }
     }
 
@@ -104,6 +115,7 @@ impl<'a> Writes<'a> {
     pub(super) fn settled(&self) -> Unseen {
         let reached = self.reached.iter().any(|(owner, through)| match through {
             Through::System => *owner == "sys" || self.systems.contains(owner),
+            Through::Modules => self.modules.contains(owner),
             Through::Builtins => {
                 matches!(*owner, "builtins" | "__builtins__") || self.builtins.contains(owner)
             }

@@ -191,41 +191,6 @@ fn the_folding_of_a_file_makes_at_most_its_fuel() {
     );
 }
 
-/// The names that a scope declares `global` or `nonlocal` are looked up in a set, never looked through.
-///
-/// Scenario: a function `f` declares 40,000 names `global` in one statement, assigns each a string and then writes `f"{n0}.x"`; a function `g` assigns 40,000 names, and its inner function `h` declares them all `nonlocal`, assigns each and writes `f"{m0}.y"`. A reading that looked each name up through the names declared spends 13 seconds of a release build on twice as many, and a test's build is slower, where a test may take 4.
-///
-/// Expected behavior:
-/// - the file is read whole;
-/// - neither string is kept: each name is bound in a scope that it is no plain assignment of, and is any string.
-#[test]
-fn the_names_declared_global_or_nonlocal_are_looked_up_in_a_set() {
-    const SIZE: usize = 40_000;
-    let names =
-        |letter: char| -> Vec<String> { (0..SIZE).map(|at| format!("{letter}{at}")).collect() };
-    let assigned = |names: &[String], indent: &str| -> String {
-        names
-            .iter()
-            .map(|name| format!("{indent}{name} = \"a.b\"\n"))
-            .collect::<Vec<_>>()
-            .concat()
-    };
-    let (globals, nonlocals) = (names('n'), names('m'));
-    let text = format!(
-        "def f():\n    global {}\n{}    f\"{{n0}}.x\"\ndef g():\n{}    def h():\n        nonlocal {}\n{}        f\"{{m0}}.y\"\n",
-        globals.join(", "),
-        assigned(&globals, "    "),
-        assigned(&nonlocals, "    "),
-        nonlocals.join(", "),
-        assigned(&nonlocals, "        "),
-    );
-
-    let facts = extract(text.as_bytes());
-
-    assert_eq!(facts.header.caps, []);
-    assert_eq!(facts.folded, []);
-}
-
 /// The facts keep a value that many names share no more often than the fuel pays for: each copy burns its characters.
 ///
 /// Scenario: a module assigns `W` a value of 64 strings of 996 characters each, by six conditionals in a row, and `A = __name__ + "." + W`; then 2,000 functions each return `f"{A}"`, a value that starts with the module's anchor and is kept in each function's body, where nothing but the facts' copy burns, since `A`'s value is shared.

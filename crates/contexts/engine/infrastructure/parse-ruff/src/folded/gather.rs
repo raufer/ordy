@@ -18,7 +18,7 @@ use ruff_python_ast::{
 };
 
 use super::expressions::Step;
-use super::scopes::{How, Kind, Name, Private, Scope, Scopes, Unseen};
+use super::scopes::{Declared, How, Kind, Name, Private, Scope, Scopes, Unseen};
 use super::unseen::Writes;
 use crate::walk::written_as;
 
@@ -28,7 +28,7 @@ pub(super) type Candidate<'a> = (u32, &'a Expr, usize);
 
 /// How a scope declares a name that it does not bind itself.
 #[derive(Clone, Copy)]
-enum Declared {
+enum Declaration {
     /// `global`.
     Global,
     /// `nonlocal`.
@@ -114,9 +114,10 @@ impl<'a> Gather<'a> {
         let Some(here) = self.scopes.get(scope) else {
             return;
         };
-        if scope != 0 && here.globals.contains(&name) {
+        let declared = Declared(name.clone());
+        if scope != 0 && here.globals.contains(&declared) {
             self.bindings.push((0, name, How::Other));
-        } else if here.nonlocals.contains(&name) {
+        } else if here.nonlocals.contains(&declared) {
             let mut around = here.parent;
             while let Some(index) = around
                 && let Some(found) = self.scopes.get(index)
@@ -210,9 +211,9 @@ impl<'a> Gather<'a> {
                 }
             }
             Stmt::ImportFrom(import) => self.import_from(import, scope),
-            Stmt::Global(global) => self.declare(scope, &global.names, Declared::Global),
+            Stmt::Global(global) => self.declare(scope, &global.names, Declaration::Global),
             Stmt::Nonlocal(nonlocal) => {
-                self.declare(scope, &nonlocal.names, Declared::Nonlocal);
+                self.declare(scope, &nonlocal.names, Declaration::Nonlocal);
             }
             Stmt::Expr(expression) => self.expression(&expression.value, scope),
             Stmt::Pass(_) | Stmt::Break(_) | Stmt::Continue(_) | Stmt::IpyEscapeCommand(_) => {}
@@ -221,15 +222,15 @@ impl<'a> Gather<'a> {
 
     /// Keeps that the scope at `scope` declares each of `names` as `how`
     /// says, a private name renamed as the scope renames it.
-    fn declare(&mut self, scope: usize, names: &'a [Identifier], how: Declared) {
-        let names: Vec<Name<'a>> = names
+    fn declare(&mut self, scope: usize, names: &'a [Identifier], how: Declaration) {
+        let names: Vec<Declared<'a>> = names
             .iter()
-            .map(|name| self.named(scope, name.id.as_str()))
+            .map(|name| Declared(self.named(scope, name.id.as_str())))
             .collect();
         if let Some(here) = self.scopes.get_mut(scope) {
             match how {
-                Declared::Global => here.globals.extend(names),
-                Declared::Nonlocal => here.nonlocals.extend(names),
+                Declaration::Global => here.globals.extend(names),
+                Declaration::Nonlocal => here.nonlocals.extend(names),
             }
         }
     }
@@ -331,9 +332,6 @@ impl<'a> Gather<'a> {
         }
         for alias in &import.names {
             let name = alias.name.id.as_str();
-            if import.level == 0 {
-                self.writes.import_from(module, name);
-            }
             if name == "*" {
                 self.writes.may(Unseen::Namespaces);
             } else if !name.is_empty() {
@@ -343,6 +341,9 @@ impl<'a> Gather<'a> {
                 }
                 .binds();
                 if let Some(bound) = binds {
+                    if import.level == 0 {
+                        self.writes.import_from(module, name, bound);
+                    }
                     self.bind(scope, bound, How::Import(alias.range.start().to_u32()));
                 }
             }

@@ -13,7 +13,7 @@
 //! its first computed part reads as the start of a dotted name.
 
 use ruff_python_ast::{
-    Comprehension, Expr, ExprCall, ExprContext, ExprLambda, FStringPartRef,
+    Comprehension, Expr, ExprAttribute, ExprCall, ExprContext, ExprLambda, FStringPartRef,
     InterpolatedStringElement, InterpolatedStringElements, Operator, Pattern,
 };
 
@@ -21,6 +21,7 @@ use super::candidate::{computed, head, start};
 use super::gather::Gather;
 use super::kept::begins;
 use super::scopes::{How, Kind};
+use super::unseen::Through;
 
 /// Where an expression stands among the operands of computed strings.
 #[derive(Clone, Copy)]
@@ -193,15 +194,7 @@ impl<'a> Gather<'a> {
             Expr::Yield(yielded) => self.push(yielded.value.as_deref(), scope, FREE),
             Expr::YieldFrom(yielded) => self.push([&*yielded.value], scope, FREE),
             Expr::Compare(compared) => self.push(&compared.operands, scope, FREE),
-            Expr::Attribute(attribute) => {
-                let owner = if let Expr::Name(owner) = &*attribute.value {
-                    Some(owner.id.as_str())
-                } else {
-                    None
-                };
-                self.writes.attribute(owner, attribute.attr.id.as_str());
-                self.push([&*attribute.value], scope, FREE);
-            }
+            Expr::Attribute(attribute) => self.attribute(attribute, scope),
             Expr::Subscript(item) => self.push([&*item.value, &*item.slice], scope, FREE),
             Expr::Starred(starred) => self.push([&*starred.value], scope, FREE),
             Expr::Slice(slice) => {
@@ -262,12 +255,36 @@ impl<'a> Gather<'a> {
         let given = if folds { through } else { FREE };
         self.push(&arguments.args, scope, given);
         self.push(values, scope, given);
+        if owner.is_none()
+            && matches!(called, "setattr" | "delattr")
+            && let Some((module, through)) = arguments.args.first().and_then(given_module)
+        {
+            self.writes.module(module, through);
+        }
         let namespaced = matches!(called, "exec" | "eval") && namespaced(call);
         if !folds && !namespaced {
             self.push([function], scope, FREE);
         } else if let Some(owner) = owner {
             self.push([owner], scope, FREE);
         }
+    }
+
+    /// Adds the step of an attribute, and keeps it where it may write a
+    /// module's names: read on a frame or a function, or assigned, deleted
+    /// or its `__dict__` read on a module that `sys.modules` gives.
+    fn attribute(&mut self, attribute: &'a ExprAttribute, scope: usize) {
+        let owner = if let Expr::Name(owner) = &*attribute.value {
+            Some(owner.id.as_str())
+        } else {
+            None
+        };
+        let attr = attribute.attr.id.as_str();
+        self.writes.attribute(owner, attr);
+        let writes = !matches!(attribute.ctx, ExprContext::Load) || attr == "__dict__";
+        if writes && let Some((owner, through)) = given_module(&attribute.value) {
+            self.writes.module(owner, through);
+        }
+        self.push([&*attribute.value], scope, FREE);
     }
 
     /// Binds `name`, which `:=` binds in the scope at `scope`: in the
@@ -417,4 +434,30 @@ fn namespaced(call: &ExprCall) -> bool {
             .map(|keyword| &keyword.value)
     });
     globals.is_some_and(|globals| matches!(globals, Expr::Dict(_) | Expr::DictComp(_)))
+}
+
+/// Returns the name on which `sys.modules` is read where `expression` is a
+/// module that the mapping gives, by a subscript or `.get(…)`, with what the
+/// name may be: `sys`, whose `modules` it reads, or the mapping itself.
+fn given_module(expression: &Expr) -> Option<(&str, Through)> {
+    let mapping = if let Expr::Subscript(item) = expression {
+        &*item.value
+    } else if let Expr::Call(call) = expression
+        && let Expr::Attribute(method) = &*call.func
+        && method.attr.id.as_str() == "get"
+    {
+        &*method.value
+    } else {
+        return None;
+    };
+    if let Expr::Attribute(modules) = mapping
+        && modules.attr.id.as_str() == "modules"
+        && let Expr::Name(owner) = &*modules.value
+    {
+        return Some((owner.id.as_str(), Through::System));
+    }
+    if let Expr::Name(mapping) = mapping {
+        return Some((mapping.id.as_str(), Through::Modules));
+    }
+    None
 }

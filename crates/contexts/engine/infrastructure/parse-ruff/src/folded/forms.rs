@@ -385,23 +385,30 @@ impl<'a, 's> Folder<'a, 's> {
         made
     }
 
-    /// Returns the characters of the values that the names folded so far
-    /// hold, each value counted once however many names share it: a copy
-    /// of a value where a name reads another would count again.
+    /// Returns how many strings the values of the names folded so far hold,
+    /// and their bytes, each value counted once however many names share
+    /// it: a copy of a value where a name reads another would count again.
     #[cfg(test)]
     #[expect(
         clippy::iter_over_hash_type,
         reason = "a sum of the values, which no order changes"
     )]
-    pub(super) fn held(&self) -> u64 {
+    pub(super) fn held(&self) -> (u64, u64) {
         let mut counted = std::collections::BTreeSet::new();
-        let mut characters = 0;
+        let (mut strings, mut bytes) = (0, 0);
         for folding in self.memo.values() {
             if counted.insert(std::rc::Rc::as_ptr(&folding.rest).addr()) {
-                characters += super::fuel::characters(&folding.rest);
+                let texts: Vec<&str> = match folding.rest.shape() {
+                    fold::Shape::Exact(text) => vec![text],
+                    fold::Shape::Several(many) => many.iter().map(String::as_str).collect(),
+                    fold::Shape::Open { prefix, suffix } => vec![prefix, suffix],
+                    fold::Shape::Nothing | fold::Shape::Anything => Vec::new(),
+                };
+                strings += texts.len() as u64;
+                bytes += texts.iter().map(|text| text.len() as u64).sum::<u64>();
             }
         }
-        characters
+        (strings, bytes)
     }
 }
 

@@ -1,37 +1,42 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The fuel of one file: how many characters its folding may make.
+//! The fuel of one file: how many bytes of strings its folding may make.
 //!
 //! Each operation of `ordy-fold` makes at most a width's strings and
 //! characters, but a file may hold many such operations in a row: the
-//! fuel bounds them all, 64 characters for each byte of the file and
-//! 4,096 besides. Each operation burns, before it runs, the most that it
-//! may make: a literal its characters; a join the characters of the two
-//! values; a concatenation the same, and for each pair that it may write,
-//! at most one more than the width's strings, the longest of each side.
-//! Once the fuel cannot pay for an operation, that operation and every one
-//! after it in the file gives any string, which every string that its
-//! expression can be is: nothing is left out of the facts, so the fuel is
-//! no cap.
+//! fuel bounds them all, 64 bytes for each byte of the file and 4,096
+//! besides. A string weighs its bytes and [`STRING`] more, what holding it
+//! costs whatever its length. Each operation burns, before it runs, the
+//! most that it may make: a literal its weight; a join the weights of the
+//! two values; a concatenation the same, and for each pair that it may
+//! write, at most one more than the width's strings, a string as heavy as
+//! the longest of each side together. Once the fuel cannot pay for an
+//! operation, that operation and every one after it in the file gives any
+//! string, which every string that its expression can be is: nothing is
+//! left out of the facts, so the fuel is no cap.
 //!
 //! No value is copied but by an operation that burns for it: a name's
 //! value, folded once, is shared by each expression that reads it, and the
-//! copy that the facts keep of a value burns its characters again. So what
-//! a file's folding holds at once, the values of its names and those kept,
-//! is at most what its fuel paid for: 64 characters for each byte, and
-//! 4,096 besides.
+//! copy that the facts keep of a value burns its weight again. So the
+//! strings that a file's folding holds at once, the values of its names and
+//! those kept, weigh at most what its fuel paid for: 64 bytes for each
+//! byte of the file, and 4,096 besides.
 
 use fold::{Shape, Value, Width};
 
 /// The width that a file's strings are folded within: `ordy-fold`'s own.
 pub(super) const WIDTH: Width = Width::DEFAULT;
 
-/// How many characters each byte of a file lets its folding make.
+/// How many bytes of strings each byte of a file lets its folding make.
 pub(super) const PER_BYTE: u64 = 64;
 
-/// How many characters the folding of any file may make, besides.
+/// How many bytes of strings the folding of any file may make, besides.
 pub(super) const BESIDES: u64 = 4_096;
 
-/// The characters that the folding of a file may still make.
+/// What a string weighs beside its bytes: the string itself and its place
+/// in a set of strings, whatever its length.
+pub(super) const STRING: u64 = 64;
+
+/// The bytes of strings that the folding of a file may still make.
 pub(super) struct Fuel {
     /// How many are left.
     left: u64,
@@ -41,7 +46,7 @@ pub(super) struct Fuel {
 }
 
 impl Fuel {
-    /// Returns the fuel of a file of `bytes` bytes: [`PER_BYTE`] characters
+    /// Returns the fuel of a file of `bytes` bytes: [`PER_BYTE`] bytes
     /// for each, and [`BESIDES`].
     pub(super) fn of(bytes: usize) -> Self {
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
@@ -51,7 +56,7 @@ impl Fuel {
         }
     }
 
-    /// Returns how many characters are left.
+    /// Returns how many bytes are left.
     #[cfg(test)]
     pub(super) const fn left(&self) -> u64 {
         self.left
@@ -62,20 +67,20 @@ impl Fuel {
         self.out
     }
 
-    /// Burns `characters`, and returns whether there were so many left;
+    /// Burns `weight` bytes, and returns whether there were so many left;
     /// where there were not, the fuel is out from then on.
-    pub(super) fn burns(&mut self, characters: u64) -> bool {
-        if self.out || characters > self.left {
+    pub(super) fn burns(&mut self, weight: u64) -> bool {
+        if self.out || weight > self.left {
             self.out = true;
             return false;
         }
-        self.left -= characters;
+        self.left -= weight;
         true
     }
 
-    /// Returns the value of `text`, burning its characters.
+    /// Returns the value of `text`, burning its weight.
     pub(super) fn literal(&mut self, text: &str) -> Value {
-        if self.burns(count(text)) {
+        if self.burns(weighed(text)) {
             Value::literal(text, WIDTH)
         } else {
             Value::anything()
@@ -93,7 +98,11 @@ impl Fuel {
                 .saturating_add(1),
         );
         let made = pairs
-            .saturating_mul(longest_left.saturating_add(longest_right))
+            .saturating_mul(
+                longest_left
+                    .saturating_add(longest_right)
+                    .saturating_add(STRING),
+            )
             .saturating_add(weight_left)
             .saturating_add(weight_right);
         if self.burns(made) {
@@ -103,7 +112,7 @@ impl Fuel {
         }
     }
 
-    /// Returns the join of `one` and `other`, burning their characters.
+    /// Returns the join of `one` and `other`, burning their weights.
     pub(super) fn join(&mut self, one: &Value, other: &Value) -> Value {
         let made = measure(one).2.saturating_add(measure(other).2);
         if self.burns(made) {
@@ -114,40 +123,42 @@ impl Fuel {
     }
 }
 
-/// Returns how many characters `value` holds: of each known string, or of
-/// its prefix and suffix.
-pub(super) fn characters(value: &Value) -> u64 {
+/// Returns what `value` weighs: each known string, or its prefix and its
+/// suffix, by its bytes and [`STRING`] more.
+pub(super) fn weight(value: &Value) -> u64 {
     measure(value).2
 }
 
-/// Returns how many strings `value` holds, one where it is open, the
-/// characters of the longest, and the characters of all.
+/// Returns how many strings `value` holds, one where it is open, the bytes
+/// of the longest, and the weight of all.
 fn measure(value: &Value) -> (u64, u64, u64) {
     match value.shape() {
         Shape::Nothing => (0, 0, 0),
-        Shape::Exact(text) => {
-            let characters = count(text);
-            (1, characters, characters)
-        }
+        Shape::Exact(text) => (1, bytes(text), weighed(text)),
         Shape::Several(strings) => strings
             .iter()
             .fold((0, 0, 0), |(many, longest, all), text| {
-                let characters = count(text);
                 (
                     many + 1,
-                    longest.max(characters),
-                    all.saturating_add(characters),
+                    longest.max(bytes(text)),
+                    all.saturating_add(weighed(text)),
                 )
             }),
-        Shape::Open { prefix, suffix } => {
-            let characters = count(prefix).saturating_add(count(suffix));
-            (1, characters, characters)
-        }
+        Shape::Open { prefix, suffix } => (
+            1,
+            bytes(prefix).saturating_add(bytes(suffix)),
+            weighed(prefix).saturating_add(weighed(suffix)),
+        ),
         Shape::Anything => (1, 0, 0),
     }
 }
 
-/// Returns how many characters `text` holds.
-fn count(text: &str) -> u64 {
-    u64::try_from(text.chars().count()).unwrap_or(u64::MAX)
+/// Returns how many bytes `text` holds.
+fn bytes(text: &str) -> u64 {
+    u64::try_from(text.len()).unwrap_or(u64::MAX)
+}
+
+/// Returns what `text` weighs as a string held: its bytes and [`STRING`].
+fn weighed(text: &str) -> u64 {
+    bytes(text).saturating_add(STRING)
 }

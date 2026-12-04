@@ -26,12 +26,41 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use ruff_python_ast::Expr;
 
 /// A name as a scope binds it: the text's own, or a private name renamed
 /// for its class.
 pub(super) type Name<'a> = Cow<'a, str>;
+
+/// A name that a scope declares `global` or `nonlocal`, kept in a set so
+/// that it is looked up and never looked through: a test counts each
+/// comparison of two such names ([`COMPARED`]).
+#[derive(Clone)]
+pub(super) struct Declared<'a>(pub(super) Name<'a>);
+
+impl PartialEq for Declared<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        #[cfg(test)]
+        COMPARED.with(|compared| compared.set(compared.get() + 1));
+        self.0 == other.0
+    }
+}
+
+impl Eq for Declared<'_> {}
+
+impl Hash for Declared<'_> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.0.hash(state);
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times two declared names were compared on this thread.
+    pub(super) static COMPARED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
 
 /// What kind of scope a scope is.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -96,9 +125,9 @@ pub(super) struct Scope<'a> {
     /// How it renames a private name.
     pub(super) private: Private<'a>,
     /// The names that it declares `global`.
-    pub(super) globals: HashSet<Name<'a>>,
+    pub(super) globals: HashSet<Declared<'a>>,
     /// The names that it declares `nonlocal`.
-    pub(super) nonlocals: HashSet<Name<'a>>,
+    pub(super) nonlocals: HashSet<Declared<'a>>,
 }
 
 impl<'a> Scope<'a> {
@@ -138,9 +167,9 @@ pub(super) enum Unseen {
     Nothing,
     /// Those of its module's scope and of a class's body: by a star import,
     /// `globals()`, `locals()`, `vars()`, `exec` or `eval` given no
-    /// namespace built in place, the module reached through `sys.modules`,
-    /// a function's `__globals__`, a frame's `f_globals`, or a statement
-    /// that is not read.
+    /// namespace built in place, a write through a module that `sys.modules`
+    /// gives, a function's `__globals__`, a frame's `f_globals`, or a
+    /// statement that is not read.
     Namespaces,
     /// Those of every scope: a frame's `f_locals`, which writes through to
     /// a function's names.
@@ -216,10 +245,11 @@ impl<'a> Scopes<'a> {
         let Some(here) = self.each.get(scope) else {
             return Found::Unknown;
         };
-        if scope != 0 && here.globals.contains(name) {
+        let declared = Declared(name.clone());
+        if scope != 0 && here.globals.contains(&declared) {
             return self.global(name);
         }
-        if here.nonlocals.contains(name) {
+        if here.nonlocals.contains(&declared) {
             return self.enclosing(here.parent, name);
         }
         match here.kind {
@@ -255,10 +285,11 @@ impl<'a> Scopes<'a> {
                 Kind::Module => return self.global(name),
                 Kind::Class => {}
                 Kind::Function | Kind::Comprehension | Kind::Annotation => {
-                    if here.globals.contains(name) {
+                    let declared = Declared(name.clone());
+                    if here.globals.contains(&declared) {
                         return self.global(name);
                     }
-                    if !here.nonlocals.contains(name) && self.binds(scope, name) {
+                    if !here.nonlocals.contains(&declared) && self.binds(scope, name) {
                         return Found::In(scope);
                     }
                 }

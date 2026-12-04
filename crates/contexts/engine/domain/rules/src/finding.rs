@@ -40,7 +40,8 @@ pub struct Finding<'j, R: Role> {
     /// `Broken` for a certain breach, `PossiblyBroken` for a possible one.
     pub verdict: Verdict,
     /// With `code`, the breach's identity: a forbid's member and the file
-    /// that it reaches, or an acyclic rule's two members, the first first.
+    /// or the external package that it reaches, by its name, or an acyclic
+    /// rule's two members, the first first.
     pub fingerprint: [&'j str; 2],
     /// Where the author acts: the first edge of the chain, the file that it
     /// goes from and its line; a breach of no hop at its member's file.
@@ -71,7 +72,7 @@ pub fn findings<'j, R: Role>(
 fn finding<'j, R: Role>(graph: &Graph<'_, R>, breach: &'j Breach<R>) -> Option<Finding<'j, R>> {
     let (start, chain) = match &breach.proof {
         Proof::Chain(witness) => (start(witness), witness.hops.clone()),
-        Proof::Hop(edge) => (Some(edge.from), vec![Hop::File(*edge)]),
+        Proof::Hop(hop) => (Some(hop.from()), vec![*hop]),
         Proof::Cycle { there, back } => (
             start(there),
             there.hops.iter().chain(&back.hops).copied().collect(),

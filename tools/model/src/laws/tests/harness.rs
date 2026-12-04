@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The harness, held like a guard: a planted difference is red, a run that judged nothing is no pass, and a crash is a failed tool.
+//! The harness, held like a guard: a planted difference is red, a run that judged nothing is no pass, a law that miscounts is no pass, and a crash is a failed tool.
 
 use std::cell::Cell;
 
-use crate::laws::{Case, Outcome, Random, check, verdicts_are_three_valued};
+use crate::laws::{Case, Model, Outcome, Random, check, verdicts_are_three_valued};
 
+use super::plants::signs_miscounted;
 use super::wrong::Crashing;
 
 /// Returns a property that counts its calls in `calls` and gives, for each,
@@ -246,5 +247,19 @@ fn a_case_that_could_fail_with_no_premise_met_is_a_miscount_and_exits_two() {
         (&outcome, calls.get()),
         (&Outcome::Miscounted { seed: 2 }, 3)
     );
+    assert_eq!((outcome.exit(), outcome.passes()), (2, false));
+}
+
+/// A law that says a case could fail where it met no premise is miscounted, and no pass: it exits `2`.
+///
+/// Scenario: the planted law that is the sign's law but says of each case that met no premise that it could fail is run on the model over the seeds 0 to 299.
+///
+/// Expected behavior:
+/// - the run is miscounted at the first such case, exits `2`, and does not pass.
+#[test]
+fn a_law_that_counts_a_case_with_no_premise_as_able_to_fail_is_miscounted() {
+    let outcome = check(0..300, |random| signs_miscounted(&Model, random));
+
+    assert!(matches!(outcome, Outcome::Miscounted { .. }), "{outcome:?}");
     assert_eq!((outcome.exit(), outcome.passes()), (2, false));
 }

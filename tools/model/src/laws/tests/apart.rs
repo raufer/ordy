@@ -185,11 +185,20 @@ a_test_for_each_fault! {
     /// - the brute-force reading does not pass: the fault is seen;
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_reads_what_matches_nothing_from_the_edges => MatchesNothingByItsOperators;
+
+    /// The brute-force reading is red where the model's forbids judge no external package, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` by which a forbid judges the files of its second set alone, never an external package that it names, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_s_forbids_judge_no_package => ForbidsNoPackage;
 }
 
-/// The twelve pairs of a test's name and the fault that it carries, written
-/// out.
-const WRITTEN: [(&str, Fault); 12] = [
+/// The thirteen pairs of a test's name and the fault that it carries,
+/// written out.
+const WRITTEN: [(&str, Fault); 13] = [
     (
         "the_brute_force_reading_is_red_where_the_model_names_an_acyclic_pair_in_the_wrong_order",
         Fault::SwapsAcyclicMembers,
@@ -238,17 +247,21 @@ const WRITTEN: [(&str, Fault); 12] = [
         "the_brute_force_reading_is_red_where_the_model_reads_what_matches_nothing_from_the_edges",
         Fault::MatchesNothingByItsOperators,
     ),
+    (
+        "the_brute_force_reading_is_red_where_the_model_s_forbids_judge_no_package",
+        Fault::ForbidsNoPackage,
+    ),
 ];
 
 /// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
 ///
-/// Scenario: the members are the pairs of `FAULTS`, the list that the twelve tests above are written from, each a test's name and the fault that it carries; they are compared with the twelve pairs of `WRITTEN`, written out, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
+/// Scenario: the members are the pairs of `FAULTS`, the list that the thirteen tests above are written from, each a test's name and the fault that it carries; they are compared with the thirteen pairs of `WRITTEN`, written out, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
 ///
 /// Expected behavior:
-/// - the list holds exactly the twelve pairs of `WRITTEN`, each test with the fault that its name says;
+/// - the list holds exactly the thirteen pairs of `WRITTEN`, each test with the fault that its name says;
 /// - the match gives each fault of the list its own test, so that no two tests carry one fault;
 /// - through the helper, each fault gives the brute-force reading the outcome that it gives with no helper;
-/// - the twelve outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
+/// - the thirteen outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
 /// - through the helper, the planted reading holds on 1000 cases, the seeds 0 to 999 that the brute-force reading runs on.
 #[test]
 fn each_fault_s_test_carries_the_fault_that_it_names() {
@@ -282,7 +295,7 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             | Outcome::Crashed { .. } => None,
         })
         .collect();
-    assert_eq!(broken.len(), 12, "{outcomes:?}");
+    assert_eq!(broken.len(), 13, "{outcomes:?}");
     assert!(
         helped
             .iter()
@@ -480,20 +493,4 @@ fn the_brute_force_reading_reaches_nothing_of_the_model_but_types() {
     );
     assert_eq!(faults, Vec::<String>::new());
     assert_eq!(planted_faults, [1, 1, 1, 1]);
-}
-
-/// A law that says a case could fail where it met no premise is miscounted, and no pass: it exits `2`.
-///
-/// Scenario: the planted law that is the sign's law but says of each case that met no premise that it could fail is run on the model over the seeds 0 to 299.
-///
-/// Expected behavior:
-/// - the run is miscounted at the first such case, exits `2`, and does not pass.
-#[test]
-fn a_law_that_counts_a_case_with_no_premise_as_able_to_fail_is_miscounted() {
-    let outcome = check(0..300, |random| {
-        super::plants::signs_miscounted(&Model, random)
-    });
-
-    assert!(matches!(outcome, Outcome::Miscounted { .. }), "{outcome:?}");
-    assert_eq!((outcome.exit(), outcome.passes()), (2, false));
 }

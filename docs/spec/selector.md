@@ -124,7 +124,7 @@ What a selector names, the law of each of its operators, and the text that a sel
 - Which file gives a selector to be read, and which folder is the home of each (8.16): a command line's are read as section 1 of [`questions.md`](questions.md) says.
 - How the mechanisms of reach and dependents are written, and a list of paths that is no union of its paths, such as one of none.
 - What an atom `tag:` and an atom `changed:` name, such as the units that a project marks with a word or the files that a change touches (8.24); and any other atom than those of section 1.
-- What a rule that holds an external package judges ([`rules.md`](rules.md) section 9).
+- What a rule whose subject or count holds an external package judges, and one that names its universe with one ([`rules.md`](rules.md) section 9); a forbid's second set that holds one is judged as 1.30 and 1.31 of that page say.
 - How sure an edge into an external package is where the orders of the roots differ ([`graph.md`](graph.md) section 5).
 - How a bound counts a set of units.
 - The wording of a refusal, what else it says, which of several refusals of one text is given, and how near a word is when it is named (8.23).

@@ -6,7 +6,12 @@
 //! point includes, and a route is found by trying the routes that pass no file
 //! twice, until one arrives.
 
+use std::collections::BTreeSet;
+
 use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Loads, Point};
+
+/// Edges into external packages: each a file and the package's dotted name.
+pub(super) type Leaving = BTreeSet<(File, String)>;
 
 /// Returns whether `point` includes an edge whose target `loads` so: the
 /// hop words that the page lists for it, each point listing those of the
@@ -63,6 +68,38 @@ pub(super) fn named(graph: &Graph, certainty: Certainty, universe: &Files, point
         .collect()
 }
 
+/// Returns the edges into external packages of `graph` from files of
+/// `universe` that `followed` follows: each whose hop word the point
+/// includes, where no mechanism is named or the import statement is, a set
+/// of none naming none, since an edge into a package is by an import
+/// statement (2.26 of the graph page, 3.17 of the selector page).
+pub(super) fn leaving(graph: &Graph, followed: &Followed, universe: &Files) -> Leaving {
+    let by_a_statement = match &followed.mechanisms {
+        Some(named) if !named.is_empty() => named.contains("import statement"),
+        Some(_) | None => true,
+    };
+    graph
+        .externals()
+        .iter()
+        .filter(|edge| by_a_statement && universe.contains(&edge.file))
+        .filter(|edge| includes(followed.up_to, edge.loads))
+        .map(|edge| (edge.file.clone(), edge.package.clone()))
+        .collect()
+}
+
+/// Returns the edges into external packages of `graph` from files of
+/// `universe` that a file names up to `point`: each whose hop word the
+/// page lists for the point, whatever mechanisms are followed (2.12 to
+/// 2.16 and 2.26 of the graph page).
+pub(super) fn named_outside(graph: &Graph, universe: &Files, point: Point) -> Leaving {
+    graph
+        .externals()
+        .iter()
+        .filter(|edge| universe.contains(&edge.file) && includes(point, edge.loads))
+        .map(|edge| (edge.file.clone(), edge.package.clone()))
+        .collect()
+}
+
 /// Returns whether some route from `from` to `to` on `edges` passes no file
 /// twice, `from` alone where the two are one.
 pub(super) fn routed(edges: &Edges, from: &File, to: &File) -> bool {
@@ -87,6 +124,35 @@ fn arrives(edges: &Edges, to: &File, route: &mut Vec<File>) -> bool {
         }
     }
     false
+}
+
+/// Returns the chain from `from` into the external package `package`: the
+/// chain on `edges` to the files that `leaving` gives an edge into it, and
+/// then the package, its last hop that edge (3.17 of the graph page);
+/// `None` where no file of `from` reaches one of them.
+pub(super) fn into(
+    edges: &Edges,
+    from: &Files,
+    leaving: &Leaving,
+    package: &str,
+) -> Option<Vec<File>> {
+    let entering: Files = leaving
+        .iter()
+        .filter(|(_, into)| into == package)
+        .map(|(file, _)| file.clone())
+        .collect();
+    let mut route = chain(edges, from, &entering)?;
+    route.push(package.to_owned());
+    Some(route)
+}
+
+/// Returns the one hop by which a file of `from` names `to`, a file or an
+/// external package, on `named`: of those files the first by its path, then
+/// `to`; `None` where none names it.
+pub(super) fn hop(named: &Edges, from: &Files, to: &str) -> Option<Vec<File>> {
+    from.iter()
+        .find(|file| named.contains(&((*file).clone(), to.to_owned())))
+        .map(|file| vec![file.clone(), to.to_owned()])
 }
 
 /// Returns the chain from `from` to `to`: of every route from a file of the

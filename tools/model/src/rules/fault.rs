@@ -46,6 +46,9 @@ pub(crate) enum Fault {
     /// matches nothing, as though what matches nothing were read from the
     /// graph's edges.
     MatchesNothingByItsOperators,
+    /// A forbid judges the files of its second set alone, and never an
+    /// external package that it names.
+    ForbidsNoPackage,
 }
 
 thread_local! {

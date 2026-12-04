@@ -80,7 +80,7 @@ mod rule;
 mod sign;
 mod verdict;
 
-pub use breach::{Breach, Identity, Member, Proof};
+pub use breach::{Breach, Forbidden, Identity, Member, Proof};
 pub use declared::{Declared, Unmatched, declared};
 pub use finding::{Finding, Mode, Span, findings};
 pub use judge::{OnUnits, judge, judge_all, on_units};

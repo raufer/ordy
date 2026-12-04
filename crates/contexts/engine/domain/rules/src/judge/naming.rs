@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A forbid with `direct = true`, judged by one edge of an import statement: by the edges into its second set, where one set serves every member, so that a subject of many members costs what its second set's importers cost (1.13, 1.14 and 3.1 of `docs/spec/rules.md`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Edge, FileId, Followed, IMPORT_STATEMENT, Role};
+use graph::{Edge, External, ExternalId, FileId, Followed, Hop, IMPORT_STATEMENT, Role, View};
 
 use super::Reading;
 use super::asked::Asked;
 use super::plan::{Ask, Target};
-use crate::breach::{Identity, Proof};
+use crate::breach::{Forbidden, Identity, Proof};
 use crate::rule::Rule;
 use crate::verdict::Found;
 
@@ -33,9 +33,9 @@ pub(super) fn found<R: Role>(
             *first = edge;
         }
     };
+    let graph = asked.graph();
     match &ask.target {
         Target::Static(set) => {
-            let graph = asked.graph();
             let mut owner = vec![usize::MAX; graph.files().len()];
             for (at, held) in ask.members.iter().enumerate() {
                 for file in &held.files {
@@ -58,7 +58,6 @@ pub(super) fn found<R: Role>(
             }
         }
         Target::PerMember(sets) => {
-            let graph = asked.graph();
             for ((at, held), set) in ask.members.iter().enumerate().zip(sets) {
                 for file in &held.files {
                     for edge in view.edges_from(*file) {
@@ -71,19 +70,68 @@ pub(super) fn found<R: Role>(
         }
         Target::Members => {}
     }
-    let graph = asked.graph();
+    let files = named.into_iter().filter_map(|((member, file), edge)| {
+        let held = ask.members.get(member)?;
+        let identity = Identity::Forbid {
+            rule: rule.id.clone(),
+            member: held.member.clone(),
+            reached: Forbidden::File(graph.path(file)?.to_owned()),
+        };
+        Some((identity, Proof::Hop(Hop::File(edge))))
+    });
+    let packages =
+        packages(asked, &view, ask)
+            .into_iter()
+            .filter_map(|((member, package), edge)| {
+                let held = ask.members.get(member)?;
+                let identity = Identity::Forbid {
+                    rule: rule.id.clone(),
+                    member: held.member.clone(),
+                    reached: Forbidden::Package(graph.external_name(package)?.to_owned()),
+                };
+                Some((identity, Proof::Hop(Hop::External(edge))))
+            });
+    files.chain(packages).collect()
+}
+
+/// Returns, for each member of `ask` and each external package of its
+/// second set that a file of it names on `view`, the edge by which it names
+/// it: of the member's files, the first by its path, and of its edges into
+/// the package the first by its hop word (1.30; 2.26 and 3.11 of
+/// `docs/spec/graph.md`). Nothing is asked where no second set holds a
+/// package.
+fn packages<R: Role>(
+    asked: &Asked<'_, R>,
+    view: &View<'_, R>,
+    ask: &Ask<R>,
+) -> BTreeMap<(usize, ExternalId<R>), External<R>> {
+    let wanted: Vec<BTreeSet<ExternalId<R>>> = match &ask.target {
+        Target::Static(set) => {
+            let one: BTreeSet<ExternalId<R>> = asked
+                .get(*set)
+                .map_or_else(BTreeSet::new, |set| set.externals().collect());
+            vec![one; ask.members.len()]
+        }
+        Target::PerMember(sets) => sets.iter().map(|set| set.externals().collect()).collect(),
+        Target::Members => Vec::new(),
+    };
+    let mut named: BTreeMap<(usize, ExternalId<R>), External<R>> = BTreeMap::new();
+    for ((at, held), wanted) in ask.members.iter().enumerate().zip(&wanted) {
+        if wanted.is_empty() {
+            continue;
+        }
+        for file in &held.files {
+            for edge in view.externals_from(*file) {
+                if wanted.contains(&edge.package) {
+                    let first = named.entry((at, edge.package)).or_insert(edge);
+                    if (edge.from, edge.loads) < (first.from, first.loads) {
+                        *first = edge;
+                    }
+                }
+            }
+        }
+    }
     named
-        .into_iter()
-        .filter_map(|((member, file), edge)| {
-            let held = ask.members.get(member)?;
-            let identity = Identity::Forbid {
-                rule: rule.id.clone(),
-                member: held.member.clone(),
-                reached: graph.path(file)?.to_owned(),
-            };
-            Some((identity, Proof::Hop(edge)))
-        })
-        .collect()
 }
 
 /// Returns what orders the edges of one member to one file: the file that

@@ -9,7 +9,7 @@ use crate::rules::{
     self, Breach, Declared, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule,
     Side, Sign, State, Subject, Verdict,
 };
-use crate::selector::{Binding, Reading, Selector, Unbound, evaluate};
+use crate::selector::{Binding, Node, Reading, Selector, Unbound, evaluate, set};
 
 /// The place where each planted implementation is wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,12 +102,26 @@ fn read_unflipped(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Result<Fo
                     member_flipped: files,
                     siblings_flipped: &others,
                 };
-                for reached in evaluate(to, graph, reading, Some(binding))? {
-                    if let Some(route) = chain(
-                        files,
-                        &Files::from([reached.clone()]),
-                        &graph.followed(reading.positive, &rule.followed),
-                    ) {
+                let routes = graph.followed(reading.positive, &rule.followed);
+                for reached in set(to, graph, reading, Some(binding))?.nodes(graph) {
+                    let route = match &reached {
+                        Node::File(file) => chain(files, &Files::from([file.clone()]), &routes),
+                        Node::External(package) => {
+                            let entering: Files = graph
+                                .externals()
+                                .iter()
+                                .filter(|edge| {
+                                    edge.package == *package && rule.followed.follows_out(edge)
+                                })
+                                .map(|edge| edge.file.clone())
+                                .collect();
+                            chain(files, &entering, &routes).map(|mut route| {
+                                route.push(package.clone());
+                                route
+                            })
+                        }
+                    };
+                    if let Some(route) = route {
                         found.insert(
                             Identity::Forbid {
                                 rule: rule.id.clone(),

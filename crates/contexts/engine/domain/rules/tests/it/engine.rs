@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{
-    Builder, Certainty, Edge, Followed, Graph, Head, Hop, Kind, Loads, Node, Point, Selector,
-    Signs, Snapshot, Witness,
+    Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Node, Point, Selector, Signs,
+    Snapshot, Witness,
 };
 use model::graph::{Certainty as Sure, Files, IMPORT_STATEMENT, Kind as Of};
 use model::laws::{Implementation, Model};
@@ -184,41 +184,49 @@ fn route(graph: &Graph<'_, Head>, chain: &Witness<Head>) -> Vec<String> {
         .collect()
 }
 
-/// Returns the paths of the files of `edge`, the one hop that proves a
-/// breach of `rule` found as `certainty`, and after them its hop word and
-/// certainty where the model shows another hop between those files: on
-/// the graph of the rule's universe in `model`, read at `certainty`, by
-/// the import statements up to the rule's point (3.1 and 3.2 of
-/// `docs/spec/rules.md`, 3.11 of `docs/spec/graph.md`).
+/// Returns the names of the nodes of `one`, the one hop that proves a
+/// breach of `rule` found as `certainty`, into a file or an external
+/// package, and after them its hop word and certainty where the model
+/// shows another hop between those nodes: on the graph of the rule's
+/// universe in `model`, read at `certainty`, by the import statements up
+/// to the rule's point (3.1 and 3.2 of `docs/spec/rules.md`, 3.11 of
+/// `docs/spec/graph.md`).
 fn hop(
     graph: &Graph<'_, Head>,
     model: &model::Graph,
     rule: &Rule,
-    edge: &Edge<Head>,
+    one: &Hop<Head>,
     certainty: Sure,
 ) -> Vec<String> {
-    let mut paths: Vec<String> = [edge.from, edge.to]
-        .map(|file| graph.path(file).unwrap_or_default().to_owned())
-        .to_vec();
+    let from = graph.path(one.from()).unwrap_or_default().to_owned();
+    let (to, by) = match one {
+        Hop::File(edge) => (
+            model::Node::File(graph.path(edge.to).unwrap_or_default().to_owned()),
+            (edge.loads, edge.certainty),
+        ),
+        Hop::External(edge) => (
+            model::Node::External(
+                graph
+                    .external_name(edge.package)
+                    .unwrap_or_default()
+                    .to_owned(),
+            ),
+            (edge.loads, Certainty::Certain),
+        ),
+    };
     let followed = model::graph::Followed {
         up_to: rule.followed.up_to,
         mechanisms: Some(BTreeSet::from([IMPORT_STATEMENT.to_owned()])),
     };
-    let shown = match paths.as_slice() {
-        [from, to] => model::witness::shown(
-            &rule.universe.of(model),
-            certainty,
-            &followed,
-            from,
-            &model::Node::File(to.clone()),
-        ),
-        _ => None,
+    let shown = model::witness::shown(&rule.universe.of(model), certainty, &followed, &from, &to);
+    let same =
+        shown.is_some_and(|hop| (self::loads(hop.loads), self::certainty(hop.certainty)) == by);
+    let name = match to {
+        model::Node::File(name) | model::Node::External(name) => name,
     };
-    let same = shown.is_some_and(|hop| {
-        (self::loads(hop.loads), self::certainty(hop.certainty)) == (edge.loads, edge.certainty)
-    });
+    let mut paths = vec![from, name];
     if !same {
-        paths.push(format!("shown by {:?}, {:?}", edge.loads, edge.certainty));
+        paths.push(format!("shown by {:?}, {:?}", by.0, by.1));
     }
     paths
 }
@@ -252,7 +260,10 @@ pub(crate) fn judgment(
                 } => Identity::Forbid {
                     rule: rule.clone(),
                     member: member(of),
-                    reached: reached.clone(),
+                    reached: match reached {
+                        engine::Forbidden::File(path) => model::Node::File(path.clone()),
+                        engine::Forbidden::Package(name) => model::Node::External(name.clone()),
+                    },
                 },
                 engine::Identity::Acyclic {
                     rule,
@@ -266,8 +277,8 @@ pub(crate) fn judgment(
             },
             proof: match &breach.proof {
                 engine::Proof::Chain(chain) => Proof::Chain(route(graph, chain)),
-                engine::Proof::Hop(edge) => {
-                    Proof::Chain(hop(graph, model, rule, edge, sure(breach.certainty)))
+                engine::Proof::Hop(one) => {
+                    Proof::Chain(hop(graph, model, rule, one, sure(breach.certainty)))
                 }
                 engine::Proof::Cycle { there, back } => Proof::Cycle {
                     there: route(graph, there),

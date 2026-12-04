@@ -52,7 +52,7 @@ fn a_breach_that_differs_by_its_proof_is_a_failure_at_its_line() {
     assert_eq!(
         failures(&text),
         [
-            r#"planted.md:20: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "c.py"]), certainty: Certain } None, and for its identity the implementation gives Some((Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }, None))."#
+            r#"planted.md:20: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }, proof: Chain(["a.py", "c.py"]), certainty: Certain } None, and for its identity the implementation gives Some((Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }, None))."#
         ]
     );
 }
@@ -81,7 +81,7 @@ fn a_breach_whose_state_differs_is_a_failure_at_its_line() {
     assert_eq!(
         failures(&stated("new")),
         [
-            r#"planted.md:21: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } Some(New), and for its identity the implementation gives Some((Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }, Some(Owed)))."#
+            r#"planted.md:21: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } Some(New), and for its identity the implementation gives Some((Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }, Some(Owed)))."#
         ]
     );
     assert_eq!(
@@ -112,7 +112,7 @@ fn a_breach_not_listed_and_a_verdict_that_differs_are_each_a_failure() {
         failures(&text),
         [
             "planted.md:18: The verdict is Broken, where the case expects Kept.",
-            r#"planted.md:16: The implementation gives a breach that the case does not list: Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } None."#,
+            r#"planted.md:16: The implementation gives a breach that the case does not list: Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } None."#,
         ]
     );
 }
@@ -156,7 +156,7 @@ fn an_implementation_that_answers_less_fails_the_case() {
     assert_eq!(
         found,
         [
-            r#"planted.md:20: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } None, and for its identity the implementation gives None."#,
+            r#"planted.md:20: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } None, and for its identity the implementation gives None."#,
             r#"planted.md:26: The selector names {"a.py", "b.py"}, where the case expects {"a.py", "b.py", "c.py"}."#,
         ]
     );

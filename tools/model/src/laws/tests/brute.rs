@@ -16,12 +16,12 @@ use crate::rules::{
     Breach, Declared, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, State,
     Subject, Universe, Unmatched, Verdict,
 };
-use crate::selector::Selector;
+use crate::selector::{Node, Selector};
 
 use self::spelled::{globbed, stands};
-use super::hops::{chain, edges, named};
+use super::hops::{chain, edges, hop, into, leaving, named, named_outside};
 use super::sets::{
-    Hand, Reading, an_atom_names, flip, flipped, kind_of, names, naming, patterns, set,
+    Hand, Reading, an_atom_names, flip, flipped, kind_of, names, naming, nodes, patterns, set,
 };
 
 /// What a reading finds of a rule: each breach by its identity, with its proof.
@@ -116,7 +116,10 @@ fn in_hand(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Option<Vec
 /// Adds to `found` each breach of a forbid of `subject` to `to`: a member,
 /// and a file of the second set that a route reaches from one of its files,
 /// or, with `direct = true`, that one of its files names by one edge, the
-/// first such file by its path.
+/// first such file by its path; and a member and an external package of
+/// the second set that a route from one of its files enters by its last
+/// hop, or that one of its files names, the chain to it ending at the
+/// package.
 fn forbidden(
     id: &str,
     (subject, to, forbids): (&Subject, &Selector, Forbids),
@@ -124,36 +127,44 @@ fn forbidden(
     reading: Reading<'_>,
     found: &mut Found,
 ) -> Option<()> {
+    let routes = edges(graph, reading.0, reading.2, reading.3);
+    let names = named(graph, reading.0, reading.3, reading.2.up_to);
+    let leaves = leaving(graph, reading.2, reading.3);
+    let outside = named_outside(graph, reading.3, reading.2.up_to);
     for hand in in_hand(subject, graph, reading)? {
-        for reached in set(to, graph, reading, Some(hand.hand()))? {
+        let own = &hand.on_reading.0;
+        let (files, packages) = nodes(to, graph, reading, Some(hand.hand()))?;
+        for reached in files {
             let proof = match forbids {
-                Forbids::Reaching => chain(
-                    &edges(graph, reading.0, reading.2, reading.3),
-                    &hand.on_reading.0,
-                    &Files::from([reached.clone()]),
-                ),
-                Forbids::Naming => {
-                    let names = named(graph, reading.0, reading.3, reading.2.up_to);
-                    hand.on_reading
-                        .0
-                        .iter()
-                        .find(|file| names.contains(&((*file).clone(), reached.clone())))
-                        .map(|file| vec![file.clone(), reached.clone()])
-                }
+                Forbids::Reaching => chain(&routes, own, &Files::from([reached.clone()])),
+                Forbids::Naming => hop(&names, own, &reached),
             };
-            if let Some(route) = proof {
-                found.insert(
-                    Identity::Forbid {
-                        rule: id.to_owned(),
-                        member: hand.member.clone(),
-                        reached,
-                    },
-                    Proof::Chain(route),
-                );
-            }
+            add(found, (id, &hand.member, Node::File(reached)), proof);
+        }
+        for package in packages {
+            let proof = match forbids {
+                Forbids::Reaching => into(&routes, own, &leaves, &package),
+                Forbids::Naming => hop(&outside, own, &package),
+            };
+            add(found, (id, &hand.member, Node::External(package)), proof);
         }
     }
     Some(())
+}
+
+/// Adds to `found` the breach of the forbid `id` by `member` of `reached`,
+/// proved by `route`, where there is one.
+fn add(found: &mut Found, (id, member, reached): (&str, &Member, Node), route: Option<Vec<File>>) {
+    if let Some(route) = route {
+        found.insert(
+            Identity::Forbid {
+                rule: id.to_owned(),
+                member: member.clone(),
+                reached,
+            },
+            Proof::Chain(route),
+        );
+    }
 }
 
 /// Adds to `found` each breach of an acyclic rule of `subject`: two members,

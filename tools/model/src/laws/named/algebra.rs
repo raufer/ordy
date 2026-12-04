@@ -11,7 +11,9 @@ use super::super::random::Random;
 use super::super::strategy::{self, Hand, Mix};
 
 /// Holds, on one case, sections 2 and 3 of the selector page: on a graph of
-/// [`strategy::graph`] whose edges are all certain, with two selectors of
+/// [`strategy::graph`] whose edges are all certain, with no edge into an
+/// external package, since a set that an implementation selects is given
+/// back as its files alone and could not be given as paths whole, with two selectors of
 /// [`strategy::selector`], the implementation's sets keep the law of each
 /// operator: union, intersection and difference (2.1 to 2.3), the order of
 /// the parts of a union and of an intersection (2.4), reach and dependents
@@ -30,7 +32,7 @@ pub fn selectors_are_an_algebra(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {
-    let graph = strategy::graph(random, Mix::AllCertain);
+    let graph = strategy::graph(random, Mix::AllCertain).leading_out(Vec::new());
     let larger = strategy::larger(random, &graph);
     let first = strategy::selector(random, &graph, 2, Hand::Nothing);
     let second = strategy::selector(random, &graph, 2, Hand::Nothing);

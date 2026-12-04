@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a run keeps of its graph, by hand: a record read back as it was written, and bytes that are none; the key's context and the key, each moved by each of its inputs; and the content ids that a kept table gives without reading a file, and what is read for the others.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::num::NonZeroUsize;
+use std::sync::Mutex;
+use std::thread::{self, ThreadId};
 
 use facts::{ContentId, Extractor, seal};
 use graph::{LINKER, LazyMode, Statements};
 use ports::{
-    Entry, MemoryTree, Reading, Revision, SETTLED, Stamp, Stands, StatedRoot, Tree, TreePath,
+    Entry, MemoryTree, Reading, Revision, SETTLED, Stamp, Stands, StatedRoot, Token, Tree,
+    TreeError, TreePath,
 };
 
 use super::key::{Context, Found, LAZY, contents, context, key};
@@ -277,16 +280,48 @@ fn the_key_moves_with_each_entry_what_stands_there_and_each_content_id() {
     assert_eq!(keys.len(), 6);
 }
 
+/// Holds a tree in memory, keeping the thread that each file's bytes were read on.
+#[derive(Debug)]
+struct OnThreads {
+    /// The tree.
+    tree: MemoryTree,
+    /// The threads that files' bytes were read on.
+    on: Mutex<HashSet<ThreadId>>,
+}
+
+impl Tree for OnThreads {
+    fn revision(&self) -> Revision {
+        self.tree.revision()
+    }
+
+    fn entries(&self) -> Result<Vec<Entry>, TreeError> {
+        self.tree.entries()
+    }
+
+    fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
+        self.tree.tokens(paths)
+    }
+
+    fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError> {
+        self.on.lock().unwrap().insert(thread::current().id());
+        self.tree.bytes(path)
+    }
+
+    fn stamp(&self, path: &TreePath) -> Option<Stamp> {
+        self.tree.stamp(path)
+    }
+}
+
 /// What content ids were found, and each file read for them, by its path, with whether it kept its bytes.
 type Given = (Option<Vec<[u8; 32]>>, Vec<(String, bool)>);
 
 /// A row whose stamp is the tree's, settled, gives its content id without the file's bytes; any other path is read once, on one thread or several, and keeps its bytes only where a run that links anew needs them.
 ///
-/// Scenario: a tree holds `a.py`, `b.py`, `c.py`, `d.py`, `e.py` and `pyproject.toml`, each with bytes of its own. A record kept at `kept` holds a row for each of the first four and for `pyproject.toml`: `a.py` and `b.py` with the stamp that the tree gives them and a content id that no bytes give; `c.py` with a stamp of another size and the content id of its own bytes; `d.py` with no stamp and a content id that no bytes give; `pyproject.toml` with a stamp of another size and the content id of its bytes; `e.py` has no row. `pyproject.toml` is a project's file. Their content ids are asked as of `now`, once 3 s after the stamps' time with the record kept at 2 s, on one thread and on four, and once with the record kept at 1 s, within `SETTLED` of the stamps; then `f.py`, which the tree does not hold, is asked.
+/// Scenario: a tree holds `a.py`, `b.py`, `c.py`, `d.py`, `e.py` and `pyproject.toml`, each with bytes of its own. A record kept at `kept` holds a row for each of the first four and for `pyproject.toml`: `a.py` and `b.py` with the stamp that the tree gives them and a content id that no bytes give; `c.py` with a stamp of another size and the content id of its own bytes; `d.py` with no stamp and a content id that no bytes give; `pyproject.toml` with a stamp of another size and the content id of its bytes; `e.py` has no row. `pyproject.toml` is a project's file. Their content ids are asked as of `now`, once 3 s after the stamps' time with the record kept at 2 s, on one thread and on four, through a seam that keeps the thread that each file is read on, and once with the record kept at 1 s, within `SETTLED` of the stamps; then `f.py`, which the tree does not hold, is asked.
 ///
 /// Expected behavior:
 /// - where the stamps are settled, `a.py` and `b.py` give the rows' content ids, and the others the content ids of their bytes; four files are read, and keep their bytes but `c.py`, whose bytes are those of its row: `d.py` and `e.py`, which differ from their row or have none, and `pyproject.toml`, a project's file;
-/// - on four threads, the same;
+/// - on four threads, the same, the files read on the threads asked of the system and none on the thread that asked;
 /// - where the stamps are not settled, each of the six gives the content id of its bytes, six read;
 /// - a path whose bytes cannot be read gives no content ids, and nothing read.
 #[test]
@@ -338,7 +373,11 @@ fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_byt
         now,
         Threads::ONE,
     );
-    let on_four = contents(&tree, &kept_at(SETTLED), &needed, &projects, now, four);
+    let seam = OnThreads {
+        tree: tree.clone(),
+        on: Mutex::default(),
+    };
+    let on_four = contents(&seam, &kept_at(SETTLED), &needed, &projects, now, four);
     let unsettled = contents(&tree, &kept_at(1), &needed, &projects, now, Threads::ONE);
     let unread = contents(
         &tree,
@@ -388,6 +427,8 @@ fn a_row_whose_stamp_is_the_tree_s_and_settled_gives_its_content_without_the_byt
     );
     assert_eq!(given(&settled), expected);
     assert_eq!(given(&on_four), expected);
+    let on = seam.on.into_inner().unwrap();
+    assert!(!on.is_empty() && !on.contains(&thread::current().id()));
     let (all, read_all) = given(&unsettled);
     assert_eq!(all, Some(names.iter().map(|name| own(name)).collect()));
     assert_eq!(read_all.len(), 6);

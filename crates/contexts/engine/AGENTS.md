@@ -30,8 +30,9 @@ Owns:
 - **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
 - **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser`, `MemoryProjects` and `MemoryCaches`.
 - **tree's place**: where a tree of files stands on the machine, its repository's folder and its own, which names its cache, `Place`.
-- **stamp**: what the system says of a file without its bytes: its size, the times of its last change of bytes and of record, its device, record and mode, `Stamp`; trusted only once settled, `SETTLED` before the start of the run that kept it, and not after that of the run that asks.
-- **cache**: what earlier runs kept of a tree's facts at its place, read by stamp and by content id, `Cache`, given by `Caches`, and of its graph: it changes a run's cost and never its answer.
+- **stamp**: what the system says of a file, or of a folder, without its bytes: its size, the times of its last change of bytes and of record, its device, record and mode, `Stamp`; trusted only once settled, `SETTLED` before the start of the run that kept it, and not after that of the run that asks.
+- **cache**: what earlier runs kept of a tree's facts at its place, read by stamp and by content id, `Cache`, given by `Caches`, of its graph, and of what its folders listed: it changes a run's cost and never its answer.
+- **memory of folders**: what each folder of a tree listed, with the folder's own stamp, kept by one run for the next of its place; a tree takes it by `Tree::recall` and gives it by `Tree::memory`, and a cache gives and keeps it as bytes by `Caches::folders` and `Caches::keep_folders`.
 - **kept graph**: the graph that the last run of a tree's place kept, with what it read, under a key, `GraphKey`: the extractor and the context, every input of linking that is not the tree.
 - **kept**: said of a file's facts that a run gives its cache for the next run, `Kept`, and of what its write did, `Stored`.
 - **pack**: the file that holds what a run kept of one tree, sealed whole, in `cache-disk`.

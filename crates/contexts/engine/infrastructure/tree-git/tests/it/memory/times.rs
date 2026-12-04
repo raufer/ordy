@@ -9,7 +9,7 @@ use std::os::unix::fs::symlink;
 use ports::{Stamp, Tree, TreeError, TreePath};
 use ports_suite::tree::Folder;
 
-use super::given::{LATER, Outcome, kept, listings, outcome, shape};
+use super::given::{LATER, Outcome, forged, kept, listings, outcome, paths, shape, took};
 use crate::git::checkout;
 use crate::room::{Locked, room, working};
 
@@ -70,10 +70,11 @@ fn a_file_changed_in_place_is_given_the_stamp_that_a_tree_given_no_memory_gives(
 
 /// A memory whose folders are not settled, or from the future, is not trusted, and one damaged is no memory.
 ///
-/// Scenario: on a fresh checkout of the shape, the memory is kept by a run that began one second after `pkg`'s stamp, within the two seconds that a stamp settles in; another is kept at the far run's start; a tree is given the first; a tree is given the second as by a run that began before `pkg` last changed; and a tree is given the second with one byte changed.
+/// Scenario: on a fresh checkout of the shape, the memory is kept by a run that began one second after `pkg/a.py` last changed, within the two seconds that a stamp settles in, and another at the far run's start; each is forged so that `pkg` is said to list `q.py`. A tree is given the first; a tree the second as by a run that began before `pkg` last changed; a tree the second at the far run's start, as a control; and trees are given the unforged memories, the second with one byte changed.
 ///
 /// Expected behavior:
-/// - each tree lists as a tree given none and as git, and keeps a memory anew: it took no folder from the memory.
+/// - given the memory not settled, or from the future, the tree takes no folder from it: it lists no `pkg/q.py`; given the control, it does;
+/// - given the memory not settled, or damaged, each tree lists as a tree given none and as git, and keeps a memory anew.
 #[test]
 fn a_memory_not_settled_from_the_future_or_damaged_is_not_trusted() {
     let folder = checkout(room(), "memory-times-settled", &shape());
@@ -83,19 +84,24 @@ fn a_memory_not_settled_from_the_future_or_damaged_is_not_trusted() {
     let mut damaged = memory.clone();
     damaged[20] ^= 1;
 
+    let taken = [
+        took(&folder, &forged(&unsettled).unwrap(), LATER).unwrap(),
+        took(&folder, &forged(&memory).unwrap(), 0).unwrap(),
+        took(&folder, &forged(&memory).unwrap(), LATER).unwrap(),
+    ];
     let outcomes = [
         outcome(&folder, &unsettled, LATER).unwrap(),
-        outcome(&folder, &memory, 0).unwrap(),
         outcome(&folder, &damaged, LATER).unwrap(),
     ];
 
+    assert_eq!(taken, [false, false, true]);
     assert_eq!(
         outcomes,
         [Outcome {
             as_fresh: true,
             as_git: true,
             kept: true
-        }; 3]
+        }; 2]
     );
 }
 
@@ -171,33 +177,18 @@ fn a_folder_closed_is_refused_as_a_tree_given_no_memory_refuses_it() {
 
 /// A folder taken from a memory is not read: what the memory says it lists is listed.
 ///
-/// Scenario: on a fresh checkout of the shape, the memory is kept, and in its bytes the name `a.py` of the folder `pkg` is made `q.py`, which no folder holds, and the bytes sealed anew, as only one who writes the memory can; a tree given it is listed.
+/// Scenario: on a fresh checkout of the shape, the memory is kept and forged so that `pkg` is said to list `q.py` in place of `a.py`; a tree given it is listed.
 ///
 /// Expected behavior:
 /// - the tree lists `pkg/q.py` and not `pkg/a.py`: the folder `pkg`, whose stamp is the one kept, was taken from the memory and not read.
 #[test]
 fn a_folder_taken_from_a_memory_is_not_read() {
     let folder = checkout(room(), "memory-times-forged", &shape());
-    let memory = kept(&folder, LATER).unwrap();
-    let mut body = memory[12..].to_vec();
-    let named = b"\x04\x00\x00\x00\x00\x00\x00\x00a.py";
-    let at = body
-        .windows(named.len())
-        .position(|run| run == named)
-        .unwrap();
-    body[at + 8] = b'q';
-    let mut forged = memory[..4].to_vec();
-    forged.extend(facts::seal(&[&memory[..4], &body]));
-    forged.extend(body);
+    let memory = forged(&kept(&folder, LATER).unwrap()).unwrap();
 
     let tree = working(&folder).unwrap();
-    tree.recall(&forged, LATER);
-    let listed: Vec<Vec<u8>> = tree
-        .entries()
-        .unwrap()
-        .into_iter()
-        .map(|entry| entry.path.as_bytes().to_vec())
-        .collect();
+    tree.recall(&memory, LATER);
+    let listed = paths(&tree.entries().unwrap());
 
     assert!(listed.contains(&b"pkg/q.py".to_vec()));
     assert!(!listed.contains(&b"pkg/a.py".to_vec()));

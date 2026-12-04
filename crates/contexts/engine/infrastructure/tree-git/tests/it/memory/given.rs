@@ -106,3 +106,33 @@ pub(super) fn outcome(folder: &Folder, memory: &[u8], begun: i128) -> Result<Out
         kept: listed.memory.is_some(),
     })
 }
+
+/// Returns `memory` with the name `a.py` of the folder that lists it made
+/// `q.py`, a name that no folder holds, and its bytes sealed anew, as only
+/// one who writes the memory can: a tree that takes the folder from it
+/// lists `q.py`, and one that reads the folder does not.
+pub(super) fn forged(memory: &[u8]) -> Option<Vec<u8>> {
+    let (major, body) = (memory.get(..4)?, memory.get(12..)?);
+    let mut body = body.to_vec();
+    let named = b"\x04\x00\x00\x00\x00\x00\x00\x00a.py";
+    let at = body.windows(named.len()).position(|run| run == named)?;
+    *body.get_mut(at + 8)? = b'q';
+    let mut forged = major.to_vec();
+    forged.extend(facts::seal(&[major, &body]));
+    forged.extend(body);
+    Some(forged)
+}
+
+/// Returns whether a tree of `folder` given `memory` at `begun` lists
+/// `pkg/q.py`: whether it took the folder `pkg` from a memory that
+/// [`forged`] made.
+///
+/// # Errors
+///
+/// Where the repository gives no working tree, or it is not listed.
+pub(super) fn took(folder: &Folder, memory: &[u8], begun: i128) -> Result<bool, TreeError> {
+    let tree = working(folder)?;
+    tree.recall(memory, begun);
+    let listed = paths(&tree.entries()?);
+    Ok(listed.contains(&b"pkg/q.py".to_vec()))
+}

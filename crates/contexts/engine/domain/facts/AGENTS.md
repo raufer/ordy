@@ -30,10 +30,10 @@ Owns:
 - **definition**: a name that a `class` statement, a `def` statement or an assignment binds at the module's top level or in a class's body, as written, `Definition`: every such assignment, to a name list's name too.
 - **import**: one name that an import statement imports, `Import`, with what it names, `Imported`, in the form of its statement.
 - **origin**: the module that a `from` statement names: from the top, or by its level of dots, `Origin`.
-- **bound name**: the name that an import binds in its module: its alias, else the first part of its module, else the name it imports; a star import binds none, `ImportText::binds`.
+- **bound name**: the name that an import binds in its module, by the one rule that `ImportText::binds` states.
 - **identifier**: a name as Python reads one, by Unicode's table, `identifier`.
 - **body**: the body of a class, a function or a method that a statement stands in, `Body`.
-- **guard**: a block that a statement stands in: under `TypeChecking`, a clause of a `try` statement, or an `if`, a `with`, a `for`, a `while` or a `match`, `Guard`.
+- **guard**: a block that a statement stands in, of a kind that `Guard` names.
 - **enclosure**: a body or a guard that statements stand in, held once, `Enclosure`.
 - **clause**: one of the four parts of a `try` statement: `try`, `except` and `else`, each with whether its statement has a `finally` too, and `finally`, `Clause`.
 - **lazy import**: an import whose statement is written with the soft keyword `lazy`.
@@ -41,7 +41,7 @@ Owns:
 - **name list**: one statement at a module's top level that sets, extends, removes from or deletes its `lazy_modules`, its `all` or its `pytest_plugins` (a **plugin list**), with the names that it writes as string literals, `Names`.
 - **string**: a string literal whose value reads as a dotted name, `Literal`; a **chain**, an attribute chain on a bound name, `Chain`: each kept once in each enclosure, at its first place.
 - **folded string**: what a computed string that may name a module may be, after its anchor if any, `Folded` and its `Values`: kept once in each enclosure, at its first place.
-- **anchor**: a name that the file's place gives, `Anchor`, which a folded string starts with.
+- **anchor**: a name that the file's place gives, `Anchor`, which a folded string starts with. An imported module's is the name its import writes, which linking resolves: a module aliased in `sys.modules` reports its own `__name__` (`os.path`, `posixpath`).
 - **fixture**: a `def` that a decorator called `fixture` makes pytest's, with its options as written, `Fixture`; a **request** asks for one, by a parameter, `usefixtures` or `getfixturevalue`, `Request`.
 - **pragma**: a directive to a tool in a comment, `# <tool>: <verb>(<arguments>)`, `Pragma`.
 - **place**: where a thing is written: its line and its column, each counted from 1, the column in Unicode code points, `Place`.

@@ -71,6 +71,9 @@ pub enum Anchor {
     Package,
     /// `X.__name__`, where every binding of `X` where it is read is the
     /// import that the facts hold at this index: the name of the module
-    /// that the import binds, where it binds a module.
+    /// that the import binds, where it binds a module. That is the name the
+    /// import writes, which linking resolves, and not always the module's
+    /// own `__name__`: a module aliased in `sys.modules` reports its own,
+    /// as `os.path` reports `posixpath`, and that is left to linking.
     Imported(u32),
 }

@@ -126,7 +126,7 @@ pub(crate) struct Found<'t> {
     pub(crate) read: Read<'t>,
 }
 
-/// Returns the content id of the bytes of each of `needed`, in their order, as the tree `tree` holds them now, and each file read for it: a path whose row in `record` holds the stamp that the tree gives it, settled between the start of the run that kept the record and `now`, as the stamp says, is not read; any other is read and its bytes hashed, on `threads` threads, each once, until one file's bytes are not those that the record holds for its path, which settles that the key differs: no thread reads a file after that, and the build reads those left once each. A file read keeps its bytes where they are not those that the record holds for its path, or where it is one of `projects`, the projects' files, which a reading needs again: what a run that misses the graph reads them for. No content ids where a file's bytes cannot be read, or where a file was left unread once one differed.
+/// Returns the content id of the bytes of each of `needed`, in their order, as the tree `tree` holds them now, and each file read for it: a path whose row in `record` holds the stamp that the tree gives it, settled between the start of the run that kept the record and `now`, as the stamp says, is not read, each stamp asked once on `threads` threads; any other is read and its bytes hashed, on `threads` threads, each once, until one file's bytes are not those that the record holds for its path, which settles that the key differs: no thread reads a file after that, and the build reads those left once each. A file read keeps its bytes where they are not those that the record holds for its path, or where it is one of `projects`, the projects' files, which a reading needs again: what a run that misses the graph reads them for. No content ids where a file's bytes cannot be read, or where a file was left unread once one differed.
 pub(crate) fn contents<'t>(
     tree: &(impl Tree + Sync),
     record: &Record,
@@ -135,12 +135,17 @@ pub(crate) fn contents<'t>(
     now: i128,
     threads: Threads,
 ) -> Found<'t> {
+    // Each stamp is asked once, on the run's threads: a tree may ask the system for it.
     let settled = |path: &TreePath| -> Option<[u8; 32]> {
         let stamp = tree.stamp(path)?;
         let row = record.row(path.as_bytes())?;
         (row.stamp == Some(stamp) && stamp.settled(record.begun, now)).then_some(row.content)
     };
-    let kept: Vec<Option<[u8; 32]>> = needed.iter().map(|path| settled(path)).collect();
+    let asked = on_threads(needed, threads, STACK, &|_, _| true, &settled);
+    let kept: Vec<Option<[u8; 32]>> = needed
+        .iter()
+        .map(|path| asked.get(path).copied().flatten())
+        .collect();
     let unsettled: Vec<&'t TreePath> = needed
         .iter()
         .zip(&kept)

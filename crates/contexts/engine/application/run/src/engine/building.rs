@@ -155,7 +155,7 @@ where
     J: Projects,
     C: Caches,
 {
-    /// Returns the graph of the tree `tree`, the working tree at `folder`, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with what its codebase says beside its facts and what linking found: the graph that the last run of the tree's place kept, where the key of what linking reads is the one that it was kept under; else the codebase read, each file by the parser or taken from what an earlier run of the place kept, which this run keeps in its turn, linked and frozen, and kept with its key for the next run. The one step that a profile and every question share.
+    /// Returns the graph of the tree `tree`, the working tree at `folder`, listed with the memory of its folders that the last run of its place kept and keeping its own, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with what its codebase says beside its facts and what linking found: the graph that the last run of the tree's place kept, where the key of what linking reads is the one that it was kept under; else the codebase read, each file by the parser or taken from what an earlier run of the place kept, which this run keeps in its turn, linked and frozen, and kept with its key for the next run. The one step that a profile and every question share.
     ///
     /// # Errors
     ///
@@ -172,11 +172,22 @@ where
     ) -> Result<(Snapshot, Said, Linked), Unanswered> {
         let outside = &self.outside;
         let refused = |refused: NotRead| not_read(folder, refused);
-        let entries = tree.entries().map_err(|error| refused(error.into()))?;
-        let through = read_through(&entries).map_err(|error| refused(error.into()))?;
-        let listed = build::listed(&through);
         let place = tree.place();
         let extractor = outside.parser.extractor();
+        let begun = outside.caches.begun();
+        // The tree is given the memory of its folders that the last run of its place kept, and keeps the memory of this listing where a folder was read anew: what the write did changes no answer.
+        if let Some(memory) = place
+            .as_ref()
+            .and_then(|place| outside.caches.folders(place, extractor))
+        {
+            tree.recall(&memory, begun);
+        }
+        let entries = tree.entries().map_err(|error| refused(error.into()))?;
+        if let (Some(place), Some(memory)) = (&place, tree.memory(begun)) {
+            let _ = outside.caches.keep_folders(place, extractor, &memory);
+        }
+        let through = read_through(&entries).map_err(|error| refused(error.into()))?;
+        let listed = build::listed(&through);
         let context = build::context(extractor, outside.projects.reader(), given);
         let here = place.as_ref().map(|place| Here {
             place,

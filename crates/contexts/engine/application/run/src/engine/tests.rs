@@ -22,6 +22,7 @@ use crate::profile::{
 };
 
 mod kept;
+mod kept_folders;
 mod kept_graph;
 mod kept_stamps;
 mod marked;

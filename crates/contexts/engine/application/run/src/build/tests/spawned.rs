@@ -85,7 +85,7 @@ fn the_system_is_asked_for_the_threads_read_with_and_never_more_than_there_are_f
             &files,
             Threads::ONE,
             NO_CACHE,
-            &Read::new(),
+            &mut Read::new(),
         );
         let counted = Mutex::new(0_usize);
 
@@ -95,7 +95,7 @@ fn the_system_is_asked_for_the_threads_read_with_and_never_more_than_there_are_f
             &files,
             threads(many),
             NO_CACHE,
-            &Read::new(),
+            &mut Read::new(),
             &|_, _| {
                 *counted.lock().unwrap() += 1;
                 true
@@ -139,7 +139,7 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
         &files,
         Threads::ONE,
         NO_CACHE,
-        &Read::new(),
+        &mut Read::new(),
     );
 
     for (given, asked) in [(1, 2), (0, 1)] {
@@ -152,7 +152,7 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
             &files,
             threads(4),
             NO_CACHE,
-            &Read::new(),
+            &mut Read::new(),
             &|thread, _| {
                 *counted.lock().unwrap() += 1;
                 thread < given
@@ -195,7 +195,7 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
             &files,
             Threads::ONE,
             NO_CACHE,
-            &Read::new(),
+            &mut Read::new(),
         );
         let asked = Mutex::new(Vec::new());
 
@@ -205,7 +205,7 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
             &files,
             threads(4),
             NO_CACHE,
-            &Read::new(),
+            &mut Read::new(),
             &|_, with| {
                 asked.lock().unwrap().push(with);
                 true
@@ -222,7 +222,7 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
         &files,
         Threads::ONE,
         NO_CACHE,
-        &Read::new(),
+        &mut Read::new(),
     );
     let tree = Refusing::of(plain(), &[]);
 
@@ -232,7 +232,7 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
         &files,
         threads(4),
         NO_CACHE,
-        &Read::new(),
+        &mut Read::new(),
     );
 
     assert_eq!(read, one, "16 MiB");

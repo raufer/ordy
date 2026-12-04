@@ -29,7 +29,18 @@ spelling.workspace = true
 
 # The parser that the host composes, held from these tests to the suite
 # of a parser, since its own tests may not take the suite while it holds
-# a bench.
+# a bench. And `peak_alloc`, the allocator of the test binary `held`,
+# which counts the bytes that a run holds: the `unsafe` that an allocator
+# needs stands in that crate, and none in this tree.
 [dev-dependencies]
 parse-ruff.workspace = true
+peak_alloc = { version = "0.3.0", default-features = false }
 ports-suite.workspace = true
+
+# The one exception to a crate's one integration binary: what a run holds
+# of its files' bytes is counted by a binary of its own, since an allocator
+# is a binary's and its count is the whole process's, which the one test
+# that reads it shares with no other.
+[[test]]
+name = "held"
+path = "tests/held/main.rs"

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each file of a codebase read ahead: its facts, from the tree's cache where an earlier run kept them, else from its bytes, on several threads at once; and what a file read before gave, its content id and, where they are kept, its bytes, so that no file is read twice.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use facts::{ContentId, Extractor, Facts};
@@ -32,20 +32,20 @@ fn taken(kept: &[u8], extractor: Extractor, content: Option<ContentId>) -> Optio
     ours.then_some(facts)
 }
 
-/// Returns the bytes of the file at `path` of `tree`: those that `hashed`
-/// kept, where it kept them, else those that the tree gives.
+/// Returns the bytes of the file at `path` of `tree`: `kept`, where they
+/// were kept, else those that the tree gives.
 ///
 /// # Errors
 ///
 /// The tree's refusal of the file's bytes.
-fn bytes_of<'h>(
+fn bytes_of(
     tree: &impl Tree,
     path: &TreePath,
-    hashed: Option<&'h Hashed>,
-) -> Result<Cow<'h, [u8]>, TreeError> {
-    match hashed.and_then(|hashed| hashed.bytes.as_deref()) {
-        Some(bytes) => Ok(Cow::Borrowed(bytes)),
-        None => tree.bytes(path).map(Cow::Owned),
+    kept: Option<Vec<u8>>,
+) -> Result<Vec<u8>, TreeError> {
+    match kept {
+        Some(bytes) => Ok(bytes),
+        None => tree.bytes(path),
     }
 }
 
@@ -56,7 +56,7 @@ fn bytes_of<'h>(
 /// none were kept; else those kept for the file's stamp, where the tree
 /// gives one and the cache trusts it, without reading the file; else those
 /// kept for the content id of its bytes; else those that the parser reads
-/// from them.
+/// from them. The bytes are let go once its facts are made.
 ///
 /// What the cache gives is taken only where it decodes whole, states the
 /// parser's extractor and, where the bytes were read, their content id, so
@@ -69,16 +69,17 @@ fn kept_or_read(
     tree: &impl Tree,
     parser: &impl Parser,
     cache: Option<&impl Cache>,
-    hashed: Option<&Hashed>,
+    hashed: Option<Hashed>,
     path: &TreePath,
 ) -> Result<Facts, TreeError> {
     let Some(cache) = cache else {
-        return bytes_of(tree, path, hashed).map(|bytes| parser.facts(&bytes));
+        let kept = hashed.and_then(|hashed| hashed.bytes);
+        return bytes_of(tree, path, kept).map(|bytes| parser.facts(&bytes));
     };
     let extractor = parser.extractor();
     let stamp = tree.stamp(path);
     let (content, bytes) = if let Some(hashed) = hashed {
-        (hashed.content, None)
+        (hashed.content, hashed.bytes)
     } else {
         let stamped = stamp.as_ref().and_then(|stamp| cache.by_stamp(path, stamp));
         if let Some(facts) = stamped.and_then(|kept| taken(kept, extractor, None)) {
@@ -93,11 +94,7 @@ fn kept_or_read(
         cache.keep(path, stamp, content, Kept::AsRead);
         return Ok(facts);
     }
-    let bytes = match bytes {
-        Some(bytes) => Cow::Owned(bytes),
-        None => bytes_of(tree, path, hashed)?,
-    };
-    let facts = parser.facts(&bytes);
+    let facts = parser.facts(&bytes_of(tree, path, bytes)?);
     if let Ok(encoded) = facts.encode() {
         cache.keep(path, stamp, content, Kept::Made(encoded));
     }
@@ -107,8 +104,10 @@ fn kept_or_read(
 /// Returns the facts of the file at each of `files`, whose bytes `tree`
 /// gives and `parser` reads, or the tree's refusal of its bytes, by its
 /// path, each kept in `cache` where one is given; a file that `read` holds
-/// was read before, and is not read again where what it gave is enough;
-/// each file is read once, on one of `threads` threads, as [`on_threads`]
+/// was read before, and is not read again where what it gave is enough,
+/// and is taken out of `read`, its bytes let go once its facts are made, so
+/// that at most one file's bytes for each thread are held beyond those not
+/// yet reached; each file is read once, on one of `threads` threads, as [`on_threads`]
 /// says, each thread asked with the stack that `parser` states its reading
 /// takes, so that, where the system refuses the parser a thread of its own
 /// and it reads on the one that called it, the reading holds at the
@@ -119,7 +118,7 @@ pub(super) fn ahead<'t>(
     files: &[&'t TreePath],
     threads: Threads,
     cache: Option<&impl Cache>,
-    read: &Read<'_>,
+    read: &mut Read<'_>,
 ) -> BTreeMap<&'t TreePath, Result<Facts, TreeError>> {
     spread(tree, parser, files, threads, cache, read, &|_, _| true)
 }
@@ -134,10 +133,20 @@ pub(super) fn spread<'t>(
     files: &[&'t TreePath],
     threads: Threads,
     cache: Option<&impl Cache>,
-    read: &Read<'_>,
+    read: &mut Read<'_>,
     grants: &dyn Fn(usize, usize) -> bool,
 ) -> BTreeMap<&'t TreePath, Result<Facts, TreeError>> {
-    let one = |path: &TreePath| kept_or_read(tree, parser, cache, read.get(path), path);
+    // Each file read before is moved to its own slot, so that the thread that takes the file takes its bytes, and lets them go with them.
+    let slots: BTreeMap<&TreePath, Mutex<Option<Hashed>>> = files
+        .iter()
+        .filter_map(|path| Some((*path, Mutex::new(Some(read.remove(*path)?)))))
+        .collect();
+    let one = |path: &TreePath| {
+        let hashed = slots
+            .get(path)
+            .and_then(|slot| slot.lock().ok().and_then(|mut slot| slot.take()));
+        kept_or_read(tree, parser, cache, hashed, path)
+    };
     on_threads(files, threads, parser.stack(), grants, &one)
 }
 

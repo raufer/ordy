@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where the cache's folder stands, by the variables that a host reads,
-//! whether it is the user's own, and what stands in it: the tag that marks
-//! it as a cache, and a folder for each codec's major and extractor, which
-//! holds a folder for each repository, which holds a pack for each of its
-//! trees and the name of its newest.
+//! and what stands in it: the tag that marks it as a cache, and a folder
+//! for each codec's major and extractor, which holds a folder for each
+//! repository, which holds a pack for each of its trees and the name of
+//! its newest; and the folder of a repository, opened, each folder on the
+//! way held to be the user's own.
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -11,6 +12,9 @@ use std::path::{Path, PathBuf};
 
 use facts::{Extractor, VERSION};
 use sha2::{Digest, Sha256};
+
+use super::opened::{Found, Opened};
+use super::written::made;
 
 /// The name of the file that marks the folder as a cache, which backups
 /// and archivers pass over.
@@ -33,6 +37,9 @@ pub(super) const GRAPH: &str = ".graph";
 
 /// The name of the file whose time says when the folder was last pruned.
 pub(super) const PRUNED: &str = "last-pruned";
+
+/// The name of the folder of the facts, in the cache's folder.
+pub(super) const FACTS: &str = "facts";
 
 /// Names the system whose rules place the cache's folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,11 +118,44 @@ pub fn folder(variables: &Variables, system: System) -> Option<PathBuf> {
     }
 }
 
-/// Returns the folder under `root` of the facts that `extractor` reads, in
+/// Returns the name of the folder of the facts that `extractor` reads, in
 /// the codec's major of this build.
-pub(super) fn of_facts(root: &Path, extractor: Extractor) -> PathBuf {
-    root.join("facts")
-        .join(format!("v{}-e{}", VERSION.major, extractor.number()))
+fn of_facts(extractor: Extractor) -> String {
+    format!("v{}-e{}", VERSION.major, extractor.number())
+}
+
+/// Returns the folder of the repository named `repository`, of the facts
+/// that `extractor` reads, under the cache's folder `root`, opened, each
+/// folder on the way asked of the one above it: what is refused, or
+/// absent, on the way, refuses it, or leaves it absent.
+pub(super) fn repository(root: &Path, extractor: Extractor, repository: &str) -> Found {
+    let below = |found: Found, name: &str| match found {
+        Found::Opened(folder) => folder.below(name),
+        Found::Absent => Found::Absent,
+        Found::Refused => Found::Refused,
+    };
+    let facts = below(Opened::root(root), FACTS);
+    let major = below(facts, &of_facts(extractor));
+    below(major, repository)
+}
+
+/// Returns the folder of the repository named `repository`, as
+/// [`repository`] finds it, each folder on the way made where it does not
+/// stand, the cache's own with the tag, as [`made`] makes it.
+///
+/// # Errors
+///
+/// Why a folder was not made or opened, naming it, and where one is not
+/// the user's own.
+pub(super) fn repository_made(
+    root: &Path,
+    extractor: Extractor,
+    repository: &str,
+) -> Result<Opened, String> {
+    made(root)?
+        .made_below(FACTS)?
+        .made_below(&of_facts(extractor))?
+        .made_below(repository)
 }
 
 /// Returns the name that stands for the folder `place`: 32 hexadecimal
@@ -129,37 +169,4 @@ pub(super) fn named(place: &Path) -> String {
             let _ = write!(name, "{byte:02x}");
             name
         })
-}
-
-/// Returns whether the cache's folder `root` is the user's own, as git
-/// asks of a repository before it reads one: on Unix, where it stands, it
-/// and its `facts` are folders that the user owns and that neither the
-/// group nor others may write, links followed. A folder that does not
-/// stand yet is the user's own, for the run that writes makes it. Another
-/// user could otherwise plant facts that change the answer, with a seal
-/// that anyone computes.
-pub(super) fn usable(root: &Path) -> bool {
-    [root.to_path_buf(), root.join("facts")]
-        .iter()
-        .all(|folder| match std::fs::metadata(folder) {
-            Ok(metadata) => owned(&metadata),
-            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
-        })
-}
-
-/// Returns whether `metadata` is of a folder that this process's user owns
-/// and that neither the group nor others may write.
-#[cfg(unix)]
-fn owned(metadata: &std::fs::Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
-    metadata.is_dir()
-        && metadata.uid() == rustix::process::geteuid().as_raw()
-        && metadata.mode() & 0o022 == 0
-}
-
-/// Returns whether `metadata` is of a folder: a system other than Unix
-/// guards a user's folders by its own rules.
-#[cfg(not(unix))]
-fn owned(metadata: &std::fs::Metadata) -> bool {
-    metadata.is_dir()
 }

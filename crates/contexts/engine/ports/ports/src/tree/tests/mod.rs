@@ -5,11 +5,13 @@
 //! `changes.rs` the plain comparison of two trees and what is made of its
 //! answer, `memory.rs` what the in-memory form refuses, `texts.rs` each
 //! refusal's text, `through.rs` a tree's entries with its links read
-//! through, and `given.rs` what the tests build their trees with.
+//! through, `stamp.rs` the bytes that a stamp is written in, and
+//! `given.rs` what the tests build their trees with.
 
 mod changes;
 mod given;
 mod memory;
 mod path;
+mod stamp;
 mod texts;
 mod through;

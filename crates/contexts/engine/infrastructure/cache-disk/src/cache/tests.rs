@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The pack's codec: what is written is read back, and bytes that are no
-//! pack are read as none, whatever is wrong with them; and a file of the
-//! cache read with care: a pipe or a device gives no bytes, however many
-//! it holds.
+//! The pack's codec: what is written is read back, a pack that an earlier
+//! build wrote is read as it was written, and bytes that are no pack are
+//! read as none, whatever is wrong with them; and a file of the cache read
+//! with care: a pipe or a device gives no bytes, however many it holds.
 
 use std::collections::BTreeMap;
 
@@ -70,6 +70,61 @@ fn a_pack_written_is_read_back_as_written() {
         (seeded.facts(&[1; 32]), seeded.path(b"a.py"), seeded.sizes()),
         (Some(&b"one"[..]), None, (2, 0)),
         "with its paths dropped, it gives the facts and no path"
+    );
+}
+
+/// The bytes of the pack of `two`, as the writer of the codec's major 1
+/// wrote them, in hexadecimal: what a run of an earlier build left on
+/// disk, which this build reads as it was written.
+const WRITTEN_BEFORE: [&str; 9] = [
+    "010000004cfcee4f771685870000c84e676dc11b000000000000000002000000",
+    "0101010101010101010101010101010101010101010101010101010101010101",
+    "0300000002020202020202020202020202020202020202020202020202020202",
+    "02020202040000000200000004000000612e7079010101010101010101010101",
+    "0101010101010101010101010101010101010101010600000000000000000064",
+    "a7b3b6e00d0000000000000000010064a7b3b6e00d0000000000000000070000",
+    "00000000000800000000000000a481000004000000622e707902020202020202",
+    "02020202020202020202020202020202020202020202020202006f6e6574776f",
+    "21",
+];
+
+/// Returns the bytes that `hexadecimal`'s lines spell, two digits a byte.
+fn spelled(hexadecimal: &[&str]) -> Vec<u8> {
+    let digits: Vec<u8> = hexadecimal.concat().into_bytes();
+    digits
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+        .collect()
+}
+
+/// A pack that an earlier build wrote is read to the paths, content ids and stamps that it was written with.
+///
+/// Scenario: the 257 bytes of a pack of two facts, `a.py` kept with a stamp whose six fields differ and `b.py` with none, as an earlier build's writer wrote them, are read.
+///
+/// Expected behavior:
+/// - it is read, with the time at which its run began;
+/// - each content id gives its facts;
+/// - `a.py` gives its content id and its stamp, each field as written, and `b.py` its content id and no stamp.
+#[test]
+fn a_pack_written_by_an_earlier_build_is_read_as_it_was_written() {
+    let bytes = spelled(&WRITTEN_BEFORE);
+    assert_eq!(bytes.len(), 257, "the pack's bytes");
+
+    let pack = Pack::read(bytes).expect("the pack is read");
+
+    assert_eq!(
+        pack.begun, 2_000_000_000_000_000_000,
+        "the time at which its run began"
+    );
+    assert_eq!(
+        (pack.facts(&[1; 32]), pack.facts(&[2; 32])),
+        (Some(&b"one"[..]), Some(&b"two!"[..])),
+        "each content id gives its facts"
+    );
+    assert_eq!(
+        (pack.path(b"a.py"), pack.path(b"b.py")),
+        (Some(([1; 32], Some(STAMP))), Some(([2; 32], None))),
+        "each path gives its content id and its stamp"
     );
 }
 

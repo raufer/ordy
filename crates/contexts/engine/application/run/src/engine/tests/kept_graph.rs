@@ -166,6 +166,14 @@ impl Caches for Counted {
     fn keep_graph(&self, place: &Place, key: &GraphKey, graph: &[u8]) -> Stored {
         self.caches.keep_graph(place, key, graph)
     }
+
+    fn folders(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        self.caches.folders(place, extractor)
+    }
+
+    fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored {
+        self.caches.keep_folders(place, extractor, folders)
+    }
 }
 
 /// Returns the parser that reads each file of `FILES` and of the trees made from it.

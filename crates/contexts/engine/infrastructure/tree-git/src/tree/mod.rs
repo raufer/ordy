@@ -6,7 +6,8 @@
 //! folder was not opened, `handle.rs` holds the tree's type, `index.rs`
 //! judges and reads the index, `working.rs` reads the
 //! working tree from the index and the disk, `disk.rs` finds a path on
-//! disk by the names that its folders list and through no link, `walk.rs`
+//! disk by the names that its folders list and through no link, and keeps
+//! what they list between runs, `walk.rs`
 //! walks the untracked paths through those names, `nested.rs` tells a
 //! folder that holds a repository of its own, `rules.rs` holds the
 //! exclude rules that the walk asks, `place.rs` says where the way to a file

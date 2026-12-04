@@ -67,6 +67,13 @@ pub(super) enum Lie {
     IgnoresTheGraphKey,
     /// It keeps one graph for each repository, whichever tree is asked.
     KeepsGraphsByRepository,
+    /// It says that it kept a memory of folders, and keeps none.
+    ForgetsFolders,
+    /// It keeps one memory of folders for each repository, whichever tree
+    /// is asked.
+    KeepsFoldersByRepository,
+    /// It keeps every extractor's memory of folders as one.
+    FoldersOfAnyExtractor,
 }
 
 /// Holds what was kept of one place.
@@ -89,6 +96,9 @@ struct Store {
     /// The graph kept for each place, by its repository and tree, with its
     /// key.
     graphs: BTreeMap<(PathBuf, PathBuf), (GraphKey, Vec<u8>)>,
+    /// The memory of its folders kept for each place, by its repository,
+    /// tree and extractor.
+    folders: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), Vec<u8>>,
 }
 
 /// Holds the caches that lie in one way, and whether the store is damaged
@@ -231,9 +241,65 @@ impl Caches for Planted {
             .insert(self.graph_at(place), (*key, graph.to_vec()));
         Stored::Written
     }
+
+    fn folders(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        if self.damaged.load(Ordering::SeqCst) && self.lie != Lie::ReadsDamage {
+            return None;
+        }
+        let store = self.store.lock().ok()?;
+        store
+            .folders
+            .get(&self.folders_at(place, extractor))
+            .cloned()
+    }
+
+    fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored {
+        if self.closed.load(Ordering::SeqCst) {
+            if self.lie == Lie::DropsWhenClosed {
+                self.store
+                    .lock()
+                    .map(|mut store| store.folders.clear())
+                    .ok();
+            }
+            if self.lie == Lie::SaysWrittenWhenClosed {
+                return Stored::Written;
+            }
+            return Stored::NotWritten("the store is closed to writing".to_owned());
+        }
+        if self.lie == Lie::ForgetsFolders {
+            return Stored::Written;
+        }
+        if self.lie != Lie::StaysDamaged {
+            self.damaged.store(false, Ordering::SeqCst);
+        }
+        let Ok(mut store) = self.store.lock() else {
+            return Stored::NotWritten("a run stopped".to_owned());
+        };
+        store
+            .folders
+            .insert(self.folders_at(place, extractor), folders.to_vec());
+        Stored::Written
+    }
 }
 
 impl Planted {
+    /// Returns where the memory of the folders of `place` is kept for
+    /// `extractor`: by its repository, its tree and the extractor, or,
+    /// where it lies so, by its repository alone or with no extractor.
+    fn folders_at(
+        &self,
+        place: &Place,
+        extractor: Extractor,
+    ) -> (PathBuf, PathBuf, Option<Extractor>) {
+        let tree = if self.lie == Lie::KeepsFoldersByRepository {
+            PathBuf::new()
+        } else {
+            place.tree.clone()
+        };
+        let extractor = (self.lie != Lie::FoldersOfAnyExtractor).then_some(extractor);
+        (place.repository.clone(), tree, extractor)
+    }
+
     /// Returns where the graph of `place` is kept: by its repository and
     /// its tree, or, where it lies so, by its repository alone.
     fn graph_at(&self, place: &Place) -> (PathBuf, PathBuf) {

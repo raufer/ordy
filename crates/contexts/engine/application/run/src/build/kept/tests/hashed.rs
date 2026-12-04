@@ -9,7 +9,7 @@ use std::thread::{self, ThreadId};
 use facts::ContentId;
 use ports::{Entry, MemoryTree, Revision, SETTLED, Stamp, Token, Tree, TreeError, TreePath};
 
-use super::super::key::{Found, contents};
+use super::super::key::{Found, asking, contents};
 use super::super::record::{Record, Row};
 use super::{at, record};
 use crate::build::threads::Threads;
@@ -275,4 +275,19 @@ fn a_file_with_no_row_ends_the_reading_for_the_key() {
             ]
         )
     );
+}
+
+/// The stamps of the files that linking reads are asked on two of a run's threads at most.
+///
+/// Scenario: the threads that the stamps are asked on are asked of runs that read on one, two, four and sixty-four threads.
+///
+/// Expected behavior:
+/// - a run of one thread asks them on one, and a run of two on two;
+/// - a run of four, or of sixty-four, asks them on two.
+#[test]
+fn the_stamps_for_the_key_are_asked_on_two_threads_at_most() {
+    let on = |count: usize| asking(Threads::new(NonZeroUsize::new(count).unwrap())).get();
+
+    assert_eq!((on(1), on(2)), (1, 2));
+    assert_eq!((on(4), on(64)), (2, 2));
 }

@@ -1833,6 +1833,7 @@ name = "ordy-tree-git"
 version = "0.0.1"
 dependencies = [
  "gix",
+ "ordy-facts",
  "ordy-ports",
  "ordy-ports-suite",
  "ordy-written",

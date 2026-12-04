@@ -35,6 +35,10 @@ pub(super) const PACK: &str = ".pack";
 /// The ending of the file that keeps a tree's graph, beside its pack.
 pub(super) const GRAPH: &str = ".graph";
 
+/// The ending of the file that keeps the memory of a tree's folders,
+/// beside its pack.
+pub(super) const FOLDERS: &str = ".folders";
+
 /// The name of the file whose time says when the folder was last pruned.
 pub(super) const PRUNED: &str = "last-pruned";
 

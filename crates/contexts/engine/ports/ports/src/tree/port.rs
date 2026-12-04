@@ -103,6 +103,27 @@ pub trait Tree {
         None
     }
 
+    /// Takes `memory`, the bytes of the memory of its folders that this
+    /// tree's [`Tree::memory`] gave to an earlier run of its place, before
+    /// it is listed, for a run that began at `begun`, in nanoseconds since
+    /// the Unix epoch: a folder that the memory holds and whose own stamp
+    /// is the one kept, settled as [`Stamp::settled`] says, may be taken
+    /// from it without being read, and every other folder is read. The
+    /// listing is the one that a tree given no memory lists. By default a
+    /// tree keeps no memory, and takes none.
+    fn recall(&self, memory: &[u8], begun: i128) {
+        let _ = (memory, begun);
+    }
+
+    /// Returns the bytes of the memory of the folders that the last listing
+    /// read, for the next run of the tree's place, kept by a run that began
+    /// at `begun`: none where the listing read no folder anew, so that an
+    /// unchanged tree writes nothing, and none by default.
+    fn memory(&self, begun: i128) -> Option<Vec<u8>> {
+        let _ = begun;
+        None
+    }
+
     /// Returns what changed from `base` to this tree: what was added,
     /// removed, changed and moved.
     ///

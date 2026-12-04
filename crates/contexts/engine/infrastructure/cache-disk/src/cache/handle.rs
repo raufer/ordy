@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use facts::{ContentId, Extractor};
 use ports::{Cache, Caches, GraphKey, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
 
-use super::folder::{GRAPH, NEWEST, PACK, named, repository, repository_made};
+use super::folder::{FOLDERS, GRAPH, NEWEST, PACK, named, repository, repository_made};
 use super::graph;
 use super::opened::{Found, Opened};
 use super::pack::{Content, LARGEST, Pack, written};
@@ -28,7 +28,9 @@ use super::prune::pruned;
 /// Beside each pack, a tree's graph is kept under its key, in a file of
 /// its own, read bounded and written whole as a pack is; a graph given
 /// refreshes the time of both files once a day, as an unchanged write
-/// does, and prunes as a write does, once a day at most.
+/// does, and prunes as a write does, once a day at most. The memory of a
+/// tree's folders is kept beside them the same way, as the bytes that the
+/// tree gave, and its file's time is refreshed once a day when it is read.
 ///
 /// The folder is the user's own: one that another user owns, or that the
 /// group or others may write, is not used, and the run reads and writes
@@ -121,6 +123,35 @@ impl Caches for DiskCaches {
         let own = format!("{}{GRAPH}", named(&place.tree));
         let done = repository_made(root, key.extractor, &named(&place.repository))
             .and_then(|folder| folder.whole(&own, &bytes));
+        match done {
+            Ok(()) => Stored::Written,
+            Err(why) => Stored::NotWritten(why),
+        }
+    }
+
+    fn folders(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        let root = self.root.as_ref()?;
+        let Found::Opened(folder) = repository(root, extractor, &named(&place.repository)) else {
+            return None;
+        };
+        let own = format!("{}{FOLDERS}", named(&place.tree));
+        let memory = folder.bounded(&own, LARGEST)?;
+        folder.refreshed(&own, self.begun);
+        Some(memory)
+    }
+
+    fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored {
+        let Some(root) = self.root.as_ref() else {
+            return Stored::NotWritten("no folder of the cache is known".to_owned());
+        };
+        if u64::try_from(folders.len()).map_or(true, |length| length > LARGEST) {
+            return Stored::NotWritten(
+                "the memory of the folders would be larger than a pack may be".to_owned(),
+            );
+        }
+        let own = format!("{}{FOLDERS}", named(&place.tree));
+        let done = repository_made(root, extractor, &named(&place.repository))
+            .and_then(|folder| folder.whole(&own, folders));
         match done {
             Ok(()) => Stored::Written,
             Err(why) => Stored::NotWritten(why),

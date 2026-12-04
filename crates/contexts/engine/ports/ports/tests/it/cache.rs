@@ -4,8 +4,8 @@
 use ordy_ports::MemoryCaches;
 use ports_suite::cache::{
     assert_keeps_a_graph_for_the_next_run, assert_keeps_each_place_apart,
-    assert_keeps_for_the_next_run, assert_keeps_from_threads,
-    assert_trusts_a_stamp_only_once_settled,
+    assert_keeps_folders_for_the_next_run, assert_keeps_for_the_next_run,
+    assert_keeps_from_threads, assert_trusts_a_stamp_only_once_settled,
 };
 
 /// The caches in memory keep what one run kept for the next run of the place, and nothing else.
@@ -74,4 +74,17 @@ fn the_caches_in_memory_trust_a_stamp_only_once_settled() {
 #[test]
 fn the_caches_in_memory_keep_a_graph_for_the_next_run() {
     assert_keeps_a_graph_for_the_next_run(&MemoryCaches::new());
+}
+
+/// The caches in memory keep the memory of a tree's folders for the next run of its place and extractor alone.
+///
+/// Scenario: caches in memory that hold nothing are held to the suite's keeping of the memory of folders for the next run.
+///
+/// Expected behavior:
+/// - a place that no run kept a memory for gives none, and a memory kept is written and given back as kept;
+/// - another extractor, another tree of the repository and another repository are each given none;
+/// - a memory kept again takes the place of the first.
+#[test]
+fn the_caches_in_memory_keep_the_memory_of_folders_for_the_next_run() {
+    assert_keeps_folders_for_the_next_run(&MemoryCaches::new());
 }

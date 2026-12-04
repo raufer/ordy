@@ -86,6 +86,69 @@ impl Stamp {
     }
 }
 
+impl Stamp {
+    /// How many bytes a stamp is written in: 60.
+    pub const ENCODED: usize = 8 + 16 + 16 + 8 + 8 + 4;
+
+    /// Returns the bytes that this stamp is written in, where a cache
+    /// keeps it: its size, the times of its bytes' and its record's last
+    /// change, its device, its record and its mode, in that order, each
+    /// number little-endian, [`Stamp::ENCODED`] bytes in all.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_ports::Stamp;
+    ///
+    /// let stamp = Stamp { size: 5, modified: -1, changed: 7, device: 2, record: 3, mode: 0o644 };
+    /// let bytes = stamp.encode();
+    /// assert_eq!(bytes[..8], 5_u64.to_le_bytes());
+    /// assert_eq!(bytes[8..24], (-1_i128).to_le_bytes());
+    /// assert_eq!(bytes[56..], 0o644_u32.to_le_bytes());
+    /// assert_eq!(Stamp::decode(bytes), stamp);
+    /// ```
+    #[must_use]
+    pub fn encode(&self) -> [u8; Self::ENCODED] {
+        let mut bytes = [0; Self::ENCODED];
+        let parts: [&[u8]; 6] = [
+            &self.size.to_le_bytes(),
+            &self.modified.to_le_bytes(),
+            &self.changed.to_le_bytes(),
+            &self.device.to_le_bytes(),
+            &self.record.to_le_bytes(),
+            &self.mode.to_le_bytes(),
+        ];
+        let mut at = 0;
+        for part in parts {
+            if let Some(place) = bytes.get_mut(at..at + part.len()) {
+                place.copy_from_slice(part);
+            }
+            at += part.len();
+        }
+        bytes
+    }
+
+    /// Returns the stamp that `bytes` are written in, as [`Stamp::encode`]
+    /// writes it.
+    #[must_use]
+    pub fn decode(bytes: [u8; Self::ENCODED]) -> Self {
+        let mut at = 0;
+        let mut next = |length: usize| {
+            let part = bytes.get(at..at + length).unwrap_or_default();
+            at += length;
+            part
+        };
+        Self {
+            size: u64::from_le_bytes(next(8).try_into().unwrap_or_default()),
+            modified: i128::from_le_bytes(next(16).try_into().unwrap_or_default()),
+            changed: i128::from_le_bytes(next(16).try_into().unwrap_or_default()),
+            device: u64::from_le_bytes(next(8).try_into().unwrap_or_default()),
+            record: u64::from_le_bytes(next(8).try_into().unwrap_or_default()),
+            mode: u32::from_le_bytes(next(4).try_into().unwrap_or_default()),
+        }
+    }
+}
+
 /// Returns `time` in nanoseconds since the Unix epoch, as a stamp holds
 /// its times: naught for a time before it.
 #[must_use]

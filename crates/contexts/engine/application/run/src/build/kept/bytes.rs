@@ -37,19 +37,14 @@ impl Writer {
         self.bytes.extend(bytes);
     }
 
-    /// Writes `stamp`, or that there is none.
+    /// Writes `stamp` as [`Stamp::encode`] writes it, or that there is none.
     pub(super) fn stamp(&mut self, stamp: Option<&Stamp>) {
         let Some(stamp) = stamp else {
             self.bytes.push(0);
             return;
         };
         self.bytes.push(1);
-        self.u64(stamp.size);
-        self.i128(stamp.modified);
-        self.i128(stamp.changed);
-        self.u64(stamp.device);
-        self.u64(stamp.record);
-        self.u32(stamp.mode);
+        self.bytes.extend(stamp.encode());
     }
 }
 
@@ -123,16 +118,9 @@ impl<'b> Cursor<'b> {
         }
     }
 
-    /// Returns the stamp that the next bytes hold.
+    /// Returns the stamp that the next bytes hold, as [`Stamp::decode`] reads it.
     pub(super) fn stamp(&mut self) -> Option<Stamp> {
-        Some(Stamp {
-            size: self.u64()?,
-            modified: self.i128()?,
-            changed: self.i128()?,
-            device: self.u64()?,
-            record: self.u64()?,
-            mode: self.u32()?,
-        })
+        Some(Stamp::decode(self.array()?))
     }
 
     /// Returns whether every byte was read.

@@ -159,7 +159,7 @@ fn around(assigned: Assigned) -> Option<Within> {
 /// definitions, an assignment to `__path__` with what it stands in, and
 /// none for one in a function's body, whose names a file's facts leave
 /// out.
-fn facts_of(text: &Text) -> Facts {
+pub(crate) fn facts_of(text: &Text) -> Facts {
     let define = |defined, name: &str, within| Definition {
         defined,
         name: name.to_owned(),

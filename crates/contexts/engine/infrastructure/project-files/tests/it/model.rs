@@ -181,7 +181,7 @@ fn quoted(text: &str) -> String {
 }
 
 /// Returns the file of `fields`, each written as a key of the top table and its inline value.
-fn document(fields: &BTreeMap<String, Value>) -> String {
+pub(crate) fn document(fields: &BTreeMap<String, Value>) -> String {
     fields
         .iter()
         .fold(String::new(), |mut document, (key, value)| {
@@ -305,10 +305,10 @@ fn the_reader_gives_the_model_s_reading_of_every_file_of_two_keys() {
 }
 
 /// A key's path from a file's top, and the value that it is given.
-type Statement = (&'static [&'static str], Value);
+pub(crate) type Statement = (&'static [&'static str], Value);
 
 /// Returns the statements that two keys make together in the readings of setuptools and hatchling: each key that one reads beside another, of a form that states a folder, that is not read or that is invalid.
-fn statements() -> Vec<Statement> {
+pub(crate) fn statements() -> Vec<Statement> {
     let texts = |items: &[&str]| list(items.iter().map(|item| text(item)).collect());
     let package_dir: &'static [&'static str] = &["tool", "setuptools", "package-dir"];
     let packages: &'static [&'static str] = &["tool", "setuptools", "packages"];

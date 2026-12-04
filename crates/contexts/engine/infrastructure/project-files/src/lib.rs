@@ -34,4 +34,4 @@ mod value;
 #[cfg(test)]
 mod tests;
 
-pub use files::ProjectFiles;
+pub use files::{ProjectFiles, READER};

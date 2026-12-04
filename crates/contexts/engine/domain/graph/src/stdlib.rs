@@ -7,6 +7,8 @@
 
 mod names;
 
+pub(crate) use names::{NAMES, READ};
+
 #[cfg(test)]
 mod tests;
 

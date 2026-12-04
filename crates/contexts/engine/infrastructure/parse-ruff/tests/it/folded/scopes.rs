@@ -100,29 +100,63 @@ fn a_cycle_of_names_is_cut_and_a_chain_is_followed_to_its_bound() {
     assert_eq!(within, [(None, known(&["deep.x.a"]))]);
 }
 
-/// A file that may bind its module's names where the text does not say reads each of them as any string, and a function's names as before.
+/// A walrus in a comprehension binds its name in the scope around the comprehension, and a comprehension's own target binds it in its own.
 ///
-/// Scenario: each of five modules assigns `A = "a.b"`, writes `f"{A}.c"`, and defines `f`, which assigns `L = "l.m"` and returns `f"{L}.n"`; the second writes `globals()["A"] = x`, the third `from star import *`, the fourth `exec(code)`, and the fifth `exec(code, {})`, which gives the code a namespace of its own.
+/// Scenario: a module assigns `X = "a.b"` and `Y = "c.d"`, writes `[(X := v) for v in vs]` and `[Y for Y in ys]`, and then `f"{X}.e"` and `f"{Y}.k"`; a function `h` assigns `Z = "q.r"`, writes `[(Z := w) for w in ws]` and returns `f"{Z}.u"`.
 ///
 /// Expected behavior:
-/// - in the first and the fifth, `A` is `a.b`: `a.b.c`, and `l.m.n` in `f`;
-/// - in the other three, `A` is any string, and `f`'s `l.m.n` alone is kept.
+/// - `X` is bound by the walrus at the module's top, and `Z` in `h`: each is any string, and neither string is kept;
+/// - the comprehension's `Y` is its own, and the module's `Y` stays `c.d`: `c.d.k`.
 #[test]
-fn a_file_that_may_bind_its_names_unseen_reads_them_as_any_string() {
-    let base = "A = \"a.b\"\nf\"{A}.c\"\ndef f():\n    L = \"l.m\"\n    return f\"{L}.n\"\n";
-    let with = |line: &str| values(&format!("{line}\n{base}"));
+fn a_walrus_in_a_comprehension_binds_the_scope_around_it() {
+    let source = "X = \"a.b\"\nY = \"c.d\"\n[(X := v) for v in vs]\n[Y for Y in ys]\nf\"{X}.e\"\nf\"{Y}.k\"\ndef h():\n    Z = \"q.r\"\n    [(Z := w) for w in ws]\n    return f\"{Z}.u\"\n";
 
-    let plain = with("");
-    let written = with("globals()[\"A\"] = x");
-    let starred = with("from star import *");
-    let executed = with("exec(code)");
-    let apart = with("exec(code, {})");
+    let found = values(source);
 
-    let both = [(None, known(&["a.b.c"])), (None, known(&["l.m.n"]))];
-    let local = [(None, known(&["l.m.n"]))];
-    assert_eq!(plain, both);
-    assert_eq!(written, local);
-    assert_eq!(starred, local);
-    assert_eq!(executed, local);
-    assert_eq!(apart, both);
+    assert_eq!(found, [(None, known(&["c.d.k"]))]);
+}
+
+/// A `del` of a name binds it in no plain way, and so does a `del` of a name that the module's place gives.
+///
+/// Scenario: a module assigns `D = "d.one"`, deletes it and assigns `D = "d.two"`, and writes `f"{D}.x"`; it assigns `E = "e.one"` and writes `f"{E}.y"`; it deletes `__name__`, `__package__` and `__spec__`, and writes `f"{__name__}.a"`, `f"{__package__}.b"` and `f"{__spec__.parent}.c"`.
+///
+/// Expected behavior:
+/// - `D` is any string: after its `del`, Python finds the builtins' name, if any;
+/// - `E` is `e.one`: `e.one.y` alone is kept;
+/// - no anchor is kept: each deleted name is the builtins' after its `del`, `__name__` the text `builtins`.
+#[test]
+fn a_del_binds_a_name_in_no_plain_way() {
+    let source = "D = \"d.one\"\ndel D\nD = \"d.two\"\nf\"{D}.x\"\nE = \"e.one\"\nf\"{E}.y\"\ndel __name__, __package__\ndel __spec__\nf\"{__name__}.a\"\nf\"{__package__}.b\"\nf\"{__spec__.parent}.c\"\n";
+
+    let found = values(source);
+
+    assert_eq!(found, [(None, known(&["e.one.y"]))]);
+}
+
+/// A private name read or bound in a class's body, or in a scope inside it, is the class's own, renamed as Python renames it.
+///
+/// Scenario: a module assigns `__p = "mod.raw"` and `_K__p = "mod.renamed"`, and writes `f"{__p}.w"`; its class `K` writes `f"{__p}.y"`, assigns `__p = "cls.p"`, writes `f"{__p}.z"`, and defines `m`, which returns `f"{__p}.x"`; a class `___`, all underscores, writes `f"{__p}.v"`; a class `G[__T]` writes `f"{__T}.t"` in its body.
+///
+/// Expected behavior:
+/// - at the module's top, `__p` is the module's own: `mod.raw.w`;
+/// - in `K`'s body, `__p` is `_K__p`: the body's or the module's, `cls.p` and `mod.renamed`, before and after the body binds it;
+/// - in `m`, the body passed over, the module's `_K__p`: `mod.renamed.x`;
+/// - in `___`, no name is renamed: `mod.raw.v`;
+/// - in `G`, `__T` is its type parameter, `_G__T`: any string, not kept.
+#[test]
+fn a_private_name_in_a_class_is_the_class_s_own() {
+    let source = "__p = \"mod.raw\"\n_K__p = \"mod.renamed\"\nf\"{__p}.w\"\nclass K:\n    f\"{__p}.y\"\n    __p = \"cls.p\"\n    f\"{__p}.z\"\n    def m(self):\n        return f\"{__p}.x\"\nclass ___:\n    f\"{__p}.v\"\nclass G[__T]:\n    f\"{__T}.t\"\n";
+
+    let found = values(source);
+
+    assert_eq!(
+        found,
+        [
+            (None, known(&["mod.raw.w"])),
+            (None, known(&["cls.p.y", "mod.renamed.y"])),
+            (None, known(&["cls.p.z", "mod.renamed.z"])),
+            (None, known(&["mod.renamed.x"])),
+            (None, known(&["mod.raw.v"])),
+        ]
+    );
 }

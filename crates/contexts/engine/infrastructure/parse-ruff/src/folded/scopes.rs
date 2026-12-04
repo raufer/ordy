@@ -10,18 +10,28 @@
 //! `nonlocal` send a name on as Python sends it, and a binding through
 //! either is no plain assignment where it lands (`gather.rs`).
 //!
-//! A file that may bind its module's names where the text does not say,
-//! by a star import, `globals()`, `locals()`, `vars()`, `exec` or `eval`
-//! with no namespace of its own, or a statement that is not read, reads
-//! every name of its module's scope and of a class's body as any string,
-//! and no anchor and no `str` as the builtin; a function's own names are
-//! read as before. So is a name of the module's scope that Python finds
-//! among the builtins or sets itself, such as `id` or `__file__`, where the
-//! file binds it.
+//! A private name, `__x` and no dunder, read or bound in a class's body or
+//! a scope inside it, is the class's own, `_Class__x`, as Python renames
+//! it, the class's name without its leading underscores; in the scope of a
+//! class's type parameters, where Python renames only those parameters, a
+//! private name read is any string.
+//!
+//! A file that may bind its module's names where the text does not say
+//! ([`Unseen`]) reads every name of its module's scope and of a class's
+//! body as any string, and no anchor and no `str` as the builtin; a
+//! function's own names are read as before, unless a frame's `f_locals`
+//! may write them too. So is a name of the module's scope that Python
+//! finds among the builtins or sets itself, such as `id` or `__file__`,
+//! where the file binds it.
 
-use std::collections::HashMap;
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 
 use ruff_python_ast::Expr;
+
+/// A name as a scope binds it: the text's own, or a private name renamed
+/// for its class.
+pub(super) type Name<'a> = Cow<'a, str>;
 
 /// What kind of scope a scope is.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -40,17 +50,70 @@ pub(super) enum Kind {
     Annotation,
 }
 
-/// One scope: its kind, the scope that it stands in, and the names that it
-/// declares `global` and `nonlocal`.
+/// How a scope renames a private name, `__x` and no dunder.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Private<'a> {
+    /// It does not: no class stands around it, or the class's name is all
+    /// underscores.
+    Kept,
+    /// As `_<class>__x`, the class's name being this, without its leading
+    /// underscores.
+    Class(&'a str),
+    /// As Python renames a class's type parameters alone: a private name
+    /// read here is not followed.
+    Unsure,
+}
+
+impl<'a> Private<'a> {
+    /// Returns how the body of a class of the name `class` renames a
+    /// private name.
+    pub(super) fn of(class: &'a str) -> Self {
+        match class.trim_start_matches('_') {
+            "" => Self::Kept,
+            stripped => Self::Class(stripped),
+        }
+    }
+
+    /// Returns `name` as a scope that renames so binds it and reads it; none
+    /// where a private name is not followed.
+    pub(super) fn rename(self, name: &'a str) -> Option<Name<'a>> {
+        let private = name.starts_with("__") && !name.ends_with("__") && !name.contains('.');
+        match self {
+            Self::Class(class) if private => Some(Cow::Owned(format!("_{class}{name}"))),
+            Self::Unsure if private => None,
+            Self::Kept | Self::Class(_) | Self::Unsure => Some(Cow::Borrowed(name)),
+        }
+    }
+}
+
+/// One scope: its kind, the scope that it stands in, how it renames a
+/// private name, and the names that it declares `global` and `nonlocal`.
 pub(super) struct Scope<'a> {
     /// What kind of scope it is.
     pub(super) kind: Kind,
     /// The scope that it stands in, by its index; none for the module's.
     pub(super) parent: Option<usize>,
+    /// How it renames a private name.
+    pub(super) private: Private<'a>,
     /// The names that it declares `global`.
-    pub(super) globals: Vec<&'a str>,
+    pub(super) globals: HashSet<Name<'a>>,
     /// The names that it declares `nonlocal`.
-    pub(super) nonlocals: Vec<&'a str>,
+    pub(super) nonlocals: HashSet<Name<'a>>,
+}
+
+impl<'a> Scope<'a> {
+    /// Returns a scope of `kind` inside the scope at `parent`, which renames
+    /// a private name as `private` says, and declares no name `global` or
+    /// `nonlocal`.
+    pub(super) fn new(kind: Kind, parent: Option<usize>, private: Private<'a>) -> Self {
+        Self {
+            kind,
+            parent,
+            private,
+            globals: HashSet::new(),
+            nonlocals: HashSet::new(),
+        }
+    }
 }
 
 /// How a scope binds a name once.
@@ -61,10 +124,27 @@ pub(super) enum How<'a> {
     /// An import, by where its name in the statement starts.
     Import(u32),
     /// Any other way: a parameter, a target of `for`, `with`, `except` or
-    /// a comprehension, an unpacking, `+=`, `:=`, `def`, `class`, a
+    /// a comprehension, an unpacking, `+=`, `:=`, `del`, `def`, `class`, a
     /// pattern, a type parameter, or a binding through `global` or
     /// `nonlocal`.
     Other,
+}
+
+/// Which names a file may bind where its text does not say, the fewest
+/// first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Unseen {
+    /// None: every binding is written.
+    Nothing,
+    /// Those of its module's scope and of a class's body: by a star import,
+    /// `globals()`, `locals()`, `vars()`, `exec` or `eval` given no
+    /// namespace built in place, the module reached through `sys.modules`,
+    /// a function's `__globals__`, a frame's `f_globals`, or a statement
+    /// that is not read.
+    Namespaces,
+    /// Those of every scope: a frame's `f_locals`, which writes through to
+    /// a function's names.
+    Every,
 }
 
 /// Where a name read in a scope is looked up.
@@ -88,12 +168,9 @@ pub(super) struct Scopes<'a> {
     /// The scopes, the module's first.
     pub(super) each: Vec<Scope<'a>>,
     /// Each name that a scope binds, with every way it binds it there.
-    pub(super) bindings: HashMap<(usize, &'a str), Vec<How<'a>>>,
-    /// Whether the file may bind a name of its module's scope where the
-    /// text does not say: a star import, `globals()`, `locals()`, `vars()`,
-    /// `exec` or `eval` with no namespace of its own, or a statement that is
-    /// not read.
-    pub(super) opaque: bool,
+    pub(super) bindings: HashMap<(usize, Name<'a>), Vec<How<'a>>>,
+    /// Which names the file may bind where the text does not say.
+    pub(super) unseen: Unseen,
 }
 
 impl<'a> Scopes<'a> {
@@ -104,25 +181,45 @@ impl<'a> Scopes<'a> {
             .map_or(Kind::Module, |found| found.kind)
     }
 
+    /// Returns `name`, read in the scope at `scope`, as the scope reads it:
+    /// a private name renamed for its class; none where it is not followed.
+    pub(super) fn named(&self, scope: usize, name: &'a str) -> Option<Name<'a>> {
+        self.each.get(scope)?.private.rename(name)
+    }
+
+    /// Returns whether the names of the scope at `scope` may be bound where
+    /// the text does not say.
+    pub(super) fn unseen(&self, scope: usize) -> bool {
+        match (self.unseen, self.kind(scope)) {
+            (Unseen::Nothing, _)
+            | (Unseen::Namespaces, Kind::Function | Kind::Comprehension | Kind::Annotation) => {
+                false
+            }
+            (Unseen::Namespaces, Kind::Module | Kind::Class) | (Unseen::Every, _) => true,
+        }
+    }
+
     /// Returns every way that the scope at `scope` binds `name`.
-    pub(super) fn ways(&self, scope: usize, name: &'a str) -> &[How<'a>] {
-        self.bindings.get(&(scope, name)).map_or(&[], Vec::as_slice)
+    pub(super) fn ways(&self, scope: usize, name: &Name<'a>) -> &[How<'a>] {
+        self.bindings
+            .get(&(scope, name.clone()))
+            .map_or(&[], Vec::as_slice)
     }
 
     /// Returns whether the scope at `scope` binds `name`.
-    fn binds(&self, scope: usize, name: &'a str) -> bool {
-        self.bindings.contains_key(&(scope, name))
+    fn binds(&self, scope: usize, name: &Name<'a>) -> bool {
+        self.bindings.contains_key(&(scope, name.clone()))
     }
 
-    /// Returns where `name`, read in the scope at `scope`, is looked up.
-    pub(super) fn lookup(&self, scope: usize, name: &'a str) -> Found {
+    /// Returns where `name`, as the scope at `scope` reads it, is looked up.
+    pub(super) fn lookup(&self, scope: usize, name: &Name<'a>) -> Found {
         let Some(here) = self.each.get(scope) else {
             return Found::Unknown;
         };
-        if scope != 0 && here.globals.contains(&name) {
+        if scope != 0 && here.globals.contains(name) {
             return self.global(name);
         }
-        if here.nonlocals.contains(&name) {
+        if here.nonlocals.contains(name) {
             return self.enclosing(here.parent, name);
         }
         match here.kind {
@@ -149,7 +246,7 @@ impl<'a> Scopes<'a> {
 
     /// Returns where `name` is looked up from the scopes around a scope,
     /// the nearest first at `from`: the bodies of classes are passed over.
-    fn enclosing(&self, mut from: Option<usize>, name: &'a str) -> Found {
+    fn enclosing(&self, mut from: Option<usize>, name: &Name<'a>) -> Found {
         while let Some(scope) = from {
             let Some(here) = self.each.get(scope) else {
                 return Found::Unknown;
@@ -158,10 +255,10 @@ impl<'a> Scopes<'a> {
                 Kind::Module => return self.global(name),
                 Kind::Class => {}
                 Kind::Function | Kind::Comprehension | Kind::Annotation => {
-                    if here.globals.contains(&name) {
+                    if here.globals.contains(name) {
                         return self.global(name);
                     }
-                    if !here.nonlocals.contains(&name) && self.binds(scope, name) {
+                    if !here.nonlocals.contains(name) && self.binds(scope, name) {
                         return Found::In(scope);
                     }
                 }
@@ -172,7 +269,7 @@ impl<'a> Scopes<'a> {
     }
 
     /// Returns where `name` is looked up among the module's names.
-    fn global(&self, name: &'a str) -> Found {
+    fn global(&self, name: &Name<'a>) -> Found {
         if self.binds(0, name) {
             Found::In(0)
         } else {
@@ -184,6 +281,9 @@ impl<'a> Scopes<'a> {
     /// that Python gives before the file binds it: a builtin, or a name of
     /// the module's place such as `__name__`.
     pub(super) fn given(&self, scope: usize, name: &'a str) -> bool {
-        !self.opaque && self.lookup(scope, name) == Found::Unbound
+        self.unseen == Unseen::Nothing
+            && self
+                .named(scope, name)
+                .is_some_and(|name| self.lookup(scope, &name) == Found::Unbound)
     }
 }

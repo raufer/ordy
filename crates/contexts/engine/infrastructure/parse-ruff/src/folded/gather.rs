@@ -8,31 +8,43 @@
 //! around it; its body in its own. A definition's type parameters have a
 //! scope of their own around it.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use facts::ImportText;
 use ruff_python_ast::{
-    Alias, ExceptHandler, Expr, MatchCase, Parameters, Stmt, StmtAnnAssign, StmtAssign,
+    Alias, ExceptHandler, Expr, Identifier, MatchCase, Parameters, Stmt, StmtAnnAssign, StmtAssign,
     StmtClassDef, StmtFunctionDef, StmtImportFrom, StmtTry, StmtWith, TypeParam, TypeParams,
 };
 
 use super::expressions::Step;
-use super::scopes::{How, Kind, Scope, Scopes};
+use super::scopes::{How, Kind, Name, Private, Scope, Scopes, Unseen};
+use super::unseen::Writes;
+use crate::walk::written_as;
 
 /// A computed string to fold: where it starts, the expression, and the
 /// scope that it is read in.
 pub(super) type Candidate<'a> = (u32, &'a Expr, usize);
+
+/// How a scope declares a name that it does not bind itself.
+#[derive(Clone, Copy)]
+enum Declared {
+    /// `global`.
+    Global,
+    /// `nonlocal`.
+    Nonlocal,
+}
 
 /// What going through a module's statements finds.
 pub(super) struct Gather<'a> {
     /// The scopes so far, the module's first.
     pub(super) scopes: Vec<Scope<'a>>,
     /// Each binding so far: the scope, the name and how.
-    pub(super) bindings: Vec<(usize, &'a str, How<'a>)>,
+    pub(super) bindings: Vec<(usize, Name<'a>, How<'a>)>,
     /// The computed strings to fold, in the order met.
     pub(super) candidates: Vec<Candidate<'a>>,
-    /// Whether the module's names may be bound where the text does not say.
-    pub(super) opaque: bool,
+    /// What lets the file bind names where the text does not say.
+    pub(super) writes: Writes<'a>,
     /// The steps that wait, of the expressions being gone through.
     pub(super) steps: Vec<Step<'a>>,
 }
@@ -41,15 +53,10 @@ impl<'a> Gather<'a> {
     /// Returns what `statements`, a module's, hold.
     pub(super) fn module(statements: &'a [Stmt]) -> Self {
         let mut gather = Self {
-            scopes: vec![Scope {
-                kind: Kind::Module,
-                parent: None,
-                globals: Vec::new(),
-                nonlocals: Vec::new(),
-            }],
+            scopes: vec![Scope::new(Kind::Module, None, Private::Kept)],
             bindings: Vec::new(),
             candidates: Vec::new(),
-            opaque: false,
+            writes: Writes::default(),
             steps: Vec::new(),
         };
         gather.body(statements, 0);
@@ -58,35 +65,52 @@ impl<'a> Gather<'a> {
 
     /// Returns the scopes and the bindings, indexed.
     pub(super) fn scopes(self) -> Scopes<'a> {
-        let mut bindings: HashMap<(usize, &'a str), Vec<How<'a>>> = HashMap::new();
+        let unseen = self.writes.settled();
+        let mut bindings: HashMap<(usize, Name<'a>), Vec<How<'a>>> = HashMap::new();
         for (scope, name, how) in self.bindings {
             bindings.entry((scope, name)).or_default().push(how);
         }
         Scopes {
             each: self.scopes,
             bindings,
-            opaque: self.opaque,
+            unseen,
         }
     }
 
-    /// Opens a scope of `kind` inside the scope at `parent`, and returns
-    /// its index.
+    /// Opens a scope of `kind` inside the scope at `parent`, which renames a
+    /// private name as the scope around it does, and returns its index.
     pub(super) fn open(&mut self, kind: Kind, parent: usize) -> usize {
-        self.scopes.push(Scope {
-            kind,
-            parent: Some(parent),
-            globals: Vec::new(),
-            nonlocals: Vec::new(),
-        });
+        let private = self
+            .scopes
+            .get(parent)
+            .map_or(Private::Kept, |around| around.private);
+        self.scopes.push(Scope::new(kind, Some(parent), private));
         self.scopes.len() - 1
     }
 
-    /// Keeps that the scope at `scope` binds `name` so. A name that the
-    /// scope declares `global` is bound in the module's, and one that it
-    /// declares `nonlocal` in an enclosing function's; there, neither is a
-    /// plain assignment, and the second is bound so in each function
-    /// around, of which one is the scope that it lands in.
+    /// Returns `name` as the scope at `scope` binds it: a private name
+    /// renamed as the scope renames it, and kept as written where the
+    /// scope does not follow it.
+    fn named(&self, scope: usize, name: &'a str) -> Name<'a> {
+        self.scopes
+            .get(scope)
+            .and_then(|here| here.private.rename(name))
+            .unwrap_or(Cow::Borrowed(name))
+    }
+
+    /// Keeps that the scope at `scope` binds `name` so, a private name
+    /// renamed as the scope renames it.
     pub(super) fn bind(&mut self, scope: usize, name: &'a str, how: How<'a>) {
+        let name = self.named(scope, name);
+        self.bind_named(scope, name, how);
+    }
+
+    /// Keeps that the scope at `scope` binds `name`, as it reads it, so. A
+    /// name that the scope declares `global` is bound in the module's, and
+    /// one that it declares `nonlocal` in an enclosing function's; there,
+    /// neither is a plain assignment, and the second is bound so in each
+    /// function around, of which one is the scope that it lands in.
+    fn bind_named(&mut self, scope: usize, name: Name<'a>, how: How<'a>) {
         let Some(here) = self.scopes.get(scope) else {
             return;
         };
@@ -99,7 +123,7 @@ impl<'a> Gather<'a> {
                 && found.kind != Kind::Module
             {
                 if found.kind != Kind::Class {
-                    self.bindings.push((index, name, How::Other));
+                    self.bindings.push((index, name.clone(), How::Other));
                 }
                 around = found.parent;
             }
@@ -123,10 +147,16 @@ impl<'a> Gather<'a> {
             Stmt::FunctionDef(function) => self.function(function, scope),
             Stmt::ClassDef(class) => self.class(class, scope),
             Stmt::Return(returned) => self.maybe(returned.value.as_deref(), scope),
-            Stmt::Delete(deleted) => self.each(deleted.targets.iter(), scope),
+            // `del` binds a name as Python's scopes count bindings: a name of
+            // the module's that is deleted is then the builtin's, if any.
+            Stmt::Delete(deleted) => {
+                for target in &deleted.targets {
+                    self.target(target, scope);
+                }
+            }
             Stmt::TypeAlias(alias) => {
                 self.target(&alias.name, scope);
-                let inner = self.parameters_of(alias.type_params.as_deref(), scope);
+                let inner = self.parameters_of(alias.type_params.as_deref(), scope, None);
                 self.expression(&alias.value, inner);
             }
             Stmt::Assign(assign) => self.assigned(assign, scope),
@@ -180,20 +210,27 @@ impl<'a> Gather<'a> {
                 }
             }
             Stmt::ImportFrom(import) => self.import_from(import, scope),
-            Stmt::Global(global) => {
-                if let Some(here) = self.scopes.get_mut(scope) {
-                    here.globals
-                        .extend(global.names.iter().map(|name| name.id.as_str()));
-                }
-            }
+            Stmt::Global(global) => self.declare(scope, &global.names, Declared::Global),
             Stmt::Nonlocal(nonlocal) => {
-                if let Some(here) = self.scopes.get_mut(scope) {
-                    here.nonlocals
-                        .extend(nonlocal.names.iter().map(|name| name.id.as_str()));
-                }
+                self.declare(scope, &nonlocal.names, Declared::Nonlocal);
             }
             Stmt::Expr(expression) => self.expression(&expression.value, scope),
             Stmt::Pass(_) | Stmt::Break(_) | Stmt::Continue(_) | Stmt::IpyEscapeCommand(_) => {}
+        }
+    }
+
+    /// Keeps that the scope at `scope` declares each of `names` as `how`
+    /// says, a private name renamed as the scope renames it.
+    fn declare(&mut self, scope: usize, names: &'a [Identifier], how: Declared) {
+        let names: Vec<Name<'a>> = names
+            .iter()
+            .map(|name| self.named(scope, name.id.as_str()))
+            .collect();
+        if let Some(here) = self.scopes.get_mut(scope) {
+            match how {
+                Declared::Global => here.globals.extend(names),
+                Declared::Nonlocal => here.nonlocals.extend(names),
+            }
         }
     }
 
@@ -266,6 +303,7 @@ impl<'a> Gather<'a> {
             alias: written_as(alias),
         };
         if let Some(name) = binds.binds().filter(|_| !module.is_empty()) {
+            self.writes.import(module, name);
             self.bind(scope, name, How::Import(alias.range.start().to_u32()));
         }
     }
@@ -281,20 +319,23 @@ impl<'a> Gather<'a> {
 
     /// Goes through `from a import b`: each name that it binds is an
     /// import, as `walk/imports.rs` keeps one; a star may bind any name of
-    /// the module. A statement that writes no origin, which the grammar
-    /// refuses, binds nothing.
+    /// the module, and so may a writer of `unseen.rs`. A statement that
+    /// writes no origin, which the grammar refuses, binds nothing.
     fn import_from(&mut self, import: &'a StmtImportFrom, scope: usize) {
-        let written = import
+        let module = import
             .module
             .as_ref()
-            .is_some_and(|module| !module.id.is_empty());
-        if import.level == 0 && !written {
+            .map_or("", |module| module.id.as_str());
+        if import.level == 0 && module.is_empty() {
             return;
         }
         for alias in &import.names {
             let name = alias.name.id.as_str();
+            if import.level == 0 {
+                self.writes.import_from(module, name);
+            }
             if name == "*" {
-                self.opaque = true;
+                self.writes.may(Unseen::Namespaces);
             } else if !name.is_empty() {
                 let binds = ImportText::Name {
                     name,
@@ -314,7 +355,7 @@ impl<'a> Gather<'a> {
         for decorator in &function.decorator_list {
             self.expression(&decorator.expression, scope);
         }
-        let around = self.parameters_of(function.type_params.as_deref(), scope);
+        let around = self.parameters_of(function.type_params.as_deref(), scope, None);
         self.signature(&function.parameters, scope, around);
         self.maybe(function.returns.as_deref(), around);
         self.bind(scope, function.name.id.as_str(), How::Other);
@@ -324,12 +365,14 @@ impl<'a> Gather<'a> {
     }
 
     /// Goes through a `class`: what it evaluates where it stands, and then
-    /// its body in a scope of its own.
+    /// its body in a scope of its own, which renames a private name for the
+    /// class, as its type parameters are.
     fn class(&mut self, class: &'a StmtClassDef, scope: usize) {
         for decorator in &class.decorator_list {
             self.expression(&decorator.expression, scope);
         }
-        let around = self.parameters_of(class.type_params.as_deref(), scope);
+        let private = Private::of(class.name.id.as_str());
+        let around = self.parameters_of(class.type_params.as_deref(), scope, Some(private));
         if let Some(arguments) = &class.arguments {
             self.each(arguments.args.iter(), around);
             self.each(
@@ -339,6 +382,9 @@ impl<'a> Gather<'a> {
         }
         self.bind(scope, class.name.id.as_str(), How::Other);
         let inner = self.open(Kind::Class, around);
+        if let Some(body) = self.scopes.get_mut(inner) {
+            body.private = private;
+        }
         self.body(&class.body, inner);
     }
 
@@ -361,11 +407,22 @@ impl<'a> Gather<'a> {
     /// Returns the scope of a definition's type parameters, opened inside
     /// the scope at `scope` where it has some, each bound there with its
     /// bound and its default gone through; and `scope` where it has none.
-    fn parameters_of(&mut self, parameters: Option<&'a TypeParams>, scope: usize) -> usize {
+    /// A class's, `class_private` being how its body renames a private
+    /// name, renames its type parameters alone so, and follows no other
+    /// private name read there.
+    fn parameters_of(
+        &mut self,
+        parameters: Option<&'a TypeParams>,
+        scope: usize,
+        class_private: Option<Private<'a>>,
+    ) -> usize {
         let Some(parameters) = parameters else {
             return scope;
         };
         let inner = self.open(Kind::Annotation, scope);
+        if let (Some(_), Some(here)) = (class_private, self.scopes.get_mut(inner)) {
+            here.private = Private::Unsure;
+        }
         for parameter in &parameters.type_params {
             let (name, bound, default) = match parameter {
                 TypeParam::TypeVar(variable) => (
@@ -380,7 +437,12 @@ impl<'a> Gather<'a> {
                     (&specification.name, None, specification.default.as_deref())
                 }
             };
-            self.bind(inner, name.id.as_str(), How::Other);
+            let name = name.id.as_str();
+            let named = match class_private {
+                Some(private) => private.rename(name).unwrap_or(Cow::Borrowed(name)),
+                None => self.named(inner, name),
+            };
+            self.bind_named(inner, named, How::Other);
             self.maybe(bound, inner);
             self.maybe(default, inner);
         }
@@ -407,9 +469,4 @@ impl<'a> Gather<'a> {
         self.steps.push(Step::Target(target, scope));
         self.run();
     }
-}
-
-/// Returns the name that `as` gives `alias`, if its statement writes one.
-fn written_as(alias: &Alias) -> Option<&str> {
-    alias.asname.as_ref().map(|name| name.id.as_str())
 }

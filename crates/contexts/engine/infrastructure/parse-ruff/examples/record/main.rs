@@ -12,8 +12,9 @@
 //! `DRAWS` expressions, each at the module's top, in a function, in a
 //! class's body or in a method, each the second argument of a call
 //! `mark(<key>, <expression>)` written on one line. The file stands in the
-//! tree three times, as `m<n>`, `p.m<n>` and `p.q.m<n>`, beside a package
-//! `s` and its module `s.t`, which the file imports. The interpreter is
+//! tree four times, as `m<n>`, `p.m<n>`, `p.q.m<n>` and the `__init__.py` of
+//! the package `p.i.m<n>`, beside a package `s` and its module `s.t`, which
+//! the file imports. The interpreter is
 //! started once for each stub, isolated (`-I -S -B`), in an empty folder, on
 //! `tests/it/folded/python/ask.py`, which imports each module and prints
 //! each string that `mark` is given; the functions and the methods are
@@ -45,9 +46,18 @@ const SEED: u64 = 0x00f0_1d5e;
 /// How many files are drawn.
 const FILES: usize = 1_000;
 
-/// The packages that each drawn file stands in, as the start of its
-/// module's name.
-const PLACES: [&str; 3] = ["", "p.", "p.q."];
+/// Where each drawn file stands, as the start of its module's name and
+/// what follows the name in the record: `.__init__` for a package's
+/// `__init__.py`, which the record names so and Python by the package's
+/// name alone.
+const PLACES: [(&str, &str); 4] = [("", ""), ("p.", ""), ("p.q.", ""), ("p.i.", ".__init__")];
+
+/// Returns the name that the record gives the drawn file `number` at
+/// `place`, and the name that Python imports it by.
+fn names(number: usize, (start, end): (&str, &str)) -> (String, String) {
+    let imported = format!("{start}m{number}");
+    (format!("{imported}{end}"), imported)
+}
 
 /// The value of the stub's `S`, one for each run of the interpreter.
 const STUBS: [&str; 2] = ["u.v", "w"];
@@ -74,16 +84,22 @@ fn made(place: &Path, files: &[Drawn], stub: &str) -> Result<(), Box<dyn Error>>
     std::fs::create_dir_all(place.join("empty"))?;
     let tree = place.join("tree");
     std::fs::create_dir_all(tree.join("p/q"))?;
+    std::fs::create_dir_all(tree.join("p/i"))?;
     std::fs::create_dir_all(tree.join("s"))?;
     std::fs::write(tree.join("p/__init__.py"), "")?;
     std::fs::write(tree.join("p/q/__init__.py"), "")?;
+    std::fs::write(tree.join("p/i/__init__.py"), "")?;
     std::fs::write(tree.join("s/__init__.py"), format!("S = \"{stub}\"\n"))?;
     std::fs::write(tree.join("s/t.py"), "")?;
     for (number, file) in files.iter().enumerate() {
         let text = joined(&file.lines);
-        for package in PLACES {
-            let path = format!("{}m{number}.py", package.replace('.', "/"));
-            std::fs::write(tree.join(path), &text)?;
+        for place in PLACES {
+            let (recorded, _) = names(number, place);
+            let path = tree.join(format!("{}.py", recorded.replace('.', "/")));
+            if let Some(folder) = path.parent() {
+                std::fs::create_dir_all(folder)?;
+            }
+            std::fs::write(path, &text)?;
         }
     }
     Ok(())
@@ -106,12 +122,16 @@ fn asked(
     made(place, files, stub)?;
     let mut modules = Vec::new();
     for number in 0..files.len() {
-        for package in PLACES {
-            modules.push((number, format!("{package}m{number}")));
+        for place in PLACES {
+            let (recorded, imported) = names(number, place);
+            modules.push((number, recorded, imported));
         }
     }
-    let names: Vec<String> = modules.iter().map(|(_, name)| name.clone()).collect();
-    let questions = joined(&names);
+    let imported: Vec<String> = modules
+        .iter()
+        .map(|(_, _, imported)| imported.clone())
+        .collect();
+    let questions = joined(&imported);
     let mut child = Command::new(python)
         .args(["-I", "-S", "-B"])
         .arg(ask)
@@ -130,9 +150,9 @@ fn asked(
         return Err(format!("the tree is not answered for: {}", why.trim()).into());
     }
     let said = String::from_utf8(said.stdout)?;
-    let numbers: BTreeMap<&str, usize> = modules
+    let numbers: BTreeMap<&str, (usize, &str)> = modules
         .iter()
-        .map(|(number, name)| (name.as_str(), *number))
+        .map(|(number, recorded, imported)| (imported.as_str(), (*number, recorded.as_str())))
         .collect();
     let mut ended = 0;
     for line in said.lines() {
@@ -140,7 +160,7 @@ fn asked(
         let (Some(module), Some(key)) = (parts.next(), parts.next()) else {
             return Err(format!("`{line}` is no mark").into());
         };
-        let number = numbers
+        let (number, recorded) = numbers
             .get(module)
             .copied()
             .ok_or_else(|| format!("`{module}` is no module asked"))?;
@@ -154,7 +174,7 @@ fn asked(
         marked
             .entry((number, key.parse()?))
             .or_default()
-            .push((module.to_owned(), value.to_owned()));
+            .push((recorded.to_owned(), value.to_owned()));
     }
     if ended != modules.len() {
         return Err(format!("{ended} of {} modules were run", modules.len()).into());
@@ -170,8 +190,9 @@ const OPENING: &str = "\
 # from real runs, never typed.
 # Recorded by {interpreter}, isolated (`-I -S -B`), with:
 #     cargo run -p ordy-parse-ruff --example record -- <python>
-# `file <n>` opens a file, which stood in the tree as `m<n>`, `p.m<n>` and
-# `p.q.m<n>`, beside the stub's package `s` and its module `s.t`. `| ` opens each
+# `file <n>` opens a file, which stood in the tree as `m<n>`, `p.m<n>`,
+# `p.q.m<n>` and `p.i.m<n>.__init__`, the `__init__.py` of the package
+# `p.i.m<n>`, beside the stub's package `s` and its module `s.t`. `| ` opens each
 # of its lines. `mark <key> <line>:<column>` names the expression that the file
 # gives `mark` under that key, where it starts; under it, one line for each
 # string that it made, in some run: `= <module> <string>$`, the `$` ending the

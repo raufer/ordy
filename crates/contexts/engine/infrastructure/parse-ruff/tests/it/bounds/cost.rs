@@ -190,3 +190,95 @@ fn the_folding_of_a_file_makes_at_most_its_fuel() {
             .is_some_and(|folded| folded.place.line.get() < last)
     );
 }
+
+/// The names that a scope declares `global` or `nonlocal` are looked up in a set, never looked through.
+///
+/// Scenario: a function `f` declares 40,000 names `global` in one statement, assigns each a string and then writes `f"{n0}.x"`; a function `g` assigns 40,000 names, and its inner function `h` declares them all `nonlocal`, assigns each and writes `f"{m0}.y"`. A reading that looked each name up through the names declared spends 13 seconds of a release build on twice as many, and a test's build is slower, where a test may take 4.
+///
+/// Expected behavior:
+/// - the file is read whole;
+/// - neither string is kept: each name is bound in a scope that it is no plain assignment of, and is any string.
+#[test]
+fn the_names_declared_global_or_nonlocal_are_looked_up_in_a_set() {
+    const SIZE: usize = 40_000;
+    let names =
+        |letter: char| -> Vec<String> { (0..SIZE).map(|at| format!("{letter}{at}")).collect() };
+    let assigned = |names: &[String], indent: &str| -> String {
+        names
+            .iter()
+            .map(|name| format!("{indent}{name} = \"a.b\"\n"))
+            .collect::<Vec<_>>()
+            .concat()
+    };
+    let (globals, nonlocals) = (names('n'), names('m'));
+    let text = format!(
+        "def f():\n    global {}\n{}    f\"{{n0}}.x\"\ndef g():\n{}    def h():\n        nonlocal {}\n{}        f\"{{m0}}.y\"\n",
+        globals.join(", "),
+        assigned(&globals, "    "),
+        assigned(&nonlocals, "    "),
+        nonlocals.join(", "),
+        assigned(&nonlocals, "        "),
+    );
+
+    let facts = extract(text.as_bytes());
+
+    assert_eq!(facts.header.caps, []);
+    assert_eq!(facts.folded, []);
+}
+
+/// The facts keep a value that many names share no more often than the fuel pays for: each copy burns its characters.
+///
+/// Scenario: a module assigns `W` a value of 64 strings of 996 characters each, by six conditionals in a row, and `A = __name__ + "." + W`; then 2,000 functions each return `f"{A}"`, a value that starts with the module's anchor and is kept in each function's body, where nothing but the facts' copy burns, since `A`'s value is shared.
+///
+/// Expected behavior:
+/// - the file is read whole;
+/// - the facts hold no more characters of folded strings than the fuel of the file's size: 64 for each byte and 4,096 besides;
+/// - `A`'s own value is kept first, at line 3, and the first function's after it; the last function's is not.
+#[test]
+fn the_facts_keep_a_shared_value_no_more_often_than_the_fuel_pays_for() {
+    const FUNCTIONS: usize = 2_000;
+    let wide: Vec<String> = (0..6u8)
+        .map(|at| {
+            let one = char::from(b'a' + at).to_string().repeat(166);
+            let other = char::from(b'n' + at).to_string().repeat(166);
+            format!("('{one}' if c else '{other}')")
+        })
+        .collect();
+    let functions = (0..FUNCTIONS)
+        .map(|at| format!("def f{at}():\n    return f\"{{A}}\"\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let text = format!(
+        "c = 1\nW = {}\nA = __name__ + \".\" + W\n{functions}",
+        wide.join(" + ")
+    );
+
+    let facts = extract(text.as_bytes());
+
+    assert_eq!(facts.header.caps, []);
+    let held: usize = facts
+        .folded
+        .iter()
+        .map(|folded| match &folded.value {
+            facts::Values::Known(strings) => strings.iter().map(|text| text.chars().count()).sum(),
+            facts::Values::Open { prefix, suffix } => {
+                prefix.chars().count() + suffix.chars().count()
+            }
+        })
+        .sum();
+    assert!(held <= text.len() * 64 + 4_096, "{held}");
+    let places: Vec<_> = facts
+        .folded
+        .iter()
+        .take(2)
+        .map(|folded| folded.place)
+        .collect();
+    assert_eq!(places, [at(3, 5), at(5, 12)]);
+    let last = u32::try_from(3 + 2 * FUNCTIONS).unwrap();
+    assert!(
+        facts
+            .folded
+            .last()
+            .is_some_and(|folded| folded.place.line.get() < last)
+    );
+}

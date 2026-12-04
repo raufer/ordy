@@ -2,7 +2,8 @@
 //! Goes through every expression of a statement, by a list of steps and no
 //! call of itself, for the computed strings to fold, the scopes of
 //! `lambda`s and comprehensions, the names that they and `:=` bind, and
-//! the calls that may bind a module's names where the text does not say.
+//! the reads that may bind names where the text does not say, which
+//! `unseen.rs` judges.
 //!
 //! A computed string is what `candidate.rs` says. One is folded where it is no
 //! operand of another: a side of `+` or `%`, a field of an f-string, an
@@ -20,10 +21,6 @@ use super::candidate::{computed, head, start};
 use super::gather::Gather;
 use super::kept::begins;
 use super::scopes::{How, Kind};
-
-/// The names that, called or read, may bind a module's names where the
-/// text does not say: each makes every name of the module's scope any.
-const WRITERS: [&str; 5] = ["eval", "exec", "globals", "locals", "vars"];
 
 /// Where an expression stands among the operands of computed strings.
 #[derive(Clone, Copy)]
@@ -177,9 +174,8 @@ impl<'a> Gather<'a> {
                 }
             }
             Expr::Name(name) => {
-                let read = matches!(name.ctx, ExprContext::Load);
-                if read && WRITERS.contains(&name.id.as_str()) {
-                    self.opaque = true;
+                if matches!(name.ctx, ExprContext::Load) {
+                    self.writes.name(name.id.as_str());
                 }
             }
             Expr::Dict(dict) => {
@@ -197,7 +193,15 @@ impl<'a> Gather<'a> {
             Expr::Yield(yielded) => self.push(yielded.value.as_deref(), scope, FREE),
             Expr::YieldFrom(yielded) => self.push([&*yielded.value], scope, FREE),
             Expr::Compare(compared) => self.push(&compared.operands, scope, FREE),
-            Expr::Attribute(attribute) => self.push([&*attribute.value], scope, FREE),
+            Expr::Attribute(attribute) => {
+                let owner = if let Expr::Name(owner) = &*attribute.value {
+                    Some(owner.id.as_str())
+                } else {
+                    None
+                };
+                self.writes.attribute(owner, attribute.attr.id.as_str());
+                self.push([&*attribute.value], scope, FREE);
+            }
             Expr::Subscript(item) => self.push([&*item.value, &*item.slice], scope, FREE),
             Expr::Starred(starred) => self.push([&*starred.value], scope, FREE),
             Expr::Slice(slice) => {
@@ -247,18 +251,22 @@ impl<'a> Gather<'a> {
             self.push([&*method.value], scope, through);
             return;
         }
-        let called = if let Expr::Name(called) = function {
-            called.id.as_str()
+        let (called, owner) = if let Expr::Name(called) = function {
+            (called.id.as_str(), None)
+        } else if let Expr::Attribute(attribute) = function {
+            (attribute.attr.id.as_str(), Some(&*attribute.value))
         } else {
-            ""
+            ("", None)
         };
-        let folds = called == "str";
+        let folds = owner.is_none() && called == "str";
         let given = if folds { through } else { FREE };
         self.push(&arguments.args, scope, given);
         self.push(values, scope, given);
         let namespaced = matches!(called, "exec" | "eval") && namespaced(call);
         if !folds && !namespaced {
             self.push([function], scope, FREE);
+        } else if let Some(owner) = owner {
+            self.push([owner], scope, FREE);
         }
     }
 
@@ -388,22 +396,25 @@ impl<'a> Gather<'a> {
 }
 
 /// Returns whether a call of `exec` or `eval` gives the code a namespace of
-/// its own: a second argument, or `globals=`.
+/// its own: a dict built in place, a display or a comprehension, as its
+/// second argument or as `globals=`. `None`, a name or any other argument
+/// may be the module's own namespace, and so is none.
 fn namespaced(call: &ExprCall) -> bool {
     let arguments = &call.arguments;
-    let positional = arguments
-        .args
-        .iter()
-        .take(2)
-        .filter(|argument| !argument.is_starred_expr())
-        .count();
-    let starred = arguments.args.iter().any(Expr::is_starred_expr);
-    !starred
-        && (positional == 2
-            || arguments.keywords.iter().any(|keyword| {
+    if arguments.args.iter().any(Expr::is_starred_expr) {
+        return false;
+    }
+    let globals = arguments.args.get(1).or_else(|| {
+        arguments
+            .keywords
+            .iter()
+            .find(|keyword| {
                 keyword
                     .arg
                     .as_ref()
                     .is_some_and(|name| name.id.as_str() == "globals")
-            }))
+            })
+            .map(|keyword| &keyword.value)
+    });
+    globals.is_some_and(|globals| matches!(globals, Expr::Dict(_) | Expr::DictComp(_)))
 }

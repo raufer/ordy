@@ -56,7 +56,7 @@ const CASES: [&str; 23] = [
     "# -*- coding: utf-8 -*-\nimport u\n",
     "# coding: utf8\nimport u\n",
     "import c1\r\nimport c2\r\n",
-    "import plugins\nKIND = \"csv\"\nNAME = f\"plugins.{KIND}\"\nLOADER = \"%s.loader\" % __name__\nPARENT = f\"{__package__}.sub\"\nFOUND = f\"{plugins.__name__}.{KIND}\"\n",
+    "import plugins\nKIND = \"csv\"\nNAME = f\"plugins.{KIND}\"\nLOADER = \"%s.loader\" % __name__\nPARENT = f\"{__package__}.sub\"\nFOUND = f\"{plugins.__name__}.{KIND}\"\nTEXT = \"plugins.\" + str(KIND)\nWHICH = f\"{KIND if flag else \"tsv\"}.kind\"\n",
     "def make(kind, mode=\"r\"):\n    if kind:\n        route = \"app.{}\".format(kind)\n    path = \".\".join((\"app\", mode))\n    return \"{}.{}\".format(path, kind or \"x\")\n",
     "X = \"outer.a\"\ndef f():\n    X = \"inner.b\"\n    return f\"{X}.c\"\nclass C:\n    Y = \"c.y\"\n    Z = f\"{Y}.z\" + \"\" + f\"{X}.d\"\n",
 ];

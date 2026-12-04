@@ -12,6 +12,13 @@
 //! after it in the file gives any string, which every string that its
 //! expression can be is: nothing is left out of the facts, so the fuel is
 //! no cap.
+//!
+//! No value is copied but by an operation that burns for it: a name's
+//! value, folded once, is shared by each expression that reads it, and the
+//! copy that the facts keep of a value burns its characters again. So what
+//! a file's folding holds at once, the values of its names and those kept,
+//! is at most what its fuel paid for: 64 characters for each byte, and
+//! 4,096 besides.
 
 use fold::{Shape, Value, Width};
 
@@ -42,6 +49,12 @@ impl Fuel {
             left: bytes.saturating_mul(PER_BYTE).saturating_add(BESIDES),
             out: false,
         }
+    }
+
+    /// Returns how many characters are left.
+    #[cfg(test)]
+    pub(super) const fn left(&self) -> u64 {
+        self.left
     }
 
     /// Returns whether the fuel ran out.
@@ -99,6 +112,12 @@ impl Fuel {
             Value::anything()
         }
     }
+}
+
+/// Returns how many characters `value` holds: of each known string, or of
+/// its prefix and suffix.
+pub(super) fn characters(value: &Value) -> u64 {
+    measure(value).2
 }
 
 /// Returns how many strings `value` holds, one where it is open, the

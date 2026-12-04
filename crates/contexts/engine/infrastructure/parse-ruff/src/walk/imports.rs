@@ -143,7 +143,7 @@ impl<'a> Walk<'a> {
 }
 
 /// Returns the name that `as` gives `alias`, if its statement writes one.
-fn written_as(alias: &Alias) -> Option<&str> {
+pub(crate) fn written_as(alias: &Alias) -> Option<&str> {
     alias.asname.as_ref().map(|name| name.id.as_str())
 }
 

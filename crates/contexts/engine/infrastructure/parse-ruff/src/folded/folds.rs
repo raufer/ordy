@@ -7,8 +7,10 @@ use ruff_python_ast::{Expr, Stmt};
 
 use super::anchor::Start;
 use super::forms::Folder;
+use super::fuel::characters;
 use super::gather::Gather;
 use super::kept;
+use super::scopes::Unseen;
 
 /// The kept values of a file's computed strings, each by the address of its
 /// expression in the file's syntax tree, which the walk reads after.
@@ -42,7 +44,9 @@ impl Folds {
 /// out at the same one whatever the order of the walk.
 pub(crate) fn folds(statements: &[Stmt], bytes: usize, left_out: &[usize]) -> Folds {
     let mut gather = Gather::module(statements);
-    gather.opaque |= !left_out.is_empty();
+    if !left_out.is_empty() {
+        gather.writes.may(Unseen::Namespaces);
+    }
     let mut candidates = std::mem::take(&mut gather.candidates);
     if candidates.is_empty() {
         return Folds::default();
@@ -53,7 +57,11 @@ pub(crate) fn folds(statements: &[Stmt], bytes: usize, left_out: &[usize]) -> Fo
     let mut kept = Vec::new();
     for (_, expression, scope) in candidates {
         let folding = folder.fold(expression, scope, 0);
-        if let Some((start, values)) = kept::kept(&folding) {
+        // The facts' copy burns what it copies, so that a value shared by
+        // many names is kept no more often than the fuel pays for.
+        if let Some((start, values)) = kept::kept(&folding)
+            && folder.fuel.burns(characters(&folding.rest))
+        {
             kept.push((std::ptr::from_ref(expression).addr(), start, values));
         }
     }

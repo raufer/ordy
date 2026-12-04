@@ -25,5 +25,6 @@ mod strings;
 mod uses;
 mod within;
 
+pub(crate) use imports::written_as;
 pub(crate) use statements::{Read, read};
 pub(crate) use strings::dotted;

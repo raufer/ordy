@@ -2,16 +2,19 @@
 //! A file's computed strings folded, with `ordy-fold`, under the names that
 //! the file binds plainly, before the walk reads the file: `gather.rs` goes
 //! through its statements, and `expressions.rs` through every expression,
-//! for its scopes (`scopes.rs`), its bindings and its computed strings
-//! (`candidate.rs`);
+//! for its scopes (`scopes.rs`), its bindings, its computed strings
+//! (`candidate.rs`) and what lets it bind names unseen (`unseen.rs`);
 //! `forms.rs` folds each, with `template.rs` for `%` and `.format` and
 //! `anchor.rs` for the names that the file's place gives; `fuel.rs` bounds
 //! what a file's folding makes; `kept.rs` says what the facts keep; and
 //! `folds.rs` folds a file's computed strings in the order of its text.
 //!
 //! Each value admits every string that its expression can be as the
-//! file's own text sets the names that it reads: a write to a module's
-//! name from another file, or a type's own `+`, is not seen.
+//! file's own text sets the names that it reads. Not seen: a write to a
+//! module's name from another file, or through a module or a frame that
+//! the text reaches otherwise than `unseen.rs` reads; a type's own `+`; and
+//! the names that a metaclass's `__prepare__` gives a class's body before
+//! it runs.
 
 mod anchor;
 mod builtins;
@@ -24,6 +27,7 @@ mod gather;
 mod kept;
 mod scopes;
 mod template;
+mod unseen;
 
 #[cfg(test)]
 mod tests;

@@ -27,7 +27,7 @@ use ruff_python_ast::{
 
 use super::anchor::{Folding, Start};
 use super::fuel::Fuel;
-use super::scopes::{Found, How, Kind, Scopes};
+use super::scopes::{Found, How, Name, Scopes};
 
 /// The deepest step of folding, counted from the expression read: each
 /// operand and each name followed is a step.
@@ -39,10 +39,11 @@ pub(super) struct Folder<'a, 's> {
     pub(super) scopes: &'s Scopes<'a>,
     /// The characters that the folding may still make.
     pub(super) fuel: Fuel,
-    /// The value of each name in each scope that binds it, once folded.
-    memo: HashMap<(usize, &'a str), Folding>,
+    /// The value of each name in each scope that binds it, once folded,
+    /// shared with each expression that reads it and never copied.
+    memo: HashMap<(usize, Name<'a>), Folding>,
     /// The names whose values are being folded.
-    open: Vec<(usize, &'a str)>,
+    open: Vec<(usize, Name<'a>)>,
 }
 
 impl<'a, 's> Folder<'a, 's> {
@@ -284,13 +285,16 @@ impl<'a, 's> Folder<'a, 's> {
             return Folding::anything();
         };
         let owner = owner.id.as_str();
+        let Some(named) = self.scopes.named(scope, owner) else {
+            return Folding::anything();
+        };
         match attribute.attr.id.as_str() {
             "parent" if owner == "__spec__" && self.scopes.given(scope, owner) => {
                 Folding::anchored(Start::Package)
             }
-            "__name__" => match self.scopes.lookup(scope, owner) {
-                Found::In(binder) if !(self.scopes.opaque && self.held(binder)) => {
-                    match self.scopes.ways(binder, owner) {
+            "__name__" => match self.scopes.lookup(scope, &named) {
+                Found::In(binder) if !self.scopes.unseen(binder) => {
+                    match self.scopes.ways(binder, &named) {
                         [How::Import(at)] => Folding::anchored(Start::Imported(*at)),
                         _ => Folding::anything(),
                     }
@@ -301,13 +305,6 @@ impl<'a, 's> Folder<'a, 's> {
             },
             _ => Folding::anything(),
         }
-    }
-
-    /// Returns whether the names of the scope at `scope` may be bound where
-    /// the text does not say, in a file whose module's names may be: the
-    /// module's own, and a class's body, which `exec` and `locals()` reach.
-    fn held(&self, scope: usize) -> bool {
-        matches!(self.scopes.kind(scope), Kind::Module | Kind::Class)
     }
 
     /// Returns the value of the name `name`, read in the scope at `scope`.
@@ -330,13 +327,16 @@ impl<'a, 's> Folder<'a, 's> {
             }
             _ => {}
         }
-        match self.scopes.lookup(scope, name) {
-            Found::In(binder) => self.bound(binder, name, depth),
+        let Some(name) = self.scopes.named(scope, name) else {
+            return Folding::anything();
+        };
+        match self.scopes.lookup(scope, &name) {
+            Found::In(binder) => self.bound(binder, &name, depth),
             Found::Class(body, module) => {
-                let read = self.bound(body, name, depth);
+                let read = self.bound(body, &name, depth);
                 let before = match module {
-                    Some(module) => self.bound(module, name, depth),
-                    None if before_the_file(name) => Folding::anything(),
+                    Some(module) => self.bound(module, &name, depth),
+                    None if before_the_file(&name) => Folding::anything(),
                     None => return read,
                 };
                 read.or(before, &mut self.fuel)
@@ -348,14 +348,14 @@ impl<'a, 's> Folder<'a, 's> {
     /// Returns the value of the name `name` as the scope at `binder` binds
     /// it: the join of its plain assignments' values, where it binds it in
     /// no other way.
-    fn bound(&mut self, binder: usize, name: &'a str, depth: usize) -> Folding {
-        if self.scopes.opaque && self.held(binder) {
+    fn bound(&mut self, binder: usize, name: &Name<'a>, depth: usize) -> Folding {
+        if self.scopes.unseen(binder) {
             return Folding::anything();
         }
         if binder == 0 && before_the_file(name) {
             return Folding::anything();
         }
-        let key = (binder, name);
+        let key = (binder, name.clone());
         if let Some(known) = self.memo.get(&key) {
             return known.clone();
         }
@@ -370,7 +370,7 @@ impl<'a, 's> Folder<'a, 's> {
                 How::Import(_) | How::Other => return Folding::anything(),
             }
         }
-        self.open.push(key);
+        self.open.push(key.clone());
         let mut made: Option<Folding> = None;
         for value in values {
             let folded = self.fold(value, binder, depth);
@@ -383,6 +383,25 @@ impl<'a, 's> Folder<'a, 's> {
         let made = made.unwrap_or_else(Folding::anything);
         self.memo.insert(key, made.clone());
         made
+    }
+
+    /// Returns the characters of the values that the names folded so far
+    /// hold, each value counted once however many names share it: a copy
+    /// of a value where a name reads another would count again.
+    #[cfg(test)]
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "a sum of the values, which no order changes"
+    )]
+    pub(super) fn held(&self) -> u64 {
+        let mut counted = std::collections::BTreeSet::new();
+        let mut characters = 0;
+        for folding in self.memo.values() {
+            if counted.insert(std::rc::Rc::as_ptr(&folding.rest).addr()) {
+                characters += super::fuel::characters(&folding.rest);
+            }
+        }
+        characters
     }
 }
 

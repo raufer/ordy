@@ -11,6 +11,8 @@
 //! anchor is forgotten, read as any string followed by the rest, which
 //! `ordy-fold`'s concatenation keeps true.
 
+use std::rc::Rc;
+
 use fold::{Shape, Value};
 
 use super::fuel::{Fuel, WIDTH};
@@ -28,13 +30,15 @@ pub(crate) enum Start {
 }
 
 /// What an expression may be: a start, if any, and the value of the rest;
-/// with whether it is a string, which a `+` reads.
+/// with whether it is a string, which a `+` reads. A copy shares the value
+/// of the rest, so that a name's value, folded once, is held once however
+/// many names and expressions read it.
 #[derive(Clone)]
 pub(super) struct Folding {
     /// The anchor that the value starts with, if any.
     pub(super) start: Option<Start>,
     /// The value of what follows the anchor, or of the whole.
-    pub(super) rest: Value,
+    pub(super) rest: Rc<Value>,
     /// Whether every value that the expression gives is a `str`: where
     /// neither side of a `+` is one, the `+` may be arithmetic.
     pub(super) text: bool,
@@ -54,20 +58,20 @@ impl Folding {
     }
 
     /// Returns `rest`, a value of a `str`, with no anchor.
-    pub(super) const fn string(rest: Value) -> Self {
+    pub(super) fn string(rest: impl Into<Rc<Value>>) -> Self {
         Self {
             start: None,
-            rest,
+            rest: rest.into(),
             text: true,
         }
     }
 
     /// Returns `rest`, the text that `str` gives a value that may be no
     /// `str`, with no anchor.
-    pub(super) const fn value(rest: Value) -> Self {
+    pub(super) fn value(rest: Value) -> Self {
         Self {
             start: None,
-            rest,
+            rest: Rc::new(rest),
             text: false,
         }
     }
@@ -76,16 +80,16 @@ impl Folding {
     pub(super) fn anchored(start: Start) -> Self {
         Self {
             start: Some(start),
-            rest: Value::literal("", WIDTH),
+            rest: Rc::new(Value::literal("", WIDTH)),
             text: true,
         }
     }
 
     /// Returns the value with its anchor forgotten: any string, followed by
     /// the rest.
-    pub(super) fn plain(self, fuel: &mut Fuel) -> Value {
+    pub(super) fn plain(self, fuel: &mut Fuel) -> Rc<Value> {
         match self.start {
-            Some(_) => fuel.concat(&Value::anything(), &self.rest),
+            Some(_) => Rc::new(fuel.concat(&Value::anything(), &self.rest)),
             None => self.rest,
         }
     }
@@ -109,7 +113,7 @@ impl Folding {
         let after = next.plain(fuel);
         Self {
             start: self.start,
-            rest: fuel.concat(&self.rest, &after),
+            rest: Rc::new(fuel.concat(&self.rest, &after)),
             text: true,
         }
     }
@@ -122,7 +126,7 @@ impl Folding {
             let rest = fuel.join(&self.rest, &other.rest);
             return Self {
                 start: self.start,
-                rest,
+                rest: Rc::new(rest),
                 text,
             };
         }

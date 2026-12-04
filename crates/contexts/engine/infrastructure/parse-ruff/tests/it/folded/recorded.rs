@@ -102,17 +102,22 @@ fn imported(facts: &Facts, index: u32) -> Option<String> {
     }
 }
 
-/// Returns the text of the anchor `start` in the module `module` of the
-/// file whose facts are `facts`.
+/// Returns the text of the anchor `start` in the module that the record
+/// names `module`, of the file whose facts are `facts`. A package's
+/// `__init__.py`, recorded with `.__init__` after the package's name, is
+/// its own package, as `__package__` and `__spec__.parent` say in it.
 fn anchored(facts: &Facts, start: Option<Anchor>, module: &str) -> Option<String> {
+    let (name, package) = match module.strip_suffix(".__init__") {
+        Some(package) => (package, package),
+        None => (
+            module,
+            module.rsplit_once('.').map_or("", |(package, _)| package),
+        ),
+    };
     match start {
         None => Some(String::new()),
-        Some(Anchor::Module) => Some(module.to_owned()),
-        Some(Anchor::Package) => Some(
-            module
-                .rsplit_once('.')
-                .map_or_else(String::new, |(package, _)| package.to_owned()),
-        ),
+        Some(Anchor::Module) => Some(name.to_owned()),
+        Some(Anchor::Package) => Some(package.to_owned()),
         Some(Anchor::Imported(index)) => imported(facts, index),
     }
 }
@@ -156,12 +161,12 @@ fn kind(start: Option<Anchor>, values: &Values) -> &'static str {
 
 /// Every string that Python made of an expression whose folded string the facts keep is one that the folded string admits, its anchor read as the module's place gives it.
 ///
-/// Scenario: the 1,000 files that `examples/record/` drew from its seed, each of 8 marked computed strings at the module's top, in a function, in a class's body and in a method, of literals, the names that the module and the scope bind, a parameter, the anchors, the stub's names, `+`, f-strings, `%`, `.format`, `.join`, `str` and conditionals; each run by Python 3.15.2 as `m<n>`, `p.m<n>` and `p.q.m<n>`, under two stubs, each function and method called with five strings.
+/// Scenario: the 1,000 files that `examples/record/` drew from its seed, each of 8 marked computed strings at the module's top, in a function, in a class's body and in a method, of literals, the names that the module and the scope bind, a parameter, the anchors, the stub's names, `+`, f-strings, `%`, `.format`, `.join`, `str` and conditionals; each run by Python 3.15.2 as `m<n>`, `p.m<n>`, `p.q.m<n>` and the `__init__.py` of the package `p.i.m<n>`, under two stubs, each function and method called with five strings.
 ///
 /// Expected behavior:
 /// - every line of the recording is read;
 /// - each string made at a place where the facts keep a folded string starts with the anchor's text, and the rest is admitted by the folded string: by an open value whatever it is, and by known strings where it may name a module, which alone they keep;
-/// - the recording reaches each anchor and each kind of value, and the marks kept and not kept, each over a least number.
+/// - the recording reaches each anchor and each kind of value, the marks kept and not kept, and the strings that the package's anchor made in an `__init__.py`, each over a least number.
 #[test]
 fn every_string_that_python_made_of_a_kept_expression_is_one_that_its_folded_string_admits() {
     let (files, unread) = files(DRAWN);
@@ -184,6 +189,11 @@ fn every_string_that_python_made_of_a_kept_expression_is_one_that_its_folded_str
             *counted.entry(kind(*start, values)).or_default() += 1;
             for (module, string) in strings {
                 *counted.entry("strings checked").or_default() += 1;
+                if *start == Some(Anchor::Package) && module.ends_with(".__init__") {
+                    *counted
+                        .entry("package strings of an __init__.py")
+                        .or_default() += 1;
+                }
                 let anchor = anchored(&facts, *start, module);
                 let admitted = anchor.as_deref().is_some_and(|anchor| {
                     string
@@ -210,6 +220,7 @@ fn every_string_that_python_made_of_a_kept_expression_is_one_that_its_folded_str
         ("kept after the module", 40),
         ("kept after the package", 75),
         ("kept after an import", 125),
+        ("package strings of an __init__.py", 60),
     ];
     for (what, least) in least {
         let count = counted.get(what).copied().unwrap_or_default();

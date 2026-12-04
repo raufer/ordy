@@ -41,7 +41,7 @@ Owns:
 - **name list**: one statement at a module's top level that sets, extends, removes from or deletes its `lazy_modules`, its `all` or its `pytest_plugins` (a **plugin list**), with the names that it writes as string literals, `Names`.
 - **string**: a string literal whose value reads as a dotted name, `Literal`; a **chain**, an attribute chain on a bound name, `Chain`: each kept once in each enclosure, at its first place.
 - **folded string**: what a computed string that may name a module may be, after its anchor if any, `Folded` and its `Values`: kept once in each enclosure, at its first place.
-- **anchor**: a name that the file's place gives, `Anchor`, which a folded string starts with. An imported module's is the name its import writes, which linking resolves: a module aliased in `sys.modules` reports its own `__name__` (`os.path`, `posixpath`).
+- **anchor**: a name that the file's place gives, `Anchor`, which a folded string starts with. An imported module's is the name its import writes, which linking resolves: a module aliased in `sys.modules` reports its own name (`os.path`, `posixpath`).
 - **fixture**: a `def` that a decorator called `fixture` makes pytest's, with its options as written, `Fixture`; a **request** asks for one, by a parameter, `usefixtures` or `getfixturevalue`, `Request`.
 - **pragma**: a directive to a tool in a comment, `# <tool>: <verb>(<arguments>)`, `Pragma`.
 - **place**: where a thing is written: its line and its column, each counted from 1, the column in Unicode code points, `Place`.

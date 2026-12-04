@@ -18,8 +18,11 @@ use super::place::Place;
 /// dot that a dotted name follows. Of the strings that the expression can
 /// be, every one that may name a module or a package so is one that the
 /// folded string admits, as the file's own text sets the names it reads; it
-/// may admit more. A name that a metaclass's `__prepare__` gives a class's
-/// body, which no text of the file sets, is not admitted so.
+/// may admit more. Not admitted so: a name that a metaclass's `__prepare__`
+/// gives a class's body, which no text of the file sets; and a write that
+/// reaches the module, `sys` or `builtins` otherwise than the forms that the
+/// extractor reads, such as `import_module(__name__).X = …`,
+/// `getattr(builtins, "exec")` or a name bound to `sys` by an assignment.
 ///
 /// The facts hold one folded string for each anchor and value in each
 /// innermost enclosure, where the first of them is written: how many times

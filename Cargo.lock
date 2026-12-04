@@ -1813,6 +1813,7 @@ dependencies = [
  "ordy-ports",
  "ordy-ports-suite",
  "ordy-spelling",
+ "peak_alloc",
 ]
 
 [[package]]

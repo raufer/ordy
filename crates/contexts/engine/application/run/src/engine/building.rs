@@ -217,10 +217,9 @@ where
             parser,
             projects,
             outside.threads,
-            (cache.as_ref(), &hashed),
+            (cache.as_ref(), hashed),
         )
         .map_err(refused)?;
-        drop(hashed);
         // What the write did, written, unchanged or not written and why, is the run's record's, which no command writes yet: the answer is the same whatever it did. It is written before linking, so that the cache's bytes are let go before linking's peak.
         let _ = cache.map(Cache::write);
         let (snapshot, said, linked) = frozen(folder, &read, given)?;

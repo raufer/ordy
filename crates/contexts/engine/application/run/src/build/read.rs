@@ -121,7 +121,7 @@ pub(crate) fn read(
         parser,
         projects,
         threads,
-        (cache, &Read::new()),
+        (cache, Read::new()),
     )
 }
 
@@ -145,7 +145,10 @@ pub(crate) fn read(
 /// for; and they are read, and their facts extracted, once for each file
 /// whose bytes are held, at however many paths it stands, and never again
 /// where `hashed` holds what they gave: its content id, which takes the
-/// facts kept for it, and the bytes where they were kept. They are read
+/// facts kept for it, and the bytes where they were kept, each let go once
+/// its facts are made; a file that `hashed` holds without its bytes, as a
+/// key's hashing keeps a file whose bytes a kept record holds, is read a
+/// second time where the cache holds no facts for its content id. They are read
 /// ahead, on `threads` threads at once, and kept by path: the codebase,
 /// and the refusal where one file's bytes cannot be read, are the same
 /// however many threads read them, and the refusal is the one for the
@@ -175,10 +178,10 @@ pub(crate) fn read_listed(
     parser: &(impl Parser + Sync),
     projects: &impl Projects,
     threads: Threads,
-    before: (Option<&impl Cache>, &Read<'_>),
+    before: (Option<&impl Cache>, Read<'_>),
 ) -> Result<AsRead, NotRead> {
-    let (cache, hashed) = before;
-    let mut ahead = ahead(tree, parser, &listed.files, threads, cache, hashed);
+    let (cache, mut hashed) = before;
+    let mut ahead = ahead(tree, parser, &listed.files, threads, cache, &mut hashed);
     // The place in `files` of the first file read that holds the bytes of each listed file: a second path of those bytes takes its facts from there.
     let mut first: BTreeMap<&TreePath, usize> = BTreeMap::new();
     let mut files: Vec<(String, Facts)> = Vec::new();

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The pack's codec: what is written is read back, and bytes that are no
-//! pack are read as none, whatever is wrong with them; and a file of the
-//! cache read with care: a pipe or a device gives no bytes, however many
-//! it holds.
+//! The pack's codec: what is written is read back, a pack that an earlier
+//! build wrote is read as it was written, and bytes that are no pack are
+//! read as none, whatever is wrong with them; and a file of the cache read
+//! with care: a pipe or a device gives no bytes, however many it holds.
 
 use std::collections::BTreeMap;
 
 use ports::Stamp;
 
-use super::opened::bounded;
+use super::opened::{Found, Opened};
 use super::pack::{Content, Pack, sealed, written};
 
 /// The stamp of the checks' one stamped path.
@@ -70,6 +70,61 @@ fn a_pack_written_is_read_back_as_written() {
         (seeded.facts(&[1; 32]), seeded.path(b"a.py"), seeded.sizes()),
         (Some(&b"one"[..]), None, (2, 0)),
         "with its paths dropped, it gives the facts and no path"
+    );
+}
+
+/// The bytes of the pack of `two`, as the writer of the codec's major 1
+/// wrote them, in hexadecimal: what a run of an earlier build left on
+/// disk, which this build reads as it was written.
+const WRITTEN_BEFORE: [&str; 9] = [
+    "010000004cfcee4f771685870000c84e676dc11b000000000000000002000000",
+    "0101010101010101010101010101010101010101010101010101010101010101",
+    "0300000002020202020202020202020202020202020202020202020202020202",
+    "02020202040000000200000004000000612e7079010101010101010101010101",
+    "0101010101010101010101010101010101010101010600000000000000000064",
+    "a7b3b6e00d0000000000000000010064a7b3b6e00d0000000000000000070000",
+    "00000000000800000000000000a481000004000000622e707902020202020202",
+    "02020202020202020202020202020202020202020202020202006f6e6574776f",
+    "21",
+];
+
+/// Returns the bytes that `hexadecimal`'s lines spell, two digits a byte.
+fn spelled(hexadecimal: &[&str]) -> Vec<u8> {
+    let digits: Vec<u8> = hexadecimal.concat().into_bytes();
+    digits
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+        .collect()
+}
+
+/// A pack that an earlier build wrote is read to the paths, content ids and stamps that it was written with.
+///
+/// Scenario: the 257 bytes of a pack of two facts, `a.py` kept with a stamp whose six fields differ and `b.py` with none, as an earlier build's writer wrote them, are read.
+///
+/// Expected behavior:
+/// - it is read, with the time at which its run began;
+/// - each content id gives its facts;
+/// - `a.py` gives its content id and its stamp, each field as written, and `b.py` its content id and no stamp.
+#[test]
+fn a_pack_written_by_an_earlier_build_is_read_as_it_was_written() {
+    let bytes = spelled(&WRITTEN_BEFORE);
+    assert_eq!(bytes.len(), 257, "the pack's bytes");
+
+    let pack = Pack::read(bytes).expect("the pack is read");
+
+    assert_eq!(
+        pack.begun, 2_000_000_000_000_000_000,
+        "the time at which its run began"
+    );
+    assert_eq!(
+        (pack.facts(&[1; 32]), pack.facts(&[2; 32])),
+        (Some(&b"one"[..]), Some(&b"two!"[..])),
+        "each content id gives its facts"
+    );
+    assert_eq!(
+        (pack.path(b"a.py"), pack.path(b"b.py")),
+        (Some(([1; 32], Some(STAMP))), Some(([2; 32], None))),
+        "each path gives its content id and its stamp"
     );
 }
 
@@ -178,7 +233,7 @@ fn a_sealed_pack_of_another_major_out_of_order_or_too_long_is_no_pack() {
 
 /// A pipe or a device where a file of the cache should be gives no bytes, even where it holds as many as are read.
 ///
-/// Scenario: in a fresh folder of the system's for temporary files, a regular file of 16 bytes, a pipe that holds 16 bytes, written through a handle that the test keeps open, and a link to the device of zeros are each read bounded to 16 bytes; and the regular file bounded to 15. Either guard alone, the kind of file asked of its handle or the read bounded by the file's length, keeps the pipe's and the device's bytes out; this test fails where both are gone.
+/// Scenario: in a fresh folder of the system's for temporary files, opened, a regular file of 16 bytes, a pipe that holds 16 bytes, written through a handle that the test keeps open, and a link to the device of zeros are each read bounded to 16 bytes; and the regular file bounded to 15. Either guard alone, the kind of file asked of its handle or the read bounded by the file's length, keeps the pipe's bytes out, and a link is not followed; this test fails where both guards are gone.
 ///
 /// Expected behavior:
 /// - the regular file gives its 16 bytes;
@@ -193,6 +248,7 @@ fn a_pipe_or_a_device_gives_no_bytes_even_where_it_holds_as_many_as_are_read() {
         std::env::temp_dir().join(format!("ordy-cache-disk-opened-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
+    std::fs::set_permissions(&folder, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
     let (regular, pipe, zeros) = (
         folder.join("regular"),
         folder.join("pipe"),
@@ -211,12 +267,15 @@ fn a_pipe_or_a_device_gives_no_bytes_even_where_it_holds_as_many_as_are_read() {
         .unwrap();
     held.write_all(&[b'a'; 16]).unwrap();
     symlink("/dev/zero", &zeros).unwrap();
+    let Found::Opened(opened) = Opened::root(&folder) else {
+        panic!("the folder is opened");
+    };
 
     let read = [
-        bounded(&regular, 16),
-        bounded(&regular, 15),
-        bounded(&pipe, 16),
-        bounded(&zeros, 16),
+        opened.bounded("regular", 16),
+        opened.bounded("regular", 15),
+        opened.bounded("pipe", 16),
+        opened.bounded("zeros", 16),
     ];
 
     drop(held);

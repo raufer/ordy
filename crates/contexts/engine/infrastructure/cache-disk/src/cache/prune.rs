@@ -13,9 +13,8 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use super::folder::{GRAPH, NEWEST, PACK, PRUNED, TAG, TAGGED};
-use super::opened::{bounded, writable};
-use super::written::whole;
+use super::folder::{FACTS, GRAPH, NEWEST, PACK, PRUNED, TAG, TAGGED};
+use super::opened::{Found, Opened};
 
 /// A day.
 pub(super) const DAY: Duration = Duration::from_hours(24);
@@ -94,19 +93,28 @@ fn names(folder: &Path) -> Vec<(String, std::path::PathBuf)> {
 /// unless it holds no tag of the cache, or was pruned less than a day
 /// before.
 pub(super) fn pruned(root: &Path, begun: SystemTime) {
-    let tag = root.join(TAG);
-    let tagged = file(&tag) && bounded(&tag, 512).is_some_and(|bytes| bytes == TAGGED.as_bytes());
-    let last = root.join(PRUNED);
-    if !tagged
-        || changed(&last).is_some_and(|when| when + DAY > begun)
-        || whole(&last, b"").is_err()
-    {
+    let Found::Opened(opened) = Opened::root(root) else {
+        return;
+    };
+    let tagged = opened
+        .bounded(TAG, 512)
+        .is_some_and(|bytes| bytes == TAGGED.as_bytes());
+    let last = opened.writable(PRUNED);
+    let recent = last
+        .as_ref()
+        .and_then(|last| {
+            last.metadata()
+                .and_then(|metadata| metadata.modified())
+                .ok()
+        })
+        .is_some_and(|when| when + DAY > begun);
+    if !tagged || recent || opened.whole(PRUNED, b"").is_err() {
         return;
     }
-    if let Some(file) = writable(&last) {
+    if let Some(file) = opened.writable(PRUNED) {
         let _ = file.set_modified(begun);
     }
-    let facts = root.join("facts");
+    let facts = root.join(FACTS);
     if !folder(&facts) {
         return;
     }
@@ -134,7 +142,12 @@ fn repository_pruned(folder: &Path, begun: SystemTime) {
         }
     }
     let newest = folder.join(NEWEST);
-    let name = bounded(&newest, 33)
+    let opened = match Opened::root(folder) {
+        Found::Opened(opened) => Some(opened),
+        Found::Absent | Found::Refused => None,
+    };
+    let name = opened
+        .and_then(|opened| opened.bounded(NEWEST, 33))
         .and_then(|name| String::from_utf8(name).ok())
         .unwrap_or_default();
     if file(&newest) && !file(&folder.join(format!("{name}{PACK}"))) {

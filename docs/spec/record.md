@@ -134,7 +134,7 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 
 ## 9. A decision's record
 
-A **decision** is what a run answers of one change: the test files that the change owes, each with its reason, which is **narrowed**, or every test, **everything**, with the reasons why it could not be narrowed. A **decision's record** is one JSON object that says which change a run decided and what it decided.
+A **decision** is what a run answers of one change: the test files that the change owes, each with why it is owed, which is **narrowed**, or every test, **everything**, with the grounds on which it could not be narrowed. A **decision's record** is one JSON object that says which change a run decided and what it decided.
 
 A decision's record:
 
@@ -152,9 +152,9 @@ A decision's record:
 | `recording` | text | when the run was given one | The recording of what tests read that the run was given, by the name that its maker gives it. |
 | `decision` | text | always | `narrowed` or `everything`. |
 | `tests` | list | when the decision is `narrowed` | A **test's record** for each test file that the change owes. The list may be empty: the change owes no test. |
-| `reasons` | list | when the decision is `everything` | A **reason** for each cause that kept the decision from being narrowed. |
+| `grounds` | list | when the decision is `everything` | A **ground** for each thing that kept the decision from being narrowed. |
 
-A test's record holds `path`, the test file's path (1.1 of [`graph.md`](graph.md)), `by` and `says`; a reason holds `by` and `says`. `by` is one of the words below, and `says` is the producer's own sentence. A text is never empty.
+A test's record holds `path`, the test file's path (1.1 of [`graph.md`](graph.md)), `by` and `says`; a ground holds `by` and `says`. `by` is one of the words below, and `says` is the producer's own sentence. A text is never empty.
 
 | `by` of a test's record | The change owes the test file because |
 |---|---|
@@ -163,34 +163,34 @@ A test's record holds `path`, the test file's path (1.1 of [`graph.md`](graph.md
 | `recorded` | a recording says that the test read a changed path |
 | `stage` | a stage of policy added it, which only widens a decision |
 
-| `by` of a reason | The decision could not be narrowed because |
+| `by` of a ground | The decision could not be narrowed because |
 |---|---|
 | `input` | a changed path is one that every test may depend on, such as the lock file, the toolchain, the tests' configuration or a file of CI |
 | `unparsed` | a changed file could not be read |
 | `unread` | no edge, recording or stage explains a changed path |
 | `recorded` | a recording says that every test read a changed path |
 | `stage` | a stage of policy widened the decision to everything |
-| `cap` | the narrowed decision would pass the share of the tests that policy allows |
+| `ceiling` | the narrowed decision would pass the **ceiling**: the share of the tests that policy allows |
 | `unrecorded` | no fresh recording was given |
 | `asked` | the caller asked for everything |
 
 1. A decision's record carries its own format version, `format_version`, a whole number: `0`. Its committed schema is `crates/formats/schemas/decision.v0.json`, the format that it states as its `$id`, `decision.v0`. 5.1 to 5.6 hold of it as of a run's record, each read for a decision's record, its fields and its schema: a reader reads the version in its plain spelling alone, ignores a field that it does not know, refuses a version that it does not know before any other field, refuses a value outside those that this section lists, and refuses a record deeper than 64 levels first of all.
 2. The tests of a decision are test files (1.21 of [`graph.md`](graph.md)) that hold tests that a run collects: a `conftest.py` is a test file and never a test of a decision.
 3. **Everything** holds every test of the change, whatever the tests are, so that it holds each narrowed decision of the same change. A narrowed decision holds the tests that it lists, and no other.
-4. A reader refuses a decision's record that does not hold each of these: a decision `narrowed` has `tests` and no `reasons`; a decision `everything` has `reasons`, one at least, and no `tests`; each path of `changed` and of a test's record names a file, refused as 4.6 refuses a path where a part is empty, `.` or `..`; no path stands twice in `changed`; no test's path is a `conftest.py`; and no two tests have one path.
-5. A reader does not rely on the order of `changed`, `tests` or `reasons`: two records that list the same members in two orders say the same.
+4. A reader refuses a decision's record that does not hold each of these: a decision `narrowed` has `tests` and no `grounds`; a decision `everything` has `grounds`, one at least, and no `tests`; each path of `changed` and of a test's record names a file, refused as 4.6 refuses a path where a part is empty, `.` or `..`; no path stands twice in `changed`; no test's path is a `conftest.py`; and no two tests have one path.
+5. A reader does not rely on the order of `changed`, `tests` or `grounds`: two records that list the same members in two orders say the same.
 
 ## 10. Comparing decisions with recorded ones
 
 Decisions are held against decisions recorded elsewhere, an oracle's, as records are held against an oracle's answers in section 8.
 
 1. A comparison of decisions is over the oracle's decisions, each named by its `base` and its `commit`, and each must be answered by a decision's record of the same two, the records standing one on each line of a file, as 1.2 says of a run's records. A decision that a record alone answers changes no outcome. A side that answers one base and commit twice gives no outcome.
-2. The oracle's answers are decisions' records after a first line that says how many lines follow it; a decision that the oracle could not make stands as a line that names its base and commit and says why. Answers that hold another number of lines, and answers that hold a decision not made, give no outcome, as 8.8 and 8.20 say of an oracle's verdicts.
+2. The oracle's answers are decisions' records after a first line that says how many lines follow it; a decision that the oracle could not make stands as a line that names its base and commit and says why, and such a line is a decision not made whatever else it holds. Answers that hold another number of lines, and answers that hold a decision not made, give no outcome, as 8.8 and 8.20 say of an oracle's verdicts.
 3. Two decisions of one base and commit answer one question only where the same `recording` was given to both, or none to either. Where it was not, the comparison gives no outcome, whatever else the sides say.
 4. A decision is **equal** where both sides read the same `changed`, and both decide everything or both narrow to the same paths; an **explained superset** where the records decide everything where the oracle narrows, or narrow to more paths, and an explanation covers each extra; and **unexplained** where a difference is left. A comparison is unexplained where a decision is or a difference of the explanations stands, an explained superset where a decision is and none is unexplained, and equal otherwise.
 5. A superset is the records selecting more, never less. Where the records say less, a decision of the oracle's that no record answers, a narrowed decision where the oracle's is everything, a test of the oracle's narrowed decision that the records' narrowed decision lacks, or another `changed`, the difference is unexplained whatever the explanations say, and an explanation that names it is a difference too.
 6. An explanation covers an extra of the records alone: a test that the records select and the oracle's narrowed decision does not, named by its path at that decision or at every decision; or everything where the oracle narrows, named by the decision alone. An explanation of a decision alone covers no test, and an explanation that covers nothing is a difference.
-7. A comparison of decisions reads of a decision's record its `base`, `commit`, `changed`, `recording`, `decision` and the `path` of each test, and compares no other field: not `producer`, a test's or a reason's `by` or `says`, or an order; a record is still read whole, as section 9 says.
+7. A comparison of decisions reads of a decision's record its `base`, `commit`, `changed`, `recording`, `decision` and the `path` of each test, and compares no other field: not `producer`, a test's or a ground's `by` or `says`, or an order; a record is still read whole, as section 9 says.
 8. A comparison in which no decision of the oracle's is answered by a record gives no outcome.
 
 ## 11. What is not promised
@@ -253,10 +253,10 @@ Decisions are held against decisions recorded elsewhere, an oracle's, as records
 | 9.4 | `crates/formats/src/decision/tests/held.rs`, a record planted for each statement, and the order in which they are refused; `tools/replay/src/decisions/tests/read.rs`, for each refused at its line of a file of records |
 | 9.5 | `crates/formats/src/decision/tests/read.rs`; `tools/replay/src/decisions/tests/compared.rs`, for records that list their paths and tests in another order |
 | 10.1 | `tools/replay/src/decisions/tests/less.rs`, for a decision that no record answers; `tools/replay/src/decisions/tests/compared.rs`, for a decision that a record alone answers; `tools/replay/src/decisions/tests/read.rs`, for a side that answers one base and commit twice |
-| 10.2 | `tools/replay/src/decisions/tests/nothing.rs`, for answers cut at a decision's end and in a line, and a decision that the oracle could not make; `tools/replay/src/decisions/tests/read.rs`, for a first line that is absent or of another version |
+| 10.2 | `tools/replay/src/decisions/tests/nothing.rs`, for answers cut at a decision's end and in a line, answers that hold more lines than the first line counts, and a decision that the oracle could not make, also on a line that holds a whole decision; `tools/replay/src/decisions/tests/read.rs`, for a first line that is absent or of another version |
 | 10.3 | `tools/replay/src/decisions/tests/nothing.rs`, for another recording and for a recording on one side alone |
 | 10.4 | `tools/replay/src/decisions/tests/compared.rs`, `tools/replay/src/decisions/tests/less.rs` and `tools/replay/src/decisions/tests/more.rs`, for each outcome of a decision and of a comparison |
-| 10.5 | `tools/replay/src/decisions/tests/less.rs`, which plants each place where the records say less, two of them beside an explanation that names it |
+| 10.5 | `tools/replay/src/decisions/tests/less.rs`, which plants each place where the records say less, each beside an explanation that names it, and an explanation of a test at every decision that covers an extra and names a lack |
 | 10.6 | `tools/replay/src/decisions/tests/more.rs`, for a test explained at its decision and at every decision, everything explained by its decision, a test explained at another decision and by its decision alone, and an explanation that covers nothing; `tools/replay/src/decisions/tests/explained.rs`, for each line that the explanations' reader refuses |
-| 10.7 | `tools/replay/src/decisions/tests/compared.rs`, for another producer, other words of `by` and `says`, other reasons of everything, and another order |
+| 10.7 | `tools/replay/src/decisions/tests/compared.rs`, for another producer, other words of `by` and `says`, other grounds of everything, and another order |
 | 10.8 | `tools/replay/src/decisions/tests/nothing.rs`, for an empty side, sides that share no decision, and base and commit swapped |

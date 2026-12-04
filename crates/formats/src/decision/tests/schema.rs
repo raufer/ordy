@@ -80,13 +80,13 @@ fn the_example_decision_of_the_page_is_read_and_meets_the_schema() {
 
 /// The schema gives each table of the page its fields, requires those always present, and lists the words of each set.
 ///
-/// Scenario: the committed schema is read for the names of the properties and the required names of a decision's record, a test's record and a reason, and for the `enum` of `decision` and of each `by`.
+/// Scenario: the committed schema is read for the names of the properties and the required names of a decision's record, a test's record and a ground, and for the `enum` of `decision` and of each `by`.
 ///
 /// Expected behavior:
-/// - a decision's record's fields are those of section 9's table, all required but `recording`, `tests` and `reasons`;
-/// - a test's record holds `path`, `by` and `says`, and a reason `by` and `says`, all required;
+/// - a decision's record's fields are those of section 9's table, all required but `recording`, `tests` and `grounds`;
+/// - a test's record holds `path`, `by` and `says`, and a ground `by` and `says`, all required;
 /// - `decision` is `narrowed` or `everything`;
-/// - a test's `by` is one of the four words of its table, and a reason's one of the eight of its table, each in the page's order.
+/// - a test's `by` is one of the four words of its table, and a ground's one of the eight of its table, each in the page's order.
 #[test]
 fn the_schema_gives_each_table_of_the_page_its_fields_and_words() {
     let schema: Value = serde_json::from_str(DECISION_SCHEMA).unwrap();
@@ -109,7 +109,7 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_words() {
                 "recording",
                 "decision",
                 "tests",
-                "reasons"
+                "grounds"
             ],
             [
                 "format_version",
@@ -126,7 +126,7 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_words() {
         json!([["path", "by", "says"], ["path", "by", "says"]])
     );
     assert_eq!(
-        table("/$defs/Reason"),
+        table("/$defs/Ground"),
         json!([["by", "says"], ["by", "says"]])
     );
     assert_eq!(
@@ -138,14 +138,14 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_words() {
         json!(["changed", "reached", "recorded", "stage"])
     );
     assert_eq!(
-        values("/$defs/Reason/properties/by"),
+        values("/$defs/Ground/properties/by"),
         json!([
             "input",
             "unparsed",
             "unread",
             "recorded",
             "stage",
-            "cap",
+            "ceiling",
             "unrecorded",
             "asked"
         ])
@@ -154,7 +154,7 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_words() {
 
 /// No object of a decision's record is closed in the schema, so that a record with a field added still meets it.
 ///
-/// Scenario: every object of the committed schema is searched for `additionalProperties` and `unevaluatedProperties`; the example, with a field added to the record and to its test, and the decision of everything, with one added to its reason, are given to the validator.
+/// Scenario: every object of the committed schema is searched for `additionalProperties` and `unevaluatedProperties`; the example, with a field added to the record and to its test, and the decision of everything, with one added to its ground, are given to the validator.
 ///
 /// Expected behavior:
 /// - no object of the schema states either keyword;
@@ -177,7 +177,7 @@ fn no_object_of_a_decision_is_closed_in_the_schema() {
         value["tests"][0]["planted"] = json!(true);
     });
     let whole = planted(EVERYTHING, |value| {
-        value["reasons"][0]["planted"] = json!(true);
+        value["grounds"][0]["planted"] = json!(true);
     });
 
     let schema: Value = serde_json::from_str(DECISION_SCHEMA).unwrap();
@@ -188,7 +188,7 @@ fn no_object_of_a_decision_is_closed_in_the_schema() {
 
 /// A decision's record that the reader refuses for its version, a missing field or a word outside its set fails the schema too.
 ///
-/// Scenario: the example is given to the validator with `format_version` `1`, with no `base`, with the decision `partial`, and with its test's `by` `graph`; the decision of everything with its reason's `by` `full`.
+/// Scenario: the example is given to the validator with `format_version` `1`, with no `base`, with the decision `partial`, and with its test's `by` `graph`; the decision of everything with its ground's `by` `full`.
 ///
 /// Expected behavior:
 /// - none of the five meets the committed schema.
@@ -202,7 +202,7 @@ fn a_decision_that_the_reader_refuses_for_its_version_a_field_or_a_word_fails_th
         planted(EXAMPLE, |value| value["decision"] = json!("partial")),
         planted(EXAMPLE, |value| value["tests"][0]["by"] = json!("graph")),
         planted(EVERYTHING, |value| {
-            value["reasons"][0]["by"] = json!("full");
+            value["grounds"][0]["by"] = json!("full");
         }),
     ];
 

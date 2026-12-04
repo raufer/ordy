@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The two closed sets of reasons that a decision's record gives: why a change owes a test file, and why a decision could not be narrowed.
+//! The two closed sets of `by` words that a decision's record gives: why a change owes a test file, and on what ground a decision could not be narrowed.
 
 /// Why a change owes a test file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -15,10 +15,10 @@ pub enum TestedBy {
 }
 
 impl TestedBy {
-    /// Every reason that a change owes a test file, in the order of the page.
+    /// Every word of why a change owes a test file, in the order of the page.
     pub const ALL: [Self; 4] = [Self::Changed, Self::Reached, Self::Recorded, Self::Stage];
 
-    /// Returns the reason's word, as a record spells it.
+    /// Returns the word, as a record spells it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -29,7 +29,7 @@ impl TestedBy {
         }
     }
 
-    /// Returns the reason that `name` spells, or `None` for a word that is no such reason.
+    /// Returns the word that `name` spells, or `None` for a name that is no such word.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|by| by.name() == name)
@@ -49,8 +49,8 @@ pub enum UnnarrowedBy {
     Recorded,
     /// A stage of policy widened the decision to everything.
     Stage,
-    /// The narrowed decision would pass the share of tests that policy allows.
-    Cap,
+    /// The narrowed decision would pass the ceiling, the share of tests that policy allows.
+    Ceiling,
     /// No fresh recording was given.
     Unrecorded,
     /// The caller asked for everything.
@@ -58,19 +58,19 @@ pub enum UnnarrowedBy {
 }
 
 impl UnnarrowedBy {
-    /// Every reason that a decision could not be narrowed, in the order of the page.
+    /// Every word of a ground on which a decision could not be narrowed, in the order of the page.
     pub const ALL: [Self; 8] = [
         Self::Input,
         Self::Unparsed,
         Self::Unread,
         Self::Recorded,
         Self::Stage,
-        Self::Cap,
+        Self::Ceiling,
         Self::Unrecorded,
         Self::Asked,
     ];
 
-    /// Returns the reason's word, as a record spells it.
+    /// Returns the word, as a record spells it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -79,13 +79,13 @@ impl UnnarrowedBy {
             Self::Unread => "unread",
             Self::Recorded => "recorded",
             Self::Stage => "stage",
-            Self::Cap => "cap",
+            Self::Ceiling => "ceiling",
             Self::Unrecorded => "unrecorded",
             Self::Asked => "asked",
         }
     }
 
-    /// Returns the reason that `name` spells, or `None` for a word that is no such reason.
+    /// Returns the word that `name` spells, or `None` for a name that is no such word.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|by| by.name() == name)

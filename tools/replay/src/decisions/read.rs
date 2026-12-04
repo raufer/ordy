@@ -111,23 +111,23 @@ fn text(fields: &Map<String, Value>, key: &str, line: usize) -> Result<String, U
     }
 }
 
-/// Returns the change and what the oracle said of a decision that it could not make, where the line at `number`, `line`, is one; the refusal of the line as a decision's record where it is no such line.
-fn unmade(
-    line: &str,
-    number: usize,
-    refused: &formats::DecisionError,
-) -> Result<(Change, String), Unread> {
+/// Returns the change and what the oracle said of a decision that it could not make, where the line at `number`, `line`, is an object that holds `failed`, whatever else it holds; none where it holds no `failed`.
+///
+/// `failed` is read before the line is read as a decision's record, as the
+/// verdicts' reader reads `error` first, so that a line that also holds a
+/// whole decision is never compared as one made.
+fn unmade(line: &str, number: usize) -> Result<Option<(Change, String)>, Unread> {
     let Ok(Value::Object(fields)) = serde_json::from_str::<Value>(line) else {
-        return Err(Unread::at(number, refused.to_string()));
+        return Ok(None);
     };
     if !fields.contains_key("failed") {
-        return Err(Unread::at(number, refused.to_string()));
+        return Ok(None);
     }
     let change = Change {
         base: text(&fields, "base", number)?,
         commit: text(&fields, "commit", number)?,
     };
-    Ok((change, text(&fields, "failed", number)?))
+    Ok(Some((change, text(&fields, "failed", number)?)))
 }
 
 /// Returns how many lines the first line, `line` at `number`, says follow it.
@@ -155,7 +155,7 @@ fn header(line: &str, number: usize) -> Result<u64, Unread> {
         ))
 }
 
-/// Reads `text`, the oracle's decisions: a first line that names the format and counts the lines that follow it, then a decision's record on each line, or a line that names a change by its `base` and `commit` and says in `failed` why the oracle could not decide it.
+/// Reads `text`, the oracle's decisions: a first line that names the format and counts the lines that follow it, then a decision's record on each line, or a line that names a change by its `base` and `commit` and says in `failed` why the oracle could not decide it, which is a decision not made whatever else it holds.
 ///
 /// Each path is numbered in `paths`, which the records' reader shares.
 ///
@@ -163,10 +163,11 @@ fn header(line: &str, number: usize) -> Result<u64, Unread> {
 ///
 /// An [`Unread`] at the first line that is not of the format: no header, a
 /// header of another format or version, or one that does not count the
-/// lines; a line that is neither a decision's record, as
-/// `formats::Decision::read` refuses it, nor a decision not made; a change
-/// that a line above already answers; then at the header, for a file that
-/// does not hold as many lines as the header says.
+/// lines; a line that holds `failed` and does not name its change and say
+/// why; a line that holds no `failed` and is not a decision's record, as
+/// `formats::Decision::read` refuses it; a change that a line above already
+/// answers; then at the header, for a file that does not hold as many lines
+/// as the header says.
 pub fn oracle(text: &str, paths: &mut Paths) -> Result<Oracle, Unread> {
     let mut found = lines(text);
     let Some((first, line)) = found.next() else {
@@ -181,17 +182,15 @@ pub fn oracle(text: &str, paths: &mut Paths) -> Result<Oracle, Unread> {
     let mut held = 0_u64;
     for (number, line) in found {
         held += 1;
-        let change = match Decision::read(line) {
-            Ok(decision) => {
-                let (change, answer) = answer(decision, paths);
-                read.decisions.insert(change.clone(), answer);
-                change
-            }
-            Err(refused) => {
-                let (change, said) = unmade(line, number, &refused)?;
-                read.unmade.push((change.clone(), said));
-                change
-            }
+        let change = if let Some((change, said)) = unmade(line, number)? {
+            read.unmade.push((change.clone(), said));
+            change
+        } else {
+            let decision =
+                Decision::read(line).map_err(|refused| Unread::at(number, refused.to_string()))?;
+            let (change, answer) = answer(decision, paths);
+            read.decisions.insert(change.clone(), answer);
+            change
         };
         if !seen.insert(change.clone()) {
             return Err(twice(number, &change));

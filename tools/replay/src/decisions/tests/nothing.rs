@@ -51,17 +51,17 @@ fn a_side_that_holds_nothing_or_sides_that_share_no_decision_compare_nothing() {
     }
 }
 
-/// A file that is missing, or cut at a decision's end or in a line, is a failed comparer, and never compared as whole.
+/// A file that is missing, cut at a decision's end or in a line, or holding more lines than its first line counts, is a failed comparer, and never compared as whole.
 ///
-/// Scenario: the members are four runs: the records' path names no file; the oracle's first line counts 4 lines and 3 follow it; the oracle's last line is cut to its first 30 characters; the records' last line is cut likewise.
+/// Scenario: the members are five runs: the records' path names no file; the oracle's first line counts 4 lines and 3 follow it; the oracle's first line counts 3 lines and 4 follow it; the oracle's last line is cut to its first 30 characters; the records' last line is cut likewise.
 ///
 /// Expected behavior:
 /// - each prints nothing on standard output, and exits `2`;
 /// - the missing file is named as not read, with the system's words;
-/// - the oracle cut at a decision's end is refused at its first line, which counts 4 lines where 3 follow;
+/// - the oracle cut at a decision's end is refused at its first line, which counts 4 lines where 3 follow, and the oracle that holds more is refused there too, which counts 3 lines where 4 follow;
 /// - each line cut in its middle is refused at its line, line 5 of the oracle's and line 4 of the records', as not JSON, the parser saying that the line ended inside a value.
 #[test]
-fn a_file_that_is_missing_or_cut_is_a_failed_comparer() {
+fn a_file_that_is_missing_cut_or_counted_otherwise_is_a_failed_comparer() {
     let cut = |text: &str| {
         let last = text.trim_end().rsplit('\n').next().unwrap().to_owned();
         let kept: String = last.chars().take(30).collect();
@@ -76,10 +76,15 @@ fn a_file_that_is_missing_or_cut_is_a_failed_comparer() {
         &records(&store()),
         None,
     );
+    let long = compared(
+        &format!("{}\n{}", header(3), records(&store())),
+        &records(&store()),
+        None,
+    );
     let oracle_cut = compared(&cut(&oracle(&store())), &records(&store()), None);
     let records_cut = compared(&oracle(&store()), &cut(&records(&store())), None);
 
-    for ran in [&missing, &short, &oracle_cut, &records_cut] {
+    for ran in [&missing, &short, &long, &oracle_cut, &records_cut] {
         assert_eq!((ran.out.len(), ran.exit), (0, 2), "{:?}", ran.err);
     }
     assert_eq!(
@@ -90,6 +95,12 @@ fn a_file_that_is_missing_or_cut_is_a_failed_comparer() {
         short.err,
         [
             "error: `oracle.jsonl`, line 1: The header says that 4 lines follow it, and 3 do, so the file is not whole."
+        ]
+    );
+    assert_eq!(
+        long.err,
+        [
+            "error: `oracle.jsonl`, line 1: The header says that 3 lines follow it, and 4 do, so the file is not whole."
         ]
     );
     assert!(
@@ -129,6 +140,32 @@ fn a_decision_that_the_oracle_could_not_make_gives_no_outcome() {
     assert_eq!(
         ran.err,
         ["error: the oracle could not make the decision of b5 c5: The run stopped."]
+    );
+    assert_eq!(ran.exit, 2);
+}
+
+/// A line of the oracle's that holds `failed` is a decision not made, even where it also holds a whole decision, and gives no outcome.
+///
+/// Scenario: the oracle's file is the store whose `b2 c2`, a whole decision's record, also says in `failed` that the run stopped after it wrote the decision; the records are the store, which answer `b2 c2` alike.
+///
+/// Expected behavior:
+/// - nothing is printed on standard output;
+/// - standard error says that the oracle could not make the decision of `b2 c2`, with what it said;
+/// - the exit is `2`, never the `0` of a decision compared as made.
+#[test]
+fn a_line_that_holds_failed_beside_a_whole_decision_is_a_decision_not_made() {
+    let failed = changed(1, |decision| {
+        decision["failed"] = json!("The run stopped after it wrote the decision.");
+    });
+
+    let ran = compared(&oracle(&failed), &records(&store()), None);
+
+    assert_eq!(ran.out, Vec::<String>::new());
+    assert_eq!(
+        ran.err,
+        [
+            "error: the oracle could not make the decision of b2 c2: The run stopped after it wrote the decision."
+        ]
     );
     assert_eq!(ran.exit, 2);
 }

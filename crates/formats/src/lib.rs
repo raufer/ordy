@@ -23,7 +23,7 @@
 //! schemas are [`CHAIN_SCHEMA`] and [`SET_SCHEMA`], and
 //! `docs/spec/questions.md` states them.
 //! A run's [`Decision`] says which change it decided, and the test files
-//! that the change owes, each [`Tested`], or every test, each reason
+//! that the change owes, each [`Tested`], or every test, each ground
 //! [`Unnarrowed`]; it carries its own [`DECISION_VERSION`], its schema is
 //! [`DECISION_SCHEMA`], and sections 9 and 10 of `docs/spec/record.md`
 //! state it.

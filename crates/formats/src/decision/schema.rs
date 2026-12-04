@@ -41,7 +41,7 @@ pub fn decision_schema() -> Value {
             "recording": text(),
             "decision": { "enum": ["narrowed", "everything"] },
             "tests": { "type": "array", "items": { "$ref": "#/$defs/Test" } },
-            "reasons": { "type": "array", "items": { "$ref": "#/$defs/Reason" } }
+            "grounds": { "type": "array", "items": { "$ref": "#/$defs/Ground" } }
         },
         "required": ["format_version", "producer", "base", "commit", "changed", "decision"],
         "$defs": {
@@ -55,7 +55,7 @@ pub fn decision_schema() -> Value {
                 },
                 "required": ["path", "by", "says"]
             },
-            "Reason": {
+            "Ground": {
                 "description": "Why the decision could not be narrowed.",
                 "type": "object",
                 "properties": {

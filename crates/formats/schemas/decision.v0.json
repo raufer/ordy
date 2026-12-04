@@ -43,10 +43,10 @@
         "$ref": "#/$defs/Test"
       }
     },
-    "reasons": {
+    "grounds": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/Reason"
+        "$ref": "#/$defs/Ground"
       }
     }
   },
@@ -86,7 +86,7 @@
         "says"
       ]
     },
-    "Reason": {
+    "Ground": {
       "description": "Why the decision could not be narrowed.",
       "type": "object",
       "properties": {
@@ -97,7 +97,7 @@
             "unread",
             "recorded",
             "stage",
-            "cap",
+            "ceiling",
             "unrecorded",
             "asked"
           ]

@@ -27,12 +27,12 @@ fn a_narrowed_decision_with_every_field_is_read_as_the_page_states_each() {
     assert_eq!(read, Ok(example()));
 }
 
-/// A decision of everything is read with each of its reasons, and with no recording where none was given.
+/// A decision of everything is read with each of its grounds, and with no recording where none was given.
 ///
-/// Scenario: a made-up decision `everything` with no `recording`, whose two reasons are given `unrecorded` first and `input` second, is read.
+/// Scenario: a made-up decision `everything` with no `recording`, whose two grounds are given `unrecorded` first and `input` second, is read.
 ///
 /// Expected behavior:
-/// - the decision has no recording, the one changed path `uv.lock`, and decides everything for the two reasons, `input` then `unrecorded`, each with its sentence.
+/// - the decision has no recording, the one changed path `uv.lock`, and decides everything on the two grounds, `input` then `unrecorded`, each with its sentence.
 #[test]
 fn a_decision_of_everything_is_read_with_each_of_its_reasons() {
     let read = Decision::read(EVERYTHING);
@@ -61,13 +61,13 @@ fn a_change_that_touches_nothing_and_owes_no_test_is_read() {
     assert_eq!(read, Ok(expected));
 }
 
-/// Each word of `by` that the page lists is read, of a test and of a reason.
+/// Each word of `by` that the page lists is read, of a test and of a ground.
 ///
-/// Scenario: the members are the four words of a test's record, `changed`, `reached`, `recorded` and `stage`, each given to the example's one test, and the eight words of a reason, `input`, `unparsed`, `unread`, `recorded`, `stage`, `cap`, `unrecorded` and `asked`, each given as the one reason of the made-up decision of everything, which says `A reason.`.
+/// Scenario: the members are the four words of a test's record, `changed`, `reached`, `recorded` and `stage`, each given to the example's one test, and the eight words of a ground, `input`, `unparsed`, `unread`, `recorded`, `stage`, `ceiling`, `unrecorded` and `asked`, each given as the one ground of the made-up decision of everything, which says `A ground.`.
 ///
 /// Expected behavior:
 /// - each of the four is read as its own word, in the example's one test;
-/// - each of the eight is read as its own word, in the decision's one reason.
+/// - each of the eight is read as its own word, in the decision's one ground.
 #[test]
 fn each_word_of_by_that_the_page_lists_is_read_of_a_test_and_of_a_reason() {
     let tested = [
@@ -82,7 +82,7 @@ fn each_word_of_by_that_the_page_lists_is_read_of_a_test_and_of_a_reason() {
         ("unread", UnnarrowedBy::Unread),
         ("recorded", UnnarrowedBy::Recorded),
         ("stage", UnnarrowedBy::Stage),
-        ("cap", UnnarrowedBy::Cap),
+        ("ceiling", UnnarrowedBy::Ceiling),
         ("unrecorded", UnnarrowedBy::Unrecorded),
         ("asked", UnnarrowedBy::Asked),
     ];
@@ -99,12 +99,12 @@ fn each_word_of_by_that_the_page_lists_is_read_of_a_test_and_of_a_reason() {
     }
     for (word, by) in unnarrowed {
         let line = planted(EVERYTHING, |value| {
-            value["reasons"] = json!([{ "by": word, "says": "A reason." }]);
+            value["grounds"] = json!([{ "by": word, "says": "A ground." }]);
         });
         let mut expected = everything();
         expected.decided = Decided::Everything(vec![Unnarrowed {
             by,
-            says: "A reason.".to_owned(),
+            says: "A ground.".to_owned(),
         }]);
         assert_eq!(Decision::read(&line), Ok(expected), "{word}");
     }
@@ -112,7 +112,7 @@ fn each_word_of_by_that_the_page_lists_is_read_of_a_test_and_of_a_reason() {
 
 /// A reader ignores a field that it does not know, in every object of a decision's record.
 ///
-/// Scenario: the example gains a field `planted` in the record itself and in its test's record; the made-up decision of everything gains one in its first reason.
+/// Scenario: the example gains a field `planted` in the record itself and in its test's record; the made-up decision of everything gains one in its first ground.
 ///
 /// Expected behavior:
 /// - the two decisions read are exactly the example's and the made-up one's.
@@ -125,7 +125,7 @@ fn a_reader_ignores_a_field_that_it_does_not_know_in_every_object() {
         }
     });
     let whole = planted(EVERYTHING, |value| {
-        value["reasons"][0]["planted"] = json!(true);
+        value["grounds"][0]["planted"] = json!(true);
     });
 
     let read = (Decision::read(&narrowed), Decision::read(&whole));
@@ -249,7 +249,7 @@ fn a_line_that_is_not_json_or_not_an_object_is_refused_as_such() {
 
 /// A field that is missing, or whose value is not one that the page gives it, is refused at that field.
 ///
-/// Scenario: the members are each field of section 9's tables in turn: missing (`None` in the list) where it is always present, or given a value of another type, an empty text, or a word outside its set; each planted alone in the example, or in the made-up decision of everything for a reason's fields.
+/// Scenario: the members are each field of section 9's tables in turn: missing (`None` in the list) where it is always present, or given a value of another type, an empty text, or a word outside its set; each planted alone in the example, or in the made-up decision of everything for a ground's fields.
 ///
 /// Expected behavior:
 /// - each is refused at its field, with what the reader expected there, as the list in the body gives beside each plant.
@@ -258,8 +258,8 @@ fn a_field_missing_or_outside_its_values_is_refused_at_that_field() {
     let texts = "a list of texts that are not empty";
     let objects = "a list of objects";
     let words = "`changed`, `reached`, `recorded` or `stage`";
-    let reasons =
-        "`input`, `unparsed`, `unread`, `recorded`, `stage`, `cap`, `unrecorded` or `asked`";
+    let grounds =
+        "`input`, `unparsed`, `unread`, `recorded`, `stage`, `ceiling`, `unrecorded` or `asked`";
     let narrowed: [(&str, Option<Value>, DecisionError); 15] = [
         ("/producer", None, field("producer", TEXT)),
         ("/base", Some(json!("")), field("base", TEXT)),
@@ -290,13 +290,13 @@ fn a_field_missing_or_outside_its_values_is_refused_at_that_field() {
         ("/tests/0/says", Some(json!("")), field("tests.says", TEXT)),
     ];
     let whole: [(&str, Option<Value>, DecisionError); 3] = [
-        ("/reasons", Some(json!(1)), field("reasons", objects)),
+        ("/grounds", Some(json!(1)), field("grounds", objects)),
         (
-            "/reasons/0/by",
+            "/grounds/0/by",
             Some(json!("full")),
-            field("reasons.by", reasons),
+            field("grounds.by", grounds),
         ),
-        ("/reasons/0/says", None, field("reasons.says", TEXT)),
+        ("/grounds/0/says", None, field("grounds.says", TEXT)),
     ];
     let plant = |line: &str, at: &str, given: Option<Value>| {
         planted(line, |value| match given {
@@ -352,13 +352,13 @@ fn a_value_outside_its_set_is_refused_before_what_does_not_hold_together() {
     );
 }
 
-/// A reader does not rely on the order of `changed`, `tests` or `reasons`.
+/// A reader does not rely on the order of `changed`, `tests` or `grounds`.
 ///
-/// Scenario: a narrowed decision whose `changed` lists `uv.lock` before `shop/rates.py` and whose tests list `tests/test_rates.py` before `tests/test_a.py`, and the made-up decision of everything with its two reasons in the other order, are read.
+/// Scenario: a narrowed decision whose `changed` lists `uv.lock` before `shop/rates.py` and whose tests list `tests/test_rates.py` before `tests/test_a.py`, and the made-up decision of everything with its two grounds in the other order, are read.
 ///
 /// Expected behavior:
 /// - the narrowed decision holds its changed paths and its tests in the order of their paths;
-/// - the decision of everything is the made-up one, its reasons in the order of their words.
+/// - the decision of everything is the made-up one, its grounds in the order of their words.
 #[test]
 fn a_reader_does_not_rely_on_the_order_of_changed_tests_or_reasons() {
     let narrowed = planted(EXAMPLE, |value| {
@@ -369,7 +369,7 @@ fn a_reader_does_not_rely_on_the_order_of_changed_tests_or_reasons() {
             .push(json!({ "path": "tests/test_a.py", "by": "stage", "says": "Always run." }));
     });
     let whole = planted(EVERYTHING, |value| {
-        value["reasons"].as_array_mut().unwrap().reverse();
+        value["grounds"].as_array_mut().unwrap().reverse();
     });
     let mut expected = example();
     expected.decided = Decided::Narrowed(vec![

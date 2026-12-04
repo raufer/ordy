@@ -71,7 +71,7 @@ A stable surface is promised from the first release on, and a pre-release is a r
 | `ordy why` | the command that answers whether one set of files can load another, and by which chain | `crates/faces/cli/tests/it/goldens/questions/json/why-*.json` | preview |
 | `ordy reach` | the command that lists what a set of files can load, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/reach*.json` | preview |
 | `ordy dependents` | the command that lists what can load a set of files, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/dependents*.json` | preview |
-| `decision.v0` | the record of what a run answers of one change: the test files that it owes, each with its reason, or every test | `crates/formats/schemas/decision.v0.json` | preview |
+| `decision.v0` | the record of what a run answers of one change: the test files that it owes, each with why it is owed, or every test | `crates/formats/schemas/decision.v0.json` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `ordy` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `ordy describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
 

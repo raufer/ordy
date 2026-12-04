@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The comparison of decisions: the records' decisions held against the oracle's, decision by decision, as section 10 of `docs/spec/record.md` states it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::explained::Explanation;
 use super::outcome::{Comparison, Difference, Explained, Failure, Outcome, Recordings};
@@ -9,7 +9,7 @@ use super::paths::Paths;
 use super::read::{Answer, Change, Oracle, Selected, Side};
 
 /// What an explanation names beside its decision, as a comparison reads it.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Names {
     /// No test: the decision as a whole.
     Whole,
@@ -19,12 +19,12 @@ enum Names {
     Unknown,
 }
 
-/// The explanations, each with what it names, whether the comparison has used it, and whether it has named where the records say less.
+/// The explanations, each found by what it names, with whether the comparison has used it, and whether it has named where the records say less.
 struct Explanations<'a> {
     /// Each explanation, in the order given.
     given: &'a [Explanation],
-    /// What each names beside its decision.
-    names: Vec<Names>,
+    /// The place of each explanation, in the order given, by its decision, or none for every decision, and what it names beside it; one that names an unknown test is in none.
+    places: BTreeMap<(Option<&'a Change>, Names), Vec<usize>>,
     /// Whether each has covered something.
     used: Vec<bool>,
     /// Whether each has named where the records say less.
@@ -34,18 +34,23 @@ struct Explanations<'a> {
 impl<'a> Explanations<'a> {
     /// Returns the explanations of `given`, each test looked up in `paths`, none of them used.
     fn of(given: &'a [Explanation], paths: &Paths) -> Self {
+        let mut places: BTreeMap<_, Vec<usize>> = BTreeMap::new();
+        for (place, explanation) in given.iter().enumerate() {
+            let names = match explanation.test.as_deref().map(|path| paths.find(path)) {
+                None => Names::Whole,
+                Some(Some(test)) => Names::Test(test),
+                Some(None) => Names::Unknown,
+            };
+            if names != Names::Unknown {
+                places
+                    .entry((explanation.change.as_ref(), names))
+                    .or_default()
+                    .push(place);
+            }
+        }
         Self {
             given,
-            names: given
-                .iter()
-                .map(
-                    |given| match given.test.as_deref().map(|path| paths.find(path)) {
-                        None => Names::Whole,
-                        Some(Some(test)) => Names::Test(test),
-                        Some(None) => Names::Unknown,
-                    },
-                )
-                .collect(),
+            places,
             used: vec![false; given.len()],
             overreached: vec![false; given.len()],
         }
@@ -53,19 +58,10 @@ impl<'a> Explanations<'a> {
 
     /// Returns the place of each explanation that names `test` at `change`, or `change` as a whole for no test: those of that decision first, then those of every decision.
     fn naming(&self, change: &Change, test: Option<usize>) -> Vec<usize> {
-        let names = |index: usize, at: Option<&Change>| {
-            let given = self.given.get(index);
-            let named = self.names.get(index).copied();
-            given.is_some_and(|given| given.change.as_ref() == at)
-                && named
-                    == Some(match test {
-                        Some(test) => Names::Test(test),
-                        None => Names::Whole,
-                    })
-        };
-        let at = (0..self.given.len()).filter(|index| names(*index, Some(change)));
-        let every = (0..self.given.len()).filter(|index| test.is_some() && names(*index, None));
-        at.chain(every).collect()
+        let names = test.map_or(Names::Whole, Names::Test);
+        let at = self.places.get(&(Some(change), names));
+        let every = test.and_then(|_| self.places.get(&(None, names)));
+        at.into_iter().chain(every).flatten().copied().collect()
     }
 
     /// Returns the reason of the explanation that covers `test` at `change`, or `change` as a whole for no test, and marks it used: one of that decision before one of every decision.
@@ -129,6 +125,7 @@ fn judge(
     let before = (tally.differences.len(), tally.explained.len());
     if oracle.changed != records.changed {
         tally.differences.push(Difference::Changed(change.clone()));
+        explanations.refuse(change, None);
     }
     match (&oracle.selected, &records.selected) {
         (Selected::Everything, Selected::Everything) => {}
@@ -164,7 +161,7 @@ fn judge(
     }
 }
 
-/// Judges the tests of two narrowed decisions of `change`: each that the records lack, and each that they add.
+/// Judges the tests of two narrowed decisions of `change`: each that the records lack, then each that they add, each in the order of its path.
 fn narrowed(
     change: &Change,
     (owed, selected): (&BTreeSet<usize>, &BTreeSet<usize>),
@@ -172,16 +169,16 @@ fn narrowed(
     paths: &Paths,
     tally: &mut Tally,
 ) {
-    for test in owed.difference(selected) {
+    for (path, test) in by_path(owed.difference(selected), paths) {
         tally.differences.push(Difference::Lacks {
             change: change.clone(),
-            test: paths.name(*test).to_owned(),
+            test: path.to_owned(),
         });
-        explanations.refuse(change, Some(*test));
+        explanations.refuse(change, Some(test));
     }
-    for test in selected.difference(owed) {
-        let path = paths.name(*test).to_owned();
-        match explanations.cover(change, Some(*test)) {
+    for (path, test) in by_path(selected.difference(owed), paths) {
+        let path = path.to_owned();
+        match explanations.cover(change, Some(test)) {
             Some(reason) => tally.explained.push(Explained {
                 change: change.clone(),
                 test: Some(path),
@@ -195,13 +192,21 @@ fn narrowed(
     }
 }
 
+/// Returns each of `tests` with its path from `paths`, in the order of the paths, so that a report never follows the order in which the files first named them.
+fn by_path<'p>(tests: impl Iterator<Item = &'p usize>, paths: &'p Paths) -> Vec<(&'p str, usize)> {
+    let mut named: Vec<(&str, usize)> = tests.map(|test| (paths.name(*test), *test)).collect();
+    named.sort_unstable();
+    named
+}
+
 /// Compares the records' decisions with the oracle's, as section 10 of `docs/spec/record.md` states, with each of `explanations` for what the records select beyond the oracle, and each test's path read from `paths`.
 ///
 /// The comparison is over the oracle's decisions: each is equal, an
 /// explained superset or unexplained, and a decision that the records alone
 /// make changes no outcome. The differences are given decision by decision,
-/// in the order of the oracle's changes, then the explanations' own, in the
-/// order given.
+/// in the order of the oracle's changes, and the tests at a decision in the
+/// order of their paths, then the explanations' own, in the order given; the
+/// explained extras likewise. No order depends on the order of the files.
 ///
 /// # Errors
 ///

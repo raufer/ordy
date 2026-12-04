@@ -95,7 +95,7 @@ fn a_record_that_the_reader_refuses_is_a_failed_comparer() {
             "The decision's record's `{field}` is not {expected}. Give the reader a decision's record of version 0."
         )
     };
-    let everything = "a decision `everything` has `reasons`, one at least, and no `tests`";
+    let everything = "a decision `everything` has `grounds`, one at least, and no `tests`";
     let runs = [
         (
             changed(1, |decision| decision["format_version"] = json!(1)),
@@ -118,12 +118,12 @@ fn a_record_that_the_reader_refuses_is_a_failed_comparer() {
             ),
         ),
         (
-            changed(0, |decision| decision["reasons"][0]["by"] = json!("full")),
+            changed(0, |decision| decision["grounds"][0]["by"] = json!("full")),
             line(
                 1,
                 &field(
-                    "reasons.by",
-                    "`input`, `unparsed`, `unread`, `recorded`, `stage`, `cap`, `unrecorded` or `asked`",
+                    "grounds.by",
+                    "`input`, `unparsed`, `unread`, `recorded`, `stage`, `ceiling`, `unrecorded` or `asked`",
                 ),
             ),
         ),
@@ -145,7 +145,7 @@ fn a_record_that_the_reader_refuses_is_a_failed_comparer() {
             line(1, &held("everything", everything)),
         ),
         (
-            changed(0, |decision| decision["reasons"] = json!([])),
+            changed(0, |decision| decision["grounds"] = json!([])),
             line(1, &held("everything", everything)),
         ),
     ];

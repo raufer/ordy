@@ -15,32 +15,32 @@ fn unheld(name: &str, expected: &'static str) -> DecisionError {
 }
 
 /// What 9.4 asks of a narrowed decision.
-const NARROWED: &str = "a decision `narrowed` has `tests` and no `reasons`";
+const NARROWED: &str = "a decision `narrowed` has `tests` and no `grounds`";
 
 /// What 9.4 asks of a decision of everything.
-const EVERYTHING_ASKS: &str = "a decision `everything` has `reasons`, one at least, and no `tests`";
+const EVERYTHING_ASKS: &str = "a decision `everything` has `grounds`, one at least, and no `tests`";
 
-/// A decision whose word does not agree with its tests and reasons is refused.
+/// A decision whose word does not agree with its tests and grounds is refused.
 ///
-/// Scenario: the members are a narrowed decision with no `tests`, and with `reasons` beside its tests; a decision of everything with no `reasons`, with an empty list of reasons, and with `tests` beside its reasons.
+/// Scenario: the members are a narrowed decision with no `tests`, and with `grounds` beside its tests; a decision of everything with no `grounds`, with an empty list of grounds, and with `tests` beside its grounds.
 ///
 /// Expected behavior:
-/// - each narrowed one is refused at `narrowed`, where a decision `narrowed` has `tests` and no `reasons`;
-/// - each of everything is refused at `everything`, where a decision `everything` has `reasons`, one at least, and no `tests`.
+/// - each narrowed one is refused at `narrowed`, where a decision `narrowed` has `tests` and no `grounds`;
+/// - each of everything is refused at `everything`, where a decision `everything` has `grounds`, one at least, and no `tests`.
 #[test]
-fn a_decision_whose_word_does_not_agree_with_its_tests_and_reasons_is_refused() {
-    let reason = json!([{ "by": "cap", "says": "Too many." }]);
+fn a_decision_whose_word_does_not_agree_with_its_tests_and_grounds_is_refused() {
+    let ground = json!([{ "by": "ceiling", "says": "Too many." }]);
     let narrowed = [
         planted(EXAMPLE, |value| {
             value.as_object_mut().unwrap().remove("tests");
         }),
-        planted(EXAMPLE, |value| value["reasons"] = reason.clone()),
+        planted(EXAMPLE, |value| value["grounds"] = ground.clone()),
     ];
     let whole = [
         planted(EVERYTHING, |value| {
-            value.as_object_mut().unwrap().remove("reasons");
+            value.as_object_mut().unwrap().remove("grounds");
         }),
-        planted(EVERYTHING, |value| value["reasons"] = json!([])),
+        planted(EVERYTHING, |value| value["grounds"] = json!([])),
         planted(EVERYTHING, |value| value["tests"] = json!([])),
     ];
 
@@ -96,7 +96,7 @@ fn a_path_of_changed_or_of_a_test_that_names_no_file_is_refused() {
 
 /// A path that stands twice in `changed`, and two tests of one path, are refused.
 ///
-/// Scenario: the example's `changed` gains `uv.lock` a second time; then its tests gain a second test of `tests/test_rates.py`, owed for another reason.
+/// Scenario: the example's `changed` gains `uv.lock` a second time; then its tests gain a second test of `tests/test_rates.py`, owed by another word.
 ///
 /// Expected behavior:
 /// - the first is refused at `uv.lock`, where no path stands twice in `changed`;

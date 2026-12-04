@@ -22,8 +22,8 @@ fn widened() -> String {
         object.remove("tests");
         object.insert("decision".to_owned(), json!("everything"));
         object.insert(
-            "reasons".to_owned(),
-            json!([{"by": "cap", "says": "Too many tests."}]),
+            "grounds".to_owned(),
+            json!([{"by": "ceiling", "says": "Too many tests."}]),
         );
     }))
 }

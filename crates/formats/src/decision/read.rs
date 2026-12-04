@@ -146,19 +146,19 @@ fn tested(fields: &Map<String, Value>) -> Result<Tested, DecisionError> {
     })
 }
 
-/// Returns the reason that `fields` hold.
+/// Returns the ground that `fields` hold.
 fn unnarrowed(fields: &Map<String, Value>) -> Result<Unnarrowed, DecisionError> {
     Ok(Unnarrowed {
         by: member(
             fields,
             "by",
-            "reasons.by",
+            "grounds.by",
             (
                 UnnarrowedBy::named,
-                "`input`, `unparsed`, `unread`, `recorded`, `stage`, `cap`, `unrecorded` or `asked`",
+                "`input`, `unparsed`, `unread`, `recorded`, `stage`, `ceiling`, `unrecorded` or `asked`",
             ),
         )?,
-        says: text(fields, "says", "reasons.says")?,
+        says: text(fields, "says", "grounds.says")?,
     })
 }
 
@@ -167,24 +167,24 @@ fn names_a_file(path: &str) -> bool {
     path.split('/').all(|part| !matches!(part, "" | "." | ".."))
 }
 
-/// Returns the decision that `word`, `tests` and `reasons` make, or the refusal of statement 9.4 where they do not hold together.
+/// Returns the decision that `word`, `tests` and `grounds` make, or the refusal of statement 9.4 where they do not hold together.
 fn decided(
     word: &str,
     tests: Option<Vec<Tested>>,
-    reasons: Option<Vec<Unnarrowed>>,
+    grounds: Option<Vec<Unnarrowed>>,
 ) -> Result<Decided, DecisionError> {
-    match (word, tests, reasons) {
+    match (word, tests, grounds) {
         ("narrowed", Some(tests), None) => Ok(Decided::Narrowed(tests)),
-        ("everything", None, Some(reasons)) if !reasons.is_empty() => {
-            Ok(Decided::Everything(reasons))
+        ("everything", None, Some(grounds)) if !grounds.is_empty() => {
+            Ok(Decided::Everything(grounds))
         }
         ("narrowed", _, _) => Err(unheld(
             word,
-            "a decision `narrowed` has `tests` and no `reasons`",
+            "a decision `narrowed` has `tests` and no `grounds`",
         )),
         (_, _, _) => Err(unheld(
             word,
-            "a decision `everything` has `reasons`, one at least, and no `tests`",
+            "a decision `everything` has `grounds`, one at least, and no `tests`",
         )),
     }
 }
@@ -246,7 +246,7 @@ impl Decision {
     /// page's order; and a record that does not hold together as 9.4 of
     /// `docs/spec/record.md` says, its decision's word first, then
     /// `changed`, then its tests. The changed paths and the tests are
-    /// returned in the order of their paths, and the reasons in the order of
+    /// returned in the order of their paths, and the grounds in the order of
     /// their words and then of what they say, whatever order the record
     /// gave them in.
     ///
@@ -282,20 +282,20 @@ impl Decision {
         let tests = objects(&fields, "tests", "tests")?
             .map(|tests| tests.into_iter().map(tested).collect::<Result<Vec<_>, _>>())
             .transpose()?;
-        let reasons = objects(&fields, "reasons", "reasons")?
-            .map(|reasons| {
-                reasons
+        let grounds = objects(&fields, "grounds", "grounds")?
+            .map(|grounds| {
+                grounds
                     .into_iter()
                     .map(unnarrowed)
                     .collect::<Result<Vec<_>, _>>()
             })
             .transpose()?;
-        let mut decided = decided(&word, tests, reasons)?;
+        let mut decided = decided(&word, tests, grounds)?;
         held(&changed, &decided)?;
         changed.sort();
         match &mut decided {
             Decided::Narrowed(tests) => tests.sort_by(|one, other| one.path.cmp(&other.path)),
-            Decided::Everything(reasons) => reasons.sort(),
+            Decided::Everything(grounds) => grounds.sort(),
         }
         Ok(Self {
             producer,

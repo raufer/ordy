@@ -30,9 +30,9 @@ pub struct Decision {
 /// What a run decided of a change: the test files that it owes, or every test.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Decided {
-    /// The test files that the change owes, each with its reason, in the order of their paths; none for a change that owes no test.
+    /// The test files that the change owes, each with why it is owed, in the order of their paths; none for a change that owes no test.
     Narrowed(Vec<Tested>),
-    /// Every test, with each reason why the decision could not be narrowed, in the order of their words and then of what they say; one at least.
+    /// Every test, with each ground on which the decision could not be narrowed, in the order of their words and then of what they say; one at least.
     Everything(Vec<Unnarrowed>),
 }
 
@@ -47,7 +47,7 @@ pub struct Tested {
     pub says: String,
 }
 
-/// One reason why a decision could not be narrowed.
+/// One ground on which a decision could not be narrowed: a cause, by its word, and the producer's sentence.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Unnarrowed {
     /// What kept the decision from being narrowed.

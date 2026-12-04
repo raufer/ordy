@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The planted faults where the records say less than the oracle, or read another change: each unexplained, exit `1`, whatever the explanations say.
+//! The planted faults where the records say less than the oracle, or read another change: each unexplained, exit `1`, whatever the explanations say, and an explanation that names one is a difference too.
 
 use serde_json::{Value, json};
 
@@ -14,32 +14,37 @@ fn at(base: &str, commit: &str, test: Option<&str>) -> Value {
     explanation
 }
 
-/// Records that read another change are unexplained there.
+/// Records that read another change are unexplained there, and so is an explanation of that decision.
 ///
-/// Scenario: the records' `b2 c2` names `shop/z.py` among its changed paths beside the oracle's two, and owes the same tests.
+/// Scenario: the records' `b2 c2` names `shop/z.py` among its changed paths beside the oracle's two, and owes the same tests; the run is made with no explanation, then with one of the decision `b2 c2` as a whole.
 ///
 /// Expected behavior:
-/// - standard output says that at `b2 c2` the records' `changed` is not the oracle's, then that 3 decisions are equal and 1 unexplained;
-/// - the exit is `1`.
+/// - the first says that at `b2 c2` the records' `changed` is not the oracle's, then that 3 decisions are equal and 1 unexplained;
+/// - the second says the same, then that the explanation of the decision names where the records select less, then the same last line;
+/// - both exit `1`.
 #[test]
-fn records_that_read_another_change_are_unexplained_there() {
-    let records = changed(1, |decision| {
+fn records_that_read_another_change_are_unexplained_there_and_so_is_its_explanation() {
+    let records = self::records(&changed(1, |decision| {
         decision["changed"]
             .as_array_mut()
             .unwrap()
             .push(json!("shop/z.py"));
-    });
+    }));
+    let other = "unexplained: b2 c2: the records' `changed` is not the oracle's, so the two sides decided other changes.";
 
-    let ran = compared(&oracle(&store()), &self::records(&records), None);
+    let alone = compared(&oracle(&store()), &records, None);
+    let named = compared(&oracle(&store()), &records, Some(&[at("b2", "c2", None)]));
 
+    assert_eq!(alone.out, [other.to_owned(), one_unexplained()]);
     assert_eq!(
-        ran.out,
+        named.out,
         [
-            "unexplained: b2 c2: the records' `changed` is not the oracle's, so the two sides decided other changes.".to_owned(),
+            other.to_owned(),
+            "unexplained: the explanation of the decision b2 c2 names where the records select less than the oracle, which no explanation covers.".to_owned(),
             one_unexplained()
         ]
     );
-    assert_eq!(ran.exit, 1);
+    assert_eq!((alone.exit, named.exit), (1, 1));
 }
 
 /// A test that the records lack is unexplained, and so is an explanation that names it, at its decision or at every decision.
@@ -89,6 +94,40 @@ fn a_test_that_the_records_lack_is_unexplained_and_so_is_its_explanation() {
         ]
     );
     assert_eq!((alone.exit, named.exit, every.exit), (1, 1, 1));
+}
+
+/// An explanation of a test at every decision that covers an extra at one decision and names a lack at another is a difference all the same.
+///
+/// Scenario: the records' `b2 c2` lacks `tests/test_a.py` and their `b3 c3` owes it beside `tests/test_c.py`; one explanation names `tests/test_a.py` at every decision.
+///
+/// Expected behavior:
+/// - standard output says that the oracle owes `tests/test_a.py` at `b2 c2` and the records do not, then that the explanation of the test at every decision names where the records select less, then that the extra at `b3 c3` is explained by it, then that 2 decisions are equal, 1 an explained superset and 1 unexplained;
+/// - the exit is `1`.
+#[test]
+fn an_explanation_that_covers_an_extra_and_names_a_lack_is_a_difference() {
+    let mut planted = store();
+    planted[1]["tests"].as_array_mut().unwrap().remove(0);
+    planted[2]["tests"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"path": "tests/test_a.py", "by": "stage", "says": "A stage adds it."}));
+
+    let ran = compared(
+        &oracle(&store()),
+        &records(&planted),
+        Some(&[json!({"test": "tests/test_a.py", "reason": "A planted lack."})]),
+    );
+
+    assert_eq!(
+        ran.out,
+        [
+            "unexplained: b2 c2: the oracle owes the test `tests/test_a.py`, and the records do not.".to_owned(),
+            "unexplained: the explanation of the test `tests/test_a.py` at every decision names where the records select less than the oracle, which no explanation covers.".to_owned(),
+            "explained: b3 c3 `tests/test_a.py`: A planted lack.".to_owned(),
+            outcome("unexplained", 4, [2, 1, 1], [0, 0], 3)
+        ]
+    );
+    assert_eq!(ran.exit, 1);
 }
 
 /// A decision of the oracle's that no record answers is unexplained, and counted as the oracle's alone.
@@ -164,7 +203,7 @@ fn records_within_the_oracle_s_tests_are_unexplained() {
 fn records_that_narrow_where_the_oracle_decides_everything_are_unexplained() {
     let records = self::records(&changed(0, |decision| {
         let object = decision.as_object_mut().unwrap();
-        object.remove("reasons");
+        object.remove("grounds");
         object.insert("decision".to_owned(), json!("narrowed"));
         object.insert("tests".to_owned(), json!([]));
     }));

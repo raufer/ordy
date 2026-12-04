@@ -366,7 +366,7 @@ fn each_change_that_the_key_holds_is_answered_anew_and_kept_for_the_next_run() {
 
 /// A graph kept by another reader, from another extractor's facts or under other roots is not taken, and the answer is a run with no cache's.
 ///
-/// Scenario: the members are three runs that differ from the one that primed counted caches in memory with the tree `shop`: a reader that states another number, 1; a parser of another extractor, 2; and the roots `src` given. Each is answered after the caches are primed.
+/// Scenario: the members are three runs that differ from the one that primed counted caches in memory with the tree `shop`: a reader that states another number, 1; a parser of another extractor, 2; and the root `.` given, under which the graph differs from the one under `src`, which the project states. Each is answered after the caches are primed.
 ///
 /// Expected behavior:
 /// - each member asks for the cache of the tree's facts;
@@ -374,7 +374,7 @@ fn each_change_that_the_key_holds_is_answered_anew_and_kept_for_the_next_run() {
 #[test]
 fn a_graph_kept_by_another_reader_extractor_or_roots_is_not_taken() {
     let tree = shop();
-    let rooted = Asked::at("shop").with_roots(["src".to_owned()]);
+    let rooted = Asked::at("shop").with_roots([".".to_owned()]);
     let mut other = importing(&[]);
     other.header.extractor = Extractor::new(2);
     let others = MemoryParser::new(other)

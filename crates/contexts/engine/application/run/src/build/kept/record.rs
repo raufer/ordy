@@ -14,11 +14,11 @@
 //! another major, whose head does not hold its seal, or that end before
 //! or after their head does, are no record.
 
+use encoded::{Cursor, Writer};
 use facts::seal;
 use graph::Statements;
 use ports::{Reading, Stamp, StatedRoot};
 
-use super::bytes::{Cursor, Writer};
 use crate::build::read::Stated;
 
 /// The major of the records that this build writes and reads.
@@ -71,22 +71,29 @@ fn texts(writer: &mut Writer, texts: &[String]) {
 fn reading(writer: &mut Writer, reading: &Reading) {
     match reading {
         Reading::Roots(stated) => {
-            writer.bytes.push(0);
+            writer.byte(0);
             writer.count(stated.len());
             for one in stated {
                 writer.run(one.root().as_bytes());
                 writer.run(one.judged().as_bytes());
             }
         }
-        Reading::Nothing => writer.bytes.push(1),
+        Reading::Nothing => writer.byte(1),
         Reading::NotRead(why) => {
-            writer.bytes.push(2);
+            writer.byte(2);
             writer.run(why.as_bytes());
         }
         Reading::Invalid(why) => {
-            writer.bytes.push(3);
+            writer.byte(3);
             writer.run(why.as_bytes());
         }
+    }
+}
+
+/// Writes `stamp` as [`Stamp::encode`] writes it, after a flag that says whether there is one.
+fn stamp(writer: &mut Writer, stamp: Option<&Stamp>) {
+    if let Some(stamp) = writer.flag(stamp) {
+        writer.extend(&stamp.encode());
     }
 }
 
@@ -116,13 +123,13 @@ impl Record {
     /// Returns the head's bytes.
     fn head(&self) -> Vec<u8> {
         let mut head = Writer::default();
-        head.bytes.extend(self.key);
+        head.extend(&self.key);
         head.i128(self.begun);
         head.count(self.table.len());
         for row in &self.table {
             head.run(&row.path);
-            head.bytes.extend(row.content);
-            head.stamp(row.stamp.as_ref());
+            head.extend(&row.content);
+            stamp(&mut head, row.stamp.as_ref());
         }
         let statements = &self.statements;
         head.u64(statements.external);
@@ -141,7 +148,7 @@ impl Record {
             head.run(project.file.as_bytes());
             reading(&mut head, &project.reading);
         }
-        head.bytes
+        head.into_bytes()
     }
 
     /// Returns the record's bytes.
@@ -149,12 +156,12 @@ impl Record {
         let head = self.head();
         let mut bytes = Writer::default();
         bytes.u32(MAJOR);
-        bytes.bytes.extend(seal(&[&head]));
+        bytes.extend(&seal(&[&head]));
         bytes.count(head.len());
-        bytes.bytes.reserve(head.len() + self.snapshot.len());
-        bytes.bytes.extend(head);
-        bytes.bytes.extend(&self.snapshot);
-        bytes.bytes
+        bytes.reserve(head.len() + self.snapshot.len());
+        bytes.extend(&head);
+        bytes.extend(&self.snapshot);
+        bytes.into_bytes()
     }
 
     /// Returns the record that `bytes` hold; none where they hold none.
@@ -175,7 +182,7 @@ impl Record {
                     path: cursor.run()?.to_vec(),
                     content: cursor.array()?,
                     stamp: if cursor.flag()? {
-                        Some(cursor.stamp()?)
+                        Some(Stamp::decode(cursor.array()?))
                     } else {
                         None
                     },

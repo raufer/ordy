@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use encoded::Writer;
 use facts::{ContentId, Extractor};
 use graph::{LINKER, LazyMode};
 use ports::{Entry, GraphKey, Stands, Tree, TreePath};
 
-use super::bytes::Writer;
 use super::record::{Record, Row};
 use crate::build::facts::{Hashed, Read, on_threads};
 use crate::build::threads::Threads;
@@ -72,7 +72,7 @@ impl<'g> Context<'g> {
         material.u32(self.linker);
         material.u32(self.extractor.number());
         material.u32(self.reader);
-        material.bytes.push(match self.lazy {
+        material.byte(match self.lazy {
             LazyMode::Normal => 0,
             LazyMode::All => 1,
         });
@@ -82,7 +82,7 @@ impl<'g> Context<'g> {
         }
         GraphKey {
             extractor: self.extractor,
-            context: ContentId::of(&material.bytes),
+            context: ContentId::of(material.bytes()),
         }
     }
 }
@@ -98,29 +98,26 @@ pub(crate) fn key(
     entries: &[Entry],
     contents: &[(&TreePath, [u8; 32])],
 ) -> [u8; 32] {
-    let mut material = Writer::default();
-    material
-        .bytes
-        .reserve(entries.len() * 64 + contents.len() * 96);
-    material.bytes.extend(context.context.bytes());
+    let mut material = Writer::with_capacity(entries.len() * 64 + contents.len() * 96);
+    material.extend(context.context.bytes());
     material.count(entries.len());
     for entry in entries {
         material.run(entry.path.as_bytes());
         match &entry.stands {
-            Stands::File => material.bytes.push(0),
+            Stands::File => material.byte(0),
             Stands::Link(target) => {
-                material.bytes.push(1);
+                material.byte(1);
                 material.run(target);
             }
-            Stands::Nested => material.bytes.push(2),
+            Stands::Nested => material.byte(2),
         }
     }
     material.count(contents.len());
     for (path, content) in contents {
         material.run(path.as_bytes());
-        material.bytes.extend(content);
+        material.extend(content);
     }
-    *ContentId::of(&material.bytes).bytes()
+    *ContentId::of(material.bytes()).bytes()
 }
 
 /// Holds the content ids of the files that linking reads, as a run finds them for its key, and what it read for them.

@@ -23,6 +23,7 @@ members = [
     "crates/contexts/engine/domain/rules",
     "crates/formats",
     "crates/mechanisms/fold",
+    "crates/utils/encoded",
     "crates/utils/spelling",
     "crates/utils/written",
     "tools/xtask",
@@ -47,6 +48,7 @@ repository = "https://github.com/raufer/ordy"
 [workspace.dependencies]
 cache-disk = { package = "ordy-cache-disk", path = "crates/contexts/engine/infrastructure/cache-disk", version = "0.0.1" }
 cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.0.1" }
+encoded = { package = "ordy-encoded", path = "crates/utils/encoded", version = "0.0.1" }
 facts = { package = "ordy-facts", path = "crates/contexts/engine/domain/facts", version = "0.0.1" }
 fold = { package = "ordy-fold", path = "crates/mechanisms/fold", version = "0.0.1" }
 formats = { package = "ordy-formats", path = "crates/formats", version = "0.0.1" }

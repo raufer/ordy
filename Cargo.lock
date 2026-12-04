@@ -1693,6 +1693,7 @@ dependencies = [
 name = "ordy-cache-disk"
 version = "0.0.1"
 dependencies = [
+ "ordy-encoded",
  "ordy-facts",
  "ordy-ports",
  "ordy-ports-suite",
@@ -1711,6 +1712,10 @@ dependencies = [
  "ordy-written",
  "serde_json",
 ]
+
+[[package]]
+name = "ordy-encoded"
+version = "0.0.1"
 
 [[package]]
 name = "ordy-facts"
@@ -1814,6 +1819,7 @@ dependencies = [
 name = "ordy-run"
 version = "0.0.1"
 dependencies = [
+ "ordy-encoded",
  "ordy-facts",
  "ordy-formats",
  "ordy-graph",
@@ -1833,6 +1839,7 @@ name = "ordy-tree-git"
 version = "0.0.1"
 dependencies = [
  "gix",
+ "ordy-encoded",
  "ordy-facts",
  "ordy-ports",
  "ordy-ports-suite",

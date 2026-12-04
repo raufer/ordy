@@ -1,9 +1,9 @@
 Facts {
     header: Header {
         extractor: Extractor(
-            5,
+            6,
         ),
-        content: ContentId(84f61713f5c3286966f35b755dc07026638b3e1769565e5d168bea43eb5d7c26),
+        content: ContentId(bac29103b8c7a8c045638673eb66d02bc8d13cfb61ef0c10ec30efd52b1ad7fd),
         parse: Valid,
         caps: [],
     },
@@ -558,4 +558,22 @@ Facts {
     ],
     pytest_plugins: [],
     pragmas: [],
+    folded: [
+        Folded {
+            start: Some(
+                Module,
+            ),
+            value: Open {
+                prefix: ".",
+                suffix: "",
+            },
+            place: Place {
+                line: 43,
+                column: 29,
+            },
+            within: Some(
+                6,
+            ),
+        },
+    ],
 }

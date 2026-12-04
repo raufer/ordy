@@ -6,8 +6,8 @@
 use std::collections::BTreeMap;
 
 use facts::{
-    Body, Chain, Clause, Defined, Definition, Enclosure, Fixture, Guard, Import, Literal, Names,
-    Place, Pragma, Request, Within,
+    Body, Chain, Clause, Defined, Definition, Enclosure, Fixture, Folded, Guard, Import, Literal,
+    Names, Place, Pragma, Request, Within,
 };
 use ruff_python_ast::{
     ExceptHandler, Expr, Stmt, StmtAugAssign, StmtClassDef, StmtFor, StmtFunctionDef, StmtIf,
@@ -21,6 +21,7 @@ use super::shape::{Shape, shape};
 use super::spelled::{Scope, Spelled};
 use super::strings::Once;
 use super::uses::Step;
+use crate::folded::Folds;
 use crate::text::Lines;
 
 /// Holds what a module's statements say: what `facts::Facts` holds after
@@ -52,6 +53,9 @@ pub(crate) struct Read {
     /// Each directive in a comment, in the order written: read from the
     /// comments, and not from the statements (`syntax/pragmas.rs`).
     pub(crate) pragmas: Vec<Pragma>,
+    /// Each computed string's kept value, once for each anchor and value
+    /// in each innermost enclosure: folded before the walk (`folded/`).
+    pub(crate) folded: Vec<Folded>,
 }
 
 /// The reading of one module: where it stands, and what it has found.
@@ -109,15 +113,29 @@ pub(super) struct Walk<'a> {
     pub(super) kept_strings: Once,
     /// The chains kept so far, each in the enclosures that it is kept in.
     pub(super) kept_chains: Once,
+    /// The kept values of the module's computed strings, folded before.
+    pub(super) folds: Folds,
+    /// The folded strings kept so far, each in the enclosures that it is
+    /// kept in.
+    pub(super) kept_folded: Once,
+    /// Where the name of each import kept so far starts, in the order of
+    /// the imports: an anchor of an import is found by it.
+    pub(super) aliases: Vec<u32>,
     /// What the statements read so far say.
     pub(super) found: Read,
 }
 
 /// Returns what `statements`, a module's, say, with each place read from
-/// `lines`. A statement at the top that is not read stood at each
-/// of `left_out`, in the order of the text: what follows it is read as
-/// after a statement that may bind any name.
-pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &[usize]) -> Read {
+/// `lines`, and with `folds`, the kept values of its computed strings. A
+/// statement at the top that is not read stood at each of `left_out`, in
+/// the order of the text: what follows it is read as after a statement that
+/// may bind any name.
+pub(crate) fn read<'a>(
+    statements: &'a [Stmt],
+    lines: &'a Lines<'a>,
+    left_out: &[usize],
+    folds: Folds,
+) -> Read {
     let bound = bound(statements);
     let mut walk = Walk {
         lines,
@@ -140,6 +158,9 @@ pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &
         spelling: String::new(),
         kept_strings: Once::default(),
         kept_chains: Once::default(),
+        folds,
+        kept_folded: Once::default(),
+        aliases: Vec::new(),
         found: Read::default(),
     };
     let mut pending = left_out.iter().copied().peekable();
@@ -153,6 +174,7 @@ pub(crate) fn read<'a>(statements: &'a [Stmt], lines: &'a Lines<'a>, left_out: &
     for offset in pending {
         walk.left_out(offset);
     }
+    walk.anchor_imports();
     walk.found
 }
 

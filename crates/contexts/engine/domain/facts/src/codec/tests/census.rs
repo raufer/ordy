@@ -2,17 +2,18 @@
 //! What a set of drawn facts holds, as one word for each thing seen: each
 //! alternative of each sum, by a match in full, each list that holds an
 //! item, each width of UTF-8, each number, a wide column on its own, a file
-//! whose text was not read both saying nothing and saying something, and
-//! an index past the enclosures. The
+//! whose text was not read both saying nothing and saying something, an
+//! index past the enclosures, an anchor past the imports and known strings
+//! out of order. The
 //! fuzz holds it whole, so that a generator that stops drawing a shape is
 //! red.
 
 use std::collections::BTreeSet;
 
 use crate::{
-    Autouse, Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts, Fixture,
-    FixtureName, FixtureValue, Guard, Import, Imported, Names, Origin, ParseStatus, Pragma,
-    Request, Requested, Within,
+    Anchor, Autouse, Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts,
+    Fixture, FixtureName, FixtureValue, Folded, Guard, Import, Imported, Names, Origin,
+    ParseStatus, Pragma, Request, Requested, Values, Within,
 };
 
 /// The words seen so far.
@@ -283,6 +284,31 @@ impl Seen {
         self.list(&pragma.arguments, "some arguments of a pragma");
     }
 
+    /// Adds a folded string.
+    fn folded(&mut self, folded: &Folded) {
+        self.saw(match folded.start {
+            None => "start None",
+            Some(Anchor::Module) => "start Module",
+            Some(Anchor::Package) => "start Package",
+            Some(Anchor::Imported(_)) => "start Imported",
+        });
+        match &folded.value {
+            Values::Known(strings) => {
+                self.saw("values Known");
+                self.list(strings, "some known strings of a folded string");
+                for text in strings {
+                    self.text(text);
+                }
+            }
+            Values::Open { prefix, suffix } => {
+                self.saw("values Open");
+                self.text(prefix);
+                self.text(suffix);
+            }
+        }
+        self.stands(folded.within);
+    }
+
     /// Adds the header.
     fn header(&mut self, facts: &Facts) {
         self.number(facts.header.extractor.number());
@@ -329,7 +355,8 @@ impl Seen {
 }
 
 /// Returns whether `facts` hold an enclosure, a definition, an import, a
-/// name list, a cap, a string, a chain, a fixture, a request or a pragma.
+/// name list, a cap, a string, a chain, a fixture, a request, a pragma or a
+/// folded string.
 fn says_something(facts: &Facts) -> bool {
     let held = [
         facts.enclosures.len(),
@@ -344,13 +371,15 @@ fn says_something(facts: &Facts) -> bool {
         facts.requests.len(),
         facts.pytest_plugins.len(),
         facts.pragmas.len(),
+        facts.folded.len(),
     ];
     held.iter().any(|some| *some > 0)
 }
 
 /// Returns whether a definition, an import, a string, a chain, a fixture, a
-/// request or an enclosure of `facts` names an enclosure that the facts do
-/// not hold before it, or a fixture's body is none of them.
+/// request, a folded string or an enclosure of `facts` names an enclosure
+/// that the facts do not hold before it, or a fixture's body is none of
+/// them.
 fn stands_nowhere(facts: &Facts) -> bool {
     let past = |within: Option<u32>, below: usize| {
         within.is_some_and(|index| usize::try_from(index).map_or(true, |index| index >= below))
@@ -366,22 +395,49 @@ fn stands_nowhere(facts: &Facts) -> bool {
         || facts.strings.iter().any(|each| past(each.within, all))
         || facts.chains.iter().any(|each| past(each.within, all))
         || facts.requests.iter().any(|each| past(each.within, all))
+        || facts.folded.iter().any(|each| past(each.within, all))
         || facts
             .fixtures
             .iter()
             .any(|each| past(each.within, all) || past(Some(each.body), all))
 }
 
+/// Returns whether a folded string of `facts` starts with an import past
+/// those that the facts hold.
+fn anchored_past(facts: &Facts) -> bool {
+    let imports = facts.imports.len();
+    facts.folded.iter().any(|each| match each.start {
+        Some(Anchor::Imported(index)) => {
+            usize::try_from(index).map_or(true, |index| index >= imports)
+        }
+        Some(Anchor::Module | Anchor::Package) | None => false,
+    })
+}
+
+/// Returns whether a folded string of `facts` lists its known strings out
+/// of order, or one twice.
+fn out_of_order(facts: &Facts) -> bool {
+    facts.folded.iter().any(|each| match &each.value {
+        Values::Known(strings) => strings.windows(2).any(|pair| pair[0] >= pair[1]),
+        Values::Open { .. } => false,
+    })
+}
+
 /// Returns whether `facts` say what cannot be, which the writer and the
 /// reader refuse: those of a file whose text was not read that say
-/// something, and those that name an enclosure that they do not hold. The
-/// tests' own reading, which calls nothing of the codec.
+/// something, those that name an enclosure that they do not hold, and
+/// those whose folded string names an import that they do not hold or
+/// lists its known strings out of order. The tests' own reading, which
+/// calls nothing of the codec.
 pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
     let not_read = matches!(
         facts.header.parse,
         ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. }
     );
-    (not_read && says_something(facts)) || stands_nowhere(facts)
+    (not_read && says_something(facts))
+        || stands_nowhere(facts)
+        || anchored_past(facts)
+        || out_of_order(facts)
 }
 
 /// Returns the words for what `drawn` holds, in their order.
@@ -393,6 +449,12 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         if stands_nowhere(facts) {
             seen.saw("an index past the enclosures");
         }
+        if anchored_past(facts) {
+            seen.saw("an anchor past the imports");
+        }
+        if out_of_order(facts) {
+            seen.saw("known strings out of order");
+        }
         seen.list(&facts.definitions, "some definitions");
         seen.list(&facts.imports, "some imports");
         seen.list(&facts.lazy_modules, "some lazy modules");
@@ -403,6 +465,8 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         seen.list(&facts.requests, "some requests");
         seen.list(&facts.pytest_plugins, "some plugin lists");
         seen.list(&facts.pragmas, "some pragmas");
+        seen.list(&facts.folded, "some folded strings");
+        facts.folded.iter().for_each(|each| seen.folded(each));
         facts.fixtures.iter().for_each(|each| seen.fixture(each));
         facts.requests.iter().for_each(|each| seen.request(each));
         facts.pragmas.iter().for_each(|each| seen.pragma(each));

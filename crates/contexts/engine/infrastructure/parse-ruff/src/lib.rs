@@ -16,6 +16,7 @@
 
 mod encoding;
 mod extract;
+mod folded;
 mod parser;
 mod syntax;
 mod text;

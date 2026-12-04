@@ -19,6 +19,8 @@ workspace = true
 # nowhere else (MAP-006, `deny.toml`).
 [dependencies]
 facts.workspace = true
+# The values that a string may take, which a computed string is folded to.
+fold.workspace = true
 # The trait of a parser, which `Ruff` implements.
 ports.workspace = true
 ruff_python_ast = "0.0.23"

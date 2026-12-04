@@ -222,6 +222,7 @@ fn thirteen_deep(class: &Body, method: &Body, function: &Body, guards: [Guard; 1
         requests: Vec::new(),
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
+        folded: Vec::new(),
     }
 }
 

@@ -48,7 +48,7 @@ impl<'a> Walk<'a> {
                 alias: written_as(alias),
             }
             .binds();
-            self.imported(imported, binds, written);
+            self.imported(imported, binds, written, alias);
             // The import binds its name before it can give a spelling.
             if let (None, Some(first)) = (&alias.asname, binds) {
                 self.spelled.module(first);
@@ -81,7 +81,7 @@ impl<'a> Walk<'a> {
             }
             let origin = origin.clone();
             if name == STAR {
-                self.imported(Imported::Star { origin }, None, written);
+                self.imported(Imported::Star { origin }, None, written, alias);
                 continue;
             }
             let binds = ImportText::Name {
@@ -96,7 +96,7 @@ impl<'a> Walk<'a> {
                 name: name.to_owned(),
                 alias: given(alias),
             };
-            self.imported(imported, binds, written);
+            self.imported(imported, binds, written, alias);
             // The import binds its name before it can give a spelling.
             if gives {
                 self.spelled.named();
@@ -110,8 +110,15 @@ impl<'a> Walk<'a> {
     /// loop's body already wrote is that use, since the loop runs it again.
     /// A name of a name list that the import binds is a change of that list
     /// that the text does not spell, and a spelling of `TYPE_CHECKING` that
-    /// it binds otherwise ends.
-    fn imported(&mut self, imported: Imported, binds: Option<&'a str>, written: Written) {
+    /// it binds otherwise ends. Where the name of the import, `alias`,
+    /// starts is kept beside it, for the folded strings that it anchors.
+    fn imported(
+        &mut self,
+        imported: Imported,
+        binds: Option<&'a str>,
+        written: Written,
+        alias: &Alias,
+    ) {
         let mut used = None;
         if let Some(name) = binds {
             self.rebinds(name);
@@ -124,6 +131,7 @@ impl<'a> Walk<'a> {
             }
         }
         let within = self.stands();
+        self.aliases.push(alias.range.start().to_u32());
         self.found.imports.push(Import {
             imported,
             place: written.place,
@@ -135,7 +143,7 @@ impl<'a> Walk<'a> {
 }
 
 /// Returns the name that `as` gives `alias`, if its statement writes one.
-fn written_as(alias: &Alias) -> Option<&str> {
+pub(crate) fn written_as(alias: &Alias) -> Option<&str> {
     alias.asname.as_ref().map(|name| name.id.as_str())
 }
 

@@ -16,9 +16,11 @@
 //!   difference asked of a graph and its overlay is what a full
 //!   recomputation gives. Held by `tests/it/overlays/aligned.rs` on drawn graphs,
 //!   overlaid and not.
-//! - Its time is linear in the two graphs' files, and in the edges of the
-//!   files whose edge rows differ: those of a file whose edge rows read the
-//!   same are not read one by one. Held by nothing yet.
+//! - Its time is linear in the two graphs' files, edge rows and target
+//!   sets' files, and in the edges of the files whose edge rows differ: each
+//!   target set is paired once, and a file whose edge rows read the same,
+//!   by their manners and their targets, is not read edge by edge. Held by
+//!   nothing yet.
 
 mod difference;
 mod paired;

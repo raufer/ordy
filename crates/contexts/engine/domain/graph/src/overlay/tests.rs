@@ -85,7 +85,7 @@ fn a_cut_takes_every_edge_from_one_file_to_another_and_leaves_the_rest() {
     let snapshot = graph();
     let base: Graph<'_, Head> = Graph::of(&snapshot);
     let mut overlay = Overlay::default();
-    overlay.cut("a.py", "b.py");
+    overlay.cut("a.py", "b.py").unwrap();
 
     let overlaid = base.overlaid(&overlay).unwrap();
     let graph: Graph<'_, Head> = Graph::of(&overlaid);
@@ -122,8 +122,8 @@ fn an_import_added_of_a_path_that_the_graph_does_not_hold_adds_the_file_at_its_p
     let snapshot = graph();
     let base: Graph<'_, Head> = Graph::of(&snapshot);
     let mut overlay = Overlay::default();
-    overlay.add("a.py", "pkg/new.py");
-    overlay.file("tests/test_new.py");
+    overlay.add("a.py", "pkg/new.py").unwrap();
+    overlay.file("tests/test_new.py").unwrap();
 
     let overlaid = base.overlaid(&overlay).unwrap();
     let graph: Graph<'_, Head> = Graph::of(&overlaid);
@@ -194,7 +194,7 @@ fn an_import_added_where_the_graph_holds_the_edge_keeps_the_edge_that_a_freeze_k
         builder.freeze().unwrap()
     };
     let mut overlay = Overlay::default();
-    overlay.add("x.py", "y.py");
+    overlay.add("x.py", "y.py").unwrap();
     let (possible, certain) = (held(Certainty::Possible), held(Certainty::Certain));
 
     let over_possible = Graph::<Head>::of(&possible).overlaid(&overlay).unwrap();
@@ -233,7 +233,7 @@ fn an_import_added_brings_the_label_of_an_import_statement_at_its_place() {
     );
     let snapshot = builder.freeze().unwrap();
     let mut overlay = Overlay::default();
-    overlay.add("y.py", "x.py");
+    overlay.add("y.py", "x.py").unwrap();
 
     let overlaid = Graph::<Head>::of(&snapshot).overlaid(&overlay).unwrap();
     let graph: Graph<'_, Head> = Graph::of(&overlaid);
@@ -267,10 +267,10 @@ fn a_cut_that_names_no_file_of_the_graph_is_refused_with_its_path() {
     let refused = |cuts: &[(&str, &str)], adds: &[(&str, &str)]| {
         let mut overlay = Overlay::default();
         for (from, to) in cuts {
-            overlay.cut(from, to);
+            overlay.cut(from, to).unwrap();
         }
         for (from, to) in adds {
-            overlay.add(from, to);
+            overlay.add(from, to).unwrap();
         }
         base.overlaid(&overlay).unwrap_err()
     };
@@ -286,5 +286,70 @@ fn a_cut_that_names_no_file_of_the_graph_is_refused_with_its_path() {
             &[("a.py", "gone.py")]
         ),
         no_file("gone.py")
+    );
+}
+
+/// A path that is no path of a file of a codebase is refused as it is said, with the path, and the overlay is left as it was.
+///
+/// Scenario: an overlay is asked to cut from `a.py`, to add an import from `a.py`, and to add a file, each with one of seven texts that name no file: the empty text, `/abs.py`, `../up.py`, `a//b.py`, `a/./b.py`, `pkg/`, and `a` with the byte 0 and `.py`.
+///
+/// Expected behavior:
+/// - each of the 21 is refused as no path, naming the text as it was said;
+/// - the overlay assumes nothing after them.
+#[test]
+fn a_path_that_is_no_path_of_a_file_is_refused_as_it_is_said() {
+    let texts = [
+        "", "/abs.py", "../up.py", "a//b.py", "a/./b.py", "pkg/", "a\0.py",
+    ];
+    let mut overlay = Overlay::default();
+    let no_path = |path: &str| {
+        Err(OverlayError::NoPath {
+            path: path.to_owned(),
+        })
+    };
+
+    for text in texts {
+        assert_eq!(overlay.cut("a.py", text), no_path(text), "{text:?}");
+        assert_eq!(overlay.add("a.py", text), no_path(text), "{text:?}");
+        assert_eq!(overlay.file(text), no_path(text), "{text:?}");
+    }
+    assert!(overlay.is_empty());
+}
+
+/// A path added and a file of the graph overlaid that stand one inside the other are refused where the overlay is written, with both paths.
+///
+/// Scenario: the graph of four files, `tests/test_a.py` among them, is overlaid three ways: with the file `tests`, a folder that holds `tests/test_a.py`; with an import from `b.py` of `a.py/x.py`, under the file `a.py`; and with the files `new` and `new/x.py`, which both stand added.
+///
+/// Expected behavior:
+/// - the first is refused as `tests` beside `tests/test_a.py`;
+/// - the second as `a.py/x.py` beside `a.py`;
+/// - the third as `new` beside `new/x.py`.
+#[test]
+fn a_file_and_a_folder_at_one_path_are_refused_where_the_overlay_is_written() {
+    let snapshot = graph();
+    let base: Graph<'_, Head> = Graph::of(&snapshot);
+    let refused = |files: &[&str], adds: &[(&str, &str)]| {
+        let mut overlay = Overlay::default();
+        for path in files {
+            overlay.file(path).unwrap();
+        }
+        for (from, to) in adds {
+            overlay.add(from, to).unwrap();
+        }
+        base.overlaid(&overlay).unwrap_err()
+    };
+    let nested = |path: &str, other: &str| OverlayError::Nested {
+        path: path.to_owned(),
+        other: other.to_owned(),
+    };
+
+    assert_eq!(refused(&["tests"], &[]), nested("tests", "tests/test_a.py"));
+    assert_eq!(
+        refused(&[], &[("b.py", "a.py/x.py")]),
+        nested("a.py/x.py", "a.py")
+    );
+    assert_eq!(
+        refused(&["new", "new/x.py"], &[]),
+        nested("new", "new/x.py")
     );
 }

@@ -15,15 +15,10 @@ use std::ops::Range;
 use super::Overlay;
 use super::error::OverlayError;
 use super::files::Files;
-use super::tables::{Labels, Sets, held_set, labels_held, sets_held};
-use crate::edge::{Certainty, Loads, Manner, identity};
-use crate::line;
+use super::tables::{Labels, Sets, labels_held, sets_held};
+use crate::edge::{Certainty, Loads, Manner, Placed, rows_of};
 use crate::link::IMPORT_STATEMENT;
-use crate::snapshot::{ONE_FILE, Section, Sections, Target, between, place, target};
-
-/// An edge of a file touched: its target's place, its manner and its line,
-/// each as one number.
-type Held = (u32, u32, u32);
+use crate::snapshot::{ONE_FILE, Section, Sections, Target, between, place, target, target_set};
 
 /// An edge row written again.
 pub(super) struct Row {
@@ -74,7 +69,7 @@ struct Kept {
     /// For each file touched, in their order, the edges that it keeps,
     /// each by its target's place among the files overlaid and with its
     /// manner of the graph's.
-    edges: Vec<Vec<Held>>,
+    edges: Vec<Vec<Placed>>,
     /// The labels of the edges cut.
     cut: BTreeSet<u16>,
     /// The labels of the edges kept.
@@ -104,7 +99,7 @@ pub(super) fn rewritten<'text>(
     let mut rows = Vec::with_capacity(read.len());
     let mut found: BTreeMap<Vec<u32>, Option<u32>> = BTreeMap::new();
     for (file, edges) in read.iter().zip(kept.edges) {
-        let mut placed: Vec<Held> = Vec::with_capacity(edges.len() + file.added.len());
+        let mut placed: Vec<Placed> = Vec::with_capacity(edges.len() + file.added.len());
         for (to, manner, line) in edges {
             let manner = labels.manner(manner).ok_or(OverlayError::TooLarge)?;
             placed.push((to, manner, line));
@@ -113,7 +108,7 @@ pub(super) fn rewritten<'text>(
         let grouped = grouped(placed);
         for (_, _, set) in grouped.iter().filter(|(_, _, set)| set.len() > 1) {
             if !found.contains_key(set) {
-                let held = held_of(files, set).and_then(|set| held_set(sections, &set));
+                let held = held_of(files, set).and_then(|set| target_set(sections, &set));
                 found.insert(set.clone(), held);
             }
         }
@@ -263,19 +258,15 @@ fn import_manner(labels: &Labels<'_>) -> u32 {
 }
 
 /// Returns `edges` as edge rows, each its manner, its line and its files
-/// rising, by their manner and then their line: of an edge held twice, the
-/// certain one and then the one with the least line, as a freeze keeps it.
-fn grouped(mut edges: Vec<Held>) -> Vec<(u32, u32, Vec<u32>)> {
-    edges.sort_unstable_by_key(|(to, manner, line)| (*to, *manner, line::rank(*line)));
-    edges.dedup_by_key(|(to, manner, _)| (*to, identity(*manner)));
-    edges.sort_unstable_by_key(|(to, manner, line)| (*manner, *line, *to));
-    edges
-        .chunk_by(|one, next| (one.1, one.2) == (next.1, next.2))
-        .filter_map(|row| {
-            let (_, manner, line) = row.first()?;
-            Some((*manner, *line, row.iter().map(|(to, ..)| *to).collect()))
-        })
-        .collect()
+/// rising, as a freeze makes them.
+fn grouped(mut edges: Vec<Placed>) -> Vec<(u32, u32, Vec<u32>)> {
+    let mut rows = Vec::new();
+    let mut into = Vec::new();
+    rows_of(&mut edges, &mut into, |manner, line, targets| {
+        rows.push((manner, line, targets.to_vec()));
+        Some(())
+    });
+    rows
 }
 
 /// Returns the places among the graph's files of `set`, places among the

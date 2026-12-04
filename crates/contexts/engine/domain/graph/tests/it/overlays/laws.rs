@@ -72,7 +72,7 @@ fn an_overlay_writes_what_a_freeze_of_the_graph_that_it_assumes_writes() {
         for drawn in 0..OVERLAYS {
             let assumed = assumed(&graph, &mut rng);
 
-            let overlaid = graph.overlaid(&assumed.overlay()).unwrap();
+            let overlaid = graph.overlaid(&assumed.overlay().unwrap()).unwrap();
             let frozen = recomputed(&graph, &assumed).unwrap();
             let opened = Snapshot::open(overlaid.as_bytes().to_vec()).unwrap();
 
@@ -105,7 +105,7 @@ fn a_graph_overlaid_holds_the_model_s_graph_less_the_edges_cut_with_the_imports_
             let assumed = assumed(&graph, &mut rng);
             let model = modelled(&content, &assumed, &assumed.added(&graph)).unwrap();
 
-            let overlaid = graph.overlaid(&assumed.overlay()).unwrap();
+            let overlaid = graph.overlaid(&assumed.overlay().unwrap()).unwrap();
             let read: Graph<'_, Head> = Graph::of(&overlaid);
             let paths: Vec<String> = read
                 .files()

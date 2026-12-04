@@ -40,19 +40,20 @@ pub(crate) struct Assumed {
 
 impl Assumed {
     /// Returns the overlay of what is drawn, each said once, the files
-    /// first and the cuts last, in the reverse of their order.
-    pub(crate) fn overlay(&self) -> Overlay {
+    /// first and the cuts last, in the reverse of their order; none where
+    /// it refuses a path.
+    pub(crate) fn overlay(&self) -> Option<Overlay> {
         let mut overlay = Overlay::default();
         for path in self.files.iter().rev() {
-            overlay.file(path);
+            overlay.file(path).ok()?;
         }
         for (from, to) in self.adds.iter().rev() {
-            overlay.add(from, to);
+            overlay.add(from, to).ok()?;
         }
         for (from, to) in self.cuts.iter().rev() {
-            overlay.cut(from, to);
+            overlay.cut(from, to).ok()?;
         }
-        overlay
+        Some(overlay)
     }
 
     /// Returns the paths that the overlay adds to `graph`: each file added

@@ -52,7 +52,7 @@ fn pairs(seed: u64) -> Option<[Pair; 3]> {
     let edges = |content: &Content| Some(once(content.modelled().ok()?.edges()));
     let graph: Graph<'_, Head> = Graph::of(&one);
     let over = assumed(&graph, &mut rng);
-    let overlaid = graph.overlaid(&over.overlay()).ok()?;
+    let overlaid = graph.overlaid(&over.overlay()?).ok()?;
     let assumed_edges = once(modelled(&first, &over, &over.added(&graph))?.edges());
     let (first_edges, second_edges) = (edges(&first)?, edges(&second)?);
     let (first_entering, second_entering) = (entering(&first), entering(&second));

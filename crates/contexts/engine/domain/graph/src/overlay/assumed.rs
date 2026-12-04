@@ -3,6 +3,8 @@
 
 use std::collections::BTreeSet;
 
+use super::error::OverlayError;
+
 /// What a caller assumes of a frozen graph: imports cut away, imports
 /// added, and files added that the graph does not hold.
 ///
@@ -18,6 +20,12 @@ use std::collections::BTreeSet;
 /// thing once, in order, so that what is assumed never depends on the
 /// order in which it was said. [`Graph::overlaid`](crate::Graph::overlaid)
 /// writes the graph that it assumes.
+///
+/// A path is refused as it is said, [`OverlayError::NoPath`], where it is
+/// no path of a file of a codebase: empty; opening or ending with `/`; with
+/// an empty name, or a name `.` or `..`, between two `/`; or holding the
+/// byte 0. A file and a folder at one path are refused where the overlay
+/// is written, [`OverlayError::Nested`].
 ///
 /// # Examples
 ///
@@ -39,8 +47,8 @@ use std::collections::BTreeSet;
 /// let graph: Graph<'_, Head> = Graph::of(&snapshot);
 ///
 /// let mut overlay = Overlay::default();
-/// overlay.cut("app.py", "billing/ledger.py");
-/// overlay.add("app.py", "billing/refunds.py");
+/// overlay.cut("app.py", "billing/ledger.py")?;
+/// overlay.add("app.py", "billing/refunds.py")?;
 /// let overlaid = graph.overlaid(&overlay)?;
 ///
 /// let assumed: Graph<'_, Head> = Graph::of(&overlaid);
@@ -65,21 +73,44 @@ pub struct Overlay {
 
 impl Overlay {
     /// Assumes away every edge from the file at `from` to the file at `to`.
-    pub fn cut(&mut self, from: &str, to: &str) {
-        self.cuts.insert((from.into(), to.into()));
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoPath`] for `from` or `to`, the first of
+    /// them that is no path of a file of a codebase; the overlay is then as
+    /// it was.
+    pub fn cut(&mut self, from: &str, to: &str) -> Result<(), OverlayError> {
+        let pair = (path(from)?, path(to)?);
+        self.cuts.insert(pair);
+        Ok(())
     }
 
     /// Assumes an import from the file at `from` of the file at `to`:
     /// an edge, certain, at import, by an import statement and with no
     /// line; and each of the two files, where the graph holds none at its
     /// path.
-    pub fn add(&mut self, from: &str, to: &str) {
-        self.adds.insert((from.into(), to.into()));
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoPath`] for `from` or `to`, the first of
+    /// them that is no path of a file of a codebase; the overlay is then as
+    /// it was.
+    pub fn add(&mut self, from: &str, to: &str) -> Result<(), OverlayError> {
+        let pair = (path(from)?, path(to)?);
+        self.adds.insert(pair);
+        Ok(())
     }
 
     /// Assumes a file at `path`, where the graph holds none there.
-    pub fn file(&mut self, path: &str) {
-        self.files.insert(path.into());
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoPath`] where `path` is no path of a file of
+    /// a codebase; the overlay is then as it was.
+    pub fn file(&mut self, path: &str) -> Result<(), OverlayError> {
+        let path = self::path(path)?;
+        self.files.insert(path);
+        Ok(())
     }
 
     /// Returns whether the overlay assumes nothing: no cut, no import and
@@ -87,5 +118,24 @@ impl Overlay {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.cuts.is_empty() && self.adds.is_empty() && self.files.is_empty()
+    }
+}
+
+/// Returns `text` as a path of a file of a codebase: the names of the
+/// folders from its top down to the file, and the file's own, joined by `/`
+/// (1.1 of `docs/spec/graph.md`), none of them empty, `.` or `..`, and no
+/// byte 0 in any.
+///
+/// # Errors
+///
+/// Returns [`OverlayError::NoPath`] with `text` where it is no such path.
+fn path(text: &str) -> Result<Box<str>, OverlayError> {
+    let named = |name: &str| !matches!(name, "" | "." | "..") && !name.contains('\0');
+    if text.split('/').all(named) {
+        Ok(text.into())
+    } else {
+        Err(OverlayError::NoPath {
+            path: text.to_owned(),
+        })
     }
 }

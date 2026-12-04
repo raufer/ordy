@@ -8,7 +8,8 @@
 
 use std::collections::BTreeSet;
 
-use super::Overlay;
+use super::assumed::Overlay;
+use super::error::OverlayError;
 use crate::snapshot::{ONE_FILE, Section, Sections, place};
 
 /// The files of a graph overlaid, in the order of their paths.
@@ -28,8 +29,69 @@ impl<'given> Files<'given> {
     /// Returns the files of the graph whose sections are `sections`
     /// overlaid by `overlay`: the files that it adds, and the ends of each
     /// import that it adds, where the graph holds no file at their paths.
-    /// None where they are more than a snapshot counts.
-    pub(super) fn of(sections: &Sections<'_>, overlay: &'given Overlay) -> Option<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::Nested`] for the first path added that a
+    /// file of the graph overlaid stands under, or that stands under one;
+    /// and [`OverlayError::TooLarge`] where the files are more than a
+    /// snapshot counts.
+    pub(super) fn of(
+        sections: &Sections<'_>,
+        overlay: &'given Overlay,
+    ) -> Result<Self, OverlayError> {
+        let files = Self::placed(sections, overlay).ok_or(OverlayError::TooLarge)?;
+        if let Some((path, other)) = files.nested(sections) {
+            return Err(OverlayError::Nested {
+                path: path.to_owned(),
+                other,
+            });
+        }
+        Ok(files)
+    }
+
+    /// Returns the first path added, in order, that a file of the graph
+    /// overlaid stands under, or that stands under one, with the first such
+    /// file.
+    fn nested(&self, sections: &Sections<'_>) -> Option<(&'given str, String)> {
+        let paths = sections.texts(Section::PathOffsets, Section::PathText);
+        let held =
+            |path: &str| paths.find(path).is_some() || self.added.binary_search(&path).is_ok();
+        for path in &self.added {
+            let folder = format!("{path}/");
+            let (mut first, mut high) = (0, paths.len());
+            while first < high {
+                let middle = first + (high - first) / 2;
+                if paths
+                    .bytes(middle)
+                    .is_some_and(|text| text < folder.as_bytes())
+                {
+                    first = middle + 1;
+                } else {
+                    high = middle;
+                }
+            }
+            let under_held = paths.text(first).filter(|text| text.starts_with(&folder));
+            let under_added = self
+                .added
+                .iter()
+                .find(|other| other.starts_with(&folder))
+                .copied();
+            let above = path
+                .match_indices('/')
+                .map(|(at, _)| path.get(..at).unwrap_or_default())
+                .find(|above| held(above));
+            let others = [under_held, under_added, above];
+            if let Some(other) = others.into_iter().flatten().min() {
+                return Some((path, other.to_owned()));
+            }
+        }
+        None
+    }
+
+    /// Returns the files overlaid, each added at its place; none where they
+    /// are more than a snapshot counts.
+    fn placed(sections: &Sections<'_>, overlay: &'given Overlay) -> Option<Self> {
         let paths = sections.texts(Section::PathOffsets, Section::PathText);
         let named = overlay.files.iter().map(|path| &**path);
         let ends = overlay.adds.iter().flat_map(|(from, to)| [&**from, &**to]);

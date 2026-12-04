@@ -193,32 +193,6 @@ impl Sets {
     }
 }
 
-/// Returns the graph's target set whose files are `files`, by their places
-/// among the graph's; none where the graph holds no such target set.
-pub(super) fn held_set(sections: &Sections<'_>, files: &[u32]) -> Option<u32> {
-    let offsets = sections.numbers(Section::TargetOffsets);
-    let set_files = sections.numbers(Section::TargetFiles);
-    let count = offsets.len().saturating_sub(1);
-    let files_of = |set: usize| {
-        let range = between(offsets, set).unwrap_or_default();
-        set_files.get(range).unwrap_or_default()
-    };
-    let (mut low, mut high) = (0, count);
-    while low < high {
-        let middle = low + (high - low) / 2;
-        match files_of(middle)
-            .iter()
-            .map(|file| file.get())
-            .cmp(files.iter().copied())
-        {
-            Ordering::Less => low = middle + 1,
-            Ordering::Greater => high = middle,
-            Ordering::Equal => return u32::try_from(middle).ok(),
-        }
-    }
-    None
-}
-
 /// Returns which of `asked`, labels by their places, an edge row in
 /// `ranges` of the graph's edge rows is known by.
 pub(super) fn labels_held(

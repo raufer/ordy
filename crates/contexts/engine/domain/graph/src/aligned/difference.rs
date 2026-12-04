@@ -10,13 +10,11 @@
 
 use std::cmp::Ordering;
 
-use zerocopy::byteorder::little_endian::U32;
-
-use super::paired::{Alignment, NONE};
+use super::paired::{Alignment, NONE, texts_paired};
 use crate::edge::{Certainty, Edge, Loads};
 use crate::graph::External;
 use crate::id::{Base, FileId, Head};
-use crate::snapshot::{Section, Sections, Target, between, place, target};
+use crate::snapshot::{Section, Sections, Target, between, place, target, target_set};
 
 /// The difference of two graphs aligned, a base and a head: what each holds
 /// and the other does not.
@@ -70,6 +68,16 @@ const OUTSIDE: [Section; 3] = [
     Section::ExternalLoads,
 ];
 
+/// The labels and the target sets of a base paired with a head's: for each
+/// of the base's, the head's place of the same, or the number that stands for
+/// none; none where each stands at its own place in both.
+struct Pairs {
+    /// The labels, by their texts.
+    labels: Option<Vec<u32>>,
+    /// The target sets, by the paths of their files.
+    sets: Option<Vec<u32>>,
+}
+
 /// An edge as the two graphs compare it: its target's place in the head,
 /// its label's place in the head, its hop word and its certainty.
 type Told = (u32, u32, Loads, Certainty);
@@ -80,13 +88,15 @@ impl Alignment<'_, '_> {
     #[must_use]
     pub fn difference(&self) -> Difference {
         let (old, new) = (self.base.sections(), self.head.sections());
-        let labels = paired(&old, &new, Section::LabelOffsets, Section::LabelText);
-        let packages = paired(
+        let labels = texts_paired(&old, &new, Section::LabelOffsets, Section::LabelText);
+        let labels = labels.map(|(heads, _)| heads);
+        let packages = texts_paired(
             &old,
             &new,
             Section::ExternalNameOffsets,
             Section::ExternalNameText,
         );
+        let packages = packages.map(|(heads, _)| heads);
         let same = |sections: &[Section]| {
             self.same_files()
                 && sections
@@ -95,6 +105,10 @@ impl Alignment<'_, '_> {
         };
         let rows = labels.is_none() && same(&ROWS);
         let outside = packages.is_none() && same(&OUTSIDE);
+        let paired = Pairs {
+            labels,
+            sets: if rows { None } else { self.sets_paired() },
+        };
         let mut difference = Difference::default();
         for file in self.base.files() {
             let Some(head) = self.head_file(file) else {
@@ -104,8 +118,8 @@ impl Alignment<'_, '_> {
                     .extend(self.base.externals_from(file));
                 continue;
             };
-            if !rows && !self.same_rows(file, head, labels.as_deref()) {
-                self.edges_of(file, head, labels.as_deref(), &mut difference);
+            if !rows && !self.same_rows(file, head, &paired) {
+                self.edges_of(file, head, paired.labels.as_deref(), &mut difference);
             }
             if !outside {
                 self.externals_of(file, head, packages.as_deref(), &mut difference);
@@ -128,12 +142,51 @@ impl Alignment<'_, '_> {
         difference
     }
 
+    /// Returns, for each target set of the base, the head's target set of
+    /// the files at the same paths, or the number that stands for none; none
+    /// where the two hold the same files and the same target sets, each at
+    /// its own place. Each set of the base is read once, and found among the
+    /// head's by one search, since a pairing of files keeps their order.
+    fn sets_paired(&self) -> Option<Vec<u32>> {
+        let (old, new) = (self.base.sections(), self.head.sections());
+        let sections = [Section::TargetOffsets, Section::TargetFiles];
+        if self.same_files()
+            && sections
+                .iter()
+                .all(|section| old.bytes(*section) == new.bytes(*section))
+        {
+            return None;
+        }
+        let offsets = old.numbers(Section::TargetOffsets);
+        let files = old.numbers(Section::TargetFiles);
+        let mut paired = Vec::with_capacity(offsets.len().saturating_sub(1));
+        let mut heads = Vec::new();
+        for set in 0..offsets.len().saturating_sub(1) {
+            let held = between(offsets, set)
+                .and_then(|range| files.get(range))
+                .unwrap_or_default();
+            heads.clear();
+            for file in held {
+                let at_path = self
+                    .base
+                    .file_at(file.get())
+                    .and_then(|file| self.head_file(file));
+                heads.extend(at_path.map(FileId::index));
+            }
+            let whole = heads.len() == held.len();
+            let found = whole.then(|| target_set(&new, &heads)).flatten();
+            paired.push(found.unwrap_or(NONE));
+        }
+        Some(paired)
+    }
+
     /// Returns whether the edge rows of `file`, of the base, read the same
     /// as those of `head`, of the head: the same manners, each label at its
-    /// place in the head by `labels` or at its own where that is none, and
-    /// the same targets, each file at its path. Rows that read the same hold
-    /// the same edges; rows that do not may too, split by other lines.
-    fn same_rows(&self, file: FileId<Base>, head: FileId<Head>, labels: Option<&[u32]>) -> bool {
+    /// place in the head, and the same targets, a file at the same path or
+    /// a target set paired with the head's. Rows that read the same hold the
+    /// same edges; rows that do not may too, split by other lines. It reads
+    /// each edge row once, and no target set's files.
+    fn same_rows(&self, file: FileId<Base>, head: FileId<Head>, paired: &Pairs) -> bool {
         let (old, new) = (self.base.sections(), self.head.sections());
         let rows = |sections: &Sections<'_>, at: u32| {
             between(sections.numbers(Section::RowOffsets), place(at)).unwrap_or_default()
@@ -142,43 +195,51 @@ impl Alignment<'_, '_> {
         if left.len() != right.len() {
             return false;
         }
-        let pairs = left.zip(right);
-        pairs.into_iter().all(|(at, to)| {
-            let manner = |sections: &Sections<'_>, at: usize| {
-                sections
-                    .numbers(Section::RowManners)
-                    .get(at)
-                    .map(|word| word.get())
-            };
-            let (Some(was), Some(is)) = (manner(&old, at), manner(&new, to)) else {
+        let number = |sections: &Sections<'_>, section: Section, at: usize| {
+            sections.numbers(section).get(at).map(|word| word.get())
+        };
+        left.zip(right).all(|(at, to)| {
+            let (Some(was), Some(is)) = (
+                number(&old, Section::RowManners, at),
+                number(&new, Section::RowManners, to),
+            ) else {
                 return false;
             };
-            let label = place(was >> 16);
-            let mapped = labels.map_or(Some(was >> 16), |labels| labels.get(label).copied());
-            mapped.is_some_and(|label| label != NONE && (was & 0xFFFF) | (label << 16) == is)
-                && self.same_targets(at, to)
+            let labels = paired.labels.as_deref();
+            let label = labels.map_or(Some(was >> 16), |labels| {
+                labels.get(place(was >> 16)).copied()
+            });
+            let manner =
+                label.is_some_and(|label| label != NONE && (was & 0xFFFF) | (label << 16) == is);
+            let (Some(was), Some(is)) = (
+                number(&old, Section::RowTargets, at),
+                number(&new, Section::RowTargets, to),
+            ) else {
+                return false;
+            };
+            manner && self.same_target(target(was), target(is), paired.sets.as_deref())
         })
     }
 
-    /// Returns whether the base's edge row at `at` and the head's at `to`
-    /// go to the files at the same paths.
-    fn same_targets(&self, at: usize, to: usize) -> bool {
-        let (Some(left), Some(right)) = (
-            targets(&self.base.sections(), at),
-            targets(&self.head.sections(), to),
-        ) else {
-            return false;
-        };
-        if left.len() != right.len() {
-            return false;
+    /// Returns whether the base's target `was` and the head's `is` are the
+    /// files at the same paths: a file at the same path, or a target set
+    /// paired with the other by `sets`, each at its own place where that is
+    /// none.
+    fn same_target(&self, was: Target, is: Target, sets: Option<&[u32]>) -> bool {
+        match (was, is) {
+            (Target::File(was), Target::File(is)) => {
+                let file = u32::try_from(was)
+                    .ok()
+                    .and_then(|was| self.base.file_at(was));
+                let paired = file.and_then(|file| self.head_file(file));
+                paired.is_some_and(|paired| place(paired.index()) == is)
+            }
+            (Target::Set(was), Target::Set(is)) => {
+                let paired = sets.map_or(u32::try_from(was).ok(), |sets| sets.get(was).copied());
+                paired.is_some_and(|paired| paired != NONE && place(paired) == is)
+            }
+            (Target::File(_), Target::Set(_)) | (Target::Set(_), Target::File(_)) => false,
         }
-        if self.same_files() {
-            return left.zip(right).all(|(was, is)| was == is);
-        }
-        left.zip(right).all(|(was, is)| {
-            let paired = self.base.file_at(was).and_then(|file| self.head_file(file));
-            paired.is_some_and(|paired| paired.index() == is)
-        })
     }
 
     /// Puts in `difference` the edges of `file`, of the base, that `head`,
@@ -257,49 +318,6 @@ impl Alignment<'_, '_> {
     }
 }
 
-/// Returns the files that the edge row at `at` goes to, by their places;
-/// none where the graph holds no such edge row.
-fn targets<'bytes>(sections: &Sections<'bytes>, at: usize) -> Option<Targets<'bytes>> {
-    let number = sections.numbers(Section::RowTargets).get(at)?.get();
-    Some(match target(number) {
-        Target::File(file) => Targets::One(Some(u32::try_from(file).ok()?)),
-        Target::Set(set) => {
-            let offsets = sections.numbers(Section::TargetOffsets);
-            let files = sections.numbers(Section::TargetFiles);
-            Targets::Set(files.get(between(offsets, set)?)?.iter())
-        }
-    })
-}
-
-/// The files that one edge row goes to, by their places.
-enum Targets<'bytes> {
-    /// One file, until it is read.
-    One(Option<u32>),
-    /// The files of a target set still to read.
-    Set(std::slice::Iter<'bytes, U32>),
-}
-
-impl Iterator for Targets<'_> {
-    type Item = u32;
-
-    fn next(&mut self) -> Option<u32> {
-        match self {
-            Self::One(file) => file.take(),
-            Self::Set(files) => files.next().map(|file| file.get()),
-        }
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        let left = match self {
-            Self::One(file) => usize::from(file.is_some()),
-            Self::Set(files) => files.len(),
-        };
-        (left, Some(left))
-    }
-}
-
-impl ExactSizeIterator for Targets<'_> {}
-
 /// Puts each item of `was` whose key `is` lacks in `removed`, and each of
 /// `is` whose key `was` lacks in `added`; both are sorted by their keys,
 /// none twice.
@@ -334,35 +352,4 @@ fn merged<K: Ord + Copy, A: Copy, B: Copy>(
             (None, None) => return,
         }
     }
-}
-
-/// Returns, for each text of the base's list bounded by `offsets` in
-/// `text`, the place of the same text in the head's, or the number that
-/// stands for none; none where the two lists are the same bytes, and each
-/// text is at its own place.
-fn paired(
-    old: &Sections<'_>,
-    new: &Sections<'_>,
-    offsets: Section,
-    text: Section,
-) -> Option<Vec<u32>> {
-    if old.bytes(offsets) == new.bytes(offsets) && old.bytes(text) == new.bytes(text) {
-        return None;
-    }
-    let (olds, news) = (old.texts(offsets, text), new.texts(offsets, text));
-    let mut places = vec![NONE; olds.len()];
-    let (mut at, mut to) = (0, 0);
-    while let (Some(left), Some(right)) = (olds.bytes(at), news.bytes(to)) {
-        match left.cmp(right) {
-            Ordering::Less => at += 1,
-            Ordering::Greater => to += 1,
-            Ordering::Equal => {
-                if let Some(slot) = places.get_mut(at) {
-                    *slot = u32::try_from(to).unwrap_or(NONE);
-                }
-                (at, to) = (at + 1, to + 1);
-            }
-        }
-    }
-    Some(places)
 }

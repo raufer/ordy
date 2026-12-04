@@ -137,3 +137,79 @@ fn the_difference_of_two_graphs_is_what_each_holds_and_the_other_does_not() {
         [(Some("a.py"), Some("requests"), Loads::Later)]
     );
 }
+
+/// The difference reads a target set by the paths of its files, and never by its place among the target sets.
+///
+/// Scenario: two pairs of graphs, each base with `a.py` loading `b.py` and `c.py` in one edge row, certain, at import, by an import statement, and each head with `a.py` loading `b.py` and `d.py` so. In the first pair, both also hold `d.py` loading `b.py` and `c.py`, so that the base's one target set stands paired with the head's first, and the head's `a.py` goes to its second. In the second, the head adds `0.py` before every file, and holds no other edge, so that the head's one target set stands at the place of the base's. Each pair is aligned and asked its difference.
+///
+/// Expected behavior:
+/// - in each pair, the edge removed is the base's from `a.py` to `c.py`, and the edge added the head's from `a.py` to `d.py`.
+#[test]
+fn the_difference_reads_a_target_set_by_its_files_and_never_by_its_place() {
+    let certain = Certainty::Certain;
+    let abcd = ["a.py", "b.py", "c.py", "d.py"];
+    let first_base = frozen(
+        &abcd,
+        &[
+            ("a.py", "b.py", certain),
+            ("a.py", "c.py", certain),
+            ("d.py", "b.py", certain),
+            ("d.py", "c.py", certain),
+        ],
+        &[],
+    );
+    let first_head = frozen(
+        &abcd,
+        &[
+            ("a.py", "b.py", certain),
+            ("a.py", "d.py", certain),
+            ("d.py", "b.py", certain),
+            ("d.py", "c.py", certain),
+        ],
+        &[],
+    );
+    let second_base = frozen(
+        &abcd,
+        &[("a.py", "b.py", certain), ("a.py", "c.py", certain)],
+        &[],
+    );
+    let second_head = frozen(
+        &["0.py", "a.py", "b.py", "c.py", "d.py"],
+        &[("a.py", "b.py", certain), ("a.py", "d.py", certain)],
+        &[],
+    );
+    let read = |old: &Snapshot, new: &Snapshot| {
+        let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(old), Graph::of(new));
+        let difference = Alignment::of(base, head).difference();
+        let removed: Vec<String> = difference
+            .removed
+            .iter()
+            .map(|edge| {
+                format!(
+                    "{} > {}",
+                    base.path(edge.from).unwrap(),
+                    base.path(edge.to).unwrap()
+                )
+            })
+            .collect();
+        let added: Vec<String> = difference
+            .added
+            .iter()
+            .map(|edge| {
+                format!(
+                    "{} > {}",
+                    head.path(edge.from).unwrap(),
+                    head.path(edge.to).unwrap()
+                )
+            })
+            .collect();
+        (removed, added)
+    };
+    let expected = (
+        vec!["a.py > c.py".to_owned()],
+        vec!["a.py > d.py".to_owned()],
+    );
+
+    assert_eq!(read(&first_base, &first_head), expected);
+    assert_eq!(read(&second_base, &second_head), expected);
+}

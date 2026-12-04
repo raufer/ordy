@@ -21,13 +21,15 @@ impl<R: Role> Graph<'_, R> {
     ///
     /// # Errors
     ///
-    /// Returns [`OverlayError::NoFile`] for a cut that names a path at
+    /// Returns [`OverlayError::Nested`] for a path added where a file of
+    /// the graph overlaid stands under it, or it under one, the first in
+    /// order; [`OverlayError::NoFile`] for a cut that names a path at
     /// which this graph holds no file, the first in the order of the cuts;
     /// and [`OverlayError::TooLarge`] where the graph assumed holds more
     /// than a snapshot counts.
     pub fn overlaid(&self, overlay: &Overlay) -> Result<Snapshot, OverlayError> {
         let sections = self.sections();
-        let files = files::Files::of(&sections, overlay).ok_or(OverlayError::TooLarge)?;
+        let files = files::Files::of(&sections, overlay)?;
         let rewritten = rows::rewritten(&sections, &files, overlay)?;
         written::written(&sections, &files, &rewritten).ok_or(OverlayError::TooLarge)
     }

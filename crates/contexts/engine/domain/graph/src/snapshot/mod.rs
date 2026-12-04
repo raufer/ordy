@@ -70,6 +70,6 @@ pub use owned::Snapshot;
 
 pub(crate) use entering::Entering;
 pub(crate) use layout::{EXTERNALS, NONE, ONE_FILE};
-pub(crate) use read::{Sections, Target, between, place, target};
+pub(crate) use read::{Sections, Target, between, place, target, target_set};
 pub(crate) use towards::{RowFrom, Towards};
 pub(crate) use write::{Content, EdgeRow, Writer, written};

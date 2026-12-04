@@ -5,11 +5,25 @@ use std::fmt;
 
 /// Why an overlay writes no snapshot of the graph that it assumes.
 ///
-/// The cuts are judged first, in their order, and the first that names no
-/// file is given; so the same overlay is refused in the same way whatever
+/// A path that is no path of a file is refused as it is said. Where the
+/// overlay is written, the paths that it adds are judged first, in their
+/// order, and then the cuts, in theirs, and the first fault is given; so the same overlay is refused in the same way whatever
 /// order it was said in.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum OverlayError {
+    /// A path said is no path of a file of a codebase.
+    NoPath {
+        /// The path, as it was said.
+        path: String,
+    },
+    /// A path that the overlay adds and a file of the graph overlaid stand
+    /// one inside the other: one is a folder that holds the other.
+    Nested {
+        /// The path added.
+        path: String,
+        /// The file that holds it, or that it holds, the first in order.
+        other: String,
+    },
     /// A cut names a path at which the graph holds no file.
     NoFile {
         /// The path.
@@ -23,6 +37,15 @@ pub enum OverlayError {
 impl fmt::Display for OverlayError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::NoPath { path } => write!(
+                formatter,
+                "`{}` is no path of a file of a codebase: a path is the names of the folders from the codebase's top down to the file, and the file's own, joined by `/`. Name a file by such a path, with no empty name, no `.` or `..`, and no byte 0.",
+                path.escape_debug()
+            ),
+            Self::Nested { path, other } => write!(
+                formatter,
+                "The overlay adds `{path}`, and `{other}` stands inside it or holds it, so that one path would be a file and a folder. Add a file at a path that no file of the graph stands under, and under no file."
+            ),
             Self::NoFile { path } => write!(
                 formatter,
                 "A cut names `{path}`, where the graph holds no file. Cut an import between two files of the graph."

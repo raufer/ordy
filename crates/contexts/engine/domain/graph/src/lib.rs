@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! How code loads: files, module names and the edges between them, how a name resolves, the names of Python's standard library, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph.
+//! How code loads: files, module names and the edges between them, how a name resolves, the names of Python's standard library, the frozen graph, its layout and its overlays, two graphs aligned, and the sets and chains asked of a graph.
 //!
 //! Of what that line names, the crate holds today the builder, the
 //! snapshot, the frozen graph, the line that each edge keeps, what the

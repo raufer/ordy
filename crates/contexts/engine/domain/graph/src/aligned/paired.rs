@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The files of two graphs paired by their paths.
 
+use std::cmp::Ordering;
+
 use crate::graph::Graph;
 use crate::id::{Base, FileId, Head};
-use crate::snapshot::{Section, place};
+use crate::snapshot::{Section, Sections, place};
 
 /// Two graphs aligned: each file of the base paired with the file of the
 /// head at the same path, or with none, and each file of the head with the
@@ -76,39 +78,11 @@ impl<'base, 'head> Alignment<'base, 'head> {
     #[must_use]
     pub fn of(base: Graph<'base, Base>, head: Graph<'head, Head>) -> Self {
         let (old, new) = (base.sections(), head.sections());
-        let same = [Section::PathOffsets, Section::PathText]
-            .iter()
-            .all(|section| old.bytes(*section) == new.bytes(*section));
-        if same {
-            return Self {
-                base,
-                head,
-                files: Paired::Same,
-            };
-        }
-        let olds = old.texts(Section::PathOffsets, Section::PathText);
-        let news = new.texts(Section::PathOffsets, Section::PathText);
-        let mut heads = vec![NONE; olds.len()];
-        let mut bases = vec![NONE; news.len()];
-        let (mut at, mut to) = (0, 0);
-        while let (Some(left), Some(right)) = (olds.bytes(at), news.bytes(to)) {
-            match left.cmp(right) {
-                std::cmp::Ordering::Less => at += 1,
-                std::cmp::Ordering::Greater => to += 1,
-                std::cmp::Ordering::Equal => {
-                    if let (Some(head), Some(base)) = (heads.get_mut(at), bases.get_mut(to)) {
-                        *head = u32::try_from(to).unwrap_or(NONE);
-                        *base = u32::try_from(at).unwrap_or(NONE);
-                    }
-                    (at, to) = (at + 1, to + 1);
-                }
-            }
-        }
-        Self {
-            base,
-            head,
-            files: Paired::Merged { heads, bases },
-        }
+        let files = match texts_paired(&old, &new, Section::PathOffsets, Section::PathText) {
+            None => Paired::Same,
+            Some((heads, bases)) => Paired::Merged { heads, bases },
+        };
+        Self { base, head, files }
     }
 
     /// Returns the base.
@@ -153,4 +127,39 @@ impl<'base, 'head> Alignment<'base, 'head> {
         };
         self.base.file_at(paired.filter(|at| *at != NONE)?)
     }
+}
+
+/// Returns, for each text of the base's list bounded by `offsets` in
+/// `text`, the place of the same text in the head's list, and for each of
+/// the head's the place in the base's, each the number that stands for
+/// none where the other list lacks it: one merge of the two lists, each in
+/// the order of its texts' bytes. None where the two lists are the same
+/// bytes, and each text stands at its own place in both.
+pub(super) fn texts_paired(
+    old: &Sections<'_>,
+    new: &Sections<'_>,
+    offsets: Section,
+    text: Section,
+) -> Option<(Vec<u32>, Vec<u32>)> {
+    if old.bytes(offsets) == new.bytes(offsets) && old.bytes(text) == new.bytes(text) {
+        return None;
+    }
+    let (olds, news) = (old.texts(offsets, text), new.texts(offsets, text));
+    let mut heads = vec![NONE; olds.len()];
+    let mut bases = vec![NONE; news.len()];
+    let (mut at, mut to) = (0, 0);
+    while let (Some(left), Some(right)) = (olds.bytes(at), news.bytes(to)) {
+        match left.cmp(right) {
+            Ordering::Less => at += 1,
+            Ordering::Greater => to += 1,
+            Ordering::Equal => {
+                if let (Some(head), Some(base)) = (heads.get_mut(at), bases.get_mut(to)) {
+                    *head = u32::try_from(to).unwrap_or(NONE);
+                    *base = u32::try_from(at).unwrap_or(NONE);
+                }
+                (at, to) = (at + 1, to + 1);
+            }
+        }
+    }
+    Some((heads, bases))
 }

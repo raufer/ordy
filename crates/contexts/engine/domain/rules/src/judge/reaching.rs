@@ -3,12 +3,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Closure, FileId, Node, Role, Set, View, Witness};
+use graph::{Closure, ExternalId, FileId, Node, Role, Set, View, Witness};
 
 use super::asked::{Asked, Held};
 use super::plan::{Ask, Target};
 use super::units;
-use crate::breach::{Identity, Proof};
+use crate::breach::{Forbidden, Identity, Proof};
 use crate::rule::Rule;
 use crate::verdict::Found;
 
@@ -117,7 +117,8 @@ impl Placed {
 }
 
 /// The chains from each member's files that the closure says reach a
-/// column, to each file of those columns that they reach.
+/// column, to each file and each external package of those columns that
+/// they reach.
 type Searched<'a, R> = BTreeMap<&'a [FileId<R>], Vec<Witness<R>>>;
 
 /// Returns how many columns `asks` ask of a closure, a second set asked
@@ -138,7 +139,7 @@ struct Judged<'j, 'bytes, R: Role> {
     view: &'j View<'bytes, R>,
     /// Its closure.
     closure: &'j Closure<R>,
-    /// The columns, each a set of files.
+    /// The columns, each a set of files and external packages.
     columns: &'j [Set<R>],
 }
 
@@ -151,8 +152,8 @@ impl<R: Role> Judged<'_, '_, R> {
     }
 
     /// Returns the chains of each member of `hits`, by its files: one
-    /// search from the files, whatever rules ask them, to every file of
-    /// the columns that they reach (3.2).
+    /// search from the files, whatever rules ask them, to every file and
+    /// every external package of the columns that they reach (3.2, 1.31).
     fn searched<'a>(&self, hits: &[(&'a Held<R>, usize)]) -> Searched<'a, R> {
         let mut wanted: BTreeMap<&'a [FileId<R>], BTreeSet<usize>> = BTreeMap::new();
         for (held, column) in hits {
@@ -166,15 +167,17 @@ impl<R: Role> Judged<'_, '_, R> {
         wanted
             .into_iter()
             .map(|(files, columns)| {
-                let to: BTreeSet<FileId<R>> = columns
-                    .iter()
-                    .filter_map(|column| self.columns.get(*column))
-                    .flat_map(|set| set.files(&graph))
-                    .collect();
+                let sets = || {
+                    columns
+                        .iter()
+                        .filter_map(|column| self.columns.get(*column))
+                };
+                let to: BTreeSet<FileId<R>> = sets().flat_map(|set| set.files(&graph)).collect();
+                let packages: BTreeSet<ExternalId<R>> = sets().flat_map(Set::externals).collect();
                 let from = Set::of_files(files.iter().copied(), []);
                 (
                     files,
-                    self.view.chains(&from, &Set::of_files(to, []), &none),
+                    self.view.chains(&from, &Set::of_files(to, packages), &none),
                 )
             })
             .collect()
@@ -182,9 +185,9 @@ impl<R: Role> Judged<'_, '_, R> {
 
     /// Returns the breaches of the forbid `id` on loads, whose members are
     /// `members`, each with its second set's column as `placed` says: each
-    /// member whose files reach its column is hit, and each file of the
-    /// column that one of its `chains` ends at is a breach, proved by that
-    /// chain.
+    /// member whose files reach its column is hit, and each file and each
+    /// external package of the column that one of its `chains` ends at is a
+    /// breach, proved by that chain.
     fn forbid(
         &self,
         id: &str,
@@ -205,16 +208,21 @@ impl<R: Role> Judged<'_, '_, R> {
                 continue;
             };
             for chain in chains {
-                let Node::File(file) = chain.end() else {
-                    continue;
+                let reached = match chain.end() {
+                    Node::File(file) if to.holds_file(&graph, file) => {
+                        Forbidden::File(graph.path(file).unwrap_or_default().to_owned())
+                    }
+                    Node::External(package) if to.externals().any(|held| held == package) => {
+                        Forbidden::Package(
+                            graph.external_name(package).unwrap_or_default().to_owned(),
+                        )
+                    }
+                    Node::File(_) | Node::External(_) => continue,
                 };
-                if !to.holds_file(&graph, file) {
-                    continue;
-                }
                 let identity = Identity::Forbid {
                     rule: id.to_owned(),
                     member: held.member.clone(),
-                    reached: graph.path(file).unwrap_or_default().to_owned(),
+                    reached,
                 };
                 found.insert(identity, Proof::Chain(chain.clone()));
             }

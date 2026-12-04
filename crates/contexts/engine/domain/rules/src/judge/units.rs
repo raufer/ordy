@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The unit graph of a view: each file merged with the files of its unit, which proves a rule kept and nothing else, asked first only where a closure on files would cost more (section 6 of `docs/spec/rules.md`).
 //!
-//! Its nodes are the units and the files in no unit, and a node steps to
-//! another where an edge that the view follows goes from a file of the
-//! first to a file of the second. Every route of the view is one of the
-//! unit graph, so a member whose node reaches no node of its second set
-//! reaches no file of it: the rule is kept on the files, whatever the sets
-//! that it asks of them.
+//! Its nodes are the units, the files in no unit and the external packages,
+//! and a node steps to another where an edge that the view follows goes
+//! from a file of the first to a file of the second, or into the package
+//! (6.6). Every route of the view is one of the unit graph, so a member
+//! whose node reaches no node of its second set reaches no file and no
+//! package of it: the rule is kept on the files, whatever the sets that it
+//! asks of them.
 
 use std::collections::BTreeSet;
 
-use graph::{FileId, Followed, Graph, IMPORT_STATEMENT, Role, Unbound, View};
+use graph::{FileId, Followed, Graph, IMPORT_STATEMENT, Role, Set, Unbound, View};
 
 use super::Reading;
 use super::asked::{Asked, Held};
@@ -114,10 +115,14 @@ fn view_of<'bytes, R: Role>(
     asked.view(ask.universe, Reading::Strict.positive(), &followed)
 }
 
-/// The unit graph of a view: each file's node, and each node's steps.
+/// The unit graph of a view: each file's node, each external package's,
+/// and each node's steps.
 struct Quotient {
     /// The node of each file, by its place: its unit's, or its own.
     node: Vec<usize>,
+    /// The node of the first external package; each other stands after it
+    /// by its place.
+    packages: usize,
     /// The nodes that each node steps to, each once, in their order.
     steps: Vec<Vec<usize>>,
 }
@@ -136,21 +141,28 @@ impl Quotient {
                     .map_or(units + at, |unit| place(unit.index()))
             })
             .collect();
-        let mut steps: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); units + node.len()];
+        let packages = units + node.len();
+        let mut steps: Vec<BTreeSet<usize>> =
+            vec![BTreeSet::new(); packages + graph.externals().len()];
         for file in graph.files() {
             let Some(from) = node.get(place(file.index())) else {
                 continue;
             };
+            let Some(out) = steps.get_mut(*from) else {
+                continue;
+            };
             for edge in view.edges_from(file) {
-                if let (Some(to), Some(out)) =
-                    (node.get(place(edge.to.index())), steps.get_mut(*from))
-                {
+                if let Some(to) = node.get(place(edge.to.index())) {
                     out.insert(*to);
                 }
+            }
+            for edge in view.externals_from(file) {
+                out.insert(packages + place(edge.package.index()));
             }
         }
         Self {
             node,
+            packages,
             steps: steps
                 .into_iter()
                 .map(|out| out.into_iter().collect())
@@ -164,6 +176,16 @@ impl Quotient {
             .into_iter()
             .filter_map(|file| self.node.get(place(file.index())).copied())
             .collect()
+    }
+
+    /// Returns the nodes of the files and the external packages of `set`.
+    fn targets<R: Role>(&self, graph: &Graph<'_, R>, set: &Set<R>) -> BTreeSet<usize> {
+        let mut nodes = self.nodes(set.files(graph));
+        nodes.extend(
+            set.externals()
+                .map(|package| self.packages + place(package.index())),
+        );
+        nodes
     }
 
     /// Returns the nodes that a route from `from` of `hops` reaches, `from`
@@ -211,12 +233,14 @@ impl Quotient {
         let own = |held: &Held<R>| self.nodes(held.files.iter().copied());
         match &ask.target {
             Target::Static(set) => {
-                let to = self.nodes(asked.get(*set).into_iter().flat_map(|set| set.files(graph)));
+                let to = asked
+                    .get(*set)
+                    .map_or_else(BTreeSet::new, |set| self.targets(graph, set));
                 let from = ask.members.iter().flat_map(own).collect();
                 self.reached(&from, hops).is_disjoint(&to)
             }
             Target::PerMember(sets) => ask.members.iter().zip(sets).all(|(held, set)| {
-                let to = self.nodes(set.files(graph));
+                let to = self.targets(graph, set);
                 self.reached(&own(held), hops).is_disjoint(&to)
             }),
             Target::Members => {

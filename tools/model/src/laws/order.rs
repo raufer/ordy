@@ -5,7 +5,7 @@ use crate::graph::{Edges, File, Graph};
 use crate::rules::{
     Breach, Forbids, Form, Identity, Member, Plain, Proof, Rule, Subject, Universe,
 };
-use crate::selector::{Own, Selector};
+use crate::selector::{Node, Own, Selector};
 
 use super::harness::Case;
 use super::held::{law, met, refused};
@@ -109,7 +109,7 @@ fn chains<'b>(
     let (
         Identity::Forbid {
             member: Member::File(member),
-            reached,
+            reached: Node::File(reached),
             ..
         },
         Proof::Chain(chain),

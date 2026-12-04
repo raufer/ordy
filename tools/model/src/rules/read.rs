@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Edges, File, Files, Graph, chain};
-use crate::selector::{Binding, Reading, Selector, Unbound, evaluate, names};
+use crate::graph::{Edges, File, Files, Followed, Graph, Point, chain};
+use crate::selector::{Binding, Node, Reading, Selector, Unbound, evaluate, names, set};
 
 use super::breach::{Identity, Member, Proof};
 use super::rule::{Forbids, Form, Grain, Rule, Side, Subject};
@@ -15,8 +15,9 @@ type Members = Vec<(Member, Files)>;
 /// Returns the breaches that `reading` of `graph` finds of `rule`, each by
 /// its identity, with its proof, on the graph of the rule's universe (1.10)
 /// and the edges that the rule follows (1.9): a reach follows the rule's
-/// edges for what it is not given itself, and a forbid with `direct = true`
-/// judges what its members name (1.13, 1.14).
+/// edges for what it is not given itself, a forbid with `direct = true`
+/// judges what its members name (1.13, 1.14), and a forbid judges the
+/// external packages of its second set as its files (1.30, 1.31).
 ///
 /// # Errors
 ///
@@ -39,13 +40,10 @@ pub fn read(
             forbids,
         } => {
             let named = names(graph, reading, None);
+            let ways = (&routes, &named, &rule.followed);
             for hand in in_hand(subject, graph, reading)? {
-                for reached in evaluate(to, graph, reading, Some(hand.binding()))? {
-                    let target = Files::from([reached.clone()]);
-                    let proof = match forbids {
-                        Forbids::Reaching => chain(&hand.files, &target, &routes),
-                        Forbids::Naming => hop(&hand.files, &reached, &named),
-                    };
+                for reached in set(to, graph, reading, Some(hand.binding()))?.nodes(graph) {
+                    let proof = proved(graph, (&reached, *forbids), &hand.files, ways);
                     if let Some(route) = proof {
                         let identity = Identity::Forbid {
                             rule: id.clone(),
@@ -108,14 +106,89 @@ pub fn read(
     Ok(found)
 }
 
+/// Returns the proof that `files`, a member's, reach `reached` on
+/// `routes`, or, as `forbids` says, name it on `named`, the edges into
+/// packages those that `followed` follows: a chain, or one hop, to a file
+/// or into an external package (section 3's table); `None` where they do
+/// not.
+fn proved(
+    graph: &Graph,
+    (reached, forbids): (&Node, Forbids),
+    files: &Files,
+    (routes, named, followed): (&Edges, &Edges, &Followed),
+) -> Option<Vec<File>> {
+    match (reached, forbids) {
+        (Node::File(file), Forbids::Reaching) => chain(files, &Files::from([file.clone()]), routes),
+        (Node::File(file), Forbids::Naming) => hop(files, file, named),
+        (Node::External(_), _) if skips_packages() => None,
+        (Node::External(package), Forbids::Reaching) => {
+            into(graph, files, package, routes, followed)
+        }
+        (Node::External(package), Forbids::Naming) => {
+            naming_package(graph, files, package, followed.up_to)
+        }
+    }
+}
+
+/// Returns whether the model carries the fault that judges no external
+/// package of a forbid's second set; never outside the tests.
+fn skips_packages() -> bool {
+    #[cfg(test)]
+    {
+        use super::fault::{Fault, carries};
+        carries(Fault::ForbidsNoPackage)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Returns the chain from `files` into the external package `package`, on
+/// `routes` and the edges into it that `followed` follows: the chain to
+/// the files that have such an edge, and then the package, its last hop
+/// that edge (1.31; 3.17 of `docs/spec/graph.md`); `None` where no file of
+/// `files` reaches it.
+fn into(
+    graph: &Graph,
+    files: &Files,
+    package: &str,
+    routes: &Edges,
+    followed: &Followed,
+) -> Option<Vec<File>> {
+    let entering: Files = graph
+        .externals()
+        .iter()
+        .filter(|edge| edge.package == package && followed.follows_out(edge))
+        .map(|edge| edge.file.clone())
+        .collect();
+    let mut route = chain(files, &entering, routes)?;
+    route.push(package.to_owned());
+    Some(route)
+}
+
+/// Returns the edge by which a file of `files` names the external package
+/// `package` up to `point`, of those files the first by its path, as a
+/// chain of one hop into it (1.13, 1.30); `None` where none names it.
+fn naming_package(graph: &Graph, files: &Files, package: &str, point: Point) -> Option<Vec<File>> {
+    files
+        .iter()
+        .find(|file| {
+            graph.externals().iter().any(|edge| {
+                edge.file == **file && edge.package == package && point.includes(edge.loads)
+            })
+        })
+        .map(|file| vec![file.clone(), package.to_owned()])
+}
+
 /// Returns the edge by which a file of `files` names `reached`, of those
 /// files the first by its path, as a chain of one hop (section 3's table);
 /// `None` where none names it.
-fn hop(files: &Files, reached: &File, named: &Edges) -> Option<Vec<File>> {
+fn hop(files: &Files, reached: &str, named: &Edges) -> Option<Vec<File>> {
     files
         .iter()
-        .find(|file| named.contains(&((*file).clone(), reached.clone())))
-        .map(|file| vec![file.clone(), reached.clone()])
+        .find(|file| named.contains(&((*file).clone(), reached.to_owned())))
+        .map(|file| vec![file.clone(), reached.to_owned()])
 }
 
 /// Returns the members of `subject`, each with its files, in the order of

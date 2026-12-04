@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A breach: its identity, its proof and its certainty (sections 2 and 3 of `docs/spec/rules.md`).
 
-use graph::{Certainty, Edge, Role, Witness};
+use graph::{Certainty, Hop, Role, Witness};
 
 /// A member of a subject, by its file's path or its unit's name (1.4).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -22,20 +22,41 @@ impl Member {
     }
 }
 
+/// What a forbid's breach reaches, or names, beside its member: a file of
+/// the second set, by its path, or an external package of it, by its
+/// dotted name as the graph names it (2.1, 1.30).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Forbidden {
+    /// A file, by its path.
+    File(String),
+    /// An external package, by its dotted name.
+    Package(String),
+}
+
+impl Forbidden {
+    /// Returns its name: the file's path or the package's dotted name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::File(name) | Self::Package(name) => name,
+        }
+    }
+}
+
 /// What names a breach, one form each (2.1): text alone, no id of a graph,
 /// so that the breaches of two graphs compare by it. It holds no proof, no
 /// number and no certainty (2.3).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Identity {
-    /// A forbid's breach: the member, and the file of the second set that
-    /// it reaches, or names.
+    /// A forbid's breach: the member, and the file or the external package
+    /// of the second set that it reaches, or names.
     Forbid {
         /// The rule's id.
         rule: String,
         /// The member.
         member: Member,
-        /// The path of the file that it reaches or names.
-        reached: String,
+        /// The file or the package that it reaches or names.
+        reached: Forbidden,
     },
     /// An acyclic rule's breach: two members, each reaching the other.
     Acyclic {
@@ -58,7 +79,8 @@ impl Identity {
     }
 
     /// Returns what names the breach within its rule, in the order of 2.1's
-    /// table: a forbid's member and the file that it reaches; an acyclic
+    /// table: a forbid's member and the file or the package that it
+    /// reaches, by its name; an acyclic
     /// rule's two members, the first first. With the rule's id, it is the
     /// breach's identity.
     #[must_use]
@@ -66,7 +88,7 @@ impl Identity {
         match self {
             Self::Forbid {
                 member, reached, ..
-            } => [member.name(), reached],
+            } => [member.name(), reached.name()],
             Self::Acyclic { first, second, .. } => [first.name(), second.name()],
         }
     }
@@ -76,13 +98,14 @@ impl Identity {
 /// reading that found it (3.2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Proof<R: Role> {
-    /// A forbid's: the chain from the member's files to the file.
+    /// A forbid's: the chain from the member's files to the file, or to
+    /// the external package, its last hop the edge into it.
     Chain(Witness<R>),
     /// A forbid's with `direct = true`: the edge by which a file of the
-    /// member names the file, of the member's files that name it the one
-    /// whose path comes first, and of its edges to the file the one that
-    /// comes first (3.11 of `docs/spec/graph.md`).
-    Hop(Edge<R>),
+    /// member names the file or the package, of the member's files that
+    /// name it the one whose path comes first, and of its edges to it the
+    /// one that comes first (3.11 of `docs/spec/graph.md`).
+    Hop(Hop<R>),
     /// An acyclic rule's: the chain from the first member's files to the
     /// second's, and the chain back.
     Cycle {

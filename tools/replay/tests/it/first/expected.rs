@@ -20,8 +20,8 @@
 //! exactly those, and none where the key is not given.
 
 use model::{
-    Breach, Certainty, Declared, Files, Form, Grain, Holds, Identity, Member, OnUnits, Proof, Rule,
-    Selector, Side, State, Unmatched, Verdict,
+    Breach, Certainty, Declared, Files, Form, Grain, Holds, Identity, Member, Node, OnUnits, Proof,
+    Rule, Selector, Side, State, Unmatched, Verdict,
 };
 
 use super::fields::{At, Fields, Value, list, number, table, text, texts, truth, word};
@@ -235,7 +235,7 @@ fn breach(
             Identity::Forbid {
                 rule: id,
                 member: member(at, fields.required("member")?, subject.grain)?,
-                reached: text(at, fields.required("reached")?)?,
+                reached: Node::File(text(at, fields.required("reached")?)?),
             },
             Proof::Chain(texts(at, fields.required("chain")?)?),
         ),

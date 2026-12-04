@@ -2,6 +2,7 @@
 //! A breach: its identity, its proof and its certainty (sections 2 and 3 of `docs/spec/rules.md`).
 
 use crate::graph::{Certainty, File};
+use crate::selector::Node;
 
 use super::rule::Side;
 
@@ -18,15 +19,16 @@ pub enum Member {
 /// and no certainty (2.3).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Identity {
-    /// A forbid's breach: the member, and the file of the second set that it
-    /// reaches.
+    /// A forbid's breach: the member, and the file or the external package
+    /// of the second set that it reaches (1.5, 1.30).
     Forbid {
         /// The rule's id.
         rule: String,
         /// The member.
         member: Member,
-        /// The file that it reaches.
-        reached: File,
+        /// The file that it reaches, by its path, or the external package,
+        /// by its dotted name.
+        reached: Node,
     },
     /// An acyclic rule's breach: two members, each reaching the other.
     Acyclic {
@@ -52,7 +54,9 @@ pub enum Identity {
 /// What proves a breach, one form each (3.1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Proof {
-    /// A forbid's: the chain from the member's files to the file.
+    /// A forbid's: the chain from the member's files to the file, by its
+    /// files' paths, or to the external package, its last hop the edge into
+    /// it and its last node the package's dotted name.
     Chain(Vec<File>),
     /// An acyclic rule's: the chain from the first member's files to the
     /// second's, and back.

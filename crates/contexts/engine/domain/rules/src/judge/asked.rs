@@ -47,7 +47,7 @@ pub(crate) struct Asked<'bytes, R: Role> {
     universes: Vec<(Key, Option<Set<R>>)>,
     /// Where each set asked stands in `sets`.
     keys: BTreeMap<SetKey, usize>,
-    /// The sets asked, each of files alone.
+    /// The sets asked, each of files and external packages.
     sets: Vec<Set<R>>,
 }
 
@@ -128,7 +128,8 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
         }
     }
 
-    /// Returns the set numbered `at`, a set of files.
+    /// Returns the set numbered `at`, a set of files and external
+    /// packages.
     pub(crate) fn get(&self, at: usize) -> Option<&Set<R>> {
         self.sets.get(at)
     }
@@ -167,9 +168,9 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
         Ok(at)
     }
 
-    /// Returns the set of files that `selector` names within the universe
-    /// numbered `universe`, read at `signs`, with `binding` as the member in
-    /// hand; asked anew, and kept nowhere.
+    /// Returns the set of files and external packages that `selector`
+    /// names within the universe numbered `universe`, read at `signs`, with
+    /// `binding` as the member in hand; asked anew, and kept nowhere.
     ///
     /// # Errors
     ///
@@ -191,7 +192,7 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
             Some(files) => selector.set_within(graph, signs, binding, files)?,
             None => selector.set(graph, signs, binding)?,
         };
-        Ok(Set::of_files(set.files(graph), []))
+        Ok(Set::of_files(set.files(graph), set.externals()))
     }
 
     /// Returns the members of `subject` within the universe numbered

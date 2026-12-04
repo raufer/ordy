@@ -53,7 +53,7 @@ A **finding** is one breach that a run found (2.1 of [`rules.md`](rules.md)), as
 | `chain` | list | always | The breach's chain (3.6 of [`graph.md`](graph.md)), as one **hop** for each of its edges, in the route's order. The list is empty for a breach whose proof is no chain. |
 | `why` | text | when the rule says why it holds | Why the rule holds, as its author wrote it. |
 | `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it. |
-| `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file that it reaches; for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
+| `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file or the external package that it reaches or names (1.30 of [`rules.md`](rules.md)); for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
 
 A hop, the one shape of a hop wherever a chain is shown, as in the result of `why` (section 2 of [`questions.md`](questions.md)):
 

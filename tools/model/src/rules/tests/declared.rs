@@ -7,7 +7,7 @@ use crate::rules::{
     Declared, Forbids, Form, Grain, Identity, Member, Plain, Rule, Side, Subject, Universe,
     Unmatched, Verdict, declared, judge,
 };
-use crate::selector::{Selector, Unbound};
+use crate::selector::{Node, Selector, Unbound};
 
 use super::given::{files, graph, of_files};
 
@@ -256,7 +256,7 @@ fn a_rule_is_judged_whatever_of_its_declaration_matches_nothing() {
     let reaching = Identity::Forbid {
         rule: "rule".to_owned(),
         member: Member::File("a.py".to_owned()),
-        reached: "b.py".to_owned(),
+        reached: Node::File("b.py".to_owned()),
     };
     let identities: Vec<&Identity> = broken
         .breaches

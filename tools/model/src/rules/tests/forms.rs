@@ -7,7 +7,7 @@ use crate::rules::{
     Breach, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Universe,
     Verdict, judge,
 };
-use crate::selector::{Selector, Unbound};
+use crate::selector::{Node, Selector, Unbound};
 
 use super::given::{files, graph, of_files, of_units};
 
@@ -25,7 +25,7 @@ fn forbidden(member: Member, reached: &str) -> Identity {
     Identity::Forbid {
         rule: "rule".to_owned(),
         member,
-        reached: reached.to_owned(),
+        reached: Node::File(reached.to_owned()),
     }
 }
 

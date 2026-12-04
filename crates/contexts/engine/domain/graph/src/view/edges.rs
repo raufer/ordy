@@ -4,7 +4,7 @@
 use super::followed::Followed;
 use super::point::Point;
 use crate::edge::{Certainty, Edge, Loads, Manner};
-use crate::graph::Graph;
+use crate::graph::{External, Graph};
 use crate::id::{FileId, MechanismId, Role};
 use crate::kind::Kind;
 use crate::link::IMPORT_STATEMENT;
@@ -212,5 +212,19 @@ impl<'bytes, R: Role> View<'bytes, R> {
     /// order, that of the target sets that hold it and of their edge rows.
     pub fn edges_to(&self, file: FileId<R>) -> impl Iterator<Item = Edge<R>> + use<'_, 'bytes, R> {
         self.graph.edges_to(file).filter(|edge| self.follows(edge))
+    }
+
+    /// Returns the edges from `file` into external packages that the view
+    /// follows, by their package and then their hop word: up to its point,
+    /// where it names no mechanism or names the import statement, and none
+    /// from a file that it does not hold (3.17 of `docs/spec/selector.md`).
+    pub fn externals_from(
+        &self,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
+        let outward = self.outward().filter(|_| self.holds(file));
+        self.graph
+            .externals_from(file)
+            .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
     }
 }

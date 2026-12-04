@@ -7,7 +7,7 @@ use crate::rules::{
     Breach, Forbids, Form, Grain, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, Subject,
     Universe, Verdict, judge, on_units,
 };
-use crate::selector::Selector;
+use crate::selector::{Node, Selector};
 
 use super::given::{files, graph, of_files};
 
@@ -35,7 +35,7 @@ fn breach(
     let identity = Identity::Forbid {
         rule: "rule".to_owned(),
         member: Member::File(member.to_owned()),
-        reached: reached.to_owned(),
+        reached: Node::File(reached.to_owned()),
     };
     Breach {
         identity,
@@ -234,7 +234,7 @@ fn self_in_the_second_part_of_a_difference_names_the_member_as_the_other_reading
         identity: Identity::Forbid {
             rule: "rule".to_owned(),
             member: Member::Unit("u".to_owned()),
-            reached: reached.to_owned(),
+            reached: Node::File(reached.to_owned()),
         },
         proof: Proof::Chain(files(chain)),
         certainty: Possible,

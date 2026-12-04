@@ -13,8 +13,8 @@ mod reached;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use chain::hops;
 #[cfg(test)]
 pub(crate) use chain::{Asked, witness_by};
-pub use chain::{Hop, Witness, witness};
-pub(crate) use chain::{hops, shown};
+pub use chain::{Hop, Witness, shown, witness};
 pub use reached::{Reached, Way, reached};

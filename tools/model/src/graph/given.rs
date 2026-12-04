@@ -255,17 +255,18 @@ impl Graph {
     }
 
     /// Returns the graph of its source files alone: those files, the edges
-    /// between them, and each unit with its source files, a unit graph still
-    /// one (1.10 of `docs/spec/rules.md`).
+    /// between them, the edges into external packages from them, and each
+    /// unit with its source files, a unit graph still one (1.10 of
+    /// `docs/spec/rules.md`).
     #[must_use]
     pub fn sources(&self) -> Self {
         self.within(&self.files_of(Kind::Source))
     }
 
     /// Returns the graph of its files that are in `files` alone: those
-    /// files, each of its kind, the edges between them, and each unit with
-    /// its files among them, a unit graph still one, and no edge into an
-    /// external package (1.10 of `docs/spec/rules.md`).
+    /// files, each of its kind, the edges between them, the edges into
+    /// external packages from them, and each unit with its files among
+    /// them, a unit graph still one (1.10 of `docs/spec/rules.md`).
     #[must_use]
     pub fn within(&self, files: &Files) -> Self {
         let held = |file: &File| files.contains(file);
@@ -287,7 +288,12 @@ impl Graph {
                 })
                 .collect(),
             tests: kept(&self.tests),
-            externals: Vec::new(),
+            externals: self
+                .externals
+                .iter()
+                .filter(|edge| held(&edge.file))
+                .cloned()
+                .collect(),
             joined: self.joined,
         }
     }

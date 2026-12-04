@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The engine as an implementation of the reference model's pages: a model's graph frozen through a builder, a model's rule written in the engine's types through its selectors' canonical texts, and each answer read back into the model's types.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use graph::{
+    Builder, Certainty, Edge, Followed, Graph, Head, Hop, Kind, Loads, Node, Point, Selector,
+    Signs, Snapshot, Witness,
+};
+use model::graph::{Certainty as Sure, Files, IMPORT_STATEMENT, Kind as Of};
+use model::laws::{Implementation, Model};
+use model::rules::{
+    self, Breach, Declared, Holds, Identity, Judgment, OnUnits, Proof, Rule, State,
+};
+use model::{Selector as Drawn, Unbound};
+use ordy_rules as engine;
+
+/// The engine: each answer of the rules page from `ordy_rules` on a graph
+/// that `graph` froze. A selector that no text writes, as a reach
+/// given its own mechanisms, is asked of the model, which the graph crate's
+/// sets are held to elsewhere; a rule that holds one is not judged.
+pub(crate) struct Engine;
+
+/// Returns `graph` given to a builder and frozen, then opened.
+#[expect(
+    clippy::unwrap_used,
+    reason = "a graph that the model draws freezes, as the graph crate's laws hold; a refusal is a crash that the harness reports with its seed"
+)]
+fn frozen(graph: &model::Graph) -> Snapshot {
+    let mut builder = Builder::default();
+    for file in graph.files() {
+        let kind = match graph.kind(file) {
+            Of::Source => Kind::Source,
+            Of::Test => Kind::Test,
+        };
+        builder.file(file, kind);
+    }
+    for edge in graph.edges() {
+        builder.edge(
+            &edge.from,
+            &edge.to,
+            certainty(edge.certainty),
+            loads(edge.loads),
+            &edge.mechanism,
+            None,
+        );
+    }
+    for unit in graph.units() {
+        let files: Vec<&str> = unit.files.iter().map(String::as_str).collect();
+        builder.unit(&unit.name, &files);
+    }
+    for edge in graph.externals() {
+        builder.external(&edge.file, &edge.package, loads(edge.loads), None);
+    }
+    Snapshot::open(builder.freeze().unwrap().into_bytes()).unwrap()
+}
+
+/// Returns `certainty` in the engine's words.
+const fn certainty(certainty: Sure) -> Certainty {
+    match certainty {
+        Sure::Certain => Certainty::Certain,
+        Sure::Possible => Certainty::Possible,
+    }
+}
+
+/// Returns `certainty` in the model's words.
+const fn sure(certainty: Certainty) -> Sure {
+    match certainty {
+        Certainty::Certain => Sure::Certain,
+        Certainty::Possible => Sure::Possible,
+    }
+}
+
+/// Returns `loads` in the engine's words.
+const fn loads(loads: model::graph::Loads) -> Loads {
+    match loads {
+        model::graph::Loads::AtImport => Loads::AtImport,
+        model::graph::Loads::Later => Loads::Later,
+        model::graph::Loads::ForTypes => Loads::ForTypes,
+    }
+}
+
+/// Returns `point` in the engine's words.
+const fn point(point: model::graph::Point) -> Point {
+    match point {
+        model::graph::Point::AtImport => Point::AtImport,
+        model::graph::Point::Loaded => Point::Loaded,
+        model::graph::Point::Mentioned => Point::Mentioned,
+    }
+}
+
+/// Returns the engine's selector of `selector`, read from its canonical
+/// text; none where no text writes it.
+fn selector(selector: &Drawn) -> Option<Selector> {
+    Selector::read(&model::selector::canonical(selector)?, "").ok()
+}
+
+/// Returns the model's selector that `plain` names a universe by.
+fn plain(plain: &rules::Plain) -> Drawn {
+    let boxed = |part: &rules::Plain| Box::new(self::plain(part));
+    match plain {
+        rules::Plain::Paths(paths) => Drawn::Paths(paths.clone()),
+        rules::Plain::Unit(name) => Drawn::Unit(name.clone()),
+        rules::Plain::Kind(kind) => Drawn::Kind(*kind),
+        rules::Plain::Union(one, other) => Drawn::Union(boxed(one), boxed(other)),
+        rules::Plain::Intersection(one, other) => Drawn::Intersection(boxed(one), boxed(other)),
+        rules::Plain::Difference(one, other) => Drawn::Difference(boxed(one), boxed(other)),
+        rules::Plain::Units(part) => Drawn::Units(boxed(part)),
+        rules::Plain::Files(part) => Drawn::Files(boxed(part)),
+    }
+}
+
+/// Returns `rule` in the engine's types; none where it is a bound, or a
+/// selector of it has no text.
+pub(crate) fn rule(rule: &Rule) -> Option<engine::Rule> {
+    let subject = |subject: &rules::Subject| {
+        Some(engine::Subject {
+            set: selector(&subject.set)?,
+            grain: match subject.grain {
+                rules::Grain::Files => engine::Grain::Files,
+                rules::Grain::Units => engine::Grain::Units,
+            },
+        })
+    };
+    let form = match &rule.form {
+        rules::Form::Forbid {
+            subject: of,
+            to,
+            forbids,
+        } => engine::Form::Forbid {
+            subject: subject(of)?,
+            to: selector(to)?,
+            forbids: match forbids {
+                rules::Forbids::Reaching => engine::Forbids::Reaching,
+                rules::Forbids::Naming => engine::Forbids::Naming,
+            },
+        },
+        rules::Form::Acyclic { subject: of } => engine::Form::Acyclic {
+            subject: subject(of)?,
+        },
+        rules::Form::Bound { .. } => return None,
+    };
+    let universe = match &rule.universe {
+        rules::Universe::Sources => engine::Universe::Sources,
+        rules::Universe::WithTests => engine::Universe::WithTests,
+        rules::Universe::Named(set) => {
+            engine::Universe::Named(engine::Named::of(selector(&plain(set))?)?)
+        }
+    };
+    let labels: Vec<&str> = rule
+        .followed
+        .mechanisms
+        .iter()
+        .flatten()
+        .map(String::as_str)
+        .collect();
+    Some(engine::Rule {
+        id: rule.id.clone(),
+        form,
+        followed: Followed::naming(point(rule.followed.up_to), &labels),
+        universe,
+    })
+}
+
+/// Returns `rule` in the engine's types, for a rule that the engine judges.
+#[expect(
+    clippy::panic,
+    reason = "a law asks only the rules that the engine judges; another is a crash that the harness reports with its seed"
+)]
+fn judged(rule: &Rule) -> engine::Rule {
+    self::rule(rule)
+        .unwrap_or_else(|| panic!("a law asks only the rules that the engine judges: {rule:?}"))
+}
+
+/// Returns the paths of the nodes of `chain`, in the route's order.
+fn route(graph: &Graph<'_, Head>, chain: &Witness<Head>) -> Vec<String> {
+    let path = |node| match node {
+        Node::File(file) => graph.path(file).unwrap_or_default().to_owned(),
+        Node::External(package) => graph.external_name(package).unwrap_or_default().to_owned(),
+    };
+    std::iter::once(chain.start)
+        .chain(chain.hops.iter().map(Hop::to))
+        .map(path)
+        .collect()
+}
+
+/// Returns the paths of the files of `edge`, the one hop that proves a
+/// breach of `rule` found as `certainty`, and after them its hop word and
+/// certainty where the model shows another hop between those files: on
+/// the graph of the rule's universe in `model`, read at `certainty`, by
+/// the import statements up to the rule's point (3.1 and 3.2 of
+/// `docs/spec/rules.md`, 3.11 of `docs/spec/graph.md`).
+fn hop(
+    graph: &Graph<'_, Head>,
+    model: &model::Graph,
+    rule: &Rule,
+    edge: &Edge<Head>,
+    certainty: Sure,
+) -> Vec<String> {
+    let mut paths: Vec<String> = [edge.from, edge.to]
+        .map(|file| graph.path(file).unwrap_or_default().to_owned())
+        .to_vec();
+    let followed = model::graph::Followed {
+        up_to: rule.followed.up_to,
+        mechanisms: Some(BTreeSet::from([IMPORT_STATEMENT.to_owned()])),
+    };
+    let shown = match paths.as_slice() {
+        [from, to] => model::witness::shown(
+            &rule.universe.of(model),
+            certainty,
+            &followed,
+            from,
+            &model::Node::File(to.clone()),
+        ),
+        _ => None,
+    };
+    let same = shown.is_some_and(|hop| {
+        (self::loads(hop.loads), self::certainty(hop.certainty)) == (edge.loads, edge.certainty)
+    });
+    if !same {
+        paths.push(format!("shown by {:?}, {:?}", edge.loads, edge.certainty));
+    }
+    paths
+}
+
+/// Returns `member` in the model's words.
+fn member(member: &engine::Member) -> rules::Member {
+    match member {
+        engine::Member::File(path) => rules::Member::File(path.clone()),
+        engine::Member::Unit(name) => rules::Member::Unit(name.clone()),
+    }
+}
+
+/// Returns `judgment` of the engine, of `rule` on `model`, in the model's
+/// words; a hop that proves a breach is the model's, or its paths are
+/// followed by what it shows.
+pub(crate) fn judgment(
+    graph: &Graph<'_, Head>,
+    model: &model::Graph,
+    rule: &Rule,
+    judgment: &engine::Judgment<Head>,
+) -> Judgment {
+    let breaches = judgment
+        .breaches
+        .iter()
+        .map(|breach| Breach {
+            identity: match &breach.identity {
+                engine::Identity::Forbid {
+                    rule,
+                    member: of,
+                    reached,
+                } => Identity::Forbid {
+                    rule: rule.clone(),
+                    member: member(of),
+                    reached: reached.clone(),
+                },
+                engine::Identity::Acyclic {
+                    rule,
+                    first,
+                    second,
+                } => Identity::Acyclic {
+                    rule: rule.clone(),
+                    first: member(first),
+                    second: member(second),
+                },
+            },
+            proof: match &breach.proof {
+                engine::Proof::Chain(chain) => Proof::Chain(route(graph, chain)),
+                engine::Proof::Hop(edge) => {
+                    Proof::Chain(hop(graph, model, rule, edge, sure(breach.certainty)))
+                }
+                engine::Proof::Cycle { there, back } => Proof::Cycle {
+                    there: route(graph, there),
+                    back: route(graph, back),
+                },
+            },
+            certainty: sure(breach.certainty),
+        })
+        .collect();
+    Judgment {
+        verdict: match judgment.verdict {
+            engine::Verdict::Kept => rules::Verdict::Kept,
+            engine::Verdict::PossiblyBroken => rules::Verdict::PossiblyBroken,
+            engine::Verdict::Broken => rules::Verdict::Broken,
+        },
+        breaches,
+    }
+}
+
+/// Returns the model's unbound for the graph's.
+const fn unbound(_: graph::Unbound) -> Unbound {
+    Unbound
+}
+
+impl Implementation for Engine {
+    fn select(&self, graph: &model::Graph, drawn: &Drawn) -> Result<Files, Unbound> {
+        let Some(asked) = selector(drawn) else {
+            return Model.select(graph, drawn);
+        };
+        let snapshot = frozen(graph);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let every = Followed::up_to(Point::Mentioned);
+        let signs = Signs {
+            positive: Certainty::Possible,
+            negative: Certainty::Certain,
+            followed: &every,
+        };
+        let set = asked.set(&graph, signs, None).map_err(unbound)?;
+        Ok(set
+            .files(&graph)
+            .filter_map(|file| graph.path(file).map(str::to_owned))
+            .collect())
+    }
+
+    fn judges(&self, rule: &Rule) -> bool {
+        self::rule(rule).is_some()
+    }
+
+    fn judge(&self, model: &model::Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        let snapshot = frozen(model);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let judged = engine::judge(&graph, &judged(rule)).map_err(unbound)?;
+        Ok(judgment(&graph, model, rule, &judged))
+    }
+
+    fn holds(&self, rule: &Rule) -> Holds {
+        match engine::holds(&judged(rule)) {
+            engine::Holds::OnSmaller => Holds::OnSmaller,
+            engine::Holds::OnLarger => Holds::OnLarger,
+            engine::Holds::OnBoth => Holds::OnBoth,
+            engine::Holds::Unknown => Holds::Unknown,
+        }
+    }
+
+    fn on_units(&self, graph: &model::Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+        let snapshot = frozen(graph);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        Ok(
+            match engine::on_units(&graph, &judged(rule)).map_err(unbound)? {
+                engine::OnUnits::Kept => OnUnits::Kept,
+                engine::OnUnits::NotShown => OnUnits::NotShown,
+                engine::OnUnits::FilesAlone => OnUnits::FilesAlone,
+            },
+        )
+    }
+
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &model::Graph,
+        head: &model::Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        let on_base = self.judge(base, rule)?;
+        let on_lenient: BTreeMap<Identity, Proof> = on_base
+            .breaches
+            .iter()
+            .filter(|breach| breach.certainty == Sure::Certain)
+            .map(|breach| (breach.identity.clone(), breach.proof.clone()))
+            .collect();
+        let on_strict: BTreeMap<Identity, Proof> = on_base
+            .breaches
+            .into_iter()
+            .map(|breach| (breach.identity, breach.proof))
+            .collect();
+        Ok(self
+            .judge(head, rule)?
+            .breaches
+            .into_iter()
+            .map(|breach| {
+                let state = rules::state(&breach, &on_strict, &on_lenient);
+                (breach, state)
+            })
+            .collect())
+    }
+
+    fn declared(
+        &self,
+        rule: &Rule,
+        _base: Option<&model::Graph>,
+        head: &model::Graph,
+    ) -> Result<Declared, Unbound> {
+        let snapshot = frozen(head);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let found = engine::declared(&judged(rule), &graph).map_err(unbound)?;
+        Ok(found
+            .into_iter()
+            .map(|unmatched| match unmatched {
+                engine::Unmatched::Path(path) => rules::Unmatched::Path(path),
+                engine::Unmatched::Unit(name) => rules::Unmatched::Unit(name),
+                engine::Unmatched::Rule => rules::Unmatched::Rule,
+            })
+            .collect())
+    }
+}

@@ -31,8 +31,20 @@ pub fn a_wider_universe_is_stricter_or_looser_as_the_form_says(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let drawn = strategy::rule(random, &graph);
-    let (narrower, wider) = strategy::nested(random, &graph);
+    let drawn = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &graph)
+    });
+    let with = |universe: &Universe| Rule {
+        universe: universe.clone(),
+        ..drawn.clone()
+    };
+    let (narrower, wider) = strategy::until(
+        random,
+        |(narrower, wider)| {
+            implementation.judges(&with(narrower)) && implementation.judges(&with(wider))
+        },
+        |random| strategy::nested(random, &graph),
+    );
     held_with_both(implementation, &graph, &drawn, (narrower, wider))
 }
 

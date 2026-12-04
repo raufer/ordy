@@ -34,7 +34,9 @@ pub fn a_head_is_compared_with_its_base_by_identity(
 ) -> Result<Case, String> {
     let base = strategy::graph(random, Mix::Mixed);
     let head = strategy::changed(random, &base);
-    let rule = strategy::rule(random, &base);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &base)
+    });
     let compared = implementation
         .compare(&rule, &base, &head)
         .map_err(|_| refused(&rule))?;

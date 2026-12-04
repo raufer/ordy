@@ -51,7 +51,7 @@ fn holds_where_it_says(
     draw: fn(&mut Random, &Graph) -> Rule,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::AllCertain);
-    let rule = draw(random, &graph);
+    let rule = strategy::judged(random, implementation, |random| draw(random, &graph));
     let smaller = strategy::smaller(random, &graph);
     let larger = strategy::larger(random, &graph);
     let kept = |graph| {

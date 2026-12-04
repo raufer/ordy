@@ -142,6 +142,15 @@ impl<R: Role> Set<R> {
         })
     }
 
+    /// Returns the set of files with those of `files` alone, and its
+    /// external packages; a set of units as it is.
+    pub(super) fn held(self, files: &Row<FileId<R>>) -> Self {
+        match self.0 {
+            Sort::Files(own, externals) => Self(Sort::Files(own.intersection(files), externals)),
+            Sort::Units(units) => Self(Sort::Units(units)),
+        }
+    }
+
     /// Returns the files and the external packages of the set on `graph`:
     /// its own, or the files of its units, for which it stands.
     fn nodes(&self, graph: &Graph<'_, R>) -> Nodes<R> {

@@ -171,27 +171,35 @@ fn a_set_to_avoid_takes_the_other_sign_and_units_and_files_keep_theirs() {
     );
 }
 
-/// A rule judges files alone, whatever its sets hold of external packages.
+/// The graph that a rule judges keeps the edges into external packages from its own files, and none from a file outside its universe.
 ///
-/// Scenario: a graph whose `app/a.py` names `httpx` is judged by each universe, the source files, both kinds, and the folder of the file named.
+/// Scenario: a graph whose `app/a.py` names `httpx` and whose `lib/c.py` names `yaml` is judged by each universe: the source files, both kinds, and the folder `app`.
 ///
 /// Expected behavior:
-/// - the graph that each judges has no edge into a package.
+/// - the source files and both kinds keep both edges into a package;
+/// - the folder `app` keeps `app/a.py`'s edge into `httpx` alone.
 #[test]
-fn the_graph_that_a_rule_judges_has_no_external_package() {
+fn the_graph_that_a_rule_judges_keeps_the_edges_into_packages_of_its_own_files() {
+    let outward = |file: &str, package: &str| crate::graph::External {
+        file: file.to_owned(),
+        package: package.to_owned(),
+        loads: crate::graph::Loads::AtImport,
+    };
     let graph = graph()
-        .with_externals(vec![crate::graph::External {
-            file: "app/a.py".to_owned(),
-            package: "httpx".to_owned(),
-            loads: crate::graph::Loads::AtImport,
-        }])
+        .with_externals(vec![
+            outward("app/a.py", "httpx"),
+            outward("lib/c.py", "yaml"),
+        ])
         .unwrap();
+    let both = [outward("app/a.py", "httpx"), outward("lib/c.py", "yaml")];
 
-    for universe in [
-        Universe::Sources,
-        Universe::WithTests,
-        Universe::Named(Plain::paths(&["app"])),
-    ] {
-        assert_eq!(universe.of(&graph).externals(), [], "{universe:?}");
+    for universe in [Universe::Sources, Universe::WithTests] {
+        assert_eq!(universe.of(&graph).externals(), both, "{universe:?}");
     }
+    assert_eq!(
+        Universe::Named(Plain::paths(&["app"]))
+            .of(&graph)
+            .externals(),
+        [outward("app/a.py", "httpx")]
+    );
 }

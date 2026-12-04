@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The engine held to each law of the rules page that it answers, on the graphs and rules that the reference model's strategies draw: only the rules that it judges, forbids and acyclic rules whose selectors a text writes.
+
+use model::laws::{
+    self, Implementation, Mix, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
+    a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says,
+    a_rule_judges_no_file_outside_the_universe_that_it_names,
+    a_rule_that_says_nothing_never_judges_a_test,
+    a_wider_universe_is_stricter_or_looser_as_the_form_says, check,
+    lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
+    no_answer_depends_on_order, the_unit_graph_proves_kept_alone, verdicts_are_three_valued,
+    what_a_file_names_it_reaches, what_matches_nothing_is_read_from_the_head_and_no_edge,
+};
+use model::rules::Form;
+
+use crate::engine::Engine;
+
+/// The seeds that each law runs over.
+const SEEDS: std::ops::Range<u64> = 0..1000;
+
+/// Returns whether `outcome` is a law that held, on enough cases able to
+/// fail.
+const fn held(outcome: &Outcome) -> bool {
+    matches!(outcome, Outcome::Held { .. })
+}
+
+/// The engine judges most of the rules that the strategy draws: every forbid and acyclic rule whose selectors a text writes, and no bound.
+///
+/// Scenario: over the seeds 0 to 999, a graph with certain and possible edges and a rule are drawn by `laws::graph` and `laws::rule`, and the engine is asked whether it judges the rule.
+///
+/// Expected behavior:
+/// - it judges no bound;
+/// - it judges three in five or more of the forbids and acyclic rules drawn, so that the laws below are held on most of the rules of those forms.
+#[test]
+fn the_engine_judges_the_forbids_and_acyclic_rules_whose_selectors_a_text_writes() {
+    let (mut bounds, mut forms, mut taken) = (0, 0, 0);
+    for seed in SEEDS {
+        let mut random = Random::new(seed);
+        let graph = laws::graph(&mut random, Mix::Mixed);
+        let rule = laws::rule(&mut random, &graph);
+        let judges = Engine.judges(&rule);
+        match rule.form {
+            Form::Bound { .. } => bounds += usize::from(judges),
+            Form::Forbid { .. } | Form::Acyclic { .. } => {
+                forms += 1;
+                taken += usize::from(judges);
+            }
+        }
+    }
+
+    assert_eq!(bounds, 0);
+    assert!(taken * 5 >= forms * 3, "{taken} of {forms}");
+}
+
+/// The engine lists every breach of a rule as the model does, with its certainty, its proof and its state against a base.
+///
+/// Scenario: `lists_every_breach_as_the_model_does` runs on the engine over the seeds 0 to 999: a rule that the engine judges, drawn on a base with certain and possible edges, and a head changed from it.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn the_engine_lists_every_breach_as_the_model_does() {
+    let outcome = check(SEEDS, |random| {
+        lists_every_breach_as_the_model_does(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// The engine's three verdicts hold: what its strict reading keeps is kept on every graph between, and what its lenient reading breaks is broken there.
+///
+/// Scenario: `verdicts_are_three_valued` runs on the engine over the seeds 0 to 999, on graphs with certain and possible edges.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn the_engine_s_verdicts_are_three_valued() {
+    let outcome = check(SEEDS, |random| verdicts_are_three_valued(&Engine, random));
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// The engine names each breach in its form's canonical identity.
+///
+/// Scenario: `names_each_breach_in_its_canonical_form` runs on the engine over the seeds 0 to 999.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn the_engine_names_each_breach_in_its_canonical_form() {
+    let outcome = check(SEEDS, |random| {
+        names_each_breach_in_its_canonical_form(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// No answer of the engine depends on the order of the graph's content or of a rule's paths.
+///
+/// Scenario: `no_answer_depends_on_order` runs on the engine over the seeds 0 to 999, each graph and rule given again in another order.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn no_answer_of_the_engine_depends_on_order() {
+    let outcome = check(SEEDS, |random| no_answer_depends_on_order(&Engine, random));
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// A rule that the engine signs as holding on smaller or on larger graphs holds there.
+///
+/// Scenario: `a_rule_holds_where_its_sign_says` runs on the engine over the seeds 0 to 999, on graphs with certain edges alone and a smaller and a larger one of the same files.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn a_rule_holds_where_the_engine_s_sign_says() {
+    let outcome = check(SEEDS, |random| {
+        a_rule_holds_where_its_sign_says(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// What the engine's unit graph shows kept is kept on the graph, and a rule that does not hold on smaller graphs is judged on the graph alone.
+///
+/// Scenario: `the_unit_graph_proves_kept_alone` runs on the engine over the seeds 0 to 999, on graphs with units and certain and possible edges.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn the_engine_s_unit_graph_proves_kept_alone() {
+    let outcome = check(SEEDS, |random| {
+        the_unit_graph_proves_kept_alone(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// The engine compares a head's breaches with a base's by their identity alone.
+///
+/// Scenario: `a_head_is_compared_with_its_base_by_identity` runs on the engine over the seeds 0 to 999, a head changed from each base.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn the_engine_compares_a_head_with_its_base_by_identity() {
+    let outcome = check(SEEDS, |random| {
+        a_head_is_compared_with_its_base_by_identity(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// A later point never makes the engine follow fewer edges in a rule.
+///
+/// Scenario: `a_later_point_never_follows_fewer_edges` runs on the engine over the seeds 0 to 999, on graphs with edges of each hop word and mechanism.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn a_later_point_never_makes_the_engine_follow_fewer_edges() {
+    let outcome = check(SEEDS, |random| {
+        a_later_point_never_follows_fewer_edges(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// What a file names, it reaches: the engine's forbid with `direct = true` finds no breach that the same forbid on loads does not.
+///
+/// Scenario: `what_a_file_names_it_reaches` runs on the engine over the seeds 0 to 999.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn what_a_file_names_the_engine_finds_it_reaches() {
+    let outcome = check(SEEDS, |random| {
+        what_a_file_names_it_reaches(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// A rule that says nothing of tests never judges a test file in the engine.
+///
+/// Scenario: `a_rule_that_says_nothing_never_judges_a_test` runs on the engine over the seeds 0 to 999, on graphs with test files and the same graphs with their test files' edges changed.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn a_rule_that_says_nothing_never_judges_a_test_in_the_engine() {
+    let outcome = check(SEEDS, |random| {
+        a_rule_that_says_nothing_never_judges_a_test(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// A rule that names its universe judges no file outside it in the engine.
+///
+/// Scenario: `a_rule_judges_no_file_outside_the_universe_that_it_names` runs on the engine over the seeds 0 to 999, on graphs with test files and the same graphs with the edges of the files left out changed.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn a_rule_judges_no_file_outside_its_named_universe_in_the_engine() {
+    let outcome = check(SEEDS, |random| {
+        a_rule_judges_no_file_outside_the_universe_that_it_names(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// A wider universe makes the engine's rule stricter or looser as its form says.
+///
+/// Scenario: `a_wider_universe_is_stricter_or_looser_as_the_form_says` runs on the engine over the seeds 0 to 999, each rule judged within two nested universes.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn a_wider_universe_makes_the_engine_s_rule_stricter_or_looser_as_its_form_says() {
+    let outcome = check(SEEDS, |random| {
+        a_wider_universe_is_stricter_or_looser_as_the_form_says(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// What of a declaration matches nothing the engine reads from the head and from no edge.
+///
+/// Scenario: `what_matches_nothing_is_read_from_the_head_and_no_edge` runs on the engine over the seeds 0 to 999, a head and a base lacking some files of a drawn graph.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn what_matches_nothing_the_engine_reads_from_the_head_and_no_edge() {
+    let outcome = check(SEEDS, |random| {
+        what_matches_nothing_is_read_from_the_head_and_no_edge(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}

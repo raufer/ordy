@@ -28,7 +28,9 @@ pub fn the_unit_graph_proves_kept_alone(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let rule = strategy::rule(random, &graph);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &graph)
+    });
     let shown = implementation
         .on_units(&graph, &rule)
         .map_err(|_| refused(&rule))?;

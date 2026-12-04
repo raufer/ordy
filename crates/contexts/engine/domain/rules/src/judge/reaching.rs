@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A group of forbids and acyclic rules that follow one view, judged on one closure of it: a column for each distinct second set, for each member's own second set, and for each member of an acyclic rule; a member is hit where its files' components have the column, and each breach of a hit member is proved by its chain, from one search for each member's files, whatever rules ask them (1.5, 1.6, 3.1 and 3.2 of `docs/spec/rules.md`).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use graph::{Closure, FileId, Node, Role, Set, View, Witness};
+
+use super::asked::{Asked, Held};
+use super::plan::{Ask, Target};
+use super::units;
+use crate::breach::{Identity, Proof};
+use crate::rule::Rule;
+use crate::verdict::Found;
+
+/// Where an ask's columns stand among the closure's.
+enum Placed {
+    /// One column for every member.
+    Static(usize),
+    /// One column for each member, from this one on, in their order.
+    Each(usize),
+}
+
+/// Returns what the view `view` finds of each rule of `asks`, by the
+/// rule's place in `rules`: first, where a closure on files would take
+/// more than `pays` words, the rules that the unit graph shows kept are
+/// found to have no breach and are taken out of the closure.
+pub(super) fn found<R: Role>(
+    asked: &Asked<'_, R>,
+    rules: &[Rule],
+    view: &View<'_, R>,
+    asks: Vec<Ask<R>>,
+    pays: usize,
+) -> Vec<(usize, Found<R>)> {
+    let files = view.graph().files().len();
+    let words = columns_asked(&asks).div_ceil(64).saturating_mul(files);
+    let (mut found, asks) = if words > pays {
+        units::sifted(asked, view, asks)
+    } else {
+        (Vec::new(), asks)
+    };
+    let (columns, placed) = placed(asked, &asks);
+    let closure = view.closure(&columns);
+    let judged = Judged {
+        view,
+        closure: &closure,
+        columns: &columns,
+    };
+    let hits: Vec<(&Held<R>, usize)> = asks
+        .iter()
+        .zip(&placed)
+        .filter(|(ask, _)| !matches!(ask.target, Target::Members))
+        .flat_map(|(ask, placed)| {
+            let members = ask.members.iter().enumerate();
+            members.map(move |(member, held)| (held, placed.column(member)))
+        })
+        .filter(|(held, column)| judged.hit(held, *column))
+        .collect();
+    let chains = judged.searched(&hits);
+    for (ask, placed) in asks.iter().zip(placed) {
+        let id = rules.get(ask.rule).map_or("", |rule| rule.id.as_str());
+        let one = match (&ask.target, &placed) {
+            (Target::Members, Placed::Each(first)) => judged.acyclic(id, &ask.members, *first),
+            (Target::Static(_), Placed::Static(_)) | (Target::PerMember(_), Placed::Each(_)) => {
+                judged.forbid(id, &ask.members, &placed, &chains)
+            }
+            (Target::Static(_) | Target::PerMember(_) | Target::Members, _) => Found::new(),
+        };
+        found.push((ask.rule, one));
+    }
+    found
+}
+
+/// Returns the closure's columns that `asks` ask, a second set asked by
+/// several once, and where each ask's columns stand among them.
+fn placed<R: Role>(asked: &Asked<'_, R>, asks: &[Ask<R>]) -> (Vec<Set<R>>, Vec<Placed>) {
+    let mut columns: Vec<Set<R>> = Vec::new();
+    let mut statics: BTreeMap<usize, usize> = BTreeMap::new();
+    let placed = asks
+        .iter()
+        .map(|ask| match &ask.target {
+            Target::Static(set) => Placed::Static(*statics.entry(*set).or_insert_with(|| {
+                columns.push(
+                    asked
+                        .get(*set)
+                        .cloned()
+                        .unwrap_or_else(|| Set::of_files([], [])),
+                );
+                columns.len() - 1
+            })),
+            Target::PerMember(sets) => {
+                let first = columns.len();
+                columns.extend(sets.iter().cloned());
+                Placed::Each(first)
+            }
+            Target::Members => {
+                let first = columns.len();
+                let own = ask
+                    .members
+                    .iter()
+                    .map(|held| Set::of_files(held.files.iter().copied(), []));
+                columns.extend(own);
+                Placed::Each(first)
+            }
+        })
+        .collect();
+    (columns, placed)
+}
+
+impl Placed {
+    /// Returns the column of the second set of the member at `member`.
+    const fn column(&self, member: usize) -> usize {
+        match self {
+            Self::Static(column) => *column,
+            Self::Each(first) => *first + member,
+        }
+    }
+}
+
+/// The chains from each member's files that the closure says reach a
+/// column, to each file of those columns that they reach.
+type Searched<'a, R> = BTreeMap<&'a [FileId<R>], Vec<Witness<R>>>;
+
+/// Returns how many columns `asks` ask of a closure, a second set asked
+/// by several counted for each: at least as many as the closure takes.
+fn columns_asked<R: Role>(asks: &[Ask<R>]) -> usize {
+    asks.iter()
+        .map(|ask| match &ask.target {
+            Target::Static(_) => 1,
+            Target::PerMember(sets) => sets.len(),
+            Target::Members => ask.members.len(),
+        })
+        .sum()
+}
+
+/// A view, its closure on some columns, and the columns.
+struct Judged<'j, 'bytes, R: Role> {
+    /// The view.
+    view: &'j View<'bytes, R>,
+    /// Its closure.
+    closure: &'j Closure<R>,
+    /// The columns, each a set of files.
+    columns: &'j [Set<R>],
+}
+
+impl<R: Role> Judged<'_, '_, R> {
+    /// Returns whether a file of `held` reaches the column `column`.
+    fn hit(&self, held: &Held<R>, column: usize) -> bool {
+        held.files
+            .iter()
+            .any(|file| self.closure.reaches(*file, column))
+    }
+
+    /// Returns the chains of each member of `hits`, by its files: one
+    /// search from the files, whatever rules ask them, to every file of
+    /// the columns that they reach (3.2).
+    fn searched<'a>(&self, hits: &[(&'a Held<R>, usize)]) -> Searched<'a, R> {
+        let mut wanted: BTreeMap<&'a [FileId<R>], BTreeSet<usize>> = BTreeMap::new();
+        for (held, column) in hits {
+            wanted
+                .entry(held.files.as_slice())
+                .or_default()
+                .insert(*column);
+        }
+        let graph = self.view.graph();
+        let none = Set::of_files([], []);
+        wanted
+            .into_iter()
+            .map(|(files, columns)| {
+                let to: BTreeSet<FileId<R>> = columns
+                    .iter()
+                    .filter_map(|column| self.columns.get(*column))
+                    .flat_map(|set| set.files(&graph))
+                    .collect();
+                let from = Set::of_files(files.iter().copied(), []);
+                (
+                    files,
+                    self.view.chains(&from, &Set::of_files(to, []), &none),
+                )
+            })
+            .collect()
+    }
+
+    /// Returns the breaches of the forbid `id` on loads, whose members are
+    /// `members`, each with its second set's column as `placed` says: each
+    /// member whose files reach its column is hit, and each file of the
+    /// column that one of its `chains` ends at is a breach, proved by that
+    /// chain.
+    fn forbid(
+        &self,
+        id: &str,
+        members: &[Held<R>],
+        placed: &Placed,
+        chains: &Searched<'_, R>,
+    ) -> Found<R> {
+        let graph = self.view.graph();
+        let mut found = Found::new();
+        for (at, held) in members.iter().enumerate() {
+            let column = placed.column(at);
+            if !self.hit(held, column) {
+                continue;
+            }
+            let (Some(to), Some(chains)) =
+                (self.columns.get(column), chains.get(held.files.as_slice()))
+            else {
+                continue;
+            };
+            for chain in chains {
+                let Node::File(file) = chain.end() else {
+                    continue;
+                };
+                if !to.holds_file(&graph, file) {
+                    continue;
+                }
+                let identity = Identity::Forbid {
+                    rule: id.to_owned(),
+                    member: held.member.clone(),
+                    reached: graph.path(file).unwrap_or_default().to_owned(),
+                };
+                found.insert(identity, Proof::Chain(chain.clone()));
+            }
+        }
+        found
+    }
+
+    /// Returns the breaches of the acyclic rule `id`, whose members are
+    /// `members` and their own columns from `first` on: each pair of two
+    /// members whose columns each reaches, proved by the chain there and
+    /// the chain back.
+    fn acyclic(&self, id: &str, members: &[Held<R>], first: usize) -> Found<R> {
+        let reached: Vec<BTreeSet<usize>> = members
+            .iter()
+            .map(|held| {
+                held.files
+                    .iter()
+                    .flat_map(|file| self.closure.reached(*file))
+                    .filter_map(|column| column.checked_sub(first))
+                    .filter(|member| *member < members.len())
+                    .collect()
+            })
+            .collect();
+        let mut found = Found::new();
+        for (at, held) in members.iter().enumerate() {
+            let there_reached = reached.get(at);
+            for (other, back_held) in members.iter().enumerate().skip(at + 1) {
+                let both = there_reached.is_some_and(|set| set.contains(&other))
+                    && reached.get(other).is_some_and(|set| set.contains(&at));
+                if !both {
+                    continue;
+                }
+                let there = self.chain(held, back_held);
+                let back = self.chain(back_held, held);
+                if let (Some(there), Some(back)) = (there, back) {
+                    let identity = Identity::Acyclic {
+                        rule: id.to_owned(),
+                        first: held.member.clone(),
+                        second: back_held.member.clone(),
+                    };
+                    found.insert(identity, Proof::Cycle { there, back });
+                }
+            }
+        }
+        found
+    }
+
+    /// Returns the chain from the files of `from` to those of `to` on the
+    /// view: the shortest, and of the shortest the first (3.6 of
+    /// `docs/spec/graph.md`), the first of the chains to each of `to`'s
+    /// files.
+    fn chain(&self, from: &Held<R>, to: &Held<R>) -> Option<Witness<R>> {
+        let chains = self
+            .view
+            .chains(&own(from), &own(to), &Set::of_files([], []));
+        chains.into_iter().min_by(|one, other| {
+            let route = |chain: &Witness<R>| -> Vec<Node<R>> {
+                std::iter::once(chain.start)
+                    .chain(chain.hops.iter().map(graph::Hop::to))
+                    .collect()
+            };
+            (one.hops.len(), route(one)).cmp(&(other.hops.len(), route(other)))
+        })
+    }
+}
+
+/// Returns the set of the files of `held`.
+fn own<R: Role>(held: &Held<R>) -> Set<R> {
+    Set::of_files(held.files.iter().copied(), [])
+}

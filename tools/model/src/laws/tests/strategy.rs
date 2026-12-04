@@ -10,6 +10,8 @@ use crate::selector::Selector;
 
 use super::plants::rule_with_the_member_at_a_positive_place;
 
+mod judged;
+
 /// The seed ranges that the tests of the laws run over.
 const RANGES: [Range<u64>; 3] = [0..300, 0..1000, 0..2000];
 

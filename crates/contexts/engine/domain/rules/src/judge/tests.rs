@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The evaluator's own paths, each held against the judgment it gives without them: the unit graph asked first, against the closure on files alone (6.1 of `docs/spec/rules.md`); and a rule set judged at once, its sets, closures and proofs shared, against each rule judged alone.
+
+use graph::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector, Snapshot};
+use model::laws::Random;
+
+use super::whole::judged;
+use crate::rule::{Forbids, Form, Grain, Named, Rule, Subject, Universe};
+use crate::verdict::Verdict;
+
+/// The units of a drawn graph, each of three source files and a test file.
+const UNITS: [&str; 4] = ["u0", "u1", "u2", "u3"];
+
+/// Returns a graph drawn from `random`: the files of [`UNITS`], each unit
+/// with its files, an edge between two files once in a number of times
+/// drawn from 6 to 39, possible once in three, and an edge into `requests`
+/// from a file once in five.
+fn drawn(random: &mut Random) -> Snapshot {
+    let mut builder = Builder::default();
+    let mut paths = Vec::new();
+    for unit in UNITS {
+        let files = [0, 1, 2].map(|file| format!("{unit}/f{file}.py"));
+        let test = format!("{unit}/test_f.py");
+        for path in &files {
+            builder.file(path, Kind::Source);
+        }
+        builder.file(&test, Kind::Test);
+        let mut held: Vec<&str> = files.iter().map(String::as_str).collect();
+        held.push(&test);
+        builder.unit(unit, &held);
+        paths.extend(files);
+        paths.push(test);
+    }
+    let sparse = 6 + random.below(34);
+    for from in &paths {
+        let tos: Vec<&String> = paths
+            .iter()
+            .filter(|to| *to != from && random.one_in(sparse))
+            .collect();
+        for to in tos {
+            let sure = if random.one_in(3) {
+                Certainty::Possible
+            } else {
+                Certainty::Certain
+            };
+            builder.edge(from, to, sure, Loads::AtImport, "import statement", None);
+        }
+        if random.one_in(5) {
+            builder.external(from, "requests", Loads::AtImport, None);
+        }
+    }
+    Snapshot::open(builder.freeze().unwrap().into_bytes()).unwrap()
+}
+
+/// Returns the rules judged on each graph: forbids at both grains on what
+/// their members reach and name, two of them of the same members, of files, units and an external package,
+/// and acyclic rules at both grains, in each universe.
+fn rules() -> Vec<Rule> {
+    let read = |text: &str| Selector::read(text, "").unwrap();
+    let forbids = [
+        ("//u0", "//u2", Grain::Files, Forbids::Reaching),
+        ("//u0", "//u1", Grain::Files, Forbids::Reaching),
+        ("//u0 union //u1", "//u3", Grain::Units, Forbids::Reaching),
+        (
+            "kind:source",
+            "ext:requests",
+            Grain::Files,
+            Forbids::Reaching,
+        ),
+        (
+            "//u1",
+            "//u2 except //u2/f0.py",
+            Grain::Files,
+            Forbids::Reaching,
+        ),
+        ("//u1", "//u2", Grain::Units, Forbids::Naming),
+    ];
+    let mut forms: Vec<Form> = forbids
+        .into_iter()
+        .map(|(subject, to, grain, forbids)| Form::Forbid {
+            subject: Subject {
+                set: read(subject),
+                grain,
+            },
+            to: read(to),
+            forbids,
+        })
+        .collect();
+    for grain in [Grain::Files, Grain::Units] {
+        let subject = Subject {
+            set: read("//u0 union //u1 union //u2"),
+            grain,
+        };
+        forms.push(Form::Acyclic { subject });
+    }
+    let named = Named::of(read("//u0 union //u1 union //u3")).unwrap();
+    let universes = [
+        Universe::Sources,
+        Universe::WithTests,
+        Universe::Named(named),
+    ];
+    let mut rules = Vec::new();
+    for (at, universe) in universes.iter().enumerate() {
+        for (number, form) in forms.iter().enumerate() {
+            rules.push(Rule {
+                id: format!("r{at}-{number}"),
+                form: form.clone(),
+                followed: Followed::up_to(Point::Mentioned),
+                universe: universe.clone(),
+            });
+        }
+    }
+    rules
+}
+
+/// The unit graph asked first gives every rule the judgment that the closure on files alone gives.
+///
+/// Scenario: over the seeds 0 to 299, a graph of four units is drawn, dense or sparse, with certain and possible edges and edges into an external package; the rules of [`rules`] are judged on it twice, with the unit graph asked first of every group of rules, and never.
+///
+/// Expected behavior:
+/// - each rule's judgment is the same both ways: its verdict, and its breaches with their identities, proofs and certainties;
+/// - of the judgments, 1,000 or more are kept, which the unit graph may settle, and 1,000 or more broken or possibly broken.
+#[test]
+fn the_unit_graph_asked_first_gives_the_judgment_of_the_closure_on_files() {
+    let rules = rules();
+    let (mut kept, mut broken) = (0, 0);
+    for seed in 0..300 {
+        let snapshot = drawn(&mut Random::new(seed));
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+        let first = judged(&graph, &rules, 0);
+        let never = judged(&graph, &rules, usize::MAX);
+
+        assert_eq!(first, never, "{seed}");
+        for judgment in never.iter().flatten() {
+            kept += usize::from(judgment.verdict == Verdict::Kept);
+            broken += usize::from(judgment.verdict != Verdict::Kept);
+        }
+    }
+
+    assert!(kept >= 1000 && broken >= 1000, "{kept} {broken}");
+}
+
+/// A rule set judged at once gives each rule the judgment that it has judged alone.
+///
+/// Scenario: over the seeds 0 to 299, a graph of four units is drawn as above; the rules of [`rules`], which share sets, universes and views, are judged at once, and each again on its own.
+///
+/// Expected behavior:
+/// - each rule's judgment at once is its judgment alone: its verdict, and its breaches with their identities, proofs and certainties;
+/// - of the judgments, 1,000 or more are broken or possibly broken, so that the proofs searched once for a member that several rules ask are compared.
+#[test]
+fn a_rule_set_judged_at_once_gives_each_rule_its_judgment_alone() {
+    let rules = rules();
+    let mut broken = 0;
+    for seed in 0..300 {
+        let snapshot = drawn(&mut Random::new(seed));
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+        let at_once = judged(&graph, &rules, usize::MAX);
+        let alone: Vec<_> = rules
+            .iter()
+            .flat_map(|rule| judged(&graph, std::slice::from_ref(rule), usize::MAX))
+            .collect();
+
+        assert_eq!(at_once, alone, "{seed}");
+        broken += at_once
+            .iter()
+            .flatten()
+            .filter(|judgment| judgment.verdict != Verdict::Kept)
+            .count();
+    }
+
+    assert!(broken >= 1000, "{broken}");
+}

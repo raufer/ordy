@@ -34,7 +34,9 @@ pub fn lists_every_breach_as_the_model_does(
 ) -> Result<Case, String> {
     let base = strategy::graph(random, Mix::Mixed);
     let head = strategy::changed(random, &base);
-    let rule = strategy::rule(random, &base);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &base)
+    });
     let mut listed = false;
     for graph in [&base, &head] {
         let judged = implementation

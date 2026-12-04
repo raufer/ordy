@@ -36,7 +36,9 @@ pub fn no_answer_depends_on_order(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let rule = strategy::rule(random, &graph);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &graph)
+    });
     let graph_otherwise = strategy::shuffled(random, &graph);
     let rule_otherwise = shuffled_rule(random, &rule);
     let judgment = implementation

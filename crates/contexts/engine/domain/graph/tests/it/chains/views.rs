@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The witness on a view, held equal to the reference model's on drawn trees: within every file, the source files or a set drawn; on the certain graph alone and on the possible one; to a set and to each node of a set in one search; and on graphs whose edges stand in target sets, frozen with no line. The closure of each view on sets of files and external packages, held to the model's reach.
+//! The witness on a view, held equal to the reference model's on drawn trees: within every file, the source files or a set drawn; on the certain graph alone and on the possible one; to a set and to each node of a set in one search; the chain on the view's own graph; and on graphs whose edges stand in target sets, frozen with no line. The closure of each view on sets of files and external packages, held to the model's reach.
 
 use std::collections::BTreeSet;
 
@@ -64,9 +64,9 @@ impl Universe {
 
     /// Returns the graph that the model reads for a view of `graph` within
     /// the universe, read at `certainty`: the graph of its files alone,
-    /// with the edges into external packages from its files, and of the
-    /// certain edges alone on the certain graph; the model's refusal where
-    /// it makes no graph.
+    /// which holds the edges into external packages from its files, and of
+    /// the certain edges alone on the certain graph; the model's refusal
+    /// where it makes no graph.
     fn graph(
         &self,
         graph: &model::Graph,
@@ -80,15 +80,9 @@ impl Universe {
             .filter(|edge| certainty == Certainty::Possible || edge.certainty == Sure::Certain)
             .cloned()
             .collect();
-        let externals = graph
-            .externals()
-            .iter()
-            .filter(|edge| files.contains(&edge.file))
-            .cloned()
-            .collect();
         model::Graph::new(within.files().to_vec(), edges, within.units().to_vec())
             .and_then(|kept| kept.with_tests(within.tests().to_vec()))
-            .and_then(|kept| kept.with_externals(externals))
+            .and_then(|kept| kept.with_externals(within.externals().to_vec()))
     }
 
     /// Returns the nodes of `nodes` that the universe holds of `graph`:
@@ -183,6 +177,37 @@ fn of_model(case: &Case, chain: &Modelled, lines: Lines) -> Chain {
     (chain.start.clone(), hops)
 }
 
+/// Returns `read` with each of its edges between files made certain, so
+/// that the model's witness on it is the chain on the possible graph alone,
+/// the shortest route whether or not a certain one joins the two; the
+/// model's refusal where it makes no graph.
+fn flattened(read: &model::Graph) -> Result<model::Graph, model::Malformed> {
+    let edges: BTreeSet<Drawn> = read
+        .edges()
+        .iter()
+        .map(|edge| Drawn {
+            certainty: Sure::Certain,
+            ..edge.clone()
+        })
+        .collect();
+    model::Graph::new(
+        read.files().to_vec(),
+        edges.into_iter().collect(),
+        read.units().to_vec(),
+    )
+    .and_then(|kept| kept.with_tests(read.tests().to_vec()))
+    .and_then(|kept| kept.with_externals(read.externals().to_vec()))
+}
+
+/// A chain's route: its start, and the node that each hop goes to.
+type Route = (Named, Vec<Named>);
+
+/// Returns the route of `chain`, as a chain on [`flattened`]'s graph is
+/// compared: its edges made certain, it shows no hop as the view does.
+fn plain((start, hops): Chain) -> Route {
+    (start, hops.into_iter().map(|hop| hop.1).collect())
+}
+
 /// What a set of drawn questions holds of each sort, so that a law can
 /// say that it compared enough of each.
 #[derive(Default, Debug)]
@@ -195,6 +220,8 @@ struct Held {
     possible: usize,
     /// Witnesses to each node that one search gave two or more of.
     batched: usize,
+    /// Chains on a view's own graph shorter than its witness to that node.
+    shorter: usize,
     /// Files that the closure says reach a column by an edge or more.
     closed: usize,
     /// Of those, a column of one external package.
@@ -227,7 +254,8 @@ fn reach_of(read: &model::Graph, follows: &Follows, file: &str) -> Nodes {
 
 /// Asserts that the closure of `view` on each node of `to` alone, on `to`
 /// and on `from` gives each file of `case` what the model's reach of it on
-/// `read` meets, and adds what it compared to `held`.
+/// `read` meets, column by column and as the columns that it reaches, and
+/// adds what it compared to `held`.
 fn closed(
     case: &Case,
     (graph, view): (&Graph<'_, Head>, &View<'_, Head>),
@@ -247,6 +275,14 @@ fn closed(
         let Some(file) = graph.file(path) else {
             continue;
         };
+        let reached: Vec<usize> = closure.reached(file).collect();
+        let wanted: Vec<usize> = columns
+            .iter()
+            .enumerate()
+            .filter(|(_, nodes)| !reach.is_disjoint(nodes))
+            .map(|(column, _)| column)
+            .collect();
+        assert_eq!(reached, wanted, "{path}");
         for (column, nodes) in columns.iter().enumerate() {
             let wanted = !reach.is_disjoint(nodes);
 
@@ -315,6 +351,26 @@ fn asked(seed: u64, held: &mut Held) -> Result<(), String> {
                 held.possible += usize::from(hops.iter().any(|hop| hop.2 == Sure::Possible));
             }
             held.batched += usize::from(wanted.len() >= 2);
+            let flat = flattened(&read).map_err(|fault| format!("{fault:?}"))?;
+            let chains: Vec<Route> = view
+                .chains(&from_set, &to_set, &avoided_set)
+                .iter()
+                .map(|chain| plain(of_engine(&graph, chain, Lines::Dropped)))
+                .collect();
+            let shortest: Vec<Route> = to
+                .iter()
+                .filter_map(|node| {
+                    let to = Nodes::from([node.clone()]);
+                    Model.witness(&flat, &from, &to, &case.follows, &avoided)
+                })
+                .map(|chain| plain(of_model(&case, &chain, Lines::Dropped)))
+                .collect();
+            assert_eq!(chains, shortest, "{seed} {certainty:?} {lines:?}");
+            held.shorter += chains
+                .iter()
+                .zip(&each)
+                .filter(|(chain, witness)| chain.1.len() < witness.1.len())
+                .count();
             closed(&case, (&graph, &view), &read, [&from, &to], held);
         }
     }
@@ -333,13 +389,14 @@ fn asked_over(seeds: std::ops::Range<u64>) -> Result<Held, String> {
 
 /// A view's witness, and its witnesses to each node of a set, are the model's within each universe, on the certain graph and on the possible one, over the first quarter of the seeds.
 ///
-/// Scenario: over the seeds 0 to 624, a question is drawn as `chains.rs` draws it: a tree grown by certain edges, two sets and a set avoided, and what is followed; and a universe: every file, the source files, or a set of the files drawn, a third of the time each, of which the question's sets keep their files and every external package. The graph is frozen twice, each edge given a line, and with no line so that the edges from one file of one manner stand in target sets. On each, a view of the certain graph and one of the possible graph, within the universe, give the witness from the first set to the second, the witnesses to each node of the second, and the closure on each node of the second alone, on the second and on the first; the model is asked the same on the graph of the universe's files with the edges into packages from them, of the certain edges alone for the certain view.
+/// Scenario: over the seeds 0 to 624, a question is drawn as `chains.rs` draws it: a tree grown by certain edges, two sets and a set avoided, and what is followed; and a universe: every file, the source files, or a set of the files drawn, a third of the time each, of which the question's sets keep their files and every external package. The graph is frozen twice, each edge given a line, and with no line so that the edges from one file of one manner stand in target sets. On each, a view of the certain graph and one of the possible graph, within the universe, give the witness from the first set to the second, the witnesses to each node of the second, the chains on the view's own graph to each node of the second, and the closure on each node of the second alone, on the second and on the first; the model is asked the same on the graph of the universe's files with the edges into packages from them, of the certain edges alone for the certain view, and for the chains its witness on that graph with every edge made certain.
 ///
 /// Expected behavior:
 /// - the view's witness is the model's, hop by hop with each hop's manner and, on the graph frozen with lines, its line; or neither gives one;
 /// - the view's witnesses are the model's witness to each node of the second set alone, for every node that has one, in the order of the nodes;
-/// - the view's closure on each node of the second set alone, on the second set and on the first gives each file of the graph the columns that the model's reach of it meets, by the edges between files and into external packages that the view follows;
-/// - of the 2,500 views, 120 or more give a witness of a hop or more, 60 of them within a universe that leaves out a file, 5 of them with a possible hop; 500 or more give witnesses to two nodes or more; and the closures say 2,500 times or more that a file reaches a column by an edge or more, 500 times or more a column of one external package.
+/// - the view's chains are the routes of the model's witnesses on the graph made certain, the shortest on the view's own graph to each node of the second set, in the order of the nodes;
+/// - the view's closure on each node of the second set alone, on the second set and on the first gives each file of the graph the columns that the model's reach of it meets, by the edges between files and into external packages that the view follows, column by column and as the columns that the file reaches;
+/// - of the 2,500 views, 120 or more give a witness of a hop or more, 60 of them within a universe that leaves out a file, 5 of them with a possible hop; 500 or more give witnesses to two nodes or more; 10 chains or more are shorter than the witness to their node; and the closures say 2,500 times or more that a file reaches a column by an edge or more, 500 times or more a column of one external package.
 #[test]
 fn a_view_s_witnesses_are_the_model_s_within_each_universe() {
     let held = asked_over(0..625).unwrap();
@@ -350,7 +407,8 @@ fn a_view_s_witnesses_are_the_model_s_within_each_universe() {
             && held.possible >= 5
             && held.batched >= 500
             && held.closed >= 2_500
-            && held.outward >= 500,
+            && held.outward >= 500
+            && held.shorter >= 10,
         "{held:?}"
     );
 }
@@ -360,7 +418,7 @@ fn a_view_s_witnesses_are_the_model_s_within_each_universe() {
 /// Scenario: as the first quarter's test, over the seeds 625 to 1,249.
 ///
 /// Expected behavior:
-/// - each of the view's answers, its witnesses and its closure, is the model's, as in the first quarter;
+/// - each of the view's answers, its witnesses, its chains and its closure, is the model's, as in the first quarter;
 /// - the questions hold as many of each sort as in the first quarter.
 #[test]
 fn a_view_s_witnesses_of_the_second_quarter_are_the_model_s() {
@@ -372,7 +430,8 @@ fn a_view_s_witnesses_of_the_second_quarter_are_the_model_s() {
             && held.possible >= 5
             && held.batched >= 500
             && held.closed >= 2_500
-            && held.outward >= 500,
+            && held.outward >= 500
+            && held.shorter >= 10,
         "{held:?}"
     );
 }
@@ -382,7 +441,7 @@ fn a_view_s_witnesses_of_the_second_quarter_are_the_model_s() {
 /// Scenario: as the first quarter's test, over the seeds 1,250 to 1,874.
 ///
 /// Expected behavior:
-/// - each of the view's answers, its witnesses and its closure, is the model's, as in the first quarter;
+/// - each of the view's answers, its witnesses, its chains and its closure, is the model's, as in the first quarter;
 /// - the questions hold as many of each sort as in the first quarter.
 #[test]
 fn a_view_s_witnesses_of_the_third_quarter_are_the_model_s() {
@@ -394,7 +453,8 @@ fn a_view_s_witnesses_of_the_third_quarter_are_the_model_s() {
             && held.possible >= 5
             && held.batched >= 500
             && held.closed >= 2_500
-            && held.outward >= 500,
+            && held.outward >= 500
+            && held.shorter >= 10,
         "{held:?}"
     );
 }
@@ -404,7 +464,7 @@ fn a_view_s_witnesses_of_the_third_quarter_are_the_model_s() {
 /// Scenario: as the first quarter's test, over the seeds 1,875 to 2,499.
 ///
 /// Expected behavior:
-/// - each of the view's answers, its witnesses and its closure, is the model's, as in the first quarter;
+/// - each of the view's answers, its witnesses, its chains and its closure, is the model's, as in the first quarter;
 /// - the questions hold as many of each sort as in the first quarter.
 #[test]
 fn a_view_s_witnesses_of_the_last_quarter_are_the_model_s() {
@@ -416,7 +476,8 @@ fn a_view_s_witnesses_of_the_last_quarter_are_the_model_s() {
             && held.possible >= 5
             && held.batched >= 500
             && held.closed >= 2_500
-            && held.outward >= 500,
+            && held.outward >= 500
+            && held.shorter >= 10,
         "{held:?}"
     );
 }

@@ -28,10 +28,10 @@ pub fn a_rule_that_says_nothing_never_judges_a_test(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let rule = Rule {
+    let rule = strategy::judged(random, implementation, |random| Rule {
         universe: Universe::Sources,
         ..strategy::rule(random, &graph)
-    };
+    });
     let outside = graph.tests().iter().cloned().collect();
     judges_nothing_outside(
         implementation,
@@ -64,12 +64,19 @@ pub fn a_rule_judges_no_file_outside_the_universe_that_it_names(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let set = strategy::named(random, &graph, 2);
+    let (set, rule) = strategy::until(
+        random,
+        |(_, rule)| implementation.judges(rule),
+        |random| {
+            let set = strategy::named(random, &graph, 2);
+            let rule = Rule {
+                universe: Universe::Named(set.clone()),
+                ..strategy::rule(random, &graph)
+            };
+            (set, rule)
+        },
+    );
     let inside = set.files(&graph);
-    let rule = Rule {
-        universe: Universe::Named(set),
-        ..strategy::rule(random, &graph)
-    };
     let outside = graph
         .files()
         .iter()

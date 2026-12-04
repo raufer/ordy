@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The set that a selector names, held equal to the reference model's on drawn trees: nested folders, units, external packages of dotted names, edges of every hop word, certainty and mechanism, read at each sign, up to each point, with and without a member in hand.
+//! The set that a selector names, on the whole graph and within a universe of its files, held equal to the reference model's on drawn trees: nested folders, units, external packages of dotted names, edges of every hop word, certainty and mechanism, read at each sign, up to each point, with and without a member in hand.
 
 use std::collections::BTreeSet;
 
@@ -231,4 +231,112 @@ fn a_drawn_selector_names_the_set_that_the_model_names() {
         held[0] >= 1500 && held[1] >= 120 && held[2] >= 300,
         "{held:?}"
     );
+}
+
+/// Returns what the model's set holds on `graph`, a set of units given as
+/// its files.
+fn by_the_model_as_files(named: Result<model::Set, model::Unbound>, graph: &model::Graph) -> Named {
+    let set = named.ok()?;
+    let nodes = model::Set::Files(set.nodes(graph));
+    by_the_model(Ok(nodes))
+}
+
+/// A drawn selector names within a drawn universe the set that the model's names on the graph of the universe's files alone, a set of units given as its files.
+///
+/// Scenario: over the seeds 0 to 2,999, a tree is drawn and frozen; a universe is drawn, each file in it twice in three, and the model's graph of those files alone taken; a selector of that graph is drawn, with `self` and `siblings(self)` where a member is in hand, once in two, and spelled from a drawn folder; signs are drawn as the model draws them, and the files of the member and of its siblings drawn among the universe's. The model asks the text of the universe's graph, and the engine asks it of the whole tree within the universe.
+///
+/// Expected behavior:
+/// - the engine's set is the model's, a set of files with the same files and external packages; or neither names one, with no member in hand;
+/// - one set in four at least holds a file, and one in fifty at least an external package.
+#[test]
+fn a_drawn_selector_names_within_a_universe_the_set_that_the_model_names_on_its_graph() {
+    let mut held = [0_usize; 2];
+    for seed in 0..3000 {
+        let mut random = Random::new(seed);
+        let whole = freezable(tree(&mut random, Mix::Mixed)).unwrap();
+        let snapshot = frozen(&whole).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let universe: model::graph::Files = whole
+            .files()
+            .iter()
+            .filter(|_| !random.one_in(3))
+            .cloned()
+            .collect();
+        let modelled = whole.within(&universe);
+        let hand = if random.one_in(2) {
+            Hand::Member
+        } else {
+            Hand::Nothing
+        };
+        let drawn = set(&mut random, &modelled, 4, hand);
+        let home = random.pick(&HOMES).copied().unwrap_or_default();
+        let Some(text) = spelled(&mut random, &drawn, home) else {
+            continue;
+        };
+        let (positive, negative) = (sure(&mut random), sure(&mut random));
+        let follows: Follows = followed(&mut random);
+        let hands = [0; 4].map(|_| some(&mut random, &modelled));
+        let labels: Vec<&str> = follows
+            .mechanisms
+            .iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        let following = Followed::naming(point(follows.up_to), &labels);
+        let engine_hands = hands.each_ref().map(|paths| files(&graph, paths));
+
+        let by_model = by_the_model_as_files(
+            model::selector::set(
+                &model::selector::read(&text, home).unwrap(),
+                &modelled,
+                model::Reading {
+                    positive,
+                    negative,
+                    followed: &follows,
+                },
+                (hand == Hand::Member).then_some(model::Binding {
+                    member: &hands[0],
+                    siblings: &hands[1],
+                    member_flipped: &hands[2],
+                    siblings_flipped: &hands[3],
+                }),
+            ),
+            &modelled,
+        );
+        let by_engine = by_the_engine(
+            &graph,
+            Selector::read(&text, home).unwrap().set_within(
+                &graph,
+                Signs {
+                    positive: certainty(positive),
+                    negative: certainty(negative),
+                    followed: &following,
+                },
+                (hand == Hand::Member).then_some(Binding {
+                    member: &engine_hands[0],
+                    siblings: &engine_hands[1],
+                    member_flipped: &engine_hands[2],
+                    siblings_flipped: &engine_hands[3],
+                }),
+                &Set::of_files(files(&graph, &universe), []),
+            ),
+        );
+
+        assert_eq!(by_engine, by_model, "{seed}: {text:?} from {home:?}");
+        if let Some((_, paths, packages)) = by_engine {
+            held[0] += usize::from(!paths.is_empty());
+            held[1] += usize::from(!packages.is_empty());
+        }
+    }
+
+    assert!(held[0] >= 750 && held[1] >= 60, "{held:?}");
+}
+
+/// Returns a certainty drawn, each once in two.
+fn sure(random: &mut Random) -> Sure {
+    if random.one_in(2) {
+        Sure::Certain
+    } else {
+        Sure::Possible
+    }
 }

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The positions of a selector, each with the sign of its place, and whether it names the member in hand (4.4 of `docs/spec/rules.md`, 4.3 of `docs/spec/selector.md`).
+
+use crate::{Kind, Position, Selector, Sign};
+
+/// The selector's own sign.
+const SAME: Sign = Sign::Same;
+/// The other sign.
+const OTHER: Sign = Sign::Other;
+
+/// Returns the selector that `text` writes from the top.
+fn read(text: &str) -> Selector {
+    Selector::read(text, "").unwrap()
+}
+
+/// A selector's positions are its atoms, its member in hand and its walks, in the order written, each with whether its place has the other sign.
+///
+/// Scenario: selectors are read that join atoms of each sort by a union and a difference, nest a difference in the second part of one, chain two differences, walk with a set to avoid, and take the units of the member's files.
+///
+/// Expected behavior:
+/// - the first part of a difference keeps the sign, and each later part has the other sign;
+/// - a difference within the second part of one gives back the sign;
+/// - a walk stands at its call's place with its set, and the set that it avoids has the other sign;
+/// - `units` and `files` add no position, and `self` and `siblings(self)` are positions.
+#[test]
+fn a_selector_s_positions_are_written_in_order_each_with_the_sign_of_its_place() {
+    let joined = read("(//a union kind:test) except (ext:requests union unit:x)");
+    let nested = read("//a except (//b except //c)");
+    let chained = read("//a except //b except //c");
+    let walked = read("reach(//a, avoiding=//b) except importers(//c)");
+    let member = read("units(files(self)) intersect siblings(self)");
+
+    assert_eq!(
+        joined.positions(),
+        [
+            (Position::Path("a"), SAME),
+            (Position::Kind(Kind::Test), SAME),
+            (Position::External("requests"), OTHER),
+            (Position::Unit("x"), OTHER),
+        ]
+    );
+    assert_eq!(
+        nested.positions(),
+        [
+            (Position::Path("a"), SAME),
+            (Position::Path("b"), OTHER),
+            (Position::Path("c"), SAME)
+        ]
+    );
+    assert_eq!(
+        chained.positions(),
+        [
+            (Position::Path("a"), SAME),
+            (Position::Path("b"), OTHER),
+            (Position::Path("c"), OTHER)
+        ]
+    );
+    assert_eq!(
+        walked.positions(),
+        [
+            (Position::Walk, SAME),
+            (Position::Path("a"), SAME),
+            (Position::Path("b"), OTHER),
+            (Position::Walk, OTHER),
+            (Position::Path("c"), OTHER),
+        ]
+    );
+    assert_eq!(
+        member.positions(),
+        [(Position::Member, SAME), (Position::Siblings, SAME)]
+    );
+}
+
+/// A selector names a member where it holds `self` or `siblings(self)` at any depth, and an atom's selector is the atom alone.
+///
+/// Scenario: selectors with `self` or `siblings(self)` inside a walk or a difference, and one with neither, are asked whether they name a member; each position of a selector of every atom, with the member and a walk, is asked for its selector.
+///
+/// Expected behavior:
+/// - the selectors holding `self` or `siblings(self)` name a member, and the one with neither names none;
+/// - a path, a unit, an external package and a kind each give the selector of that atom alone, written as it is;
+/// - the member, its siblings and a walk give none.
+#[test]
+fn a_selector_names_a_member_where_it_holds_one_and_an_atom_is_its_own_selector() {
+    let atoms = read("reach(//a) union unit:x union ext:requests union kind:test union self");
+    let siblings = read("//a except siblings(self)");
+
+    let alone: Vec<Option<String>> = atoms
+        .positions()
+        .iter()
+        .chain(siblings.positions().iter())
+        .map(|(position, _)| position.selector().map(|selector| selector.to_string()))
+        .collect();
+
+    assert!(atoms.names_a_member() && siblings.names_a_member());
+    assert!(!read("reach(//a) union kind:source").names_a_member());
+    assert_eq!(
+        alone,
+        [
+            None,
+            Some("//a".to_owned()),
+            Some("unit:x".to_owned()),
+            Some("ext:requests".to_owned()),
+            Some("kind:test".to_owned()),
+            None,
+            Some("//a".to_owned()),
+            None,
+        ]
+    );
+}

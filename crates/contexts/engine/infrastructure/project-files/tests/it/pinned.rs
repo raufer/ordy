@@ -8,13 +8,15 @@
 //! and every file of two statements, each in the trees around it that
 //! `model.rs` gives; the cases below, each written in the forms that
 //! projects' files are written in, with tables, arrays of tables, dotted
-//! keys, comments and literal strings; and bytes that are not UTF-8 and
-//! bytes that are no TOML. The digest is the seal, the first 8 bytes of
-//! the SHA-256, of each reading as Rust writes it for debugging, each after
-//! its length. A census holds that the inputs reach every line of
+//! keys, comments, literal strings, a byte order mark and a date, each also
+//! beside both of setuptools' own files and beside files whose names open
+//! with a module's name; and bytes that are not UTF-8 and bytes that are
+//! no TOML. The digest is the seal, the first 8 bytes of the SHA-256, of
+//! each reading as Rust writes it for debugging, each after its length. A census holds that the inputs reach every line of
 //! `pinned/census.rs`, each backend, each key read, the trees around a file
 //! and each reading, the words of every form not read and every invalid
-//! file among them, so that a change to any of them can move the digest.
+//! file among them, so that a change to any of them can move the digest;
+//! and that every line that they reach is one of its lines.
 //!
 //! The digest moves in two ways, and the pin is written again in each, as
 //! the line that the test's message gives in place of `PINNED` below.
@@ -45,13 +47,14 @@ use census::{CENSUS, census, of_file};
 /// digest moved with nothing that it gives changed, by the toolchain, the
 /// reader of TOML's own words, the seal or the inputs, is written again at
 /// the same number, with the reason in that change.
-const PINNED: (u32, &str) = (1, "14d9ad1c877b55de");
+const PINNED: (u32, &str) = (1, "d71c430f308fca6b");
 
 /// The cases: each a project's file written in the forms that projects'
-/// files are written in; the last two name a backend that is not read, by
+/// files are written in; then two that name a backend that is not read, by
 /// a name longer than the reader quotes whole and by one that holds a
-/// backtick and a backslash.
-const CASES: [&str; 14] = [
+/// backtick and a backslash; a module of flit's named `foo`; a file that
+/// opens with a byte order mark; and a module of flit's named by a date.
+const CASES: [&str; 17] = [
     "# A project of setuptools that finds its packages.\n[build-system]\nrequires = [\"setuptools>=61\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[project]\nname = \"demo\"\ndescription = \"Caf\u{e9} \u{2014} a demo\"\ndependencies = [\n    \"httpx>=0.27\",  # the client\n    'rich',\n]\n\n[tool.setuptools.packages.find]\nwhere = [\"src\"]\ninclude = [\"demo*\"]\n",
     "[project]\nname = \"demo\"\n\n[tool.setuptools]\npackages = [\"demo\", \"demo.sub\"]\npy-modules = ['single']\n",
     "[build-system]\nbuild-backend = 'setuptools.build_meta:__legacy__'\n[tool.setuptools.package-dir]\n\"\" = \"lib\"\n",
@@ -66,6 +69,9 @@ const CASES: [&str; 14] = [
     "[build-system]\nbuild-backend = \"hatchling.build\"\n[tool.hatch.build]\ndev-mode-dirs = [\".\", \"src\"]\n",
     "[build-system]\nbuild-backend = \"an.exceedingly.long.build.backend.that.no.reader.knows:build\"\n",
     "[build-system]\nbuild-backend = 'back`tick\\slash'\n",
+    "[build-system]\nbuild-backend = \"flit_core.buildapi\"\n[tool.flit.module]\nname = \"foo\"\n",
+    "\u{feff}[build-system]\nbuild-backend = \"hatchling.build\"\n",
+    "[build-system]\nbuild-backend = \"flit_core.buildapi\"\n[tool.flit.module]\nname = 1979-05-27\n",
 ];
 
 /// One input: the project's folder, its file's bytes, and each tree around
@@ -110,15 +116,46 @@ fn inputs() -> Vec<Input> {
     }
     made.push(("p".to_owned(), b"[project]\nname = \"\xff\"\n".to_vec()));
     made.push(("p".to_owned(), b"[project\n".to_vec()));
+    let cases = made.len() - 2 - 2 * CASES.len()..made.len() - 2;
     made.into_iter()
-        .map(|(folder, bytes)| {
-            let trees = around(&folder);
-            let trees = trees
+        .enumerate()
+        .map(|(at, (folder, bytes))| {
+            let mut trees: Vec<(Vec<String>, Vec<Beside>)> = around(&folder)
                 .into_iter()
-                .map(|(paths, beside)| (paths, ported(&beside)));
-            (folder, bytes, trees.collect())
+                .map(|(paths, beside)| (paths, ported(&beside)))
+                .collect();
+            if cases.contains(&at) {
+                trees.extend(more(&folder));
+            }
+            (folder, bytes, trees)
         })
         .collect()
+}
+
+/// Returns the trees around a case's file at `folder` beside those of
+/// `model.rs`: one with both of setuptools' own files beside it, and one
+/// whose files' names open with `foo` and are no module `foo`.
+fn more(folder: &str) -> Vec<(Vec<String>, Vec<Beside>)> {
+    let at = |path: &str| {
+        if folder == "." {
+            path.to_owned()
+        } else {
+            format!("{folder}/{path}")
+        }
+    };
+    vec![
+        (
+            vec![at("setup.py"), at("setup.cfg")],
+            vec![
+                Beside::File("setup.cfg".to_owned()),
+                Beside::File("setup.py".to_owned()),
+            ],
+        ),
+        (
+            vec![at("foo_utils.py"), at("foo-docs/index.md")],
+            vec![Beside::File("foo_utils.py".to_owned())],
+        ),
+    ]
 }
 
 /// Returns the digest of `written`, in hexadecimal: the seal of each text,
@@ -141,12 +178,13 @@ fn digest(written: &[String]) -> String {
 
 /// What the reader gives over the fixed inputs moves only with the reader's number, as the pin beside `READER` holds them.
 ///
-/// Scenario: the inputs are every file that names one of the eleven backends of `model.rs`, or none, and gives one of its nineteen keys one of its twenty-four values, for a project at `p`; every file of two of its twenty-seven statements, for a project at the top; fourteen cases written in the forms of projects' files, two of them naming a backend that is not read by a name past the length that the reader quotes and by one that holds a backtick and a backslash, at the top and at `p`; bytes that are not UTF-8 and bytes that are no TOML; each in each of the seven trees around its project that `model.rs` gives. Each is read, and each reading is written as Rust writes it for debugging, and sealed, each after its length.
+/// Scenario: the inputs are every file that names one of the eleven backends of `model.rs`, or none, and gives one of its nineteen keys one of its twenty-four values, for a project at `p`; every file of two of its twenty-seven statements, for a project at the top; seventeen cases written in the forms of projects' files, among them a backend not read named past the length that the reader quotes and by a name that holds a backtick and a backslash, a module of flit's named `foo`, a file that opens with a byte order mark and a module named by a date, at the top and at `p`; bytes that are not UTF-8 and bytes that are no TOML; each in each of the seven trees around its project that `model.rs` gives, and each case also beside both of setuptools' own files and beside `foo_utils.py` and `foo-docs/`. Each is read, and each reading is written as Rust writes it for debugging, and sealed, each after its length.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `READER` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where what the reader gives changed, or the line to write at the same number where nothing did, with the reason in the change;
 /// - otherwise the pin is `READER`'s number and the digest, and the message gives the line to write where they differ;
-/// - the inputs reach every line of the census: each backend, each key read, the trees around a file and each reading, the words of every form not read and of every invalid file among them.
+/// - the inputs reach every line of the census: each backend, each key read, the trees around a file and each reading, the words of every form not read and of every invalid file among them;
+/// - every line that the inputs reach is a line of the census.
 #[test]
 fn what_the_reader_gives_moves_only_with_its_number() {
     let mut written = Vec::new();
@@ -163,6 +201,10 @@ fn what_the_reader_gives_moves_only_with_its_number() {
         .iter()
         .copied()
         .filter(|line| !reached.contains(*line))
+        .collect();
+    let unnamed: Vec<&String> = reached
+        .iter()
+        .filter(|line| !CENSUS.contains(&line.as_str()))
         .collect();
     let digest = digest(&written);
     let number = READER;
@@ -181,5 +223,9 @@ fn what_the_reader_gives_moves_only_with_its_number() {
     assert!(
         lacking.is_empty(),
         "No input reaches {lacking:?}: add one that does."
+    );
+    assert!(
+        unnamed.is_empty(),
+        "The inputs reach {unnamed:?}, which no line of the census names: add each to `CENSUS` in `tests/it/pinned/census.rs`."
     );
 }

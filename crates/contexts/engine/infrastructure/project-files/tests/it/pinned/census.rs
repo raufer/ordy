@@ -9,7 +9,7 @@ use toml::de::{DeTable, DeValue};
 /// Every line of the census: the backend that a file names, the keys that
 /// it gives, the tree around it, and the readings, the words of each form
 /// not read and of each invalid file with what varies in them left out.
-pub(crate) const CENSUS: [&str; 64] = [
+pub(crate) const CENSUS: [&str; 79] = [
     "no build backend",
     "a build backend that is no text",
     "the build backend `setuptools.build_meta`",
@@ -37,6 +37,8 @@ pub(crate) const CENSUS: [&str; 64] = [
     "`tool.hatch.build.targets.wheel.dev-mode-dirs` given",
     "`tool.hatch.build.targets.wheel.only-include` given",
     "`tool.setuptools.packages.find.where` given",
+    "`build-system` given",
+    "`tool` given",
     "a project at the top",
     "a project in a folder",
     "a file beside the project's file",
@@ -71,6 +73,19 @@ pub(crate) const CENSUS: [&str; 64] = [
     "invalid: `tool.poetry.packages` holds a value of another kind than is read",
     "invalid: `tool.flit.module.name` holds a value of another kind than is read",
     "invalid: `tool.hatch.build.targets.wheel.packages` holds an empty text",
+    "invalid: `build-system` holds a value of another kind than is read",
+    "invalid: `tool.hatch.build.dev-mode-dirs` holds a value of another kind than is read",
+    "invalid: `tool.hatch.build.dev-mode-dirs` holds an empty text",
+    "invalid: `tool.hatch.build.packages` holds a value of another kind than is read",
+    "invalid: `tool.hatch.build.packages` holds an empty text",
+    "invalid: `tool.hatch` holds a value of another kind than is read",
+    "invalid: `tool.pdm.build.package-dir` holds a value of another kind than is read",
+    "invalid: `tool.poetry.packages.from` holds a value of another kind than is read",
+    "invalid: `tool.setuptools.packages.find.where` holds a value of another kind than is read",
+    "invalid: `tool.setuptools.packages.find` holds a value of another kind than is read",
+    "invalid: `tool.setuptools.py-modules` holds a value of another kind than is read",
+    "invalid: `tool.uv.build-backend.module-root` holds a value of another kind than is read",
+    "invalid: `tool` holds a value of another kind than is read",
     "invalid: the package `…` leaves the project's folder",
     "invalid: the folder `…` is named from the system's root",
     "invalid: the folder `…` is above the tree's top",

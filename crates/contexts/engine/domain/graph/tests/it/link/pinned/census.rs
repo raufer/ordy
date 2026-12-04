@@ -3,20 +3,18 @@
 
 use std::collections::BTreeSet;
 
-use facts::{Body, Change, Clause, Defined, Extent, Guard, Imported, Origin, ParseStatus, Within};
+use facts::{Body, Change, Clause, Defined, Extent, Guard, Imported, Origin, Within};
 use ordy_graph::{
     Builder, Certainty, Codebase, Found, Given, Graph, Head, Kind, LazyMode, Loads, Rooted, Way,
     Why,
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 70] = [
+pub(crate) const CENSUS: [&str; 68] = [
     "a package's file",
-    "a module run as a program",
     "a module",
     "a source file",
     "a test file",
-    "a file not admitted",
     "import a module",
     "import a module as a name",
     "import a name from a module from the top",
@@ -161,24 +159,21 @@ const fn stands(within: &Within) -> &'static str {
 }
 
 /// Returns the lines of what linking reads of each file of `codebase`
-/// beside its imports: its name, its kind, whether it was read, its lists
+/// beside its imports: whether it is a package's file, its kind, its lists
 /// of lazy modules and, of a package's file, its definitions.
 fn files(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
     for file in &codebase.files {
         let name = file.path.rsplit('/').next().unwrap_or(file.path);
         let package = name == "__init__.py";
-        lines.insert(match name {
-            "__init__.py" => "a package's file",
-            "__main__.py" => "a module run as a program",
-            _ => "a module",
+        lines.insert(if package {
+            "a package's file"
+        } else {
+            "a module"
         });
         lines.insert(match file.kind {
             Kind::Source => "a source file",
             Kind::Test => "a test file",
         });
-        if !matches!(file.facts.header.parse, ParseStatus::Valid) {
-            lines.insert("a file not admitted");
-        }
         for list in &file.facts.lazy_modules {
             lines.insert(match list.change {
                 Change::Sets => "a list of lazy modules set",

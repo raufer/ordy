@@ -15,7 +15,7 @@ A crate of the engine's `domain`. It holds what its line names, save two graphs 
 - **An external package is a node that is no file: edges go into it, none leaves it, and no view follows one; a missing import is kept by its file, its name and its hop word.** A package's name gives nothing, of one part or under a first part that gives something; its import root is its first part. A missing import's name from the top stands under a first part that gives something. Held by `src/graph/tests/names.rs`, `src/build/tests/wellmade.rs` and `tests/it/outside.rs`.
 - **A view follows the edges of the graph that it reads up to its point, of the mechanisms named or of every one, and lists its components, a file alone among them, in the one order that `src/view/components.rs` states; a witness and members as graph 3.11 to 3.18 say;** what a page counts of them is that page's. Held against the model by `tests/it/components.rs` and `tests/it/chains.rs`, by `src/view/tests.rs` and `src/algo/tests/chain.rs`.
 - **A codebase is read from what is given, and from no file, clock or other setting: `link` reads its files with their facts, what is found of its roots and its lazy mode into a builder, each name looked up part by part on the orders that count, each edge with its statement's line; `roots` gives what is found of its roots, `Found`; `kind` gives a file's kind from its path. `link` and `roots` each refuse what builds no graph, as `src/link/read.rs` and `src/roots.rs` say.** Held equal to the model's by `tests/it/link.rs`, `tests/it/several.rs`, `tests/it/roots.rs` and `tests/it/kinds.rs`, to CPython's answers by `tests/it/recorded.rs`, and by hand in the tests of `src/link/`, `src/roots/` and `src/kind/`.
-- **Every change to what `link`, `roots`, `kind` and a freeze give raises `LINKER`,** so that a cache keyed by it keeps no other linking's graph. Held by the pin of `tests/it/link/pinned.rs`, whose inputs reach each line of its census; no line names a refusal.
+- **Every change to what `link`, `roots`, `kind` and a freeze give raises `LINKER`,** so that a cache keyed by it keeps no other linking's graph. Held by the pin of `tests/it/link/pinned.rs`, whose inputs reach each line of its census; nothing yet for a refusal or a name that opens with a dot.
 
 ## Language
 
@@ -26,7 +26,7 @@ Owns:
 - **snapshot**: a frozen graph as one run of bytes, `Snapshot`.
 - **frozen graph**: a snapshot's bytes read in place, `Graph`.
 - **role**: which of two compared graphs a graph and its ids are of, `Role`: the base, `Base`, or the head, `Head`.
-- **linking**: reading a codebase as written, `Codebase`, each file a `Written`, into a graph's content, by `link`.
+- **linking**: reading a codebase as written, `Codebase`, each file a `Written`, into a graph's content, by `link`, numbered `LINKER`.
 - **id**: the place of a file, a mechanism, a unit or an external package in its graph's order, `FileId`, `MechanismId`, `UnitId`, `ExternalId`.
 - **edge into an external package**: a file's statement that names one, with its hop word, `External`.
 - **manner**: an edge's certainty, its hop word and its mechanism together, which a snapshot keeps in one number of 4 bytes.

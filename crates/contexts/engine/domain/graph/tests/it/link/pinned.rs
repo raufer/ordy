@@ -8,19 +8,27 @@
 //! given roots, under the roots of several projects and as the small ones
 //! of two to four projects, each once as drawn and once varied, so that
 //! its statements stand in every guard, its packages define every kind of
-//! name and its lists of lazy modules change in every way; and the trees of
-//! the reference model's recorded families, each under its roots given and
-//! under its projects. Each is read as a run reads it: its roots found by
-//! `roots` from its projects' states, each project stating its roots, a
-//! root judged by a path under it, nothing, a form not read or an invalid
-//! file, each file of the kind that `kind` reads, then linked and frozen.
-//! The digest is the seal, the first 8 bytes of the SHA-256, of what each
-//! input gives, each part after its length: the roots found or why there
-//! are none, then why the codebase is not linked, or the statements counted,
+//! name, `__path__` by a function among them, and some under
+//! `if TYPE_CHECKING:`, its lists of lazy modules change in every way,
+//! are guarded and are written after the imports, and test files in each
+//! of `kind`'s ways, and beside them, import several roots of the standard
+//! library; the cases of `pinned/cases.rs`, each for a reading that no
+//! drawn codebase meets; and the trees of the reference model's recorded
+//! families, each under its roots given and under its projects. Each is
+//! read as a run reads it: its roots found by `roots` from its projects'
+//! states, each project stating its roots, a root judged by a path under
+//! it, nothing, a form not read or an invalid file, each file of the kind
+//! that `kind` reads, then linked and frozen. The digest is the seal, the
+//! first 8 bytes of the SHA-256, of what each input gives, each part after
+//! its length: the roots found, with the codebase's roots, the roots
+//! dropped and the projects passed over that they give, or why there are
+//! none; then why the codebase is not linked, or the statements counted,
 //! the names that several files bear and the snapshot's bytes or why it
 //! does not freeze. A census holds that the inputs reach every line of
 //! `pinned/census.rs`, what linking reads and what it gives, so that a
-//! change to any of them can move the digest.
+//! change to any of them can move the digest. No input is refused for a
+//! path given twice with two kinds, and no name that an import looks up
+//! opens with a dot: the pin holds neither.
 //!
 //! The digest moves in two ways, and the pin is written again in each, as
 //! the line that the test's message gives in place of `PINNED` below.
@@ -36,8 +44,8 @@ use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
 use facts::{
-    Change, Clause, Defined, Extent, Facts, Guard, Import, Imported, ParseStatus, Place, Within,
-    seal,
+    Change, Clause, Defined, Enclosure, Extent, Facts, Guard, Import, Imported, Names, ParseStatus,
+    Place, Within, seal,
 };
 use fastrand::Rng;
 use model::recorded::families;
@@ -49,6 +57,7 @@ use ordy_graph::{
 use crate::recorded::facts_of;
 use crate::written::{Layout, Written, in_projects, small, written};
 
+mod cases;
 mod census;
 
 use census::{CENSUS, census};
@@ -60,7 +69,24 @@ use census::{CENSUS, census};
 /// with nothing that it gives changed, by the toolchain, the random
 /// generator, the seal, the layout of a snapshot or the inputs, is written
 /// again at the same number, with the reason in that change.
-const PINNED: (u32, &str) = (1, "7f61546f7d450b07");
+const PINNED: (u32, &str) = (1, "dd7cd963576473b4");
+
+/// The files that a varied codebase holds beside its own: a name that
+/// `kind` reads as a test file's in each of its ways, a test folder that is
+/// not the first, names that are close to those ways and are none, and a
+/// folder whose name is a keyword.
+const TESTS: [&str; 10] = [
+    "tests/drawn.py",
+    "test_drawn.py",
+    "drawn_test.py",
+    "conftest.py",
+    "pkg/tests/helpers.py",
+    "test/drawn.py",
+    "testing.py",
+    "latest.py",
+    "tests.py",
+    "async/drawn.py",
+];
 
 /// The seed of the drawn codebases.
 const SEED: u64 = 218;
@@ -112,11 +138,66 @@ fn turned<T: Copy>(items: &[T], turn: usize) -> Option<T> {
     items.get(turn.checked_rem(items.len())?).copied()
 }
 
+/// Varies the lists of lazy modules of `facts` by its turn `turn`: a file
+/// with none is given one that sets the modules that its import statements
+/// name, the first list names them too, and then it is extended, set a
+/// second time, guarded, written after the imports, removed from or
+/// deleted, or left, in turn; every other list is set in part.
+fn lazy_lists(facts: &mut Facts, turn: usize) {
+    let modules = facts
+        .imports
+        .iter()
+        .filter_map(|import| match &import.imported {
+            Imported::Module { module, .. } => Some(module.clone()),
+            Imported::Name { .. } | Imported::Star { .. } => None,
+        });
+    let modules: Vec<String> = modules.collect();
+    if facts.lazy_modules.is_empty() {
+        facts.lazy_modules.push(Names {
+            place: Place {
+                line: NonZeroU32::MIN,
+                column: NonZeroU32::MIN,
+            },
+            guards: Vec::new(),
+            change: Change::Sets,
+            names: Vec::new(),
+            extent: Extent::Whole,
+        });
+    }
+    let second = facts.lazy_modules.first().cloned();
+    if let Some(first) = facts.lazy_modules.first_mut() {
+        first.names.extend(modules);
+        match turn % 6 {
+            1 => first.change = Change::Extends,
+            3 => first.guards = vec![Guard::If],
+            5 if turn % 12 == 5 => first.change = Change::Removes,
+            5 => first.change = Change::Deletes,
+            _ => {}
+        }
+    }
+    if let Some(second) = second.filter(|_| turn % 6 == 2) {
+        facts.lazy_modules.push(Names {
+            change: Change::Sets,
+            ..second
+        });
+    }
+    for list in &mut facts.lazy_modules {
+        if turn % 6 == 4 {
+            list.place.line = NonZeroU32::MIN.saturating_add(9);
+        }
+        if turn.is_multiple_of(2) {
+            list.extent = Extent::Partial;
+        }
+    }
+}
+
 /// Returns `facts`, of the files at `paths`, varied by their place `at`:
 /// each `if` that a statement stands in made one of the other guards, each
-/// definition but of `__path__` made a class or a function, each list of
-/// lazy modules made to change in another way and in part, one import in
-/// three used while its module loads, the first `from a import b` of one
+/// definition but of `__path__` made a class or a function, and one of
+/// `__path__` in three a function, a package's definitions in two under
+/// `if TYPE_CHECKING:`, its lists of lazy modules as `lazy_lists` varies
+/// them, one import in five used while its module loads, the first
+/// `import a.b` of one file in five made `import a.b.__init__`, the first `from a import b` of one
 /// package's file in two made to bind `__getattr__`, and one file in seven
 /// not read.
 fn varied(mut facts: Vec<Facts>, paths: &[String], at: usize) -> Vec<Facts> {
@@ -132,12 +213,6 @@ fn varied(mut facts: Vec<Facts>, paths: &[String], at: usize) -> Vec<Facts> {
         Guard::Match,
         Guard::If,
     ];
-    let changes = [
-        Change::Extends,
-        Change::Removes,
-        Change::Deletes,
-        Change::Sets,
-    ];
     for (file, facts) in facts.iter_mut().enumerate() {
         let turn = at + file;
         for (place, enclosure) in facts.enclosures.iter_mut().enumerate() {
@@ -147,6 +222,17 @@ fn varied(mut facts: Vec<Facts>, paths: &[String], at: usize) -> Vec<Facts> {
                 enclosure.within = Within::Guard(guard);
             }
         }
+        let package = paths
+            .get(file)
+            .is_some_and(|path| path.ends_with("__init__.py"));
+        let checking = u32::try_from(facts.enclosures.len()).ok();
+        let checked = package && !turn.is_multiple_of(2);
+        if checked {
+            facts.enclosures.push(Enclosure {
+                within: Within::Guard(Guard::TypeChecking),
+                inside: None,
+            });
+        }
         for (place, definition) in facts.definitions.iter_mut().enumerate() {
             let kinds = [Defined::Class, Defined::Function, Defined::Assignment];
             if let Some(defined) =
@@ -154,25 +240,29 @@ fn varied(mut facts: Vec<Facts>, paths: &[String], at: usize) -> Vec<Facts> {
             {
                 definition.defined = defined;
             }
-        }
-        for list in &mut facts.lazy_modules {
-            if let Some(change) = turned(&changes, turn) {
-                list.change = change;
+            if definition.name == "__path__" && turn.is_multiple_of(3) {
+                definition.defined = Defined::Function;
             }
-            list.extent = if turn.is_multiple_of(2) {
-                Extent::Partial
-            } else {
-                Extent::Whole
-            };
+            if checked && definition.within.is_none() {
+                definition.within = checking;
+            }
         }
+        lazy_lists(facts, turn);
         for import in &mut facts.imports {
-            if turn.is_multiple_of(3) {
+            if turn.is_multiple_of(5) {
                 import.used_while_loading = Some(import.place);
             }
         }
-        let package = paths
-            .get(file)
-            .is_some_and(|path| path.ends_with("__init__.py"));
+        let module = facts
+            .imports
+            .iter_mut()
+            .find_map(|import| match &mut import.imported {
+                Imported::Module { module, .. } => Some(module),
+                Imported::Name { .. } | Imported::Star { .. } => None,
+            });
+        if let Some(module) = module.filter(|_| turn.is_multiple_of(5)) {
+            module.push_str(".__init__");
+        }
         let named = facts
             .imports
             .iter_mut()
@@ -191,9 +281,8 @@ fn varied(mut facts: Vec<Facts>, paths: &[String], at: usize) -> Vec<Facts> {
 }
 
 /// Returns the input of `drawn`, its projects' files drawn from `rng`, with
-/// its facts as drawn, and varied by its place `at` beside a test file that
-/// imports the standard library's `os`, named in turn by each of the ways
-/// that `kind` reads a test file by.
+/// its facts as drawn, and varied by its place `at` beside the files of
+/// `TESTS`, each importing five roots of the standard library.
 fn of_drawn(drawn: &Written, rng: &mut Rng, at: usize) -> [Input; 2] {
     let (given, projects) = match &drawn.layout {
         Layout::Given(given) => (given.clone(), Vec::new()),
@@ -214,34 +303,30 @@ fn of_drawn(drawn: &Written, rng: &mut Rng, at: usize) -> [Input; 2] {
     };
     let mut varied = input(varied(drawn.facts(), &drawn.paths, at));
     let mut test = drawn.facts().swap_remove(0);
-    test.imports.push(Import {
-        imported: Imported::Module {
-            module: "os".to_owned(),
-            alias: None,
-        },
-        place: Place {
-            line: NonZeroU32::MIN,
-            column: NonZeroU32::MIN,
-        },
-        within: None,
-        lazy: false,
-        used_while_loading: None,
-    });
-    let tests = [
-        "tests/drawn.py",
-        "test_drawn.py",
-        "drawn_test.py",
-        "conftest.py",
-    ];
-    if let Some(path) = turned(&tests, at) {
+    for (line, module) in (1..).zip(["os", "json", "tomllib", "sys", "collections.abc"]) {
+        test.imports.push(Import {
+            imported: Imported::Module {
+                module: module.to_owned(),
+                alias: None,
+            },
+            place: Place {
+                line: NonZeroU32::MIN.saturating_add(line),
+                column: NonZeroU32::MIN,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        });
+    }
+    for path in TESTS {
         varied.paths.push(path.to_owned());
-        varied.facts.push(test);
+        varied.facts.push(test.clone());
     }
     [input(drawn.facts()), varied]
 }
 
-/// Returns every input, in a fixed order: the drawn codebases, then the
-/// recorded trees.
+/// Returns every input, in a fixed order: the drawn codebases, the cases
+/// written by hand, then the recorded trees.
 fn inputs() -> Vec<Input> {
     let mut random = Rng::with_seed(SEED);
     let mut inputs = Vec::new();
@@ -251,6 +336,7 @@ fn inputs() -> Vec<Input> {
             inputs.extend(of_drawn(&drawn, &mut random, at));
         }
     }
+    inputs.extend(cases::cases());
     for (_, trees) in families() {
         for tree in trees {
             let paths: Vec<String> = tree.files.iter().map(|(path, _)| path.clone()).collect();
@@ -280,8 +366,9 @@ fn inputs() -> Vec<Input> {
 }
 
 /// Returns what `input` gives, each part as bytes, with the lines of the
-/// census that it reaches: the roots found or why there are none, then why
-/// it is not linked, or the statements counted, the names that several
+/// census that it reaches: the roots found, with the codebase's roots, the
+/// roots dropped and the projects passed over that they give, or why there
+/// are none, then why it is not linked, or the statements counted, the names that several
 /// files bear and the snapshot's bytes or why it does not freeze.
 fn given(input: &Input) -> (Vec<Vec<u8>>, Vec<&'static str>) {
     let paths: Vec<&str> = input.paths.iter().map(String::as_str).collect();
@@ -312,7 +399,10 @@ fn given(input: &Input) -> (Vec<Vec<u8>>, Vec<&'static str>) {
         found: &found,
         lazy: input.lazy,
     };
-    let mut parts = vec![format!("{found:?}").into_bytes()];
+    let mut parts = vec![
+        format!("{found:?}").into_bytes(),
+        format!("{:?}", (found.roots(), found.dropped(), found.passed())).into_bytes(),
+    ];
     let builder = match link(&codebase) {
         Ok(builder) => builder,
         Err(twice) => {
@@ -356,7 +446,7 @@ fn digest(parts: &[Vec<u8>]) -> String {
 
 /// What linking gives over the fixed inputs moves only with linking's number, as the pin beside `LINKER` holds them.
 ///
-/// Scenario: the inputs are 120 codebases of each of the three kinds that `written.rs` draws, from the seed 218, each as drawn and varied so that its statements stand in every guard, beside a test file that imports `os`, named by each way that `kind` reads a test file by in turn, its packages define classes and functions and bind `__getattr__` by an import, its lists of lazy modules change in every way and one file in seven is not read, each project's file drawn to state its roots, a root judged by a path under it, a root stated twice, nothing, a form not read or an invalid file; and each tree of the reference model's recorded families, under its roots given in their first order and under its projects; each is read by `roots`, `kind` and `link` and frozen, and what it gives is sealed, each part after its length.
+/// Scenario: the inputs are 120 codebases of each of the three kinds that `written.rs` draws, from the seed 218, each as drawn and varied so that its statements stand in every guard, its packages define classes and functions, `__path__` by a function, names under `if TYPE_CHECKING:` and `__getattr__` by an import, its lists of lazy modules are extended, set twice, guarded, written after the imports, removed from and deleted, an import names `a.b.__init__` and one file in seven is not read, beside the ten files of `TESTS`, each importing five roots of the standard library; each project's file drawn to state its roots, a root judged by a path under it, a root stated twice, nothing, a form not read or an invalid file; the six cases written by hand; and each tree of the reference model's recorded families, under its roots given in their first order and under its projects; each is read by `roots`, `kind` and `link` and frozen, and what it gives is sealed, each part after its length.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `LINKER` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where what linking gives changed, or the line to write at the same number where nothing did, with the reason in the change;

@@ -108,7 +108,7 @@ fn the_caches_on_disk_keep_a_graph_for_the_next_run() {
 
 /// The caches on disk read a graph's file as none where its head is damaged, and write over it.
 ///
-/// Scenario: in a fresh folder each time, caches are held to the suite's reading of a damaged graph as nothing, with each graph's file damaged in one way: a byte of its context changed; cut inside its head; and replaced by a text that is no graph's file. A byte of the graph's own bytes is the run's to find, by the seal that it writes in them.
+/// Scenario: in a fresh folder each time, caches are held to the suite's reading of a damaged graph as nothing, with each graph's file damaged in one way: its major made another, its bytes else as written; a byte of its context changed; cut inside its head; and replaced by a text that is no graph's file. A byte of the graph's own bytes is the run's to find, by the seal that it writes in them.
 ///
 /// Expected behavior:
 /// - a run keeps a graph and writes it;
@@ -116,7 +116,11 @@ fn the_caches_on_disk_keep_a_graph_for_the_next_run() {
 /// - a graph kept again is given to the run after it.
 #[test]
 fn the_caches_on_disk_read_a_graph_s_file_whose_head_is_damaged_as_none() {
-    let damages: [(&str, Damage); 3] = [
+    let damages: [(&str, Damage); 4] = [
+        ("major", |mut bytes| {
+            bytes.get_mut(0).into_iter().for_each(|byte| *byte ^= 1);
+            bytes
+        }),
         ("changed", |mut bytes| {
             bytes.get_mut(10).into_iter().for_each(|byte| *byte ^= 1);
             bytes
@@ -265,4 +269,66 @@ fn a_graph_given_refreshes_its_files_and_the_prune_keeps_a_tree_answered_from_it
         Some(&b"a graph"[..])
     );
     assert_eq!(ending(&root, "pack").len(), 2);
+}
+
+/// A graph given prunes the cache's folder as a write does, once a day at most, so that a run that only takes its graph still removes what no run kept for a month.
+///
+/// Scenario: in a folder that the first run makes, the trees `read` and `unread` each have their facts and their graph kept, and every file is aged to the first run's second. 31 days later the graph of `read` is asked, and no facts are written. Then the tree `late` has its facts and its graph kept, its files aged to the first run's second, and the folder's time of its last prune set to that run's; the graph of `read` is asked an hour after that run, and again three days after the first ask.
+///
+/// Expected behavior:
+/// - each ask gives the graph of `read`;
+/// - after the first ask, the graph and the pack of `unread` are gone, and those of `read` stand: one of each;
+/// - after the ask an hour later, within a day of the prune, those of `late` still stand: two of each;
+/// - after the ask three days later, those of `late` are gone: one of each, `read`'s.
+#[test]
+fn a_graph_given_prunes_as_a_write_does_once_a_day_at_most() {
+    let root = fresh("graph-prunes").join("cache");
+    let (read, unread, late) = (place("/read"), place("/unread"), place("/late"));
+    kept(&root, &read, at(FIRST));
+    kept(&root, &unread, at(FIRST));
+    aged(&root, at(FIRST));
+    let asked = |seconds| caches(&root, at(seconds)).graph(&read, &key());
+    let counted = || (ending(&root, "graph").len(), ending(&root, "pack").len());
+    let pruned_at = FIRST + 31 * DAY;
+
+    let first = asked(pruned_at);
+    let after_first = counted();
+    kept(&root, &late, at(pruned_at + 60));
+    let mut late_files: Vec<PathBuf> = ending(&root, "graph");
+    late_files.extend(ending(&root, "pack"));
+    for file in late_files {
+        let set = fs::File::options()
+            .write(true)
+            .open(&file)
+            .and_then(|opened| {
+                let is_late = time(&file).is_some_and(|when| when >= at(pruned_at + 60));
+                if is_late {
+                    opened.set_modified(at(FIRST))
+                } else {
+                    Ok(())
+                }
+            });
+        assert!(
+            set.is_ok(),
+            "the time of {} is set: {set:?}",
+            file.display()
+        );
+    }
+    let last = fs::File::options()
+        .write(true)
+        .open(root.join("last-pruned"))
+        .and_then(|opened| opened.set_modified(at(pruned_at)));
+    assert!(last.is_ok(), "the time of the last prune is set: {last:?}");
+    let hour = asked(pruned_at + 3600);
+    let after_hour = counted();
+    let days = asked(pruned_at + 3 * DAY);
+
+    let graph = Some(&b"a graph"[..]);
+    assert_eq!(
+        (first.as_deref(), hour.as_deref(), days.as_deref()),
+        (graph, graph, graph)
+    );
+    assert_eq!(after_first, (1, 1));
+    assert_eq!(after_hour, (2, 2));
+    assert_eq!(counted(), (1, 1));
 }

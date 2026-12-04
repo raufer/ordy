@@ -30,7 +30,7 @@ use super::written::{made, whole};
 /// Beside each pack, a tree's graph is kept under its key, in a file of
 /// its own, read bounded and written whole as a pack is; a graph given
 /// refreshes the time of both files once a day, as an unchanged write
-/// does.
+/// does, and prunes as a write does, once a day at most.
 ///
 /// The folder is the user's own: one that another user owns, or that the
 /// group or others may write, is not used, and the run reads and writes
@@ -79,10 +79,12 @@ impl Caches for DiskCaches {
     }
 
     fn graph(&self, place: &Place, key: &GraphKey) -> Option<Vec<u8>> {
-        let (_, own, pack) = self.graph_at(place, key)?;
+        let (root, own, pack) = self.graph_at(place, key)?;
         let graph = graph::read(bounded(&own, LARGEST)?, key)?;
         refreshed(&own, self.begun);
         refreshed(&pack, self.begun);
+        // A run that takes its graph writes no pack, so it prunes here, once a day at most, as a write does.
+        pruned(&root, self.begun);
         Some(graph)
     }
 

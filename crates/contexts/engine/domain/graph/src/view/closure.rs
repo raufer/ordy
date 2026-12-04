@@ -49,6 +49,22 @@ impl<R: Role> Closure<R> {
         self.columns
     }
 
+    /// Returns the columns that `file` reaches a file or an external
+    /// package of, in their order; none where the graph holds no such
+    /// file.
+    pub fn reached(&self, file: FileId<R>) -> impl Iterator<Item = usize> + use<'_, R> {
+        let row = self.condensed.of(file).map_or(&[][..], |number| {
+            let start = number * self.words;
+            self.bits.get(start..start + self.words).unwrap_or_default()
+        });
+        row.iter().enumerate().flat_map(|(at, word)| {
+            std::iter::successors(Some(*word).filter(|bits| *bits != 0), |left| {
+                Some(left & (left - 1)).filter(|left| *left != 0)
+            })
+            .map(move |left| at * WORD + place(left.trailing_zeros()))
+        })
+    }
+
     /// Returns whether `file` reaches a file or an external package of
     /// the column at `column`; not where the graph holds no such file or
     /// there is no such column.

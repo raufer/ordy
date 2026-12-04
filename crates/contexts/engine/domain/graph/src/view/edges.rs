@@ -94,6 +94,11 @@ impl<'bytes, R: Role> View<'bytes, R> {
     #[must_use]
     pub fn within(self, set: &Set<R>) -> Self {
         let files = set.files(&self.graph).collect();
+        self.within_files(files)
+    }
+
+    /// Returns the same view of `files` alone, as [`View::within`] does.
+    pub(crate) fn within_files(self, files: Row<FileId<R>>) -> Self {
         Self {
             among: Among::Named(files),
             ..self

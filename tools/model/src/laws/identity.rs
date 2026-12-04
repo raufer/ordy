@@ -27,7 +27,9 @@ pub fn names_each_breach_in_its_canonical_form(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let rule = strategy::rule(random, &graph);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &graph)
+    });
     let judgment = implementation
         .judge(&graph, &rule)
         .map_err(|_| refused(&rule))?;

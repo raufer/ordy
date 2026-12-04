@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Each breach as one diagnostic on a graph written by hand: its code, mode, verdict, fingerprint, span and chain, for each form, each certainty and a breach of no hop (section 4 of `docs/spec/record.md`); and the selectors that name a universe.
+
+use std::num::NonZeroU32;
+
+use graph::{
+    Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Point, Selector, Snapshot, Unbound,
+};
+use ordy_rules::{
+    Finding, Forbids, Form, Grain, Mode, Named, Rule, Subject, Universe, Verdict, findings, judge,
+};
+
+/// Why a case could not be written: a selector, a freeze or an open
+/// refused.
+type Fault = Box<dyn std::error::Error>;
+
+/// Returns the graph: `app/a.py` imports `app/b.py` certainly at line 3,
+/// `app/b.py` may import `lib/c.py` at line 5, and `lib/c.py` and
+/// `lib/d.py` import each other certainly at lines 7 and 9.
+fn written() -> Result<Snapshot, Fault> {
+    let mut builder = Builder::default();
+    for path in ["app/a.py", "app/b.py", "lib/c.py", "lib/d.py"] {
+        builder.file(path, Kind::Source);
+    }
+    for (from, to, certainty, line) in [
+        ("app/a.py", "app/b.py", Certainty::Certain, 3),
+        ("app/b.py", "lib/c.py", Certainty::Possible, 5),
+        ("lib/c.py", "lib/d.py", Certainty::Certain, 7),
+        ("lib/d.py", "lib/c.py", Certainty::Certain, 9),
+    ] {
+        let line = NonZeroU32::new(line);
+        builder.edge(
+            from,
+            to,
+            certainty,
+            Loads::AtImport,
+            "import statement",
+            line,
+        );
+    }
+    Ok(Snapshot::open(builder.freeze()?.into_bytes())?)
+}
+
+/// Returns the rule `id` of `form` on the source files, following every
+/// edge up to a mention.
+fn rule(id: &str, form: Form) -> Rule {
+    Rule {
+        id: id.to_owned(),
+        form,
+        followed: Followed::up_to(Point::Mentioned),
+        universe: Universe::Sources,
+    }
+}
+
+/// Returns a forbid of the files of `subject` on `to`.
+fn forbid(id: &str, subject: &str, to: &str, forbids: Forbids) -> Result<Rule, Fault> {
+    let set = Selector::read(subject, "")?;
+    let to = Selector::read(to, "")?;
+    let subject = Subject {
+        set,
+        grain: Grain::Files,
+    };
+    Ok(rule(
+        id,
+        Form::Forbid {
+            subject,
+            to,
+            forbids,
+        },
+    ))
+}
+
+/// What a finding says, written by paths: its code, mode, verdict,
+/// fingerprint, its span's path and line, and each hop's two ends.
+type Said = (
+    String,
+    Mode,
+    Verdict,
+    [String; 2],
+    (String, Option<u32>),
+    Vec<(String, String)>,
+);
+
+/// Returns what each finding of `rule`'s judgment on `graph` says.
+fn said(graph: &Graph<'_, Head>, rule: &Rule) -> Result<(Verdict, Vec<Said>), Unbound> {
+    let judgment = judge(graph, rule)?;
+    let path = |file| graph.path(file).unwrap_or_default().to_owned();
+    let found: Vec<Finding<'_, Head>> = findings(graph, &judgment);
+    let said = found
+        .iter()
+        .map(|finding| {
+            let hops = finding.chain.iter().filter_map(|hop| match hop {
+                Hop::File(edge) => Some((path(edge.from), path(edge.to))),
+                Hop::External(_) => None,
+            });
+            (
+                finding.code.to_owned(),
+                finding.mode,
+                finding.verdict,
+                finding.fingerprint.map(str::to_owned),
+                (
+                    path(finding.span.file),
+                    finding.span.line.map(NonZeroU32::get),
+                ),
+                hops.collect(),
+            )
+        })
+        .collect();
+    Ok((judgment.verdict, said))
+}
+
+/// Returns the pair of `from` and `to`, owned.
+fn hop(from: &str, to: &str) -> (String, String) {
+    (from.to_owned(), to.to_owned())
+}
+
+/// Returns what a rule `id` of `verdict` says with one finding in hold mode
+/// of `verdict`, fingerprinted by `print`, at the line `line` of `file`,
+/// with `hops`.
+fn one(
+    id: &str,
+    verdict: Verdict,
+    print: [&str; 2],
+    (file, line): (&str, Option<u32>),
+    hops: Vec<(String, String)>,
+) -> (Verdict, Vec<Said>) {
+    let span = (file.to_owned(), line);
+    let said = (
+        id.to_owned(),
+        Mode::Hold,
+        verdict,
+        print.map(str::to_owned),
+        span,
+        hops,
+    );
+    (verdict, vec![said])
+}
+
+/// Each breach of a forbid is one finding in hold mode, of its rule's code, its breach's certainty and its fingerprint, at the first edge of its chain, with its chain's hops.
+///
+/// Scenario: on the graph written by hand, four forbids are judged: of `app/a.py` on what reaches `lib/c.py` by a possible edge, of `lib/c.py` on what reaches `lib/d.py` by certain ones, of `app` on what names `lib`, and of `app` on `app/a.py`, its own member. Each judgment's breaches are written as findings.
+///
+/// Expected behavior:
+/// - the forbid by a possible edge is possibly broken, its finding `PossiblyBroken` at `app/a.py` line 3 with the chain's two hops;
+/// - the forbid by certain edges is broken, its finding `Broken` at `lib/c.py` line 7 with its one hop;
+/// - the forbid on what `app` names is possibly broken by the one edge from `app/b.py`, its finding at line 5;
+/// - a member of the second set breaks the forbid with no hop, its finding at its own file with no line;
+/// - every finding is in hold mode, of its rule's id.
+#[test]
+fn each_breach_of_a_forbid_is_one_finding_at_the_first_edge_of_its_chain() -> Result<(), Fault> {
+    let snapshot = written()?;
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let possible = said(
+        &graph,
+        &forbid("p", "//app/a.py", "//lib/c.py", Forbids::Reaching)?,
+    )?;
+    let certain = said(
+        &graph,
+        &forbid("c", "//lib/c.py", "//lib/d.py", Forbids::Reaching)?,
+    )?;
+    let naming = said(&graph, &forbid("n", "//app", "//lib", Forbids::Naming)?)?;
+    let own = said(
+        &graph,
+        &forbid("o", "//app", "//app/a.py", Forbids::Reaching)?,
+    )?;
+
+    let (maybe, broken) = (Verdict::PossiblyBroken, Verdict::Broken);
+    let chain = vec![hop("app/a.py", "app/b.py"), hop("app/b.py", "lib/c.py")];
+    let print = ["app/a.py", "lib/c.py"];
+    assert_eq!(
+        possible,
+        one("p", maybe, print, ("app/a.py", Some(3)), chain)
+    );
+    let hops = vec![hop("lib/c.py", "lib/d.py")];
+    let print = ["lib/c.py", "lib/d.py"];
+    assert_eq!(
+        certain,
+        one("c", broken, print, ("lib/c.py", Some(7)), hops)
+    );
+    let hops = vec![hop("app/b.py", "lib/c.py")];
+    let print = ["app/b.py", "lib/c.py"];
+    assert_eq!(naming, one("n", maybe, print, ("app/b.py", Some(5)), hops));
+    let print = ["app/a.py", "app/a.py"];
+    assert_eq!(own, one("o", broken, print, ("app/a.py", None), Vec::new()));
+    Ok(())
+}
+
+/// The breach of an acyclic rule is one finding, fingerprinted by its two members in order, at the first edge of the chain there, its chain there and then back.
+///
+/// Scenario: on the graph written by hand, an acyclic rule on `lib`, whose two files import each other certainly, is judged, and its breaches written as findings.
+///
+/// Expected behavior:
+/// - the rule is broken, with one finding in hold mode, of its id, `Broken`;
+/// - the finding is fingerprinted by `lib/c.py` then `lib/d.py`, at `lib/c.py` line 7;
+/// - its chain is the hop from `lib/c.py` to `lib/d.py`, then the hop back.
+#[test]
+fn the_breach_of_an_acyclic_rule_is_one_finding_with_its_chain_there_and_back() -> Result<(), Fault>
+{
+    let snapshot = written()?;
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let set = Selector::read("//lib", "")?;
+    let subject = Subject {
+        set,
+        grain: Grain::Files,
+    };
+
+    let cycle = said(&graph, &rule("y", Form::Acyclic { subject }))?;
+
+    let hops = vec![hop("lib/c.py", "lib/d.py"), hop("lib/d.py", "lib/c.py")];
+    let print = ["lib/c.py", "lib/d.py"];
+    assert_eq!(
+        cycle,
+        one("y", Verdict::Broken, print, ("lib/c.py", Some(7)), hops)
+    );
+    Ok(())
+}
+
+/// A selector names a universe where it follows no edge, names no external package and no member.
+///
+/// Scenario: selectors of paths, units and kinds joined by each operator, and selectors holding a reach, an importers, an external package, `self` and `siblings(self)`, are each offered as a universe.
+///
+/// Expected behavior:
+/// - those of paths, units and kinds alone name a universe, holding the selector offered;
+/// - each of the others names none.
+#[test]
+fn a_universe_is_named_by_a_selector_of_paths_units_and_kinds_alone() {
+    let named = |text: &str| Named::of(Selector::read(text, "").unwrap());
+    let plain = "(//app union unit:lib) except kind:test";
+
+    let kept = named(plain).map(|named| named.selector().to_string());
+
+    assert_eq!(kept, Some(Selector::read(plain, "").unwrap().to_string()));
+    for text in [
+        "reach(//app)",
+        "//app except importers(//lib)",
+        "//app union ext:requests",
+        "self",
+        "//app except siblings(self)",
+    ] {
+        assert!(named(text).is_none(), "{text}");
+    }
+}

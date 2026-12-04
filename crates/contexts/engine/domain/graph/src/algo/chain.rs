@@ -173,11 +173,37 @@ impl<R: Role> View<'_, R> {
     /// edges.
     #[must_use]
     pub fn witnesses(&self, from: &Set<R>, to: &Set<R>, avoided: &Set<R>) -> Vec<Witness<R>> {
+        self.searched(self.readings(), from, to, avoided)
+    }
+
+    /// Returns the chain from `from` to each node of `to` alone that it
+    /// reaches on the view's own graph, the certain or the possible one,
+    /// avoiding `avoided`, in the order of their last nodes (3.6 and 3.16
+    /// of `docs/spec/graph.md`): on a view of the possible graph, the
+    /// shortest route there and the first of the shortest, whether or not a
+    /// route of certain edges joins the two, where [`View::witnesses`]
+    /// gives that route first, as 3.2 of `docs/spec/rules.md` reads a
+    /// chain on the graph of one reading. It is found as [`View::witnesses`] finds its witnesses, from one search.
+    #[must_use]
+    pub fn chains(&self, from: &Set<R>, to: &Set<R>, avoided: &Set<R>) -> Vec<Witness<R>> {
+        self.searched(vec![self.clone()], from, to, avoided)
+    }
+
+    /// Returns the chain from `from` to each node of `to` that it reaches,
+    /// avoiding `avoided`, on the first of `readings` that reaches it, from
+    /// one search of each, in the order of their last nodes.
+    fn searched(
+        &self,
+        readings: Vec<Self>,
+        from: &Set<R>,
+        to: &Set<R>,
+        avoided: &Set<R>,
+    ) -> Vec<Witness<R>> {
         let graph = self.graph();
         let (from, avoided) = (nodes(&graph, from), nodes(&graph, avoided));
         let mut left = nodes(&graph, to);
         let mut found = Vec::new();
-        for view in self.readings() {
+        for view in readings {
             let ways = Ways::of(view);
             let search = Search::new(&ways, &from, &left, &avoided, Until::Every);
             let reached: Vec<Witness<R>> = left

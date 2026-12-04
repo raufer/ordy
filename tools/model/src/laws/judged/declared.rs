@@ -31,7 +31,9 @@ pub fn what_matches_nothing_is_read_from_the_head_and_no_edge(
     random: &mut Random,
 ) -> Result<Case, String> {
     let whole = strategy::graph(random, Mix::Mixed);
-    let rule = strategy::rule(random, &whole);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &whole)
+    });
     let head = strategy::lacking(random, &whole);
     let base = strategy::lacking(random, &whole);
     let otherwise = strategy::changed(random, &head);

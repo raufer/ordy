@@ -31,7 +31,9 @@ pub fn verdicts_are_three_valued(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let rule = strategy::rule(random, &graph);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &graph)
+    });
     let truth = strategy::between(random, &graph);
     let learnt = strategy::learnt(random, &graph);
     let judged = |graph| {

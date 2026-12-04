@@ -74,6 +74,14 @@ pub trait Implementation {
         witness::reached(graph, asked, followed, avoided, way)
     }
 
+    /// Returns whether the implementation judges `rule`: every rule, unless
+    /// it says otherwise. A law draws only rules that its implementation
+    /// judges, by [`crate::laws::judged`], so that one which judges some
+    /// forms alone is held on those, and never asked of another.
+    fn judges(&self, _rule: &Rule) -> bool {
+        true
+    }
+
     /// Returns the judgment of `rule` on `graph`.
     ///
     /// # Errors

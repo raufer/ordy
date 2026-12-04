@@ -4,6 +4,7 @@
 //! `implementation.rs` holds what an implementation answers, and the
 //! [`Model`]'s answers; `harness.rs` runs a property over a range of seeds
 //! and gives an [`Outcome`]; `random.rs` and `strategy.rs` make the cases,
+//! `strategy/judged.rs` draws only the rules that an implementation judges,
 //! `strategy/derived.rs` the graphs that a law compares with a case's own,
 //! `strategy/universes.rs` the universes of a rule, `strategy/sets.rs`
 //! trees, and selectors and rules of the whole selector page, and
@@ -82,8 +83,8 @@ pub use random::Random;
 pub use signs::{a_rule_holds_where_its_sign_says, a_rule_of_wider_sets_holds_where_its_sign_says};
 pub use strategy::{
     Hand, MECHANISMS, Mix, at_a_negative_place, between, broken, changed, edge, followed, graph,
-    grown, lacking, larger, later, learnt, named, nested, rewired, rule, selector, set, shuffled,
-    smaller, spelled, subject, tree, universe, wide_rule,
+    grown, judged, lacking, larger, later, learnt, named, nested, rewired, rule, selector, set,
+    shuffled, smaller, spelled, subject, tree, universe, until, wide_rule,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

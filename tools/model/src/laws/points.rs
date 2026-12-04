@@ -35,7 +35,9 @@ pub fn a_later_point_never_follows_fewer_edges(
     random: &mut Random,
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
-    let rule = strategy::rule(random, &graph);
+    let rule = strategy::judged(random, implementation, |random| {
+        strategy::rule(random, &graph)
+    });
     let later = strategy::later(random, &rule);
     let set = strategy::selector(random, &graph, 1, Hand::Nothing);
     let earlier = strategy::followed(random);

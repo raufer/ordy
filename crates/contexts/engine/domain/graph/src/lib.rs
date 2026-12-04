@@ -63,7 +63,7 @@
 //! paths; [`Condensed`] numbers them sinks first, so that every edge goes
 //! to the same component or a smaller number. Its [`Closure`] on some sets
 //! says which of them each file reaches, from one walk of the components,
-//! sinks first.
+//! sinks first, and [`Closure::reached`] the sets that one file reaches.
 //!
 //! The graph keeps what each dotted name gives, a [`Given`] that whoever
 //! built the graph said, one file, [`Several`] or a package with no file,
@@ -83,13 +83,17 @@
 //! in hand, it names no set, [`Unbound`]. Its reach and dependents walk the
 //! edges that a view follows and those into external packages, by the
 //! routes that avoid a set's steps, never their ends.
+//! [`Selector::set_within`] asks it of the graph of some files alone, a
+//! universe. [`Selector::parts`] gives each [`Part`] of a selector
+//! with the [`Sign`] of its place.
 //!
 //! [`Graph::witness`] gives the [`Witness`] from one set to another: the
 //! chain on the certain graph followed, and else on the possible one, from
 //! its first [`Node`], each [`Hop`] the first of the edges that join its
 //! two nodes, ending at a file or at an external package;
 //! [`View::witness`] gives it on a view, and [`View::witnesses`] to each
-//! node of a set, from one search.
+//! node of a set, from one search; [`View::chains`] gives the chains on
+//! the view's own graph alone.
 //! [`Graph::reached`] gives what a question's reach or dependents holds,
 //! by its [`Direction`]: [`Reached`], every file and external package of
 //! the possible graph's answer, each with its [`Certainty`].
@@ -165,7 +169,7 @@ pub use link::{
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };
-pub use select::{Binding, Place, Reason, Refusal, Selector, Set, Signs, Unbound};
+pub use select::{Binding, Part, Place, Reason, Refusal, Selector, Set, Sign, Signs, Unbound};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use stdlib::standard_library;
 pub use view::{Closure, Components, Condensed, Followed, Point, View};

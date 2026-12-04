@@ -12,11 +12,13 @@ use crate::selector::{Own, Selector};
 use super::random::Random;
 
 mod derived;
+mod judged;
 mod sets;
 mod spelled;
 mod universes;
 
 pub use derived::{between, changed, lacking, larger, learnt, rewired, shuffled, smaller};
+pub use judged::{judged, until};
 pub use sets::{grown, set, tree, wide_rule};
 pub use spelled::{broken, spelled};
 pub use universes::{named, nested, universe};

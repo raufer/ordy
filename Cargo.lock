@@ -1803,6 +1803,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-rules"
+version = "0.0.1"
+dependencies = [
+ "model",
+ "ordy-graph",
+]
+
+[[package]]
 name = "ordy-run"
 version = "0.0.1"
 dependencies = [

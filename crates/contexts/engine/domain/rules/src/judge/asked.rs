@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The sets that a rule set asks of one graph, each asked once: a universe once for each rule that names it, and a selector once for each text, universe and reading where it reads the graph, or once for each text and universe where it reads none (5.1 of `docs/spec/rules.md`).
+
+use std::collections::BTreeMap;
+
+use graph::{
+    Binding, Certainty, FileId, Followed, Graph, Kind, Part, Point, Role, Selector, Set, Signs,
+    Unbound, View,
+};
+
+use super::Reading;
+use crate::breach::Member;
+use crate::rule::{Grain, Subject, Universe};
+
+/// A member of a rule's subject, with the files of the set that it holds,
+/// in the order of their paths (1.3).
+#[derive(Clone, Debug)]
+pub(crate) struct Held<R: Role> {
+    /// The member.
+    pub(crate) member: Member,
+    /// Its files.
+    pub(crate) files: Vec<FileId<R>>,
+}
+
+/// A universe, by what names it: the same key is the same universe on one
+/// graph.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Key {
+    /// The source files.
+    Sources,
+    /// Every file.
+    WithTests,
+    /// The files that a selector names, by its canonical form.
+    Named(String),
+}
+
+/// What a set is asked under: its selector's canonical form, its
+/// universe, and, where it reads the graph, the reading and what its walks
+/// follow where they are given nothing.
+type SetKey = (String, usize, Option<(Reading, Point, Vec<String>)>);
+
+/// The sets asked of one graph, each kept by what it is asked under.
+pub(crate) struct Asked<'bytes, R: Role> {
+    /// The graph.
+    graph: Graph<'bytes, R>,
+    /// Each universe asked, with its files; none for every file.
+    universes: Vec<(Key, Option<Set<R>>)>,
+    /// Where each set asked stands in `sets`.
+    keys: BTreeMap<SetKey, usize>,
+    /// The sets asked, each of files alone.
+    sets: Vec<Set<R>>,
+}
+
+/// Returns the files of `graph` that `universe` holds, in the order of
+/// their paths (1.10, 1.11, 1.18).
+pub(crate) fn universe_files<'g, R: Role>(
+    graph: &'g Graph<'_, R>,
+    universe: &Universe,
+) -> Box<dyn Iterator<Item = FileId<R>> + 'g> {
+    match universe {
+        Universe::Sources => Box::new(
+            graph
+                .files()
+                .filter(|file| graph.kind(*file) == Some(Kind::Source)),
+        ),
+        Universe::WithTests => Box::new(graph.files()),
+        Universe::Named(named) => {
+            let every = Followed::up_to(Point::Mentioned);
+            let files: Vec<FileId<R>> = named
+                .selector()
+                .set(graph, Reading::Strict.signs(&every), None)
+                .map_or_else(|_| Vec::new(), |set| set.files(graph).collect());
+            Box::new(files.into_iter())
+        }
+    }
+}
+
+impl<'bytes, R: Role> Asked<'bytes, R> {
+    /// Returns what is asked of `graph`, nothing yet.
+    pub(crate) const fn new(graph: &Graph<'bytes, R>) -> Self {
+        Self {
+            graph: *graph,
+            universes: Vec::new(),
+            keys: BTreeMap::new(),
+            sets: Vec::new(),
+        }
+    }
+
+    /// Returns the graph.
+    pub(crate) const fn graph(&self) -> &Graph<'bytes, R> {
+        &self.graph
+    }
+
+    /// Returns the number of `universe` among those asked, asking it where
+    /// it is not yet.
+    pub(crate) fn universe(&mut self, universe: &Universe) -> usize {
+        let key = match universe {
+            Universe::Sources => Key::Sources,
+            Universe::WithTests => Key::WithTests,
+            Universe::Named(named) => Key::Named(named.selector().to_string()),
+        };
+        if let Some(at) = self.universes.iter().position(|(held, _)| *held == key) {
+            return at;
+        }
+        let files = match universe {
+            Universe::WithTests => None,
+            Universe::Sources | Universe::Named(_) => {
+                Some(Set::of_files(universe_files(&self.graph, universe), []))
+            }
+        };
+        self.universes.push((key, files));
+        self.universes.len() - 1
+    }
+
+    /// Returns the view of the graph read at `certainty`, following what
+    /// `followed` follows, within the universe numbered `universe`.
+    pub(crate) fn view(
+        &self,
+        universe: usize,
+        certainty: Certainty,
+        followed: &Followed,
+    ) -> View<'bytes, R> {
+        let view = self.graph.view(certainty, followed);
+        match self.universes.get(universe) {
+            Some((Key::Sources, _)) => view.sources(),
+            Some((Key::Named(_), Some(files))) => view.within(files),
+            Some((Key::WithTests | Key::Named(_), _)) | None => view,
+        }
+    }
+
+    /// Returns the set numbered `at`, a set of files.
+    pub(crate) fn get(&self, at: usize) -> Option<&Set<R>> {
+        self.sets.get(at)
+    }
+
+    /// Returns the number of the set that `selector`, which names no
+    /// member, names within the universe numbered `universe` on `reading`,
+    /// what its walks follow given by `followed`, asking it where it is
+    /// not yet asked.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] where the selector names a member.
+    pub(crate) fn set(
+        &mut self,
+        selector: &Selector,
+        universe: usize,
+        reading: Reading,
+        followed: &Followed,
+    ) -> Result<usize, Unbound> {
+        let walks = selector.parts().iter().any(|(part, _)| *part == Part::Walk);
+        let read = walks.then(|| {
+            let labels = followed.labels().map(str::to_owned).collect();
+            (reading, followed.point(), labels)
+        });
+        let key = (selector.to_string(), universe, read);
+        if let Some(at) = self.keys.get(&key) {
+            return Ok(*at);
+        }
+        let set = self.bound(selector, universe, reading.signs(followed), None)?;
+        self.sets.push(set);
+        let at = self.sets.len() - 1;
+        self.keys.insert(key, at);
+        Ok(at)
+    }
+
+    /// Returns the set of files that `selector` names within the universe
+    /// numbered `universe`, read at `signs`, with `binding` as the member in
+    /// hand; asked anew, and kept nowhere.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] where the selector names a member and `binding`
+    /// is none.
+    pub(crate) fn bound(
+        &self,
+        selector: &Selector,
+        universe: usize,
+        signs: Signs<'_>,
+        binding: Option<Binding<'_, R>>,
+    ) -> Result<Set<R>, Unbound> {
+        let graph = &self.graph;
+        let set = match self
+            .universes
+            .get(universe)
+            .and_then(|(_, files)| files.as_ref())
+        {
+            Some(files) => selector.set_within(graph, signs, binding, files)?,
+            None => selector.set(graph, signs, binding)?,
+        };
+        Ok(Set::of_files(set.files(graph), []))
+    }
+
+    /// Returns the members of `subject` within the universe numbered
+    /// `universe` on `reading`, in the order of their names, each with its
+    /// files (1.3, 1.4): each file of its set at the grain of files, and
+    /// each unit that holds a file of it at the grain of units.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] where the subject's set names a member.
+    pub(crate) fn members(
+        &mut self,
+        subject: &Subject,
+        universe: usize,
+        reading: Reading,
+        followed: &Followed,
+    ) -> Result<Vec<Held<R>>, Unbound> {
+        let at = self.set(&subject.set, universe, reading, followed)?;
+        let graph = self.graph;
+        let files = self.sets.get(at).map(|set| set.files(&graph));
+        let path = |file| graph.path(file).unwrap_or_default().to_owned();
+        Ok(match subject.grain {
+            Grain::Files => files
+                .into_iter()
+                .flatten()
+                .map(|file| Held {
+                    member: Member::File(path(file)),
+                    files: vec![file],
+                })
+                .collect(),
+            Grain::Units => {
+                let mut units: BTreeMap<&str, Vec<FileId<R>>> = BTreeMap::new();
+                for file in files.into_iter().flatten() {
+                    let unit = graph.unit_of(file).and_then(|unit| graph.unit_name(unit));
+                    if let Some(name) = unit {
+                        units.entry(name).or_default().push(file);
+                    }
+                }
+                units
+                    .into_iter()
+                    .map(|(name, files)| Held {
+                        member: Member::Unit(name.to_owned()),
+                        files,
+                    })
+                    .collect()
+            }
+        })
+    }
+
+    /// Returns, for each member of `members`, the files of the set that
+    /// `to`, which names the member in hand, names for it within the
+    /// universe numbered `universe` on `reading`: `self` and
+    /// `siblings(self)` read as `members` gives the subject, and as
+    /// `flipped`, the members on the other reading, gives it (4.7).
+    pub(crate) fn in_hand(
+        &self,
+        to: &Selector,
+        universe: usize,
+        signs: Signs<'_>,
+        (members, flipped): (&[Held<R>], &[Held<R>]),
+    ) -> Vec<Set<R>> {
+        let others = |held: &[Held<R>], member: &Member| -> Vec<FileId<R>> {
+            held.iter()
+                .filter(|other| other.member != *member)
+                .flat_map(|other| other.files.iter().copied())
+                .collect()
+        };
+        members
+            .iter()
+            .map(|held| {
+                let siblings = others(members, &held.member);
+                let member_flipped = flipped
+                    .iter()
+                    .find(|other| other.member == held.member)
+                    .map_or(&[][..], |other| &other.files[..]);
+                let siblings_flipped = others(flipped, &held.member);
+                let binding = Binding {
+                    member: &held.files,
+                    siblings: &siblings,
+                    member_flipped,
+                    siblings_flipped: &siblings_flipped,
+                };
+                self.bound(to, universe, signs, Some(binding))
+                    .unwrap_or_else(|Unbound| Set::of_files([], []))
+            })
+            .collect()
+    }
+}

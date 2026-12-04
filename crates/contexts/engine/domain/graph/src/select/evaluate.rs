@@ -11,10 +11,10 @@ use super::set::Set;
 use crate::algo::{Nodes, Ways, dependents, importers, imports, reach};
 use crate::edge::Certainty;
 use crate::graph::Graph;
-use crate::id::{FileId, Role};
+use crate::id::{ExternalId, FileId, Role};
 use crate::link::IMPORT_STATEMENT;
 use crate::row::Row;
-use crate::view::{Followed, Point};
+use crate::view::{Followed, Point, View};
 
 /// The graph that a selector reads at each sign: the one read at every
 /// positive place, and the one read at every negative place, the second
@@ -110,8 +110,41 @@ impl Selector {
             graph: *graph,
             signs,
             binding,
+            within: None,
         };
         asked.set(self.node())
+    }
+
+    /// Returns the set that the selector names on the graph of the files of
+    /// `universe` alone, of either kind: those files, the edges between
+    /// them, the edges into external packages from them, and each unit with
+    /// its files among them (1.10 of `docs/spec/rules.md`), read at `signs`
+    /// with `binding` as the member in hand, whose files are of the
+    /// universe. It is a set of files, a set of units given as its files of
+    /// the universe; a path, a kind or a unit names no file outside the
+    /// universe, an external package is named where an edge from the
+    /// universe enters it, and a walk takes no step outside it. Of a set of
+    /// units, `universe`'s files are taken.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] as [`Selector::set`] does.
+    pub fn set_within<R: Role>(
+        &self,
+        graph: &Graph<'_, R>,
+        signs: Signs<'_>,
+        binding: Option<Binding<'_, R>>,
+        universe: &Set<R>,
+    ) -> Result<Set<R>, Unbound> {
+        let files = universe.clone().into_nodes(graph).0;
+        let asked = Asked {
+            graph: *graph,
+            signs,
+            binding,
+            within: Some(&files),
+        };
+        let set = asked.set(self.node())?;
+        Ok(Set::of_nodes(asked.nodes(set)))
     }
 }
 
@@ -125,6 +158,9 @@ struct Asked<'a, 'bytes, R: Role> {
     signs: Signs<'a>,
     /// The member in hand, where one is.
     binding: Option<Binding<'a, R>>,
+    /// The files of the universe that the selector is asked within, where
+    /// it is asked within one.
+    within: Option<&'a Row<FileId<R>>>,
 }
 
 impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
@@ -137,8 +173,41 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
         }
     }
 
-    /// Returns the set that `node` names.
+    /// Returns the set that `node` names, of the universe's files alone
+    /// where it is asked within one.
     fn set(self, node: &Node) -> Result<Set<R>, Unbound> {
+        let set = self.named(node)?;
+        Ok(match self.within {
+            Some(files) => set.held(files),
+            None => set,
+        })
+    }
+
+    /// Returns the files and the external packages of `set`, its own or the
+    /// files of its units, of the universe's files alone where it is asked
+    /// within one.
+    fn nodes(self, set: Set<R>) -> Nodes<R> {
+        let (files, externals) = set.into_nodes(&self.graph);
+        match self.within {
+            Some(held) => (files.intersection(held), externals),
+            None => (files, externals),
+        }
+    }
+
+    /// Returns the view of the graph read at `certainty` that follows what
+    /// `followed` says, within the universe where it is asked within one.
+    fn view(self, certainty: Certainty, followed: &Followed) -> View<'bytes, R> {
+        let view = self.graph.view(certainty, followed);
+        match self.within {
+            Some(files) => view.within_files(files.clone()),
+            None => view,
+        }
+    }
+
+    /// Returns the set that `node` names of the whole graph's files, before
+    /// the universe's are taken; an external package where it is asked
+    /// within no universe, or an edge from the universe's files enters it.
+    fn named(self, node: &Node) -> Result<Set<R>, Unbound> {
         Ok(match node {
             Node::Path(path) => Set::of_files(among::named(&self.graph, path), []),
             Node::Unit(name) => Set::of_units(self.graph.units().filter(|unit| {
@@ -152,6 +221,7 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
                     self.graph
                         .external_name(*package)
                         .is_some_and(|package| path::holds_package(name, package))
+                        && self.entered(*package)
                 }),
             ),
             Node::Kind(kind) => Set::of_files(
@@ -166,6 +236,17 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
             }
             Node::Operation(operator, first, rest) => self.operation(*operator, first, rest)?,
             Node::Call(call, part) => self.call(call, part)?,
+        })
+    }
+
+    /// Returns whether `package` is of the graph that the selector is asked
+    /// of: always where it is asked within no universe, and otherwise where
+    /// an edge from a file of the universe enters it.
+    fn entered(self, package: ExternalId<R>) -> bool {
+        self.within.is_none_or(|files| {
+            self.graph
+                .externals_to(package)
+                .any(|edge| files.contains(edge.from))
         })
     }
 
@@ -189,22 +270,20 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
         Ok(match call {
             Call::Reach(routes) => Set::of_nodes(reach(
                 &self.routed(routes),
-                set.into_nodes(graph),
+                self.nodes(set),
                 &self.avoided(routes)?,
             )),
             Call::Dependents(routes) => Set::of_nodes(dependents(
                 &self.routed(routes),
-                set.into_nodes(graph),
+                self.nodes(set),
                 &self.avoided(routes)?,
             )),
-            Call::Imports(point) => {
-                Set::of_nodes(imports(&self.naming(*point), &set.into_nodes(graph)))
-            }
+            Call::Imports(point) => Set::of_nodes(imports(&self.naming(*point), &self.nodes(set))),
             Call::Importers(point) => {
-                Set::of_nodes(importers(&self.naming(*point), &set.into_nodes(graph)))
+                Set::of_nodes(importers(&self.naming(*point), &self.nodes(set)))
             }
             Call::Units => Set::of_units(set.units(graph)),
-            Call::Files => Set::of_nodes((set.into_nodes(graph).0, Row::none())),
+            Call::Files => Set::of_nodes((self.nodes(set).0, Row::none())),
         })
     }
 
@@ -213,7 +292,7 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
     fn avoided(self, routes: &Routes) -> Result<Nodes<R>, Unbound> {
         routes.avoiding.as_deref().map_or_else(
             || Ok((Row::none(), Row::none())),
-            |avoided| Ok(self.flipped().set(avoided)?.into_nodes(&self.graph)),
+            |avoided| Ok(self.nodes(self.flipped().set(avoided)?)),
         )
     }
 
@@ -227,7 +306,7 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
         let point = routes.when.unwrap_or(around.point());
         let labels: Vec<&str> = around.labels().collect();
         let followed = Followed::naming(point, &labels);
-        Ways::of(self.graph.view(self.signs.positive, &followed))
+        Ways::of(self.view(self.signs.positive, &followed))
     }
 
     /// Returns what an imports or an importers follows on the graph read at
@@ -238,6 +317,6 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
     fn naming(self, own: Option<Point>) -> Ways<'bytes, R> {
         let point = own.unwrap_or(self.signs.followed.point());
         let followed = Followed::naming(point, &[IMPORT_STATEMENT]);
-        Ways::of(self.graph.view(self.signs.positive, &followed))
+        Ways::of(self.view(self.signs.positive, &followed))
     }
 }

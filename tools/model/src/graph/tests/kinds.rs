@@ -2,8 +2,8 @@
 //! The tests of a file's kind and of what a file names, each against a statement of `docs/spec/graph.md`.
 
 use crate::graph::{
-    Certainty, Edge, Edges, Files, Graph, IMPORT_STATEMENT, Kind, Loads, Malformed, Point, Unit,
-    unit_graph,
+    Certainty, Edge, Edges, External, Files, Graph, IMPORT_STATEMENT, Kind, Loads, Malformed,
+    Point, Unit, unit_graph,
 };
 
 use Certainty::{Certain, Possible};
@@ -86,13 +86,14 @@ fn the_graph_of_its_source_files_holds_no_test_file_and_no_edge_of_one() {
     assert_eq!(sources.units(), [Unit::new("u", &["a"])]);
 }
 
-/// The graph of some of a graph's files holds those files alone, each of its kind, the edges between them, and each unit with its files among them.
+/// The graph of some of a graph's files holds those files alone, each of its kind, the edges between them, the edges into external packages from them, and each unit with its files among them.
 ///
-/// Scenario: the files `a`, `b`, `c` and the test file `t`, the edges `a` to `t`, `t` to `b`, `a` to `c` and `c` to `b`, and the unit `u` holding `a`, `c` and `t`, are read as the files `a`, `b`, `t` and `z`, which the graph lacks, alone.
+/// Scenario: the files `a`, `b`, `c` and the test file `t`, the edges `a` to `t`, `t` to `b`, `a` to `c` and `c` to `b`, the edges into the external packages `requests` from `a` and `yaml` from `c`, and the unit `u` holding `a`, `c` and `t`, are read as the files `a`, `b`, `t` and `z`, which the graph lacks, alone.
 ///
 /// Expected behavior:
 /// - its files are `a`, `b` and `t`, in the order given, and `t` is its one test file;
 /// - its edges are `a` to `t` and `t` to `b`: neither edge of `c` is kept;
+/// - its one edge into an external package is `a`'s into `requests`: `c`'s into `yaml` is not kept;
 /// - its unit `u` holds `a` and `t`.
 #[test]
 fn the_graph_of_some_of_its_files_holds_them_alone_each_of_its_kind() {
@@ -107,6 +108,7 @@ fn the_graph_of_some_of_its_files_holds_them_alone_each_of_its_kind() {
         vec![Unit::new("u", &["a", "c", "t"])],
     )
     .and_then(|graph| graph.with_tests(vec!["t".to_owned()]))
+    .and_then(|graph| graph.with_externals(vec![outward("a", "requests"), outward("c", "yaml")]))
     .unwrap();
     let some = ["a", "b", "t", "z"]
         .map(str::to_owned)
@@ -123,7 +125,18 @@ fn the_graph_of_some_of_its_files_holds_them_alone_each_of_its_kind() {
         )
     );
     assert_eq!(within.view(Possible), pairs(&[("a", "t"), ("t", "b")]));
+    assert_eq!(within.externals(), [outward("a", "requests")]);
     assert_eq!(within.units(), [Unit::new("u", &["a", "t"])]);
+}
+
+/// Returns the edge into the external package `package` from `file`, at
+/// import.
+fn outward(file: &str, package: &str) -> External {
+    External {
+        file: file.to_owned(),
+        package: package.to_owned(),
+        loads: Loads::AtImport,
+    }
 }
 
 /// A file names by its edges by an import statement whose hop word the point includes, of their certainty, and never by a parent package or another mechanism.

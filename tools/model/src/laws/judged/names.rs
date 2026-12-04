@@ -65,7 +65,7 @@ pub fn what_a_file_names_it_reaches(
         )?;
         found |= !named.is_empty();
     }
-    let direct = direct(random, &graph);
+    let direct = strategy::judged(random, implementation, |random| direct(random, &graph));
     let on_loads = Rule {
         form: match direct.form.clone() {
             Form::Forbid { subject, to, .. } => Form::Forbid {

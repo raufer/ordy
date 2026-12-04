@@ -20,6 +20,7 @@ members = [
     "crates/contexts/engine/ports/ports-suite",
     "crates/contexts/engine/domain/facts",
     "crates/contexts/engine/domain/graph",
+    "crates/contexts/engine/domain/rules",
     "crates/formats",
     "crates/mechanisms/fold",
     "crates/utils/spelling",

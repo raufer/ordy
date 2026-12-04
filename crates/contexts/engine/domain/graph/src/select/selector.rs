@@ -157,4 +157,9 @@ impl Selector {
     pub(super) const fn node(&self) -> &Node {
         &self.0
     }
+
+    /// Returns the selector of `node`.
+    pub(super) const fn of_node(node: Node) -> Self {
+        Self(node)
+    }
 }

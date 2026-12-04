@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The evaluator's own paths, each held against the judgment it gives without them: the unit graph asked first, against the closure on files alone (6.1 of `docs/spec/rules.md`).
+//! The evaluator's own paths, each held against the judgment it gives without them: the unit graph asked first, against the closure on files alone (6.1 of `docs/spec/rules.md`); and a rule set judged at once, its sets, closures and proofs shared, against each rule judged alone.
 
 use graph::{Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector, Snapshot};
 use model::laws::Random;
@@ -53,12 +53,13 @@ fn drawn(random: &mut Random) -> Snapshot {
 }
 
 /// Returns the rules judged on each graph: forbids at both grains on what
-/// their members reach and name, of files, units and an external package,
+/// their members reach and name, two of them of the same members, of files, units and an external package,
 /// and acyclic rules at both grains, in each universe.
 fn rules() -> Vec<Rule> {
     let read = |text: &str| Selector::read(text, "").unwrap();
     let forbids = [
         ("//u0", "//u2", Grain::Files, Forbids::Reaching),
+        ("//u0", "//u1", Grain::Files, Forbids::Reaching),
         ("//u0 union //u1", "//u3", Grain::Units, Forbids::Reaching),
         (
             "kind:source",
@@ -138,4 +139,36 @@ fn the_unit_graph_asked_first_gives_the_judgment_of_the_closure_on_files() {
     }
 
     assert!(kept >= 1000 && broken >= 1000, "{kept} {broken}");
+}
+
+/// A rule set judged at once gives each rule the judgment that it has judged alone.
+///
+/// Scenario: over the seeds 0 to 299, a graph of four units is drawn as above; the rules of [`rules`], which share sets, universes and views, are judged at once, and each again on its own.
+///
+/// Expected behavior:
+/// - each rule's judgment at once is its judgment alone: its verdict, and its breaches with their identities, proofs and certainties;
+/// - of the judgments, 1,000 or more are broken or possibly broken, so that the proofs searched once for a member that several rules ask are compared.
+#[test]
+fn a_rule_set_judged_at_once_gives_each_rule_its_judgment_alone() {
+    let rules = rules();
+    let mut broken = 0;
+    for seed in 0..300 {
+        let snapshot = drawn(&mut Random::new(seed));
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+        let at_once = judged(&graph, &rules, usize::MAX);
+        let alone: Vec<_> = rules
+            .iter()
+            .flat_map(|rule| judged(&graph, std::slice::from_ref(rule), usize::MAX))
+            .collect();
+
+        assert_eq!(at_once, alone, "{seed}");
+        broken += at_once
+            .iter()
+            .flatten()
+            .filter(|judgment| judgment.verdict != Verdict::Kept)
+            .count();
+    }
+
+    assert!(broken >= 1000, "{broken}");
 }

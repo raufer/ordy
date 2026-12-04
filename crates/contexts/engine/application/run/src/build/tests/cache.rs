@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase read with its tree's cache: the same codebase as with none, cold, warm, after an edit and whatever a cache gives, and a warm one read without a file's bytes.
+//! A codebase read with its tree's cache: the same codebase as with none, cold, warm, after an edit and whatever a cache gives, and a warm one read without a file's bytes; and the same answer whatever graph a cache gives.
 
 use facts::{ContentId, Extractor, Facts};
-use ports::{Cache, Caches, Kept, MemoryCaches, MemoryTree, Place, Stamp, Stored, Tree, TreePath};
+use ports::{
+    Cache, Caches, GraphKey, Kept, MemoryCaches, MemoryFolders, MemoryParser, MemoryProjects,
+    MemoryTree, Place, Projects, Stamp, Stored, Tree, TreePath,
+};
 
 use super::threads::{Refusing, drawn_tree, threads};
 use super::{NO_CACHE, blank};
-use crate::build::{Threads, read};
+use crate::build::{Threads, context, read};
+use crate::engine::{Asked, Building, Engine, Outside};
+use crate::profile::Profile;
+use crate::question::{Members, Question, Unasked};
 
 /// Returns the place at which the tests' trees stand.
 fn here() -> Place {
@@ -107,13 +113,15 @@ enum Gives {
     AnotherContentByContent,
 }
 
-/// A cache that lies as it is named, and is never written.
+/// A cache that lies as it is named, and is never written; and that gives the graph that it holds for every place and key.
 #[derive(Debug)]
 struct Lying {
     /// What it gives.
     gives: Gives,
     /// The bytes that it gives.
     bytes: Vec<u8>,
+    /// The bytes that it gives as a tree's graph, for every place and key.
+    graph: Option<Vec<u8>>,
 }
 
 /// Returns the bytes of facts that say nothing, of `extractor` and of the content `content`.
@@ -131,7 +139,20 @@ impl Caches for Lying {
         Some(Self {
             gives: self.gives,
             bytes: self.bytes.clone(),
+            graph: self.graph.clone(),
         })
+    }
+
+    fn begun(&self) -> i128 {
+        0
+    }
+
+    fn graph(&self, _: &Place, _: &GraphKey) -> Option<Vec<u8>> {
+        self.graph.clone()
+    }
+
+    fn keep_graph(&self, _: &Place, _: &GraphKey, _: &[u8]) -> Stored {
+        Stored::NotWritten("it is never written".to_owned())
     }
 }
 
@@ -186,13 +207,116 @@ fn a_codebase_read_with_a_cache_that_gives_what_is_not_the_parser_s_is_the_one_r
     ];
 
     for (gives, bytes) in lies {
-        let cache = Lying { gives, bytes }.at(&here(), extractor).unwrap();
+        let lying = Lying {
+            gives,
+            bytes,
+            graph: None,
+        };
+        let cache = lying.at(&here(), extractor).unwrap();
         let read = read(&tree, &parser, &projects, threads(4), Some(&cache)).unwrap();
 
         assert_eq!(read, alone, "{gives:?}");
         assert!(
             matches!(cache.write(), Stored::NotWritten(_)),
             "{gives:?}: not written"
+        );
+    }
+}
+
+/// What an engine answers of a tree: the profile, and the reach of its first file.
+type Answers = (
+    Result<Profile, crate::engine::Unanswered>,
+    Result<Members, Unasked>,
+);
+
+/// Returns what the engine over `tree`, `parser`, `projects` and `caches` answers: the profile of the tree at `/repository`, and the reach of `asked`.
+fn answered(
+    tree: &MemoryTree,
+    parser: &MemoryParser,
+    projects: &MemoryProjects,
+    caches: impl Caches + Send + Sync,
+    asked: &str,
+) -> Answers {
+    let building = Building::new(Outside {
+        trees: MemoryFolders::new().with("/repository", tree.clone()),
+        parser: parser.clone(),
+        projects: projects.clone(),
+        caches,
+        threads: threads(4),
+    });
+    let at = Asked::at("/repository");
+    let question = Question {
+        asked: asked.to_owned(),
+        ..Question::default()
+    };
+    (building.profile(&at), building.reach(&at, &question))
+}
+
+/// The answer is the same whatever graph a cache gives: bytes that are no record, the graph that another tree kept, this tree's graph with its snapshot damaged, or one kept under other roots.
+///
+/// Scenario: a tree of 64 files drawn from a seed, standing at one place, is answered, its profile and the reach of its first file of the codebase, with caches that hold nothing. Then caches in memory are primed by a run of the tree with a file `added.py` more, and the record kept is taken; again by a run of the tree under the root `.`; and again by a run of the tree itself, whose record's last byte, one of its snapshot's, is changed. The tree is answered with a cache that gives no facts and, for every place and key, each of: bytes that are no record; the record of the tree with the file more; the record kept under other roots; and the damaged record.
+///
+/// Expected behavior:
+/// - each record was kept;
+/// - with each lying cache, the answer is the one given with caches that hold nothing, and that answer is a profile and a reach.
+#[test]
+fn the_answer_is_the_same_whatever_graph_a_cache_gives() {
+    let (tree, parser, projects) = drawn_tree(3, 64);
+    let tree = tree.standing_at(here());
+    let entries = tree.entries().unwrap();
+    let first = entries
+        .iter()
+        .find(|entry| entry.path.as_bytes().ends_with(b".py"))
+        .unwrap()
+        .path
+        .to_string();
+    let extractor = blank().header.extractor;
+    let none = answered(&tree, &parser, &projects, MemoryCaches::new(), &first);
+    let kept = |tree: &MemoryTree, roots: &[String]| -> Option<Vec<u8>> {
+        let caches = MemoryCaches::new();
+        let building = Building::new(Outside {
+            trees: MemoryFolders::new().with("/repository", tree.clone()),
+            parser: parser.clone(),
+            projects: projects.clone(),
+            caches: caches.clone(),
+            threads: Threads::ONE,
+        });
+        let _ = building.profile(&Asked::at("/repository").with_roots(roots.to_vec()));
+        caches.graph(&here(), &context(extractor, projects.reader(), roots))
+    };
+    let added = tree
+        .clone()
+        .with_file(TreePath::new("added.py").unwrap(), "x = 1\n")
+        .unwrap();
+    let roots = [".".to_owned()];
+    let another_tree = kept(&added, &[]);
+    let other_roots = kept(&tree, &roots);
+    let damaged = kept(&tree, &[]).map(|mut bytes| {
+        if let Some(last) = bytes.last_mut() {
+            *last ^= 1;
+        }
+        bytes
+    });
+    let lies = [
+        ("no record", Some(b"no record".to_vec())),
+        ("another tree", another_tree),
+        ("other roots", other_roots),
+        ("damaged", damaged),
+    ];
+
+    assert!(none.0.is_ok() && none.1.is_ok());
+    for (lie, graph) in lies {
+        assert!(graph.is_some(), "{lie}: kept");
+        let lying = Lying {
+            gives: Gives::NoFactsByContent,
+            bytes: b"no facts".to_vec(),
+            graph,
+        };
+
+        assert_eq!(
+            answered(&tree, &parser, &projects, lying, &first),
+            none,
+            "{lie}"
         );
     }
 }

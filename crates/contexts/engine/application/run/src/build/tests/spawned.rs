@@ -9,7 +9,7 @@ use ports::{MemoryParser, Parser, TreePath};
 use super::threads::{Refusing, plain, threads};
 use super::{NO_CACHE, blank};
 use crate::build::Threads;
-use crate::build::facts::{ahead, spread};
+use crate::build::facts::{Read, ahead, spread};
 
 /// How much of its stack a frame of [`spends`] holds: 16 KiB.
 const FRAME: usize = 16 << 10;
@@ -79,13 +79,28 @@ fn the_system_is_asked_for_the_threads_read_with_and_never_more_than_there_are_f
         let paths = paths(&names);
         let files: Vec<&TreePath> = paths.iter().collect();
         let parser = MemoryParser::new(blank());
-        let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
+        let one = ahead(
+            &plain(),
+            &parser,
+            &files,
+            Threads::ONE,
+            NO_CACHE,
+            &Read::new(),
+        );
         let counted = Mutex::new(0_usize);
 
-        let read = spread(&tree, &parser, &files, threads(many), NO_CACHE, &|_, _| {
-            *counted.lock().unwrap() += 1;
-            true
-        });
+        let read = spread(
+            &tree,
+            &parser,
+            &files,
+            threads(many),
+            NO_CACHE,
+            &Read::new(),
+            &|_, _| {
+                *counted.lock().unwrap() += 1;
+                true
+            },
+        );
 
         assert_eq!(
             counted.into_inner().unwrap(),
@@ -118,7 +133,14 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
     let files: Vec<&TreePath> = paths.iter().collect();
     let parser = MemoryParser::new(blank());
     let plain = || plain(&names.iter().map(String::as_str).collect::<Vec<_>>());
-    let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
+    let one = ahead(
+        &plain(),
+        &parser,
+        &files,
+        Threads::ONE,
+        NO_CACHE,
+        &Read::new(),
+    );
 
     for (given, asked) in [(1, 2), (0, 1)] {
         let tree = Refusing::of(plain(), &[]);
@@ -130,6 +152,7 @@ fn where_the_system_refuses_a_thread_the_thread_that_asked_reads_what_is_left() 
             &files,
             threads(4),
             NO_CACHE,
+            &Read::new(),
             &|thread, _| {
                 *counted.lock().unwrap() += 1;
                 thread < given
@@ -166,7 +189,14 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
 
     for stack in [3 << 20, 24 << 20] {
         let parser = MemoryParser::new(blank()).with_stack(stack);
-        let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
+        let one = ahead(
+            &plain(),
+            &parser,
+            &files,
+            Threads::ONE,
+            NO_CACHE,
+            &Read::new(),
+        );
         let asked = Mutex::new(Vec::new());
 
         let read = spread(
@@ -175,6 +205,7 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
             &files,
             threads(4),
             NO_CACHE,
+            &Read::new(),
             &|_, with| {
                 asked.lock().unwrap().push(with);
                 true
@@ -185,10 +216,24 @@ fn each_thread_is_asked_with_the_stack_that_the_parser_states() {
         assert_eq!(read, one, "{stack} bytes");
     }
     let parser = MemoryParser::new(blank()).with_stack(16 << 20);
-    let one = ahead(&plain(), &parser, &files, Threads::ONE, NO_CACHE);
+    let one = ahead(
+        &plain(),
+        &parser,
+        &files,
+        Threads::ONE,
+        NO_CACHE,
+        &Read::new(),
+    );
     let tree = Refusing::of(plain(), &[]);
 
-    let read = ahead(&tree, &Deep(parser), &files, threads(4), NO_CACHE);
+    let read = ahead(
+        &tree,
+        &Deep(parser),
+        &files,
+        threads(4),
+        NO_CACHE,
+        &Read::new(),
+    );
 
     assert_eq!(read, one, "16 MiB");
     let (read_once, on) = tree.asked();

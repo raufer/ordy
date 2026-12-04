@@ -10,7 +10,8 @@ use graph::{
 use ports::{Reading, Revision};
 
 use super::link::Linked;
-use super::read::{AsRead, Stated};
+use super::listed::Said;
+use super::read::Stated;
 use crate::profile::{
     Cycle, Dropped, Files, Imports, Passed, Profile, Project, Root, Roots, Source, Unread, Why,
     counted,
@@ -32,7 +33,7 @@ fn cycles(graph: &Graph<'_, Head>, certainty: Certainty) -> Vec<Cycle> {
 }
 
 /// Returns each `pyproject.toml` at a path through a link that `read` keeps, by its path, with the path at which the tree lists the file whose bytes it holds, where both are text: one whose path, or whose file's path, is no text is not listed (9.10 of `docs/spec/profile.md`).
-fn unfounded(read: &AsRead) -> impl Iterator<Item = (String, String)> + '_ {
+fn unfounded(read: &Said) -> impl Iterator<Item = (String, String)> + '_ {
     read.unfounded
         .iter()
         .filter_map(|(path, of)| Some((path.text()?.to_owned(), of.text()?.to_owned())))
@@ -117,7 +118,7 @@ fn project(rooted: &Rooted, stated: Option<&Stated>) -> Option<Project> {
 }
 
 /// Returns each project of `found` with its own roots, in the engine's words, and each `pyproject.toml` at a path through a link, with no root; and none where the roots were given, since no project is read then (9.7 and 9.10 of `docs/spec/profile.md`).
-fn by_project(read: &AsRead, found: &Found) -> Vec<Project> {
+fn by_project(read: &Said, found: &Found) -> Vec<Project> {
     match found {
         Found::Given(_) => Vec::new(),
         Found::Projects(projects) => {
@@ -137,7 +138,7 @@ fn by_project(read: &AsRead, found: &Found) -> Vec<Project> {
 }
 
 /// Returns the roots that `linked` found, in the engine's words: each with how it was found, each stated root dropped with the path of the file that states it, each project passed over by the path of its file, with why, the words that say why as `read` keeps them, and each project with its own roots.
-fn roots(read: &AsRead, linked: &Linked) -> Roots {
+fn roots(read: &Said, linked: &Linked) -> Roots {
     let used = linked
         .found
         .roots()
@@ -204,7 +205,7 @@ fn roots(read: &AsRead, linked: &Linked) -> Roots {
 /// read, each of which is a file of the graph.
 pub(crate) fn profiled(
     snapshot: &Snapshot,
-    read: &AsRead,
+    read: &Said,
     linked: &Linked,
     revision: Revision,
 ) -> Profile {
@@ -230,8 +231,8 @@ pub(crate) fn profiled(
     )
     .with_standard_library(statements.standard_library)
     .with_several(counted(several(&graph)));
-    let unread =
-        Unread::new(read.not_admitted(), read.capped()).with_left_out(read.left_out.clone());
+    let unread = Unread::new(read.not_admitted.clone(), read.capped.clone())
+        .with_left_out(read.left_out.clone());
     let unread = if read.cut {
         unread.cut_at_the_bound()
     } else {

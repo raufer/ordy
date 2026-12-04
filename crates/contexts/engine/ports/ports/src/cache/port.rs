@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The traits of a cache: [`Caches`], which gives the cache of a tree's
-//! place, and [`Cache`], what an earlier run kept there.
+//! place and keeps the tree's graph, and [`Cache`], what an earlier run
+//! kept there of each file.
 
 use facts::{ContentId, Extractor};
 
+use super::graph::GraphKey;
 use super::kept::{Kept, Stored};
 use crate::tree::{Place, Stamp, TreePath};
 
@@ -21,6 +23,24 @@ pub trait Caches {
     /// where these caches keep nothing: where they have no folder, or one
     /// that is not the user's own.
     fn at(&self, place: &Place, extractor: Extractor) -> Option<Self::Cache>;
+
+    /// Returns when the run that these caches are given to began, in
+    /// nanoseconds since the Unix epoch: what a stamp that a run keeps
+    /// beside a graph is trusted against, as [`Stamp::settled`] says.
+    fn begun(&self) -> i128;
+
+    /// Returns the bytes of the graph that the last run of the tree at
+    /// `place` kept under `key`: none where no run kept one, where it was
+    /// kept under another key, or where what was kept cannot be read.
+    /// Reading it refreshes what is kept of the place as an unchanged
+    /// write does, so that a tree answered from its graph keeps its facts.
+    fn graph(&self, place: &Place, key: &GraphKey) -> Option<Vec<u8>>;
+
+    /// Keeps `graph`, the bytes of a tree's graph, for the next run of the
+    /// tree at `place`, under `key`, in the place of any graph kept for it,
+    /// and says what the write did: a write that fails refuses nothing, and
+    /// the next run reads what an earlier run kept, or nothing.
+    fn keep_graph(&self, place: &Place, key: &GraphKey, graph: &[u8]) -> Stored;
 }
 
 /// Is what an earlier run kept of one tree, read from several threads at

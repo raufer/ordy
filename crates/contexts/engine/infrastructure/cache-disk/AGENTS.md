@@ -1,5 +1,5 @@
 The cache on disk: what is kept by its key, and the frozen graph's file.
-An adapter of the engine's `infrastructure`. It holds what a run kept of a tree's facts today: `DiskCaches` gives the cache of a tree's place from one pack for each tree, in the folder that `folder` finds from the variables that a host reads; the frozen graph's file arrives beside it. Its words are the engine's, in [the context's hub](../../AGENTS.md).
+An adapter of the engine's `infrastructure`. It holds what a run kept of a tree: `DiskCaches` gives the cache of a tree's place from one pack for each tree, in the folder that `folder` finds from the variables that a host reads, and keeps the tree's graph beside it. Its words are the engine's, in [the context's hub](../../AGENTS.md).
 
 ## Rules
 

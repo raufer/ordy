@@ -11,7 +11,7 @@ use std::thread::ThreadId;
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
-use ports::{Cache, Caches, Kept, Place, SETTLED, Stamp, Stored, TreePath, nanoseconds};
+use ports::{Cache, Caches, GraphKey, Kept, Place, SETTLED, Stamp, Stored, TreePath, nanoseconds};
 
 /// Names one way in which a cache lies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +61,12 @@ pub(super) enum Lie {
     UnchangedOverUnsettledStamps,
     /// It gives the facts kept with a stamp for whichever path is asked.
     IgnoresThePath,
+    /// It says that it kept a graph, and keeps none.
+    ForgetsGraphs,
+    /// It gives a place's graph whatever key is asked.
+    IgnoresTheGraphKey,
+    /// It keeps one graph for each repository, whichever tree is asked.
+    KeepsGraphsByRepository,
 }
 
 /// Holds what was kept of one place.
@@ -80,6 +86,9 @@ struct Store {
     places: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), (Held, i128)>,
     /// The places in the order written, each once, the newest last.
     written: Vec<(PathBuf, PathBuf, Option<Extractor>)>,
+    /// The graph kept for each place, by its repository and tree, with its
+    /// key.
+    graphs: BTreeMap<(PathBuf, PathBuf), (GraphKey, Vec<u8>)>,
 }
 
 /// Holds the caches that lie in one way, and whether the store is damaged
@@ -183,6 +192,57 @@ impl Caches for Planted {
             made_on: std::thread::current().id(),
             kept: Mutex::default(),
         })
+    }
+
+    fn begun(&self) -> i128 {
+        self.begun
+    }
+
+    fn graph(&self, place: &Place, key: &GraphKey) -> Option<Vec<u8>> {
+        if self.damaged.load(Ordering::SeqCst) && self.lie != Lie::ReadsDamage {
+            return None;
+        }
+        let store = self.store.lock().ok()?;
+        let (kept, graph) = store.graphs.get(&self.graph_at(place))?;
+        (kept == key || self.lie == Lie::IgnoresTheGraphKey).then(|| graph.clone())
+    }
+
+    fn keep_graph(&self, place: &Place, key: &GraphKey, graph: &[u8]) -> Stored {
+        if self.closed.load(Ordering::SeqCst) {
+            if self.lie == Lie::DropsWhenClosed {
+                self.store.lock().map(|mut store| store.graphs.clear()).ok();
+            }
+            if self.lie == Lie::SaysWrittenWhenClosed {
+                return Stored::Written;
+            }
+            return Stored::NotWritten("the store is closed to writing".to_owned());
+        }
+        if self.lie == Lie::ForgetsGraphs {
+            return Stored::Written;
+        }
+        if self.lie != Lie::StaysDamaged {
+            self.damaged.store(false, Ordering::SeqCst);
+        }
+        let Ok(mut store) = self.store.lock() else {
+            return Stored::NotWritten("a run stopped".to_owned());
+        };
+        store
+            .graphs
+            .insert(self.graph_at(place), (*key, graph.to_vec()));
+        Stored::Written
+    }
+}
+
+impl Planted {
+    /// Returns where the graph of `place` is kept: by its repository and
+    /// its tree, or, where it lies so, by its repository alone.
+    fn graph_at(&self, place: &Place) -> (PathBuf, PathBuf) {
+        let tree = if self.lie == Lie::KeepsGraphsByRepository {
+            PathBuf::new()
+        } else {
+            place.tree.clone()
+        };
+        (place.repository.clone(), tree)
     }
 }
 

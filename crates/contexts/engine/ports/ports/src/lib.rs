@@ -12,7 +12,8 @@
 //! tree through its links, from its entries alone; and the trait of a
 //! cache ([`Cache`], with [`Caches`], which gives the cache of a tree's
 //! [`Place`]), what an earlier run kept of a tree's facts, found by a
-//! file's [`Stamp`] or by its bytes' content id. Recordings and the worker
+//! file's [`Stamp`] or by its bytes' content id, and the graph of its
+//! last run, kept under a [`GraphKey`]. Recordings and the worker
 //! each arrive as a folder beside them. It holds the trait of a parser too
 //! ([`Parser`]), which reads one file's bytes into its facts, with the
 //! encoding that a file declares ([`declared_encoding`]), and the
@@ -47,7 +48,7 @@ mod parser;
 mod project;
 mod tree;
 
-pub use cache::{Cache, Caches, Kept, MemoryCache, MemoryCaches, Stored};
+pub use cache::{Cache, Caches, GraphKey, Kept, MemoryCache, MemoryCaches, Stored};
 pub use parser::{MemoryParser, Parser, declared_encoding};
 pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot};
 

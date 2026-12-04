@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of; `refused.rs`, each refusal of a working tree; `marked.rs`, the external packages of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`; `kept.rs`, what a profile keeps for the next run.
+//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of; `refused.rs`, each refusal of a working tree; `marked.rs`, the external packages of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`; `kept.rs`, what a profile keeps for the next run; `kept_graph.rs` and `kept_stamps.rs`, the graph that a run takes from the last run of its place, and when it does not.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use facts::{
@@ -21,6 +22,8 @@ use crate::profile::{
 };
 
 mod kept;
+mod kept_graph;
+mod kept_stamps;
 mod marked;
 mod possible;
 mod questions;
@@ -431,6 +434,7 @@ fn a_codebase_as_read_that_names_a_project_or_a_file_twice_is_a_graph_that_could
         left_out: LeftOut::default(),
         cut: false,
         unfounded: Vec::new(),
+        contents: BTreeMap::new(),
         projects: vec![
             Stated {
                 folder: lib(),
@@ -446,6 +450,7 @@ fn a_codebase_as_read_that_names_a_project_or_a_file_twice_is_a_graph_that_could
         left_out: LeftOut::default(),
         cut: false,
         unfounded: Vec::new(),
+        contents: BTreeMap::new(),
         projects: Vec::new(),
     };
     let unbuilt = |why: String| {

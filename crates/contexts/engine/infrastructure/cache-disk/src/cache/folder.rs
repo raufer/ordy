@@ -28,6 +28,9 @@ pub(super) const NEWEST: &str = "newest";
 /// The ending of a pack's name.
 pub(super) const PACK: &str = ".pack";
 
+/// The ending of the file that keeps a tree's graph, beside its pack.
+pub(super) const GRAPH: &str = ".graph";
+
 /// The name of the file whose time says when the folder was last pruned.
 pub(super) const PRUNED: &str = "last-pruned";
 

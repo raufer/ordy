@@ -11,7 +11,8 @@ use super::reading::Reading;
 
 /// Holds, in memory, what each project's file states: the reading that a test gave for its bytes.
 ///
-/// A file that the test gave nothing for states nothing. Whether a file is
+/// A file that the test gave nothing for states nothing. Its reader's
+/// number is 0, or the one that a test gives. Whether a file is
 /// UTF-8 is read from its bytes, whatever was given: bytes that are not
 /// are an invalid file, as no adapter could read them. Which TOML and which
 /// keys a file holds is the test's to give.
@@ -19,6 +20,8 @@ use super::reading::Reading;
 pub struct MemoryProjects {
     /// The reading given for each file, by the content id of its bytes.
     given: BTreeMap<ContentId, Reading>,
+    /// The number that it states as its reader's.
+    reader: u32,
 }
 
 impl MemoryProjects {
@@ -27,7 +30,15 @@ impl MemoryProjects {
     pub const fn new() -> Self {
         Self {
             given: BTreeMap::new(),
+            reader: 0,
         }
+    }
+
+    /// Returns the form stating `reader` as its reader's number.
+    #[must_use]
+    pub const fn with_reader(mut self, reader: u32) -> Self {
+        self.reader = reader;
+        self
     }
 
     /// Returns the form with `reading` as what the file of `bytes` states.
@@ -50,5 +61,9 @@ impl Projects for MemoryProjects {
             .get(&ContentId::of(file))
             .cloned()
             .unwrap_or(Reading::Nothing)
+    }
+
+    fn reader(&self) -> u32 {
+        self.reader
     }
 }

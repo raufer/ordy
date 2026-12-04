@@ -4,11 +4,13 @@
 use std::path::Path;
 
 use graph::{BuildError, Builder, Direction, Graph, Snapshot};
-use ports::{Cache, Caches, NotATree, Parser, Projects, Revision, Tree, TreeError, WorkingTrees};
+use ports::{
+    Cache, Caches, NotATree, Parser, Projects, Tree, TreeError, WorkingTrees, read_through,
+};
 
 use super::asked::Asked;
 use super::port::Engine;
-use crate::build::{self, AsRead, NotRead, Threads};
+use crate::build::{self, AsRead, Here, Linked, NotRead, Said, Threads};
 use crate::profile::Profile;
 use crate::question::{self as questions, Chain, Members, Question, Read, Unanswered, Unasked};
 
@@ -27,7 +29,7 @@ pub struct Outside<W, P, J, C> {
     pub threads: Threads,
 }
 
-/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, read through its links, each file read by the parser or taken from what an earlier run of the tree's place kept, which this run keeps in its turn, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile.
+/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, read through its links, each file read by the parser or taken from what an earlier run of the tree's place kept, which this run keeps in its turn, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile; or the graph that the last run of the tree's place kept, where the key of what linking reads is the one that it was kept under.
 ///
 /// The host composes it from the adapters it chooses; a face holds it as
 /// an [`Engine`] and never names it.
@@ -96,7 +98,7 @@ fn unbuilt(folder: &str, why: &impl ToString) -> Unanswered {
     }
 }
 
-/// Returns the graph of the codebase `read` from the files under `folder`, frozen, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with how they were found and its statements: the one step that every question shares, and that a kept graph would take the place of.
+/// Returns the graph of the codebase `read` from the files under `folder`, frozen, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with what the codebase says beside its facts and what linking found.
 ///
 /// # Errors
 ///
@@ -108,12 +110,30 @@ fn frozen(
     folder: &str,
     read: &AsRead,
     given: &[String],
-) -> Result<(Snapshot, build::Linked), Unanswered> {
-    let found = build::roots_found(read, given).map_err(|unfound| unbuilt(folder, &unfound))?;
+) -> Result<(Snapshot, Said, Linked), Unanswered> {
+    let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
+    let found = build::roots_found(&files, &read.projects, given)
+        .map_err(|unfound| unbuilt(folder, &unfound))?;
     let builder = build::linked(read, &found).map_err(|twice| unbuilt(folder, &twice))?;
     let statements = builder.statements();
     let snapshot = opened(builder).map_err(|refused| unbuilt(folder, &refused))?;
-    Ok((snapshot, build::Linked { found, statements }))
+    Ok((snapshot, read.said(), Linked { found, statements }))
+}
+
+/// Returns the profile of the codebase `read` from the files at `revision` under `folder`, as [`frozen`] links it, with no graph kept or taken: what the tests ask of a codebase that no tree gives.
+///
+/// # Errors
+///
+/// Those of [`frozen`].
+#[cfg(test)]
+pub(super) fn answered(
+    folder: &str,
+    read: &AsRead,
+    given: &[String],
+    revision: ports::Revision,
+) -> Result<crate::profile::Profile, Unanswered> {
+    let (snapshot, said, linked) = frozen(folder, read, given)?;
+    Ok(build::profiled(&snapshot, &said, &linked, revision))
 }
 
 /// Returns the graph that `builder` holds, frozen and opened to be asked:
@@ -127,21 +147,6 @@ fn opened(builder: Builder) -> Result<Snapshot, BuildError> {
     builder.freeze()
 }
 
-/// Returns the profile of the codebase `read` from the files at `revision` under `folder`, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, a project passed over named with why.
-///
-/// # Errors
-///
-/// Those of [`frozen`].
-pub(super) fn answered(
-    folder: &str,
-    read: &AsRead,
-    given: &[String],
-    revision: Revision,
-) -> Result<Profile, Unanswered> {
-    let (snapshot, linked) = frozen(folder, read, given)?;
-    Ok(build::profiled(&snapshot, read, &linked, revision))
-}
-
 impl<W, P, J, C> Building<W, P, J, C>
 where
     W: WorkingTrees,
@@ -150,24 +155,81 @@ where
     J: Projects,
     C: Caches,
 {
-    /// Returns the codebase that `tree`, the working tree at `folder`,
-    /// holds, each file read by the parser or taken from what an earlier
-    /// run of the tree's place kept, and keeps what was read for the next
-    /// run: the one reading that a profile and every question share.
+    /// Returns the graph of the tree `tree`, the working tree at `folder`, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with what its codebase says beside its facts and what linking found: the graph that the last run of the tree's place kept, where the key of what linking reads is the one that it was kept under; else the codebase read, each file by the parser or taken from what an earlier run of the place kept, which this run keeps in its turn, linked and frozen, and kept with its key for the next run. The one step that a profile and every question share.
     ///
     /// # Errors
     ///
-    /// Those of [`not_read`], when the tree is not read into a codebase.
-    fn kept_read(&self, folder: &str, tree: &W::Tree) -> Result<AsRead, Unanswered> {
+    /// Those of [`not_read`], when the tree is not read into a codebase,
+    /// and [`Unanswered::Unbuilt`], when the codebase has no roots for a
+    /// fault of the engine's own, a root given that holds no file or a
+    /// project's folder found twice, neither of which a command line
+    /// gives, or when what it links makes no graph.
+    fn built(
+        &self,
+        folder: &str,
+        tree: &W::Tree,
+        given: &[String],
+    ) -> Result<(Snapshot, Said, Linked), Unanswered> {
         let outside = &self.outside;
+        let refused = |refused: NotRead| not_read(folder, refused);
+        let entries = tree.entries().map_err(|error| refused(error.into()))?;
+        let through = read_through(&entries).map_err(|error| refused(error.into()))?;
+        let listed = build::listed(&through);
         let place = tree.place();
-        let cache = place.and_then(|place| outside.caches.at(&place, outside.parser.extractor()));
+        let extractor = outside.parser.extractor();
+        let context = build::context(extractor, outside.projects.reader(), given);
+        let here = place.as_ref().map(|place| Here {
+            place,
+            context: &context,
+            tree,
+            entries: &entries,
+            listed: &listed,
+            threads: outside.threads,
+        });
+        let taken = here
+            .as_ref()
+            .map(|here| build::taken(&outside.caches, here));
+        // A graph not taken leaves what was read for its key, so that no file is read twice.
+        let hashed = match taken {
+            Some(Err(hashed)) => hashed,
+            None => build::Read::new(),
+            Some(Ok(taken)) => {
+                let said = listed.said(taken.projects, taken.unread);
+                let files: Vec<&str> = said
+                    .bytes_of
+                    .iter()
+                    .map(|(path, _)| path.as_str())
+                    .collect();
+                let found = build::roots_found(&files, &said.projects, given)
+                    .map_err(|unfound| unbuilt(folder, &unfound))?;
+                let statements = taken.statements;
+                return Ok((taken.snapshot, said, Linked { found, statements }));
+            }
+        };
+        let cache = place
+            .as_ref()
+            .and_then(|place| outside.caches.at(place, extractor));
         let (parser, projects) = (&outside.parser, &outside.projects);
-        let read = build::read(tree, parser, projects, outside.threads, cache.as_ref())
-            .map_err(|refused| not_read(folder, refused))?;
+        let read = build::read_listed(
+            &listed,
+            &through,
+            tree,
+            parser,
+            projects,
+            outside.threads,
+            (cache.as_ref(), &hashed),
+        )
+        .map_err(refused)?;
+        drop(hashed);
         // What the write did, written, unchanged or not written and why, is the run's record's, which no command writes yet: the answer is the same whatever it did. It is written before linking, so that the cache's bytes are let go before linking's peak.
         let _ = cache.map(Cache::write);
-        Ok(read)
+        let (snapshot, said, linked) = frozen(folder, &read, given)?;
+        if let Some(here) = &here {
+            // What the write did changes no answer, as for the cache of the facts.
+            let built = (&linked.statements, &snapshot);
+            let _ = build::keep(&outside.caches, here, (&read, &said), built);
+        }
+        Ok((snapshot, said, linked))
     }
 
     /// Returns the graph that `question` asks of, frozen, and the question
@@ -184,8 +246,7 @@ where
             .map_err(|refused| unanswered(folder, refused))?;
         let empty = opened(Builder::default()).map_err(|refused| unbuilt(folder, &refused))?;
         let words = Read::of(question, &home, &Graph::of(&empty))?;
-        let read = self.kept_read(folder, &tree)?;
-        let (snapshot, _) = frozen(folder, &read, asked.roots())?;
+        let (snapshot, _, _) = self.built(folder, &tree, asked.roots())?;
         Ok((snapshot, words))
     }
 
@@ -216,8 +277,8 @@ where
             .trees
             .working_tree(Path::new(folder))
             .map_err(|refused| unanswered(folder, refused))?;
-        let read = self.kept_read(folder, &tree)?;
-        answered(folder, &read, asked.roots(), tree.revision())
+        let (snapshot, said, linked) = self.built(folder, &tree, asked.roots())?;
+        Ok(build::profiled(&snapshot, &said, &linked, tree.revision()))
     }
 
     fn why(&self, asked: &Asked, question: &Question) -> Result<Chain, Unasked> {

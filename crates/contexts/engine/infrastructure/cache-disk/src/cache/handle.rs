@@ -9,9 +9,10 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
-use ports::{Cache, Caches, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
+use ports::{Cache, Caches, GraphKey, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
 
-use super::folder::{NEWEST, PACK, named, of_facts, usable};
+use super::folder::{GRAPH, NEWEST, PACK, named, of_facts, usable};
+use super::graph;
 use super::opened::{bounded, writable};
 use super::pack::{Content, LARGEST, Pack, written};
 use super::prune::{DAY, pruned};
@@ -26,6 +27,10 @@ use super::written::{made, whole};
 /// repository's newest pack, by content id alone. A run's write is a whole
 /// pack, renamed over the old, and names the tree as its repository's
 /// newest; once a day at most, it removes what no run kept for 30 days.
+/// Beside each pack, a tree's graph is kept under its key, in a file of
+/// its own, read bounded and written whole as a pack is; a graph given
+/// refreshes the time of both files once a day, as an unchanged write
+/// does, and prunes as a write does, once a day at most.
 ///
 /// The folder is the user's own: one that another user owns, or that the
 /// group or others may write, is not used, and the run reads and writes
@@ -67,6 +72,59 @@ impl Caches for DiskCaches {
             begun: self.begun,
             kept: Mutex::default(),
         })
+    }
+
+    fn begun(&self) -> i128 {
+        nanoseconds(self.begun)
+    }
+
+    fn graph(&self, place: &Place, key: &GraphKey) -> Option<Vec<u8>> {
+        let (root, own, pack) = self.graph_at(place, key)?;
+        let graph = graph::read(bounded(&own, LARGEST)?, key)?;
+        refreshed(&own, self.begun);
+        refreshed(&pack, self.begun);
+        // A run that takes its graph writes no pack, so it prunes here, once a day at most, as a write does.
+        pruned(&root, self.begun);
+        Some(graph)
+    }
+
+    fn keep_graph(&self, place: &Place, key: &GraphKey, graph: &[u8]) -> Stored {
+        let Some((root, own, _)) = self.graph_at(place, key) else {
+            return Stored::NotWritten(
+                "no folder of the cache is known, or it is not the user's own".to_owned(),
+            );
+        };
+        let bytes = graph::written(key, graph);
+        if u64::try_from(bytes.len()).map_or(true, |length| length > LARGEST) {
+            return Stored::NotWritten("the graph would be larger than a pack may be".to_owned());
+        }
+        let done = made(&root)
+            .and_then(|()| {
+                usable(&root)
+                    .then_some(())
+                    .ok_or_else(|| format!("{}: not the user's own", root.display()))
+            })
+            .and_then(|()| whole(&own, &bytes));
+        match done {
+            Ok(()) => Stored::Written,
+            Err(why) => Stored::NotWritten(why),
+        }
+    }
+}
+
+impl DiskCaches {
+    /// Returns the cache's folder, where the graph of the tree at `place` is
+    /// kept for `key`, and where its pack is, where the folder is known and
+    /// usable.
+    fn graph_at(&self, place: &Place, key: &GraphKey) -> Option<(PathBuf, PathBuf, PathBuf)> {
+        let root = self.root.clone().filter(|root| usable(root))?;
+        let folder = of_facts(&root, key.extractor).join(named(&place.repository));
+        let tree = named(&place.tree);
+        Some((
+            root,
+            folder.join(format!("{tree}{GRAPH}")),
+            folder.join(format!("{tree}{PACK}")),
+        ))
     }
 }
 

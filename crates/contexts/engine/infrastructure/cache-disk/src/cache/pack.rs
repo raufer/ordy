@@ -174,12 +174,7 @@ pub(super) fn written(
             None => bytes.push(0),
             Some(stamp) => {
                 bytes.push(1);
-                bytes.extend(stamp.size.to_le_bytes());
-                bytes.extend(stamp.modified.to_le_bytes());
-                bytes.extend(stamp.changed.to_le_bytes());
-                bytes.extend(stamp.device.to_le_bytes());
-                bytes.extend(stamp.record.to_le_bytes());
-                bytes.extend(stamp.mode.to_le_bytes());
+                bytes.extend(stamp.encode());
             }
         }
     }
@@ -238,15 +233,8 @@ impl Cursor<'_> {
         usize::try_from(u32::from_le_bytes(self.taken()?)).ok()
     }
 
-    /// Returns the next stamp.
+    /// Returns the next stamp, as [`Stamp::decode`] reads it.
     fn stamp(&mut self) -> Option<Stamp> {
-        Some(Stamp {
-            size: u64::from_le_bytes(self.taken()?),
-            modified: i128::from_le_bytes(self.taken()?),
-            changed: i128::from_le_bytes(self.taken()?),
-            device: u64::from_le_bytes(self.taken()?),
-            record: u64::from_le_bytes(self.taken()?),
-            mode: u32::from_le_bytes(self.taken()?),
-        })
+        Some(Stamp::decode(self.taken()?))
     }
 }

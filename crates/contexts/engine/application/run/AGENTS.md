@@ -13,7 +13,7 @@ A crate of the engine's `application`. It depends on `facts`, `formats`, `graph`
 - **The build hands the reader of projects' files the paths of the files that stand and what stands beside each project's file, a link left out as a link, and names no build tool and no file of one,** so that what a tool's keys and files mean stays in the adapter that reads them. Held by `a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it`, in `src/build/tests.rs`, for what is handed; nothing yet for the names.
 - **The build reads each file of the codebase ahead, its bytes and its facts, on the threads that `Outside` gives and never on more than there are files, and keeps what each gives by its path,** so that the codebase, and the refusal where a file's bytes cannot be read, are the ones that one thread reads: the refusal for the first such file in the order of the paths, a project's file among them; a thread that the system refuses leaves its files to the thread that asked. Held by `src/build/tests/threads.rs` and `spawned.rs`, and by the host's `the_program_prints_the_same_line_however_many_threads_its_variable_asks_for`.
 - **The answer is the same whatever the tree's cache holds, and whether it can be read or written,** so a cache changes a run's cost alone. Held by `src/build/tests/cache.rs`, `src/engine/tests/kept.rs` and the host's `the_program_prints_the_same_line_whatever_its_cache_holds`.
-- **The build reads a tree through its links by `read_through` alone, takes the codebase's files as 1.13 of `docs/spec/graph.md` does, reads each file's bytes once by the path that lists it, and leaves out each link not read through, each nested tree and each such file whose path is no text,** so that what was not read is named and never counted as nothing. Held by `src/build/tests.rs` and `src/build/tests/through.rs`.
+- **The build reads a tree through its links by `read_through` alone, lists it by `listed`, taking the codebase's files as 1.13 of `docs/spec/graph.md` does, reads each file's bytes once in `read_listed`, by the path that lists it, and leaves out each link not read through, each nested tree and each such file whose path is no text, in `Said`,** so that what was not read is named and never counted as nothing. Held by `src/build/tests.rs` and `src/build/tests/through.rs`.
 - **The parser that the host composes, `parse_ruff::Ruff`, is held to the suite's check that a parser reads by content alone from these tests, and its stack by its own unit test,** since `parse-ruff`'s own tests may not take `ports-suite` while it holds a bench (MAP-012). Held by `tests/it/parser.rs` and `the_parser_states_the_stack_that_it_parses_on`.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
 - **A question is answered as `docs/spec/questions.md` states, over the possible graph: a set that names nothing is refused with the nearest names (4.5), never answered as empty, and its words are read from the home that the repository holding the folder gives, the refusals in the order of 4.7.** Held by `src/question/tests.rs` and `src/engine/tests/questions.rs`.
@@ -40,7 +40,7 @@ Owns:
 - **threads**: how many threads read a codebase's files at once, `Threads`: the machine's, or fewer where the setting that a host reads asks for fewer.
 - **engine in memory**: the engine that answers what a test gave it, `InMemory`: a second implementation of `Engine`, and no in-memory form, which is a trait of `ports` held in memory.
 - **spelling**: an answer in the engine's own words written in the published language.
-- **build**: the reading of a tree of files into what its codebase says, `read`, the codebase as read, `AsRead`.
+- **build**: the reading of a tree into what its codebase says, by `listed` and `read_listed`: the codebase as read, `AsRead`, and `Said`.
 
 Reads from below: refusal, reason, the published profile, chain and set, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness and reached, from `graph`.
 
@@ -53,7 +53,7 @@ Never says: a supplier's name; a word of a face, such as command line, option or
 ## Commands
 
 ```sh
-cargo nextest run -p ordy-run  # the profile's order, the questions, the build, the engines, the spelling, the parser held to its suite
+cargo nextest run -p ordy-run  # the crate's tests, the parser held to its suite
 cargo test --doc -p ordy-run  # the example in the documentation
 ```
 

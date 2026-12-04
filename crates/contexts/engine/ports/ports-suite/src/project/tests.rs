@@ -66,6 +66,10 @@ impl Projects for Planted {
             Lie::None | Lie::StatesForNoBytes | Lie::ReadsNotUtf8 => honest,
         }
     }
+
+    fn reader(&self) -> u32 {
+        self.honest.reader()
+    }
 }
 
 impl Planted {

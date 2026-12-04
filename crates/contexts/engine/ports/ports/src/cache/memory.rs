@@ -9,6 +9,7 @@ use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
 
+use super::graph::GraphKey;
 use super::kept::{Kept, Stored};
 use super::port::{Cache, Caches};
 use crate::tree::{Place, Stamp, TreePath, nanoseconds};
@@ -33,10 +34,12 @@ struct Store {
     /// The tree of each repository that was written last, for each
     /// extractor.
     last: BTreeMap<(PathBuf, Extractor), PathBuf>,
+    /// The graph that each place's last run kept, with its key.
+    graphs: BTreeMap<Place, (GraphKey, Vec<u8>)>,
 }
 
 /// Holds the caches of every place in memory: what a test states that
-/// earlier runs kept.
+/// earlier runs kept, each file's facts and each place's graph.
 ///
 /// Its clones share one store, so a run's write is read by the next run
 /// that a clone gives a cache to. A place that no run wrote starts from
@@ -117,6 +120,24 @@ impl Caches for MemoryCaches {
             begun: self.begun,
             kept: Mutex::new(Held::default()),
         })
+    }
+
+    fn begun(&self) -> i128 {
+        self.begun
+    }
+
+    fn graph(&self, place: &Place, key: &GraphKey) -> Option<Vec<u8>> {
+        let store = self.store.lock().ok()?;
+        let (kept, graph) = store.graphs.get(place)?;
+        (kept == key).then(|| graph.clone())
+    }
+
+    fn keep_graph(&self, place: &Place, key: &GraphKey, graph: &[u8]) -> Stored {
+        let Ok(mut store) = self.store.lock() else {
+            return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
+        };
+        store.graphs.insert(place.clone(), (*key, graph.to_vec()));
+        Stored::Written
     }
 }
 

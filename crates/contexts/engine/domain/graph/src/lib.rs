@@ -4,7 +4,8 @@
 //! Of what that line names, the crate holds today the builder, the
 //! snapshot, the frozen graph, the line that each edge keeps, what the
 //! dotted names give, the external packages and the missing imports, the
-//! view of a graph as it is followed, the components of a view, linking,
+//! view of a graph as it is followed, the components of a view and its
+//! closure on some sets, linking,
 //! the roots of a codebase, a file's kind, the names of Python's standard
 //! library, a selector's text and the set that it names on a graph, and
 //! the walk: reach, dependents, imports and importers, and the chain
@@ -56,8 +57,13 @@
 //!
 //! A [`View`] reads a graph as the certain graph or the possible one, and
 //! follows its edges up to a [`Point`] and of the mechanisms that a
-//! [`Followed`] names. Its [`Components`] are the largest sets of files
-//! each of which reaches every other, in the order of their paths.
+//! [`Followed`] names, between any two files, two source files, or two
+//! files of a set, [`View::within`]. Its [`Components`] are the largest
+//! sets of files each of which reaches every other, in the order of their
+//! paths; [`Condensed`] numbers them sinks first, so that every edge goes
+//! to the same component or a smaller number. Its [`Closure`] on some sets
+//! says which of them each file reaches, from one walk of the components,
+//! sinks first.
 //!
 //! The graph keeps what each dotted name gives, a [`Given`] that whoever
 //! built the graph said, one file, [`Several`] or a package with no file,
@@ -81,7 +87,9 @@
 //! [`Graph::witness`] gives the [`Witness`] from one set to another: the
 //! chain on the certain graph followed, and else on the possible one, from
 //! its first [`Node`], each [`Hop`] the first of the edges that join its
-//! two nodes, ending at a file or at an external package.
+//! two nodes, ending at a file or at an external package;
+//! [`View::witness`] gives it on a view, and [`View::witnesses`] to each
+//! node of a set, from one search.
 //! [`Graph::reached`] gives what a question's reach or dependents holds,
 //! by its [`Direction`]: [`Reached`], every file and external package of
 //! the possible graph's answer, each with its [`Certainty`].
@@ -160,4 +168,4 @@ pub use roots::{
 pub use select::{Binding, Place, Reason, Refusal, Selector, Set, Signs, Unbound};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use stdlib::standard_library;
-pub use view::{Components, Followed, Point, View};
+pub use view::{Closure, Components, Condensed, Followed, Point, View};

@@ -5,8 +5,10 @@
 
 use super::planted::{Lie, planted};
 use super::{
-    assert_keeps_each_place_apart, assert_keeps_for_the_next_run, assert_keeps_from_threads,
-    assert_reads_damage_as_nothing, assert_refuses_nothing_when_not_written,
+    assert_keeps_a_graph_for_the_next_run, assert_keeps_each_place_apart,
+    assert_keeps_for_the_next_run, assert_keeps_from_threads,
+    assert_reads_a_damaged_graph_as_nothing, assert_reads_damage_as_nothing,
+    assert_refuses_nothing_when_a_graph_is_not_written, assert_refuses_nothing_when_not_written,
     assert_trusts_a_stamp_only_once_settled,
 };
 
@@ -282,4 +284,115 @@ fn a_cache_that_does_not_lie_passes_every_check() {
     assert_reads_damage_as_nothing(&damaged, || damaged.damage());
     let closed = planted(Lie::None);
     assert_refuses_nothing_when_not_written(&closed, || closed.close());
+}
+
+/// A cache that says that it kept a graph and keeps none fails the check.
+///
+/// Scenario: a cache that says that it kept a graph, and keeps none, is held to keeping a graph for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a graph kept is written, and the next run is given its bytes as kept.
+#[test]
+#[should_panic(expected = "a graph kept is written, and the next run is given its bytes as kept")]
+fn a_cache_that_forgets_its_graphs_fails_the_check() {
+    assert_keeps_a_graph_for_the_next_run(&planted(Lie::ForgetsGraphs));
+}
+
+/// A cache that gives a place's graph whatever key is asked fails the check.
+///
+/// Scenario: a cache that gives a place's graph whatever key is asked is held to keeping a graph for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that another context, another extractor, another tree and another repository are given none.
+#[test]
+#[should_panic(
+    expected = "another context, another extractor, another tree and another repository are given none"
+)]
+fn a_cache_that_ignores_the_graph_s_key_fails_the_check() {
+    assert_keeps_a_graph_for_the_next_run(&planted(Lie::IgnoresTheGraphKey));
+}
+
+/// A cache that keeps one graph for each repository, whichever tree is asked, fails the check.
+///
+/// Scenario: a cache that keeps one graph for each repository is held to keeping a graph for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that another context, another extractor, another tree and another repository are given none.
+#[test]
+#[should_panic(
+    expected = "another context, another extractor, another tree and another repository are given none"
+)]
+fn a_cache_that_keeps_one_graph_for_each_repository_fails_the_check() {
+    assert_keeps_a_graph_for_the_next_run(&planted(Lie::KeepsGraphsByRepository));
+}
+
+/// A cache that gives a graph that was damaged fails the check.
+///
+/// Scenario: a cache that reads what was damaged is held to reading a damaged graph as nothing.
+///
+/// Expected behavior:
+/// - the check panics, saying that once damaged, the next run is given none.
+#[test]
+#[should_panic(expected = "once damaged, the next run is given none")]
+fn a_cache_that_reads_a_damaged_graph_fails_the_check() {
+    let caches = planted(Lie::ReadsDamage);
+    assert_reads_a_damaged_graph_as_nothing(&caches, || caches.damage());
+}
+
+/// A cache that writes no graph once damaged fails the check.
+///
+/// Scenario: a cache that writes nothing once damaged is held to reading a damaged graph as nothing.
+///
+/// Expected behavior:
+/// - the check panics, saying that a graph kept again is given to the run after it.
+#[test]
+#[should_panic(expected = "a graph kept again is given to the run after it")]
+fn a_cache_that_stays_damaged_fails_the_graph_s_check() {
+    let caches = planted(Lie::StaysDamaged);
+    assert_reads_a_damaged_graph_as_nothing(&caches, || caches.damage());
+}
+
+/// A cache that says that it wrote a graph when it was closed to writing fails the check.
+///
+/// Scenario: a cache that says that it wrote when it was closed to writing is held to refusing nothing when a graph is not written.
+///
+/// Expected behavior:
+/// - the check panics, saying that once closed, a run that keeps another graph is told that it was not written, and why.
+#[test]
+#[should_panic(
+    expected = "once closed, a run that keeps another graph is told that it was not written, and why"
+)]
+fn a_cache_that_says_a_graph_was_written_when_closed_fails_the_check() {
+    let caches = planted(Lie::SaysWrittenWhenClosed);
+    assert_refuses_nothing_when_a_graph_is_not_written(&caches, || caches.close());
+}
+
+/// A cache that drops the graphs kept when it was closed to writing fails the check.
+///
+/// Scenario: a cache that drops what was kept when it was closed to writing is held to refusing nothing when a graph is not written.
+///
+/// Expected behavior:
+/// - the check panics, saying that the next run is given the graph that the earlier run kept.
+#[test]
+#[should_panic(expected = "the next run is given the graph that the earlier run kept")]
+fn a_cache_that_drops_its_graphs_when_closed_fails_the_check() {
+    let caches = planted(Lie::DropsWhenClosed);
+    assert_refuses_nothing_when_a_graph_is_not_written(&caches, || caches.close());
+}
+
+/// A cache that does not lie passes every check of a graph.
+///
+/// Scenario: caches that lie in no way are held to keeping a graph for the next run, reading a damaged graph as nothing and refusing nothing when a graph is not written, each on caches of their own.
+///
+/// Expected behavior:
+/// - a graph kept is given back to the next run of its place, under its key alone, and a graph kept later takes its place;
+/// - a damaged graph is read as nothing, and written over;
+/// - a store closed to writing refuses nothing, and the next run is given the graph that the earlier run kept.
+#[test]
+fn a_cache_that_does_not_lie_passes_every_check_of_a_graph() {
+    assert_keeps_a_graph_for_the_next_run(&planted(Lie::None));
+    let damaged = planted(Lie::None);
+    assert_reads_a_damaged_graph_as_nothing(&damaged, || damaged.damage());
+    let closed = planted(Lie::None);
+    assert_refuses_nothing_when_a_graph_is_not_written(&closed, || closed.close());
 }

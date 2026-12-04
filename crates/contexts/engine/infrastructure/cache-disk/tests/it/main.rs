@@ -2,12 +2,14 @@
 //! The adapter through its public surface, on folders that each test makes
 //! under cargo's folder for a test's files: `suite.rs` holds it to the
 //! suite of the cache, with the damage and the closing that only a disk
-//! has; `folder.rs` where the cache's folder stands; `prune.rs` what
+//! has; `graph.rs` a tree's graph, kept, damaged, closed, refreshed and
+//! pruned beside its pack; `folder.rs` where the cache's folder stands; `prune.rs` what
 //! the prune removes and what a run that reads refreshes; and `trust.rs`
 //! the folders that are not used, what stands where a file of the cache
 //! should, and what the prune leaves that is not the cache's.
 
 mod folder;
+mod graph;
 mod prune;
 mod suite;
 mod trust;

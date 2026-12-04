@@ -24,4 +24,8 @@ impl Projects for ProjectFiles {
             Err(why) => Reading::Invalid(why),
         }
     }
+
+    fn reader(&self) -> u32 {
+        READER
+    }
 }

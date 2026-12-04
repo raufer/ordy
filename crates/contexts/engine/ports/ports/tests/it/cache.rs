@@ -3,7 +3,8 @@
 
 use ordy_ports::MemoryCaches;
 use ports_suite::cache::{
-    assert_keeps_each_place_apart, assert_keeps_for_the_next_run, assert_keeps_from_threads,
+    assert_keeps_a_graph_for_the_next_run, assert_keeps_each_place_apart,
+    assert_keeps_for_the_next_run, assert_keeps_from_threads,
     assert_trusts_a_stamp_only_once_settled,
 };
 
@@ -60,4 +61,17 @@ fn the_caches_in_memory_keep_what_several_threads_keep_at_once() {
 fn the_caches_in_memory_trust_a_stamp_only_once_settled() {
     let caches = MemoryCaches::new();
     assert_trusts_a_stamp_only_once_settled(|begun| caches.begun_at(begun));
+}
+
+/// The caches in memory keep a tree's graph for the next run of its place, under its key alone.
+///
+/// Scenario: caches in memory that hold nothing are held to the suite's keeping of a graph for the next run.
+///
+/// Expected behavior:
+/// - a place that no run kept a graph for gives none, and a graph kept is written and given back as kept;
+/// - another context, another extractor, another tree and another repository are given none;
+/// - a graph kept again, under the same key or another, takes the place of the first.
+#[test]
+fn the_caches_in_memory_keep_a_graph_for_the_next_run() {
+    assert_keeps_a_graph_for_the_next_run(&MemoryCaches::new());
 }

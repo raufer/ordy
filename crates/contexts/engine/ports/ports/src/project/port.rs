@@ -23,4 +23,9 @@ pub trait Projects {
     /// name. Which of them a reading asks of is the
     /// reader's own: the engine names none.
     fn reading(&self, folder: &str, file: &[u8], paths: &[String], beside: &[Beside]) -> Reading;
+
+    /// Returns the number of what this reader gives, which moves with every
+    /// change to the reading of some file: a graph kept from its readings
+    /// is not this reader's where the number differs.
+    fn reader(&self) -> u32;
 }

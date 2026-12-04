@@ -36,4 +36,8 @@ impl Projects for Recording {
             .push((folder.to_owned(), beside.to_vec()));
         self.answering.reading(folder, file, paths, beside)
     }
+
+    fn reader(&self) -> u32 {
+        self.answering.reader()
+    }
 }

@@ -13,7 +13,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use super::folder::{NEWEST, PACK, PRUNED, TAG, TAGGED};
+use super::folder::{GRAPH, NEWEST, PACK, PRUNED, TAG, TAGGED};
 use super::opened::{bounded, writable};
 use super::written::whole;
 
@@ -63,11 +63,12 @@ fn of_a_major(name: &str) -> bool {
 }
 
 /// Returns whether `name` is that of a file that the cache writes in a
-/// repository's folder: a pack, the name of the newest, or either as a
-/// write left it behind, with the writer's process and number.
+/// repository's folder: a pack, a graph, the name of the newest, or any of
+/// them as a write left it behind, with the writer's process and number.
 fn written_here(name: &str) -> bool {
     let pack = |name: &str| name.strip_suffix(PACK).is_some_and(hexadecimal);
-    let ours = |name: &str| pack(name) || name == NEWEST;
+    let graph = |name: &str| name.strip_suffix(GRAPH).is_some_and(hexadecimal);
+    let ours = |name: &str| pack(name) || graph(name) || name == NEWEST;
     let behind = name.strip_suffix(".new").and_then(|rest| {
         let (rest, number) = rest.rsplit_once('.')?;
         let (name, process) = rest.rsplit_once('.')?;
@@ -122,8 +123,8 @@ pub(super) fn pruned(root: &Path, begun: SystemTime) {
     }
 }
 
-/// Prunes the folder `folder` of one repository: each pack and each file
-/// left behind that is older than 30 days, the name of its newest where
+/// Prunes the folder `folder` of one repository: each pack, each graph and
+/// each file left behind that is older than 30 days, the name of its newest where
 /// that pack is gone, and the folder itself where it is left empty.
 fn repository_pruned(folder: &Path, begun: SystemTime) {
     for (name, place) in names(folder) {

@@ -2,7 +2,9 @@
 //! A codebase read with its tree's cache: the same codebase as with none, cold, warm, after an edit and whatever a cache gives, and a warm one read without a file's bytes.
 
 use facts::{ContentId, Extractor, Facts};
-use ports::{Cache, Caches, Kept, MemoryCaches, MemoryTree, Place, Stamp, Stored, Tree, TreePath};
+use ports::{
+    Cache, Caches, GraphKey, Kept, MemoryCaches, MemoryTree, Place, Stamp, Stored, Tree, TreePath,
+};
 
 use super::threads::{Refusing, drawn_tree, threads};
 use super::{NO_CACHE, blank};
@@ -132,6 +134,18 @@ impl Caches for Lying {
             gives: self.gives,
             bytes: self.bytes.clone(),
         })
+    }
+
+    fn begun(&self) -> i128 {
+        0
+    }
+
+    fn graph(&self, _: &Place, _: &GraphKey) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn keep_graph(&self, _: &Place, _: &GraphKey, _: &[u8]) -> Stored {
+        Stored::NotWritten("it is never written".to_owned())
     }
 }
 

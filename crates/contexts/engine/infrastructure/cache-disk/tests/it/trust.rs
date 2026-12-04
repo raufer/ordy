@@ -204,6 +204,73 @@ fn a_run_writes_into_the_folder_that_was_checked_and_never_into_one_put_in_its_p
     );
 }
 
+/// A cache's folder named through a link of the user's is used, as the folder that the link leads to.
+///
+/// Scenario: a fresh folder holds a folder of the user's alone and a link to it; a run that names the link as the cache's folder writes a tree's pack, and a run that names it again reads it.
+///
+/// Expected behavior:
+/// - the run writes;
+/// - the next run reads the pack that was written;
+/// - the pack stands in the folder that the link leads to.
+#[test]
+fn a_folder_named_through_a_link_of_the_user_s_is_used() {
+    let outside = fresh("named-through-a-link");
+    let (real, link) = (outside.join("real"), outside.join("link"));
+    fs::create_dir(&real).expect("the folder is made");
+    moded(&real, 0o700);
+    symlink(&real, &link).expect("the link is made");
+    let here = place("/linked-root");
+
+    let stored = written(&link, &here, at(FIRST));
+
+    assert_eq!(stored, Stored::Written, "the run writes");
+    assert!(
+        reads(&link, &here, at(FIRST)),
+        "the next run reads the pack"
+    );
+    assert!(
+        found(&real, ".pack").is_some(),
+        "the pack stands where the link leads"
+    );
+}
+
+/// A file that a run refreshes is never one that a link in its place leads to.
+///
+/// Scenario: in a fresh folder, a tree's pack is written and aged to the first run's second; it is moved outside the cache's folder and a link to it stands in its place, both aged; a run two days later keeps what it read, which writes nothing and refreshes the pack's time where it is older than a day.
+///
+/// Expected behavior:
+/// - the run writes nothing;
+/// - the file that the link leads to keeps its time.
+#[test]
+fn a_refresh_never_touches_what_a_link_in_a_file_s_place_leads_to() {
+    let outside = fresh("refresh-link");
+    let root = outside.join("cache");
+    let here = place("/refreshed-link");
+    assert_eq!(written(&root, &here, at(FIRST)), Stored::Written, "written");
+    let pack = found(&root, ".pack").expect("a pack");
+    let aside = outside.join("aside.pack");
+    fs::rename(&pack, &aside).expect("the pack is moved outside");
+    symlink(&aside, &pack).expect("a link stands in its place");
+    let aged = fs::File::options()
+        .write(true)
+        .open(&aside)
+        .and_then(|file| file.set_modified(at(FIRST)));
+    assert!(aged.is_ok(), "the pack outside is aged: {aged:?}");
+    let later = at(FIRST + 2 * 24 * 60 * 60);
+
+    let stored = caches(&root, later).at(&here, EXTRACTOR).map(Cache::write);
+
+    assert_eq!(stored, Some(Stored::Unchanged), "the run writes nothing");
+    let time = fs::metadata(&aside)
+        .and_then(|metadata| metadata.modified())
+        .ok();
+    assert_eq!(
+        time,
+        Some(at(FIRST)),
+        "the file the link leads to keeps its time"
+    );
+}
+
 /// A pipe or a link to a device where a pack or the newest's name should be is read as nothing, and not waited on.
 ///
 /// Scenario: in a fresh folder, a tree's pack is written; then it is moved aside and a link to it stands in its place, and a run reads it; then a pipe stands in its place, and a run reads it; then a link to the device of zeros stands in its place, and a run reads it. In another fresh folder, a tree's pack is written, and another tree of its repository, that no run wrote, starts from it; then a pipe stands where the newest's name was, and a run of the other tree reads; then a link to the device of zeros.

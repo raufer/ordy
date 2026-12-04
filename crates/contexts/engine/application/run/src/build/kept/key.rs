@@ -120,7 +120,7 @@ pub(crate) fn key(
 /// Holds the content ids of the files that linking reads, as a run finds them for its key, and what it read for them.
 #[derive(Debug)]
 pub(crate) struct Found<'t> {
-    /// Each path with the content id of its bytes, in their order; none where a file's bytes cannot be read.
+    /// Each path with the content id of its bytes, in their order; none where a file's bytes cannot be read, or where a file was left unread once one differed.
     pub(crate) contents: Option<Contents<'t>>,
     /// Each file read for its content id, with what it gave.
     pub(crate) read: Read<'t>,

@@ -244,3 +244,35 @@ fn the_files_read_for_the_key_on_four_threads_are_read_on_the_threads_asked() {
     let on = seam.on.into_inner().unwrap();
     assert!(!on.is_empty() && !on.contains(&thread::current().id()));
 }
+
+/// A file that the record holds no row for ends the reading for the key, as one whose bytes differ from its row does.
+///
+/// Scenario: the tree `named` holds `a.py`, `b.py`, `c.py`, `d.py`, `e.py` and `pyproject.toml`; the record `same_at`, kept at 2 s, holds every row but that of `e.py`, each with its file's content id; the content ids are asked as of `NOW`, on one thread.
+///
+/// Expected behavior:
+/// - no content ids: `e.py` has no row;
+/// - `c.py` and `d.py` are read and keep no bytes, `e.py` is read and keeps them, and `pyproject.toml` is not read.
+#[test]
+fn a_file_with_no_row_ends_the_reading_for_the_key() {
+    let tree = named();
+    let paths: Vec<TreePath> = NAMES.iter().map(|name| at(name)).collect();
+    let needed: Vec<&TreePath> = paths.iter().collect();
+    let project = at("pyproject.toml");
+    let projects: BTreeSet<&TreePath> = [&project].into_iter().collect();
+    let mut record = same_at(&tree, SETTLED);
+    record.table.retain(|row| row.path != b"e.py");
+
+    let found = contents(&tree, &record, &needed, &projects, NOW, Threads::ONE);
+
+    assert_eq!(
+        given(&found),
+        (
+            None,
+            vec![
+                ("c.py".to_owned(), false),
+                ("d.py".to_owned(), false),
+                ("e.py".to_owned(), true),
+            ]
+        )
+    );
+}

@@ -235,3 +235,69 @@ fn the_unit_graph_holds_the_edges_into_packages() {
         }]
     );
 }
+
+/// A breach of a package is certain or possible as 5.3 says, by the reading that finds it: a package of the second set on the strict reading alone gives a possible breach, though its chain is certain.
+///
+/// Scenario: on the graph written by hand, the file `d` is forbidden to reach `ext:httpx` less the reach of `b`, up to `mentioned`. The strict reading reads that reach on the certain graph, where `b` does not reach `c` and so not `httpx`; the lenient reading reads it on the possible graph, where it does.
+///
+/// Expected behavior:
+/// - the forbid is possibly broken, by `d` with `httpx`, by `d` and the package, possible, though the edge into the package, the whole chain, is certain.
+#[test]
+fn a_package_of_the_second_set_on_the_strict_reading_alone_gives_a_possible_breach() {
+    let graph = written();
+    let rule = Rule {
+        form: Form::Forbid {
+            subject: of_files(&["d"]),
+            to: Selector::difference(
+                Selector::external("httpx"),
+                Selector::reach(Selector::paths(&["b"])),
+            ),
+            forbids: Forbids::Reaching,
+        },
+        ..forbid(
+            Selector::external("httpx"),
+            Forbids::Reaching,
+            Point::Mentioned,
+        )
+    };
+
+    let judged = judge(&rule, &graph).unwrap();
+
+    assert_eq!(
+        (judged.verdict, judged.breaches),
+        (
+            Verdict::PossiblyBroken,
+            vec![of_package("d", "httpx", &["d", "httpx"], Possible)]
+        )
+    );
+}
+
+/// On the unit graph a file names every package that a file of its unit names, so that a forbid with `direct = true` of a file whose unit-mate alone names the package is not shown kept, as 4.8 of the graph page says.
+///
+/// Scenario: on the graph written by hand, the file `a` is forbidden to name `ext:httpx` up to `mentioned`; `a` names no package, and `d`, of its unit `u`, names `httpx` for types. The forbid is asked of the unit graph, and judged on the graph.
+///
+/// Expected behavior:
+/// - the unit graph does not show the forbid kept, since there `a` names `httpx` by the edge of `d`;
+/// - the graph keeps it: `a` itself names no package.
+#[test]
+fn a_unit_mate_s_package_is_named_by_each_file_of_the_unit_on_the_unit_graph() {
+    let graph = written();
+    let rule = Rule {
+        form: Form::Forbid {
+            subject: of_files(&["a"]),
+            to: Selector::external("httpx"),
+            forbids: Forbids::Naming,
+        },
+        ..forbid(
+            Selector::external("httpx"),
+            Forbids::Naming,
+            Point::Mentioned,
+        )
+    };
+
+    let shown = on_units(&rule, &graph);
+    let judged = judge(&rule, &graph).unwrap();
+
+    assert_eq!(shown, Ok(OnUnits::NotShown));
+    assert_eq!(judged.verdict, Verdict::Kept);
+}

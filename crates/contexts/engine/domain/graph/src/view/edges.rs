@@ -222,9 +222,21 @@ impl<'bytes, R: Role> View<'bytes, R> {
         &self,
         file: FileId<R>,
     ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
-        let outward = self.outward().filter(|_| self.holds(file));
-        self.graph
-            .externals_from(file)
-            .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
+        let follows = self.follows_out(self.outward(), file);
+        self.graph.externals_from(file).filter(follows)
+    }
+
+    /// Returns whether a walk on the view that follows the edges into
+    /// external packages up to `outward` follows such an edge from `file`:
+    /// none where `outward` is none, none from a file that the view does not
+    /// hold, and otherwise each whose hop word the point includes. The one
+    /// place that says which of those edges a view follows.
+    pub(crate) fn follows_out(
+        &self,
+        outward: Option<Point>,
+        file: FileId<R>,
+    ) -> impl Fn(&External<R>) -> bool + use<R> {
+        let outward = outward.filter(|_| self.holds(file));
+        move |edge| outward.is_some_and(|point| point.includes(edge.loads))
     }
 }

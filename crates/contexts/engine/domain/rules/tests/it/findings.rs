@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each breach as one diagnostic on a graph written by hand: its code, mode, verdict, fingerprint, span and chain, for each form, each certainty, a breach of an external package and a breach of no hop (section 4 of `docs/spec/record.md`); and the selectors that name a universe.
+//! Each breach as one diagnostic on a graph written by hand: its code, mode, verdict, fingerprint, span and chain, for each form, each certainty, a breach of an external package, the first of a unit's files that name one, and a breach of no hop (section 4 of `docs/spec/record.md`); and the selectors that name a universe.
 
 use std::num::NonZeroU32;
 
@@ -219,6 +219,46 @@ fn a_breach_of_an_external_package_is_one_finding_whose_chain_ends_in_it() -> Re
     assert_eq!(
         naming,
         one("n", Verdict::Broken, print, ("app/b.py", Some(6)), hops)
+    );
+    Ok(())
+}
+
+/// Of a unit's files that name one package, the breach of a forbid with `direct = true` is proved by the edge of the first by its path, and found once.
+///
+/// Scenario: on a graph of `app/a.py`, which imports `httpx` at line 2, and `app/b.py`, which imports it at line 4, both of the unit `app`, the unit is forbidden to name `ext:httpx`, at the grain of units, and its breach written as a finding.
+///
+/// Expected behavior:
+/// - the forbid is broken, with one finding fingerprinted `app` and `httpx`, at `app/a.py` line 2, with the one hop from `app/a.py` into `httpx`.
+#[test]
+fn of_a_unit_s_files_that_name_a_package_the_first_by_its_path_proves_the_breach()
+-> Result<(), Fault> {
+    let mut builder = Builder::default();
+    for (path, line) in [("app/a.py", 2), ("app/b.py", 4)] {
+        builder.file(path, Kind::Source);
+        builder.external(path, "httpx", Loads::AtImport, NonZeroU32::new(line));
+    }
+    builder.unit("app", &["app/a.py", "app/b.py"]);
+    let snapshot = Snapshot::open(builder.freeze()?.into_bytes())?;
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let rule = rule(
+        "n",
+        Form::Forbid {
+            subject: Subject {
+                set: Selector::read("unit:app", "")?,
+                grain: Grain::Units,
+            },
+            to: Selector::read("ext:httpx", "")?,
+            forbids: Forbids::Naming,
+        },
+    );
+
+    let named = said(&graph, &rule)?;
+
+    let hops = vec![hop("app/a.py", "httpx")];
+    let print = ["app", "httpx"];
+    assert_eq!(
+        named,
+        one("n", Verdict::Broken, print, ("app/a.py", Some(2)), hops)
     );
     Ok(())
 }

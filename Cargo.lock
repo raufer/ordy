@@ -1787,6 +1787,7 @@ name = "ordy-project-files"
 version = "0.0.1"
 dependencies = [
  "model",
+ "ordy-facts",
  "ordy-graph",
  "ordy-ports",
  "ordy-ports-suite",

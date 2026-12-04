@@ -10,13 +10,32 @@ use super::fold::{Asks, Edges, Folded, folded, put_edges};
 use super::lazy::LazyModules;
 use super::lookup::{Lookup, Stands};
 use super::makes::Makes;
-use super::names::Named;
+use super::names::{KEYWORDS, Named};
 use super::order::Group;
 use super::statement::{Asked, Reader, Statement, asked};
 use super::sure::{Asking, Sure, may_make};
 use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
+use crate::kind::TEST_NAMES;
+use crate::stdlib::{NAMES, READ};
+
+/// The number of what linking gives: raised with every change to what
+/// [`link`], [`roots`](crate::roots), [`kind`](crate::kind) and a freeze
+/// of what `link` builds give for the same input, so that what a cache
+/// keeps under it is never read for what another linking gives. The pin
+/// of `tests/it/link/pinned.rs` fails where what they give over its inputs
+/// moves and this number does not.
+pub const LINKER: u32 = 1;
+
+/// What linking reads that no codebase gives, each list whole and in its
+/// order, so that the pin beside [`LINKER`] holds them: the names of the
+/// standard library that [`standard_library`](crate::standard_library)
+/// answers by, and the newest final version read of each minor version of
+/// Python whose lists they join; the keywords of Python, which no import
+/// writes as a part of a name; and the names that [`kind`](crate::kind)
+/// reads a test file by.
+pub const LINKER_READS: [&[&str]; 4] = [&NAMES, &READ, &KEYWORDS, &TEST_NAMES];
 
 /// The label of an edge that an import statement gives to the file that
 /// it names.

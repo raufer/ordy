@@ -51,11 +51,10 @@
 //! ```
 
 /// The newest final version read of each minor version of Python: the lists joined in [`NAMES`] are those of every final version from the first of that minor version to this one, as `3.11.18` stands for Python 3.11.0 to Python 3.11.18.
-#[cfg(test)]
-pub(super) const READ: [&str; 5] = ["3.11.18", "3.12.16", "3.13.18", "3.14.10", "3.15.2"];
+pub(crate) const READ: [&str; 5] = ["3.11.18", "3.12.16", "3.13.18", "3.14.10", "3.15.2"];
 
 /// The names, each once and in the order of their bytes, so that one is found by halving.
-pub(super) const NAMES: [&str; 330] = [
+pub(crate) const NAMES: [&str; 330] = [
     "__future__",
     "_abc",
     "_aix_support",

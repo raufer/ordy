@@ -1,5 +1,5 @@
 How code loads: files, module names and the edges between them, how a name resolves, the names of Python's standard library, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph.
-A crate of the engine's `domain`. It holds what its line names, save two graphs aligned. It depends on `facts` and `spelling`, and its tests alone on the reference model.
+A crate of the engine's `domain`. It holds what its line names. It depends on `facts` and `spelling`, and its tests alone on the reference model.
 
 ## Rules
 

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The snapshot of the graph that an overlay assumes over a frozen graph.
+
+use super::assumed::Overlay;
+use super::error::OverlayError;
+use super::{files, rows, written};
+use crate::graph::Graph;
+use crate::id::Role;
+use crate::snapshot::Snapshot;
+
+impl<R: Role> Graph<'_, R> {
+    /// Returns the snapshot of the graph that `overlay` assumes over this
+    /// one: byte for byte what a freeze writes of this graph's content, less
+    /// the edges cut, with the imports and the files added, as
+    /// [`Overlay`] says; this graph's own bytes where it assumes nothing.
+    /// It is written from this graph's sections, copied where the overlay
+    /// leaves them as they are, and not through a builder, and its time is
+    /// linear in this graph's bytes. Its graph is read as any other, and
+    /// its ids are its own: [`Alignment`](crate::Alignment) pairs its files
+    /// with this graph's.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoFile`] for a cut that names a path at
+    /// which this graph holds no file, the first in the order of the cuts;
+    /// and [`OverlayError::TooLarge`] where the graph assumed holds more
+    /// than a snapshot counts.
+    pub fn overlaid(&self, overlay: &Overlay) -> Result<Snapshot, OverlayError> {
+        let sections = self.sections();
+        let files = files::Files::of(&sections, overlay).ok_or(OverlayError::TooLarge)?;
+        let rewritten = rows::rewritten(&sections, &files, overlay)?;
+        written::written(&sections, &files, &rewritten).ok_or(OverlayError::TooLarge)
+    }
+}

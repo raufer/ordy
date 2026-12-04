@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The tests of two graphs aligned, made by hand: files paired by their paths, and the difference of their edges and of their edges into external packages.
+
+use crate::{Alignment, Base, Builder, Certainty, FileId, Graph, Head, Kind, Loads, Snapshot};
+
+/// The label of an import statement.
+const STATEMENT: &str = "import statement";
+
+/// Returns a graph of the files at `paths`, each a source file, with the
+/// edges `edges`, each from a path to a path, of a certainty, at import by
+/// an import statement; and the edges into external packages `entering`,
+/// each from a path into a package at a hop word.
+fn frozen(
+    paths: &[&str],
+    edges: &[(&str, &str, Certainty)],
+    entering: &[(&str, &str, Loads)],
+) -> Snapshot {
+    let mut builder = Builder::default();
+    for path in paths {
+        builder.file(path, Kind::Source);
+    }
+    for (from, to, certainty) in edges {
+        builder.edge(from, to, *certainty, Loads::AtImport, STATEMENT, None);
+    }
+    for (from, package, loads) in entering {
+        builder.external(from, package, *loads, None);
+    }
+    builder.freeze().unwrap()
+}
+
+/// Two graphs are aligned by their paths: a file is paired with the other graph's file at its path, or with none.
+///
+/// Scenario: a base of `a.py`, `b.py` and `d.py` and a head of `b.py`, `c.py` and `d.py`, each with no edge, are aligned, and each file of each is asked its pair.
+///
+/// Expected behavior:
+/// - the base's `a.py` is paired with none, its `b.py` with the head's `b.py`, at place 0, and its `d.py` with the head's `d.py`, at place 2;
+/// - the head's `b.py` is paired with the base's `b.py`, at place 1, its `c.py` with none, and its `d.py` with the base's `d.py`;
+/// - the two graphs do not hold the same files.
+#[test]
+fn two_graphs_are_aligned_by_their_paths() {
+    let (old, new) = (
+        frozen(&["a.py", "b.py", "d.py"], &[], &[]),
+        frozen(&["b.py", "c.py", "d.py"], &[], &[]),
+    );
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(&old), Graph::of(&new));
+
+    let aligned = Alignment::of(base, head);
+    let heads: Vec<_> = base
+        .files()
+        .map(|file| aligned.head_file(file).map(FileId::index))
+        .collect();
+    let bases: Vec<_> = head
+        .files()
+        .map(|file| aligned.base_file(file).map(FileId::index))
+        .collect();
+
+    assert_eq!(heads, [None, Some(0), Some(2)]);
+    assert_eq!(bases, [Some(1), None, Some(2)]);
+    assert!(!aligned.same_files());
+}
+
+/// The difference of two graphs is the edges that each holds and the other does not, an edge whose certainty differs in both lists.
+///
+/// Scenario: a base of `a.py`, `b.py` and `c.py`, where `a.py` loads `b.py`, certain, and `c.py`, possible, and enters `requests` at import; and a head that adds `d.py`, where `a.py` loads `b.py` and `c.py`, both certain, and `d.py`, and enters `requests` later. The two are aligned and asked their difference.
+///
+/// Expected behavior:
+/// - the edges removed are the base's one from `a.py` to `c.py`, possible;
+/// - the edges added are the head's from `a.py` to `c.py`, certain, and to `d.py`;
+/// - the edges into external packages removed are the base's from `a.py` into `requests` at import, and those added the head's from `a.py` into `requests` later.
+#[test]
+fn the_difference_of_two_graphs_is_what_each_holds_and_the_other_does_not() {
+    let (certain, possible) = (Certainty::Certain, Certainty::Possible);
+    let old = frozen(
+        &["a.py", "b.py", "c.py"],
+        &[("a.py", "b.py", certain), ("a.py", "c.py", possible)],
+        &[("a.py", "requests", Loads::AtImport)],
+    );
+    let new = frozen(
+        &["a.py", "b.py", "c.py", "d.py"],
+        &[
+            ("a.py", "b.py", certain),
+            ("a.py", "c.py", certain),
+            ("a.py", "d.py", certain),
+        ],
+        &[("a.py", "requests", Loads::Later)],
+    );
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(&old), Graph::of(&new));
+
+    let difference = Alignment::of(base, head).difference();
+    let removed: Vec<_> = difference
+        .removed
+        .iter()
+        .map(|edge| (base.path(edge.from), base.path(edge.to), edge.certainty))
+        .collect();
+    let added: Vec<_> = difference
+        .added
+        .iter()
+        .map(|edge| (head.path(edge.from), head.path(edge.to), edge.certainty))
+        .collect();
+    let removed_externals: Vec<_> = difference
+        .removed_externals
+        .iter()
+        .map(|edge| {
+            (
+                base.path(edge.from),
+                base.external_name(edge.package),
+                edge.loads,
+            )
+        })
+        .collect();
+    let added_externals: Vec<_> = difference
+        .added_externals
+        .iter()
+        .map(|edge| {
+            (
+                head.path(edge.from),
+                head.external_name(edge.package),
+                edge.loads,
+            )
+        })
+        .collect();
+
+    assert_eq!(removed, [(Some("a.py"), Some("c.py"), possible)]);
+    assert_eq!(
+        added,
+        [
+            (Some("a.py"), Some("c.py"), certain),
+            (Some("a.py"), Some("d.py"), certain),
+        ]
+    );
+    assert_eq!(
+        removed_externals,
+        [(Some("a.py"), Some("requests"), Loads::AtImport)]
+    );
+    assert_eq!(
+        added_externals,
+        [(Some("a.py"), Some("requests"), Loads::Later)]
+    );
+}

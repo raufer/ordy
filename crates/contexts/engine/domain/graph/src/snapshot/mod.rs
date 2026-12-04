@@ -72,4 +72,4 @@ pub(crate) use entering::Entering;
 pub(crate) use layout::{EXTERNALS, NONE, ONE_FILE};
 pub(crate) use read::{Sections, Target, between, place, target};
 pub(crate) use towards::{RowFrom, Towards};
-pub(crate) use write::{Content, EdgeRow, written};
+pub(crate) use write::{Content, EdgeRow, Writer, written};

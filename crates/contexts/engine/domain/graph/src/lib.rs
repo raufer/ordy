@@ -8,7 +8,7 @@
 //! the roots of a codebase, a file's kind, the names of Python's standard
 //! library, a selector's text and the set that it names on a graph, and
 //! the walk: reach, dependents, imports and importers, and the chain
-//! that proves an answer. It holds no alignment of two graphs.
+//! that proves an answer; an overlay, and two graphs aligned.
 //!
 //! [`roots`] gives what finding a codebase's roots gives, a [`Found`]:
 //! the roots as given, or else each [`Project`]'s folder with how it is
@@ -91,6 +91,14 @@
 //! gives, so that an id of one role is never given to the graph of the
 //! other.
 //!
+//! An [`Overlay`] is what a caller assumes of a graph: imports cut,
+//! imports and files added. [`Graph::overlaid`] writes the snapshot of the
+//! graph that it assumes, byte for byte what a freeze of that graph's
+//! content writes, or gives an [`OverlayError`]. An [`Alignment`] pairs
+//! the files of a base and a head by their paths, the one bridge between
+//! their ids, and [`Alignment::difference`] gives their [`Difference`]: the
+//! edges that each holds and the other does not.
+//!
 //! # Examples
 //!
 //! ```
@@ -129,6 +137,7 @@
 //! ```
 
 mod algo;
+mod aligned;
 mod build;
 mod edge;
 mod graph;
@@ -137,6 +146,7 @@ mod kind;
 mod line;
 mod link;
 mod name;
+mod overlay;
 mod roots;
 mod row;
 mod select;
@@ -145,6 +155,7 @@ mod stdlib;
 mod view;
 
 pub use algo::{Direction, Hop, Node, Reached, Witness};
+pub use aligned::{Alignment, Difference};
 pub use build::{Borne, BuildError, Builder, Statements, Way};
 pub use edge::{Certainty, Edge, Loads};
 pub use graph::{Edges, External, Given, Graph, Missing, Resolved, Several};
@@ -154,6 +165,7 @@ pub use link::{
     Codebase, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, TOP, Twice,
     Written, link,
 };
+pub use overlay::{Overlay, OverlayError};
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };

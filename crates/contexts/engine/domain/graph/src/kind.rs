@@ -36,8 +36,19 @@ impl Kind {
 /// The name of the file that pytest reads for the tests of its folder.
 const CONFTEST: &str = "conftest.py";
 
+/// What the name of a test file may begin with.
+const PREFIX: &str = "test_";
+
+/// What the name of a test file may end with.
+const SUFFIX: &str = "_test.py";
+
 /// The name of a folder whose files are kept with the tests.
 const TESTS: &str = "tests";
+
+/// The names that [`kind`] reads a test file by, in the order of its doc:
+/// the name of a file, what a name may begin with, what it may end with,
+/// and the name of a folder.
+pub(crate) const TEST_NAMES: [&str; 4] = [CONFTEST, PREFIX, SUFFIX, TESTS];
 
 /// Returns the kind of the file at `path`, a path from the codebase's
 /// top: a test file where its name is `conftest.py`, where its name
@@ -62,7 +73,7 @@ const TESTS: &str = "tests";
 #[must_use]
 pub fn kind(path: &str) -> Kind {
     let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
-    let named = name == CONFTEST || name.starts_with("test_") || name.ends_with("_test.py");
+    let named = name == CONFTEST || name.starts_with(PREFIX) || name.ends_with(SUFFIX);
     if named || folders.split('/').any(|folder| folder == TESTS) {
         Kind::Test
     } else {

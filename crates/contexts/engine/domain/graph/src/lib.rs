@@ -151,7 +151,8 @@ pub use graph::{Edges, External, Given, Graph, Missing, Resolved, Several};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{
-    Codebase, IMPORT_STATEMENT, LINKER, LazyMode, PARENT_PACKAGE, TOP, Twice, Written, link,
+    Codebase, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, TOP, Twice,
+    Written, link,
 };
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,

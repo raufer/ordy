@@ -39,4 +39,4 @@ mod walk;
 mod tests;
 
 pub use codebase::{Codebase, LazyMode, TOP, Written};
-pub use read::{IMPORT_STATEMENT, LINKER, PARENT_PACKAGE, Twice, link};
+pub use read::{IMPORT_STATEMENT, LINKER, LINKER_READS, PARENT_PACKAGE, Twice, link};

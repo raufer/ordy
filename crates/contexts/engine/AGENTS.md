@@ -4,6 +4,7 @@ Its layers stand from `application` down to `domain`, and what each may depend o
 ## Rules
 
 - **What a build tool's keys and files mean is said in the adapter that reads a project's file, and nowhere else in the context: no trait of `ports`, nothing of `domain` and nothing of `application` names a build tool or a file of one,** so that a tool is read otherwise, or another tool is read, in one crate, and each root that a file states is judged in one place, by the graph. Held by nothing yet.
+- **A tree's graph is kept under the key of everything that linking reads, and taken only where the key is the same:** the context, the snapshot's layout, the facts' codec, the extractor, linking's and the reader's numbers, the lazy mode and the roots given; every entry that the tree lists; and the content id of each file whose bytes linking reads, which a stamp settled since the keeping run gives without the bytes; so that a graph taken is the one that linking again would give. Held by the tests of `kept_graph`, `kept_stamps` and `the_key_moves_with_each_entry_what_stands_there_and_each_content_id` in `run`, and `the_caches_on_disk_keep_a_graph_for_the_next_run`; nothing yet for bytes changed under a stamp that did not change, on a file system that keeps no true time of change, as for the pack.
 
 ## Map
 
@@ -30,11 +31,12 @@ Owns:
 - **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`, `MemoryParser`, `MemoryProjects` and `MemoryCaches`.
 - **tree's place**: where a tree of files stands on the machine, its repository's folder and its own, which names its cache, `Place`.
 - **stamp**: what the system says of a file without its bytes: its size, the times of its last change of bytes and of record, its device, record and mode, `Stamp`; trusted only once settled, `SETTLED` before the start of the run that kept it, and not after that of the run that asks.
-- **cache**: what earlier runs kept of a tree's facts at its place, read by stamp and by content id, `Cache`, given by `Caches`: it changes a run's cost and never its answer.
+- **cache**: what earlier runs kept of a tree's facts at its place, read by stamp and by content id, `Cache`, given by `Caches`, and of its graph: it changes a run's cost and never its answer.
+- **kept graph**: the graph that the last run of a tree's place kept, with what it read, under a key, `GraphKey`: the extractor and the context, every input of linking that is not the tree.
 - **kept**: said of a file's facts that a run gives its cache for the next run, `Kept`, and of what its write did, `Stored`.
 - **pack**: the file that holds what a run kept of one tree, sealed whole, in `cache-disk`.
 - **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
-- **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree's files and what stands beside the file, into a reading, `Projects`; `ProjectFiles` of `project-files` implements it.
+- **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree's files and what stands beside the file, into a reading, `Projects`, under its number, `reader`; `ProjectFiles` of `project-files` implements it.
 - **beside**: said of a file or a link that stands in a project's own folder with its `pyproject.toml`, by its name, `Beside`: a link is one that is left out there; one read through is what stands there.
 - **reading**: what a project's file states of its roots, as the reader of projects' files gives it, `Reading`: the roots that it states (`Roots`), each with the path judged for it (`StatedRoot`), which the graph judges and the reader never does, nothing that is read (`Nothing`), a form that is not read, with which thing makes it one (`NotRead`), or an invalid file, with why (`Invalid`).
 

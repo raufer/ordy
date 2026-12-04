@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The build of a graph, from a tree of files to its profile: which entries are the codebase's files and which are left out, each file's facts and kind, the frozen graph, and what it holds.
 //!
-//! `read.rs` reads a tree through its links, with a parser, into the codebase as read,
+//! `listed.rs` lists a tree read through its links, before any file is read,
+//! and holds what a codebase says beside its files' facts;
+//! `read.rs` reads what it lists, with a parser, into the codebase as read,
 //! each file read ahead by `facts.rs` on the number of threads that `threads.rs` holds,
 //! `link.rs` the codebase's roots and the codebase linked under them, each
 //! file of the kind that the graph reads from its path, into the content of
-//! a graph, and `profiled.rs` the profile of the frozen graph.
+//! a graph, `profiled.rs` the profile of the frozen graph, and `kept/` the
+//! graph kept for the next run of the tree's place, and taken where the key
+//! of what linking read is the same.
 
 mod facts;
+mod kept;
 mod link;
+mod listed;
 mod profiled;
 mod read;
 mod threads;
@@ -16,9 +22,13 @@ mod threads;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use kept::{Here, context, keep, taken};
 pub(crate) use link::{Linked, linked, roots_found};
+pub(crate) use listed::{Said, listed};
 pub(crate) use profiled::profiled;
 #[cfg(test)]
 pub(crate) use read::Stated;
-pub(crate) use read::{AsRead, NotRead, read};
+#[cfg(test)]
+pub(crate) use read::read;
+pub(crate) use read::{AsRead, NotRead, read_listed};
 pub use threads::Threads;

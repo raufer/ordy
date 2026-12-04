@@ -1,35 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A tree read into the codebase as read: the tree read through its links, each file of the codebase by each path at which it stands, with its facts, and what the tree holds and the codebase leaves out.
+//! A tree read into the codebase as read: the tree read through its links and listed, each file of the codebase by each path at which it stands, with its facts, each project's file read, and what the tree holds and the codebase leaves out.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use facts::{Facts, ParseStatus};
-use graph::TOP;
-use ports::{
-    Beside, Cache, NotATree, Parser, Projects, ReadThrough, Reading, Standing, Tree, TreeError,
-    TreePath, read_through,
-};
+use facts::{ContentId, Facts, ParseStatus};
+use ports::{Cache, NotATree, Parser, Projects, ReadThrough, Reading, Tree, TreeError, TreePath};
 
 use super::facts::ahead;
+use super::listed::{Listed, Said, Wanted, beside};
 use super::threads::Threads;
-use crate::profile::{LeftOut, NotThrough};
-
-/// How the name of a codebase's file ends, after one character at least.
-const ENDING: &[u8] = b".py";
-
-/// Returns the name of the entry at `path`, its last part.
-fn name(path: &[u8]) -> &[u8] {
-    path.rsplit(|byte| *byte == b'/').next().unwrap_or(path)
-}
-
-/// Returns whether the entry at `path` is named as a codebase's file is: its name ends in `.py` and holds one character at least before it (1.13 of `docs/spec/graph.md`).
-fn python(path: &[u8]) -> bool {
-    let name = name(path);
-    name.len() > ENDING.len() && name.ends_with(ENDING)
-}
-
-/// The name of the file that makes its folder a project.
-const PYPROJECT: &str = "pyproject.toml";
+use crate::profile::LeftOut;
 
 /// Holds a codebase as read from a tree: each of its files by path, with its facts, in the order of the paths; and what the tree holds and the codebase leaves out.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +26,8 @@ pub(crate) struct AsRead {
     pub(crate) projects: Vec<Stated>,
     /// Each `pyproject.toml` at a path through a link, which founds no project, with the path at which the tree lists the file whose bytes it holds (1.76 there), in the order of their paths.
     pub(crate) unfounded: Vec<(TreePath, TreePath)>,
+    /// The content id of the bytes of each path that was read, each file of the codebase's and each project's file's, by the path at which the tree lists it: those of the bytes that the facts and the reading were taken from.
+    pub(crate) contents: BTreeMap<TreePath, ContentId>,
 }
 
 /// Says why a tree is not read into a codebase.
@@ -91,6 +73,7 @@ impl AsRead {
     }
 
     /// Returns how many files of the codebase stand at paths through links: those that hold the bytes of a file at another path (1.57 and 1.58 of `docs/spec/graph.md`).
+    #[cfg(test)]
     pub(crate) fn through_links(&self) -> usize {
         self.bytes_of
             .iter()
@@ -106,57 +89,54 @@ impl AsRead {
             .map(|(path, _)| path.clone())
             .collect()
     }
-}
 
-/// Returns the folder of the project whose `pyproject.toml` stands at `path`, a text: `.` for the top; none for a file of another name.
-fn project(path: &str) -> Option<String> {
-    match path.rsplit_once('/') {
-        Some((folder, PYPROJECT)) => Some(folder.to_owned()),
-        None if path == PYPROJECT => Some(TOP.to_owned()),
-        Some(_) | None => None,
+    /// Returns what the codebase as read says beside its files' facts.
+    pub(crate) fn said(&self) -> Said {
+        Said {
+            bytes_of: self.bytes_of.clone(),
+            left_out: self.left_out.clone(),
+            cut: self.cut,
+            projects: self.projects.clone(),
+            unfounded: self.unfounded.clone(),
+            not_admitted: self.not_admitted(),
+            capped: self.capped(),
+        }
     }
 }
 
-/// Returns what stands beside the file of the project at `folder` once the tree is read through its links, as `read` gives it: each file that stands in that folder itself, of any ending, at its own path or at a path at which a link is read through, as a file, and each link that is left out there, as a link, each by its name where that is text, in the order of the names; the project's own file is left aside. A nested tree is neither, and nor is a link that is read through to a folder; what stands in a folder of the project's is not beside its file (1.31 and 1.78 of `docs/spec/graph.md`).
-fn beside(read: &ReadThrough<'_>, folder: &str) -> Vec<Beside> {
-    let named = |path: &TreePath| -> Option<String> {
-        let path = path.text()?;
-        let (within, name) = path.rsplit_once('/').unwrap_or((TOP, path));
-        (within == folder && name != PYPROJECT).then(|| name.to_owned())
-    };
-    let files = read.files.iter().filter_map(|file| named(&file.path));
-    let links = read.left_out.iter().filter_map(|left| named(&left.path));
-    let mut beside: Vec<(String, bool)> = files
-        .map(|name| (name, true))
-        .chain(links.map(|name| (name, false)))
-        .collect();
-    beside.sort();
-    beside
-        .into_iter()
-        .map(|(name, file)| {
-            if file {
-                Beside::File(name)
-            } else {
-                Beside::Link(name)
-            }
-        })
-        .collect()
+/// Returns the codebase that `tree` holds, read through its links and listed, and read as [`read_listed`] reads it: the one reading of a tree, as the build's tests ask for it.
+///
+/// # Errors
+///
+/// [`NotRead::Tree`], the tree's own refusal, when its entries, or the
+/// bytes of one of the codebase's files or of a project's file, cannot be
+/// read; [`NotRead::NotATree`], when the entries that it lists are no
+/// tree's (1.74).
+#[cfg(test)]
+pub(crate) fn read(
+    tree: &(impl Tree + Sync),
+    parser: &(impl Parser + Sync),
+    projects: &impl Projects,
+    threads: Threads,
+    cache: Option<&impl Cache>,
+) -> Result<AsRead, NotRead> {
+    let entries = tree.entries()?;
+    let through = ports::read_through(&entries)?;
+    read_listed(
+        &super::listed::listed(&through),
+        &through,
+        tree,
+        parser,
+        projects,
+        threads,
+        cache,
+    )
 }
 
-/// Returns `why`, why the reading leaves a link out at a path, in the engine's own word for it.
-const fn not_through(why: ports::NotThrough) -> NotThrough {
-    match why {
-        ports::NotThrough::Outside => NotThrough::Outside,
-        ports::NotThrough::Nothing => NotThrough::Nothing,
-        ports::NotThrough::Loop => NotThrough::Loop,
-        ports::NotThrough::Bound => NotThrough::Bound,
-    }
-}
-
-/// Returns the codebase that `tree` holds, read through its links, each of its files read by `parser` on `threads` threads, or taken from `cache` where one is given and holds it, and each project's file by `projects`.
+/// Returns the codebase that `listed` lists of `through`, the tree `tree` read through its links, each of its files read by `parser` on `threads` threads, or taken from `cache` where one is given and holds it, and each project's file by `projects`.
 ///
 /// The tree's entries are read through their links by
-/// [`read_through`], from the entries alone (1.33 of
+/// [`read_through`](ports::read_through), from the entries alone (1.33 of
 /// `docs/spec/graph.md`), and the codebase is what then stands (1.12).
 /// Its files are the files that stand, each at each path at which it
 /// stands, whose name there ends in `.py` and holds one character at least
@@ -192,76 +172,57 @@ const fn not_through(why: ports::NotThrough) -> NotThrough {
 ///
 /// # Errors
 ///
-/// [`NotRead::Tree`], the tree's own refusal, when its entries, or the
-/// bytes of one of the codebase's files or of a project's file, cannot be
-/// read; [`NotRead::NotATree`], when the entries that it lists are no
-/// tree's (1.74).
-pub(crate) fn read(
+/// [`NotRead::Tree`], the tree's own refusal, when the bytes of one of
+/// the codebase's files or of a project's file cannot be read.
+pub(crate) fn read_listed(
+    listed: &Listed<'_>,
+    through: &ReadThrough<'_>,
     tree: &(impl Tree + Sync),
     parser: &(impl Parser + Sync),
     projects: &impl Projects,
     threads: Threads,
     cache: Option<&impl Cache>,
 ) -> Result<AsRead, NotRead> {
-    let entries = tree.entries()?;
-    let through = read_through(&entries)?;
-    let mut held = BTreeSet::new();
-    let codebase = through.files.iter().filter(|file| {
-        python(file.path.as_bytes()) && file.path.text().is_some() && held.insert(file.bytes_of)
-    });
-    let files: Vec<&TreePath> = codebase.map(|file| file.bytes_of).collect();
-    let mut ahead = ahead(tree, parser, &files, threads, cache);
-    let standing: Vec<String> = through
-        .files
-        .iter()
-        .filter_map(|file| file.path.text().map(str::to_owned))
-        .collect();
+    let mut ahead = ahead(tree, parser, &listed.files, threads, cache);
     // The place in `files` of the first file read that holds the bytes of each listed file: a second path of those bytes takes its facts from there.
     let mut first: BTreeMap<&TreePath, usize> = BTreeMap::new();
     let mut files: Vec<(String, Facts)> = Vec::new();
-    let (mut bytes_of, mut not_text) = (Vec::new(), Vec::new());
-    let (mut stated, mut unfounded) = (Vec::new(), Vec::new());
-    for Standing { path, bytes_of: of } in &through.files {
-        if python(path.as_bytes()) {
-            let Some(text) = path.text() else {
-                not_text.push(path.to_string());
-                continue;
-            };
-            let read = first.get(*of).and_then(|place| files.get(*place));
-            let facts = match (read, ahead.remove(*of)) {
-                (Some((_, facts)), _) => facts.clone(),
-                (None, Some(read)) => read?,
-                // Every file that the codebase holds was read ahead; one that was not is read here, as it would be by one thread.
-                (None, None) => parser.facts(&tree.bytes(of)?),
-            };
-            first.entry(*of).or_insert(files.len());
-            files.push((text.to_owned(), facts));
-            bytes_of.push((text.to_owned(), (*of).clone()));
-        } else if name(path.as_bytes()) == PYPROJECT.as_bytes() {
-            if path != *of {
-                unfounded.push((path.clone(), (*of).clone()));
-            } else if let Some((text, folder)) =
-                path.text().and_then(|text| Some((text, project(text)?)))
-            {
-                let beside = beside(&through, &folder);
-                let reading = projects.reading(&folder, &tree.bytes(path)?, &standing, &beside);
+    let (mut bytes_of, mut stated, mut contents) = (Vec::new(), Vec::new(), BTreeMap::new());
+    for wanted in &listed.wanted {
+        match wanted {
+            Wanted::Code { path, of } => {
+                let read = first.get(*of).and_then(|place| files.get(*place));
+                let facts = match (read, ahead.remove(*of)) {
+                    (Some((_, facts)), _) => facts.clone(),
+                    (None, Some(read)) => read?,
+                    // Every file that the codebase holds was read ahead; one that was not is read here, as it would be by one thread.
+                    (None, None) => parser.facts(&tree.bytes(of)?),
+                };
+                contents.insert((*of).clone(), facts.header.content);
+                first.entry(*of).or_insert(files.len());
+                files.push((path.clone(), facts));
+                bytes_of.push((path.clone(), (*of).clone()));
+            }
+            Wanted::Project { folder, file, path } => {
+                let beside = beside(through, folder);
+                let bytes = tree.bytes(path)?;
+                contents.insert((*path).clone(), ContentId::of(&bytes));
+                let reading = projects.reading(folder, &bytes, &listed.standing, &beside);
                 stated.push(Stated {
-                    folder,
-                    file: text.to_owned(),
+                    folder: folder.clone(),
+                    file: file.clone(),
                     reading,
                 });
             }
         }
     }
-    let links = through.left_out.iter();
-    let links = links.map(|left| (left.path.to_string(), not_through(left.why)));
-    let nested = through.nested.iter().map(ToString::to_string);
     Ok(AsRead {
         files,
         bytes_of,
-        left_out: LeftOut::new(links, nested, not_text),
-        cut: through.cut,
+        left_out: listed.left_out.clone(),
+        cut: listed.cut,
         projects: stated,
-        unfounded,
+        unfounded: listed.unfounded.clone(),
+        contents,
     })
 }

@@ -57,6 +57,11 @@ impl<R: Role> Condensed<R> {
             .map(|number| place(*number))
     }
 
+    /// Returns how many files the graph holds, each in one component.
+    pub(crate) fn files_held(&self) -> usize {
+        self.of.len()
+    }
+
     /// Returns the files of the component numbered `number`, in the order
     /// of their paths; none past the last number.
     #[must_use]

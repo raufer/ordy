@@ -33,8 +33,8 @@ pub(crate) fn read() -> usize {
     READ.with(Cell::take)
 }
 
-/// Counts one file read by a walk.
-fn counted() {
+/// Counts one file read by a walk, or one edge row read for a hop.
+pub(super) fn counted() {
     #[cfg(test)]
     READ.with(|read| read.set(read.get() + 1));
 }
@@ -122,6 +122,19 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         let outward = self.outward.filter(|_| self.view.holds(file));
         self.graph()
             .externals_from(file)
+            .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
+    }
+
+    /// Returns the followed edges from `file` into `package`: none from a
+    /// file that the view does not hold.
+    pub(super) fn followed_into(
+        &self,
+        file: FileId<R>,
+        package: ExternalId<R>,
+    ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
+        let outward = self.outward.filter(|_| self.view.holds(file));
+        self.graph()
+            .externals_between(file, package)
             .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
     }
 

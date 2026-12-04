@@ -35,6 +35,20 @@ pub(crate) fn shuffled<T>(seed: u64, read: impl FnOnce() -> T) -> T {
     read
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many edges the readers of a file's edges have given on this
+    /// thread.
+    static GIVEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Returns how many edges the readers of a file's edges have given on this
+/// thread, and starts the count again.
+#[cfg(test)]
+pub(crate) fn given() -> usize {
+    GIVEN.with(std::cell::Cell::take)
+}
+
 /// Returns whether the next edge is read from the back: only ever where a
 /// test shuffles the edges.
 fn from_the_back() -> bool {
@@ -203,6 +217,8 @@ impl<R: Role> Iterator for Edges<'_, R> {
             Way::To { .. } => self.next_to(),
         }?;
         self.left = self.left.saturating_sub(1);
+        #[cfg(test)]
+        GIVEN.with(|given| given.set(given.get() + 1));
         Some(edge)
     }
 

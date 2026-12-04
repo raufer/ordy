@@ -167,7 +167,10 @@ impl<R: Role> View<'_, R> {
     /// cost is the search's once and, for each node, its chain's hops. The
     /// possible graph is not searched where the search of the certain graph
     /// met no possible edge that it would follow, since it would reach the
-    /// same nodes.
+    /// same nodes, nor where it left no node to reach. A hop is read from the
+    /// edge rows of the file that it leaves, a target set's files found by
+    /// binary search, so each hop costs that file's edge rows and not its
+    /// edges.
     #[must_use]
     pub fn witnesses(&self, from: &Set<R>, to: &Set<R>, avoided: &Set<R>) -> Vec<Witness<R>> {
         let graph = self.graph();
@@ -196,7 +199,7 @@ impl<R: Role> View<'_, R> {
                 }
             }
             found.extend(reached);
-            if !passed {
+            if !passed || left.0.iter().next().is_none() && left.1.iter().next().is_none() {
                 break;
             }
         }

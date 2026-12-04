@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The layered search of one view from a set, for one node of a second set or for every one, and the chain that it gives to each node reached (3.5, 3.6, 3.11 and 3.14 to 3.18 of `docs/spec/graph.md`).
 
+use crate::edge::Edge;
 use crate::graph::Onward;
-use crate::id::{ExternalId, FileId, Role};
+use crate::id::{ExternalId, FileId, MechanismId, Role};
 use crate::row::Row;
 
 use super::chain::{Hop, Node, Witness};
-use super::walk::{Nodes, Walked, Ways};
+use super::walk::{Nodes, Walked, Ways, counted};
 
 /// When a search ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -310,18 +311,33 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
     /// mechanism's label; into a package, the edge of the first hop word
     /// (3.11, 3.17). On the certain view every edge is certain.
     fn shown(&self, file: FileId<R>, next: Node<R>) -> Option<Hop<R>> {
+        let view = &self.ways.view;
         match next {
-            Node::File(to) => self
-                .ways
-                .view
-                .edges_from(file)
-                .filter(|edge| edge.to == to)
-                .min_by_key(|edge| (edge.loads, edge.certainty, edge.mechanism))
-                .map(Hop::File),
+            Node::File(to) => {
+                if !(view.holds(file) && view.holds(to)) {
+                    return None;
+                }
+                self.rows
+                    .rows(file)
+                    .filter(|(manner, target)| {
+                        counted();
+                        view.reads_manner(*manner) && self.rows.goes_to(*target, to)
+                    })
+                    .map(|(manner, _)| (manner.loads, manner.certainty, manner.mechanism))
+                    .min()
+                    .map(|(loads, certainty, mechanism)| {
+                        Hop::File(Edge {
+                            from: file,
+                            to,
+                            mechanism: MechanismId::new(u32::from(mechanism)),
+                            loads,
+                            certainty,
+                        })
+                    })
+            }
             Node::External(package) => self
                 .ways
-                .followed_out(file)
-                .filter(|edge| edge.package == package)
+                .followed_into(file, package)
                 .min_by_key(|edge| edge.loads)
                 .map(Hop::External),
         }

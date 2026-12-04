@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use ports::{Stamp, TreeError};
 
-use super::disk::{Disk, Found, What, looked, stamped};
+use super::disk::{Disk, Found, What, looked, split, stamped};
 use super::failure;
 use super::place::at_most;
 use super::rules::MOST;
@@ -96,7 +96,7 @@ impl Disk {
         }];
         while let Some(folder) = folders.pop() {
             let listed = self.listing(&folder.path, &folder.place)?;
-            let held: Vec<Vec<u8>> = listed.names.iter().cloned().collect();
+            let held: Vec<Vec<u8>> = listed.names.keys().cloned().collect();
             let named = listed.rules.clone();
             let stated = self.stated(&folder, named.as_deref())?;
             let as_held = self.fold.path_held(&folder.path);
@@ -171,11 +171,20 @@ impl Disk {
         if self.files.contains(&at.key) && !replaced.contains(&at.path) {
             return Ok(None);
         }
-        let (what, stamp) = match looked(&at.place, &at.path)? {
-            Some(metadata) if metadata.is_file() => (What::File, Some(stamped(&metadata))),
-            Some(metadata) if metadata.is_symlink() => (What::Link, None),
-            Some(metadata) if metadata.is_dir() => (What::Folder, None),
-            Some(_) | None => return Ok(None),
+        // A name of a folder taken from a memory is what that folder's read
+        // said, and its stamp, where it is a file, is asked when it is needed.
+        let (above, name) = split(&at.path);
+        let (what, stamp) = match self.recalled(above, name) {
+            Some(What::File) => (What::File, None),
+            Some(What::Link) => (What::Link, None),
+            Some(What::Folder) => (What::Folder, None),
+            Some(What::LinkText | What::Nested | What::Other) => return Ok(None),
+            None => match looked(&at.place, &at.path)? {
+                Some(metadata) if metadata.is_file() => (What::File, Some(stamped(&metadata))),
+                Some(metadata) if metadata.is_symlink() => (What::Link, None),
+                Some(metadata) if metadata.is_dir() => (What::Folder, None),
+                Some(_) | None => return Ok(None),
+            },
         };
         if rules.ignores(&self.fold.path_held(&at.path), what) {
             return Ok(None);

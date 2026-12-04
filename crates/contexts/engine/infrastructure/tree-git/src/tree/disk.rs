@@ -17,14 +17,21 @@
 //! test named for where the disk folds case.
 //!
 //! A tree is one reading of the disk's names: which names a folder lists
-//! is remembered from the first look at it, with whether the folder was
-//! then the top of a nested repository, and every path that the tree
-//! lists or reads is found through those names, the untracked ones and
-//! each folder's own exclude rules too. So a path which the tree lists is
-//! one that it reads, and a folder that cannot be listed is a refusal.
-//! What stands at a name is looked at in each request, and so is each
-//! folder above it: a folder that became a link since the last request is
-//! passed no longer.
+//! is remembered from the first look at it, with what stands at each as
+//! the read says it and the folder's own stamp, taken before the read, and
+//! with whether the folder was then the top of a nested repository, and
+//! every path that the tree lists or reads is found through those names,
+//! the untracked ones and each folder's own exclude rules too. So a path
+//! which the tree lists is one that it reads, and a folder that cannot be
+//! listed is a refusal. What stands at a name is looked at in each request
+//! that reads, and so is each folder above it: a folder that became a link
+//! since the last request is passed no longer.
+//!
+//! What folders listed at an earlier run of the tree's place may be taken
+//! in place of reading them, as `memory.rs` says: a folder whose own stamp
+//! is the one kept, and settled, is taken with what stands at each of its
+//! names, and the listing asks neither its names nor what stands at them
+//! of the disk.
 
 use std::borrow::Cow;
 use std::collections::btree_map::Entry;
@@ -37,8 +44,16 @@ use gix::index::entry::{Mode, Stage};
 use ports::{Stamp, TreeError, TreePath};
 
 use super::failure;
-use super::fold::{Fold, OWN};
-use super::nested::{self, holds_a_repository};
+use super::fold::Fold;
+use super::nested;
+
+mod listing;
+mod memory;
+
+#[cfg(test)]
+mod tests;
+
+use listing::listed;
 
 /// The name by which git opens the file of a folder's own exclude rules,
 /// whatever the repository states of case: the file of these bytes, or
@@ -98,16 +113,33 @@ enum Spelled {
     AsTheRepositoryFolds,
 }
 
-/// Holds what one folder listed when the tree first looked at it.
+/// Holds what one folder listed when the tree first looked at it, or what
+/// it listed at an earlier run, taken where its stamp is the same.
 pub(super) struct Listed {
-    /// The names that the folder lists.
-    pub(super) names: BTreeSet<Vec<u8>>,
+    /// The names that the folder lists, each with what stands there as the
+    /// read said it: a file, a link, a folder or something else.
+    pub(super) names: BTreeMap<Vec<u8>, What>,
     /// Whether the folder held, at that look, a `.git` that makes it a
     /// repository of its own, as `nested.rs` tells one.
     repository: bool,
     /// The one of its names that git opens, at that look, as the file of
     /// its own exclude rules, where it lists one.
     pub(super) rules: Option<Vec<u8>>,
+    /// The folder's own stamp, taken before it was read.
+    stamp: Option<Stamp>,
+    /// Whether it was taken from what an earlier run kept, and not read.
+    recalled: bool,
+}
+
+/// Says why a path is asked of the tree: for the listing, which may take
+/// what stands at a name from a folder taken from an earlier run, or to
+/// be read, which looks at what stands there and at each folder above it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Look {
+    /// For the listing.
+    Listing,
+    /// To be read.
+    Reading,
 }
 
 /// Remembers what the folders of a working tree hold, so that each is
@@ -141,6 +173,10 @@ pub(super) struct Disk {
     listed: BTreeMap<Vec<u8>, Listed>,
     /// The folders that the request in hand has passed.
     passed: BTreeSet<Vec<u8>>,
+    /// What an earlier run kept of the folders, where the tree was given it:
+    /// when that run began, and each folder's stamp then, so that a folder
+    /// read again is told from one read again unchanged.
+    kept: Option<(i128, BTreeMap<Vec<u8>, Stamp>)>,
 }
 
 impl Disk {
@@ -189,6 +225,7 @@ impl Disk {
             links: as_text,
             listed: BTreeMap::new(),
             passed: BTreeSet::new(),
+            kept: None,
         }
     }
 
@@ -210,24 +247,37 @@ impl Disk {
     /// [`TreeError::Unreadable`], when a folder cannot be listed or what
     /// stands at a name cannot be looked at.
     pub(super) fn stands(&mut self, path: &TreePath) -> Result<Option<Found>, TreeError> {
-        self.found(path.as_bytes(), Spelled::Exactly)
+        self.found(path.as_bytes(), Spelled::Exactly, Look::Reading)
     }
 
     /// Returns the path `path` of the index as it stands on disk: by its
     /// exact bytes, or, where a folder lists no such name, under the name
     /// that the folder does list and that the repository holds to be
-    /// another spelling of it. Otherwise as [`Disk::stands`].
+    /// another spelling of it. Otherwise as [`Disk::stands`], save that
+    /// what stands at a name, and at each folder above it, is taken from a
+    /// folder taken from an earlier run, with no stamp, where its folder is
+    /// one: the listing's own look.
     pub(super) fn tracked(&mut self, path: &TreePath) -> Result<Option<Found>, TreeError> {
-        self.found(path.as_bytes(), Spelled::AsTheRepositoryFolds)
+        self.found(
+            path.as_bytes(),
+            Spelled::AsTheRepositoryFolds,
+            Look::Listing,
+        )
     }
 
     /// Returns `path` as it stands on disk, each part looked for in its
-    /// folder as `spelled` says.
-    fn found(&mut self, path: &[u8], spelled: Spelled) -> Result<Option<Found>, TreeError> {
+    /// folder as `spelled` says, and looked at as `look` says.
+    fn found(
+        &mut self,
+        path: &[u8],
+        spelled: Spelled,
+        look: Look,
+    ) -> Result<Option<Found>, TreeError> {
         let mut place = self.top.clone();
         let mut on_disk: Vec<u8> = Vec::new();
         let mut parts = path.split(|byte| *byte == b'/').peekable();
         while let Some(part) = parts.next() {
+            let above = on_disk.len();
             let Some(name) = self.name(&on_disk, &place, part, spelled)? else {
                 return Ok(None);
             };
@@ -240,6 +290,24 @@ impl Disk {
             }
             on_disk.extend_from_slice(&name);
             if parts.peek().is_none() {
+                let folder = on_disk.get(..above).unwrap_or_default();
+                if look == Look::Listing
+                    && let Some(what) = self.recalled(folder, &name)
+                {
+                    let what = match what {
+                        What::File => self.a_file(&on_disk),
+                        What::Folder if self.nested(&on_disk, &place)? => What::Nested,
+                        What::Folder => What::Folder,
+                        What::Link | What::LinkText | What::Nested | What::Other => what,
+                    };
+                    let path = on_disk;
+                    return Ok(Some(Found {
+                        path,
+                        place,
+                        what,
+                        stamp: None,
+                    }));
+                }
                 let Some(metadata) = looked(&place, &on_disk)? else {
                     return Ok(None);
                 };
@@ -263,7 +331,7 @@ impl Disk {
                     stamp,
                 }));
             }
-            if !self.passes(&on_disk, &place)? {
+            if !self.passes(&on_disk, &place, look)? {
                 return Ok(None);
             }
         }
@@ -301,14 +369,14 @@ impl Disk {
             return Ok(None);
         }
         let names = &self.listing(folder, place)?.names;
-        if names.contains(part) {
+        if names.contains_key(part) {
             return Ok(Some(Cow::Borrowed(part)));
         }
         if spelled == Spelled::Exactly || fold.none() {
             return Ok(None);
         }
         let key = fold.key(part);
-        let other = names.iter().find(|name| fold.key(name) == key);
+        let other = names.keys().find(|name| fold.key(name) == key);
         Ok(other.cloned().map(Cow::Owned))
     }
 
@@ -327,12 +395,20 @@ impl Disk {
     /// Returns whether a path may pass the folder at `place`, whose path
     /// is `folder`: whether it is a folder itself, and no link to one, and
     /// no nested repository's top. A folder is looked at once in a
-    /// request.
-    fn passes(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
+    /// request; for the listing, a folder whose own folder was taken from
+    /// an earlier run is a folder where that run's read said so.
+    fn passes(&mut self, folder: &[u8], place: &Path, look: Look) -> Result<bool, TreeError> {
         if self.passed.contains(folder) {
             return Ok(true);
         }
-        let plain = looked(place, folder)?.is_some_and(|metadata| metadata.is_dir());
+        let (above, name) = split(folder);
+        let recalled = (look == Look::Listing)
+            .then(|| self.recalled(above, name))
+            .flatten();
+        let plain = match recalled {
+            Some(what) => what == What::Folder,
+            None => looked(place, folder)?.is_some_and(|metadata| metadata.is_dir()),
+        };
         let passed = plain && !self.nested(folder, place)?;
         if passed {
             self.passed.insert(folder.to_vec());
@@ -361,62 +437,16 @@ impl Disk {
     }
 }
 
-/// Returns what the folder at `place`, whose path is `folder`, lists, in
-/// the working tree whose top is `top` and whose repository's own folder
-/// is `own`.
-fn listed(
-    top: &Path,
-    own: Option<&Path>,
-    folder: &[u8],
-    place: &Path,
-) -> Result<Listed, TreeError> {
-    let refused = |error: std::io::Error| failure::folder(folder, &error);
-    let mut names = BTreeSet::new();
-    for entry in std::fs::read_dir(place).map_err(refused)? {
-        let name = entry.map_err(refused)?.file_name();
-        if let Ok(name) = gix::path::os_string_into_bstring(name) {
-            names.insert(Vec::from(name));
-        }
+/// Returns the folder of the path `path` and its last name: the top's own
+/// path, no bytes, for a path of one name.
+pub(super) fn split(path: &[u8]) -> (&[u8], &[u8]) {
+    match path.iter().rposition(|byte| *byte == b'/') {
+        Some(at) => (
+            path.get(..at).unwrap_or_default(),
+            path.get(at + 1..).unwrap_or_default(),
+        ),
+        None => (&[], path),
     }
-    let has_a_git = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
-    let repository = has_a_git && holds_a_repository(top, own, place);
-    let rules = rules_among(&names, folder, place)?;
-    Ok(Listed {
-        names,
-        repository,
-        rules,
-    })
-}
-
-/// Returns the one of `names`, what the folder at `place`, whose path is
-/// `folder`, lists, that git opens as the file of the folder's own exclude
-/// rules: the name by its exact bytes; else the first in their order that
-/// is the name in another case, where the disk gives something under the
-/// exact bytes too, as a disk that folds case does. So the disk decides
-/// it, as it does for git, which opens the file by its name.
-///
-/// # Errors
-///
-/// [`TreeError::Unreadable`], when what stands under the exact bytes
-/// cannot be looked at.
-fn rules_among(
-    names: &BTreeSet<Vec<u8>>,
-    folder: &[u8],
-    place: &Path,
-) -> Result<Option<Vec<u8>>, TreeError> {
-    if names.contains(RULES) {
-        return Ok(Some(RULES.to_vec()));
-    }
-    let Some(other) = names.iter().find(|name| name.eq_ignore_ascii_case(RULES)) else {
-        return Ok(None);
-    };
-    let mut path = folder.to_vec();
-    if !path.is_empty() {
-        path.push(b'/');
-    }
-    path.extend_from_slice(RULES);
-    let folds = looked(&place.join(".gitignore"), &path)?.is_some();
-    Ok(folds.then(|| other.clone()))
 }
 
 /// Returns what the system says of what stands at `place`, whose path is

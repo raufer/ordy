@@ -41,6 +41,20 @@ pub trait Caches {
     /// and says what the write did: a write that fails refuses nothing, and
     /// the next run reads what an earlier run kept, or nothing.
     fn keep_graph(&self, place: &Place, key: &GraphKey, graph: &[u8]) -> Stored;
+
+    /// Returns the bytes of the memory of its folders that the last run of
+    /// the tree at `place` kept beside the facts that `extractor` reads,
+    /// as [`Tree::memory`](crate::Tree::memory) gave them: none where no
+    /// run kept one, or where what was kept cannot be read. What the bytes
+    /// hold, and whether a folder in them is still as it was, is the tree's
+    /// to judge. Reading it refreshes it as reading a graph does.
+    fn folders(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>>;
+
+    /// Keeps `folders`, the bytes of the memory of a tree's folders, for the
+    /// next run of the tree at `place`, beside the facts that `extractor`
+    /// reads, in the place of any kept for it, and says what the write did:
+    /// a write that fails refuses nothing.
+    fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored;
 }
 
 /// Is what an earlier run kept of one tree, read from several threads at

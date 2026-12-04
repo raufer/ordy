@@ -3,11 +3,13 @@
 //! files and facts that the checks keep, `checks.rs` the checks that every
 //! cache passes, `settled.rs` the one that it trusts a stamp only once
 //! settled, `disk.rs` those of a cache whose store can be damaged or
-//! closed to writing, `graph.rs` those of a tree's graph, and `planted.rs`
+//! closed to writing, `graph.rs` those of a tree's graph, `folders.rs` those of the memory of
+//! a tree's folders, and `planted.rs`
 //! the caches that lie, which the checks' own tests hold them to.
 
 mod checks;
 mod disk;
+mod folders;
 mod graph;
 mod kept;
 mod settled;
@@ -21,6 +23,10 @@ pub use checks::{
     assert_keeps_each_place_apart, assert_keeps_for_the_next_run, assert_keeps_from_threads,
 };
 pub use disk::{assert_reads_damage_as_nothing, assert_refuses_nothing_when_not_written};
+pub use folders::{
+    assert_keeps_folders_for_the_next_run, assert_reads_damaged_folders_as_nothing,
+    assert_refuses_nothing_when_folders_are_not_written,
+};
 pub use graph::{
     assert_keeps_a_graph_for_the_next_run, assert_reads_a_damaged_graph_as_nothing,
     assert_refuses_nothing_when_a_graph_is_not_written,

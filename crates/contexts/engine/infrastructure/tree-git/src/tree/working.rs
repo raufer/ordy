@@ -88,7 +88,7 @@ pub(super) fn entries(
     index: &gix::index::State,
     rules: &mut dyn Rules,
     disk: &mut Disk,
-    stamps: &mut BTreeMap<TreePath, Stamp>,
+    stamps: &mut BTreeMap<TreePath, Option<Stamp>>,
 ) -> Result<Vec<Entry>, TreeError> {
     let mut held: BTreeMap<TreePath, Stands> = BTreeMap::new();
     // The index's paths at which a folder stands now: what is beneath one
@@ -120,17 +120,17 @@ pub(super) fn entries(
 
 /// Holds what was found on disk as an entry, under the bytes by which the
 /// disk lists it, where it is a file, a link or a nested repository, with
-/// a file's stamp in `stamps`; a path that is held already stays as it is.
+/// a file's stamp in `stamps`, or none where the listing took it from a
+/// folder taken from a memory and did not look at it; a path that is held
+/// already stays as it is.
 fn hold(
     held: &mut BTreeMap<TreePath, Stands>,
-    stamps: &mut BTreeMap<TreePath, Stamp>,
+    stamps: &mut BTreeMap<TreePath, Option<Stamp>>,
     found: Found,
 ) -> Result<(), TreeError> {
     let path = TreePath::new(found.path)?;
-    if let Some(stamp) = found.stamp
-        && !held.contains_key(&path)
-    {
-        stamps.insert(path.clone(), stamp);
+    if found.what == What::File && !held.contains_key(&path) {
+        stamps.insert(path.clone(), found.stamp);
     }
     let stands = match found.what {
         What::File => Stands::File,

@@ -18,7 +18,8 @@ use super::place::Place;
 /// dot that a dotted name follows. Of the strings that the expression can
 /// be, every one that may name a module or a package so is one that the
 /// folded string admits, as the file's own text sets the names it reads; it
-/// may admit more.
+/// may admit more. A name that a metaclass's `__prepare__` gives a class's
+/// body, which no text of the file sets, is not admitted so.
 ///
 /// The facts hold one folded string for each anchor and value in each
 /// innermost enclosure, where the first of them is written: how many times
@@ -63,9 +64,10 @@ pub enum Anchor {
     /// `__name__`: the module's own name, or `__main__` where the file runs
     /// as a script.
     Module,
-    /// `__package__` or `__spec__.parent`: the package that the module
-    /// stands in: the empty text for a module at the top, and `None` where
-    /// the file runs as a script.
+    /// `__package__` or `__spec__.parent`: the module's package, which is
+    /// the module's own name for a package's `__init__.py`, and else the
+    /// package that the module stands in: the empty text for a module at the
+    /// top, and `None` where the file runs as a script.
     Package,
     /// `X.__name__`, where every binding of `X` where it is read is the
     /// import that the facts hold at this index: the name of the module

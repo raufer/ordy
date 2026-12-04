@@ -87,6 +87,23 @@ impl<'bytes, R: Role> Onward<'bytes, R> {
             .chain(set.into_iter().flat_map(move |set| rows.files(set)))
     }
 
+    /// Returns whether an edge row into `target` goes to `file`: the one
+    /// file, or a file of the target set, found by binary search since its
+    /// files rise.
+    pub(crate) fn goes_to(&self, target: Target, file: FileId<R>) -> bool {
+        match target {
+            Target::File(to) => u32::try_from(to).is_ok_and(|to| to == file.index()),
+            Target::Set(set) => {
+                let range = between(self.set_offsets, set).unwrap_or_default();
+                self.set_files
+                    .get(range)
+                    .unwrap_or_default()
+                    .binary_search_by_key(&file.index(), |held| held.get())
+                    .is_ok()
+            }
+        }
+    }
+
     /// Returns the files of the target set `set`, rising; none past the
     /// graph's target sets.
     pub(crate) fn files(

@@ -101,6 +101,35 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             })
     }
 
+    /// Returns the edges from `file` into `package`, by their hop word,
+    /// found by binary search among the file's edges into packages, which
+    /// stand by their package.
+    pub(crate) fn externals_between(
+        &self,
+        file: FileId<R>,
+        package: ExternalId<R>,
+    ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
+        let offsets = self.sections.numbers(Section::ExternalOffsets);
+        let range = between(offsets, place(file.index())).unwrap_or_default();
+        let packages = self.sections.numbers(Section::ExternalTargets);
+        let loads = self.sections.bytes(Section::ExternalLoads);
+        let packages = packages.get(range.clone()).unwrap_or_default();
+        let loads = loads.get(range).unwrap_or_default();
+        let first = packages.partition_point(|held| held.get() < package.index());
+        let after = packages.partition_point(|held| held.get() <= package.index());
+        loads
+            .get(first..after.max(first))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(move |byte| {
+                Some(External {
+                    from: file,
+                    package,
+                    loads: Loads::of(*byte)?,
+                })
+            })
+    }
+
     /// Returns the edges into `package`, by their file and then their hop
     /// word; none for a package that the graph does not hold. The first
     /// ask of a graph's snapshot derives the edges into every package,

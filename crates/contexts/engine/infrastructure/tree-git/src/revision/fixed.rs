@@ -13,8 +13,8 @@ use super::objects::Objects;
 /// its objects with no checkout.
 ///
 /// It is the revision's tree object, every entry at every depth, as
-/// `listed.rs` says: no index, disk, ignore rule or setting of the
-/// repository takes part, so two revisions with one tree give the same
+/// `listed.rs` says: no index, disk, ignore rule, setting or replacement
+/// of the repository takes part, so two revisions with one tree give the same
 /// entries and bytes, under the one id of their files. A file's token is
 /// the id of its object, which the history holds and no read computes,
 /// and so is its stamp ([`Stamp::held`]): a file that two revisions both
@@ -42,17 +42,22 @@ pub struct FixedTree {
     store: Objects,
 }
 
-/// Returns the tree of the revision that `name` names in `repository`.
+/// Returns the tree of the revision that `name` names in `repository`,
+/// reading every object as the history holds it: no replacement that the
+/// repository keeps is followed, for the name's revision or beneath it.
 ///
 /// # Errors
 ///
 /// Those of `named.rs`, for a name that names no revision; and those of
 /// `listed.rs`, for a revision whose tree cannot be listed:
-/// [`TreeError::MissingObjects`] among them, where a tree object is not
-/// held; and [`TreeError::Unreadable`], where the repository's objects
-/// cannot be opened.
+/// [`TreeError::MissingObjects`] among them, where an object beneath it
+/// is not held, and [`TreeError::InvalidPath`], where it records a path
+/// that no checkout can hold; and [`TreeError::Unreadable`], where the
+/// repository's objects cannot be opened.
 pub(crate) fn fixed(repository: &gix::Repository, name: &str) -> Result<FixedTree, TreeError> {
-    let (commit, tree) = resolved(repository, name)?;
+    let mut repository = repository.clone();
+    repository.objects.ignore_replacements = true;
+    let (commit, tree) = resolved(&repository, name)?;
     let revision = commit.to_string();
     let folder = repository.objects.store_ref().path();
     let store =

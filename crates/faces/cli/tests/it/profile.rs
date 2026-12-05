@@ -111,7 +111,7 @@ fn here() -> Profile {
     .with_imports(imports)
 }
 
-/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and `/work/shop`, with nothing in it. The leaf's examples name the current folder alone, and its refusing lines none of the two, so that each runs as written over the real engine on the tree that the host's tests prepare; `/work/shop` is named by the next action after `inside_repository` alone, which the census runs over this stand-in, and the real engine refuses it on that tree, which holds no such folder. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph; the current folder's history holds no revision `nope`, `cut`'s history is cut, and `thin` lacks the objects beneath its revision. It answers the questions that [`crate::questions::planted`] holds.
+/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and `/work/shop`, with nothing in it. The leaf's examples name the current folder alone, and its refusing lines none of the two, so that each runs as written over the real engine on the tree that the host's tests prepare; `/work/shop` is named by the next action after `inside_repository` alone, which the census runs over this stand-in, and the real engine refuses it on that tree, which holds no such folder. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph; and the refusals of a revision, as [`at_revisions`] says. It answers the questions that [`crate::questions::planted`] holds.
 pub(crate) fn program() -> Tree {
     let folder = |folder: &str| folder.to_owned();
     let engine = InMemory::new()
@@ -161,7 +161,14 @@ pub(crate) fn program() -> Tree {
                 folder: folder("/work/odd"),
                 why: folder("a file is given as a source file and as a test file"),
             },
-        )
+        );
+    tree(Arc::new(crate::questions::planted(at_revisions(engine))))
+}
+
+/// Returns `engine`, answering too the refusals of a revision that the leaf's lines name: the current folder's history holds no revision `nope`, `cut`'s history is cut, `thin` lacks the objects beneath its revision, and `hand`'s revision records a path that no checkout can hold.
+fn at_revisions(engine: InMemory) -> InMemory {
+    let folder = |folder: &str| folder.to_owned();
+    engine
         .with_unanswered_at(
             ".",
             "nope",
@@ -184,8 +191,16 @@ pub(crate) fn program() -> Tree {
                 revision: folder("0123456789abcdef0123456789abcdef01234567"),
                 path: Some(folder("app.py")),
             },
-        );
-    tree(Arc::new(crate::questions::planted(engine)))
+        )
+        .with_unanswered(
+            "hand",
+            Unanswered::InvalidPath {
+                folder: folder("hand"),
+                revision: folder("0123456789abcdef0123456789abcdef01234567"),
+                path: folder(".GIT"),
+                why: folder("a part is named `.git`, a repository's own folder"),
+            },
+        )
 }
 
 /// Returns `line` as the words of a command line.

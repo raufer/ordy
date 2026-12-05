@@ -14,8 +14,8 @@ use crate::profile::args;
 /// The path of the leaf in the tree.
 pub(crate) const PATH: &str = "profile";
 
-/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, `torn` lists entries that are no tree's, and `odd` gives no graph; the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text; `--at` is given no value; the current folder's history holds no revision `nope`; `cut`'s history is cut, and holds no revision before its last; and `thin` holds its last revision and not the objects beneath it.
-const REFUSING: [(Reason, &str); 14] = [
+/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, `torn` lists entries that are no tree's, and `odd` gives no graph; the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text; `--at` is given no value; the current folder's history holds no revision `nope`; `cut`'s history is cut, and holds no revision before its last; `thin` holds its last revision and not the objects beneath it; and `hand`'s last revision, written by hand, records a folder named `.GIT`, which no checkout can hold.
+const REFUSING: [(Reason, &str); 15] = [
     (Reason::UnknownFolder, "ordy profile nope"),
     (Reason::NoRepository, "ordy profile /tmp"),
     (Reason::InsideRepository, "ordy profile shop/billing"),
@@ -30,6 +30,7 @@ const REFUSING: [(Reason, &str); 14] = [
     (Reason::NoSuchRevision, "ordy profile --at nope"),
     (Reason::ShallowHistory, "ordy profile cut --at HEAD~1"),
     (Reason::MissingObjects, "ordy profile thin --at HEAD"),
+    (Reason::InvalidPath, "ordy profile hand --at HEAD"),
 ];
 
 /// Returns the leaf `profile` as a command of a tree, which asks `engine`.

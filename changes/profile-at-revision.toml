@@ -2,4 +2,4 @@
 kind = "added"
 breaks = false
 surfaces = ["ordy describe", "ordy profile", "registry.v1"]
-text = "`ordy profile --at <revision>` profiles the files at any revision that the repository's history holds, read from its objects with no checkout, and refuses a name that names nothing, a history cut before it and objects that the repository does not hold, each by a reason of its own."
+text = "`ordy profile --at <revision>` profiles the files at any revision that the repository's history holds, read from its objects with no checkout, and refuses a name that names nothing, a history cut before it, objects that the repository does not hold and a revision that records a path that no checkout can hold, each by a reason of its own."

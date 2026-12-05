@@ -5,7 +5,7 @@ use super::given::path;
 use crate::tree::{Revision, Token, TreeError};
 
 /// Returns the eight refusals of a revision or of a path, each with its text: the one of missing objects twice, at the top and at a path.
-fn of_a_request() -> [(TreeError, &'static str); 8] {
+fn of_a_request() -> [(TreeError, &'static str); 9] {
     let revision = || "r1".to_owned();
     [
         (
@@ -25,14 +25,22 @@ fn of_a_request() -> [(TreeError, &'static str); 8] {
                 revision: revision(),
                 path: None,
             },
-            "The history holds revision `r1` and not its top's tree. Fetch its objects, as a checkout of it does, or clone the repository with no filter.",
+            "The history holds revision `r1` and not its top's tree. Fetch every object, as with `git fetch --refetch --no-filter` in a clone made with a filter.",
         ),
         (
             TreeError::MissingObjects {
                 revision: revision(),
                 path: Some(path("pkg/mod.py")),
             },
-            "The history holds revision `r1` and not the object at `pkg/mod.py`. Fetch its objects, as a checkout of it does, or clone the repository with no filter.",
+            "The history holds revision `r1` and not the object at `pkg/mod.py`. Fetch every object, as with `git fetch --refetch --no-filter` in a clone made with a filter.",
+        ),
+        (
+            TreeError::InvalidPath {
+                revision: revision(),
+                path: "pkg/.GIT".to_owned(),
+                why: "a part is named `.git`".to_owned(),
+            },
+            "Revision `r1` records `pkg/.GIT`, which no checkout can hold: a part is named `.git`. Name another revision.",
         ),
         (
             TreeError::Outside {

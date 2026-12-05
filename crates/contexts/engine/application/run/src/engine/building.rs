@@ -72,6 +72,16 @@ fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
             revision,
             path: path.map(|path| path.to_string()),
         },
+        TreeError::InvalidPath {
+            revision,
+            path,
+            why,
+        } => Unanswered::InvalidPath {
+            folder,
+            revision,
+            path,
+            why,
+        },
         refused @ (TreeError::Outside { .. }
         | TreeError::NoSuchFile { .. }
         | TreeError::NotAFile { .. }

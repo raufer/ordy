@@ -183,6 +183,11 @@ fn every_reason_has_the_page_s_code_and_declared_keys() {
                 Code::Generic,
                 vec!["folder", "revision", "path"]
             ),
+            (
+                "invalid_path",
+                Code::InvalidInput,
+                vec!["folder", "revision", "path", "why"]
+            ),
         ]
     );
     for reason in Reason::ALL {
@@ -222,6 +227,7 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::NoSuchRevision => Refusal::no_such_revision("a", "b"),
             Reason::ShallowHistory => Refusal::shallow_history("a", "b"),
             Reason::MissingObjects => Refusal::missing_objects("a", "b", "c"),
+            Reason::InvalidPath => Refusal::invalid_path("a", "b", "c", "d"),
         };
 
         let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();

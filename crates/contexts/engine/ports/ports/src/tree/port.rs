@@ -253,6 +253,8 @@ pub trait Revisions {
     /// [`TreeError::MissingObjects`], when the revision is there and a
     /// tree or a file's bytes beneath it are not, which may be told when
     /// the tree is given or only when it is read;
+    /// [`TreeError::InvalidPath`], when the revision is there and records
+    /// a path that no checkout can hold;
     /// [`TreeError::Unreadable`], when the history cannot be read.
     fn tree(&self, name: &str) -> Result<Self::Tree, TreeError>;
 }

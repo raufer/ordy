@@ -116,6 +116,7 @@ The reasons:
 | `no_such_revision` | `not_found` | the revision that `profile` is asked at names no revision of the repository's history, which is whole (1.10 of [`profile.md`](profile.md)) | `folder`, `revision` |
 | `shallow_history` | `not_found` | the revision that `profile` is asked at names no revision of the repository's history, which is cut, as a shallow clone's is, so that the revision may stand before the cut (1.10 of [`profile.md`](profile.md)) | `folder`, `revision` |
 | `missing_objects` | `generic` | the repository's history holds the revision that `profile` is asked at, and the repository does not hold every object beneath it, as a clone made with a filter does not (1.10 of [`profile.md`](profile.md)) | `folder`, `revision`, `path` |
+| `invalid_path` | `invalid_input` | the revision that `profile` is asked at records a path that git refuses to check out, which no checkout can hold (1.79 of [`graph.md`](graph.md), 1.10 of [`profile.md`](profile.md)) | `folder`, `revision`, `path`, `why` |
 
 How a command line's words are read, which decides the reason:
 
@@ -131,7 +132,7 @@ The next actions of each refusal:
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector`, `no_such_revision`, `shallow_history`, `missing_objects` | the description of the leaf that the command line named; then the list of every leaf |
+| `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector`, `no_such_revision`, `shallow_history`, `missing_objects`, `invalid_path` | the description of the leaf that the command line named; then the list of every leaf |
 | `names_nothing` | the same question of each of the graph's nearest files, at most three, the nearest first, where the set is written as one path (5.5 of [`questions.md`](questions.md)); then the description of the leaf; then the list of every leaf |
 | `inside_repository` | for `profile`, the profile of the repository's top, `ordy profile` and `details.top`, where the system resolved the top (8.5) and it is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |

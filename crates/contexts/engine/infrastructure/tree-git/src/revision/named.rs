@@ -7,7 +7,8 @@ use ports::TreeError;
 
 /// Returns the revision that `name` names in `repository`, as git's own
 /// `rev-parse` reads a name, peeled through its tags: the history's id of
-/// it, and the id of its tree.
+/// it, and the id of its tree. The objects are read as `repository`
+/// reads them, which `fixed` opens with no replacement followed.
 ///
 /// # Errors
 ///

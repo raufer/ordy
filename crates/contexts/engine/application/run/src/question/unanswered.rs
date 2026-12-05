@@ -72,6 +72,17 @@ pub enum Unanswered {
         /// The path whose object is absent, as the tree writes a path; none for the top's own tree.
         path: Option<String>,
     },
+    /// The repository holds the revision asked, and it records a path that no checkout can hold, as git refuses to check one out.
+    InvalidPath {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// The history's own id of the revision.
+        revision: String,
+        /// The path, as the tree writes a path, each byte that is no UTF-8 written as `\x` and its two hexadecimal digits.
+        path: String,
+        /// Why no checkout can hold it, with no full stop.
+        why: String,
+    },
     /// The graph of the files that were read could not be built, or their roots could not be found: a fault of the engine's own, and none of the files.
     Unbuilt {
         /// The folder that was asked of, as it was given.
@@ -133,6 +144,15 @@ impl fmt::Display for Unanswered {
                 formatter,
                 "The repository at `{folder}` holds revision `{revision}` and not the object at `{}`. Fetch its objects, and ask again.",
                 path.as_deref().unwrap_or(".")
+            ),
+            Self::InvalidPath {
+                folder,
+                revision,
+                path,
+                why,
+            } => write!(
+                formatter,
+                "Revision `{revision}` of the repository at `{folder}` records `{path}`, which no checkout can hold: {why}. Name another revision."
             ),
             Self::Unbuilt { folder, why } => write!(
                 formatter,

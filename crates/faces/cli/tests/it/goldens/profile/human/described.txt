@@ -734,7 +734,12 @@ result:
         reason: missing_objects
         code: generic
         exit_class: 1
-        fix: Fetch the revision's objects, as a checkout of it does, or clone the repository with no filter, and ask again.
+        fix: Fetch every object of the repository, with `git fetch --refetch --no-filter` in a clone made with a filter, and ask again.
+      -
+        reason: invalid_path
+        code: invalid_input
+        exit_class: 6
+        fix: Name another revision, one whose every path git can check out.
 next_actions:
   -
     command: ordy describe

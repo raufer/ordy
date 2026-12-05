@@ -67,6 +67,15 @@ impl Refused {
                 let path = echo(path.as_deref().unwrap_or("."));
                 (Refusal::missing_objects(&folder, &revision, &path), None)
             }
+            Unanswered::InvalidPath {
+                revision,
+                path,
+                why,
+                ..
+            } => (
+                Refusal::invalid_path(&folder, &revision, &echo(&path), &echo(&why)),
+                None,
+            ),
             Unanswered::Unbuilt { why, .. } => (Refusal::unbuilt_graph(&folder, &echo(&why)), None),
         };
         Self {

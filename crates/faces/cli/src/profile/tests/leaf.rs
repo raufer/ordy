@@ -9,6 +9,25 @@ use serde_json::{Value, json};
 
 use crate::profile::{args, command};
 
+/// The command lines that the leaf states it refuses, each with its reason, in the order stated.
+const STATED: [(Reason, &str); 15] = [
+    (Reason::UnknownFolder, "ordy profile nope"),
+    (Reason::NoRepository, "ordy profile /tmp"),
+    (Reason::InsideRepository, "ordy profile shop/billing"),
+    (Reason::BareRepository, "ordy profile shop.git"),
+    (Reason::UnreadableFolder, "ordy profile locked"),
+    (Reason::NotATree, "ordy profile torn"),
+    (Reason::UnbuiltGraph, "ordy profile odd"),
+    (Reason::UnknownOption, "ordy profile --nope"),
+    (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
+    (Reason::InvalidWord, "ordy profile $'a\\xff'"),
+    (Reason::InvalidOptionUse, "ordy profile --at"),
+    (Reason::NoSuchRevision, "ordy profile --at nope"),
+    (Reason::ShallowHistory, "ordy profile cut --at HEAD~1"),
+    (Reason::MissingObjects, "ordy profile thin --at HEAD"),
+    (Reason::InvalidPath, "ordy profile hand --at HEAD"),
+];
+
 /// The leaf declares its template, its two parameters, its examples, its effect and its refusals.
 ///
 /// Scenario: the leaf `profile` is read as a command over a stand-in that holds nothing.
@@ -19,7 +38,7 @@ use crate::profile::{args, command};
 /// - its examples are `ordy profile`, `ordy profile .` and `ordy profile --at HEAD`, each run where the folder that the program runs in is a repository's top;
 /// - its parameters are `folder` and `at`, each a text of 1 to 129 characters, and it takes no other, and its one option of its own is `--at`;
 /// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
-/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `unknown_option`, `invalid_setting`, `invalid_word`, `invalid_option_use`, `no_such_revision`, `shallow_history` and `missing_objects`, and states one command line for each, the tenth with the word `$'a\\xff'`.
+/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `unknown_option`, `invalid_setting`, `invalid_word`, `invalid_option_use`, `no_such_revision`, `shallow_history`, `missing_objects` and `invalid_path`, and states one command line for each, the tenth with the word `$'a\\xff'`.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command(Arc::new(InMemory::new()));
@@ -65,44 +84,9 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
     );
     let committed: Value = serde_json::from_str(formats::PROFILE_SCHEMA).unwrap();
     assert_eq!(Value::Object(leaf.result.clone()), committed);
-    assert_eq!(
-        leaf.errors,
-        [
-            Reason::UnknownFolder,
-            Reason::NoRepository,
-            Reason::InsideRepository,
-            Reason::BareRepository,
-            Reason::UnreadableFolder,
-            Reason::NotATree,
-            Reason::UnbuiltGraph,
-            Reason::UnknownOption,
-            Reason::InvalidSetting,
-            Reason::InvalidWord,
-            Reason::InvalidOptionUse,
-            Reason::NoSuchRevision,
-            Reason::ShallowHistory,
-            Reason::MissingObjects
-        ]
-    );
-    assert_eq!(
-        command.refusing_lines(),
-        [
-            (Reason::UnknownFolder, "ordy profile nope"),
-            (Reason::NoRepository, "ordy profile /tmp"),
-            (Reason::InsideRepository, "ordy profile shop/billing"),
-            (Reason::BareRepository, "ordy profile shop.git"),
-            (Reason::UnreadableFolder, "ordy profile locked"),
-            (Reason::NotATree, "ordy profile torn"),
-            (Reason::UnbuiltGraph, "ordy profile odd"),
-            (Reason::UnknownOption, "ordy profile --nope"),
-            (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
-            (Reason::InvalidWord, "ordy profile $'a\\xff'"),
-            (Reason::InvalidOptionUse, "ordy profile --at"),
-            (Reason::NoSuchRevision, "ordy profile --at nope"),
-            (Reason::ShallowHistory, "ordy profile cut --at HEAD~1"),
-            (Reason::MissingObjects, "ordy profile thin --at HEAD"),
-        ]
-    );
+    let reasons: Vec<Reason> = STATED.iter().map(|(reason, _)| *reason).collect();
+    assert_eq!(leaf.errors, reasons);
+    assert_eq!(command.refusing_lines(), STATED);
 }
 
 /// The words name the folder and `--at` the revision whose files are asked of, each whole as given.

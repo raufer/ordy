@@ -2,10 +2,11 @@
 //! The names of a revision's tree that git records and that no checkout
 //! of every system can hold, which are listed by their bytes; and those
 //! that would leave the tree or name a repository's own folder, which
-//! are refused. The trees are written by hand, as no checkout makes them.
+//! are refused; and git's empty tree and empty file, known by their ids.
+//! The trees are written by hand, as no checkout makes them.
 
 use ordy_tree_git::{FixedTree, Repository};
-use ports::{Revisions, Stands, Tree, TreeError, TreePath};
+use ports::{Entry, Revisions, Stands, Tree, TreeError, TreePath};
 use ports_suite::tree::Folder;
 
 use super::{recorded, tree_of, written};
@@ -14,6 +15,12 @@ use crate::room::room;
 
 /// The mode that git records for a file.
 const FILE: &str = "100644";
+
+/// The id of git's empty tree, which git knows with no object written.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/// The id of the empty file, which git knows with no object written.
+const EMPTY_FILE: &str = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
 
 /// Returns a repository named `name`, with nothing recorded.
 fn made(name: &str) -> Folder {
@@ -86,16 +93,15 @@ fn names_that_differ_only_by_case_or_form_or_are_no_text_are_each_an_entry() {
     }
 }
 
-/// A name that would leave the tree, or that names a repository's own folder in any case, is refused, and so is a link whose target is too long.
+/// A path that git refuses to check out refuses the revision, naming the path and why no checkout holds it.
 ///
 /// Scenario: in a folder `pkg`, a revision written by hand records, apart, each of a file named `..`, one named `a/b`, one with an empty name, a folder named `.GIT`, and a link `l` whose target holds 4096 bytes; the tree at each is asked.
 ///
 /// Expected behavior:
-/// - `..`, `a/b` and the empty name are refused as outside the tree, with the path that they make;
-/// - `.GIT` is refused as unreadable, naming the tree object of `pkg` and the path, as a repository's own folder;
-/// - the link is refused as unreadable, naming its path and the most bytes that a target holds.
+/// - each is refused as a path that no checkout can hold, naming the revision by its id and the path that it makes;
+/// - `..` and the empty name as a part that is empty, `.` or `..`, `a/b` as a name that holds `/`, `.GIT` as a repository's own folder, and the link as a target of more than 4095 bytes.
 #[test]
-fn a_name_that_leaves_the_tree_or_names_a_repository_s_folder_is_refused() {
+fn a_path_that_git_refuses_to_check_out_refuses_the_revision() {
     let folder = made("revision-odd-refused");
     let (home, path) = (folder.home(), folder.path());
     let blob = written(home, path, "blob", b"x = 1\n");
@@ -103,27 +109,73 @@ fn a_name_that_leaves_the_tree_or_names_a_repository_s_folder_is_refused() {
     let long = written(home, path, "blob", &[b'a'; 4096]);
     let in_pkg = |entry: (&str, &[u8], &str)| {
         let pkg = written(home, path, "tree", &tree_of(&[entry]));
-        at(&folder, &[("40000", b"pkg", &pkg)]).map(|tree| tree.revision())
+        let tree = written(home, path, "tree", &tree_of(&[("40000", b"pkg", &pkg)]));
+        let revision = recorded(home, path, &tree);
+        let refused = Repository::open(path)?
+            .tree(&revision)
+            .map(|tree| tree.revision());
+        Ok::<_, TreeError>((revision, refused))
     };
-    let outside = |path: &[u8]| {
-        Err(TreeError::Outside {
-            path: path.to_vec(),
-        })
+    let invalid = |entry: (&str, &[u8], &str), at: &str, why: &str| {
+        let (revision, refused) = in_pkg(entry).unwrap();
+        let expected = Err(TreeError::InvalidPath {
+            revision,
+            path: at.to_owned(),
+            why: why.to_owned(),
+        });
+        assert_eq!(refused, expected, "{at}");
     };
-    let unreadable = |refused: Result<_, TreeError>, said: &str| match refused {
-        Err(TreeError::Unreadable { what, why }) => what.contains("`pkg`") && why.contains(said),
-        _ => false,
-    };
+    let parts = "a part is empty, `.` or `..`";
 
-    assert_eq!(in_pkg((FILE, b"..", &blob)), outside(b"pkg/.."));
-    assert_eq!(in_pkg((FILE, b"a/b", &blob)), outside(b"pkg/a/b"));
-    assert_eq!(in_pkg((FILE, b"", &blob)), outside(b"pkg/"));
-    assert!(unreadable(
-        in_pkg(("40000", b".GIT", &empty)),
-        "`pkg/.GIT`, a repository's own folder"
-    ));
-    assert!(unreadable(
-        in_pkg(("120000", b"l", &long)),
-        "`pkg/l` holds a target of more than 4095 bytes"
-    ));
+    invalid((FILE, b"..", &blob), "pkg/..", parts);
+    invalid((FILE, b"", &blob), "pkg/", parts);
+    invalid((FILE, b"a/b", &blob), "pkg/a/b", "a name holds `/`");
+    invalid(
+        ("40000", b".GIT", &empty),
+        "pkg/.GIT",
+        "a part is named `.git`, a repository's own folder",
+    );
+    invalid(
+        ("120000", b"l", &long),
+        "pkg/l",
+        "its target holds more than 4095 bytes",
+    );
+}
+
+/// A revision of git's empty tree, and a file of the empty file's id, are read though no object of either was written, as git knows both by their ids.
+///
+/// Scenario: in a repository with nothing written, a revision is recorded whose tree is git's empty tree; and, apart, one whose tree records `e.py` under the empty file's id, that object never written; the tree at each is asked.
+///
+/// Expected behavior:
+/// - the first lists no entry;
+/// - the second lists `e.py` as a file, which gives no bytes.
+#[test]
+fn the_empty_tree_and_the_empty_file_are_known_by_their_ids() {
+    let folder = made("revision-odd-empty");
+    let (home, path) = (folder.home(), folder.path());
+    let nothing = recorded(home, path, EMPTY_TREE);
+    let objects = path.join(".git").join("objects");
+    let (fanned, file) = EMPTY_TREE.split_at_checked(2).unwrap();
+    assert!(
+        !objects.join(fanned).join(file).exists(),
+        "no empty tree is written"
+    );
+
+    let empty = Repository::open(path)
+        .unwrap()
+        .tree(&nothing)
+        .map(|tree| tree.entries());
+    let one = at(&folder, &[(FILE, b"e.py", EMPTY_FILE)]);
+
+    assert_eq!(empty, Ok(Ok(Vec::new())));
+    let one = one.expect("the empty file is known");
+    let e = TreePath::new("e.py").unwrap();
+    assert_eq!(
+        one.entries(),
+        Ok(vec![Entry {
+            path: e.clone(),
+            stands: Stands::File
+        }])
+    );
+    assert_eq!(one.bytes(&e), Ok(Vec::new()));
 }

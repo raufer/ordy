@@ -52,62 +52,36 @@ fn a_history_cut_by_a_shallow_clone_refuses_a_revision_before_the_cut_as_cut() {
     assert_is_cut(&repository, "HEAD", "HEAD~1");
 }
 
-/// A clone made with no file's bytes lists its revision's files, and refuses a file's bytes, or a link, as objects it does not hold.
+/// A clone made with no file's bytes refuses its revision as missing objects, naming the least path whose object it lacks, a file's or a link's.
 ///
-/// Scenario: a repository that lets a clone filter its objects records `main.py` and `pkg/a.py`, and, apart, one that records `main.py` and the link `l` to it; each is cloned with no file's bytes and no checkout, and the clone is asked for the tree at `HEAD`, the first for its entries and the bytes of `pkg/a.py`.
+/// Scenario: a repository that lets a clone filter its objects records the file `a/x.py` and the links `b/l` and `c/l` to it, and is cloned with no file's bytes and no checkout; the clone is asked for the tree at `HEAD`.
 ///
 /// Expected behavior:
-/// - the first tree is given, and lists its two files;
-/// - the bytes of `pkg/a.py` are refused as missing objects, naming the revision by its id and the path;
-/// - the second tree is refused as missing objects, naming the revision by its id and the link's path, whose target it cannot read.
+/// - the tree is refused as missing objects, naming the revision by its id and `a/x.py`, the least of the three paths in the tree's order, though the links' targets are read first and the last folder first.
 #[test]
-fn a_clone_with_no_file_s_bytes_refuses_them_as_objects_it_does_not_hold() {
-    let plain = Prepared::new()
-        .file("main.py", "main = 1\n")
-        .file("pkg/a.py", "a = 1\n");
-    let linked = Prepared::new()
-        .file("main.py", "main = 1\n")
-        .link("l", "main.py");
-    let (files, links) = (
-        checkout(room(), "revision-thin-files", &plain),
-        checkout(room(), "revision-thin-links", &linked),
+fn a_clone_with_no_file_s_bytes_refuses_its_revision_naming_the_least_path_it_lacks() {
+    let files = Prepared::new()
+        .file("a/x.py", "x = 1\n")
+        .link("b/l", "../a/x.py")
+        .link("c/l", "../a/x.py");
+    let folder = checkout(room(), "revision-thin", &files);
+    let _ = git(
+        folder.home(),
+        folder.path(),
+        &["config", "uploadpack.allowFilter", "true"],
     );
-    for folder in [&files, &links] {
-        let _ = git(
-            folder.home(),
-            folder.path(),
-            &["config", "uploadpack.allowFilter", "true"],
-        );
-    }
-    let thin = |folder: &Folder| {
-        let clone = cloned(folder, "thin", &["--filter=blob:none"]);
-        Repository::open(clone).expect("the clone is a repository")
-    };
-    let at = |path: &str| Some(TreePath::new(path).unwrap());
+    let clone = cloned(&folder, "thin", &["--filter=blob:none"]);
 
-    let tree = thin(&files).tree("HEAD");
-    let refused = thin(&links).tree("HEAD").map(|tree| tree.revision());
+    let refused = Repository::open(clone)
+        .expect("the clone is a repository")
+        .tree("HEAD")
+        .map(|tree| tree.revision());
 
-    let tree = tree.expect("the tree's own objects are held");
-    let listed: Vec<TreePath> = tree
-        .entries()
-        .unwrap()
-        .into_iter()
-        .map(|entry| entry.path)
-        .collect();
-    assert_eq!(listed, [at("main.py"), at("pkg/a.py")].map(Option::unwrap));
-    assert_eq!(
-        tree.bytes(&TreePath::new("pkg/a.py").unwrap()),
-        Err(TreeError::MissingObjects {
-            revision: head(&files),
-            path: at("pkg/a.py")
-        })
-    );
     assert_eq!(
         refused,
         Err(TreeError::MissingObjects {
-            revision: head(&links),
-            path: at("l")
+            revision: head(&folder),
+            path: Some(TreePath::new("a/x.py").unwrap())
         })
     );
 }

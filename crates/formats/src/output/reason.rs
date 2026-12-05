@@ -41,6 +41,20 @@ const OF_AN_OBJECT: &[(&str, &str)] = &[
     ),
 ];
 
+/// The keys of the details of `invalid_path`.
+const OF_A_PATH: &[(&str, &str)] = &[
+    FOLDER,
+    ("revision", "The history's own id of the revision."),
+    (
+        "path",
+        "The path that no checkout can hold, from the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+    ),
+    (
+        "why",
+        "Why no checkout can hold it, as the program says it.",
+    ),
+];
+
 /// A refusal that a command can give, spelt in the line as its name.
 ///
 /// Each member has exactly one [`Code`], which sets the exit class, and
@@ -88,11 +102,13 @@ pub enum Reason {
     ShallowHistory,
     /// The repository holds the revision asked, and not every object beneath it.
     MissingObjects,
+    /// The revision asked records a path that no checkout can hold.
+    InvalidPath,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -113,6 +129,7 @@ impl Reason {
         Self::NoSuchRevision,
         Self::ShallowHistory,
         Self::MissingObjects,
+        Self::InvalidPath,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -139,6 +156,7 @@ impl Reason {
             Self::NoSuchRevision => "no_such_revision",
             Self::ShallowHistory => "shallow_history",
             Self::MissingObjects => "missing_objects",
+            Self::InvalidPath => "invalid_path",
         }
     }
 
@@ -167,7 +185,8 @@ impl Reason {
             | Self::BareRepository
             | Self::InvalidPoint
             | Self::InvalidSelector
-            | Self::NamesNothing => Code::InvalidInput,
+            | Self::NamesNothing
+            | Self::InvalidPath => Code::InvalidInput,
             Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph | Self::MissingObjects => {
                 Code::Generic
             }
@@ -212,6 +231,7 @@ impl Reason {
             Self::MissingObjects => {
                 "The repository holds the revision, and not every object beneath it."
             }
+            Self::InvalidPath => "The revision records a path that no checkout can hold.",
         }
     }
 
@@ -275,8 +295,9 @@ impl Reason {
                 "Fetch the history back to the revision, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name."
             }
             Self::MissingObjects => {
-                "Fetch the revision's objects, as a checkout of it does, or clone the repository with no filter, and ask again."
+                "Fetch every object of the repository, with `git fetch --refetch --no-filter` in a clone made with a filter, and ask again."
             }
+            Self::InvalidPath => "Name another revision, one whose every path git can check out.",
         }
     }
 
@@ -353,6 +374,7 @@ impl Reason {
             ],
             Self::NoSuchRevision | Self::ShallowHistory => OF_A_NAME,
             Self::MissingObjects => OF_AN_OBJECT,
+            Self::InvalidPath => OF_A_PATH,
         }
     }
 }

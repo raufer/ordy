@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use gix::objs::Find as _;
+use gix::objs::{Exists as _, Find as _};
 use gix::odb::{HandleArc, Store};
 
 /// How many bytes each reader of the objects keeps of what it unpacked,
@@ -42,7 +42,8 @@ impl Objects {
     }
 
     /// Returns the kind and the bytes of the object `id`: none where the
-    /// repository does not hold it.
+    /// repository does not hold it. The empty tree and the empty file are
+    /// known by their ids, held or not, as git knows them.
     ///
     /// # Errors
     ///
@@ -51,8 +52,34 @@ impl Objects {
         &self,
         id: &gix::oid,
     ) -> Result<Option<(gix::objs::Kind, Vec<u8>)>, gix::Error> {
+        if let Some(kind) = empty(id) {
+            return Ok(Some((kind, Vec::new())));
+        }
+        let reader = self.reader();
+        let mut bytes = Vec::new();
+        let found = reader
+            .try_find(id, &mut bytes)
+            .map(|found| found.map(|object| object.kind));
+        self.let_go(reader);
+        Ok(found?.map(|kind| (kind, bytes)))
+    }
+
+    /// Returns whether the repository holds the object `id`, reading none
+    /// of its bytes: the empty tree and the empty file are always held.
+    pub(super) fn holds(&self, id: &gix::oid) -> bool {
+        if empty(id).is_some() {
+            return true;
+        }
+        let reader = self.reader();
+        let held = reader.exists(id);
+        self.let_go(reader);
+        held
+    }
+
+    /// Returns a reader that no read holds now, or a new one.
+    fn reader(&self) -> HandleArc {
         let taken = self.idle.lock().ok().and_then(|mut idle| idle.pop());
-        let reader = taken.unwrap_or_else(|| {
+        taken.unwrap_or_else(|| {
             let mut reader = self.store.to_cache_arc();
             reader.set_pack_cache(|| {
                 Box::new(gix::odb::pack::cache::lru::MemoryCappedHashmap::new(
@@ -60,14 +87,25 @@ impl Objects {
                 ))
             });
             reader
-        });
-        let mut bytes = Vec::new();
-        let found = reader
-            .try_find(id, &mut bytes)
-            .map(|found| found.map(|object| object.kind));
+        })
+    }
+
+    /// Gives `reader` back, for the next read to take.
+    fn let_go(&self, reader: HandleArc) {
         if let Ok(mut idle) = self.idle.lock() {
             idle.push(reader);
         }
-        Ok(found?.map(|kind| (kind, bytes)))
+    }
+}
+
+/// Returns the kind of `id` where it is the empty tree or the empty file,
+/// which git knows by their ids, held in the repository or not.
+fn empty(id: &gix::oid) -> Option<gix::objs::Kind> {
+    if id.is_empty_tree() {
+        Some(gix::objs::Kind::Tree)
+    } else if id.is_empty_blob() {
+        Some(gix::objs::Kind::Blob)
+    } else {
+        None
     }
 }

@@ -78,12 +78,12 @@ fn git(folder: &Path, home: &Path, words: &[&str]) -> std::io::Result<bool> {
         .success())
 }
 
-/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py`, which records it and then records nothing changed, lets a clone filter its objects, and whose own files ignore `locked/`, `shop.git/`, `cut/` and `thin/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, and `locked` is a folder. Nothing stands at `nope`.
+/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py`, which records it and then records nothing changed, lets a clone filter its objects, and whose own files ignore `locked/`, `shop.git/`, `cut/`, `thin/` and `hand/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, `hand` a repository whose one revision, written by hand, records a file named `.GIT`, and `locked` is a folder. Nothing stands at `nope`.
 fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
     let top = [
         ("pyproject.toml", "[project]\nname = \"room\"\n"),
         ("app.py", "x = 1\n"),
-        (".gitignore", "locked/\nshop.git/\ncut/\nthin/\n"),
+        (".gitignore", "locked/\nshop.git/\ncut/\nthin/\nhand/\n"),
     ];
     let origin = format!("file://{}", room.display());
     let made = vec![
@@ -130,9 +130,49 @@ fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
         )?,
         repository(&room.join("shop"), home, &[("billing/ledger.py", "")])?,
         git(room, home, &["init", "--quiet", "--bare", "shop.git"])?,
+        handmade(room, home)?,
     ];
     placed(room, "locked/kept.py", "")?;
     Ok(made)
+}
+
+/// The id under which git holds an empty file, known with no object written.
+const EMPTY_FILE: [u8; 20] = [
+    0xe6, 0x9d, 0xe2, 0x9b, 0xb2, 0xd1, 0xd6, 0x43, 0x4b, 0x8b, 0x29, 0xae, 0x77, 0x5a, 0xd8, 0xc2,
+    0xe4, 0x8c, 0x53, 0x91,
+];
+
+/// Makes at `room` the repository `hand`, as the user whose home is `home`, whose one revision, written by hand as no checkout makes one, records an empty file named `.GIT`, which git checks out on no system; and returns whether `git` made it.
+///
+/// # Errors
+///
+/// Where `git` cannot be started, or the tree object cannot be written beside it.
+fn handmade(room: &Path, home: &Path) -> std::io::Result<bool> {
+    let hand = room.join("hand");
+    std::fs::create_dir_all(&hand)?;
+    if !repository(&hand, home, &[])? {
+        return Ok(false);
+    }
+    let mut tree = b"100644 .GIT\0".to_vec();
+    tree.extend(EMPTY_FILE);
+    let file = hand.join(".git").join("tree-by-hand");
+    std::fs::write(&file, tree)?;
+    let id = |printed: &Output| String::from_utf8_lossy(&printed.stdout).trim().to_owned();
+    let words = ["hash-object", "-t", "tree", "--literally", "-w"];
+    let mut words: Vec<&std::ffi::OsStr> = words.iter().map(std::ffi::OsStr::new).collect();
+    words.push(file.as_os_str());
+    let written = ran("git", &words, &hand, &[("HOME", home)])?;
+    let tree = id(&written);
+    let named = [
+        "-c",
+        "user.name=A Test",
+        "-c",
+        "user.email=test@example.invalid",
+    ];
+    let words = [&named[..], &["commit-tree", &tree, "-m", "by hand"]].concat();
+    let recorded = ran("git", &words, &hand, &[("HOME", home)])?;
+    let made = written.status.success() && recorded.status.success();
+    Ok(made && git(&hand, home, &["update-ref", "HEAD", &id(&recorded)])?)
 }
 
 /// Runs `line` as written, by `bash` in `folder`, with the program's own folder first on the path, `HOME` at `home`, and no other variable but the one that keeps the machine's configuration of `git` unread.
@@ -204,7 +244,7 @@ fn answered(printed: &Output) -> (Result<Option<String>, String>, Option<i32>) {
 
 /// Every example of a leaf is answered with a result, and every command line that a leaf states for a refusal is refused with that reason, when the program runs each as written over a tree that `git` made.
 ///
-/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py`, recorded twice, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, `cut`, a clone of the repository cut to its last revision, `thin`, a clone of it with no file's bytes, and a folder `locked` at the mode `000`. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
+/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py`, recorded twice, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, `cut`, a clone of the repository cut to its last revision, `thin`, a clone of it with no file's bytes, `hand`, a repository whose one revision records a file named `.GIT`, and a folder `locked` at the mode `000`. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
 ///
 /// Expected behavior:
 /// - the repositories, the revisions and the clones are made, and `locked` is a folder that the test's user cannot list;
@@ -251,7 +291,7 @@ fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_pre
         }
     }
 
-    assert_eq!(made, [true; 9]);
+    assert_eq!(made, [true; 10]);
     assert!(std::fs::read_dir(&locked).is_err());
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(examples, Vec::<String>::new());
@@ -346,7 +386,7 @@ fn each_question_is_refused_for_the_folder_where_the_program_runs() {
         }
     }
 
-    assert_eq!(made, [true; 9]);
+    assert_eq!(made, [true; 10]);
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(leaves, ["why", "reach", "dependents"]);
     assert_eq!(wrong, Vec::<String>::new());

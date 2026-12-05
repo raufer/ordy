@@ -32,6 +32,20 @@ pub enum TreeError {
         /// top: none for the top's own tree.
         path: Option<TreePath>,
     },
+    /// The history holds the revision, and it records a path that no
+    /// checkout can hold, as git refuses to check one out: a name that
+    /// holds `/` or is empty, `.` or `..`, a part named `.git` in any case,
+    /// or a link whose target is longer than a target may be.
+    InvalidPath {
+        /// The history's own id of the revision.
+        revision: String,
+        /// The path, from the revision's top, as the tree writes a path:
+        /// each byte that is no UTF-8 written as `\x` and its two
+        /// hexadecimal digits, and a backslash as two.
+        path: String,
+        /// Why no checkout can hold it, with no full stop.
+        why: String,
+    },
     /// The bytes name no place inside a tree: they are empty, hold a NUL
     /// byte, or hold a part that is empty, `.` or `..`.
     Outside {
@@ -126,14 +140,22 @@ impl fmt::Display for TreeError {
                 path: None,
             } => write!(
                 formatter,
-                "The history holds revision `{revision}` and not its top's tree. Fetch its objects, as a checkout of it does, or clone the repository with no filter."
+                "The history holds revision `{revision}` and not its top's tree. Fetch every object, as with `git fetch --refetch --no-filter` in a clone made with a filter."
             ),
             Self::MissingObjects {
                 revision,
                 path: Some(path),
             } => write!(
                 formatter,
-                "The history holds revision `{revision}` and not the object at `{path}`. Fetch its objects, as a checkout of it does, or clone the repository with no filter."
+                "The history holds revision `{revision}` and not the object at `{path}`. Fetch every object, as with `git fetch --refetch --no-filter` in a clone made with a filter."
+            ),
+            Self::InvalidPath {
+                revision,
+                path,
+                why,
+            } => write!(
+                formatter,
+                "Revision `{revision}` records `{path}`, which no checkout can hold: {why}. Name another revision."
             ),
             Self::Outside { path } => write!(
                 formatter,

@@ -206,6 +206,12 @@ impl Refusal {
         Self::of(Reason::MissingObjects, &[folder, revision, path])
     }
 
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, which records `path`, which no checkout can hold, as `why` says.
+    #[must_use]
+    pub fn invalid_path(folder: &str, revision: &str, path: &str, why: &str) -> Self {
+        Self::of(Reason::InvalidPath, &[folder, revision, path, why])
+    }
+
     /// Returns the refusal of a graph that could not be built from the files of `folder`, for the reason `why`.
     #[must_use]
     pub fn unbuilt_graph(folder: &str, why: &str) -> Self {

@@ -84,6 +84,7 @@ fn rules() -> Vec<Rule> {
             },
             to: read(to),
             forbids,
+            avoiding: None,
         })
         .collect();
     for grain in [Grain::Files, Grain::Units] {
@@ -128,8 +129,8 @@ fn the_unit_graph_asked_first_gives_the_judgment_of_the_closure_on_files() {
         let snapshot = drawn(&mut Random::new(seed));
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
-        let first = judged(&graph, &rules, 0);
-        let never = judged(&graph, &rules, usize::MAX);
+        let first = judged(&graph, &rules, &[], 0);
+        let never = judged(&graph, &rules, &[], usize::MAX);
 
         assert_eq!(first, never, "{seed}");
         for judgment in never.iter().flatten() {
@@ -156,10 +157,10 @@ fn a_rule_set_judged_at_once_gives_each_rule_its_judgment_alone() {
         let snapshot = drawn(&mut Random::new(seed));
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
-        let at_once = judged(&graph, &rules, usize::MAX);
+        let at_once = judged(&graph, &rules, &[], usize::MAX);
         let alone: Vec<_> = rules
             .iter()
-            .flat_map(|rule| judged(&graph, std::slice::from_ref(rule), usize::MAX))
+            .flat_map(|rule| judged(&graph, std::slice::from_ref(rule), &[], usize::MAX))
             .collect();
 
         assert_eq!(at_once, alone, "{seed}");

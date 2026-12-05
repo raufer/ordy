@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the compatible reading answers: each contract's verdict in import-linter's terms, the pairs of modules that break it and their chains, as the published language spells them (section 5 of `docs/spec/compat.md`).
+
+use crate::nominate::Nominated;
+
+/// A contract's verdict in import-linter's terms.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// No pair breaks it: `KEPT`.
+    Kept,
+    /// Some pair does: `BROKEN`.
+    Broken,
+    /// It is not judged, with why: never kept.
+    NotJudged(String),
+}
+
+/// A pair of modules that breaks a contract: the importing module and the
+/// imported one, each as the contract names it, and the chains between
+/// them, each by its modules.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Pair {
+    /// The importing module.
+    pub importer: String,
+    /// The imported module.
+    pub imported: String,
+    /// The chains, each from a module of the importer to one of the
+    /// imported, in order.
+    pub chains: Vec<Vec<String>>,
+}
+
+/// One contract, checked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checked {
+    /// Its id.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Its type, as written.
+    pub kind: String,
+    /// Its verdict.
+    pub verdict: Verdict,
+    /// The pairs that break it, in order; for an `acyclic_siblings`
+    /// contract, none.
+    pub pairs: Vec<Pair>,
+    /// For an `acyclic_siblings` contract, the imports nominated to break
+    /// its cycles, by package, importer and imported, in order.
+    pub cycles: Vec<Nominated>,
+    /// How many imports, module to module, its ignored imports leave out.
+    pub ignored: usize,
+    /// Its warnings, each a line.
+    pub warnings: Vec<String>,
+}
+
+/// What the compatible reading answers of a contract file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    /// How many files the graph holds within the root packages.
+    pub files: usize,
+    /// How many imports, module to module, join them.
+    pub dependencies: usize,
+    /// Each contract, in the order written.
+    pub contracts: Vec<Checked>,
+    /// Each id that two contracts or more are given, in order: a finding
+    /// of the declarations.
+    pub twice: Vec<String>,
+}

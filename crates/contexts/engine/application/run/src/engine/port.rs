@@ -2,6 +2,7 @@
 //! The trait of an engine: one method for each question, answered in the engine's own words.
 
 use super::asked::Asked;
+use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
 use crate::question::{Chain, Members, Question, Unanswered, Unasked};
 
@@ -57,4 +58,17 @@ pub trait Engine: Send + Sync {
     ///
     /// Those of [`Engine::reach`].
     fn dependents(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked>;
+
+    /// Returns the report of import-linter's contracts, read from the file
+    /// that `file` names at the top of the repository that `asked` names,
+    /// or from the first that holds them, and judged on its graph in the
+    /// compatible reading.
+    ///
+    /// # Errors
+    ///
+    /// The refusals of [`Engine::profile`], as [`Unchecked::Unanswered`];
+    /// [`Unchecked::NoFile`], where no file holds the contracts; and
+    /// [`Unchecked::Unread`], where the file does not read, or names a root
+    /// package that the graph lacks.
+    fn check(&self, asked: &Asked, file: Option<&str>) -> Result<Checked, Unchecked>;
 }

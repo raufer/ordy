@@ -3,6 +3,7 @@
 
 use super::beside::Beside;
 use super::reading::Reading;
+use super::tool::Tool;
 
 /// Reads a project's `pyproject.toml` into what it states of its roots.
 ///
@@ -23,6 +24,19 @@ pub trait Projects {
     /// name. Which of them a reading asks of is the
     /// reader's own: the engine names none.
     fn reading(&self, folder: &str, file: &[u8], paths: &[String], beside: &[Beside]) -> Reading;
+
+    /// Returns the table that `file`, the bytes of a `pyproject.toml`,
+    /// holds at `[tool.<name>]`, or none where it holds none; a reader that
+    /// reads no tool's table answers none.
+    ///
+    /// # Errors
+    ///
+    /// Why the file is invalid, as a text: its bytes are not UTF-8, or they
+    /// are no TOML.
+    fn tool(&self, file: &[u8], name: &str) -> Result<Option<Tool>, String> {
+        let _ = (file, name);
+        Ok(None)
+    }
 
     /// Returns the number of what this reader gives, which moves with every
     /// change to the reading of some file: a graph kept from its readings

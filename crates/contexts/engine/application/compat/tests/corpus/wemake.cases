@@ -1,0 +1,1375 @@
+graph g1
+external __future__
+external abc
+external argparse
+external ast
+external attr
+external attrs
+external builtins
+external collections
+external contextlib
+external enum
+external flake8
+external functools
+external importlib
+external inspect
+external itertools
+external keyword
+external math
+external mcp
+external operator
+external os
+external pathlib
+external pygments
+external re
+external statistics
+external string
+external sys
+external textwrap
+external token
+external tokenize
+external traceback
+external types
+external typing
+external typing_extensions
+module wemake_python_styleguide
+module wemake_python_styleguide.checker
+module wemake_python_styleguide.cli
+module wemake_python_styleguide.cli.cli_app
+module wemake_python_styleguide.cli.commands
+module wemake_python_styleguide.cli.commands.base
+module wemake_python_styleguide.cli.commands.explain
+module wemake_python_styleguide.cli.commands.explain.command
+module wemake_python_styleguide.cli.commands.explain.message_formatter
+module wemake_python_styleguide.cli.commands.explain.module_loader
+module wemake_python_styleguide.cli.commands.explain.service
+module wemake_python_styleguide.cli.commands.explain.violation_loader
+module wemake_python_styleguide.cli.output
+module wemake_python_styleguide.compat
+module wemake_python_styleguide.compat.aliases
+module wemake_python_styleguide.compat.constants
+module wemake_python_styleguide.compat.functions
+module wemake_python_styleguide.compat.nodes
+module wemake_python_styleguide.compat.packaging
+module wemake_python_styleguide.compat.routing
+module wemake_python_styleguide.compat.types
+module wemake_python_styleguide.constants
+module wemake_python_styleguide.formatter
+module wemake_python_styleguide.logic
+module wemake_python_styleguide.logic.arguments
+module wemake_python_styleguide.logic.arguments.call_args
+module wemake_python_styleguide.logic.arguments.function_args
+module wemake_python_styleguide.logic.arguments.special_args
+module wemake_python_styleguide.logic.arguments.super_args
+module wemake_python_styleguide.logic.complexity
+module wemake_python_styleguide.logic.complexity.annotations
+module wemake_python_styleguide.logic.complexity.cognitive
+module wemake_python_styleguide.logic.complexity.functions
+module wemake_python_styleguide.logic.complexity.overuses
+module wemake_python_styleguide.logic.filenames
+module wemake_python_styleguide.logic.naming
+module wemake_python_styleguide.logic.naming.access
+module wemake_python_styleguide.logic.naming.alphabet
+module wemake_python_styleguide.logic.naming.blacklists
+module wemake_python_styleguide.logic.naming.builtins
+module wemake_python_styleguide.logic.naming.constants
+module wemake_python_styleguide.logic.naming.duplicates
+module wemake_python_styleguide.logic.naming.enums
+module wemake_python_styleguide.logic.naming.logical
+module wemake_python_styleguide.logic.naming.name_nodes
+module wemake_python_styleguide.logic.nodes
+module wemake_python_styleguide.logic.source
+module wemake_python_styleguide.logic.system
+module wemake_python_styleguide.logic.tokens
+module wemake_python_styleguide.logic.tokens.constants
+module wemake_python_styleguide.logic.tokens.newlines
+module wemake_python_styleguide.logic.tokens.numbers
+module wemake_python_styleguide.logic.tokens.strings
+module wemake_python_styleguide.logic.tokens.subscripts
+module wemake_python_styleguide.logic.tree
+module wemake_python_styleguide.logic.tree.annotations
+module wemake_python_styleguide.logic.tree.attributes
+module wemake_python_styleguide.logic.tree.bools
+module wemake_python_styleguide.logic.tree.calls
+module wemake_python_styleguide.logic.tree.classes
+module wemake_python_styleguide.logic.tree.collections
+module wemake_python_styleguide.logic.tree.compares
+module wemake_python_styleguide.logic.tree.decorators
+module wemake_python_styleguide.logic.tree.exceptions
+module wemake_python_styleguide.logic.tree.functions
+module wemake_python_styleguide.logic.tree.getters_setters
+module wemake_python_styleguide.logic.tree.ifs
+module wemake_python_styleguide.logic.tree.imports
+module wemake_python_styleguide.logic.tree.keywords
+module wemake_python_styleguide.logic.tree.loops
+module wemake_python_styleguide.logic.tree.operators
+module wemake_python_styleguide.logic.tree.pattern_matching
+module wemake_python_styleguide.logic.tree.recursion
+module wemake_python_styleguide.logic.tree.sequence_pattern_matching
+module wemake_python_styleguide.logic.tree.slices
+module wemake_python_styleguide.logic.tree.strings
+module wemake_python_styleguide.logic.tree.stubs
+module wemake_python_styleguide.logic.tree.variables
+module wemake_python_styleguide.logic.walk
+module wemake_python_styleguide.logic.walk.deletion
+module wemake_python_styleguide.logic.walk.targets
+module wemake_python_styleguide.logic.walk.tree
+module wemake_python_styleguide.logic.walrus
+module wemake_python_styleguide.mcp
+module wemake_python_styleguide.options
+module wemake_python_styleguide.options.config
+module wemake_python_styleguide.options.defaults
+module wemake_python_styleguide.options.validation
+module wemake_python_styleguide.presets
+module wemake_python_styleguide.presets.topics
+module wemake_python_styleguide.presets.topics.classes
+module wemake_python_styleguide.presets.topics.complexity
+module wemake_python_styleguide.presets.topics.naming
+module wemake_python_styleguide.presets.types
+module wemake_python_styleguide.presets.types.file_tokens
+module wemake_python_styleguide.presets.types.filename
+module wemake_python_styleguide.presets.types.tree
+module wemake_python_styleguide.transformations
+module wemake_python_styleguide.transformations.ast
+module wemake_python_styleguide.transformations.ast.enhancements
+module wemake_python_styleguide.transformations.ast_tree
+module wemake_python_styleguide.types
+module wemake_python_styleguide.version
+module wemake_python_styleguide.violations
+module wemake_python_styleguide.violations.base
+module wemake_python_styleguide.violations.best_practices
+module wemake_python_styleguide.violations.complexity
+module wemake_python_styleguide.violations.consistency
+module wemake_python_styleguide.violations.naming
+module wemake_python_styleguide.violations.oop
+module wemake_python_styleguide.violations.refactoring
+module wemake_python_styleguide.violations.system
+module wemake_python_styleguide.visitors
+module wemake_python_styleguide.visitors.ast
+module wemake_python_styleguide.visitors.ast.blocks
+module wemake_python_styleguide.visitors.ast.builtins
+module wemake_python_styleguide.visitors.ast.classes
+module wemake_python_styleguide.visitors.ast.classes.attributes
+module wemake_python_styleguide.visitors.ast.classes.classdef
+module wemake_python_styleguide.visitors.ast.classes.methods
+module wemake_python_styleguide.visitors.ast.compares
+module wemake_python_styleguide.visitors.ast.complexity
+module wemake_python_styleguide.visitors.ast.complexity.access
+module wemake_python_styleguide.visitors.ast.complexity.annotations
+module wemake_python_styleguide.visitors.ast.complexity.calls
+module wemake_python_styleguide.visitors.ast.complexity.classes
+module wemake_python_styleguide.visitors.ast.complexity.counts
+module wemake_python_styleguide.visitors.ast.complexity.function
+module wemake_python_styleguide.visitors.ast.complexity.imports
+module wemake_python_styleguide.visitors.ast.complexity.jones
+module wemake_python_styleguide.visitors.ast.complexity.nested
+module wemake_python_styleguide.visitors.ast.complexity.offset
+module wemake_python_styleguide.visitors.ast.complexity.overuses
+module wemake_python_styleguide.visitors.ast.complexity.pm
+module wemake_python_styleguide.visitors.ast.conditions
+module wemake_python_styleguide.visitors.ast.decorators
+module wemake_python_styleguide.visitors.ast.exceptions
+module wemake_python_styleguide.visitors.ast.functions
+module wemake_python_styleguide.visitors.ast.imports
+module wemake_python_styleguide.visitors.ast.iterables
+module wemake_python_styleguide.visitors.ast.keywords
+module wemake_python_styleguide.visitors.ast.loops
+module wemake_python_styleguide.visitors.ast.modules
+module wemake_python_styleguide.visitors.ast.naming
+module wemake_python_styleguide.visitors.ast.naming.validation
+module wemake_python_styleguide.visitors.ast.naming.variables
+module wemake_python_styleguide.visitors.ast.operators
+module wemake_python_styleguide.visitors.ast.pm
+module wemake_python_styleguide.visitors.ast.redundancy
+module wemake_python_styleguide.visitors.ast.statements
+module wemake_python_styleguide.visitors.ast.subscripts
+module wemake_python_styleguide.visitors.base
+module wemake_python_styleguide.visitors.decorators
+module wemake_python_styleguide.visitors.filenames
+module wemake_python_styleguide.visitors.filenames.module
+module wemake_python_styleguide.visitors.tokenize
+module wemake_python_styleguide.visitors.tokenize.comments
+module wemake_python_styleguide.visitors.tokenize.conditions
+module wemake_python_styleguide.visitors.tokenize.functions
+module wemake_python_styleguide.visitors.tokenize.primitives
+module wemake_python_styleguide.visitors.tokenize.statements
+module wemake_python_styleguide.visitors.tokenize.syntax
+import wemake_python_styleguide.checker __future__
+import wemake_python_styleguide.checker ast
+import wemake_python_styleguide.checker collections
+import wemake_python_styleguide.checker flake8
+import wemake_python_styleguide.checker tokenize
+import wemake_python_styleguide.checker traceback
+import wemake_python_styleguide.checker typing
+import wemake_python_styleguide.checker wemake_python_styleguide.constants
+import wemake_python_styleguide.checker wemake_python_styleguide.options.config
+import wemake_python_styleguide.checker wemake_python_styleguide.options.validation
+import wemake_python_styleguide.checker wemake_python_styleguide.presets.types.file_tokens
+import wemake_python_styleguide.checker wemake_python_styleguide.presets.types.filename
+import wemake_python_styleguide.checker wemake_python_styleguide.presets.types.tree
+import wemake_python_styleguide.checker wemake_python_styleguide.transformations.ast_tree
+import wemake_python_styleguide.checker wemake_python_styleguide.types
+import wemake_python_styleguide.checker wemake_python_styleguide.version
+import wemake_python_styleguide.checker wemake_python_styleguide.violations.system
+import wemake_python_styleguide.checker wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.cli.cli_app argparse
+import wemake_python_styleguide.cli.cli_app wemake_python_styleguide.cli.commands.explain.command
+import wemake_python_styleguide.cli.commands.base abc
+import wemake_python_styleguide.cli.commands.base argparse
+import wemake_python_styleguide.cli.commands.base typing
+import wemake_python_styleguide.cli.commands.explain.command attrs
+import wemake_python_styleguide.cli.commands.explain.command typing
+import wemake_python_styleguide.cli.commands.explain.command wemake_python_styleguide.cli.commands.base
+import wemake_python_styleguide.cli.commands.explain.command wemake_python_styleguide.cli.commands.explain.service
+import wemake_python_styleguide.cli.commands.explain.command wemake_python_styleguide.cli.output
+import wemake_python_styleguide.cli.commands.explain.message_formatter importlib
+import wemake_python_styleguide.cli.commands.explain.message_formatter re
+import wemake_python_styleguide.cli.commands.explain.message_formatter textwrap
+import wemake_python_styleguide.cli.commands.explain.message_formatter typing
+import wemake_python_styleguide.cli.commands.explain.message_formatter wemake_python_styleguide.cli.commands.explain.violation_loader
+import wemake_python_styleguide.cli.commands.explain.message_formatter wemake_python_styleguide.constants
+import wemake_python_styleguide.cli.commands.explain.module_loader collections
+import wemake_python_styleguide.cli.commands.explain.module_loader importlib
+import wemake_python_styleguide.cli.commands.explain.module_loader pathlib
+import wemake_python_styleguide.cli.commands.explain.module_loader types
+import wemake_python_styleguide.cli.commands.explain.module_loader typing
+import wemake_python_styleguide.cli.commands.explain.service typing
+import wemake_python_styleguide.cli.commands.explain.service typing_extensions
+import wemake_python_styleguide.cli.commands.explain.service wemake_python_styleguide.cli.commands.explain.message_formatter
+import wemake_python_styleguide.cli.commands.explain.service wemake_python_styleguide.cli.commands.explain.violation_loader
+import wemake_python_styleguide.cli.commands.explain.violation_loader attrs
+import wemake_python_styleguide.cli.commands.explain.violation_loader collections
+import wemake_python_styleguide.cli.commands.explain.violation_loader inspect
+import wemake_python_styleguide.cli.commands.explain.violation_loader types
+import wemake_python_styleguide.cli.commands.explain.violation_loader typing
+import wemake_python_styleguide.cli.commands.explain.violation_loader typing_extensions
+import wemake_python_styleguide.cli.commands.explain.violation_loader wemake_python_styleguide.cli.commands.explain.module_loader
+import wemake_python_styleguide.cli.commands.explain.violation_loader wemake_python_styleguide.violations.base
+import wemake_python_styleguide.cli.output sys
+import wemake_python_styleguide.compat.aliases ast
+import wemake_python_styleguide.compat.aliases typing
+import wemake_python_styleguide.compat.constants collections
+import wemake_python_styleguide.compat.constants sys
+import wemake_python_styleguide.compat.constants types
+import wemake_python_styleguide.compat.constants typing
+import wemake_python_styleguide.compat.functions ast
+import wemake_python_styleguide.compat.functions wemake_python_styleguide.compat.types
+import wemake_python_styleguide.compat.functions wemake_python_styleguide.types
+import wemake_python_styleguide.compat.nodes ast
+import wemake_python_styleguide.compat.nodes sys
+import wemake_python_styleguide.compat.packaging importlib
+import wemake_python_styleguide.compat.routing ast
+import wemake_python_styleguide.compat.routing typing
+import wemake_python_styleguide.compat.routing wemake_python_styleguide.compat.constants
+import wemake_python_styleguide.compat.types ast
+import wemake_python_styleguide.compat.types typing
+import wemake_python_styleguide.compat.types wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.constants math
+import wemake_python_styleguide.constants re
+import wemake_python_styleguide.constants typing
+import wemake_python_styleguide.formatter collections
+import wemake_python_styleguide.formatter flake8
+import wemake_python_styleguide.formatter os
+import wemake_python_styleguide.formatter pygments
+import wemake_python_styleguide.formatter typing
+import wemake_python_styleguide.formatter wemake_python_styleguide.constants
+import wemake_python_styleguide.formatter wemake_python_styleguide.version
+import wemake_python_styleguide.logic.arguments.call_args ast
+import wemake_python_styleguide.logic.arguments.call_args collections
+import wemake_python_styleguide.logic.arguments.function_args ast
+import wemake_python_styleguide.logic.arguments.function_args collections
+import wemake_python_styleguide.logic.arguments.function_args itertools
+import wemake_python_styleguide.logic.arguments.function_args wemake_python_styleguide.logic.arguments.call_args
+import wemake_python_styleguide.logic.arguments.function_args wemake_python_styleguide.logic.arguments.special_args
+import wemake_python_styleguide.logic.arguments.function_args wemake_python_styleguide.types
+import wemake_python_styleguide.logic.arguments.special_args ast
+import wemake_python_styleguide.logic.arguments.special_args wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.arguments.special_args wemake_python_styleguide.types
+import wemake_python_styleguide.logic.arguments.super_args ast
+import wemake_python_styleguide.logic.complexity.annotations ast
+import wemake_python_styleguide.logic.complexity.annotations collections
+import wemake_python_styleguide.logic.complexity.annotations typing
+import wemake_python_styleguide.logic.complexity.cognitive ast
+import wemake_python_styleguide.logic.complexity.cognitive collections
+import wemake_python_styleguide.logic.complexity.cognitive wemake_python_styleguide.logic.tree.bools
+import wemake_python_styleguide.logic.complexity.cognitive wemake_python_styleguide.logic.tree.recursion
+import wemake_python_styleguide.logic.complexity.cognitive wemake_python_styleguide.types
+import wemake_python_styleguide.logic.complexity.functions attr
+import wemake_python_styleguide.logic.complexity.functions collections
+import wemake_python_styleguide.logic.complexity.functions typing
+import wemake_python_styleguide.logic.complexity.functions wemake_python_styleguide.types
+import wemake_python_styleguide.logic.complexity.overuses ast
+import wemake_python_styleguide.logic.complexity.overuses wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.logic.complexity.overuses wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.complexity.overuses wemake_python_styleguide.logic.arguments.call_args
+import wemake_python_styleguide.logic.complexity.overuses wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.complexity.overuses wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.logic.filenames pathlib
+import wemake_python_styleguide.logic.naming.access re
+import wemake_python_styleguide.logic.naming.access typing
+import wemake_python_styleguide.logic.naming.alphabet collections
+import wemake_python_styleguide.logic.naming.alphabet re
+import wemake_python_styleguide.logic.naming.alphabet typing
+import wemake_python_styleguide.logic.naming.alphabet wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.logic.naming.blacklists functools
+import wemake_python_styleguide.logic.naming.blacklists wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.naming.blacklists wemake_python_styleguide.options.validation
+import wemake_python_styleguide.logic.naming.builtins builtins
+import wemake_python_styleguide.logic.naming.builtins inspect
+import wemake_python_styleguide.logic.naming.builtins keyword
+import wemake_python_styleguide.logic.naming.builtins typing
+import wemake_python_styleguide.logic.naming.builtins wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.logic.naming.constants wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.logic.naming.duplicates functools
+import wemake_python_styleguide.logic.naming.enums ast
+import wemake_python_styleguide.logic.naming.enums collections
+import wemake_python_styleguide.logic.naming.enums typing
+import wemake_python_styleguide.logic.naming.enums wemake_python_styleguide.logic.source
+import wemake_python_styleguide.logic.naming.enums wemake_python_styleguide.options.validation
+import wemake_python_styleguide.logic.naming.logical collections
+import wemake_python_styleguide.logic.naming.logical wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.naming.logical wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.logic.naming.name_nodes ast
+import wemake_python_styleguide.logic.naming.name_nodes collections
+import wemake_python_styleguide.logic.naming.name_nodes itertools
+import wemake_python_styleguide.logic.naming.name_nodes wemake_python_styleguide.compat.functions
+import wemake_python_styleguide.logic.naming.name_nodes wemake_python_styleguide.types
+import wemake_python_styleguide.logic.nodes ast
+import wemake_python_styleguide.logic.nodes wemake_python_styleguide.types
+import wemake_python_styleguide.logic.source ast
+import wemake_python_styleguide.logic.source wemake_python_styleguide.types
+import wemake_python_styleguide.logic.system os
+import wemake_python_styleguide.logic.system wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.tokens.constants tokenize
+import wemake_python_styleguide.logic.tokens.constants typing
+import wemake_python_styleguide.logic.tokens.newlines collections
+import wemake_python_styleguide.logic.tokens.newlines tokenize
+import wemake_python_styleguide.logic.tokens.newlines wemake_python_styleguide.logic.tokens.constants
+import wemake_python_styleguide.logic.tokens.numbers re
+import wemake_python_styleguide.logic.tokens.numbers typing
+import wemake_python_styleguide.logic.tokens.strings tokenize
+import wemake_python_styleguide.logic.tokens.strings typing
+import wemake_python_styleguide.logic.tokens.subscripts ast
+import wemake_python_styleguide.logic.tokens.subscripts collections
+import wemake_python_styleguide.logic.tokens.subscripts re
+import wemake_python_styleguide.logic.tokens.subscripts tokenize
+import wemake_python_styleguide.logic.tree.annotations ast
+import wemake_python_styleguide.logic.tree.annotations typing
+import wemake_python_styleguide.logic.tree.annotations wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.logic.tree.annotations wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.logic.tree.attributes ast
+import wemake_python_styleguide.logic.tree.attributes collections
+import wemake_python_styleguide.logic.tree.attributes wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.tree.attributes wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.bools ast
+import wemake_python_styleguide.logic.tree.calls ast
+import wemake_python_styleguide.logic.tree.calls collections
+import wemake_python_styleguide.logic.tree.classes ast
+import wemake_python_styleguide.logic.tree.classes typing
+import wemake_python_styleguide.logic.tree.classes wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.logic.tree.classes wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.tree.classes wemake_python_styleguide.logic.naming.builtins
+import wemake_python_styleguide.logic.tree.classes wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.tree.classes wemake_python_styleguide.logic.source
+import wemake_python_styleguide.logic.tree.classes wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.collections ast
+import wemake_python_styleguide.logic.tree.collections collections
+import wemake_python_styleguide.logic.tree.collections functools
+import wemake_python_styleguide.logic.tree.collections typing
+import wemake_python_styleguide.logic.tree.compares ast
+import wemake_python_styleguide.logic.tree.compares collections
+import wemake_python_styleguide.logic.tree.compares typing
+import wemake_python_styleguide.logic.tree.compares wemake_python_styleguide.compat.constants
+import wemake_python_styleguide.logic.tree.compares wemake_python_styleguide.logic.source
+import wemake_python_styleguide.logic.tree.decorators ast
+import wemake_python_styleguide.logic.tree.decorators wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.exceptions ast
+import wemake_python_styleguide.logic.tree.exceptions collections
+import wemake_python_styleguide.logic.tree.exceptions inspect
+import wemake_python_styleguide.logic.tree.exceptions typing
+import wemake_python_styleguide.logic.tree.exceptions wemake_python_styleguide.compat.types
+import wemake_python_styleguide.logic.tree.exceptions wemake_python_styleguide.logic.source
+import wemake_python_styleguide.logic.tree.functions ast
+import wemake_python_styleguide.logic.tree.functions collections
+import wemake_python_styleguide.logic.tree.functions typing
+import wemake_python_styleguide.logic.tree.functions wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.logic.tree.functions wemake_python_styleguide.logic.source
+import wemake_python_styleguide.logic.tree.functions wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.logic.tree.functions wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.getters_setters ast
+import wemake_python_styleguide.logic.tree.getters_setters collections
+import wemake_python_styleguide.logic.tree.getters_setters typing
+import wemake_python_styleguide.logic.tree.getters_setters wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.logic.tree.getters_setters wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.tree.getters_setters wemake_python_styleguide.logic.naming.name_nodes
+import wemake_python_styleguide.logic.tree.getters_setters wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.tree.getters_setters wemake_python_styleguide.logic.tree.classes
+import wemake_python_styleguide.logic.tree.getters_setters wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.ifs ast
+import wemake_python_styleguide.logic.tree.ifs collections
+import wemake_python_styleguide.logic.tree.ifs typing
+import wemake_python_styleguide.logic.tree.ifs wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.imports ast
+import wemake_python_styleguide.logic.tree.imports typing
+import wemake_python_styleguide.logic.tree.imports wemake_python_styleguide.constants
+import wemake_python_styleguide.logic.tree.imports wemake_python_styleguide.logic.naming.logical
+import wemake_python_styleguide.logic.tree.imports wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.keywords ast
+import wemake_python_styleguide.logic.tree.keywords typing
+import wemake_python_styleguide.logic.tree.keywords wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.tree.loops ast
+import wemake_python_styleguide.logic.tree.loops wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.logic.tree.loops wemake_python_styleguide.logic.walk.tree
+import wemake_python_styleguide.logic.tree.loops wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.operators ast
+import wemake_python_styleguide.logic.tree.operators wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.tree.pattern_matching ast
+import wemake_python_styleguide.logic.tree.pattern_matching collections
+import wemake_python_styleguide.logic.tree.pattern_matching wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.tree.pattern_matching wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.logic.tree.pattern_matching wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.logic.tree.pattern_matching wemake_python_styleguide.logic.walrus
+import wemake_python_styleguide.logic.tree.recursion ast
+import wemake_python_styleguide.logic.tree.recursion wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.tree.recursion wemake_python_styleguide.logic.tree.functions
+import wemake_python_styleguide.logic.tree.recursion wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.sequence_pattern_matching ast
+import wemake_python_styleguide.logic.tree.sequence_pattern_matching typing
+import wemake_python_styleguide.logic.tree.slices ast
+import wemake_python_styleguide.logic.tree.slices wemake_python_styleguide.logic.source
+import wemake_python_styleguide.logic.tree.strings ast
+import wemake_python_styleguide.logic.tree.strings collections
+import wemake_python_styleguide.logic.tree.strings itertools
+import wemake_python_styleguide.logic.tree.strings typing
+import wemake_python_styleguide.logic.tree.strings wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.logic.tree.strings wemake_python_styleguide.compat.functions
+import wemake_python_styleguide.logic.tree.strings wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.logic.tree.strings wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.tree.strings wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.logic.tree.strings wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.logic.tree.strings wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.stubs ast
+import wemake_python_styleguide.logic.tree.stubs wemake_python_styleguide.types
+import wemake_python_styleguide.logic.tree.variables ast
+import wemake_python_styleguide.logic.tree.variables typing
+import wemake_python_styleguide.logic.tree.variables wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.logic.walk wemake_python_styleguide.logic.walk.deletion
+import wemake_python_styleguide.logic.walk wemake_python_styleguide.logic.walk.targets
+import wemake_python_styleguide.logic.walk wemake_python_styleguide.logic.walk.tree
+import wemake_python_styleguide.logic.walk.deletion ast
+import wemake_python_styleguide.logic.walk.deletion wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.walk.deletion wemake_python_styleguide.logic.walk.targets
+import wemake_python_styleguide.logic.walk.deletion wemake_python_styleguide.types
+import wemake_python_styleguide.logic.walk.targets ast
+import wemake_python_styleguide.logic.walk.tree ast
+import wemake_python_styleguide.logic.walk.tree collections
+import wemake_python_styleguide.logic.walk.tree typing
+import wemake_python_styleguide.logic.walk.tree wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.logic.walk.tree wemake_python_styleguide.types
+import wemake_python_styleguide.logic.walrus ast
+import wemake_python_styleguide.mcp mcp
+import wemake_python_styleguide.mcp sys
+import wemake_python_styleguide.mcp wemake_python_styleguide.cli.commands.explain.service
+import wemake_python_styleguide.options.config attr
+import wemake_python_styleguide.options.config collections
+import wemake_python_styleguide.options.config flake8
+import wemake_python_styleguide.options.config typing
+import wemake_python_styleguide.options.config wemake_python_styleguide.options.defaults
+import wemake_python_styleguide.options.defaults typing
+import wemake_python_styleguide.options.validation __future__
+import wemake_python_styleguide.options.validation attr
+import wemake_python_styleguide.options.validation collections
+import wemake_python_styleguide.options.validation typing
+import wemake_python_styleguide.options.validation wemake_python_styleguide.options.defaults
+import wemake_python_styleguide.presets.topics.classes typing
+import wemake_python_styleguide.presets.topics.classes wemake_python_styleguide.visitors.ast.classes.attributes
+import wemake_python_styleguide.presets.topics.classes wemake_python_styleguide.visitors.ast.classes.classdef
+import wemake_python_styleguide.presets.topics.classes wemake_python_styleguide.visitors.ast.classes.methods
+import wemake_python_styleguide.presets.topics.complexity typing
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.access
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.annotations
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.calls
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.classes
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.counts
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.function
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.imports
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.jones
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.nested
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.offset
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.overuses
+import wemake_python_styleguide.presets.topics.complexity wemake_python_styleguide.visitors.ast.complexity.pm
+import wemake_python_styleguide.presets.topics.naming typing
+import wemake_python_styleguide.presets.topics.naming wemake_python_styleguide.visitors.ast.naming.validation
+import wemake_python_styleguide.presets.topics.naming wemake_python_styleguide.visitors.ast.naming.variables
+import wemake_python_styleguide.presets.types.file_tokens typing
+import wemake_python_styleguide.presets.types.file_tokens wemake_python_styleguide.visitors.tokenize.comments
+import wemake_python_styleguide.presets.types.file_tokens wemake_python_styleguide.visitors.tokenize.conditions
+import wemake_python_styleguide.presets.types.file_tokens wemake_python_styleguide.visitors.tokenize.primitives
+import wemake_python_styleguide.presets.types.file_tokens wemake_python_styleguide.visitors.tokenize.statements
+import wemake_python_styleguide.presets.types.file_tokens wemake_python_styleguide.visitors.tokenize.syntax
+import wemake_python_styleguide.presets.types.filename typing
+import wemake_python_styleguide.presets.types.filename wemake_python_styleguide.visitors.filenames.module
+import wemake_python_styleguide.presets.types.tree typing
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.presets.topics.classes
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.presets.topics.complexity
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.presets.topics.naming
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.blocks
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.builtins
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.compares
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.conditions
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.decorators
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.exceptions
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.functions
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.imports
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.iterables
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.keywords
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.loops
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.modules
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.operators
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.pm
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.redundancy
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.statements
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.ast.subscripts
+import wemake_python_styleguide.presets.types.tree wemake_python_styleguide.visitors.tokenize.functions
+import wemake_python_styleguide.transformations.ast.enhancements ast
+import wemake_python_styleguide.transformations.ast.enhancements typing
+import wemake_python_styleguide.transformations.ast.enhancements wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.transformations.ast.enhancements wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.transformations.ast.enhancements wemake_python_styleguide.types
+import wemake_python_styleguide.transformations.ast_tree ast
+import wemake_python_styleguide.transformations.ast_tree wemake_python_styleguide.transformations.ast.enhancements
+import wemake_python_styleguide.types ast
+import wemake_python_styleguide.types typing
+import wemake_python_styleguide.version pathlib
+import wemake_python_styleguide.version typing
+import wemake_python_styleguide.version wemake_python_styleguide.compat.packaging
+import wemake_python_styleguide.violations.base abc
+import wemake_python_styleguide.violations.base ast
+import wemake_python_styleguide.violations.base collections
+import wemake_python_styleguide.violations.base enum
+import wemake_python_styleguide.violations.base tokenize
+import wemake_python_styleguide.violations.base typing
+import wemake_python_styleguide.violations.best_practices typing
+import wemake_python_styleguide.violations.best_practices wemake_python_styleguide.violations.base
+import wemake_python_styleguide.violations.complexity typing
+import wemake_python_styleguide.violations.complexity wemake_python_styleguide.violations.base
+import wemake_python_styleguide.violations.consistency typing
+import wemake_python_styleguide.violations.consistency wemake_python_styleguide.violations.base
+import wemake_python_styleguide.violations.naming typing
+import wemake_python_styleguide.violations.naming wemake_python_styleguide.violations.base
+import wemake_python_styleguide.violations.oop typing
+import wemake_python_styleguide.violations.oop wemake_python_styleguide.violations.base
+import wemake_python_styleguide.violations.refactoring typing
+import wemake_python_styleguide.violations.refactoring wemake_python_styleguide.violations.base
+import wemake_python_styleguide.violations.system typing
+import wemake_python_styleguide.violations.system wemake_python_styleguide.violations.base
+import wemake_python_styleguide.visitors.ast.blocks ast
+import wemake_python_styleguide.visitors.ast.blocks collections
+import wemake_python_styleguide.visitors.ast.blocks typing
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.logic.naming.name_nodes
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.blocks wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.builtins ast
+import wemake_python_styleguide.visitors.ast.builtins collections
+import wemake_python_styleguide.visitors.ast.builtins re
+import wemake_python_styleguide.visitors.ast.builtins string
+import wemake_python_styleguide.visitors.ast.builtins typing
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.logic.complexity.annotations
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.logic.source
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.logic.tree.variables
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.builtins wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.classes.attributes ast
+import wemake_python_styleguide.visitors.ast.classes.attributes collections
+import wemake_python_styleguide.visitors.ast.classes.attributes typing
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.compat.functions
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.logic.naming.name_nodes
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.logic.source
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.logic.tree.classes
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.violations.oop
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.classes.attributes wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.classes.classdef ast
+import wemake_python_styleguide.visitors.ast.classes.classdef collections
+import wemake_python_styleguide.visitors.ast.classes.classdef typing
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.logic.naming.enums
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.logic.tree.classes
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.logic.tree.getters_setters
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.violations.oop
+import wemake_python_styleguide.visitors.ast.classes.classdef wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.classes.methods ast
+import wemake_python_styleguide.visitors.ast.classes.methods typing
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.logic.arguments.function_args
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.logic.arguments.super_args
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.logic.tree.functions
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.violations.oop
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.classes.methods wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.compares ast
+import wemake_python_styleguide.visitors.ast.compares typing
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.logic.tree.compares
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.logic.tree.pattern_matching
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.logic.walrus
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.compares wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.complexity.access ast
+import wemake_python_styleguide.visitors.ast.complexity.access itertools
+import wemake_python_styleguide.visitors.ast.complexity.access typing
+import wemake_python_styleguide.visitors.ast.complexity.access wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.complexity.access wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.access wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.access wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.access wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.annotations ast
+import wemake_python_styleguide.visitors.ast.complexity.annotations typing
+import wemake_python_styleguide.visitors.ast.complexity.annotations wemake_python_styleguide.logic.complexity.annotations
+import wemake_python_styleguide.visitors.ast.complexity.annotations wemake_python_styleguide.logic.tree.functions
+import wemake_python_styleguide.visitors.ast.complexity.annotations wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.annotations wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.annotations wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.annotations wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.complexity.calls ast
+import wemake_python_styleguide.visitors.ast.complexity.calls itertools
+import wemake_python_styleguide.visitors.ast.complexity.calls typing
+import wemake_python_styleguide.visitors.ast.complexity.calls wemake_python_styleguide.logic.tree.calls
+import wemake_python_styleguide.visitors.ast.complexity.calls wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.calls wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.calls wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.classes ast
+import wemake_python_styleguide.visitors.ast.complexity.classes collections
+import wemake_python_styleguide.visitors.ast.complexity.classes typing
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.logic.tree.classes
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.logic.tree.decorators
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.classes wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.complexity.counts ast
+import wemake_python_styleguide.visitors.ast.complexity.counts collections
+import wemake_python_styleguide.visitors.ast.complexity.counts typing
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.compat.types
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.logic.tree.decorators
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.counts wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.complexity.function ast
+import wemake_python_styleguide.visitors.ast.complexity.function collections
+import wemake_python_styleguide.visitors.ast.complexity.function typing
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.logic.arguments.special_args
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.logic.complexity.cognitive
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.logic.complexity.functions
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.logic.tree.functions
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.violations.base
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.function wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.complexity.imports ast
+import wemake_python_styleguide.visitors.ast.complexity.imports typing
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.logic.filenames
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.violations.base
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.imports wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.jones ast
+import wemake_python_styleguide.visitors.ast.complexity.jones collections
+import wemake_python_styleguide.visitors.ast.complexity.jones statistics
+import wemake_python_styleguide.visitors.ast.complexity.jones typing
+import wemake_python_styleguide.visitors.ast.complexity.jones wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.complexity.jones wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.complexity.jones wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.complexity.jones wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.jones wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.jones wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.jones wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.nested ast
+import wemake_python_styleguide.visitors.ast.complexity.nested typing
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.nested wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.complexity.offset ast
+import wemake_python_styleguide.visitors.ast.complexity.offset typing
+import wemake_python_styleguide.visitors.ast.complexity.offset wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.complexity.offset wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.complexity.offset wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.offset wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.offset wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.complexity.overuses ast
+import wemake_python_styleguide.visitors.ast.complexity.overuses collections
+import wemake_python_styleguide.visitors.ast.complexity.overuses typing
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.logic.complexity.overuses
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.logic.source
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.logic.tree.annotations
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.overuses wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.complexity.pm ast
+import wemake_python_styleguide.visitors.ast.complexity.pm typing
+import wemake_python_styleguide.visitors.ast.complexity.pm wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.complexity.pm wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.conditions ast
+import wemake_python_styleguide.visitors.ast.conditions collections
+import wemake_python_styleguide.visitors.ast.conditions typing
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.source
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.tree.compares
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.tree.ifs
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.tree.pattern_matching
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.tree.sequence_pattern_matching
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.conditions wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.decorators ast
+import wemake_python_styleguide.visitors.ast.decorators typing
+import wemake_python_styleguide.visitors.ast.decorators wemake_python_styleguide.compat.constants
+import wemake_python_styleguide.visitors.ast.decorators wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.decorators wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.decorators wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.decorators wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.decorators wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.decorators wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.exceptions ast
+import wemake_python_styleguide.visitors.ast.exceptions typing
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.compat.types
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.logic.tree.exceptions
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.exceptions wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.functions ast
+import wemake_python_styleguide.visitors.ast.functions collections
+import wemake_python_styleguide.visitors.ast.functions contextlib
+import wemake_python_styleguide.visitors.ast.functions typing
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.compat.constants
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.arguments.function_args
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.tree.exceptions
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.tree.functions
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.tree.stubs
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.tree.variables
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.violations.naming
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.violations.oop
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.functions wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.imports ast
+import wemake_python_styleguide.visitors.ast.imports attrs
+import wemake_python_styleguide.visitors.ast.imports collections
+import wemake_python_styleguide.visitors.ast.imports itertools
+import wemake_python_styleguide.visitors.ast.imports typing
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.logic.tree.imports
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.violations.base
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.imports wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.iterables ast
+import wemake_python_styleguide.visitors.ast.iterables typing
+import wemake_python_styleguide.visitors.ast.iterables wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.iterables wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.iterables wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.iterables wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.keywords ast
+import wemake_python_styleguide.visitors.ast.keywords typing
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.logic.tree.exceptions
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.logic.tree.keywords
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.logic.tree.variables
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.logic.walrus
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.keywords wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.loops ast
+import wemake_python_styleguide.visitors.ast.loops collections
+import wemake_python_styleguide.visitors.ast.loops contextlib
+import wemake_python_styleguide.visitors.ast.loops typing
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.logic.tree.loops
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.logic.tree.variables
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.violations.complexity
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.loops wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.modules ast
+import wemake_python_styleguide.visitors.ast.modules collections
+import wemake_python_styleguide.visitors.ast.modules typing
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.logic.filenames
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.logic.naming.constants
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.modules wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.naming.validation ast
+import wemake_python_styleguide.visitors.ast.naming.validation attr
+import wemake_python_styleguide.visitors.ast.naming.validation collections
+import wemake_python_styleguide.visitors.ast.naming.validation typing
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.compat.functions
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.compat.types
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.naming.alphabet
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.naming.blacklists
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.naming.builtins
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.naming.enums
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.naming.logical
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.naming.name_nodes
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.tree.attributes
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.tree.classes
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.logic.tree.functions
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.violations.base
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.violations.naming
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.naming.validation wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.naming.variables ast
+import wemake_python_styleguide.visitors.ast.naming.variables collections
+import wemake_python_styleguide.visitors.ast.naming.variables typing
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.compat.functions
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.logic.naming.blacklists
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.logic.naming.name_nodes
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.logic.tree.pattern_matching
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.violations.naming
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.naming.variables wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.operators ast
+import wemake_python_styleguide.visitors.ast.operators collections
+import wemake_python_styleguide.visitors.ast.operators typing
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.logic.nodes
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.logic.walk
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.operators wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.pm ast
+import wemake_python_styleguide.visitors.ast.pm typing
+import wemake_python_styleguide.visitors.ast.pm wemake_python_styleguide.logic.tree.pattern_matching
+import wemake_python_styleguide.visitors.ast.pm wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.pm wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.pm wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.redundancy ast
+import wemake_python_styleguide.visitors.ast.redundancy typing
+import wemake_python_styleguide.visitors.ast.redundancy wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.redundancy wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.redundancy wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.redundancy wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.statements ast
+import wemake_python_styleguide.visitors.ast.statements collections
+import wemake_python_styleguide.visitors.ast.statements typing
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.compat.aliases
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.compat.nodes
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.logic.arguments.call_args
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.logic.naming.name_nodes
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.logic.tree.collections
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.logic.tree.strings
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.types
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.ast.statements wemake_python_styleguide.visitors.decorators
+import wemake_python_styleguide.visitors.ast.subscripts ast
+import wemake_python_styleguide.visitors.ast.subscripts collections
+import wemake_python_styleguide.visitors.ast.subscripts typing
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.logic.source
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.logic.tokens.subscripts
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.logic.tree.functions
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.logic.tree.operators
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.logic.tree.slices
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.ast.subscripts wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.base abc
+import wemake_python_styleguide.visitors.base ast
+import wemake_python_styleguide.visitors.base collections
+import wemake_python_styleguide.visitors.base tokenize
+import wemake_python_styleguide.visitors.base typing
+import wemake_python_styleguide.visitors.base wemake_python_styleguide.compat.routing
+import wemake_python_styleguide.visitors.base wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.base wemake_python_styleguide.logic.filenames
+import wemake_python_styleguide.visitors.base wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.base wemake_python_styleguide.violations.base
+import wemake_python_styleguide.visitors.decorators collections
+import wemake_python_styleguide.visitors.decorators typing
+import wemake_python_styleguide.visitors.filenames.module typing
+import wemake_python_styleguide.visitors.filenames.module wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.filenames.module wemake_python_styleguide.logic.naming.access
+import wemake_python_styleguide.visitors.filenames.module wemake_python_styleguide.logic.naming.alphabet
+import wemake_python_styleguide.visitors.filenames.module wemake_python_styleguide.logic.naming.logical
+import wemake_python_styleguide.visitors.filenames.module wemake_python_styleguide.violations.naming
+import wemake_python_styleguide.visitors.filenames.module wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.tokenize.comments collections
+import wemake_python_styleguide.visitors.tokenize.comments re
+import wemake_python_styleguide.visitors.tokenize.comments token
+import wemake_python_styleguide.visitors.tokenize.comments tokenize
+import wemake_python_styleguide.visitors.tokenize.comments typing
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.constants
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.logic.system
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.logic.tokens.constants
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.logic.tokens.strings
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.tokenize.comments wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.tokenize.conditions collections
+import wemake_python_styleguide.visitors.tokenize.conditions tokenize
+import wemake_python_styleguide.visitors.tokenize.conditions typing
+import wemake_python_styleguide.visitors.tokenize.conditions wemake_python_styleguide.violations.refactoring
+import wemake_python_styleguide.visitors.tokenize.conditions wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.tokenize.functions collections
+import wemake_python_styleguide.visitors.tokenize.functions math
+import wemake_python_styleguide.visitors.tokenize.functions tokenize
+import wemake_python_styleguide.visitors.tokenize.functions typing
+import wemake_python_styleguide.visitors.tokenize.functions wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.tokenize.functions wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.tokenize.functions wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.tokenize.primitives collections
+import wemake_python_styleguide.visitors.tokenize.primitives re
+import wemake_python_styleguide.visitors.tokenize.primitives tokenize
+import wemake_python_styleguide.visitors.tokenize.primitives typing
+import wemake_python_styleguide.visitors.tokenize.primitives wemake_python_styleguide.logic.tokens.numbers
+import wemake_python_styleguide.visitors.tokenize.primitives wemake_python_styleguide.logic.tokens.strings
+import wemake_python_styleguide.visitors.tokenize.primitives wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.tokenize.primitives wemake_python_styleguide.violations.base
+import wemake_python_styleguide.visitors.tokenize.primitives wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.tokenize.primitives wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.tokenize.primitives wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.tokenize.statements collections
+import wemake_python_styleguide.visitors.tokenize.statements operator
+import wemake_python_styleguide.visitors.tokenize.statements tokenize
+import wemake_python_styleguide.visitors.tokenize.statements typing
+import wemake_python_styleguide.visitors.tokenize.statements wemake_python_styleguide.logic.tokens.strings
+import wemake_python_styleguide.visitors.tokenize.statements wemake_python_styleguide.options.validation
+import wemake_python_styleguide.visitors.tokenize.statements wemake_python_styleguide.violations.best_practices
+import wemake_python_styleguide.visitors.tokenize.statements wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.tokenize.statements wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.tokenize.syntax tokenize
+import wemake_python_styleguide.visitors.tokenize.syntax typing
+import wemake_python_styleguide.visitors.tokenize.syntax wemake_python_styleguide.violations.consistency
+import wemake_python_styleguide.visitors.tokenize.syntax wemake_python_styleguide.visitors.base
+import wemake_python_styleguide.visitors.tokenize.syntax wemake_python_styleguide.visitors.decorators
+end
+run as-written
+| [importlinter]
+| include_external_packages = True
+| root_packages =
+|     wemake_python_styleguide
+| 
+| [importlinter:contract:layers]
+| name = Layered architecture of our linter
+| type = layers
+| containers =
+|     wemake_python_styleguide
+| layers =
+|     checker
+|     formatter
+|     transformations
+|     presets
+|     visitors
+|     violations
+|     logic
+|     compat
+|     options
+|     constants
+|     types
+| 
+| [importlinter:contract:violation-independence]
+| name = Independence contract for violations (all shall be free!)
+| type = independence
+| modules =
+|     wemake_python_styleguide.violations.system
+|     wemake_python_styleguide.violations.naming
+|     wemake_python_styleguide.violations.complexity
+|     wemake_python_styleguide.violations.consistency
+|     wemake_python_styleguide.violations.best_practices
+|     wemake_python_styleguide.violations.refactoring
+|     wemake_python_styleguide.violations.oop
+| 
+| [importlinter:contract:flake8-independence]
+| name = Independence contract for flake8 API (all shall be free!)
+| type = independence
+| modules =
+|     wemake_python_styleguide.checker
+|     wemake_python_styleguide.formatter
+| 
+| [importlinter:contract:api-restrictions]
+| name = Forbids to import anything from dependencies
+| type = forbidden
+| source_modules =
+|     wemake_python_styleguide
+| forbidden_modules =
+|     dataclasses
+|     
+|     flake8
+|     
+|     pygments
+|     pyflakes
+|     pycodestyle
+|     mccabe
+| ignore_imports =
+|     wemake_python_styleguide.checker -> flake8
+|     wemake_python_styleguide.formatter -> flake8
+|     wemake_python_styleguide.options.config -> flake8
+|     wemake_python_styleguide.formatter -> pygments
+| 
+| [importlinter:contract:subapi-restrictions]
+| name = Forbids to import anything from our sub-API packages
+| type = forbidden
+| source_modules =
+|     wemake_python_styleguide.visitors
+|     wemake_python_styleguide.violations
+|     wemake_python_styleguide.compat
+|     wemake_python_styleguide.logic
+| forbidden_modules =
+|     wemake_python_styleguide.options.config
+|     wemake_python_styleguide.transformations
+|     wemake_python_styleguide.presets
+| 
+| [importlinter:contract:tests-restrictions]
+| name = Explicit import restrictions for tests
+| type = forbidden
+| source_modules =
+|     wemake_python_styleguide
+| forbidden_modules =
+|     tests
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 4
+contract kept
+ignored 0
+contract kept
+ignored 0
+end
+run without-ignored-imports
+| [importlinter]
+| include_external_packages = True
+| root_packages =
+|     wemake_python_styleguide
+| 
+| [importlinter:contract:layers]
+| name = Layered architecture of our linter
+| type = layers
+| containers =
+|     wemake_python_styleguide
+| layers =
+|     checker
+|     formatter
+|     transformations
+|     presets
+|     visitors
+|     violations
+|     logic
+|     compat
+|     options
+|     constants
+|     types
+| 
+| [importlinter:contract:violation-independence]
+| name = Independence contract for violations (all shall be free!)
+| type = independence
+| modules =
+|     wemake_python_styleguide.violations.system
+|     wemake_python_styleguide.violations.naming
+|     wemake_python_styleguide.violations.complexity
+|     wemake_python_styleguide.violations.consistency
+|     wemake_python_styleguide.violations.best_practices
+|     wemake_python_styleguide.violations.refactoring
+|     wemake_python_styleguide.violations.oop
+| 
+| [importlinter:contract:flake8-independence]
+| name = Independence contract for flake8 API (all shall be free!)
+| type = independence
+| modules =
+|     wemake_python_styleguide.checker
+|     wemake_python_styleguide.formatter
+| 
+| [importlinter:contract:api-restrictions]
+| name = Forbids to import anything from dependencies
+| type = forbidden
+| source_modules =
+|     wemake_python_styleguide
+| forbidden_modules =
+|     dataclasses
+|     
+|     flake8
+|     
+|     pygments
+|     pyflakes
+|     pycodestyle
+|     mccabe
+| 
+| [importlinter:contract:subapi-restrictions]
+| name = Forbids to import anything from our sub-API packages
+| type = forbidden
+| source_modules =
+|     wemake_python_styleguide.visitors
+|     wemake_python_styleguide.violations
+|     wemake_python_styleguide.compat
+|     wemake_python_styleguide.logic
+| forbidden_modules =
+|     wemake_python_styleguide.options.config
+|     wemake_python_styleguide.transformations
+|     wemake_python_styleguide.presets
+| 
+| [importlinter:contract:tests-restrictions]
+| name = Explicit import restrictions for tests
+| type = forbidden
+| source_modules =
+|     wemake_python_styleguide
+| forbidden_modules =
+|     tests
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract broken
+pair wemake_python_styleguide flake8
+pair wemake_python_styleguide pygments
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+end
+run turned-around
+| [importlinter]
+| include_external_packages = True
+| root_packages =
+|     wemake_python_styleguide
+| 
+| [importlinter:contract:layers]
+| name = Layered architecture of our linter
+| type = layers
+| containers =
+|     wemake_python_styleguide
+| layers =
+|     types
+|     constants
+|     options
+|     compat
+|     logic
+|     violations
+|     visitors
+|     presets
+|     transformations
+|     formatter
+|     checker
+| 
+| [importlinter:contract:violation-independence]
+| name = Independence contract for violations (all shall be free!)
+| type = independence
+| modules =
+|     wemake_python_styleguide.violations.system
+|     wemake_python_styleguide.violations.naming
+|     wemake_python_styleguide.violations.complexity
+|     wemake_python_styleguide.violations.consistency
+|     wemake_python_styleguide.violations.best_practices
+|     wemake_python_styleguide.violations.refactoring
+|     wemake_python_styleguide.violations.oop
+| 
+| [importlinter:contract:flake8-independence]
+| name = Independence contract for flake8 API (all shall be free!)
+| type = independence
+| modules =
+|     wemake_python_styleguide.checker
+|     wemake_python_styleguide.formatter
+| 
+| [importlinter:contract:api-restrictions]
+| name = Forbids to import anything from dependencies
+| type = forbidden
+| source_modules =
+|     dataclasses
+|     
+|     flake8
+|     
+|     pygments
+|     pyflakes
+|     pycodestyle
+|     mccabe
+| forbidden_modules =
+|     wemake_python_styleguide
+| 
+| [importlinter:contract:subapi-restrictions]
+| name = Forbids to import anything from our sub-API packages
+| type = forbidden
+| source_modules =
+|     wemake_python_styleguide.options.config
+|     wemake_python_styleguide.transformations
+|     wemake_python_styleguide.presets
+| forbidden_modules =
+|     wemake_python_styleguide.visitors
+|     wemake_python_styleguide.violations
+|     wemake_python_styleguide.compat
+|     wemake_python_styleguide.logic
+| 
+| [importlinter:contract:tests-restrictions]
+| name = Explicit import restrictions for tests
+| type = forbidden
+| source_modules =
+|     tests
+| forbidden_modules =
+|     wemake_python_styleguide
+contract broken
+pair wemake_python_styleguide.checker wemake_python_styleguide.compat
+pair wemake_python_styleguide.checker wemake_python_styleguide.constants
+pair wemake_python_styleguide.checker wemake_python_styleguide.options
+pair wemake_python_styleguide.checker wemake_python_styleguide.presets
+pair wemake_python_styleguide.checker wemake_python_styleguide.transformations
+pair wemake_python_styleguide.checker wemake_python_styleguide.types
+pair wemake_python_styleguide.checker wemake_python_styleguide.violations
+pair wemake_python_styleguide.checker wemake_python_styleguide.visitors
+pair wemake_python_styleguide.compat wemake_python_styleguide.types
+pair wemake_python_styleguide.formatter wemake_python_styleguide.compat
+pair wemake_python_styleguide.formatter wemake_python_styleguide.constants
+pair wemake_python_styleguide.logic wemake_python_styleguide.compat
+pair wemake_python_styleguide.logic wemake_python_styleguide.constants
+pair wemake_python_styleguide.logic wemake_python_styleguide.options
+pair wemake_python_styleguide.logic wemake_python_styleguide.types
+pair wemake_python_styleguide.presets wemake_python_styleguide.visitors
+pair wemake_python_styleguide.transformations wemake_python_styleguide.compat
+pair wemake_python_styleguide.transformations wemake_python_styleguide.logic
+pair wemake_python_styleguide.transformations wemake_python_styleguide.types
+pair wemake_python_styleguide.visitors wemake_python_styleguide.compat
+pair wemake_python_styleguide.visitors wemake_python_styleguide.constants
+pair wemake_python_styleguide.visitors wemake_python_styleguide.logic
+pair wemake_python_styleguide.visitors wemake_python_styleguide.options
+pair wemake_python_styleguide.visitors wemake_python_styleguide.types
+pair wemake_python_styleguide.visitors wemake_python_styleguide.violations
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract invalid
+contract broken
+pair wemake_python_styleguide.presets wemake_python_styleguide.compat
+pair wemake_python_styleguide.presets wemake_python_styleguide.logic
+pair wemake_python_styleguide.presets wemake_python_styleguide.violations
+pair wemake_python_styleguide.presets wemake_python_styleguide.visitors
+pair wemake_python_styleguide.transformations wemake_python_styleguide.compat
+pair wemake_python_styleguide.transformations wemake_python_styleguide.logic
+ignored 0
+contract invalid
+end

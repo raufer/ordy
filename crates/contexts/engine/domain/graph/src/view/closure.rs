@@ -221,6 +221,7 @@ impl<R: Role> Work<'_, '_, R> {
         if !self.ways.view.holds(file) {
             return;
         }
+        let cut = self.ways.view.cuts_from(file);
         for (manner, target) in self.rows.rows(file) {
             if !self.ways.view.reads_manner(manner) {
                 continue;
@@ -228,13 +229,28 @@ impl<R: Role> Work<'_, '_, R> {
             match target {
                 Target::File(to) => {
                     let to = FileId::new(u32::try_from(to).unwrap_or(u32::MAX));
-                    let other = self.condensed.of(to).filter(|other| *other != number);
-                    if let Some(other) = other.filter(|_| self.ways.view.holds(to)) {
-                        join(row, self.row(other));
+                    self.onto(row, number, (file, to));
+                }
+                // A file with a cut edge joins the rows of its target sets'
+                // files one by one, each that the cut leaves.
+                Target::Set(set) if cut => {
+                    for to in self.rows.files(set) {
+                        self.onto(row, number, (file, to));
                     }
                 }
                 Target::Set(set) => self.through(row, number, set),
             }
+        }
+    }
+
+    /// Joins into `row`, of the component numbered `number`, the row of the
+    /// component of `to`, where the view follows an edge from `file` to it
+    /// and it is of another component.
+    fn onto(&self, row: &mut [u64], number: usize, (file, to): (FileId<R>, FileId<R>)) {
+        let view = &self.ways.view;
+        let other = self.condensed.of(to).filter(|other| *other != number);
+        if let Some(other) = other.filter(|_| view.holds(to) && !view.cuts(file, to)) {
+            join(row, self.row(other));
         }
     }
 

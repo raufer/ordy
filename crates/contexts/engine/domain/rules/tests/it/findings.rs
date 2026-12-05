@@ -68,6 +68,7 @@ fn forbid(id: &str, subject: &str, to: &str, forbids: Forbids) -> Result<Rule, F
             subject,
             to,
             forbids,
+            avoiding: None,
         },
     ))
 }
@@ -249,6 +250,7 @@ fn of_a_unit_s_files_that_name_a_package_the_first_by_its_path_proves_the_breach
             },
             to: Selector::read("ext:httpx", "")?,
             forbids: Forbids::Naming,
+            avoiding: None,
         },
     );
 

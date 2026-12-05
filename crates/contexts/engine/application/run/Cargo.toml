@@ -13,7 +13,8 @@ publish = false
 [lints]
 workspace = true
 
-# The published language, which every answer that leaves this crate is
+# import-linter's contracts, read and judged in the compatible reading;
+# the published language, which every answer that leaves this crate is
 # spelled in; the engine's ports, whose word for which state of the files a
 # tree is the engine's own profile holds, and through which a tree is read;
 # the facts of a file, which a build reads its parse status and its caps
@@ -23,6 +24,7 @@ workspace = true
 # cursor of numbers and runs of bytes, through which its kept record is
 # written and read.
 [dependencies]
+compat.workspace = true
 encoded.workspace = true
 facts.workspace = true
 formats.workspace = true

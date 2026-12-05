@@ -2,30 +2,14 @@
 //! A universe that a rule names, each test against a statement of sections 1 and 4 of `docs/spec/rules.md`: the set that names it, what each form judges in it, a universe of no file, and a wider universe where the page states nothing.
 
 use crate::graph::Certainty::Certain;
-use crate::graph::{EVERY, Edge, Files, Graph, Kind};
+use crate::graph::{Edge, Files, Graph, Kind};
 use crate::rules::{
-    Breach, Forbids, Form, Identity, Judgment, Member, Plain, Proof, Rule, Side, Subject, Universe,
+    Breach, Forbids, Form, Identity, Judgment, Member, Plain, Proof, Side, Subject, Universe,
     Verdict, judge,
 };
 use crate::selector::{Node, Selector};
 
-use super::given::{files, of_files};
-
-/// Returns the rule `rule` of `form`, following every edge, of `universe`.
-fn rule(form: Form, universe: Universe) -> Rule {
-    Rule {
-        id: "rule".to_owned(),
-        form,
-        followed: EVERY.clone(),
-        universe,
-    }
-}
-
-/// Returns the rule `rule` of `form`, following every edge, that names as
-/// its universe the files at `paths`.
-fn naming(form: Form, paths: &[&str]) -> Rule {
-    rule(form, Universe::Named(Plain::paths(paths)))
-}
+use super::given::{files, naming, of_files, rule};
 
 /// Returns the graph of `files`, the file `t` a test file where it is among
 /// them, with the certain `edges`, each loading at import by an import
@@ -145,6 +129,7 @@ fn a_forbid_that_names_its_universe_judges_the_files_that_the_set_names_of_eithe
         subject: of_files(&["a", "x"]),
         to: Selector::paths(&["b"]),
         forbids: Forbids::Reaching,
+        avoiding: None,
     };
 
     let with_the_test = judge(&naming(form.clone(), &["a", "b", "t"]), &given).unwrap();
@@ -205,6 +190,7 @@ fn a_forbid_with_direct_and_an_acyclic_rule_judge_in_the_universe_that_they_name
         subject: of_files(&["a", "x"]),
         to: Selector::paths(&["b", "x", "t"]),
         forbids: Forbids::Naming,
+        avoiding: None,
     };
     let acyclic = Form::Acyclic {
         subject: of_files(&["a", "b", "x"]),
@@ -311,6 +297,7 @@ fn a_universe_that_names_no_file_leaves_a_rule_nothing_to_judge() {
             subject: of_files(&["a"]),
             to: Selector::paths(&["b"]),
             forbids: Forbids::Reaching,
+            avoiding: None,
         },
         Form::Acyclic {
             subject: of_files(&["a", "b"]),
@@ -373,6 +360,7 @@ fn a_rule_of_which_the_page_states_nothing_turns_twice_as_its_universe_widens() 
         },
         to: Selector::paths(&["a"]),
         forbids: Forbids::Reaching,
+        avoiding: None,
     };
     let once = Form::Bound {
         subject: None,
@@ -408,6 +396,7 @@ fn a_universe_named_by_kind_is_judged_as_the_universe_of_that_kind() {
             subject: of_files(&["a", "t"]),
             to: Selector::paths(&["b"]),
             forbids: Forbids::Reaching,
+            avoiding: None,
         };
         judge(&rule(form, universe), &given).unwrap()
     };
@@ -463,6 +452,7 @@ fn a_rule_is_judged_on_a_base_that_holds_none_of_its_universe_s_files() {
         subject: of_files(&["a"]),
         to: Selector::paths(&["b"]),
         forbids: Forbids::Reaching,
+        avoiding: None,
     });
     let lower = in_u(Form::Bound {
         subject: None,

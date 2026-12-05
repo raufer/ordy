@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Edge, External, ExternalId, FileId, Followed, Hop, IMPORT_STATEMENT, Role, View};
+use graph::{Cut, Edge, External, ExternalId, FileId, Followed, Hop, IMPORT_STATEMENT, Role, View};
 
 use super::Reading;
 use super::asked::Asked;
@@ -17,15 +17,19 @@ use crate::verdict::Found;
 /// a file of the member names by an edge of an import statement up to the
 /// rule's point, on the graph of the reading's positive places within the
 /// rule's universe, proved by the edge from the first of the member's files
-/// that names it, the edge that comes first where several do.
+/// that names it, the edge that comes first where several do; no edge that
+/// `cut` holds names anything (1.35).
 pub(super) fn found<R: Role>(
     asked: &Asked<'_, R>,
     rule: &Rule,
     reading: Reading,
     ask: &Ask<R>,
+    cut: &Cut<R>,
 ) -> Found<R> {
     let followed = Followed::naming(rule.followed.point(), &[IMPORT_STATEMENT]);
-    let view = asked.view(ask.universe, reading.positive(), &followed);
+    let view = asked
+        .view(ask.universe, reading.positive(), &followed)
+        .without(cut);
     let mut named: BTreeMap<(usize, FileId<R>), Edge<R>> = BTreeMap::new();
     let mut keep = |member: usize, edge: Edge<R>| {
         let first = named.entry((member, edge.to)).or_insert(edge);

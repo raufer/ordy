@@ -43,6 +43,9 @@ pub enum Form {
         /// Whether the forbid judges what its members reach or what they
         /// name.
         forbids: Forbids,
+        /// The set to avoid, where the forbid has one: a member breaches only
+        /// by a route no step of which is in it (1.32).
+        avoiding: Option<Selector>,
     },
     /// No two members of `subject` reach each other (1.6).
     Acyclic {

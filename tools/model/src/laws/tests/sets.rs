@@ -5,12 +5,14 @@
 //! edges followed, the edges that files name and a route are those of
 //! `hops.rs`, read by brute force from the graph page.
 
+use std::collections::BTreeSet;
+
 use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Kind};
 use crate::rules::{Plain, Unmatched};
 use crate::selector::Selector;
 
 use super::brute::spelled::{globbed, stands};
-use super::hops::{edges, named, routed};
+use super::hops::{Leaving, edges, leaving, named, named_outside, routed};
 
 /// A reading: the graph at a positive place, then the one at a negative
 /// place, the edges that a reach or a dependents follows for what it is not
@@ -146,39 +148,57 @@ pub(super) fn an_atom_names(set: &Selector, graph: &Graph, file: &File) -> bool 
     }
 }
 
+/// The external packages of a set, by their dotted names.
+pub(super) type Packages = BTreeSet<String>;
+
 /// Returns the files of the set that `selector` names on `graph`, read as
-/// `reading` gives, with `hand` as the member in hand: the sets of its parts,
-/// then each file of the reading's universe tested by [`holds`]; `None`
-/// where the selector names a member and none is in hand.
+/// `reading` gives, with `hand` as the member in hand, as [`nodes`] gives
+/// them; `None` where the selector names a member and none is in hand.
 pub(super) fn set(
     selector: &Selector,
     graph: &Graph,
     reading: Reading<'_>,
     hand: Option<Hand<'_>>,
 ) -> Option<Files> {
-    let of = |part: &Selector| set(part, graph, reading, hand);
+    nodes(selector, graph, reading, hand).map(|(files, _)| files)
+}
+
+/// Returns the files and the external packages of the set that `selector`
+/// names on `graph`, read as `reading` gives, with `hand` as the member in
+/// hand: the sets of its parts, then each file of the reading's universe
+/// tested by [`holds`], and each package that a file of the universe names
+/// tested by [`holds_package`]; `None` where the selector names a member
+/// and none is in hand.
+pub(super) fn nodes(
+    selector: &Selector,
+    graph: &Graph,
+    reading: Reading<'_>,
+    hand: Option<Hand<'_>>,
+) -> Option<(Files, Packages)> {
+    let of = |part: &Selector| nodes(part, graph, reading, hand);
+    let none = || (Files::new(), Packages::new());
     let parts = match selector {
         Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) | Selector::External(_) => {
-            [Files::new(), Files::new()]
+            [none(), none()]
         }
         Selector::Union(one, other) | Selector::Intersection(one, other) => [of(one)?, of(other)?],
         Selector::Difference(one, other) => [
             of(one)?,
-            set(other, graph, flipped(reading), hand.map(flip))?,
+            nodes(other, graph, flipped(reading), hand.map(flip))?,
         ],
         Selector::Reach(part, own) | Selector::Dependents(part, own) => [
             of(part)?,
             match &own.avoiding {
-                Some(avoided) => set(avoided, graph, flipped(reading), hand.map(flip))?,
-                None => Files::new(),
+                Some(avoided) => nodes(avoided, graph, flipped(reading), hand.map(flip))?,
+                None => none(),
             },
         ],
         Selector::Imports(part, _)
         | Selector::Importers(part, _)
         | Selector::Units(part)
-        | Selector::Files(part) => [of(part)?, Files::new()],
-        Selector::Member => [hand?.member.clone(), Files::new()],
-        Selector::Siblings => [hand?.siblings.clone(), Files::new()],
+        | Selector::Files(part) => [of(part)?, none()],
+        Selector::Member => [(hand?.member.clone(), Packages::new()), none()],
+        Selector::Siblings => [(hand?.siblings.clone(), Packages::new()), none()],
     };
     let hops = match selector {
         Selector::Reach(_, own) | Selector::Dependents(_, own) => {
@@ -187,10 +207,17 @@ pub(super) fn set(
                 up_to: own.when.unwrap_or(reading.2.up_to),
                 mechanisms: mechanisms.or(reading.2.mechanisms.as_ref()).cloned(),
             };
-            edges(graph, reading.0, &followed, reading.3)
+            (
+                edges(graph, reading.0, &followed, reading.3),
+                leaving(graph, &followed, reading.3),
+            )
         }
         Selector::Imports(_, own) | Selector::Importers(_, own) => {
-            named(graph, reading.0, reading.3, own.unwrap_or(reading.2.up_to))
+            let point = own.unwrap_or(reading.2.up_to);
+            (
+                named(graph, reading.0, reading.3, point),
+                named_outside(graph, reading.3, point),
+            )
         }
         Selector::Paths(_)
         | Selector::Unit(_)
@@ -202,7 +229,7 @@ pub(super) fn set(
         | Selector::Intersection(..)
         | Selector::Difference(..)
         | Selector::Member
-        | Selector::Siblings => Edges::new(),
+        | Selector::Siblings => (Edges::new(), Leaving::new()),
     };
     let mut files = Files::new();
     for file in graph
@@ -214,20 +241,31 @@ pub(super) fn set(
             files.insert(file.clone());
         }
     }
-    Some(files)
+    let mut packages = Packages::new();
+    for edge in graph
+        .externals()
+        .iter()
+        .filter(|edge| reading.3.contains(&edge.file))
+    {
+        if holds_package(selector, &edge.package, &hops, &parts) {
+            packages.insert(edge.package.clone());
+        }
+    }
+    Some((files, packages))
 }
 
 /// Returns whether `file` is in the set that `selector` names, by its
 /// operator's definition, given its parts' sets and the edges that routes
-/// take or that files name.
+/// take or that files name, between files and into packages.
 fn holds(
     selector: &Selector,
     file: &File,
     graph: &Graph,
-    hops: &Edges,
-    [one, other]: &[Files; 2],
+    (hops, out): &(Edges, Leaving),
+    [one, other]: &[(Files, Packages); 2],
 ) -> bool {
     let joins = |from: &File, to: &File| hops.contains(&(from.clone(), to.clone()));
+    let enters = |from: &File, package: &String| out.contains(&(from.clone(), package.clone()));
     match selector {
         Selector::Paths(paths) => paths.iter().any(|path| stands(path, file)),
         Selector::Unit(name) => graph
@@ -235,20 +273,87 @@ fn holds(
             .iter()
             .any(|unit| globbed(name, &unit.name) && unit.files.contains(file)),
         Selector::Kind(kind) => kind_of(graph, file) == *kind,
-        Selector::Union(..) => one.contains(file) || other.contains(file),
-        Selector::Intersection(..) => one.contains(file) && other.contains(file),
-        Selector::Difference(..) => one.contains(file) && !other.contains(file),
+        Selector::Union(..) => one.0.contains(file) || other.0.contains(file),
+        Selector::Intersection(..) => one.0.contains(file) && other.0.contains(file),
+        Selector::Difference(..) => one.0.contains(file) && !other.0.contains(file),
         Selector::Reach(..) => one
+            .0
             .iter()
-            .any(|start| routed_past(hops, start, file, other)),
-        Selector::Dependents(..) => one.iter().any(|end| routed_past(hops, file, end, other)),
-        Selector::Imports(..) => one.iter().any(|start| joins(start, file)),
-        Selector::Importers(..) => one.iter().any(|end| joins(file, end)),
-        Selector::Member | Selector::Siblings | Selector::Files(_) => one.contains(file),
+            .any(|start| routed_past(hops, start, file, &other.0)),
+        Selector::Dependents(..) => {
+            one.0
+                .iter()
+                .any(|end| routed_past(hops, file, end, &other.0))
+                || one.1.iter().any(|package| {
+                    out.iter().any(|(last, into)| {
+                        into == package
+                            && (last == file || !other.0.contains(last))
+                            && routed_past(hops, file, last, &other.0)
+                    })
+                })
+        }
+        Selector::Imports(..) => one.0.iter().any(|start| joins(start, file)),
+        Selector::Importers(..) => {
+            one.0.iter().any(|end| joins(file, end))
+                || one.1.iter().any(|package| enters(file, package))
+        }
+        Selector::Member | Selector::Siblings | Selector::Files(_) => one.0.contains(file),
         Selector::Units(_) => graph.units().iter().any(|unit| {
-            unit.files.contains(file) && unit.files.iter().any(|held| one.contains(held))
+            unit.files.contains(file) && unit.files.iter().any(|held| one.0.contains(held))
         }),
         Selector::External(_) => false,
+    }
+}
+
+/// Returns whether the external package `package`, which a file of the
+/// universe names, is in the set that `selector` names, by its operator's
+/// definition: an `ext:` names a package whose dotted name opens with its
+/// whole parts; a reach holds a package of its argument and one that a
+/// route from a file of it enters by its last hop, past what it avoids; a
+/// dependents holds a package of its argument alone, since nothing is
+/// reached from a package; an imports holds one that a file of its
+/// argument names; and a path, a unit, a kind, the member in hand, an
+/// importers, units and files hold none (1.14, 3.17 to 3.20 and 7.3 of the
+/// selector page).
+fn holds_package(
+    selector: &Selector,
+    package: &str,
+    (hops, out): &(Edges, Leaving),
+    [one, other]: &[(Files, Packages); 2],
+) -> bool {
+    let held = |set: &(Files, Packages)| set.1.contains(package);
+    match selector {
+        Selector::External(name) => {
+            let (name, package): (Vec<&str>, Vec<&str>) =
+                (name.split('.').collect(), package.split('.').collect());
+            package.len() >= name.len() && package.iter().zip(&name).all(|(a, b)| a == b)
+        }
+        Selector::Union(..) => held(one) || held(other),
+        Selector::Intersection(..) => held(one) && held(other),
+        Selector::Difference(..) => held(one) && !held(other),
+        Selector::Reach(..) => {
+            held(one)
+                || one.0.iter().any(|start| {
+                    out.iter().any(|(last, into)| {
+                        into == package
+                            && (last == start || !other.0.contains(last))
+                            && routed_past(hops, start, last, &other.0)
+                    })
+                })
+        }
+        Selector::Dependents(..) => held(one),
+        Selector::Imports(..) => one
+            .0
+            .iter()
+            .any(|start| out.contains(&(start.clone(), package.to_owned()))),
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::Member
+        | Selector::Siblings
+        | Selector::Importers(..)
+        | Selector::Units(_)
+        | Selector::Files(_) => false,
     }
 }
 

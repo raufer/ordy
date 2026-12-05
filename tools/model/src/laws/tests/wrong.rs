@@ -8,7 +8,7 @@ use crate::laws::{Implementation, Model};
 use crate::rules::{
     self, Breach, Declared, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, State, read,
 };
-use crate::selector::{Reading, Selector, Unbound};
+use crate::selector::{Node, Reading, Selector, Unbound};
 
 pub(super) mod chains;
 pub(super) mod declared;
@@ -227,7 +227,7 @@ impl Implementation for GivenOrder {
             if let (
                 Identity::Forbid {
                     member: Member::File(member),
-                    reached,
+                    reached: Node::File(reached),
                     ..
                 },
                 Proof::Chain(chain),

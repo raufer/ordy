@@ -119,10 +119,8 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         &self,
         file: FileId<R>,
     ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
-        let outward = self.outward.filter(|_| self.view.holds(file));
-        self.graph()
-            .externals_from(file)
-            .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
+        let follows = self.view.follows_out(self.outward, file);
+        self.graph().externals_from(file).filter(follows)
     }
 
     /// Returns the followed edges from `file` into `package`: none from a
@@ -132,10 +130,10 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         file: FileId<R>,
         package: ExternalId<R>,
     ) -> impl Iterator<Item = External<R>> + use<'bytes, R> {
-        let outward = self.outward.filter(|_| self.view.holds(file));
+        let follows = self.view.follows_out(self.outward, file);
         self.graph()
             .externals_between(file, package)
-            .filter(move |edge| outward.is_some_and(|point| point.includes(edge.loads)))
+            .filter(follows)
     }
 
     /// Returns the external packages that `file` has a followed edge into.
@@ -150,14 +148,14 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
     /// `packages`, in the order of their paths: from the edges into each
     /// package, which the graph's snapshot derives on the first ask.
     fn importing(&self, packages: &Row<ExternalId<R>>) -> Row<FileId<R>> {
-        let Some(point) = self.outward else {
+        if self.outward.is_none() {
             return Row::none();
-        };
+        }
         let graph = self.graph();
         packages
             .iter()
             .flat_map(|package| graph.externals_to(package))
-            .filter(|edge| point.includes(edge.loads) && self.view.holds(edge.from))
+            .filter(|edge| self.view.follows_out(self.outward, edge.from)(edge))
             .map(|edge| edge.from)
             .collect()
     }

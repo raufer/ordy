@@ -3,6 +3,7 @@
 
 use crate::graph::{File, Files, Graph};
 use crate::rules::{Breach, Identity, Member, Proof, Rule, Universe};
+use crate::selector::Node;
 
 use crate::laws::harness::Case;
 use crate::laws::held::{law, met, refused};
@@ -133,15 +134,20 @@ fn judges_nothing_outside(
 }
 
 /// Returns each file that `breach` names: its member where the member is a
-/// file, the file it reached, and each file of its proof.
+/// file, the file it reached, and each file of its proof, and no external
+/// package, which ends the chain of a forbid that reaches one.
 fn named(breach: &Breach) -> Vec<&File> {
     let mut files = Vec::new();
+    let mut package = false;
     match &breach.identity {
         Identity::Forbid {
             member, reached, ..
         } => {
             files.extend(file_of(member));
-            files.push(reached);
+            match reached {
+                Node::File(file) => files.push(file),
+                Node::External(_) => package = true,
+            }
         }
         Identity::Acyclic { first, second, .. } => {
             files.extend(file_of(first));
@@ -150,7 +156,10 @@ fn named(breach: &Breach) -> Vec<&File> {
         Identity::Bound { member, .. } => files.extend(member.as_ref().and_then(file_of)),
     }
     match &breach.proof {
-        Proof::Chain(chain) => files.extend(chain),
+        Proof::Chain(chain) => {
+            let ends = chain.len().saturating_sub(usize::from(package));
+            files.extend(chain.iter().take(ends));
+        }
         Proof::Cycle { there, back } => files.extend(there.iter().chain(back)),
         Proof::Over { counted, .. } => files.extend(counted),
         Proof::Under { .. } => {}

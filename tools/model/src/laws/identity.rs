@@ -3,6 +3,7 @@
 
 use crate::graph::Graph;
 use crate::rules::{Form, Identity, Member, Rule};
+use crate::selector::Node;
 
 use super::harness::Case;
 use super::held::{law, met, refused};
@@ -13,7 +14,8 @@ use super::strategy::{self, Mix};
 /// Holds, on one case, the identities of section 2's table of the rules
 /// page, on every size of graph that [`strategy::graph`] draws: each breach
 /// of a rule of [`strategy::rule`] names the rule's id, the form of its
-/// rule, a bound's side, members and files of the graph, and an acyclic
+/// rule, a bound's side, members and files of the graph, a forbid's
+/// external package one that a file of the graph names, and an acyclic
 /// pair with the member whose name comes first by code point first. No
 /// brute force is asked. A case meets the law's premise where the rule has
 /// a breach, and could fail where a breach is an acyclic pair or a bound's,
@@ -78,7 +80,15 @@ fn canonical(identity: &Identity, rule: &Rule, graph: &Graph) -> (bool, bool) {
             },
             Form::Forbid { .. },
         ) => (
-            *id == rule.id && of_graph(member) && graph.files().contains(reached),
+            *id == rule.id
+                && of_graph(member)
+                && match reached {
+                    Node::File(file) => graph.files().contains(file),
+                    Node::External(package) => graph
+                        .externals()
+                        .iter()
+                        .any(|edge| edge.package == *package),
+                },
             true,
         ),
         (

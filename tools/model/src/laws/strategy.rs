@@ -4,7 +4,8 @@
 use std::collections::BTreeSet;
 
 use crate::graph::{
-    Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Mechanism, Point, Unit,
+    Certainty, Edge, External, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Mechanism, Point,
+    Unit,
 };
 use crate::rules::{Forbids, Form, Grain, Rule, Side, Subject};
 use crate::selector::{Own, Selector};
@@ -45,11 +46,25 @@ pub enum Mix {
 /// the edges that a rule or a selector follows.
 pub const MECHANISMS: [&str; 3] = [IMPORT_STATEMENT, "parent package", "folded string"];
 
+/// The external packages that the files of [`graph`] may name, each by
+/// its import root alone, since a dotted name needs a namespace package of
+/// the codebase and the drawn files stand in none (2.26 of
+/// `docs/spec/graph.md`): two, of which one's name begins with the other's
+/// and is not under it, and one apart (1.14 of `docs/spec/selector.md`).
+const PACKAGES: [&str; 3] = ["google", "googleapis", "httpx"];
+
+/// The names that [`outside`] gives an external package by: those of
+/// [`PACKAGES`], and one that no file names.
+const OUTSIDE: [&str; 4] = ["google", "googleapis", "httpx", "absent"];
+
 /// Returns a graph of two to six files, `m0.py` to `m5.py`, an edge between
 /// two distinct files once in three, and each file in one of three units or
 /// in none, each case as likely; each edge's certainty, hop word and mechanism
 /// are drawn as [`edge`] draws them, its hop word and mechanism after the
-/// units; and then each file a test file once in four.
+/// units; then each file a test file once in four; and last, from each file
+/// once in four, an edge into one of the external packages `google`,
+/// `googleapis` and `httpx`, each as likely, with a hop word drawn as
+/// [`edge`] draws one.
 #[must_use]
 pub fn graph(random: &mut Random, mix: Mix) -> Graph {
     let files: Vec<String> = (0..2 + random.below(5))
@@ -80,7 +95,20 @@ pub fn graph(random: &mut Random, mix: Mix) -> Graph {
         (edge.loads, edge.mechanism) = facts(random);
     }
     let tests = files.iter().filter(|_| random.one_in(4)).cloned().collect();
-    Graph::unchecked(files, given, units).tested(tests)
+    let mut externals = Vec::new();
+    for file in &files {
+        if random.one_in(4) {
+            let package = random.pick(&PACKAGES).copied().unwrap_or_default();
+            externals.push(External {
+                file: file.clone(),
+                package: package.to_owned(),
+                loads: facts(random).0,
+            });
+        }
+    }
+    Graph::unchecked(files, given, units)
+        .tested(tests)
+        .leading_out(externals)
 }
 
 /// Returns an edge from `from` to `to`: of a certainty that is always
@@ -275,9 +303,11 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
 /// stands at a negative place, of [`at_a_negative_place`]; otherwise a
 /// forbid, an acyclic rule or one side of a bound, each as likely. A bound
 /// has a subject twice in three times, either side, and a limit of zero to
-/// three files. The rule follows the edges that [`followed`] draws; a forbid
-/// then says `direct = true` once in three; and the rule's universe is that
-/// of [`universe`].
+/// three files. A forbid's second set is given, once in two, an external
+/// package that [`graph`] draws, or one that no file names, at either sign.
+/// The rule follows the edges that [`followed`] draws; a forbid then says
+/// `direct = true` once in three; and the rule's universe is that of
+/// [`universe`].
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     let mut form = if random.one_in(3) {
@@ -286,7 +316,10 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
         match random.below(3) {
             0 => Form::Forbid {
                 subject: subject(random, graph),
-                to: selector(random, graph, 2, Hand::Member),
+                to: {
+                    let to = selector(random, graph, 2, Hand::Member);
+                    outside(random, to)
+                },
                 forbids: Forbids::Reaching,
             },
             1 => Form::Acyclic {
@@ -325,6 +358,25 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
         form,
         followed,
         universe: universe(random, graph),
+    }
+}
+
+/// Returns `to`, a forbid's second set, as it is once in two, and otherwise
+/// with an external package of [`PACKAGES`], or `ext:absent`, each as
+/// likely, at either sign: the package alone, joined to it, the
+/// intersection of its reach with the package, its reach less the package,
+/// or the package less it, each as likely.
+fn outside(random: &mut Random, to: Selector) -> Selector {
+    if random.one_in(2) {
+        return to;
+    }
+    let package = Selector::external(random.pick(&OUTSIDE).copied().unwrap_or_default());
+    match random.below(5) {
+        0 => package,
+        1 => Selector::union(to, package),
+        2 => Selector::intersection(Selector::reach(to), package),
+        3 => Selector::difference(Selector::reach(to), package),
+        _ => Selector::difference(package, to),
     }
 }
 

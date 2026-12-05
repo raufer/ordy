@@ -7,7 +7,7 @@ use super::given::{PLANTED, Unlisting, Unsigned, pages, planted};
 use crate::case::checked;
 
 /// The breach of the planted case, as a failure writes it.
-const BREACH: &str = r#"Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }"#;
+const BREACH: &str = r#"Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }"#;
 
 /// The failures of the case `text` at `planted.md`, on `implementation`.
 fn failures(text: &str, implementation: &dyn Implementation) -> Vec<String> {
@@ -75,7 +75,7 @@ fn a_verdict_where_a_base_is_named_and_a_breach_s_certainty_are_each_compared() 
     assert_eq!(
         failures(&uncertain, &Model),
         [format!(
-            r#"planted.md:20: The implementation gives no such breach: the case expects Breach {{ identity: Forbid {{ rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }}, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Possible }} None, and for its identity the implementation gives Some(({BREACH}, None))."#
+            r#"planted.md:20: The implementation gives no such breach: the case expects Breach {{ identity: Forbid {{ rule: "a-reaches-no-c", member: File("a.py"), reached: File("c.py") }}, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Possible }} None, and for its identity the implementation gives Some(({BREACH}, None))."#
         )]
     );
 }

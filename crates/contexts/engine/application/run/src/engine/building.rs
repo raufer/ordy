@@ -6,7 +6,7 @@ use std::path::Path;
 use compat::{FILES, Given, Options};
 use graph::{BuildError, Builder, Direction, Graph, Head, Snapshot};
 use ports::{
-    Cache, Caches, NotATree, Parser, Projects, Tree, TreeError, TreePath, WorkingTrees,
+    Cache, Caches, NotATree, Parser, Projects, Revisions, Tree, TreeError, TreePath, WorkingTrees,
     read_through,
 };
 
@@ -67,9 +67,24 @@ fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
             folder,
             why: format!("{what}: {why}"),
         },
-        refused @ (TreeError::NoSuchRevision { .. }
-        | TreeError::Shallow { .. }
-        | TreeError::Outside { .. }
+        TreeError::NoSuchRevision { revision } => Unanswered::NoSuchRevision { folder, revision },
+        TreeError::Shallow { revision } => Unanswered::ShallowHistory { folder, revision },
+        TreeError::MissingObjects { revision, path } => Unanswered::MissingObjects {
+            folder,
+            revision,
+            path: path.map(|path| path.to_string()),
+        },
+        TreeError::InvalidPath {
+            revision,
+            path,
+            why,
+        } => Unanswered::InvalidPath {
+            folder,
+            revision,
+            path,
+            why,
+        },
+        refused @ (TreeError::Outside { .. }
         | TreeError::NoSuchFile { .. }
         | TreeError::NotAFile { .. }
         | TreeError::Beneath { .. }) => Unanswered::Unreadable {
@@ -176,7 +191,10 @@ fn contracts(
             file: (*name).to_owned(),
             why,
         };
-        let given = if Path::new(name).extension().is_some_and(|extension| extension == "toml") {
+        let given = if Path::new(name)
+            .extension()
+            .is_some_and(|extension| extension == "toml")
+        {
             Given::Toml(projects.tool(&bytes, TOOL).map_err(unread)?)
         } else {
             let text =
@@ -205,7 +223,38 @@ where
     J: Projects,
     C: Caches,
 {
-    /// Returns the graph of the tree `tree`, the working tree at `folder`, listed with the memory of its folders that the last run of its place kept and keeping its own, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with what its codebase says beside its facts and what linking found: the graph that the last run of the tree's place kept, where the key of what linking reads is the one that it was kept under; else the codebase read, each file by the parser or taken from what an earlier run of the place kept, which this run keeps in its turn, linked and frozen, and kept with its key for the next run. The one step that a profile and every question share.
+    /// Returns the cache of the facts of `tree`, standing at `place`: that of the fixed revisions of its repository, where a history holds its files, else that of its place.
+    fn cache_of(&self, tree: &impl Tree, place: &ports::Place) -> Option<C::Cache> {
+        let (caches, extractor) = (&self.outside.caches, self.outside.parser.extractor());
+        match tree.files_id() {
+            Some(_) => caches.of_revisions(&place.repository, extractor),
+            None => caches.at(place, extractor),
+        }
+    }
+
+    /// Returns the entries that `tree` lists, given the memory of its folders that the last run of its place kept, where the tree is no fixed revision's, and keeping the memory of this listing where a folder was read anew: what the write did changes no answer.
+    ///
+    /// # Errors
+    ///
+    /// The tree's refusal.
+    fn listed_of(&self, tree: &impl Tree) -> Result<Vec<ports::Entry>, TreeError> {
+        let (caches, extractor) = (&self.outside.caches, self.outside.parser.extractor());
+        let begun = caches.begun();
+        let place = tree.place().filter(|_| tree.files_id().is_none());
+        if let Some(memory) = place
+            .as_ref()
+            .and_then(|place| caches.folders(place, extractor))
+        {
+            tree.recall(&memory, begun);
+        }
+        let entries = tree.entries()?;
+        if let (Some(place), Some(memory)) = (&place, tree.memory(begun)) {
+            let _ = caches.keep_folders(place, extractor, &memory);
+        }
+        Ok(entries)
+    }
+
+    /// Returns the graph of the tree `tree`, the working tree at `folder` or a fixed revision of the repository there, listed with the memory of its folders that the last run of its place kept and keeping its own, linked under the roots `given`, or under those that its projects state or that are inferred from them where none is given, with what its codebase says beside its facts and what linking found: the graph that the last run of the tree's place kept, where the key of what linking reads is the one that it was kept under, or that a run kept of a fixed revision that holds the same files under the same context; else the codebase read, each file by the parser or taken from what an earlier run of the place, or of a fixed revision of its repository, kept, which this run keeps in its turn, linked and frozen, and kept with its key for the next run. The one step that a profile and every question share.
     ///
     /// # Errors
     ///
@@ -214,33 +263,24 @@ where
     /// fault of the engine's own, a root given that holds no file or a
     /// project's folder found twice, neither of which a command line
     /// gives, or when what it links makes no graph.
-    fn built(
+    fn built<T: Tree + Sync>(
         &self,
         folder: &str,
-        tree: &W::Tree,
+        tree: &T,
         given: &[String],
     ) -> Result<(Snapshot, Said, Linked), Unanswered> {
         let outside = &self.outside;
         let refused = |refused: NotRead| not_read(folder, refused);
-        let place = tree.place();
-        let extractor = outside.parser.extractor();
-        let begun = outside.caches.begun();
-        // The tree is given the memory of its folders that the last run of its place kept, and keeps the memory of this listing where a folder was read anew: what the write did changes no answer.
-        if let Some(memory) = place
-            .as_ref()
-            .and_then(|place| outside.caches.folders(place, extractor))
-        {
-            tree.recall(&memory, begun);
-        }
-        let entries = tree.entries().map_err(|error| refused(error.into()))?;
-        if let (Some(place), Some(memory)) = (&place, tree.memory(begun)) {
-            let _ = outside.caches.keep_folders(place, extractor, &memory);
-        }
+        let (place, files) = (tree.place(), tree.files_id());
+        let entries = self
+            .listed_of(tree)
+            .map_err(|error| refused(error.into()))?;
         let through = read_through(&entries).map_err(|error| refused(error.into()))?;
         let listed = build::listed(&through);
-        let context = build::context(extractor, outside.projects.reader(), given);
+        let context = build::context(outside.parser.extractor(), outside.projects.reader(), given);
         let here = place.as_ref().map(|place| Here {
             place,
+            files: files.as_deref(),
             context: &context,
             tree,
             entries: &entries,
@@ -267,9 +307,7 @@ where
                 return Ok((taken.snapshot, said, Linked { found, statements }));
             }
         };
-        let cache = place
-            .as_ref()
-            .and_then(|place| outside.caches.at(place, extractor));
+        let cache = place.as_ref().and_then(|place| self.cache_of(tree, place));
         let (parser, projects) = (&outside.parser, &outside.projects);
         let read = build::read_listed(
             &listed,
@@ -326,17 +364,22 @@ impl<W, P, J, C> Engine for Building<W, P, J, C>
 where
     W: WorkingTrees + Send + Sync,
     W::Tree: Sync,
+    <W::History as Revisions>::Tree: Sync,
     P: Parser + Send + Sync,
     J: Projects + Send + Sync,
     C: Caches + Send + Sync,
 {
     fn profile(&self, asked: &Asked) -> Result<Profile, Unanswered> {
         let folder = asked.folder();
-        let tree = self
-            .outside
-            .trees
-            .working_tree(Path::new(folder))
-            .map_err(|refused| unanswered(folder, refused))?;
+        let refused = |refused| unanswered(folder, refused);
+        let trees = &self.outside.trees;
+        if let Some(name) = asked.revision() {
+            let history = trees.history(Path::new(folder)).map_err(refused)?;
+            let tree = history.tree(name).map_err(refused)?;
+            let (snapshot, said, linked) = self.built(folder, &tree, asked.roots())?;
+            return Ok(build::profiled(&snapshot, &said, &linked, tree.revision()));
+        }
+        let tree = trees.working_tree(Path::new(folder)).map_err(refused)?;
         let (snapshot, said, linked) = self.built(folder, &tree, asked.roots())?;
         Ok(build::profiled(&snapshot, &said, &linked, tree.revision()))
     }

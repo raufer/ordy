@@ -168,6 +168,26 @@ fn every_reason_has_the_page_s_code_and_declared_keys() {
                 Code::InvalidInput,
                 vec!["option", "selector"]
             ),
+            (
+                "no_such_revision",
+                Code::NotFound,
+                vec!["folder", "revision"]
+            ),
+            (
+                "shallow_history",
+                Code::NotFound,
+                vec!["folder", "revision"]
+            ),
+            (
+                "missing_objects",
+                Code::Generic,
+                vec!["folder", "revision", "path"]
+            ),
+            (
+                "invalid_path",
+                Code::InvalidInput,
+                vec!["folder", "revision", "path", "why"]
+            ),
             ("no_contract_file", Code::NotFound, vec!["folder", "file"]),
             (
                 "invalid_contract_file",
@@ -210,6 +230,10 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::InvalidPoint => Refusal::invalid_point("a", "b"),
             Reason::InvalidSelector => Refusal::invalid_selector("a", "b", "c"),
             Reason::NamesNothing => Refusal::names_nothing("a", "b"),
+            Reason::NoSuchRevision => Refusal::no_such_revision("a", "b"),
+            Reason::ShallowHistory => Refusal::shallow_history("a", "b"),
+            Reason::MissingObjects => Refusal::missing_objects("a", "b", "c"),
+            Reason::InvalidPath => Refusal::invalid_path("a", "b", "c", "d"),
             Reason::NoContractFile => Refusal::no_contract_file("a", "b"),
             Reason::InvalidContractFile => Refusal::invalid_contract_file("a", "b"),
         };

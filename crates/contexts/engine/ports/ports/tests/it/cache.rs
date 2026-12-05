@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The in-memory form of a cache, held to the suite of the cache.
+//! The in-memory form of a cache, held to the suite of the cache, and
+//! what it keeps of a repository's fixed revisions.
 
-use ordy_ports::MemoryCaches;
+use facts::ContentId;
+use ordy_ports::{Cache, Caches, GraphKey, Kept, MemoryCaches, Place, Stamp, Stored, TreePath};
 use ports_suite::cache::{
-    assert_keeps_a_graph_for_the_next_run, assert_keeps_each_place_apart,
+    EXTRACTOR, assert_keeps_a_graph_for_the_next_run, assert_keeps_each_place_apart,
     assert_keeps_folders_for_the_next_run, assert_keeps_for_the_next_run,
     assert_keeps_from_threads, assert_trusts_a_stamp_only_once_settled,
 };
@@ -87,4 +89,97 @@ fn the_caches_in_memory_keep_a_graph_for_the_next_run() {
 #[test]
 fn the_caches_in_memory_keep_the_memory_of_folders_for_the_next_run() {
     assert_keeps_folders_for_the_next_run(&MemoryCaches::new());
+}
+
+/// Returns the id of the files of the `number`th revision, 40 hexadecimal digits.
+fn files_of(number: u64) -> String {
+    format!("{number:040x}")
+}
+
+/// The caches in memory keep the graphs of the eight fixed revisions read most recently, each under the id of its files and its key.
+///
+/// Scenario: caches in memory keep the graphs of the files `0` to `7` of one repository; the graph of `0` is read; the graph of `8` is kept; each is then asked for, and the graph of `0` under another context and for another repository.
+///
+/// Expected behavior:
+/// - each graph is written;
+/// - the graph of `1`, read longest ago, is given none, and every other of the nine is given back;
+/// - another context and another repository are given none.
+#[test]
+fn the_caches_in_memory_keep_the_eight_fixed_revisions_read_most_recently() {
+    let caches = MemoryCaches::new();
+    let repository = std::path::Path::new("/a/repository");
+    let key = |context: &[u8]| GraphKey {
+        extractor: EXTRACTOR,
+        context: ContentId::of(context),
+    };
+    let mut written = Vec::new();
+    for number in 0..8 {
+        written.push(caches.keep_revision_graph(repository, &files_of(number), &key(b"c"), b"g"));
+    }
+
+    let read = caches.revision_graph(repository, &files_of(0), &key(b"c"));
+    written.push(caches.keep_revision_graph(repository, &files_of(8), &key(b"c"), b"g"));
+
+    assert!(
+        written.iter().all(|stored| *stored == Stored::Written),
+        "{written:?}"
+    );
+    assert_eq!(read.as_deref(), Some(&b"g"[..]));
+    let given: Vec<u64> = (0..9)
+        .filter(|number| {
+            caches
+                .revision_graph(repository, &files_of(*number), &key(b"c"))
+                .is_some()
+        })
+        .collect();
+    assert_eq!(given, [0, 2, 3, 4, 5, 6, 7, 8]);
+    assert_eq!(
+        caches.revision_graph(repository, &files_of(0), &key(b"other")),
+        None
+    );
+    let other = std::path::Path::new("/another");
+    assert_eq!(caches.revision_graph(other, &files_of(0), &key(b"c")), None);
+}
+
+/// The fixed revisions of a repository share one cache of facts, which reads the facts of the repository's newest tree beside its own.
+///
+/// Scenario: caches in memory keep, for a tree of a repository, the facts of `a.py`; a run of a fixed revision finds them by content id, and keeps `a.py` as read and `b.py` as made, each with a stamp; a second run of a fixed revision asks for each by its stamp.
+///
+/// Expected behavior:
+/// - the first run of a fixed revision finds the facts of `a.py`, and writes;
+/// - the second gives the facts of `a.py` and of `b.py` by their stamps.
+#[test]
+fn the_fixed_revisions_share_one_cache_that_reads_the_newest_tree_beside_it() {
+    let caches = MemoryCaches::new();
+    let repository = std::path::PathBuf::from("/a/repository");
+    let place = Place {
+        repository: repository.clone(),
+        tree: repository.join("tree"),
+    };
+    let (a, b) = (
+        TreePath::new("a.py").unwrap(),
+        TreePath::new("b.py").unwrap(),
+    );
+    let (of_a, of_b) = (ContentId::of(b"a"), ContentId::of(b"b"));
+    let (held_a, held_b) = (
+        Stamp::held(&[1; 20]).unwrap(),
+        Stamp::held(&[2; 20]).unwrap(),
+    );
+    let tree = caches.at(&place, EXTRACTOR).unwrap();
+    tree.keep(&a, None, of_a, Kept::Made(b"facts of a".to_vec()));
+    let _ = tree.write();
+
+    let fixed = caches.of_revisions(&repository, EXTRACTOR).unwrap();
+    let found = fixed.by_content(&of_a).map(<[u8]>::to_vec);
+    fixed.keep(&a, Some(held_a), of_a, Kept::AsRead);
+    fixed.keep(&b, Some(held_b), of_b, Kept::Made(b"facts of b".to_vec()));
+    let written = fixed.write();
+    let next = caches.of_revisions(&repository, EXTRACTOR).unwrap();
+
+    assert_eq!(
+        (found.as_deref(), written),
+        (Some(&b"facts of a"[..]), Stored::Written)
+    );
+    assert_eq!(next.by_stamp(&a, &held_a), Some(&b"facts of a"[..]));
+    assert_eq!(next.by_stamp(&b, &held_b), Some(&b"facts of b"[..]));
 }

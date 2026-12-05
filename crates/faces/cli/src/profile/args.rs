@@ -6,6 +6,9 @@ use serde_json::{Map, Value};
 
 use crate::line::echo;
 
+/// The option that names the revision whose files are read.
+pub(crate) const AT: &str = "--at";
+
 /// Returns the folder that `words` name, the words joined by one space, or nothing when there is no word.
 fn folder(words: &[String]) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
@@ -20,7 +23,15 @@ pub(crate) fn resolve(words: &[String]) -> Map<String, Value> {
     args
 }
 
-/// Returns the graph that `words` ask of: the one of the folder that they name, whole, or of the current folder when there is no word.
-pub(crate) fn asked(words: &[String]) -> Asked {
-    folder(words).map_or_else(Asked::here, Asked::at)
+/// Returns the graph that `words` and `options` ask of: the one of the folder that the words name, whole, or of the current folder when there is no word; of the files at the revision that `--at` names, whole, where it is given, and else of the files as they stand.
+pub(crate) fn asked(words: &[String], options: &[(String, String)]) -> Asked {
+    let asked = folder(words).map_or_else(Asked::here, Asked::at);
+    let revision = options
+        .iter()
+        .find(|(name, _)| name == AT)
+        .map(|(_, value)| value.clone());
+    match revision {
+        Some(name) => asked.at_revision(name),
+        None => asked,
+    }
 }

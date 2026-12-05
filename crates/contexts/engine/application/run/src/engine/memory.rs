@@ -23,10 +23,12 @@ enum Of {
 /// It answers what it was given and composes nothing: a question that it
 /// was given no answer for is refused as the profile of its folder was
 /// given as refused, and a folder that it was given nothing for is not
-/// there.
+/// there. A profile at a revision is answered as it was given for that
+/// folder and revision, and else as the profile of the folder.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InMemory {
     answers: BTreeMap<String, Result<Profile, Unanswered>>,
+    at_revisions: BTreeMap<(String, String), Result<Profile, Unanswered>>,
     chains: BTreeMap<(String, Question), Result<Chain, Unasked>>,
     members: BTreeMap<(String, Of, Question), Result<Members, Unasked>>,
     checks: BTreeMap<(String, Option<String>), Result<Checked, Unchecked>>,
@@ -38,6 +40,7 @@ impl InMemory {
     pub const fn new() -> Self {
         Self {
             answers: BTreeMap::new(),
+            at_revisions: BTreeMap::new(),
             chains: BTreeMap::new(),
             members: BTreeMap::new(),
             checks: BTreeMap::new(),
@@ -55,6 +58,19 @@ impl InMemory {
     #[must_use]
     pub fn with_unanswered(mut self, folder: impl Into<String>, unanswered: Unanswered) -> Self {
         self.answers.insert(folder.into(), Err(unanswered));
+        self
+    }
+
+    /// Returns the engine with `unanswered` as why the profile of the graph under `folder` at the revision `revision` has no answer, in place of what stood there.
+    #[must_use]
+    pub fn with_unanswered_at(
+        mut self,
+        folder: impl Into<String>,
+        revision: impl Into<String>,
+        unanswered: Unanswered,
+    ) -> Self {
+        self.at_revisions
+            .insert((folder.into(), revision.into()), Err(unanswered));
         self
     }
 
@@ -137,8 +153,11 @@ fn absent(asked: &Asked) -> Unanswered {
 
 impl Engine for InMemory {
     fn profile(&self, asked: &Asked) -> Result<Profile, Unanswered> {
-        self.answers
-            .get(asked.folder())
+        let at = asked
+            .revision()
+            .map(|revision| (asked.folder().to_owned(), revision.to_owned()));
+        at.and_then(|at| self.at_revisions.get(&at))
+            .or_else(|| self.answers.get(asked.folder()))
             .cloned()
             .unwrap_or_else(|| Err(absent(asked)))
     }

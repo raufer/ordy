@@ -55,6 +55,7 @@ fn planted(lie: Lie) -> Planted {
 
 impl WorkingTrees for Planted {
     type Tree = MemoryTree;
+    type History = ports::MemoryRevisions;
 
     fn working_tree(&self, folder: &Path) -> Result<MemoryTree, TreeError> {
         let named = folder.display().to_string();

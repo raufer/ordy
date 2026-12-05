@@ -19,7 +19,8 @@
 //! `reading.rs` what one tree remembers and what it looks at again,
 //! `memory/` the memory of a tree's folders that one tree keeps for the
 //! next,
-//! `stamp.rs` where a tree stands and each file's stamp;
+//! `stamp.rs` where a tree stands and each file's stamp; `revision/` the
+//! tree at a fixed revision, read with no checkout;
 //! `home.rs` writes a user's files and lists a working tree, `git.rs`
 //! runs the program, and `room.rs` says where the folders are made. The
 //! prepared trees hold links, which the tests make on Unix.
@@ -48,6 +49,8 @@ mod place;
 mod reading;
 #[cfg(unix)]
 mod repository;
+#[cfg(unix)]
+mod revision;
 #[cfg(unix)]
 mod room;
 #[cfg(unix)]

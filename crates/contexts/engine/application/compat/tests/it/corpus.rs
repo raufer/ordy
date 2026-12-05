@@ -101,7 +101,10 @@ fn read(text: &str) -> (Listed, Vec<Run>) {
 /// how many pairs and nominated imports are held. An exhaustive
 /// `layers` contract that import-linter judged is not judged here (4.3 of
 /// `docs/spec/compat.md`).
-#[expect(clippy::unwrap_used, reason = "a case file that does not read as the recorder writes it fails the test, as an assertion does: only the tests read it")]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a case file that does not read as the recorder writes it fails the test, as an assertion does: only the tests read it"
+)]
 fn differing(text: &str) -> (Vec<String>, usize) {
     let (modules, runs) = read(text);
     let snapshot = built(&modules);

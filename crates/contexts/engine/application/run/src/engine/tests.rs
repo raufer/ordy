@@ -29,6 +29,7 @@ mod marked;
 mod possible;
 mod questions;
 mod refused;
+mod revisions;
 
 /// Returns a profile of `source` source files and nothing else.
 fn of(source: u64) -> Profile {

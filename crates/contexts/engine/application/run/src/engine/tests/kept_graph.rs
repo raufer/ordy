@@ -84,6 +84,7 @@ impl Tree for Stamped {
 
 impl WorkingTrees for Stamped {
     type Tree = Self;
+    type History = ports::MemoryRevisions;
 
     fn working_tree(&self, _: &Path) -> Result<Self, TreeError> {
         Ok(self.clone())

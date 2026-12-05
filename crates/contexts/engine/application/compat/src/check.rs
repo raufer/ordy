@@ -3,14 +3,35 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Certainty, Cut, Node, Role, View};
+use graph::{Certainty, Cut, Graph, Node, Role, View};
 use rules::{Breach, Forbidden, Member, Proof, judge_all_without};
 
-use crate::contract::Contract;
+use crate::contract::{Contract, made};
 use crate::modules::{Modules, package_of};
 use crate::nominate::Imports;
+use crate::options::Options;
 use crate::report::{Checked, Pair, Report, Verdict};
 use crate::translate::{Paired, Session, Side, Translated, translated, within};
+
+/// Returns the contracts of `options` checked on `graph`.
+///
+/// # Errors
+///
+/// Why no contract is checked, as import-linter stops: no root package
+/// named, or one that the codebase does not hold.
+pub fn check<R: Role>(graph: &Graph<'_, R>, options: &Options) -> Result<Report, String> {
+    let modules = Modules::of(graph);
+    let external = options.says("include_external_packages");
+    let excluded = options.says("exclude_type_checking_imports");
+    let session = Session::of(&modules, options.roots(), (external, excluded))?;
+    let custom = options.custom();
+    let contracts: Vec<Contract> = options
+        .contracts
+        .iter()
+        .map(|declared| made(declared, &custom))
+        .collect();
+    Ok(checked(&modules, &session, &contracts))
+}
 
 /// Returns the modules on `side` that `node` is of.
 fn named<R: Role>(modules: &Modules<'_, '_, R>, side: &Side, node: Node<R>) -> Vec<String> {
@@ -200,7 +221,8 @@ fn one<R: Role>(
         } => {
             checked.ignored = ignored;
             checked.warnings = warnings;
-            let cut_imports = (!cut.is_empty()).then(|| Imports::of(modules, &view.clone().without(&cut)));
+            let cut_imports =
+                (!cut.is_empty()).then(|| Imports::of(modules, &view.clone().without(&cut)));
             let imports = cut_imports.as_ref().unwrap_or(whole);
             checked.cycles = packages
                 .iter()

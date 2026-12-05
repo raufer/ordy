@@ -7,11 +7,11 @@ use crate::graph::{Certainty, File, Graph};
 use crate::rules::{Breach, Cut, Form, Rule, Universe};
 use crate::selector::Selector;
 
-use super::harness::Case;
-use super::held::{law, met, refused};
-use super::implementation::{Implementation, Model};
-use super::random::Random;
-use super::strategy::{self, Mix};
+use crate::laws::harness::Case;
+use crate::laws::held::{law, met, refused};
+use crate::laws::implementation::{Implementation, Model};
+use crate::laws::random::Random;
+use crate::laws::strategy::{self, Mix};
 
 /// Holds, on one case, against the model's judgment and never the
 /// implementation's own: a rule of [`strategy::rule`] that the

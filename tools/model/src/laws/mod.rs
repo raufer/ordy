@@ -19,9 +19,7 @@
 //! rules page), `identity.rs` that each breach is named in its canonical
 //! form (2.1 of the rules page), `listing.rs` that an implementation lists every breach,
 //! its certainty, its proof and each state as the model does (3.2, 5.2,
-//! 5.3, 5.6 and section 7 of the rules page), `cuts.rs` that a rule judged
-//! with a cut is judged as the model judges it (1.35 and 1.36 of the rules
-//! page), `points.rs` that a later
+//! 5.3, 5.6 and section 7 of the rules page), `points.rs` that a later
 //! point never follows fewer edges (2.10 of the graph page, 3.8 and 3.16 of
 //! the selector page, 4.8 of the rules page); the folder `named/` holds the laws of
 //! what a selector names; and the folder `judged/` holds
@@ -31,16 +29,17 @@
 //! judges a test file (1.12 and 6.5 of the rules page), and that a rule
 //! judges no file outside the universe that it names (1.21 and 6.5);
 //! `wider.rs`, that a wider universe is stricter or looser as the rule's
-//! form says (4.11 and 4.12 of the rules page); and `declared.rs`, that
+//! form says (4.11 and 4.12 of the rules page); `declared.rs`, that
 //! what of a declaration matches nothing is read from the head and from no
-//! edge (1.25 and 7.5 of the rules page). `chains.rs` holds the laws of
+//! edge (1.25 and 7.5 of the rules page); and `cuts.rs`, that a rule judged
+//! with a cut is judged as the model judges it (1.35 and 1.36 of the rules
+//! page). `chains.rs` holds the laws of
 //! the chain that proves an answer and of what a question reaches (3.5,
 //! 3.6 and 3.11 to 3.18 of the graph page, section 3 of the questions
 //! page).
 
 mod chains;
 mod comparison;
-mod cuts;
 mod harness;
 mod held;
 mod identity;
@@ -65,14 +64,13 @@ pub use chains::{
     a_witness_is_the_first_of_the_shortest,
 };
 pub use comparison::a_head_is_compared_with_its_base_by_identity;
-pub use cuts::{a_cut_leaves_out_its_edges_alone, cut};
 pub use harness::{Case, Outcome, SHARE, check};
 pub use identity::names_each_breach_in_its_canonical_form;
 pub use implementation::{Implementation, Model};
 pub use judged::{
-    a_rule_judges_no_file_outside_the_universe_that_it_names,
+    a_cut_leaves_out_its_edges_alone, a_rule_judges_no_file_outside_the_universe_that_it_names,
     a_rule_that_says_nothing_never_judges_a_test,
-    a_wider_universe_is_stricter_or_looser_as_the_form_says, what_a_file_names_it_reaches,
+    a_wider_universe_is_stricter_or_looser_as_the_form_says, cut, what_a_file_names_it_reaches,
     what_matches_nothing_is_read_from_the_head_and_no_edge,
 };
 pub use listing::lists_every_breach_as_the_model_does;

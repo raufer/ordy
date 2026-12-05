@@ -27,7 +27,7 @@ pub(super) fn absent(error: &std::io::Error) -> bool {
 /// system refused the library something; and otherwise no more than
 /// `otherwise`, words of this crate's, since the library's own words may
 /// hold a piece of what it read.
-pub(super) fn in_no_words_of_a_file(error: &gix::Error, otherwise: &str) -> String {
+pub(crate) fn in_no_words_of_a_file(error: &gix::Error, otherwise: &str) -> String {
     match error.downcast_any_ref::<std::io::Error>() {
         Some(system) if system.raw_os_error().is_some() => system.to_string(),
         Some(_) | None => otherwise.to_owned(),

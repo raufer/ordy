@@ -67,10 +67,7 @@ fn broken(rendering: &mut String, contract: &Value) -> Option<()> {
     );
     for pair in items(contract, "pairs") {
         let (from, to) = (text(pair, "importer")?, text(pair, "imported")?);
-        let _ = writeln!(
-            rendering,
-            "{from} is not allowed to import {to}:\n"
-        );
+        let _ = writeln!(rendering, "{from} is not allowed to import {to}:\n");
         for chain in items(pair, "chains") {
             let modules: Vec<String> = chain
                 .as_array()?

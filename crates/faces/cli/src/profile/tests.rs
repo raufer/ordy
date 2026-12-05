@@ -5,11 +5,11 @@ use std::ffi::OsStr;
 use std::sync::Arc;
 
 use ::run::{Cycle, Files, InMemory, Profile, Unanswered, Unread};
-use formats::{Effect, Reason};
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::profile::command;
 use crate::{Answered, Form, Stream, Tree, answer, tree};
+
+mod leaf;
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -86,80 +86,6 @@ fn planted() -> Tree {
 fn answered(words: &[&str], setting: Option<&str>) -> Answered {
     let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
     answer(&planted(), &words, setting.map(OsStr::new), AT)
-}
-
-/// The leaf declares its template, its one parameter, its examples, its effect and its refusals.
-///
-/// Scenario: the leaf `profile` is read as a command over a stand-in that holds nothing.
-///
-/// Expected behavior:
-/// - its path is `profile`, its template `ordy profile [<folder>]`, and its effect `read`;
-/// - its description is the order below;
-/// - its examples are `ordy profile` and `ordy profile .`, each run where the folder that the program runs in is a repository's top;
-/// - its one parameter is `folder`, a text of 1 to 129 characters, and it takes no other;
-/// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
-/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
-#[test]
-fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
-    let command = command(Arc::new(InMemory::new()));
-    let leaf = command.leaf();
-
-    assert_eq!(
-        (leaf.path.as_str(), leaf.template.as_str(), leaf.effect),
-        ("profile", "ordy profile [<folder>]", Effect::Read)
-    );
-    assert_eq!(
-        leaf.description,
-        "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole."
-    );
-    assert_eq!(leaf.examples, ["ordy profile", "ordy profile ."]);
-    assert_eq!(
-        Value::Object(leaf.parameters.clone()),
-        json!({
-            "type": "object",
-            "properties": {
-                "folder": {
-                    "description": "The folder whose files are read; the current folder when none is given.",
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 129
-                }
-            },
-            "additionalProperties": false
-        })
-    );
-    let committed: Value = serde_json::from_str(formats::PROFILE_SCHEMA).unwrap();
-    assert_eq!(Value::Object(leaf.result.clone()), committed);
-    assert_eq!(
-        leaf.errors,
-        [
-            Reason::UnknownFolder,
-            Reason::NoRepository,
-            Reason::InsideRepository,
-            Reason::BareRepository,
-            Reason::UnreadableFolder,
-            Reason::NotATree,
-            Reason::UnbuiltGraph,
-            Reason::UnknownOption,
-            Reason::InvalidSetting,
-            Reason::InvalidWord
-        ]
-    );
-    assert_eq!(
-        command.refusing_lines(),
-        [
-            (Reason::UnknownFolder, "ordy profile nope"),
-            (Reason::NoRepository, "ordy profile /tmp"),
-            (Reason::InsideRepository, "ordy profile shop/billing"),
-            (Reason::BareRepository, "ordy profile shop.git"),
-            (Reason::UnreadableFolder, "ordy profile locked"),
-            (Reason::NotATree, "ordy profile torn"),
-            (Reason::UnbuiltGraph, "ordy profile odd"),
-            (Reason::UnknownOption, "ordy profile --nope"),
-            (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
-            (Reason::InvalidWord, "ordy profile $'a\\xff'"),
-        ]
-    );
 }
 
 /// With no word the leaf asks of the current folder, and its line carries the profile with no argument.
@@ -339,7 +265,7 @@ fn on_a_tree_that_holds_the_leaf_describe_lists_profile_and_help_returns_its_des
         listed["result"]["tree"]["leaves"],
         json!([
             { "path": "describe", "description": "Describe the command tree, or one leaf of it." },
-            { "path": "profile", "description": "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole." },
+            { "path": "profile", "description": "Count what the graph of a folder's files holds, as they stand or at a revision of its history: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole." },
             { "path": "why", "description": "Prove whether one set of files can load another: the shortest chain of imports from the first set to the second, certain where certain edges make it, each hop with its line, its hop word and its mechanism; or no chain, where none joins them." },
             { "path": "reach", "description": "List every file and external package that a set of files can load, each certain where certain edges reach it and possible otherwise, so that nothing that the code could load is missed." },
             { "path": "dependents", "description": "List every file that can load a set of files or external packages, each certain where certain edges reach the set from it and possible otherwise, so that nothing that could load it is missed." },

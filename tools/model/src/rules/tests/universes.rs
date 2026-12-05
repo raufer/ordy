@@ -2,30 +2,14 @@
 //! A universe that a rule names, each test against a statement of sections 1 and 4 of `docs/spec/rules.md`: the set that names it, what each form judges in it, a universe of no file, and a wider universe where the page states nothing.
 
 use crate::graph::Certainty::Certain;
-use crate::graph::{EVERY, Edge, Files, Graph, Kind};
+use crate::graph::{Edge, Files, Graph, Kind};
 use crate::rules::{
-    Breach, Forbids, Form, Identity, Judgment, Member, Plain, Proof, Rule, Side, Subject, Universe,
+    Breach, Forbids, Form, Identity, Judgment, Member, Plain, Proof, Side, Subject, Universe,
     Verdict, judge,
 };
 use crate::selector::{Node, Selector};
 
-use super::given::{files, of_files};
-
-/// Returns the rule `rule` of `form`, following every edge, of `universe`.
-fn rule(form: Form, universe: Universe) -> Rule {
-    Rule {
-        id: "rule".to_owned(),
-        form,
-        followed: EVERY.clone(),
-        universe,
-    }
-}
-
-/// Returns the rule `rule` of `form`, following every edge, that names as
-/// its universe the files at `paths`.
-fn naming(form: Form, paths: &[&str]) -> Rule {
-    rule(form, Universe::Named(Plain::paths(paths)))
-}
+use super::given::{files, naming, of_files, rule};
 
 /// Returns the graph of `files`, the file `t` a test file where it is among
 /// them, with the certain `edges`, each loading at import by an import

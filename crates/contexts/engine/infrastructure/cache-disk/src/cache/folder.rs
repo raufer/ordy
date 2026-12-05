@@ -3,8 +3,9 @@
 //! and what stands in it: the tag that marks it as a cache, and a folder
 //! for each codec's major and extractor, which holds a folder for each
 //! repository, which holds a pack for each of its trees and the name of
-//! its newest; and the folder of a repository, opened, each folder on the
-//! way held to be the user's own.
+//! its newest, and the pack and the graphs of its fixed revisions; and the
+//! folder of a repository, opened, each folder on the way held to be the
+//! user's own.
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -38,6 +39,11 @@ pub(super) const GRAPH: &str = ".graph";
 /// The ending of the file that keeps the memory of a tree's folders,
 /// beside its pack.
 pub(super) const FOLDERS: &str = ".folders";
+
+/// The name of the folder, in a repository's folder, that keeps the graph
+/// of each of its fixed revisions, `<id of the files>.graph`; and, with
+/// [`PACK`], of the pack of what the runs of its fixed revisions kept.
+pub(super) const REVISIONS: &str = "revisions";
 
 /// The name of the file whose time says when the folder was last pruned.
 pub(super) const PRUNED: &str = "last-pruned";

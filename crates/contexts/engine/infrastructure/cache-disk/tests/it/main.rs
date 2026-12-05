@@ -4,7 +4,8 @@
 //! suite of the cache, with the damage and the closing that only a disk
 //! has; `graph.rs` a tree's graph, kept, damaged, closed, refreshed and
 //! pruned beside its pack; `folders.rs` the memory of a tree's folders,
-//! kept, closed, refreshed and pruned the same way; `folder.rs` where the cache's folder stands; `prune.rs` what
+//! kept, closed, refreshed and pruned the same way; `revisions.rs` what
+//! is kept of a repository's fixed revisions; `folder.rs` where the cache's folder stands; `prune.rs` what
 //! the prune removes and what a run that reads refreshes; and `trust.rs`
 //! the folders that are not used, what stands where a file of the cache
 //! should, and what the prune leaves that is not the cache's.
@@ -13,6 +14,7 @@ mod folder;
 mod folders;
 mod graph;
 mod prune;
+mod revisions;
 mod suite;
 mod trust;
 

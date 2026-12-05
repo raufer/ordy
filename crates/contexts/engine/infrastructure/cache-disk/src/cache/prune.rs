@@ -13,7 +13,8 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use super::folder::{FACTS, FOLDERS, GRAPH, NEWEST, PACK, PRUNED, TAG, TAGGED};
+use super::folder::{FACTS, FOLDERS, GRAPH, NEWEST, PACK, PRUNED, REVISIONS, TAG, TAGGED};
+use super::kept::graph_named;
 use super::opened::{Found, Opened};
 
 /// A day.
@@ -61,21 +62,43 @@ fn of_a_major(name: &str) -> bool {
         .is_some_and(|(major, extractor)| digits(major) && digits(extractor))
 }
 
-/// Returns whether `name` is that of a file that the cache writes in a
-/// repository's folder: a pack, a graph, a memory of folders, the name of
-/// the newest, or any of them as a write left it behind, with the writer's
-/// process and number.
-fn written_here(name: &str) -> bool {
-    let pack = |name: &str| name.strip_suffix(PACK).is_some_and(hexadecimal);
-    let graph = |name: &str| name.strip_suffix(GRAPH).is_some_and(hexadecimal);
-    let folders = |name: &str| name.strip_suffix(FOLDERS).is_some_and(hexadecimal);
-    let ours = |name: &str| pack(name) || graph(name) || folders(name) || name == NEWEST;
+/// Returns whether `name` is one that `ours` says the cache writes, or
+/// one of those as a write left it behind, with the writer's process and
+/// number.
+fn as_written(name: &str, ours: impl Fn(&str) -> bool) -> bool {
     let behind = name.strip_suffix(".new").and_then(|rest| {
         let (rest, number) = rest.rsplit_once('.')?;
         let (name, process) = rest.rsplit_once('.')?;
         Some(ours(name) && digits(process) && digits(number))
     });
     ours(name) || behind == Some(true)
+}
+
+/// Returns whether `name` is that of a file that the cache writes in a
+/// repository's folder: a pack, the pack of its fixed revisions, a graph,
+/// a memory of folders, the name of the newest, or any of them as a write
+/// left it behind.
+fn written_here(name: &str) -> bool {
+    let pack = |name: &str| name.strip_suffix(PACK).is_some_and(hexadecimal);
+    let graph = |name: &str| name.strip_suffix(GRAPH).is_some_and(hexadecimal);
+    let folders = |name: &str| name.strip_suffix(FOLDERS).is_some_and(hexadecimal);
+    let revisions = |name: &str| name.strip_suffix(PACK) == Some(REVISIONS);
+    as_written(name, |name| {
+        pack(name) || revisions(name) || graph(name) || folders(name) || name == NEWEST
+    })
+}
+
+/// Prunes the files of `folder`, as `ours` names those that the cache
+/// writes there, that are older than 30 days, and the folder itself
+/// where it is left empty.
+fn stale_pruned(folder: &Path, begun: SystemTime, ours: impl Fn(&str) -> bool) {
+    for (name, place) in names(folder) {
+        let stale = changed(&place).is_some_and(|when| when + KEPT < begun);
+        if stale && ours(&name) && file(&place) {
+            let _ = fs::remove_file(&place);
+        }
+    }
+    let _ = fs::remove_dir(folder);
 }
 
 /// Returns the names in the folder `folder`, each with its path.
@@ -135,15 +158,15 @@ pub(super) fn pruned(root: &Path, begun: SystemTime) {
 
 /// Prunes the folder `folder` of one repository: each pack, graph and
 /// memory of folders, and each file left behind, that is older than 30
-/// days, the name of its newest where that pack is gone, and the folder
-/// itself where it is left empty.
+/// days, and so each graph of a fixed revision in its folder of them,
+/// which goes where it is left empty; the name of its newest where that
+/// pack is gone, and the folder itself where it is left empty.
 fn repository_pruned(folder: &Path, begun: SystemTime) {
-    for (name, place) in names(folder) {
-        let stale = changed(&place).is_some_and(|when| when + KEPT < begun);
-        if stale && name != NEWEST && written_here(&name) && file(&place) {
-            let _ = fs::remove_file(&place);
-        }
+    let revisions = folder.join(REVISIONS);
+    if self::folder(&revisions) {
+        stale_pruned(&revisions, begun, |name| as_written(name, graph_named));
     }
+    stale_pruned(folder, begun, |name| name != NEWEST && written_here(name));
     let newest = folder.join(NEWEST);
     let opened = match Opened::root(folder) {
         Found::Opened(opened) => Some(opened),

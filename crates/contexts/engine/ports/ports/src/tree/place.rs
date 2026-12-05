@@ -25,7 +25,9 @@ pub struct Place {
 /// Holds what the system says of a file without reading it: its size, the
 /// times at which its bytes and its record were last changed, in
 /// nanoseconds since the Unix epoch, and the numbers of its device, its
-/// record and its mode.
+/// record and its mode. A file of a fixed revision is stamped instead by
+/// the id under which the history holds its bytes, as [`Stamp::held`]
+/// says.
 ///
 /// A stamp is its tree's own, as a token is, and decides less: two equal
 /// stamps of one path say that the file was not written in between, save
@@ -83,6 +85,59 @@ impl Stamp {
             && self.changed <= before
             && self.modified <= asked
             && self.changed <= asked
+    }
+}
+
+impl Stamp {
+    /// Returns the stamp of a file of a fixed revision, whose bytes the
+    /// history holds under `id`: none for an id of no byte or of more
+    /// than 24.
+    ///
+    /// Equal ids are equal bytes, and a fixed revision's files never
+    /// change, so such a stamp says what a system's says, with no clock
+    /// in it. Its times are the least that a stamp holds, so that it is
+    /// settled for every run ([`Stamp::settled`]); its mode is naught,
+    /// which no file that a system stamps has, so that it equals no
+    /// system's stamp; and the id's bytes, after as many naughts as make
+    /// 24, stand in its size, its device and its record, each eight
+    /// bytes little-endian. Two ids of one history, which are of one
+    /// length, give equal stamps exactly where they are equal.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_ports::Stamp;
+    ///
+    /// let one = Stamp::held(&[7; 20]).ok_or("20 bytes are an id")?;
+    /// assert_eq!(Stamp::held(&[7; 20]), Some(one));
+    /// assert_ne!(Stamp::held(&[8; 20]), Some(one));
+    /// assert!(one.settled(0, 0));
+    /// assert_eq!((one.mode, one.modified), (0, i128::MIN));
+    /// assert_eq!(Stamp::held(&[7; 25]), None);
+    /// # Ok::<(), &str>(())
+    /// ```
+    #[must_use]
+    pub fn held(id: &[u8]) -> Option<Self> {
+        if id.is_empty() || id.len() > 24 {
+            return None;
+        }
+        let mut padded = [0_u8; 24];
+        let start = 24 - id.len();
+        padded.get_mut(start..)?.copy_from_slice(id);
+        let part = |at: usize| {
+            padded
+                .get(at..at + 8)
+                .and_then(|bytes| bytes.try_into().ok())
+                .map(u64::from_le_bytes)
+        };
+        Some(Self {
+            size: part(0)?,
+            modified: i128::MIN,
+            changed: i128::MIN,
+            device: part(8)?,
+            record: part(16)?,
+            mode: 0,
+        })
     }
 }
 

@@ -13,6 +13,7 @@
 mod folder;
 mod graph;
 mod handle;
+mod kept;
 mod opened;
 mod pack;
 mod prune;

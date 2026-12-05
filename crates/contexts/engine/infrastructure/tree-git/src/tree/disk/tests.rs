@@ -117,3 +117,25 @@ fn bytes_damaged_in_any_way_are_no_memory() {
     assert_eq!(cut, Vec::<usize>::new());
     assert_eq!(decoded(&longer), None);
 }
+
+/// Bytes whose flag of a folder's rules is neither 0 nor 1 are no memory, though their seal holds.
+///
+/// Scenario: in the pinned memory, the byte that says whether the top names its exclude rules, after the major (4), the seal (8), the run's start (16), the count (8), the top's path (8) and its stamp (60), is set to 2, and the bytes are sealed anew.
+///
+/// Expected behavior:
+/// - the byte as pinned is 1;
+/// - the bytes whose flag is 2 are no memory.
+#[test]
+fn bytes_whose_flag_of_rules_is_neither_0_nor_1_are_no_memory() {
+    let pinned = spelled(&PINNED);
+    let mut body = pinned[12..].to_vec();
+    body[104 - 12] = 2;
+    let mut flagged = pinned[..4].to_vec();
+    flagged.extend(facts::seal(&[&pinned[..4], &body]));
+    flagged.extend(body);
+
+    let read = decoded(&flagged);
+
+    assert_eq!(pinned[104], 1);
+    assert_eq!(read, None);
+}

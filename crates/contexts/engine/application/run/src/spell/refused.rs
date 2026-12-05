@@ -57,6 +57,16 @@ impl Refused {
                 let why = if twice { "twice" } else { "beneath" };
                 (Refusal::not_a_tree(&folder, &echo(&path), why), None)
             }
+            Unanswered::NoSuchRevision { revision, .. } => {
+                (Refusal::no_such_revision(&folder, &echo(&revision)), None)
+            }
+            Unanswered::ShallowHistory { revision, .. } => {
+                (Refusal::shallow_history(&folder, &echo(&revision)), None)
+            }
+            Unanswered::MissingObjects { revision, path, .. } => {
+                let path = echo(path.as_deref().unwrap_or("."));
+                (Refusal::missing_objects(&folder, &revision, &path), None)
+            }
             Unanswered::Unbuilt { why, .. } => (Refusal::unbuilt_graph(&folder, &echo(&why)), None),
         };
         Self {

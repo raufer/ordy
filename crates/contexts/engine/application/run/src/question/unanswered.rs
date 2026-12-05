@@ -49,6 +49,29 @@ pub enum Unanswered {
         /// Whether the path is listed twice; where it is not, it is listed beneath a path at which an entry stands.
         twice: bool,
     },
+    /// No revision of the name asked is in the repository's history, which is whole.
+    NoSuchRevision {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// The name of the revision, as it was given.
+        revision: String,
+    },
+    /// No revision of the name asked is in the repository's history, which is cut, as a shallow clone's is: the revision may stand before the cut.
+    ShallowHistory {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// The name of the revision, as it was given.
+        revision: String,
+    },
+    /// The repository holds the revision asked, and not every object beneath it, as a clone made with a filter does not.
+    MissingObjects {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// The history's own id of the revision.
+        revision: String,
+        /// The path whose object is absent, as the tree writes a path; none for the top's own tree.
+        path: Option<String>,
+    },
     /// The graph of the files that were read could not be built, or their roots could not be found: a fault of the engine's own, and none of the files.
     Unbuilt {
         /// The folder that was asked of, as it was given.
@@ -93,6 +116,23 @@ impl fmt::Display for Unanswered {
                 } else {
                     "beneath a file, a link or a nested tree"
                 }
+            ),
+            Self::NoSuchRevision { folder, revision } => write!(
+                formatter,
+                "The repository at `{folder}` holds no revision `{revision}`. Name a revision that it holds."
+            ),
+            Self::ShallowHistory { folder, revision } => write!(
+                formatter,
+                "The history of the repository at `{folder}` is cut and holds no revision `{revision}`. Fetch the history back to it, or check the name."
+            ),
+            Self::MissingObjects {
+                folder,
+                revision,
+                path,
+            } => write!(
+                formatter,
+                "The repository at `{folder}` holds revision `{revision}` and not the object at `{}`. Fetch its objects, and ask again.",
+                path.as_deref().unwrap_or(".")
             ),
             Self::Unbuilt { folder, why } => write!(
                 formatter,

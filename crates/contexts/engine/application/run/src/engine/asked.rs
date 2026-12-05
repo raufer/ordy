@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Which graph a question is asked of.
 
-/// Names the graph that a question is asked of: the one of the files under a folder, with the roots that were given for it.
+/// Names the graph that a question is asked of: the one of the files under a folder, as they stand or at a revision of its repository's history, with the roots that were given for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Asked {
     folder: String,
     roots: Vec<String>,
+    revision: Option<String>,
 }
 
 impl Asked {
@@ -24,6 +25,7 @@ impl Asked {
         Self {
             folder: folder.into(),
             roots: Vec::new(),
+            revision: None,
         }
     }
 
@@ -34,6 +36,21 @@ impl Asked {
             roots: roots.into_iter().collect(),
             ..self
         }
+    }
+
+    /// Returns the same question, asked of the files at the revision that `name` names in the history of the repository at its folder, as the history names its revisions, in place of the files as they stand.
+    #[must_use]
+    pub fn at_revision(self, name: impl Into<String>) -> Self {
+        Self {
+            revision: Some(name.into()),
+            ..self
+        }
+    }
+
+    /// Returns the name of the revision whose files are asked of; none where the files as they stand are.
+    #[must_use]
+    pub fn revision(&self) -> Option<&str> {
+        self.revision.as_deref()
     }
 
     /// Returns the folder whose graph is asked of.

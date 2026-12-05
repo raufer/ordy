@@ -9,6 +9,38 @@
 
 use crate::Code;
 
+/// The key of the folder asked about, which most refusals carry.
+const FOLDER: (&str, &str) = ("folder", "The path that was asked about, as it was given.");
+
+/// The keys of the details of `invalid_selector`.
+const OF_A_SELECTOR: &[(&str, &str)] = &[
+    (
+        "option",
+        "Where the selector was given, as the command's template writes it.",
+    ),
+    (
+        "at",
+        "The byte of the selector at which it is refused, counted from 0.",
+    ),
+    ("why", "Why it does not read."),
+];
+
+/// The keys of the details of `no_such_revision` and `shallow_history`.
+const OF_A_NAME: &[(&str, &str)] = &[
+    FOLDER,
+    ("revision", "The name of the revision, as it was given."),
+];
+
+/// The keys of the details of `missing_objects`.
+const OF_AN_OBJECT: &[(&str, &str)] = &[
+    FOLDER,
+    ("revision", "The history's own id of the revision."),
+    (
+        "path",
+        "The path whose object the repository does not hold, `.` for the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+    ),
+];
+
 /// A refusal that a command can give, spelt in the line as its name.
 ///
 /// Each member has exactly one [`Code`], which sets the exit class, and
@@ -50,11 +82,17 @@ pub enum Reason {
     InvalidSelector,
     /// A set that a question is asked with names nothing of the graph.
     NamesNothing,
+    /// The repository's history, which is whole, holds no revision of the name asked.
+    NoSuchRevision,
+    /// The repository's history is cut, as a shallow clone's is, and holds no revision of the name asked.
+    ShallowHistory,
+    /// The repository holds the revision asked, and not every object beneath it.
+    MissingObjects,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 20] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -72,6 +110,9 @@ impl Reason {
         Self::InvalidPoint,
         Self::InvalidSelector,
         Self::NamesNothing,
+        Self::NoSuchRevision,
+        Self::ShallowHistory,
+        Self::MissingObjects,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -95,6 +136,9 @@ impl Reason {
             Self::InvalidPoint => "invalid_point",
             Self::InvalidSelector => "invalid_selector",
             Self::NamesNothing => "names_nothing",
+            Self::NoSuchRevision => "no_such_revision",
+            Self::ShallowHistory => "shallow_history",
+            Self::MissingObjects => "missing_objects",
         }
     }
 
@@ -114,13 +158,19 @@ impl Reason {
             | Self::InvalidWord
             | Self::InvalidOptionUse
             | Self::MissingOption => Code::Usage,
-            Self::UnknownName | Self::UnknownFolder | Self::NoRepository => Code::NotFound,
+            Self::UnknownName
+            | Self::UnknownFolder
+            | Self::NoRepository
+            | Self::NoSuchRevision
+            | Self::ShallowHistory => Code::NotFound,
             Self::InsideRepository
             | Self::BareRepository
             | Self::InvalidPoint
             | Self::InvalidSelector
             | Self::NamesNothing => Code::InvalidInput,
-            Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph => Code::Generic,
+            Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph | Self::MissingObjects => {
+                Code::Generic
+            }
         }
     }
 
@@ -154,6 +204,13 @@ impl Reason {
             Self::InvalidSelector => "A selector that the command was given does not read.",
             Self::NamesNothing => {
                 "A set that the question is asked with names nothing of the graph."
+            }
+            Self::NoSuchRevision => "The repository's history holds no revision of this name.",
+            Self::ShallowHistory => {
+                "The repository's history is cut, as a shallow clone's is, and holds no revision of this name."
+            }
+            Self::MissingObjects => {
+                "The repository holds the revision, and not every object beneath it."
             }
         }
     }
@@ -210,6 +267,15 @@ impl Reason {
             }
             Self::NamesNothing => {
                 "Name a file or a package of the codebase: the next actions ask the same question of the names nearest to it."
+            }
+            Self::NoSuchRevision => {
+                "Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors."
+            }
+            Self::ShallowHistory => {
+                "Fetch the history back to the revision, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name."
+            }
+            Self::MissingObjects => {
+                "Fetch the revision's objects, as a checkout of it does, or clone the repository with no filter, and ask again."
             }
         }
     }
@@ -277,17 +343,7 @@ impl Reason {
                 ("option", "The option, `--when`."),
                 ("value", "The value, as it was given."),
             ],
-            Self::InvalidSelector => &[
-                (
-                    "option",
-                    "Where the selector was given, as the command's template writes it.",
-                ),
-                (
-                    "at",
-                    "The byte of the selector at which it is refused, counted from 0.",
-                ),
-                ("why", "Why it does not read."),
-            ],
+            Self::InvalidSelector => OF_A_SELECTOR,
             Self::NamesNothing => &[
                 (
                     "option",
@@ -295,6 +351,8 @@ impl Reason {
                 ),
                 ("selector", "The set's canonical form."),
             ],
+            Self::NoSuchRevision | Self::ShallowHistory => OF_A_NAME,
+            Self::MissingObjects => OF_AN_OBJECT,
         }
     }
 }

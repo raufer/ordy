@@ -32,5 +32,7 @@ mod working;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use failure::in_no_words_of_a_file;
 pub use handle::GitTree;
 pub use repository::{Repositories, Repository};
+pub(crate) use working::TARGET;

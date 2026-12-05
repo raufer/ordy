@@ -30,6 +30,9 @@ pub struct MemoryTree {
     held: BTreeMap<TreePath, Held>,
     /// Where the tree stands, where it was given a place.
     place: Option<Place>,
+    /// The id under which a history holds its files, where it was given
+    /// one.
+    files: Option<String>,
 }
 
 /// What stands at a path of a tree in memory.
@@ -51,7 +54,16 @@ impl MemoryTree {
             revision,
             held: BTreeMap::new(),
             place: None,
+            files: None,
         }
+    }
+
+    /// Returns the same tree, as one whose files a history holds under
+    /// `id` ([`Tree::files_id`]).
+    #[must_use]
+    pub fn holding_files_as(mut self, id: impl Into<String>) -> Self {
+        self.files = Some(id.into());
+        self
     }
 
     /// Returns the same tree, standing at `place`.
@@ -175,6 +187,10 @@ impl Tree for MemoryTree {
         self.place.clone()
     }
 
+    fn files_id(&self) -> Option<String> {
+        self.files.clone()
+    }
+
     fn stamp(&self, path: &TreePath) -> Option<Stamp> {
         let bytes = self.file(path).ok()?;
         let content = facts::ContentId::of(bytes);
@@ -253,6 +269,8 @@ pub struct MemoryFolders {
     files: BTreeSet<PathBuf>,
     /// The folders that are there and cannot be read.
     unreadable: BTreeSet<PathBuf>,
+    /// The history of the repository at each folder that holds one.
+    histories: BTreeMap<PathBuf, MemoryRevisions>,
 }
 
 impl MemoryFolders {
@@ -282,10 +300,31 @@ impl MemoryFolders {
         self.unreadable.insert(folder.into());
         self
     }
+
+    /// Returns the disk with `history` as the history of the repository at
+    /// `folder`.
+    #[must_use]
+    pub fn with_history(mut self, folder: impl Into<PathBuf>, history: MemoryRevisions) -> Self {
+        self.histories.insert(folder.into(), history);
+        self
+    }
 }
 
 impl WorkingTrees for MemoryFolders {
     type Tree = MemoryTree;
+    type History = MemoryRevisions;
+
+    /// Gives the history that the disk holds at `folder`; a folder that
+    /// holds none is refused as the working tree at it is, and one at
+    /// which a tree stands as in no repository.
+    fn history(&self, folder: &Path) -> Result<MemoryRevisions, TreeError> {
+        if let Some(history) = self.histories.get(folder) {
+            return Ok(history.clone());
+        }
+        self.working_tree(folder)?;
+        let folder = Written(folder.as_os_str().as_encoded_bytes()).to_string();
+        Err(TreeError::NoRepository { folder })
+    }
 
     fn working_tree(&self, folder: &Path) -> Result<MemoryTree, TreeError> {
         let named = Written(folder.as_os_str().as_encoded_bytes()).to_string();

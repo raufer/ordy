@@ -6,13 +6,18 @@ args:
 result:
   leaf:
     path: profile
-    description: Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole.
-    template: ordy profile [<folder>]
+    description: Count what the graph of a folder's files holds, as they stand or at a revision of its history: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole.
+    template: ordy profile [<folder>] [--at <revision>]
     parameters:
       type: object
       properties:
         folder:
           description: The folder whose files are read; the current folder when none is given.
+          type: string
+          minLength: 1
+          maxLength: 129
+        at:
+          description: The revision whose files are read, from the repository's history with no checkout, as git names it; the files as they stand when none is given.
           type: string
           minLength: 1
           maxLength: 129
@@ -657,6 +662,7 @@ result:
     examples:
       - ordy profile
       - ordy profile .
+      - ordy profile --at HEAD
     effect: read
     errors:
       -
@@ -709,6 +715,26 @@ result:
         code: usage
         exit_class: 2
         fix: Give each word of the command line as text, in UTF-8: the word at `place` is not.
+      -
+        reason: invalid_option_use
+        code: usage
+        exit_class: 2
+        fix: Give the option once, with its value after it or after `=`, as the command's description says.
+      -
+        reason: no_such_revision
+        code: not_found
+        exit_class: 3
+        fix: Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors.
+      -
+        reason: shallow_history
+        code: not_found
+        exit_class: 3
+        fix: Fetch the history back to the revision, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name.
+      -
+        reason: missing_objects
+        code: generic
+        exit_class: 1
+        fix: Fetch the revision's objects, as a checkout of it does, or clone the repository with no filter, and ask again.
 next_actions:
   -
     command: ordy describe

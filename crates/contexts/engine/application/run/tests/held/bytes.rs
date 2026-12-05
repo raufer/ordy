@@ -59,6 +59,7 @@ impl Tree for Shared {
 
 impl WorkingTrees for Shared {
     type Tree = Self;
+    type History = ports::MemoryRevisions;
 
     fn working_tree(&self, _: &Path) -> Result<Self, TreeError> {
         Ok(self.clone())

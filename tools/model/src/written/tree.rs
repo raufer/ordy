@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A tree's entries read into the codebase's files and what is left out (1.12 to 1.14 and 1.67 to 1.78 of `docs/spec/graph.md`).
 //!
+//! The entries are taken as the tree lists them, whichever tree it is:
+//! the files as they stand, or a fixed revision, whose entries are those
+//! that its history records (1.79 there), each read here as any entry.
+//!
 //! `tree/links.rs` reads the entries through their links (1.33 to 1.66),
 //! and this file takes the codebase from what then stands: its files,
 //! each with the path of the file whose bytes it holds, what is left out,

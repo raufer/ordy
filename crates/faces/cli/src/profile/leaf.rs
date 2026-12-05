@@ -14,8 +14,8 @@ use crate::profile::args;
 /// The path of the leaf in the tree.
 pub(crate) const PATH: &str = "profile";
 
-/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, `torn` lists entries that are no tree's, and `odd` gives no graph; and the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text.
-const REFUSING: [(Reason, &str); 10] = [
+/// The command lines that the leaf states will be refused, each with its reason: of the folders that they name, `nope` is not there, `/tmp` is in no repository, `shop/billing` lies inside a repository, `shop.git` has no working tree, `locked` cannot be read, `torn` lists entries that are no tree's, and `odd` gives no graph; the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, is no text; `--at` is given no value; the current folder's history holds no revision `nope`; `cut`'s history is cut, and holds no revision before its last; and `thin` holds its last revision and not the objects beneath it.
+const REFUSING: [(Reason, &str); 14] = [
     (Reason::UnknownFolder, "ordy profile nope"),
     (Reason::NoRepository, "ordy profile /tmp"),
     (Reason::InsideRepository, "ordy profile shop/billing"),
@@ -26,6 +26,10 @@ const REFUSING: [(Reason, &str); 10] = [
     (Reason::UnknownOption, "ordy profile --nope"),
     (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
     (Reason::InvalidWord, "ordy profile $'a\\xff'"),
+    (Reason::InvalidOptionUse, "ordy profile --at"),
+    (Reason::NoSuchRevision, "ordy profile --at nope"),
+    (Reason::ShallowHistory, "ordy profile cut --at HEAD~1"),
+    (Reason::MissingObjects, "ordy profile thin --at HEAD"),
 ];
 
 /// Returns the leaf `profile` as a command of a tree, which asks `engine`.
@@ -60,24 +64,35 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": ECHO + 1
+            },
+            "at": {
+                "description": "The revision whose files are read, from the repository's history with no checkout, as git names it; the files as they stand when none is given.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": ECHO + 1
             }
         },
         "additionalProperties": false
     });
     let leaf = Leaf {
         path: PATH.to_owned(),
-        description: "Count what the graph of a folder's files holds: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole.".to_owned(),
-        template: "ordy profile [<folder>]".to_owned(),
+        description: "Count what the graph of a folder's files holds, as they stand or at a revision of its history: its files of each kind, the roots it was read under, what its statements name outside it, its cycles at import, and what was not read whole.".to_owned(),
+        template: "ordy profile [<folder>] [--at <revision>]".to_owned(),
         parameters: serde_json::from_value(parameters).unwrap_or_default(),
         result: serde_json::from_value(profile_schema()).unwrap_or_default(),
-        examples: vec!["ordy profile".to_owned(), "ordy profile .".to_owned()],
+        examples: vec![
+            "ordy profile".to_owned(),
+            "ordy profile .".to_owned(),
+            "ordy profile --at HEAD".to_owned(),
+        ],
         effect: Effect::Read,
         errors: REFUSING.iter().map(|(reason, _)| *reason).collect(),
     };
     REFUSING.iter().fold(
         Command::asking(leaf, args::resolve, move |asking, args| {
             super::run::run(engine.as_ref(), asking, args)
-        }),
+        })
+        .taking(&[args::AT]),
         |command, (reason, line)| command.refusing(*reason, line),
     )
 }

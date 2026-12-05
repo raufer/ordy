@@ -3,15 +3,16 @@
 //! of one tree's place.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
 use ports::{Cache, Caches, GraphKey, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
 
-use super::folder::{FOLDERS, GRAPH, NEWEST, PACK, named, repository, repository_made};
+use super::folder::{FOLDERS, GRAPH, NEWEST, PACK, REVISIONS, named, repository, repository_made};
 use super::graph;
+use super::kept::{files_named, kept_most_recent};
 use super::opened::{Found, Opened};
 use super::pack::{Content, LARGEST, Pack, written};
 use super::prune::pruned;
@@ -31,6 +32,17 @@ use super::prune::pruned;
 /// does, and prunes as a write does, once a day at most. The memory of a
 /// tree's folders is kept beside them the same way, as the bytes that the
 /// tree gave, and its file's time is refreshed once a day when it is read.
+///
+/// The fixed revisions of a repository share one pack, `revisions.pack`,
+/// which holds every path of the last run of one of them with its stamp,
+/// and the facts that the run made and that its repository's newest pack
+/// does not hold: the cache that it gives reads facts by content id from
+/// both, and its write names no newest. The graph of each fixed revision
+/// is kept in the folder `revisions`, under the id of its files, read and
+/// written as a tree's graph is; a graph read is made the one read most
+/// recently, by its file's time, and a write keeps the
+/// [`REVISIONS_KEPT`](ports::REVISIONS_KEPT) read most recently and
+/// removes the others, in a folder that holds the cache's tag.
 ///
 /// The folder is the user's own: one that another user owns, or that the
 /// group or others may write, is not used, and the run reads and writes
@@ -87,6 +99,8 @@ impl Caches for DiskCaches {
             repository: (extractor, name),
             tree,
             read,
+            beside: Pack::default(),
+            revisions: false,
             begun: self.begun,
             kept: Mutex::default(),
         })
@@ -138,6 +152,89 @@ impl Caches for DiskCaches {
         let memory = folder.bounded(&own, LARGEST)?;
         folder.refreshed(&own, self.begun);
         Some(memory)
+    }
+
+    fn of_revisions(&self, repository: &Path, extractor: Extractor) -> Option<DiskCache> {
+        let root = self.root.clone()?;
+        let name = named(repository);
+        let folder = match super::folder::repository(&root, extractor, &name) {
+            Found::Opened(folder) => Some(folder),
+            Found::Absent => None,
+            Found::Refused => return None,
+        };
+        let read = folder
+            .as_ref()
+            .and_then(|folder| read(folder, &format!("{REVISIONS}{PACK}")))
+            .unwrap_or_default();
+        let beside = folder
+            .as_ref()
+            .and_then(newest)
+            .map_or_else(Pack::default, Pack::without_paths);
+        Some(DiskCache {
+            root,
+            folder,
+            repository: (extractor, name),
+            tree: REVISIONS.to_owned(),
+            read,
+            beside,
+            revisions: true,
+            begun: self.begun,
+            kept: Mutex::default(),
+        })
+    }
+
+    fn revision_graph(&self, repository: &Path, files: &str, key: &GraphKey) -> Option<Vec<u8>> {
+        let root = self.root.as_ref()?;
+        if !files_named(files) {
+            return None;
+        }
+        let Found::Opened(folder) =
+            super::folder::repository(root, key.extractor, &named(repository))
+        else {
+            return None;
+        };
+        let Found::Opened(kept) = folder.below(REVISIONS) else {
+            return None;
+        };
+        let own = format!("{files}{GRAPH}");
+        let graph = graph::read(kept.bounded(&own, LARGEST)?, key)?;
+        kept.touched(&own, self.begun);
+        folder.refreshed(&format!("{REVISIONS}{PACK}"), self.begun);
+        // A run that takes its graph writes no pack, so it prunes here, once a day at most, as a write does.
+        pruned(root, self.begun);
+        Some(graph)
+    }
+
+    fn keep_revision_graph(
+        &self,
+        repository: &Path,
+        files: &str,
+        key: &GraphKey,
+        graph: &[u8],
+    ) -> Stored {
+        let Some(root) = self.root.as_ref() else {
+            return Stored::NotWritten("no folder of the cache is known".to_owned());
+        };
+        if !files_named(files) {
+            return Stored::NotWritten("the id of the files names no file".to_owned());
+        }
+        let bytes = graph::written(key, graph);
+        if u64::try_from(bytes.len()).map_or(true, |length| length > LARGEST) {
+            return Stored::NotWritten("the graph would be larger than a pack may be".to_owned());
+        }
+        let own = format!("{files}{GRAPH}");
+        let done = repository_made(root, key.extractor, &named(repository))
+            .and_then(|folder| folder.made_below(REVISIONS))
+            .and_then(|kept| {
+                kept.whole(&own, &bytes)?;
+                kept.touched(&own, self.begun);
+                kept_most_recent(root, &kept);
+                Ok(())
+            });
+        match done {
+            Ok(()) => Stored::Written,
+            Err(why) => Stored::NotWritten(why),
+        }
     }
 
     fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored {
@@ -202,8 +299,15 @@ pub struct DiskCache {
     /// The name of the tree's pack, without its ending.
     tree: String,
     /// What was read: the tree's pack, or its repository's newest with no
-    /// path, or nothing.
+    /// path, or nothing; for the fixed revisions, their pack.
     read: Pack,
+    /// For the fixed revisions, the repository's newest pack with no
+    /// path, whose facts are read by content id beside what was read;
+    /// empty otherwise.
+    beside: Pack,
+    /// Whether the cache is that of the fixed revisions, whose write names
+    /// no newest.
+    revisions: bool,
     /// When the run began.
     begun: SystemTime,
     /// What this run keeps.
@@ -211,6 +315,14 @@ pub struct DiskCache {
 }
 
 impl DiskCache {
+    /// Returns the facts kept for `content`, in what was read or, for the
+    /// fixed revisions, in the newest pack beside it.
+    fn facts(&self, content: &Content) -> Option<&[u8]> {
+        self.read
+            .facts(content)
+            .or_else(|| self.beside.facts(content))
+    }
+
     /// Returns whether `stamp`, kept as `kept`, is trusted.
     fn trusted(&self, kept: Option<Stamp>, stamp: &Stamp) -> bool {
         kept.as_ref() == Some(stamp) && stamp.settled(self.read.begun, nanoseconds(self.begun))
@@ -239,23 +351,27 @@ impl Cache for DiskCache {
     fn by_stamp(&self, path: &TreePath, stamp: &Stamp) -> Option<&[u8]> {
         let (content, kept) = self.read.path(path.as_bytes())?;
         self.trusted(kept, stamp)
-            .then(|| self.read.facts(&content))
+            .then(|| self.facts(&content))
             .flatten()
     }
 
     fn by_content(&self, content: &ContentId) -> Option<&[u8]> {
-        self.read.facts(content.bytes())
+        self.facts(content.bytes())
     }
 
     fn keep(&self, path: &TreePath, stamp: Option<Stamp>, content: ContentId, facts: Kept) {
         let content = *content.bytes();
+        // Facts that the newest pack holds stay there: the path alone is kept, with their content id.
         let made = match facts {
-            Kept::AsRead if self.read.facts(&content).is_none() => return,
-            Kept::AsRead => None,
-            Kept::Made(bytes) => Some(bytes),
+            Kept::AsRead if self.read.facts(&content).is_some() => Some(None),
+            Kept::AsRead if self.beside.facts(&content).is_some() => None,
+            Kept::AsRead => return,
+            Kept::Made(bytes) => Some(Some(bytes)),
         };
         if let Ok(mut held) = self.kept.lock() {
-            held.facts.insert(content, made);
+            if let Some(made) = made {
+                held.facts.insert(content, made);
+            }
             held.paths
                 .insert(path.as_bytes().to_vec(), (content, stamp));
         }
@@ -299,9 +415,12 @@ impl Cache for DiskCache {
                     Err(why) => return Stored::NotWritten(why),
                 },
             };
-            let done = folder
-                .whole(&own, &bytes)
-                .and_then(|()| folder.whole(NEWEST, self.tree.as_bytes()));
+            let done = folder.whole(&own, &bytes).and_then(|()| {
+                if self.revisions {
+                    return Ok(());
+                }
+                folder.whole(NEWEST, self.tree.as_bytes())
+            });
             match done {
                 Ok(()) => Stored::Written,
                 Err(why) => return Stored::NotWritten(why),

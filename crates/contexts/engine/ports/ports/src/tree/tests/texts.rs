@@ -4,8 +4,8 @@
 use super::given::path;
 use crate::tree::{Revision, Token, TreeError};
 
-/// Returns the six refusals of a revision or of a path, each with its text.
-fn of_a_request() -> [(TreeError, &'static str); 6] {
+/// Returns the eight refusals of a revision or of a path, each with its text: the one of missing objects twice, at the top and at a path.
+fn of_a_request() -> [(TreeError, &'static str); 8] {
     let revision = || "r1".to_owned();
     [
         (
@@ -18,7 +18,21 @@ fn of_a_request() -> [(TreeError, &'static str); 6] {
             TreeError::Shallow {
                 revision: revision(),
             },
-            "The history is cut and holds no revision `r1`: the revision may stand before the cut, or the name may be wrong. Fetch more of the history, or check the name.",
+            "The history is cut and holds no revision `r1`: the revision may stand before the cut, or the name may be wrong. Fetch the history back to it, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name.",
+        ),
+        (
+            TreeError::MissingObjects {
+                revision: revision(),
+                path: None,
+            },
+            "The history holds revision `r1` and not its top's tree. Fetch its objects, as a checkout of it does, or clone the repository with no filter.",
+        ),
+        (
+            TreeError::MissingObjects {
+                revision: revision(),
+                path: Some(path("pkg/mod.py")),
+            },
+            "The history holds revision `r1` and not the object at `pkg/mod.py`. Fetch its objects, as a checkout of it does, or clone the repository with no filter.",
         ),
         (
             TreeError::Outside {
@@ -95,7 +109,7 @@ fn of_a_folder() -> [(TreeError, &'static str); 6] {
 
 /// Each refusal says what happened and what to do, with the name or the path that it is about.
 ///
-/// Scenario: the members are the twelve alternatives of the tree's error, each made with `r1`, `pkg/mod.py`, `pkg`, the bytes `../x`, or `/srv/code` and `/srv/code/src`, as its alternative takes, and written as text.
+/// Scenario: the members are the thirteen alternatives of the tree's error, each made with `r1`, `pkg/mod.py`, `pkg`, the bytes `../x`, or `/srv/code` and `/srv/code/src`, as its alternative takes, and missing objects made twice, at the top and at `pkg/mod.py`; each is written as text.
 ///
 /// Expected behavior:
 /// - each text is exactly the one written beside it here.

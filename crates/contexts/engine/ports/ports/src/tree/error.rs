@@ -22,6 +22,16 @@ pub enum TreeError {
         /// The name that was asked for.
         revision: String,
     },
+    /// The history holds the revision, and not every object beneath it:
+    /// a tree or a file's bytes that it names are absent, as from a clone
+    /// made with a filter, or from a damaged repository.
+    MissingObjects {
+        /// The history's own id of the revision.
+        revision: String,
+        /// The path whose tree or bytes are absent, from the revision's
+        /// top: none for the top's own tree.
+        path: Option<TreePath>,
+    },
     /// The bytes name no place inside a tree: they are empty, hold a NUL
     /// byte, or hold a part that is empty, `.` or `..`.
     Outside {
@@ -109,7 +119,21 @@ impl fmt::Display for TreeError {
             ),
             Self::Shallow { revision } => write!(
                 formatter,
-                "The history is cut and holds no revision `{revision}`: the revision may stand before the cut, or the name may be wrong. Fetch more of the history, or check the name."
+                "The history is cut and holds no revision `{revision}`: the revision may stand before the cut, or the name may be wrong. Fetch the history back to it, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name."
+            ),
+            Self::MissingObjects {
+                revision,
+                path: None,
+            } => write!(
+                formatter,
+                "The history holds revision `{revision}` and not its top's tree. Fetch its objects, as a checkout of it does, or clone the repository with no filter."
+            ),
+            Self::MissingObjects {
+                revision,
+                path: Some(path),
+            } => write!(
+                formatter,
+                "The history holds revision `{revision}` and not the object at `{path}`. Fetch its objects, as a checkout of it does, or clone the repository with no filter."
             ),
             Self::Outside { path } => write!(
                 formatter,

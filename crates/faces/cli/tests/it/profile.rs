@@ -111,7 +111,7 @@ fn here() -> Profile {
     .with_imports(imports)
 }
 
-/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and `/work/shop`, with nothing in it. The leaf's examples name the current folder alone, and its refusing lines none of the two, so that each runs as written over the real engine on the tree that the host's tests prepare; `/work/shop` is named by the next action after `inside_repository` alone, which the census runs over this stand-in, and the real engine refuses it on that tree, which holds no such folder. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph. It answers the questions that [`crate::questions::planted`] holds.
+/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and `/work/shop`, with nothing in it. The leaf's examples name the current folder alone, and its refusing lines none of the two, so that each runs as written over the real engine on the tree that the host's tests prepare; `/work/shop` is named by the next action after `inside_repository` alone, which the census runs over this stand-in, and the real engine refuses it on that tree, which holds no such folder. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph; the current folder's history holds no revision `nope`, `cut`'s history is cut, and `thin` lacks the objects beneath its revision. It answers the questions that [`crate::questions::planted`] holds.
 pub(crate) fn program() -> Tree {
     let folder = |folder: &str| folder.to_owned();
     let engine = InMemory::new()
@@ -160,6 +160,29 @@ pub(crate) fn program() -> Tree {
             Unanswered::Unbuilt {
                 folder: folder("/work/odd"),
                 why: folder("a file is given as a source file and as a test file"),
+            },
+        )
+        .with_unanswered_at(
+            ".",
+            "nope",
+            Unanswered::NoSuchRevision {
+                folder: folder("."),
+                revision: folder("nope"),
+            },
+        )
+        .with_unanswered(
+            "cut",
+            Unanswered::ShallowHistory {
+                folder: folder("cut"),
+                revision: folder("HEAD~1"),
+            },
+        )
+        .with_unanswered(
+            "thin",
+            Unanswered::MissingObjects {
+                folder: folder("thin"),
+                revision: folder("0123456789abcdef0123456789abcdef01234567"),
+                path: Some(folder("app.py")),
             },
         );
     tree(Arc::new(crate::questions::planted(engine)))

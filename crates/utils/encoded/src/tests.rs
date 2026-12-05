@@ -61,11 +61,13 @@ fn a_run_is_written_after_its_length_and_a_flag_as_one_byte() {
 
 /// A read that would pass the end gives none and moves nothing, so the bytes left can still be read.
 ///
-/// Scenario: the bytes are 1, 2 and 3; a cursor asks for four bytes, a number of four bytes, a pass over four, and then three bytes.
+/// Scenario: the bytes are 1, 2 and 3; a cursor asks for four bytes, a number of four bytes, a number of eight bytes, a count, a run, a pass over four, and then two bytes, which leave one; a second cursor over a run whose length, 5, stands before two bytes asks for the run; a third over no byte asks for a byte and a flag.
 ///
 /// Expected behavior:
-/// - each of the first three gives none and leaves the cursor at the start, with three bytes left and not ended;
-/// - the last gives the three bytes, and the cursor has read every byte.
+/// - each of the first six gives none and leaves the cursor at the start, with three bytes left and not ended;
+/// - the two bytes are given, and with one byte left the cursor has not ended;
+/// - the run cut short gives none and leaves the second cursor at the start;
+/// - the byte and the flag past the end give none and leave the third cursor at the start, where it has ended.
 #[test]
 fn a_read_past_the_end_gives_none_and_moves_nothing() {
     let bytes = [1, 2, 3];
@@ -73,11 +75,27 @@ fn a_read_past_the_end_gives_none_and_moves_nothing() {
 
     assert_eq!(cursor.take(4), None);
     assert_eq!(cursor.u32(), None);
+    assert_eq!(cursor.u64(), None);
+    assert_eq!(cursor.count(), None);
+    assert_eq!(cursor.run(), None);
     assert_eq!(cursor.skip(4), None);
     assert_eq!((cursor.position(), cursor.left()), (0, 3));
     assert!(!cursor.ended());
-    assert_eq!(cursor.take(3), Some(&bytes[..]));
-    assert!(cursor.ended());
+    assert_eq!(cursor.take(2), Some(&bytes[..2]));
+    assert_eq!(cursor.left(), 1);
+    assert!(!cursor.ended());
+    let mut writer = Writer::default();
+    writer.count(5);
+    writer.extend(b"ab");
+    let short = writer.into_bytes();
+    let mut second = Cursor::new(&short);
+    assert_eq!(second.run(), None);
+    assert_eq!(second.position(), 0);
+    let mut third = Cursor::new(&[]);
+    assert_eq!(third.byte(), None);
+    assert_eq!(third.flag(), None);
+    assert_eq!(third.position(), 0);
+    assert!(third.ended());
 }
 
 /// A count is read only where no more things would follow than bytes are left, so that a damaged length asks for nothing that the bytes cannot hold.

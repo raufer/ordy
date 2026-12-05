@@ -3,6 +3,8 @@
 //! place and keeps the tree's graph, and [`Cache`], what an earlier run
 //! kept there of each file.
 
+use std::path::Path;
+
 use facts::{ContentId, Extractor};
 
 use super::graph::GraphKey;
@@ -55,7 +57,56 @@ pub trait Caches {
     /// reads, in the place of any kept for it, and says what the write did:
     /// a write that fails refuses nothing.
     fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored;
+
+    /// Returns the cache of the fixed revisions of the repository that
+    /// `repository` names, as a [`Place`] names it, for the facts that
+    /// `extractor` reads: what the last run of any of its fixed revisions
+    /// kept, each path with its stamp, beside the facts that the last run
+    /// of any tree of the repository kept, by content id alone. Its write
+    /// keeps the facts that it made and no other pack holds, and every
+    /// path, for the next run of a fixed revision of the repository, and
+    /// changes nothing that a working tree's run reads. None where these
+    /// caches keep nothing, as [`Caches::at`] says, and by default.
+    fn of_revisions(&self, repository: &Path, extractor: Extractor) -> Option<Self::Cache> {
+        let _ = (repository, extractor);
+        None
+    }
+
+    /// Returns the bytes of the graph that a run kept under `key` for the
+    /// fixed revisions of the repository `repository` whose files the
+    /// history holds under `files` ([`Tree::files_id`](crate::Tree::files_id)):
+    /// none where none was kept, where it was kept under another key, or
+    /// where what was kept cannot be read, and by default. Reading it
+    /// makes it the one read most recently of its repository's.
+    fn revision_graph(&self, repository: &Path, files: &str, key: &GraphKey) -> Option<Vec<u8>> {
+        let _ = (repository, files, key);
+        None
+    }
+
+    /// Keeps `graph` under `key` for the fixed revisions of the repository
+    /// `repository` whose files the history holds under `files`, in the
+    /// place of any kept for them, as the one read most recently of its
+    /// repository's, and says what the write did: a write that fails
+    /// refuses nothing. Of a repository's graphs of fixed revisions, the
+    /// [`REVISIONS_KEPT`] read most recently are kept, and every other is
+    /// let go. By default nothing is written.
+    fn keep_revision_graph(
+        &self,
+        repository: &Path,
+        files: &str,
+        key: &GraphKey,
+        graph: &[u8],
+    ) -> Stored {
+        let _ = (repository, files, key, graph);
+        Stored::NotWritten("these caches keep no graph of a fixed revision".to_owned())
+    }
 }
+
+/// How many graphs of fixed revisions a repository keeps: the eight read
+/// most recently, so that a base, its last few predecessors and the
+/// branches beside it stay at hand, at about 8 MB each on a codebase of
+/// 20,000 files.
+pub const REVISIONS_KEPT: usize = 8;
 
 /// Is what an earlier run kept of one tree, read from several threads at
 /// once, and what this run keeps of it for the next.

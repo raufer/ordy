@@ -74,6 +74,7 @@ impl Tree for Remembering {
 
 impl WorkingTrees for Remembering {
     type Tree = Self;
+    type History = ports::MemoryRevisions;
 
     fn working_tree(&self, _: &Path) -> Result<Self, TreeError> {
         Ok(Self {

@@ -26,8 +26,9 @@ pub(super) fn listed(
     // The folder's own stamp is taken before it is read, so the stamp kept
     // is the one from before the read. A name that reaches the folder
     // during the read moves its stamp, and the next run reads the folder
-    // again because the stamp it finds differs from the one kept, however
-    // the file system's clock stands. A stamp taken after the read would
+    // again because the stamp it finds differs from the one kept, save
+    // within one tick of the file system's clock, where `Stamp::settled`
+    // guards. A stamp taken after the read would
     // already hold that name where the read may have missed it, and only
     // its time, later than the run's start that a host takes before any
     // listing, would keep the next run from trusting it: no guard where

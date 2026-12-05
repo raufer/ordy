@@ -162,6 +162,32 @@ fn a_head_that_holds_a_byte_past_what_it_reads_is_no_record() {
     assert_eq!(read, (None, Some(written)));
 }
 
+/// A head whose flag of a row's stamp is neither 0 nor 1 is no record, though its seal holds.
+///
+/// Scenario: in the head of a record's bytes, the byte that says whether `a.py`'s row holds a stamp, after the key (32), the time (16), the count (8), the path's run (8 and 4) and the content id (32), is set to 2 and its seal made again over it; and, as a control, it is read as written.
+///
+/// Expected behavior:
+/// - the byte as written is 1;
+/// - the bytes whose flag is 2 are no record.
+#[test]
+fn a_head_whose_flag_of_a_stamp_is_neither_0_nor_1_is_no_record() {
+    let bytes = record().encode();
+    let length = usize::try_from(u64::from_le_bytes(bytes[12..20].try_into().unwrap())).unwrap();
+    let (head, snapshot) = (&bytes[20..20 + length], &bytes[20 + length..]);
+    let mut flagged = head.to_vec();
+    flagged[100] = 2;
+    let mut framed = bytes[..4].to_vec();
+    framed.extend(seal(&[&flagged]));
+    framed.extend(bytes[12..20].iter().copied());
+    framed.extend(&flagged);
+    framed.extend(snapshot);
+
+    let read = Record::decode(framed);
+
+    assert_eq!(head[100], 1);
+    assert_eq!(read, None);
+}
+
 /// The key's context moves with each input of linking that is not the tree, and a run's context is this build's.
 ///
 /// Scenario: the context of a run of this build, with extractor 5, reader 1 and the roots `a` and `b`, is computed again as it is, and with each input changed alone: the snapshot's layout's major and its minor, the facts' codec's major and its minor, linking's number, the extractor, the reader's number, the lazy mode, the roots in the other order, the root `a` alone, and no root.

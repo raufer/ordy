@@ -91,6 +91,18 @@ pub trait Tree {
         None
     }
 
+    /// Returns the id under which the history holds this fixed revision's
+    /// files, every entry and every file's bytes: one id for every
+    /// revision that holds the same files, as a revision and its revert's
+    /// revert do. Where a tree gives one, beside a place, what an earlier
+    /// run kept of its graph is found by its place's repository and this
+    /// id, and nothing that the history does not hold under it may take
+    /// part in what the tree gives. None for a tree whose files no history
+    /// holds, as the working tree, and by default.
+    fn files_id(&self) -> Option<String> {
+        None
+    }
+
     /// Returns the stamp of the file at `path`, what the system says of it
     /// without reading it: none where the tree gives no stamps, or where
     /// no file stands there.
@@ -162,6 +174,9 @@ pub trait WorkingTrees {
     /// The tree that a working tree is given as.
     type Tree: Tree;
 
+    /// The history that a repository is given as.
+    type History: Revisions;
+
     /// Returns the working tree that stands at `folder`: the files as they
     /// stand there, with work that no history holds. The tree says that it
     /// is the working tree, and its paths are from the folder down.
@@ -199,6 +214,23 @@ pub trait WorkingTrees {
     fn holding(&self, folder: &Path) -> Result<(Self::Tree, String), TreeError> {
         self.working_tree(folder).map(|tree| (tree, String::new()))
     }
+
+    /// Returns the history of the repository whose top `folder` is, or
+    /// that `folder` is where the repository has no working tree, which
+    /// gives the tree at each revision that it holds.
+    ///
+    /// By default no folder holds a history, and each is refused as one
+    /// in no repository.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`WorkingTrees::working_tree`], save that a repository
+    /// with no working tree is given: [`TreeError::NoWorkingTree`] is
+    /// never the answer.
+    fn history(&self, folder: &Path) -> Result<Self::History, TreeError> {
+        let folder = written::Written(folder.as_os_str().as_encoded_bytes()).to_string();
+        Err(TreeError::NoRepository { folder })
+    }
 }
 
 /// Gives the tree at a revision that a caller names.
@@ -218,6 +250,9 @@ pub trait Revisions {
     /// there and the history is whole; [`TreeError::Shallow`], when none
     /// is there and the history is cut, so that the revision may stand
     /// before the cut or the name may be wrong;
+    /// [`TreeError::MissingObjects`], when the revision is there and a
+    /// tree or a file's bytes beneath it are not, which may be told when
+    /// the tree is given or only when it is read;
     /// [`TreeError::Unreadable`], when the history cannot be read.
     fn tree(&self, name: &str) -> Result<Self::Tree, TreeError>;
 }

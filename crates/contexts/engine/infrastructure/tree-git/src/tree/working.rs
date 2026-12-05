@@ -79,7 +79,7 @@ use super::walk::Rules;
 /// read: one less than the longest path that Linux reads, 4,096 bytes
 /// with its end, which is the longest target that a link holds on the
 /// systems that this crate is tested on.
-const TARGET: usize = 4095;
+pub(crate) const TARGET: usize = 4095;
 
 /// Returns every entry of the working tree, in the order of their paths:
 /// the paths of `index` that stand on disk, and the untracked paths that

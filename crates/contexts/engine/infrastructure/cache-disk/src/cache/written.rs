@@ -114,8 +114,16 @@ impl Opened {
         return fs::rename(self.path.join(from), self.path.join(to));
     }
 
+    /// Sets the time of the file `name` in this folder to `begun`, so that
+    /// it stands as read by the run that began then.
+    pub(super) fn touched(&self, name: &str, begun: SystemTime) {
+        if let Some(file) = self.writable(name) {
+            let _ = file.set_modified(begun);
+        }
+    }
+
     /// Removes the file `name` from this folder, where it can.
-    fn removed(&self, name: &str) {
+    pub(super) fn removed(&self, name: &str) {
         #[cfg(unix)]
         let _ = rustix::fs::unlinkat(&self.handle, name, rustix::fs::AtFlags::empty());
         #[cfg(not(unix))]

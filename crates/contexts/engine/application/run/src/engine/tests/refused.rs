@@ -15,6 +15,7 @@ struct Refusing(TreeError);
 
 impl WorkingTrees for Refusing {
     type Tree = MemoryTree;
+    type History = ports::MemoryRevisions;
 
     fn working_tree(&self, _: &std::path::Path) -> Result<MemoryTree, TreeError> {
         Err(self.0.clone())
@@ -153,6 +154,7 @@ impl Tree for Failing {
 
 impl WorkingTrees for Failing {
     type Tree = Self;
+    type History = ports::MemoryRevisions;
 
     fn working_tree(&self, _: &std::path::Path) -> Result<Self, TreeError> {
         Ok(Self {
@@ -220,6 +222,7 @@ impl Tree for Listed {
 
 impl WorkingTrees for Listing {
     type Tree = Listed;
+    type History = ports::MemoryRevisions;
 
     fn working_tree(&self, _: &std::path::Path) -> Result<Listed, TreeError> {
         Ok(Listed(self.0.clone()))

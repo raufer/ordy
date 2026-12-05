@@ -26,11 +26,13 @@ pub(crate) struct Taken {
     pub(crate) unread: (Vec<String>, Vec<String>),
 }
 
-/// Holds where a tree's graph is kept, and what the tree holds now: its place, the key's context, the tree, the entries that it lists, and what they list; and on how many threads its files are read.
+/// Holds where a tree's graph is kept, and what the tree holds now: its place, the id of its files where a history holds them, the key's context, the tree, the entries that it lists, and what they list; and on how many threads its files are read.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Here<'a, 't, T> {
     /// The tree's place.
     pub(crate) place: &'a Place,
+    /// The id under which a history holds the tree's files, by which, with its place's repository, the graph of a fixed revision is kept; none for a tree that no history holds.
+    pub(crate) files: Option<&'a str>,
     /// The context of the key that the graph is kept under.
     pub(crate) context: &'a GraphKey,
     /// The tree.
@@ -43,7 +45,24 @@ pub(crate) struct Here<'a, 't, T> {
     pub(crate) threads: Threads,
 }
 
-/// Returns the graph that `caches` keep at `here`, where the key that the tree gives now is the key that it was kept under; else each file read for the key, with what it gave, so that a run that links anew reads no file twice: none where no graph was kept or what was kept cannot be read, some where a file's bytes cannot be read, where the key differs or where the snapshot does not open. Where a file was read for its content id, for its stamp was not the one kept or not settled, the graph taken is kept again with the stamps that the tree gives now.
+/// Returns the graph that `caches` keep for the fixed revisions of the repository of `place` whose files a history holds under `files`, under `context`: the files and the context are every input of linking, so no file is read and no key is computed. None where none was kept, or where what was kept is no record, or its snapshot does not open.
+fn taken_fixed(
+    caches: &impl Caches,
+    place: &Place,
+    files: &str,
+    context: &GraphKey,
+) -> Option<Taken> {
+    let record = Record::decode(caches.revision_graph(&place.repository, files, context)?)?;
+    let snapshot = Snapshot::open(record.snapshot).ok()?;
+    Some(Taken {
+        snapshot,
+        statements: record.statements,
+        projects: record.projects,
+        unread: (record.not_admitted, record.capped),
+    })
+}
+
+/// Returns the graph that `caches` keep at `here`, where the key that the tree gives now is the key that it was kept under, or, for a fixed revision, where its files and the context are those that it was kept under; else each file read for the key, with what it gave, so that a run that links anew reads no file twice: none where no graph was kept or what was kept cannot be read, some where a file's bytes cannot be read, where the key differs or where the snapshot does not open. Where a file was read for its content id, for its stamp was not the one kept or not settled, the graph taken is kept again with the stamps that the tree gives now.
 ///
 /// # Errors
 ///
@@ -54,12 +73,16 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
 ) -> Result<Taken, Read<'t>> {
     let Here {
         place,
+        files,
         context,
         tree,
         entries,
         listed,
         threads,
     } = *here;
+    if let Some(files) = files {
+        return taken_fixed(caches, place, files, context).ok_or_else(Read::new);
+    }
     let Some(record) = caches.graph(place, context).and_then(Record::decode) else {
         return Err(Read::new());
     };
@@ -109,7 +132,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
     })
 }
 
-/// Keeps at `here`, for the next run of the tree, the graph `snapshot` that this run linked from `read`, with `said`, what the codebase says beside its facts, and `statements`, what linking counted; and says what the write did.
+/// Keeps at `here`, for the next run of the tree, or of a fixed revision that holds the same files, the graph `snapshot` that this run linked from `read`, with `said`, what the codebase says beside its facts, and `statements`, what linking counted; and says what the write did.
 pub(crate) fn keep<T: Tree>(
     caches: &impl Caches,
     here: &Here<'_, '_, T>,
@@ -118,6 +141,7 @@ pub(crate) fn keep<T: Tree>(
 ) -> Stored {
     let Here {
         place,
+        files,
         context,
         tree,
         entries,
@@ -150,5 +174,10 @@ pub(crate) fn keep<T: Tree>(
         projects: said.projects.clone(),
         snapshot: snapshot.as_bytes().to_vec(),
     };
-    caches.keep_graph(place, context, &record.encode())
+    match files {
+        Some(files) => {
+            caches.keep_revision_graph(&place.repository, files, context, &record.encode())
+        }
+        None => caches.keep_graph(place, context, &record.encode()),
+    }
 }

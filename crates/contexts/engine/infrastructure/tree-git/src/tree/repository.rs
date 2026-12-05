@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use gix::bstr::BString;
 use gix::config::Source;
 use gix::discover::DOT_GIT_DIR as DOT_GIT;
-use ports::{TreeError, WorkingTrees};
+use ports::{Revisions, TreeError, WorkingTrees};
 
 use super::configuration::judged;
 use super::disk::Links;
@@ -228,6 +228,16 @@ impl Repository {
     }
 }
 
+/// Gives the tree at each revision that the repository holds, read from
+/// its objects, as [`FixedTree`](crate::FixedTree) says.
+impl Revisions for Repository {
+    type Tree = crate::FixedTree;
+
+    fn tree(&self, name: &str) -> Result<crate::FixedTree, TreeError> {
+        crate::revision::fixed(&self.inner, name)
+    }
+}
+
 /// Returns whether `stands`, the working tree of the repository that was
 /// opened at `folder`, is the folder above it, as the folders give the
 /// working tree of a repository's own folder that is named `.git`.
@@ -284,6 +294,13 @@ pub struct Repositories;
 
 impl WorkingTrees for Repositories {
     type Tree = GitTree;
+    type History = Repository;
+
+    /// Gives the repository whose top `folder` is, or that `folder` is,
+    /// with or without a working tree, as [`Repository::open`] opens it.
+    fn history(&self, folder: &Path) -> Result<Repository, TreeError> {
+        Repository::open(folder)
+    }
 
     fn working_tree(&self, folder: &Path) -> Result<GitTree, TreeError> {
         Repository::open(folder)?.working_tree()

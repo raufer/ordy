@@ -231,6 +231,41 @@ fn a_sealed_pack_of_another_major_out_of_order_or_too_long_is_no_pack() {
     );
 }
 
+/// A sealed pack whose flag of a stamp is neither 0 nor 1 is no pack.
+///
+/// Scenario: in a pack of two facts, the byte that says whether `a.py` is kept with a stamp is set to 2, and, apart, the one that says it for `b.py` is set to 255, and each pack is sealed anew and read.
+///
+/// Expected behavior:
+/// - the pack whose `a.py` flag is 2 is read as none;
+/// - the pack whose `b.py` flag is 255 is read as none;
+/// - the flags as written are 1 and 0.
+#[test]
+fn a_sealed_pack_whose_flag_of_a_stamp_is_neither_0_nor_1_is_no_pack() {
+    let body = two().split_off(12);
+    // The paths' table starts at 92: its count (4), then `a.py`'s length (4), its path (4) and its content id (32) before its flag; `b.py` starts at 197.
+    let flagged = |at: usize, byte: u8| {
+        let mut flagged = body.clone();
+        if let Some(flag) = flagged.get_mut(at) {
+            *flag = byte;
+        }
+        flagged
+    };
+
+    assert!(
+        Pack::read(resealed(1, &flagged(136, 2))).is_none(),
+        "the pack whose `a.py` flag is 2 is read as none"
+    );
+    assert!(
+        Pack::read(resealed(1, &flagged(237, 255))).is_none(),
+        "the pack whose `b.py` flag is 255 is read as none"
+    );
+    assert_eq!(
+        (body.get(136), body.get(237)),
+        (Some(&1), Some(&0)),
+        "the flags as written are 1 and 0"
+    );
+}
+
 /// A pipe or a device where a file of the cache should be gives no bytes, even where it holds as many as are read.
 ///
 /// Scenario: in a fresh folder of the system's for temporary files, opened, a regular file of 16 bytes, a pipe that holds 16 bytes, written through a handle that the test keeps open, and a link to the device of zeros are each read bounded to 16 bytes; and the regular file bounded to 15. Either guard alone, the kind of file asked of its handle or the read bounded by the file's length, keeps the pipe's bytes out, and a link is not followed; this test fails where both guards are gone.

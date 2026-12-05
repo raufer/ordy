@@ -1,5 +1,5 @@
 A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
-A crate of the engine's `application`, whose manifest names what it depends on. It holds four questions, `profile`, `why`, `reach` and `dependents`, with the engine that builds the graph asked from the outside and the engine in memory that answers it in tests.
+A crate of the engine's `application`, whose manifest names what it depends on. It holds four questions, with the engine that builds the graph asked from the outside and the engine in memory that answers it in tests.
 
 ## Rules
 
@@ -12,7 +12,7 @@ A crate of the engine's `application`, whose manifest names what it depends on. 
 - **`Building` reads the outside through `Outside` alone, the working trees, the parser, the reader of projects' files and the caches that its host gives, on the number of threads that it gives, and links the codebase under the roots asked, or under those that its projects' files state or that the graph infers from its projects where none is given; a stated root is dropped where the codebase holds no file at the path judged for it, and a project whose file is invalid or of a form not read is passed over, each named in the profile and refusing nothing; a codebase with no roots, which only a root given or a project given twice makes, or one that links into no graph, is `Unbuilt`, a fault of its own,** so that the engine's tests run it over the in-memory forms of `ports`, the host chooses the adapters, and no input of this version is refused for what only the engine can get wrong. Held by `src/engine/tests.rs`, `src/engine/tests/refused.rs`, `src/build/tests/dropped.rs` and `src/build/tests/judged.rs`.
 - **The build hands the reader of projects' files the paths of the files that stand and what stands beside each project's file, a link left out as a link, and names no build tool and no file of one,** so that what a tool's keys and files mean stays in the adapter that reads them. Held by `a_project_s_file_is_read_with_each_file_and_each_link_that_stands_beside_it`, in `src/build/tests.rs`, for what is handed; nothing yet for the names.
 - **The build reads each file of the codebase ahead, its bytes and its facts, on the threads that `Outside` gives and never on more than there are files, and keeps what each gives by its path,** so that the codebase, and the refusal where a file's bytes cannot be read, are the ones that one thread reads: the refusal for the first such file in the order of the paths, a project's file among them; a thread that the system refuses leaves its files to the thread that asked. Held by `src/build/tests/threads.rs` and `spawned.rs`, and by the host's `the_program_prints_the_same_line_however_many_threads_its_variable_asks_for`.
-- **The answer is the same whatever the tree's cache holds, and whether it can be read or written,** so a cache changes a run's cost alone. Held by `src/build/tests/cache.rs`, `src/engine/tests/kept.rs` and the host's `the_program_prints_the_same_line_whatever_its_cache_holds`.
+- **The answer is the same whatever the tree's cache holds, and whether it can be read or written,** so a cache changes a run's cost alone; a fixed revision is built as any tree, its graph kept by the id of its files. Held by `src/build/tests/cache.rs`, `src/engine/tests/kept.rs`, `src/engine/tests/revisions.rs` and the host's `the_program_prints_the_same_line_whatever_its_cache_holds`.
 - **The build reads a tree as `read_listed` says: through its links by `read_through` alone, each file's bytes once, or as hashed for the key, let go once its facts are made, and what is left out in `Said`,** so that what was not read is named and never counted as nothing. Held by `src/build/tests.rs`, `src/build/tests/through.rs` and `a_run_lets_each_file_s_bytes_go_once_its_facts_are_made`.
 - **The key's reading ends at the first file whose bytes are not its row's, and the build reads the rest once,** as `key::contents` says, so that no changed file is held. Held by `src/build/kept/tests/hashed.rs`.
 - **The parser that the host composes, `parse_ruff::Ruff`, is held to the suite's check that a parser reads by content alone from these tests, and its stack by its own unit test,** since `parse-ruff`'s own tests may not take `ports-suite` while it holds a bench (MAP-012). Held by `tests/it/parser.rs` and `the_parser_states_the_stack_that_it_parses_on`.
@@ -25,7 +25,7 @@ A crate of the engine's `application`, whose manifest names what it depends on. 
 Owns:
 
 - **run**: one question answered: the graph asked, what an engine answers of it, and its spelling.
-- **asked**: the graph that a question is asked of, `Asked`: the one of the files under a folder, the current folder where none is named.
+- **asked**: the graph that a question is asked of, `Asked`: the one of the files under a folder, the current folder where none is named, now or at a revision.
 - **engine**: what answers a question in the engine's own words, `Engine`.
 - **unanswered**: why the folder asked of gives no graph, `Unanswered`.
 - **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`, each of its sets named by `Part`.
@@ -37,8 +37,8 @@ Owns:
 - **counted**: the members of one sort that an answer lists, `Counted`: how many, how many certain, and the first 100 by name.
 - **posed**: a question as the program wrote it, `Posed`: its sets' canonical forms and its other parts, `Given`, which an action asking it again carries.
 - **building**: the engine that builds the graph asked from the outside, `Building`.
-- **outside**: what the engine reads through, the working trees, the parser and the reader of projects' files, `Outside`.
-- **threads**: how many threads read a codebase's files at once, `Threads`: the machine's, or fewer where the setting that a host reads asks for fewer.
+- **outside**: what the engine reads through, `Outside`.
+- **threads**: how many threads read a codebase's files at once, `Threads`: the machine's, or fewer where its host asks.
 - **engine in memory**: the engine that answers what a test gave it, `InMemory`: a second implementation of `Engine`, and no in-memory form, which is a trait of `ports` held in memory.
 - **spelling**: an answer in the engine's own words written in the published language.
 - **build**: the reading of a tree into what its codebase says, by `listed` and `read_listed`: the codebase as read, `AsRead`, and `Said`.

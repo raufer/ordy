@@ -35,7 +35,8 @@ fn at_the_top(top: &str) -> Option<NextAction> {
 /// carry it as it is written.
 pub(crate) fn run(engine: &dyn Engine, asking: Asking<'_>, args: Map<String, Value>) -> Ran {
     let mut next = vec![Tree::describing(PATH), Tree::listing()];
-    let outcome = match ::run::profile(engine, &asked(asking.words), asking.version) {
+    let outcome = match ::run::profile(engine, &asked(asking.words, asking.options), asking.version)
+    {
         Ok(profile) => Outcome::Result {
             args,
             result: profile.value(),

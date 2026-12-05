@@ -3,7 +3,7 @@
 //! tests.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
@@ -11,7 +11,7 @@ use facts::{ContentId, Extractor};
 
 use super::graph::GraphKey;
 use super::kept::{Kept, Stored};
-use super::port::{Cache, Caches};
+use super::port::{Cache, Caches, REVISIONS_KEPT};
 use crate::tree::{Place, Stamp, TreePath, nanoseconds};
 
 /// Holds what was kept of one tree: facts by content id, and each path's
@@ -39,6 +39,49 @@ struct Store {
     /// The memory of its folders that each place's last run kept, for
     /// each extractor.
     folders: BTreeMap<(Place, Extractor), Vec<u8>>,
+    /// What the last run of a fixed revision of each repository kept, for
+    /// each extractor, with the start of the run that wrote it.
+    revisions: BTreeMap<(PathBuf, Extractor), (Held, i128)>,
+    /// The graph kept for each repository's fixed revisions of each id of
+    /// their files, with its key and when it was last read or written, by
+    /// the count of reads and writes of such graphs.
+    revision_graphs: BTreeMap<(PathBuf, String), (GraphKey, Vec<u8>, u64)>,
+    /// How many graphs of fixed revisions were read or written.
+    touched: u64,
+}
+
+impl Store {
+    /// Returns the facts of the tree of `repository` that was written last,
+    /// for `extractor`, by content id: none where none was written.
+    fn newest(&self, repository: &Path, extractor: Extractor) -> BTreeMap<ContentId, Vec<u8>> {
+        self.last
+            .get(&(repository.to_path_buf(), extractor))
+            .and_then(|tree| {
+                let place = Place {
+                    repository: repository.to_path_buf(),
+                    tree: tree.clone(),
+                };
+                self.places.get(&(place, extractor))
+            })
+            .map_or_else(BTreeMap::new, |(held, _)| held.facts.clone())
+    }
+
+    /// Returns the next count of the reads and writes of graphs of fixed
+    /// revisions.
+    const fn touch(&mut self) -> u64 {
+        self.touched += 1;
+        self.touched
+    }
+}
+
+/// Names where a cache in memory writes: a tree's place, or the fixed
+/// revisions of a repository.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Slot {
+    /// The place of a tree.
+    Place(Place),
+    /// The fixed revisions of the repository that the folder names.
+    Revisions(PathBuf),
 }
 
 /// Holds the caches of every place in memory: what a test states that
@@ -49,7 +92,10 @@ struct Store {
 /// that a clone gives a cache to. A place that no run wrote starts from
 /// the facts of the tree of its repository that was written last, the
 /// newest, with no stamp. A stamp is trusted as the port says, between
-/// the start of the run that kept it and that of the run that asks.
+/// the start of the run that kept it and that of the run that asks. The
+/// fixed revisions of a repository share one cache, beside its newest
+/// tree's facts, and keep the [`REVISIONS_KEPT`] graphs read most
+/// recently.
 #[derive(Clone, Debug)]
 pub struct MemoryCaches {
     /// What every place's last write kept.
@@ -116,7 +162,8 @@ impl Caches for MemoryCaches {
             },
         );
         Some(MemoryCache {
-            place: place.clone(),
+            slot: Slot::Place(place.clone()),
+            beside: BTreeMap::new(),
             extractor,
             store: Arc::clone(&self.store),
             read,
@@ -158,13 +205,85 @@ impl Caches for MemoryCaches {
             .insert((place.clone(), extractor), folders.to_vec());
         Stored::Written
     }
+
+    fn of_revisions(&self, repository: &Path, extractor: Extractor) -> Option<MemoryCache> {
+        let (read, written, beside) = self.store.lock().map_or_else(
+            |_| (Held::default(), 0, BTreeMap::new()),
+            |store| {
+                let (read, written) = store
+                    .revisions
+                    .get(&(repository.to_path_buf(), extractor))
+                    .cloned()
+                    .unwrap_or_default();
+                (read, written, store.newest(repository, extractor))
+            },
+        );
+        Some(MemoryCache {
+            slot: Slot::Revisions(repository.to_path_buf()),
+            beside,
+            extractor,
+            store: Arc::clone(&self.store),
+            read,
+            written,
+            begun: self.begun,
+            kept: Mutex::new(Held::default()),
+        })
+    }
+
+    fn revision_graph(&self, repository: &Path, files: &str, key: &GraphKey) -> Option<Vec<u8>> {
+        let mut store = self.store.lock().ok()?;
+        let at = (repository.to_path_buf(), files.to_owned());
+        let (kept, _, _) = store.revision_graphs.get(&at)?;
+        if kept != key {
+            return None;
+        }
+        let now = store.touch();
+        let (_, graph, read) = store.revision_graphs.get_mut(&at)?;
+        *read = now;
+        Some(graph.clone())
+    }
+
+    fn keep_revision_graph(
+        &self,
+        repository: &Path,
+        files: &str,
+        key: &GraphKey,
+        graph: &[u8],
+    ) -> Stored {
+        let Ok(mut store) = self.store.lock() else {
+            return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
+        };
+        let now = store.touch();
+        let at = (repository.to_path_buf(), files.to_owned());
+        store
+            .revision_graphs
+            .insert(at, (*key, graph.to_vec(), now));
+        let mut ages: Vec<(u64, String)> = store
+            .revision_graphs
+            .iter()
+            .filter(|((kept, _), _)| kept == repository)
+            .map(|((_, files), (_, _, read))| (*read, files.clone()))
+            .collect();
+        ages.sort_unstable_by(|one, other| other.cmp(one));
+        for (_, files) in ages.into_iter().skip(REVISIONS_KEPT) {
+            store
+                .revision_graphs
+                .remove(&(repository.to_path_buf(), files));
+        }
+        Stored::Written
+    }
 }
 
-/// Is the cache in memory of one place.
+/// Is the cache in memory of one place, or of a repository's fixed
+/// revisions.
 #[derive(Debug)]
 pub struct MemoryCache {
-    /// The place.
-    place: Place,
+    /// Where it writes.
+    slot: Slot,
+    /// The facts of the repository's newest tree, by content id alone,
+    /// beside what was read, for a cache of fixed revisions: none for a
+    /// place's.
+    beside: BTreeMap<ContentId, Vec<u8>>,
     /// The extractor whose facts it holds.
     extractor: Extractor,
     /// The store that its write goes to.
@@ -190,16 +309,26 @@ impl Cache for MemoryCache {
     }
 
     fn by_content(&self, content: &ContentId) -> Option<&[u8]> {
-        self.read.facts.get(content).map(Vec::as_slice)
+        self.read
+            .facts
+            .get(content)
+            .or_else(|| self.beside.get(content))
+            .map(Vec::as_slice)
     }
 
     fn keep(&self, path: &TreePath, stamp: Option<Stamp>, content: ContentId, facts: Kept) {
         let bytes = match facts {
-            Kept::AsRead => self.read.facts.get(&content).cloned(),
+            Kept::AsRead if self.beside.contains_key(&content) => None,
+            Kept::AsRead => match self.read.facts.get(&content) {
+                Some(bytes) => Some(bytes.clone()),
+                None => return,
+            },
             Kept::Made(bytes) => Some(bytes),
         };
-        if let (Some(bytes), Ok(mut kept)) = (bytes, self.kept.lock()) {
-            kept.facts.insert(content, bytes);
+        if let Ok(mut kept) = self.kept.lock() {
+            if let Some(bytes) = bytes {
+                kept.facts.insert(content, bytes);
+            }
             kept.paths.insert(path.clone(), (stamp, content));
         }
     }
@@ -220,11 +349,20 @@ impl Cache for MemoryCache {
         let Ok(mut store) = self.store.lock() else {
             return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
         };
-        let (repository, tree) = (self.place.repository.clone(), self.place.tree.clone());
-        store
-            .places
-            .insert((self.place, self.extractor), (kept, self.begun));
-        store.last.insert((repository, self.extractor), tree);
+        match self.slot {
+            Slot::Place(place) => {
+                let (repository, tree) = (place.repository.clone(), place.tree.clone());
+                store
+                    .places
+                    .insert((place, self.extractor), (kept, self.begun));
+                store.last.insert((repository, self.extractor), tree);
+            }
+            Slot::Revisions(repository) => {
+                store
+                    .revisions
+                    .insert((repository, self.extractor), (kept, self.begun));
+            }
+        }
         Stored::Written
     }
 }

@@ -188,6 +188,30 @@ impl Refusal {
         Self::of(Reason::NotATree, &[folder, path, why])
     }
 
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, whose history, which is whole, holds no such revision.
+    #[must_use]
+    pub fn no_such_revision(folder: &str, revision: &str) -> Self {
+        Self::of(Reason::NoSuchRevision, &[folder, revision])
+    }
+
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, whose history is cut and holds no such revision.
+    #[must_use]
+    pub fn shallow_history(folder: &str, revision: &str) -> Self {
+        Self::of(Reason::ShallowHistory, &[folder, revision])
+    }
+
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, which does not hold the object at `path`, `.` for the revision's top.
+    #[must_use]
+    pub fn missing_objects(folder: &str, revision: &str, path: &str) -> Self {
+        Self::of(Reason::MissingObjects, &[folder, revision, path])
+    }
+
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, which records `path`, which no checkout can hold, as `why` says.
+    #[must_use]
+    pub fn invalid_path(folder: &str, revision: &str, path: &str, why: &str) -> Self {
+        Self::of(Reason::InvalidPath, &[folder, revision, path, why])
+    }
+
     /// Returns the refusal of a graph that could not be built from the files of `folder`, for the reason `why`.
     #[must_use]
     pub fn unbuilt_graph(folder: &str, why: &str) -> Self {

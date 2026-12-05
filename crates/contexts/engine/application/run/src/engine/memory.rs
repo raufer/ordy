@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use super::asked::Asked;
 use super::port::Engine;
+use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
 use crate::question::{Chain, Members, Question, Unanswered, Unasked};
 
@@ -28,6 +29,7 @@ pub struct InMemory {
     answers: BTreeMap<String, Result<Profile, Unanswered>>,
     chains: BTreeMap<(String, Question), Result<Chain, Unasked>>,
     members: BTreeMap<(String, Of, Question), Result<Members, Unasked>>,
+    checks: BTreeMap<(String, Option<String>), Result<Checked, Unchecked>>,
 }
 
 impl InMemory {
@@ -38,6 +40,7 @@ impl InMemory {
             answers: BTreeMap::new(),
             chains: BTreeMap::new(),
             members: BTreeMap::new(),
+            checks: BTreeMap::new(),
         }
     }
 
@@ -94,6 +97,19 @@ impl InMemory {
     }
 
     /// Returns what was given for `question` of `of` from the folder that `asked` names, and no such folder where nothing was.
+    /// Returns the engine, answering `check` of `folder`, with the file that `file` names or with none named, with `answer`; any other folder or file is refused as `profile` refuses its folder.
+    #[must_use]
+    pub fn with_check(
+        mut self,
+        folder: impl Into<String>,
+        file: Option<&str>,
+        answer: Result<Checked, Unchecked>,
+    ) -> Self {
+        self.checks
+            .insert((folder.into(), file.map(str::to_owned)), answer);
+        self
+    }
+
     fn members(&self, asked: &Asked, of: Of, question: &Question) -> Result<Members, Unasked> {
         self.members
             .get(&(asked.folder().to_owned(), of, question.clone()))
@@ -140,5 +156,18 @@ impl Engine for InMemory {
 
     fn dependents(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {
         self.members(asked, Of::Dependents, question)
+    }
+
+    fn check(&self, asked: &Asked, file: Option<&str>) -> Result<Checked, Unchecked> {
+        let key = (asked.folder().to_owned(), file.map(str::to_owned));
+        self.checks.get(&key).cloned().unwrap_or_else(|| {
+            let unanswered = self
+                .answers
+                .get(asked.folder())
+                .and_then(|answer| answer.as_ref().err())
+                .cloned()
+                .unwrap_or_else(|| absent(asked));
+            Err(unanswered.into())
+        })
     }
 }

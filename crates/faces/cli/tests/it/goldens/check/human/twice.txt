@@ -1,0 +1,16 @@
+=============
+Import Linter
+=============
+
+---------
+Contracts
+---------
+
+Analyzed 7 files, 9 dependencies.
+-------------------------------------
+
+The one contract KEPT
+The one contract KEPT
+The id `one` is given to more than one contract.
+
+Contracts: 2 kept, 0 broken.

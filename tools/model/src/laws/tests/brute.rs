@@ -122,11 +122,15 @@ fn in_hand(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Option<Vec
 /// package.
 fn forbidden(
     id: &str,
-    (subject, to, forbids): (&Subject, &Selector, Forbids),
+    (subject, to, forbids, avoiding): (&Subject, &Selector, Forbids, Option<&Selector>),
     graph: &Graph,
     reading: Reading<'_>,
     found: &mut Found,
 ) -> Option<()> {
+    let avoided = match avoiding {
+        Some(set) => nodes(set, graph, flipped(reading), None)?.0,
+        None => Files::new(),
+    };
     let routes = edges(graph, reading.0, reading.2, reading.3);
     let names = named(graph, reading.0, reading.3, reading.2.up_to);
     let leaves = leaving(graph, reading.2, reading.3);
@@ -136,14 +140,16 @@ fn forbidden(
         let (files, packages) = nodes(to, graph, reading, Some(hand.hand()))?;
         for reached in files {
             let proof = match forbids {
-                Forbids::Reaching => chain(&routes, own, &Files::from([reached.clone()])),
+                Forbids::Reaching => {
+                    chain((&routes, &avoided), own, &Files::from([reached.clone()]))
+                }
                 Forbids::Naming => hop(&names, own, &reached),
             };
             add(found, (id, &hand.member, Node::File(reached)), proof);
         }
         for package in packages {
             let proof = match forbids {
-                Forbids::Reaching => into(&routes, own, &leaves, &package),
+                Forbids::Reaching => into((&routes, &avoided), own, &leaves, &package),
                 Forbids::Naming => hop(&outside, own, &package),
             };
             add(found, (id, &hand.member, Node::External(package)), proof);
@@ -179,17 +185,11 @@ fn cyclic(
     let given = members(subject, graph, reading)?;
     for (first, there_from) in &given {
         for (second, back_from) in given.iter().filter(|(second, _)| *second > first) {
+            let routes = edges(graph, reading.0, reading.2, reading.3);
+            let none = Files::new();
             if let (Some(there), Some(back)) = (
-                chain(
-                    &edges(graph, reading.0, reading.2, reading.3),
-                    there_from,
-                    back_from,
-                ),
-                chain(
-                    &edges(graph, reading.0, reading.2, reading.3),
-                    back_from,
-                    there_from,
-                ),
+                chain((&routes, &none), there_from, back_from),
+                chain((&routes, &none), back_from, there_from),
             ) {
                 found.insert(
                     Identity::Acyclic {
@@ -273,10 +273,15 @@ fn universe(rule: &Rule, graph: &Graph) -> Files {
 /// subject and no file of its universe is named by a path, a unit or a kind
 /// of its subject's set (1.24).
 fn unmatched(rule: &Rule, graph: &Graph) -> Declared {
-    let (subject, other) = match &rule.form {
-        Form::Forbid { subject, to, .. } => (Some(subject), Some(to)),
-        Form::Acyclic { subject } => (Some(subject), None),
-        Form::Bound { subject, count, .. } => (subject.as_ref(), Some(count)),
+    let (subject, other, avoiding) = match &rule.form {
+        Form::Forbid {
+            subject,
+            to,
+            avoiding,
+            ..
+        } => (Some(subject), Some(to), avoiding.as_ref()),
+        Form::Acyclic { subject } => (Some(subject), None, None),
+        Form::Bound { subject, count, .. } => (subject.as_ref(), Some(count), None),
     };
     let mut held: Vec<Unmatched> = match &rule.universe {
         Universe::Named(set) => naming(set),
@@ -287,7 +292,7 @@ fn unmatched(rule: &Rule, graph: &Graph) -> Declared {
             .into_iter()
             .flat_map(|subject| patterns(&subject.set)),
     );
-    held.extend(other.into_iter().flat_map(patterns));
+    held.extend(other.into_iter().chain(avoiding).flat_map(patterns));
     let nothing = |pattern: &Unmatched| match pattern {
         Unmatched::Path(path) => !graph.files().iter().any(|file| stands(path, file)),
         Unmatched::Unit(name) => !graph
@@ -323,9 +328,10 @@ fn read(rule: &Rule, graph: &Graph, (positive, negative): (Certainty, Certainty)
             subject,
             to,
             forbids,
+            avoiding,
         } => forbidden(
             &rule.id,
-            (subject, to, *forbids),
+            (subject, to, *forbids, avoiding.as_ref()),
             graph,
             reading,
             &mut found,

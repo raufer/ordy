@@ -3,14 +3,17 @@
 
 use std::path::Path;
 
-use graph::{BuildError, Builder, Direction, Graph, Snapshot};
+use compat::{FILES, Given, Options};
+use graph::{BuildError, Builder, Direction, Graph, Head, Snapshot};
 use ports::{
-    Cache, Caches, NotATree, Parser, Projects, Tree, TreeError, WorkingTrees, read_through,
+    Cache, Caches, NotATree, Parser, Projects, Tree, TreeError, TreePath, WorkingTrees,
+    read_through,
 };
 
 use super::asked::Asked;
 use super::port::Engine;
 use crate::build::{self, AsRead, Here, Linked, NotRead, Said, Threads};
+use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
 use crate::question::{self as questions, Chain, Members, Question, Read, Unanswered, Unasked};
 
@@ -143,6 +146,53 @@ pub(super) fn answered(
 /// # Errors
 ///
 /// The [`BuildError`] of a content that makes no graph.
+/// The key under `[tool]` of a `pyproject.toml` that holds import-linter's options.
+const TOOL: &str = "importlinter";
+
+/// Returns the file of import-linter's contracts at the top of `tree`, and its options: `named`, where `--config` named one, or else the first of `setup.cfg`, `.importlinter` and `pyproject.toml` that holds them, as import-linter looks (2.1 of `docs/spec/compat.md`).
+///
+/// # Errors
+///
+/// [`Unchecked::NoFile`], where none holds them; [`Unchecked::Unread`],
+/// where the first that holds them does not read; and the refusal of the
+/// folder, where a file cannot be read.
+fn contracts(
+    tree: &impl Tree,
+    projects: &impl Projects,
+    folder: &str,
+    named: Option<&str>,
+) -> Result<(String, Options), Unchecked> {
+    let looked: Vec<&str> = named.map_or_else(|| FILES.to_vec(), |named| vec![named]);
+    for name in &looked {
+        let Ok(path) = TreePath::new(name.as_bytes()) else {
+            continue;
+        };
+        let bytes = match tree.bytes(&path) {
+            Ok(bytes) => bytes,
+            Err(TreeError::NoSuchFile { .. } | TreeError::NotAFile { .. }) => continue,
+            Err(refused) => return Err(unanswered(folder, refused).into()),
+        };
+        let unread = |why: String| Unchecked::Unread {
+            file: (*name).to_owned(),
+            why,
+        };
+        let given = if Path::new(name).extension().is_some_and(|extension| extension == "toml") {
+            Given::Toml(projects.tool(&bytes, TOOL).map_err(unread)?)
+        } else {
+            let text =
+                String::from_utf8(bytes).map_err(|_| unread("the file is not UTF-8".to_owned()))?;
+            Given::Ini(text)
+        };
+        if let Some(options) = compat::options(&given).map_err(unread)? {
+            return Ok(((*name).to_owned(), options));
+        }
+    }
+    Err(Unchecked::NoFile {
+        folder: folder.to_owned(),
+        file: looked.join(" "),
+    })
+}
+
 fn opened(builder: Builder) -> Result<Snapshot, BuildError> {
     builder.freeze()
 }
@@ -302,5 +352,24 @@ where
 
     fn dependents(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {
         self.reached(asked, question, Direction::Dependents)
+    }
+
+    fn check(&self, asked: &Asked, file: Option<&str>) -> Result<Checked, Unchecked> {
+        let folder = asked.folder();
+        let tree = self
+            .outside
+            .trees
+            .working_tree(Path::new(folder))
+            .map_err(|refused| unanswered(folder, refused))?;
+        // The file is read before the graph is built, as import-linter reads it, so that a check with no contracts builds nothing.
+        let (file, options) = contracts(&tree, &self.outside.projects, folder, file)?;
+        let (snapshot, _, _) = self.built(folder, &tree, asked.roots())?;
+        let report = compat::check(&Graph::<Head>::of(&snapshot), &options).map_err(|why| {
+            Unchecked::Unread {
+                file: file.clone(),
+                why,
+            }
+        })?;
+        Ok(Checked { file, report })
     }
 }

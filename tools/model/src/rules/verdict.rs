@@ -7,7 +7,8 @@ use crate::graph::{Certainty, EVERY, Graph};
 use crate::selector::{Reading, Unbound};
 
 use super::breach::{Breach, Identity, Proof};
-use super::read::read;
+use super::cut::Cut;
+use super::read::read_without;
 use super::rule::Rule;
 
 /// A rule's three verdicts (5.2).
@@ -60,8 +61,19 @@ pub fn lenient() -> Reading<'static> {
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand.
 pub fn judge(rule: &Rule, graph: &Graph) -> Result<Judgment, Unbound> {
-    let found_strict = read(rule, graph, strict())?;
-    let found_lenient = read(rule, graph, lenient())?;
+    judge_without(rule, graph, &Cut::default())
+}
+
+/// Returns the judgment of `rule` on `graph` with the cut `cut`: its routes
+/// and what its members name follow no edge that the cut holds, and its
+/// sets are read as they are without it (1.35).
+///
+/// # Errors
+///
+/// Returns [`Unbound`] as [`judge`] does.
+pub fn judge_without(rule: &Rule, graph: &Graph, cut: &Cut) -> Result<Judgment, Unbound> {
+    let found_strict = read_without(rule, graph, strict(), cut)?;
+    let found_lenient = read_without(rule, graph, lenient(), cut)?;
     Ok(judgment(found_strict, &found_lenient))
 }
 

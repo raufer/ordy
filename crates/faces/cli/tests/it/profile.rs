@@ -111,7 +111,7 @@ fn here() -> Profile {
     .with_imports(imports)
 }
 
-/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and `/work/shop`, with nothing in it. The leaf's examples name the current folder alone, and its refusing lines none of the two, so that each runs as written over the real engine on the tree that the host's tests prepare; `/work/shop` is named by the next action after `inside_repository` alone, which the census runs over this stand-in, and the real engine refuses it on that tree, which holds no such folder. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph. It answers the questions that [`crate::questions::planted`] holds.
+/// Returns the program's tree over a stand-in that holds the current folder, read as its files stand, with the profile that [`here`] gives, and `/work/shop`, with nothing in it. The leaf's examples name the current folder alone, and its refusing lines none of the two, so that each runs as written over the real engine on the tree that the host's tests prepare; `/work/shop` is named by the next action after `inside_repository` alone, which the census runs over this stand-in, and the real engine refuses it on that tree, which holds no such folder. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph. It answers the questions that [`crate::questions::planted`] holds, and the checks that [`crate::check::planted`] holds.
 pub(crate) fn program() -> Tree {
     let folder = |folder: &str| folder.to_owned();
     let engine = InMemory::new()
@@ -162,7 +162,9 @@ pub(crate) fn program() -> Tree {
                 why: folder("a file is given as a source file and as a test file"),
             },
         );
-    tree(Arc::new(crate::questions::planted(engine)))
+    tree(Arc::new(crate::check::planted(crate::questions::planted(
+        engine,
+    ))))
 }
 
 /// Returns `line` as the words of a command line.
@@ -185,7 +187,7 @@ fn golden(case: &str, form: Form) -> PathBuf {
 ///
 /// Expected behavior:
 /// - no check finds anything: the leaf's declarations are in the page's form, its two examples are answered with results that meet its schemas, each refusal that it lists is provoked by the command line that it states, it lists each reason that a command line to it can meet, each next action runs as it is written, and no line nests deeper than the format goes;
-/// - the tree's paths are `describe`, `profile`, `why`, `reach` and `dependents`.
+/// - the tree's paths are `describe`, `profile`, `why`, `reach`, `dependents` and `check`.
 #[test]
 fn the_leaf_profile_planted_on_the_program_s_tree_passes_every_check_of_the_census() {
     let tree = program();
@@ -208,7 +210,7 @@ fn the_leaf_profile_planted_on_the_program_s_tree_passes_every_check_of_the_cens
         .collect();
     assert_eq!(
         listed,
-        ["describe", "profile", "why", "reach", "dependents"]
+        ["describe", "profile", "why", "reach", "dependents", "check"]
     );
 }
 

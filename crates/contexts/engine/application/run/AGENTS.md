@@ -1,9 +1,9 @@
 A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
-A crate of the engine's `application`, whose manifest names what it depends on. It holds four questions, `profile`, `why`, `reach` and `dependents`, with the engine that builds the graph asked from the outside and the engine in memory that answers it in tests.
+A crate of the engine's `application`, whose manifest names what it depends on. It holds four questions, `profile`, `why`, `reach` and `dependents`, and the check of import-linter's contracts in the compatible reading, `check`, with the engine that builds the graph asked from the outside and the engine in memory that answers it in tests.
 
 ## Rules
 
-- **A face asks through one function for each question, `profile`, `why`, `reach` and `dependents`, and is handed the published value or the refusal, with what a next action may name,** so that no face spells a word of the engine's own. Held by `src/spell/tests.rs` and `src/spell/tests/questions.rs`, for what is handed; by MAP-003, for what a face may depend on.
+- **A face asks through one function for each question, `profile`, `why`, `reach` and `dependents`, and for `check`, and is handed the published value or the refusal, with what a next action may name,** so that no face spells a word of the engine's own. Held by `src/spell/tests.rs` and `src/spell/tests/questions.rs`, for what is handed; by MAP-003, for what a face may depend on.
 - **The engine's own words meet the published language in `src/spell/` alone,** so that one place changes when either does: an `Engine` answers a `Profile`, a `Chain` or `Members`, or says why it is `Unanswered` or `Unasked`, and the spelling makes the `formats` value or the refusal by its reason's constructor. Held by nothing yet.
 - **A profile's external packages are marked by `Imports::new` alone, each where `graph` says that its import root is of the standard library,** so that no engine and no test states a mark that the name does not give, and the spelling copies it. Held by `src/profile/tests.rs` and `src/engine/tests/marked.rs`.
 - **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
@@ -16,9 +16,10 @@ A crate of the engine's `application`, whose manifest names what it depends on. 
 - **The build reads a tree as `read_listed` says: through its links by `read_through` alone, each file's bytes once, or as hashed for the key, let go once its facts are made, and what is left out in `Said`,** so that what was not read is named and never counted as nothing. Held by `src/build/tests.rs`, `src/build/tests/through.rs` and `a_run_lets_each_file_s_bytes_go_once_its_facts_are_made`.
 - **The key's reading ends at the first file whose bytes are not its row's, and the build reads the rest once,** as `key::contents` says, so that no changed file is held. Held by `src/build/kept/tests/hashed.rs`.
 - **The parser that the host composes, `parse_ruff::Ruff`, is held to the suite's check that a parser reads by content alone from these tests, and its stack by its own unit test,** since `parse-ruff`'s own tests may not take `ports-suite` while it holds a bench (MAP-012). Held by `tests/it/parser.rs` and `the_parser_states_the_stack_that_it_parses_on`.
+- **A check reads its file of contracts at the top of the repository asked before it builds the graph, the file that a face names or the first of `compat::FILES` that holds them, a `pyproject.toml`'s through the reader of projects' files, and hands the text and the graph to `compat`,** so that a check with no contracts builds nothing and `compat` reads no file. Held by the host's `every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_prepared_tree`, for its refusals.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
 - **A question is answered as `docs/spec/questions.md` states, over the possible graph: a set that names nothing is refused with the nearest names (4.5), never answered as empty, and its words are read from the home that the repository holding the folder gives, the refusals in the order of 4.7.** Held by `src/question/tests.rs` and `src/engine/tests/questions.rs`.
-- **The folders depend in one direction: `profile` and `question`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
+- **The folders depend in one direction: `profile` and `question`, then `compatible`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
 
 ## Language
 
@@ -29,6 +30,7 @@ Owns:
 - **engine**: what answers a question in the engine's own words, `Engine`.
 - **unanswered**: why the folder asked of gives no graph, `Unanswered`.
 - **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`, each of its sets named by `Part`.
+- **checked**: what a check answers of a folder, `Checked`: the file read and `compat`'s report; and why it gives none, `Unchecked`.
 - **unasked**: why a question has no answer, `Unasked`: its folder's `Unanswered`, a word that reads as nothing, or a set that names nothing.
 - **witness**: the chain that `why` answers, `Witness`, of `Hop`s, and how surely, `Sure`.
 - **members**: what `reach` and `dependents` answer, `Members`, each with how surely.
@@ -43,7 +45,7 @@ Owns:
 - **spelling**: an answer in the engine's own words written in the published language.
 - **build**: the reading of a tree into what its codebase says, by `listed` and `read_listed`: the codebase as read, `AsRead`, and `Said`.
 
-Reads from below: refusal, reason, the published profile, chain and set, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness and reached, from `graph`.
+Reads from below: the report, its verdicts and its pairs, from `compat`, which `run` hands on whole as `run::compat`; refusal, reason, the published result of a check, the published profile, chain and set, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness and reached, from `graph`.
 
 Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 
@@ -62,5 +64,6 @@ cargo test --doc -p ordy-run  # the example in the documentation
 
 - [`docs/spec/profile.md`](../../../../../docs/spec/profile.md), what `profile` answers
 - [`docs/spec/questions.md`](../../../../../docs/spec/questions.md), what `why`, `reach` and `dependents` answer
+- [`docs/spec/compat.md`](../../../../../docs/spec/compat.md), what `check` answers
 - [`../../../../formats/AGENTS.md`](../../../../formats/AGENTS.md), the published language
 - [`../../../../faces/cli/AGENTS.md`](../../../../faces/cli/AGENTS.md), the face that asks

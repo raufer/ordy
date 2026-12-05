@@ -3,6 +3,7 @@
 
 use formats::{Refusal, echo};
 
+use crate::compatible::Unchecked;
 use crate::engine::Unanswered;
 use crate::question::Posed;
 
@@ -34,6 +35,25 @@ pub struct Refused {
 }
 
 impl Refused {
+    /// Returns the refusal of a check of `folder`.
+    pub(crate) fn unchecked(folder: &str, unchecked: Unchecked) -> Self {
+        let refusal = match unchecked {
+            Unchecked::Unanswered(unanswered) => return Self::of(folder, unanswered),
+            Unchecked::NoFile { file, .. } => {
+                Refusal::no_contract_file(&echo(folder), &echo(&file))
+            }
+            Unchecked::Unread { file, why } => {
+                Refusal::invalid_contract_file(&echo(&file), &echo(&why))
+            }
+        };
+        Self {
+            refusal,
+            found: None,
+            nearest: Vec::new(),
+            posed: None,
+        }
+    }
+
     /// Returns the refusal of a question of the folder `folder`, as it was
     /// asked, that has no answer as `unanswered` says, with the top that a
     /// next action may name where the engine gave it resolved.

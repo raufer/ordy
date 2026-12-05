@@ -23,6 +23,7 @@ pub use edges::{
 };
 pub use given::{File, Files, Graph, Kind, Malformed, Unit};
 pub use route::{
-    chain, components, dependents, dependents_avoiding, importers, imports, reach, reach_avoiding,
+    chain, chain_avoiding, components, dependents, dependents_avoiding, importers, imports, reach,
+    reach_avoiding,
 };
 pub use units::unit_graph;

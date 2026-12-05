@@ -1714,6 +1714,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-compat"
+version = "0.0.1"
+dependencies = [
+ "ordy-graph",
+ "ordy-ports",
+ "ordy-rules",
+]
+
+[[package]]
 name = "ordy-encoded"
 version = "0.0.1"
 
@@ -1819,6 +1828,7 @@ dependencies = [
 name = "ordy-run"
 version = "0.0.1"
 dependencies = [
+ "ordy-compat",
  "ordy-encoded",
  "ordy-facts",
  "ordy-formats",

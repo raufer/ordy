@@ -1,0 +1,1249 @@
+graph g1
+external __future__
+external abc
+external aiohttp
+external asyncio
+external base64
+external certbuilder
+external certvalidator
+external click
+external collections
+external concurrent
+external contextlib
+external contextvars
+external copy
+external dataclasses
+external datetime
+external enum
+external fnmatch
+external functools
+external getpass
+external hashlib
+external importlib
+external inspect
+external ipaddress
+external iso8601
+external itertools
+external json
+external jsonpatch
+module kopf
+module kopf.__main__
+module kopf._cogs
+module kopf._cogs.aiokits
+module kopf._cogs.aiokits.aioadapters
+module kopf._cogs.aiokits.aiobindings
+module kopf._cogs.aiokits.aioenums
+module kopf._cogs.aiokits.aiotasks
+module kopf._cogs.aiokits.aiotime
+module kopf._cogs.aiokits.aiotoggles
+module kopf._cogs.aiokits.aiovalues
+module kopf._cogs.clients
+module kopf._cogs.clients.api
+module kopf._cogs.clients.auth
+module kopf._cogs.clients.creating
+module kopf._cogs.clients.errors
+module kopf._cogs.clients.events
+module kopf._cogs.clients.fetching
+module kopf._cogs.clients.patching
+module kopf._cogs.clients.scanning
+module kopf._cogs.clients.watching
+module kopf._cogs.configs
+module kopf._cogs.configs.arrays
+module kopf._cogs.configs.configuration
+module kopf._cogs.configs.conventions
+module kopf._cogs.configs.diffbase
+module kopf._cogs.configs.progress
+module kopf._cogs.helpers
+module kopf._cogs.helpers.aiohttpcaps
+module kopf._cogs.helpers.hostnames
+module kopf._cogs.helpers.loaders
+module kopf._cogs.helpers.thirdparty
+module kopf._cogs.helpers.typedefs
+module kopf._cogs.structs
+module kopf._cogs.structs.bodies
+module kopf._cogs.structs.credentials
+module kopf._cogs.structs.dicts
+module kopf._cogs.structs.diffs
+module kopf._cogs.structs.ephemera
+module kopf._cogs.structs.finalizers
+module kopf._cogs.structs.ids
+module kopf._cogs.structs.patches
+module kopf._cogs.structs.references
+module kopf._cogs.structs.reviews
+module kopf._core
+module kopf._core.actions
+module kopf._core.actions.application
+module kopf._core.actions.execution
+module kopf._core.actions.invocation
+module kopf._core.actions.lifecycles
+module kopf._core.actions.loggers
+module kopf._core.actions.progression
+module kopf._core.actions.throttlers
+module kopf._core.engines
+module kopf._core.engines.activities
+module kopf._core.engines.admission
+module kopf._core.engines.daemons
+module kopf._core.engines.indexing
+module kopf._core.engines.peering
+module kopf._core.engines.posting
+module kopf._core.engines.probing
+module kopf._core.intents
+module kopf._core.intents.callbacks
+module kopf._core.intents.causes
+module kopf._core.intents.filters
+module kopf._core.intents.handlers
+module kopf._core.intents.piggybacking
+module kopf._core.intents.registries
+module kopf._core.intents.stoppers
+module kopf._core.reactor
+module kopf._core.reactor.inventory
+module kopf._core.reactor.observation
+module kopf._core.reactor.orchestration
+module kopf._core.reactor.processing
+module kopf._core.reactor.queueing
+module kopf._core.reactor.running
+module kopf._core.reactor.subhandling
+module kopf._kits
+module kopf._kits.hierarchies
+module kopf._kits.loops
+module kopf._kits.runner
+module kopf._kits.webhacks
+module kopf._kits.webhooks
+module kopf.cli
+module kopf.on
+module kopf.testing
+external kubernetes
+external kubernetes_asyncio
+external logging
+external os
+external oscrypto
+external pathlib
+external pykube
+external pyngrok
+external pythonjsonlogger
+external random
+external re
+external signal
+external socket
+external ssl
+external sys
+external tempfile
+external threading
+external types
+external typing
+external urllib
+external uvloop
+external warnings
+external yaml
+import kopf kopf
+import kopf kopf._cogs.configs.configuration
+import kopf kopf._cogs.configs.diffbase
+import kopf kopf._cogs.configs.progress
+import kopf kopf._cogs.helpers.typedefs
+import kopf kopf._cogs.structs.bodies
+import kopf kopf._cogs.structs.credentials
+import kopf kopf._cogs.structs.dicts
+import kopf kopf._cogs.structs.diffs
+import kopf kopf._cogs.structs.ephemera
+import kopf kopf._cogs.structs.ids
+import kopf kopf._cogs.structs.patches
+import kopf kopf._cogs.structs.references
+import kopf kopf._cogs.structs.reviews
+import kopf kopf._core.actions.execution
+import kopf kopf._core.actions.lifecycles
+import kopf kopf._core.actions.loggers
+import kopf kopf._core.engines.admission
+import kopf kopf._core.engines.posting
+import kopf kopf._core.intents.callbacks
+import kopf kopf._core.intents.causes
+import kopf kopf._core.intents.filters
+import kopf kopf._core.intents.piggybacking
+import kopf kopf._core.intents.registries
+import kopf kopf._core.intents.stoppers
+import kopf kopf._core.reactor.running
+import kopf kopf._core.reactor.subhandling
+import kopf kopf._kits.hierarchies
+import kopf kopf._kits.webhooks
+import kopf kopf.on
+import kopf.__main__ kopf.cli
+import kopf._cogs.aiokits.aioadapters asyncio
+import kopf._cogs.aiokits.aioadapters concurrent
+import kopf._cogs.aiokits.aioadapters kopf._cogs.aiokits.aiotasks
+import kopf._cogs.aiokits.aioadapters threading
+import kopf._cogs.aiokits.aioadapters typing
+import kopf._cogs.aiokits.aiobindings asyncio
+import kopf._cogs.aiokits.aioenums asyncio
+import kopf._cogs.aiokits.aioenums collections
+import kopf._cogs.aiokits.aioenums enum
+import kopf._cogs.aiokits.aioenums threading
+import kopf._cogs.aiokits.aioenums typing
+import kopf._cogs.aiokits.aiotasks asyncio
+import kopf._cogs.aiokits.aiotasks collections
+import kopf._cogs.aiokits.aiotasks kopf._cogs.helpers.typedefs
+import kopf._cogs.aiokits.aiotasks typing
+import kopf._cogs.aiokits.aiotime asyncio
+import kopf._cogs.aiokits.aiotime collections
+import kopf._cogs.aiokits.aiotoggles asyncio
+import kopf._cogs.aiokits.aiotoggles collections
+import kopf._cogs.aiokits.aiovalues asyncio
+import kopf._cogs.aiokits.aiovalues collections
+import kopf._cogs.aiokits.aiovalues typing
+import kopf._cogs.clients.api aiohttp
+import kopf._cogs.clients.api asyncio
+import kopf._cogs.clients.api collections
+import kopf._cogs.clients.api itertools
+import kopf._cogs.clients.api json
+import kopf._cogs.clients.api kopf._cogs.aiokits.aiotasks
+import kopf._cogs.clients.api kopf._cogs.clients.auth
+import kopf._cogs.clients.api kopf._cogs.clients.errors
+import kopf._cogs.clients.api kopf._cogs.configs.configuration
+import kopf._cogs.clients.api kopf._cogs.helpers.typedefs
+import kopf._cogs.clients.api ssl
+import kopf._cogs.clients.api typing
+import kopf._cogs.clients.api urllib
+import kopf._cogs.clients.auth aiohttp
+import kopf._cogs.clients.auth collections
+import kopf._cogs.clients.auth contextvars
+import kopf._cogs.clients.auth functools
+import kopf._cogs.clients.auth kopf._cogs.clients.errors
+import kopf._cogs.clients.auth kopf._cogs.helpers
+import kopf._cogs.clients.auth kopf._cogs.structs.credentials
+import kopf._cogs.clients.auth typing
+import kopf._cogs.clients.auth warnings
+import kopf._cogs.clients.creating kopf._cogs.clients.api
+import kopf._cogs.clients.creating kopf._cogs.configs.configuration
+import kopf._cogs.clients.creating kopf._cogs.helpers.typedefs
+import kopf._cogs.clients.creating kopf._cogs.structs.bodies
+import kopf._cogs.clients.creating kopf._cogs.structs.references
+import kopf._cogs.clients.creating typing
+import kopf._cogs.clients.errors aiohttp
+import kopf._cogs.clients.errors collections
+import kopf._cogs.clients.errors json
+import kopf._cogs.clients.errors typing
+import kopf._cogs.clients.events aiohttp
+import kopf._cogs.clients.events collections
+import kopf._cogs.clients.events copy
+import kopf._cogs.clients.events datetime
+import kopf._cogs.clients.events kopf._cogs.clients.api
+import kopf._cogs.clients.events kopf._cogs.clients.errors
+import kopf._cogs.clients.events kopf._cogs.configs.configuration
+import kopf._cogs.clients.events kopf._cogs.helpers.typedefs
+import kopf._cogs.clients.events kopf._cogs.structs.bodies
+import kopf._cogs.clients.events kopf._cogs.structs.references
+import kopf._cogs.clients.fetching collections
+import kopf._cogs.clients.fetching kopf._cogs.clients.api
+import kopf._cogs.clients.fetching kopf._cogs.configs.configuration
+import kopf._cogs.clients.fetching kopf._cogs.helpers.typedefs
+import kopf._cogs.clients.fetching kopf._cogs.structs.bodies
+import kopf._cogs.clients.fetching kopf._cogs.structs.references
+import kopf._cogs.clients.patching kopf._cogs.clients.api
+import kopf._cogs.clients.patching kopf._cogs.clients.errors
+import kopf._cogs.clients.patching kopf._cogs.configs.configuration
+import kopf._cogs.clients.patching kopf._cogs.helpers.typedefs
+import kopf._cogs.clients.patching kopf._cogs.structs.bodies
+import kopf._cogs.clients.patching kopf._cogs.structs.patches
+import kopf._cogs.clients.patching kopf._cogs.structs.references
+import kopf._cogs.clients.scanning asyncio
+import kopf._cogs.clients.scanning collections
+import kopf._cogs.clients.scanning kopf._cogs.clients.api
+import kopf._cogs.clients.scanning kopf._cogs.clients.errors
+import kopf._cogs.clients.scanning kopf._cogs.configs.configuration
+import kopf._cogs.clients.scanning kopf._cogs.helpers.typedefs
+import kopf._cogs.clients.scanning kopf._cogs.structs.references
+import kopf._cogs.clients.watching aiohttp
+import kopf._cogs.clients.watching asyncio
+import kopf._cogs.clients.watching collections
+import kopf._cogs.clients.watching contextlib
+import kopf._cogs.clients.watching enum
+import kopf._cogs.clients.watching kopf._cogs.aiokits.aiotasks
+import kopf._cogs.clients.watching kopf._cogs.aiokits.aiotoggles
+import kopf._cogs.clients.watching kopf._cogs.clients.api
+import kopf._cogs.clients.watching kopf._cogs.clients.errors
+import kopf._cogs.clients.watching kopf._cogs.clients.fetching
+import kopf._cogs.clients.watching kopf._cogs.configs.configuration
+import kopf._cogs.clients.watching kopf._cogs.structs.bodies
+import kopf._cogs.clients.watching kopf._cogs.structs.references
+import kopf._cogs.clients.watching logging
+import kopf._cogs.clients.watching typing
+import kopf._cogs.configs.arrays collections
+import kopf._cogs.configs.arrays kopf._cogs.structs.references
+import kopf._cogs.configs.arrays typing
+import kopf._cogs.configs.configuration collections
+import kopf._cogs.configs.configuration concurrent
+import kopf._cogs.configs.configuration dataclasses
+import kopf._cogs.configs.configuration kopf._cogs.configs.arrays
+import kopf._cogs.configs.configuration kopf._cogs.configs.diffbase
+import kopf._cogs.configs.configuration kopf._cogs.configs.progress
+import kopf._cogs.configs.configuration kopf._cogs.structs.reviews
+import kopf._cogs.configs.configuration logging
+import kopf._cogs.configs.configuration warnings
+import kopf._cogs.configs.conventions base64
+import kopf._cogs.configs.conventions collections
+import kopf._cogs.configs.conventions hashlib
+import kopf._cogs.configs.conventions kopf._cogs.structs.bodies
+import kopf._cogs.configs.conventions kopf._cogs.structs.patches
+import kopf._cogs.configs.conventions typing
+import kopf._cogs.configs.conventions warnings
+import kopf._cogs.configs.diffbase abc
+import kopf._cogs.configs.diffbase collections
+import kopf._cogs.configs.diffbase copy
+import kopf._cogs.configs.diffbase json
+import kopf._cogs.configs.diffbase kopf._cogs.configs.conventions
+import kopf._cogs.configs.diffbase kopf._cogs.structs.bodies
+import kopf._cogs.configs.diffbase kopf._cogs.structs.dicts
+import kopf._cogs.configs.diffbase kopf._cogs.structs.patches
+import kopf._cogs.configs.diffbase typing
+import kopf._cogs.configs.progress abc
+import kopf._cogs.configs.progress collections
+import kopf._cogs.configs.progress copy
+import kopf._cogs.configs.progress json
+import kopf._cogs.configs.progress kopf._cogs.configs.conventions
+import kopf._cogs.configs.progress kopf._cogs.structs.bodies
+import kopf._cogs.configs.progress kopf._cogs.structs.dicts
+import kopf._cogs.configs.progress kopf._cogs.structs.ids
+import kopf._cogs.configs.progress kopf._cogs.structs.patches
+import kopf._cogs.configs.progress typing
+import kopf._cogs.helpers.aiohttpcaps aiohttp
+import kopf._cogs.helpers.aiohttpcaps importlib
+import kopf._cogs.helpers.aiohttpcaps re
+import kopf._cogs.helpers.hostnames ipaddress
+import kopf._cogs.helpers.hostnames socket
+import kopf._cogs.helpers.loaders collections
+import kopf._cogs.helpers.loaders importlib
+import kopf._cogs.helpers.loaders os
+import kopf._cogs.helpers.loaders sys
+import kopf._cogs.helpers.loaders typing
+import kopf._cogs.helpers.thirdparty __future__
+import kopf._cogs.helpers.thirdparty abc
+import kopf._cogs.helpers.thirdparty kubernetes
+import kopf._cogs.helpers.thirdparty kubernetes_asyncio
+import kopf._cogs.helpers.thirdparty pykube
+import kopf._cogs.helpers.thirdparty typing
+import kopf._cogs.helpers.typedefs logging
+import kopf._cogs.helpers.typedefs typing
+import kopf._cogs.structs.bodies collections
+import kopf._cogs.structs.bodies kopf._cogs.structs.dicts
+import kopf._cogs.structs.bodies kopf._cogs.structs.references
+import kopf._cogs.structs.bodies typing
+import kopf._cogs.structs.credentials aiohttp
+import kopf._cogs.structs.credentials asyncio
+import kopf._cogs.structs.credentials base64
+import kopf._cogs.structs.credentials collections
+import kopf._cogs.structs.credentials contextlib
+import kopf._cogs.structs.credentials dataclasses
+import kopf._cogs.structs.credentials datetime
+import kopf._cogs.structs.credentials inspect
+import kopf._cogs.structs.credentials os
+import kopf._cogs.structs.credentials random
+import kopf._cogs.structs.credentials ssl
+import kopf._cogs.structs.credentials tempfile
+import kopf._cogs.structs.credentials typing
+import kopf._cogs.structs.credentials warnings
+import kopf._cogs.structs.dicts collections
+import kopf._cogs.structs.dicts enum
+import kopf._cogs.structs.dicts kopf._cogs.helpers.thirdparty
+import kopf._cogs.structs.dicts typing
+import kopf._cogs.structs.diffs collections
+import kopf._cogs.structs.diffs enum
+import kopf._cogs.structs.diffs kopf._cogs.structs.dicts
+import kopf._cogs.structs.diffs typing
+import kopf._cogs.structs.ephemera collections
+import kopf._cogs.structs.ephemera typing
+import kopf._cogs.structs.finalizers kopf._cogs.structs.bodies
+import kopf._cogs.structs.finalizers kopf._cogs.structs.patches
+import kopf._cogs.structs.ids typing
+import kopf._cogs.structs.patches collections
+import kopf._cogs.structs.patches copy
+import kopf._cogs.structs.patches jsonpatch
+import kopf._cogs.structs.patches kopf._cogs.structs.bodies
+import kopf._cogs.structs.patches kopf._cogs.structs.dicts
+import kopf._cogs.structs.patches typing
+import kopf._cogs.structs.references asyncio
+import kopf._cogs.structs.references collections
+import kopf._cogs.structs.references dataclasses
+import kopf._cogs.structs.references enum
+import kopf._cogs.structs.references fnmatch
+import kopf._cogs.structs.references re
+import kopf._cogs.structs.references typing
+import kopf._cogs.structs.references urllib
+import kopf._cogs.structs.reviews collections
+import kopf._cogs.structs.reviews kopf._cogs.structs.bodies
+import kopf._cogs.structs.reviews typing
+import kopf._core.actions.application asyncio
+import kopf._core.actions.application collections
+import kopf._core.actions.application datetime
+import kopf._core.actions.application kopf._cogs.aiokits.aiotime
+import kopf._core.actions.application kopf._cogs.clients.patching
+import kopf._core.actions.application kopf._cogs.configs.configuration
+import kopf._core.actions.application kopf._cogs.helpers.typedefs
+import kopf._core.actions.application kopf._cogs.structs.bodies
+import kopf._core.actions.application kopf._cogs.structs.dicts
+import kopf._core.actions.application kopf._cogs.structs.diffs
+import kopf._core.actions.application kopf._cogs.structs.patches
+import kopf._core.actions.application kopf._cogs.structs.references
+import kopf._core.actions.application kopf._core.actions.loggers
+import kopf._core.actions.execution asyncio
+import kopf._core.actions.execution collections
+import kopf._core.actions.execution contextlib
+import kopf._core.actions.execution contextvars
+import kopf._core.actions.execution dataclasses
+import kopf._core.actions.execution datetime
+import kopf._core.actions.execution enum
+import kopf._core.actions.execution kopf._cogs.configs.configuration
+import kopf._core.actions.execution kopf._cogs.helpers.typedefs
+import kopf._core.actions.execution kopf._cogs.structs.ids
+import kopf._core.actions.execution kopf._core.actions.invocation
+import kopf._core.actions.execution typing
+import kopf._core.actions.invocation asyncio
+import kopf._core.actions.invocation collections
+import kopf._core.actions.invocation contextlib
+import kopf._core.actions.invocation contextvars
+import kopf._core.actions.invocation functools
+import kopf._core.actions.invocation inspect
+import kopf._core.actions.invocation kopf._cogs.configs.configuration
+import kopf._core.actions.invocation typing
+import kopf._core.actions.lifecycles collections
+import kopf._core.actions.lifecycles kopf._core.actions.execution
+import kopf._core.actions.lifecycles logging
+import kopf._core.actions.lifecycles random
+import kopf._core.actions.lifecycles typing
+import kopf._core.actions.loggers collections
+import kopf._core.actions.loggers copy
+import kopf._core.actions.loggers enum
+import kopf._core.actions.loggers kopf._cogs.configs.configuration
+import kopf._core.actions.loggers kopf._cogs.structs.bodies
+import kopf._core.actions.loggers logging
+import kopf._core.actions.loggers pythonjsonlogger
+import kopf._core.actions.loggers typing
+import kopf._core.actions.progression asyncio
+import kopf._core.actions.progression collections
+import kopf._core.actions.progression copy
+import kopf._core.actions.progression dataclasses
+import kopf._core.actions.progression datetime
+import kopf._core.actions.progression iso8601
+import kopf._core.actions.progression kopf._cogs.configs.progress
+import kopf._core.actions.progression kopf._cogs.structs.bodies
+import kopf._core.actions.progression kopf._cogs.structs.ids
+import kopf._core.actions.progression kopf._cogs.structs.patches
+import kopf._core.actions.progression kopf._core.actions.execution
+import kopf._core.actions.progression typing
+import kopf._core.actions.throttlers asyncio
+import kopf._core.actions.throttlers collections
+import kopf._core.actions.throttlers contextlib
+import kopf._core.actions.throttlers dataclasses
+import kopf._core.actions.throttlers kopf._cogs.aiokits.aiotime
+import kopf._core.actions.throttlers kopf._cogs.helpers.typedefs
+import kopf._core.engines.activities kopf._cogs.aiokits.aiotime
+import kopf._core.engines.activities kopf._cogs.configs.configuration
+import kopf._core.engines.activities kopf._cogs.structs.credentials
+import kopf._core.engines.activities kopf._cogs.structs.ephemera
+import kopf._core.engines.activities kopf._cogs.structs.ids
+import kopf._core.engines.activities kopf._core.actions.execution
+import kopf._core.engines.activities kopf._core.actions.lifecycles
+import kopf._core.engines.activities kopf._core.actions.progression
+import kopf._core.engines.activities kopf._core.intents.causes
+import kopf._core.engines.activities kopf._core.intents.registries
+import kopf._core.engines.activities logging
+import kopf._core.engines.activities typing
+import kopf._core.engines.admission abc
+import kopf._core.engines.admission asyncio
+import kopf._core.engines.admission base64
+import kopf._core.engines.admission collections
+import kopf._core.engines.admission copy
+import kopf._core.engines.admission json
+import kopf._core.engines.admission kopf._cogs.aiokits.aiovalues
+import kopf._core.engines.admission kopf._cogs.clients.creating
+import kopf._core.engines.admission kopf._cogs.clients.errors
+import kopf._core.engines.admission kopf._cogs.clients.patching
+import kopf._core.engines.admission kopf._cogs.configs.configuration
+import kopf._core.engines.admission kopf._cogs.structs.bodies
+import kopf._core.engines.admission kopf._cogs.structs.diffs
+import kopf._core.engines.admission kopf._cogs.structs.ephemera
+import kopf._core.engines.admission kopf._cogs.structs.ids
+import kopf._core.engines.admission kopf._cogs.structs.patches
+import kopf._core.engines.admission kopf._cogs.structs.references
+import kopf._core.engines.admission kopf._cogs.structs.reviews
+import kopf._core.engines.admission kopf._core.actions.execution
+import kopf._core.engines.admission kopf._core.actions.lifecycles
+import kopf._core.engines.admission kopf._core.actions.loggers
+import kopf._core.engines.admission kopf._core.actions.progression
+import kopf._core.engines.admission kopf._core.intents.causes
+import kopf._core.engines.admission kopf._core.intents.filters
+import kopf._core.engines.admission kopf._core.intents.handlers
+import kopf._core.engines.admission kopf._core.intents.registries
+import kopf._core.engines.admission logging
+import kopf._core.engines.admission re
+import kopf._core.engines.admission typing
+import kopf._core.engines.admission urllib
+import kopf._core.engines.daemons abc
+import kopf._core.engines.daemons asyncio
+import kopf._core.engines.daemons collections
+import kopf._core.engines.daemons dataclasses
+import kopf._core.engines.daemons kopf._cogs.aiokits.aiotasks
+import kopf._core.engines.daemons kopf._cogs.aiokits.aiotime
+import kopf._core.engines.daemons kopf._cogs.aiokits.aiotoggles
+import kopf._core.engines.daemons kopf._cogs.configs.configuration
+import kopf._core.engines.daemons kopf._cogs.helpers.typedefs
+import kopf._core.engines.daemons kopf._cogs.structs.bodies
+import kopf._core.engines.daemons kopf._cogs.structs.ids
+import kopf._core.engines.daemons kopf._cogs.structs.patches
+import kopf._core.engines.daemons kopf._core.actions.application
+import kopf._core.engines.daemons kopf._core.actions.execution
+import kopf._core.engines.daemons kopf._core.actions.lifecycles
+import kopf._core.engines.daemons kopf._core.actions.loggers
+import kopf._core.engines.daemons kopf._core.actions.progression
+import kopf._core.engines.daemons kopf._core.intents.causes
+import kopf._core.engines.daemons kopf._core.intents.handlers
+import kopf._core.engines.daemons kopf._core.intents.stoppers
+import kopf._core.engines.daemons warnings
+import kopf._core.engines.indexing collections
+import kopf._core.engines.indexing dataclasses
+import kopf._core.engines.indexing kopf._cogs.configs.configuration
+import kopf._core.engines.indexing kopf._cogs.helpers.typedefs
+import kopf._core.engines.indexing kopf._cogs.structs.bodies
+import kopf._core.engines.indexing kopf._cogs.structs.ephemera
+import kopf._core.engines.indexing kopf._cogs.structs.ids
+import kopf._core.engines.indexing kopf._cogs.structs.patches
+import kopf._core.engines.indexing kopf._cogs.structs.references
+import kopf._core.engines.indexing kopf._core.actions.execution
+import kopf._core.engines.indexing kopf._core.actions.lifecycles
+import kopf._core.engines.indexing kopf._core.actions.progression
+import kopf._core.engines.indexing kopf._core.intents.causes
+import kopf._core.engines.indexing kopf._core.intents.handlers
+import kopf._core.engines.indexing kopf._core.intents.registries
+import kopf._core.engines.indexing typing
+import kopf._core.engines.peering asyncio
+import kopf._core.engines.peering collections
+import kopf._core.engines.peering datetime
+import kopf._core.engines.peering getpass
+import kopf._core.engines.peering iso8601
+import kopf._core.engines.peering kopf._cogs.aiokits.aiotasks
+import kopf._core.engines.peering kopf._cogs.aiokits.aiotime
+import kopf._core.engines.peering kopf._cogs.aiokits.aiotoggles
+import kopf._core.engines.peering kopf._cogs.clients.patching
+import kopf._core.engines.peering kopf._cogs.configs.configuration
+import kopf._core.engines.peering kopf._cogs.helpers.hostnames
+import kopf._core.engines.peering kopf._cogs.structs.bodies
+import kopf._core.engines.peering kopf._cogs.structs.patches
+import kopf._core.engines.peering kopf._cogs.structs.references
+import kopf._core.engines.peering logging
+import kopf._core.engines.peering os
+import kopf._core.engines.peering random
+import kopf._core.engines.peering typing
+import kopf._core.engines.posting asyncio
+import kopf._core.engines.posting collections
+import kopf._core.engines.posting contextlib
+import kopf._core.engines.posting contextvars
+import kopf._core.engines.posting kopf._cogs.aiokits.aiotasks
+import kopf._core.engines.posting kopf._cogs.clients.events
+import kopf._core.engines.posting kopf._cogs.configs.configuration
+import kopf._core.engines.posting kopf._cogs.structs.bodies
+import kopf._core.engines.posting kopf._cogs.structs.dicts
+import kopf._core.engines.posting kopf._cogs.structs.references
+import kopf._core.engines.posting kopf._core.actions.loggers
+import kopf._core.engines.posting logging
+import kopf._core.engines.posting sys
+import kopf._core.engines.posting typing
+import kopf._core.engines.probing aiohttp
+import kopf._core.engines.probing asyncio
+import kopf._core.engines.probing datetime
+import kopf._core.engines.probing kopf._cogs.configs.configuration
+import kopf._core.engines.probing kopf._cogs.structs.ephemera
+import kopf._core.engines.probing kopf._cogs.structs.ids
+import kopf._core.engines.probing kopf._core.actions.execution
+import kopf._core.engines.probing kopf._core.actions.lifecycles
+import kopf._core.engines.probing kopf._core.engines.activities
+import kopf._core.engines.probing kopf._core.intents.causes
+import kopf._core.engines.probing kopf._core.intents.registries
+import kopf._core.engines.probing logging
+import kopf._core.engines.probing urllib
+import kopf._core.intents.callbacks collections
+import kopf._core.intents.callbacks datetime
+import kopf._core.intents.callbacks kopf._cogs.configs.configuration
+import kopf._core.intents.callbacks kopf._cogs.helpers.typedefs
+import kopf._core.intents.callbacks kopf._cogs.structs.bodies
+import kopf._core.intents.callbacks kopf._cogs.structs.diffs
+import kopf._core.intents.callbacks kopf._cogs.structs.patches
+import kopf._core.intents.callbacks kopf._cogs.structs.references
+import kopf._core.intents.callbacks kopf._cogs.structs.reviews
+import kopf._core.intents.callbacks kopf._core.actions.invocation
+import kopf._core.intents.callbacks kopf._core.intents.stoppers
+import kopf._core.intents.callbacks typing
+import kopf._core.intents.causes dataclasses
+import kopf._core.intents.causes enum
+import kopf._core.intents.causes kopf._cogs.configs.configuration
+import kopf._core.intents.causes kopf._cogs.structs.bodies
+import kopf._core.intents.causes kopf._cogs.structs.diffs
+import kopf._core.intents.causes kopf._cogs.structs.ephemera
+import kopf._core.intents.causes kopf._cogs.structs.finalizers
+import kopf._core.intents.causes kopf._cogs.structs.ids
+import kopf._core.intents.causes kopf._cogs.structs.patches
+import kopf._core.intents.causes kopf._cogs.structs.references
+import kopf._core.intents.causes kopf._cogs.structs.reviews
+import kopf._core.intents.causes kopf._core.actions.execution
+import kopf._core.intents.causes kopf._core.intents.stoppers
+import kopf._core.intents.causes typing
+import kopf._core.intents.filters collections
+import kopf._core.intents.filters enum
+import kopf._core.intents.filters kopf._core.intents.callbacks
+import kopf._core.intents.filters typing
+import kopf._core.intents.handlers collections
+import kopf._core.intents.handlers dataclasses
+import kopf._core.intents.handlers kopf._cogs.structs.dicts
+import kopf._core.intents.handlers kopf._cogs.structs.diffs
+import kopf._core.intents.handlers kopf._cogs.structs.references
+import kopf._core.intents.handlers kopf._core.actions.execution
+import kopf._core.intents.handlers kopf._core.intents.callbacks
+import kopf._core.intents.handlers kopf._core.intents.causes
+import kopf._core.intents.handlers kopf._core.intents.filters
+import kopf._core.intents.handlers warnings
+import kopf._core.intents.piggybacking collections
+import kopf._core.intents.piggybacking inspect
+import kopf._core.intents.piggybacking kopf._cogs.configs.configuration
+import kopf._core.intents.piggybacking kopf._cogs.helpers.typedefs
+import kopf._core.intents.piggybacking kopf._cogs.structs.credentials
+import kopf._core.intents.piggybacking kubernetes
+import kopf._core.intents.piggybacking kubernetes_asyncio
+import kopf._core.intents.piggybacking os
+import kopf._core.intents.piggybacking pykube
+import kopf._core.intents.piggybacking typing
+import kopf._core.intents.piggybacking yaml
+import kopf._core.intents.registries abc
+import kopf._core.intents.registries collections
+import kopf._core.intents.registries enum
+import kopf._core.intents.registries functools
+import kopf._core.intents.registries kopf._cogs.structs.dicts
+import kopf._core.intents.registries kopf._cogs.structs.ids
+import kopf._core.intents.registries kopf._cogs.structs.references
+import kopf._core.intents.registries kopf._core.actions.execution
+import kopf._core.intents.registries kopf._core.intents.causes
+import kopf._core.intents.registries kopf._core.intents.filters
+import kopf._core.intents.registries kopf._core.intents.handlers
+import kopf._core.intents.registries kopf._core.intents.piggybacking
+import kopf._core.intents.registries types
+import kopf._core.intents.registries typing
+import kopf._core.intents.stoppers enum
+import kopf._core.intents.stoppers kopf._cogs.aiokits.aioenums
+import kopf._core.reactor.inventory collections
+import kopf._core.reactor.inventory copy
+import kopf._core.reactor.inventory dataclasses
+import kopf._core.reactor.inventory kopf._cogs.structs.bodies
+import kopf._core.reactor.inventory kopf._cogs.structs.ephemera
+import kopf._core.reactor.inventory kopf._cogs.structs.patches
+import kopf._core.reactor.inventory kopf._core.actions.throttlers
+import kopf._core.reactor.inventory kopf._core.engines.admission
+import kopf._core.reactor.inventory kopf._core.engines.daemons
+import kopf._core.reactor.inventory kopf._core.engines.indexing
+import kopf._core.reactor.observation asyncio
+import kopf._core.reactor.observation collections
+import kopf._core.reactor.observation functools
+import kopf._core.reactor.observation kopf._cogs.aiokits.aiotoggles
+import kopf._core.reactor.observation kopf._cogs.clients.errors
+import kopf._core.reactor.observation kopf._cogs.clients.fetching
+import kopf._core.reactor.observation kopf._cogs.clients.scanning
+import kopf._core.reactor.observation kopf._cogs.configs.configuration
+import kopf._core.reactor.observation kopf._cogs.structs.bodies
+import kopf._core.reactor.observation kopf._cogs.structs.references
+import kopf._core.reactor.observation kopf._core.intents.handlers
+import kopf._core.reactor.observation kopf._core.intents.registries
+import kopf._core.reactor.observation kopf._core.reactor.queueing
+import kopf._core.reactor.observation logging
+import kopf._core.reactor.orchestration asyncio
+import kopf._core.reactor.orchestration collections
+import kopf._core.reactor.orchestration contextlib
+import kopf._core.reactor.orchestration dataclasses
+import kopf._core.reactor.orchestration functools
+import kopf._core.reactor.orchestration itertools
+import kopf._core.reactor.orchestration kopf._cogs.aiokits.aiotasks
+import kopf._core.reactor.orchestration kopf._cogs.aiokits.aiotoggles
+import kopf._core.reactor.orchestration kopf._cogs.configs.configuration
+import kopf._core.reactor.orchestration kopf._cogs.structs.bodies
+import kopf._core.reactor.orchestration kopf._cogs.structs.references
+import kopf._core.reactor.orchestration kopf._core.engines.peering
+import kopf._core.reactor.orchestration kopf._core.reactor.queueing
+import kopf._core.reactor.orchestration logging
+import kopf._core.reactor.orchestration typing
+import kopf._core.reactor.processing asyncio
+import kopf._core.reactor.processing collections
+import kopf._core.reactor.processing contextlib
+import kopf._core.reactor.processing functools
+import kopf._core.reactor.processing kopf._cogs.aiokits.aiotime
+import kopf._core.reactor.processing kopf._cogs.aiokits.aiotoggles
+import kopf._core.reactor.processing kopf._cogs.configs.configuration
+import kopf._core.reactor.processing kopf._cogs.structs.bodies
+import kopf._core.reactor.processing kopf._cogs.structs.diffs
+import kopf._core.reactor.processing kopf._cogs.structs.ephemera
+import kopf._core.reactor.processing kopf._cogs.structs.finalizers
+import kopf._core.reactor.processing kopf._cogs.structs.patches
+import kopf._core.reactor.processing kopf._cogs.structs.references
+import kopf._core.reactor.processing kopf._core.actions.application
+import kopf._core.reactor.processing kopf._core.actions.execution
+import kopf._core.reactor.processing kopf._core.actions.lifecycles
+import kopf._core.reactor.processing kopf._core.actions.loggers
+import kopf._core.reactor.processing kopf._core.actions.progression
+import kopf._core.reactor.processing kopf._core.actions.throttlers
+import kopf._core.reactor.processing kopf._core.engines.daemons
+import kopf._core.reactor.processing kopf._core.engines.indexing
+import kopf._core.reactor.processing kopf._core.engines.posting
+import kopf._core.reactor.processing kopf._core.intents.causes
+import kopf._core.reactor.processing kopf._core.intents.registries
+import kopf._core.reactor.processing kopf._core.reactor.inventory
+import kopf._core.reactor.processing kopf._core.reactor.subhandling
+import kopf._core.reactor.processing typing
+import kopf._core.reactor.queueing asyncio
+import kopf._core.reactor.queueing contextlib
+import kopf._core.reactor.queueing enum
+import kopf._core.reactor.queueing kopf._cogs.aiokits.aiotasks
+import kopf._core.reactor.queueing kopf._cogs.aiokits.aiotoggles
+import kopf._core.reactor.queueing kopf._cogs.clients.watching
+import kopf._core.reactor.queueing kopf._cogs.configs.configuration
+import kopf._core.reactor.queueing kopf._cogs.structs.bodies
+import kopf._core.reactor.queueing kopf._cogs.structs.references
+import kopf._core.reactor.queueing logging
+import kopf._core.reactor.queueing types
+import kopf._core.reactor.queueing typing
+import kopf._core.reactor.running asyncio
+import kopf._core.reactor.running collections
+import kopf._core.reactor.running functools
+import kopf._core.reactor.running kopf._cogs.aiokits.aioadapters
+import kopf._core.reactor.running kopf._cogs.aiokits.aiobindings
+import kopf._core.reactor.running kopf._cogs.aiokits.aiotasks
+import kopf._core.reactor.running kopf._cogs.aiokits.aiotoggles
+import kopf._core.reactor.running kopf._cogs.aiokits.aiovalues
+import kopf._core.reactor.running kopf._cogs.clients.auth
+import kopf._core.reactor.running kopf._cogs.configs.configuration
+import kopf._core.reactor.running kopf._cogs.helpers
+import kopf._core.reactor.running kopf._cogs.structs.credentials
+import kopf._core.reactor.running kopf._cogs.structs.ephemera
+import kopf._core.reactor.running kopf._cogs.structs.references
+import kopf._core.reactor.running kopf._cogs.structs.reviews
+import kopf._core.reactor.running kopf._core.actions.execution
+import kopf._core.reactor.running kopf._core.actions.lifecycles
+import kopf._core.reactor.running kopf._core.engines.activities
+import kopf._core.reactor.running kopf._core.engines.admission
+import kopf._core.reactor.running kopf._core.engines.daemons
+import kopf._core.reactor.running kopf._core.engines.indexing
+import kopf._core.reactor.running kopf._core.engines.peering
+import kopf._core.reactor.running kopf._core.engines.posting
+import kopf._core.reactor.running kopf._core.engines.probing
+import kopf._core.reactor.running kopf._core.intents.causes
+import kopf._core.reactor.running kopf._core.intents.registries
+import kopf._core.reactor.running kopf._core.reactor.inventory
+import kopf._core.reactor.running kopf._core.reactor.observation
+import kopf._core.reactor.running kopf._core.reactor.orchestration
+import kopf._core.reactor.running kopf._core.reactor.processing
+import kopf._core.reactor.running logging
+import kopf._core.reactor.running signal
+import kopf._core.reactor.running threading
+import kopf._core.reactor.running warnings
+import kopf._core.reactor.subhandling collections
+import kopf._core.reactor.subhandling contextlib
+import kopf._core.reactor.subhandling contextvars
+import kopf._core.reactor.subhandling kopf._cogs.configs.configuration
+import kopf._core.reactor.subhandling kopf._cogs.structs.ids
+import kopf._core.reactor.subhandling kopf._core.actions.execution
+import kopf._core.reactor.subhandling kopf._core.actions.invocation
+import kopf._core.reactor.subhandling kopf._core.actions.lifecycles
+import kopf._core.reactor.subhandling kopf._core.actions.progression
+import kopf._core.reactor.subhandling kopf._core.intents.callbacks
+import kopf._core.reactor.subhandling kopf._core.intents.causes
+import kopf._core.reactor.subhandling kopf._core.intents.handlers
+import kopf._core.reactor.subhandling kopf._core.intents.registries
+import kopf._kits.hierarchies collections
+import kopf._kits.hierarchies enum
+import kopf._kits.hierarchies kopf._cogs.helpers.thirdparty
+import kopf._kits.hierarchies kopf._cogs.structs.bodies
+import kopf._kits.hierarchies kopf._cogs.structs.dicts
+import kopf._kits.hierarchies kopf._core.actions.execution
+import kopf._kits.hierarchies kopf._core.intents.causes
+import kopf._kits.hierarchies typing
+import kopf._kits.hierarchies warnings
+import kopf._kits.loops asyncio
+import kopf._kits.loops collections
+import kopf._kits.loops contextlib
+import kopf._kits.loops uvloop
+import kopf._kits.runner asyncio
+import kopf._kits.runner click
+import kopf._kits.runner concurrent
+import kopf._kits.runner contextlib
+import kopf._kits.runner kopf._cogs.configs.configuration
+import kopf._kits.runner kopf._cogs.helpers.aiohttpcaps
+import kopf._kits.runner kopf._core.intents.registries
+import kopf._kits.runner kopf.cli
+import kopf._kits.runner threading
+import kopf._kits.runner types
+import kopf._kits.runner typing
+import kopf._kits.webhacks collections
+import kopf._kits.webhacks functools
+import kopf._kits.webhacks kopf._cogs.structs.reviews
+import kopf._kits.webhacks typing
+import kopf._kits.webhooks aiohttp
+import kopf._kits.webhooks asyncio
+import kopf._kits.webhooks base64
+import kopf._kits.webhooks certbuilder
+import kopf._kits.webhooks certvalidator
+import kopf._kits.webhooks collections
+import kopf._kits.webhooks contextlib
+import kopf._kits.webhooks functools
+import kopf._kits.webhooks hashlib
+import kopf._kits.webhooks ipaddress
+import kopf._kits.webhooks json
+import kopf._kits.webhooks kopf._cogs.clients.api
+import kopf._kits.webhooks kopf._cogs.clients.scanning
+import kopf._kits.webhooks kopf._cogs.configs.configuration
+import kopf._kits.webhooks kopf._cogs.structs.reviews
+import kopf._kits.webhooks kopf._core.engines.admission
+import kopf._kits.webhooks kopf._kits.webhacks
+import kopf._kits.webhooks logging
+import kopf._kits.webhooks os
+import kopf._kits.webhooks oscrypto
+import kopf._kits.webhooks pathlib
+import kopf._kits.webhooks pyngrok
+import kopf._kits.webhooks socket
+import kopf._kits.webhooks ssl
+import kopf._kits.webhooks tempfile
+import kopf._kits.webhooks typing
+import kopf._kits.webhooks urllib
+import kopf.cli asyncio
+import kopf.cli click
+import kopf.cli collections
+import kopf.cli dataclasses
+import kopf.cli functools
+import kopf.cli kopf._cogs.aiokits.aioadapters
+import kopf.cli kopf._cogs.configs.configuration
+import kopf.cli kopf._cogs.helpers.loaders
+import kopf.cli kopf._cogs.structs.credentials
+import kopf.cli kopf._cogs.structs.references
+import kopf.cli kopf._core.actions.loggers
+import kopf.cli kopf._core.engines.peering
+import kopf.cli kopf._core.intents.registries
+import kopf.cli kopf._core.reactor.running
+import kopf.cli kopf._kits.loops
+import kopf.cli os
+import kopf.cli typing
+import kopf.on collections
+import kopf.on kopf._cogs.structs.dicts
+import kopf.on kopf._cogs.structs.references
+import kopf.on kopf._cogs.structs.reviews
+import kopf.on kopf._core.actions.execution
+import kopf.on kopf._core.intents.callbacks
+import kopf.on kopf._core.intents.causes
+import kopf.on kopf._core.intents.filters
+import kopf.on kopf._core.intents.handlers
+import kopf.on kopf._core.intents.registries
+import kopf.on kopf._core.reactor.subhandling
+import kopf.on typing
+import kopf.on warnings
+import kopf.testing kopf._kits.runner
+end
+run as-written
+| [importlinter]
+| include_external_packages = True
+| contract_types =
+|     conditional: _importlinter_conditional.ConditionalImportContract
+| root_packages =
+|     kopf
+| 
+| [importlinter:contract:root-layers]
+| name = The root framework modules must be layered
+| type = layers
+| layers =
+|     kopf.on
+|     kopf._kits
+|     kopf._core
+|     kopf._cogs
+| 
+| [importlinter:contract:core-layers]
+| name = The internal core must be layered
+| type = layers
+| layers =
+|     kopf._core.reactor
+|     kopf._core.engines
+|     kopf._core.intents
+|     kopf._core.actions
+| 
+| [importlinter:contract:cogs-layers]
+| name = The internal cogs must be layered
+| type = layers
+| layers =
+|     kopf._cogs.clients
+|     kopf._cogs.configs
+|     kopf._cogs.structs
+|     kopf._cogs.aiokits
+|     kopf._cogs.helpers
+| 
+| [importlinter:contract:progress-storage]
+| name = Progress storages must be persistence settings
+| type = layers
+| layers =
+|     kopf._cogs.configs.configuration
+|     kopf._cogs.configs.progress
+|     kopf._cogs.configs.conventions
+| 
+| [importlinter:contract:diffbase-storage]
+| name = Diffbase storages must be persistence settings
+| type = layers
+| layers =
+|     kopf._cogs.configs.configuration
+|     kopf._cogs.configs.diffbase
+|     kopf._cogs.configs.conventions
+| 
+| [importlinter:contract:independent-storages]
+| name = Storage types must be unaware of each other
+| type = independence
+| modules =
+|     kopf._cogs.configs.diffbase
+|     kopf._cogs.configs.progress
+| 
+| [importlinter:contract:independent-aiokits]
+| name = Most asyncio kits must be unaware of each other
+| type = independence
+| modules =
+|     kopf._cogs.aiokits.aioadapters
+|     kopf._cogs.aiokits.aiobindings
+|     kopf._cogs.aiokits.aioenums
+|     kopf._cogs.aiokits.aiotoggles
+|     kopf._cogs.aiokits.aiovalues
+| 
+| [importlinter:contract:ban-toolkits]
+| name = The internals must be unaware of user-facing toolkits
+| type = forbidden
+| source_modules =
+|     kopf._cogs
+|     kopf._core
+| forbidden_modules =
+|     kopf._kits
+| 
+| [importlinter:contract:indenpendent-toolkits]
+| name = The user-facing toolkits must be unaware of each other
+| type = independence
+| modules =
+|     kopf._kits.hierarchies
+|     kopf._kits.runner
+|     kopf._kits.webhooks
+| 
+| [importlinter:contract:allow-3rd-party]
+| name = 3rd-party clients must be explicitly allowed
+| type = forbidden
+| source_modules =
+|     kopf
+| forbidden_modules =
+|     pykube
+|     kubernetes
+| ignore_imports =
+|     kopf._core.intents.piggybacking -> pykube
+|     kopf._core.intents.piggybacking -> kubernetes
+|     kopf._cogs.helpers.thirdparty -> pykube
+|     kopf._cogs.helpers.thirdparty -> kubernetes
+| 
+| [importlinter:contract:secure-3rd-party]
+| name = 3rd-party clients must be secured by conditional imports
+| type = conditional
+| source_modules =
+|     kopf
+| conditional_modules =
+|     pykube
+|     kubernetes
+|     kubernetes_asyncio
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 4
+contract invalid
+end
+run without-ignored-imports
+| [importlinter]
+| include_external_packages = True
+| contract_types =
+|     conditional: _importlinter_conditional.ConditionalImportContract
+| root_packages =
+|     kopf
+| 
+| [importlinter:contract:root-layers]
+| name = The root framework modules must be layered
+| type = layers
+| layers =
+|     kopf.on
+|     kopf._kits
+|     kopf._core
+|     kopf._cogs
+| 
+| [importlinter:contract:core-layers]
+| name = The internal core must be layered
+| type = layers
+| layers =
+|     kopf._core.reactor
+|     kopf._core.engines
+|     kopf._core.intents
+|     kopf._core.actions
+| 
+| [importlinter:contract:cogs-layers]
+| name = The internal cogs must be layered
+| type = layers
+| layers =
+|     kopf._cogs.clients
+|     kopf._cogs.configs
+|     kopf._cogs.structs
+|     kopf._cogs.aiokits
+|     kopf._cogs.helpers
+| 
+| [importlinter:contract:progress-storage]
+| name = Progress storages must be persistence settings
+| type = layers
+| layers =
+|     kopf._cogs.configs.configuration
+|     kopf._cogs.configs.progress
+|     kopf._cogs.configs.conventions
+| 
+| [importlinter:contract:diffbase-storage]
+| name = Diffbase storages must be persistence settings
+| type = layers
+| layers =
+|     kopf._cogs.configs.configuration
+|     kopf._cogs.configs.diffbase
+|     kopf._cogs.configs.conventions
+| 
+| [importlinter:contract:independent-storages]
+| name = Storage types must be unaware of each other
+| type = independence
+| modules =
+|     kopf._cogs.configs.diffbase
+|     kopf._cogs.configs.progress
+| 
+| [importlinter:contract:independent-aiokits]
+| name = Most asyncio kits must be unaware of each other
+| type = independence
+| modules =
+|     kopf._cogs.aiokits.aioadapters
+|     kopf._cogs.aiokits.aiobindings
+|     kopf._cogs.aiokits.aioenums
+|     kopf._cogs.aiokits.aiotoggles
+|     kopf._cogs.aiokits.aiovalues
+| 
+| [importlinter:contract:ban-toolkits]
+| name = The internals must be unaware of user-facing toolkits
+| type = forbidden
+| source_modules =
+|     kopf._cogs
+|     kopf._core
+| forbidden_modules =
+|     kopf._kits
+| 
+| [importlinter:contract:indenpendent-toolkits]
+| name = The user-facing toolkits must be unaware of each other
+| type = independence
+| modules =
+|     kopf._kits.hierarchies
+|     kopf._kits.runner
+|     kopf._kits.webhooks
+| 
+| [importlinter:contract:allow-3rd-party]
+| name = 3rd-party clients must be explicitly allowed
+| type = forbidden
+| source_modules =
+|     kopf
+| forbidden_modules =
+|     pykube
+|     kubernetes
+| 
+| [importlinter:contract:secure-3rd-party]
+| name = 3rd-party clients must be secured by conditional imports
+| type = conditional
+| source_modules =
+|     kopf
+| conditional_modules =
+|     pykube
+|     kubernetes
+|     kubernetes_asyncio
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract broken
+pair kopf kubernetes
+pair kopf pykube
+ignored 0
+contract invalid
+end
+run turned-around
+| [importlinter]
+| include_external_packages = True
+| contract_types =
+|     conditional: _importlinter_conditional.ConditionalImportContract
+| root_packages =
+|     kopf
+| 
+| [importlinter:contract:root-layers]
+| name = The root framework modules must be layered
+| type = layers
+| layers =
+|     kopf._cogs
+|     kopf._core
+|     kopf._kits
+|     kopf.on
+| 
+| [importlinter:contract:core-layers]
+| name = The internal core must be layered
+| type = layers
+| layers =
+|     kopf._core.actions
+|     kopf._core.intents
+|     kopf._core.engines
+|     kopf._core.reactor
+| 
+| [importlinter:contract:cogs-layers]
+| name = The internal cogs must be layered
+| type = layers
+| layers =
+|     kopf._cogs.helpers
+|     kopf._cogs.aiokits
+|     kopf._cogs.structs
+|     kopf._cogs.configs
+|     kopf._cogs.clients
+| 
+| [importlinter:contract:progress-storage]
+| name = Progress storages must be persistence settings
+| type = layers
+| layers =
+|     kopf._cogs.configs.conventions
+|     kopf._cogs.configs.progress
+|     kopf._cogs.configs.configuration
+| 
+| [importlinter:contract:diffbase-storage]
+| name = Diffbase storages must be persistence settings
+| type = layers
+| layers =
+|     kopf._cogs.configs.conventions
+|     kopf._cogs.configs.diffbase
+|     kopf._cogs.configs.configuration
+| 
+| [importlinter:contract:independent-storages]
+| name = Storage types must be unaware of each other
+| type = independence
+| modules =
+|     kopf._cogs.configs.diffbase
+|     kopf._cogs.configs.progress
+| 
+| [importlinter:contract:independent-aiokits]
+| name = Most asyncio kits must be unaware of each other
+| type = independence
+| modules =
+|     kopf._cogs.aiokits.aioadapters
+|     kopf._cogs.aiokits.aiobindings
+|     kopf._cogs.aiokits.aioenums
+|     kopf._cogs.aiokits.aiotoggles
+|     kopf._cogs.aiokits.aiovalues
+| 
+| [importlinter:contract:ban-toolkits]
+| name = The internals must be unaware of user-facing toolkits
+| type = forbidden
+| source_modules =
+|     kopf._kits
+| forbidden_modules =
+|     kopf._cogs
+|     kopf._core
+| 
+| [importlinter:contract:indenpendent-toolkits]
+| name = The user-facing toolkits must be unaware of each other
+| type = independence
+| modules =
+|     kopf._kits.hierarchies
+|     kopf._kits.runner
+|     kopf._kits.webhooks
+| 
+| [importlinter:contract:allow-3rd-party]
+| name = 3rd-party clients must be explicitly allowed
+| type = forbidden
+| source_modules =
+|     pykube
+|     kubernetes
+| forbidden_modules =
+|     kopf
+| 
+| [importlinter:contract:secure-3rd-party]
+| name = 3rd-party clients must be secured by conditional imports
+| type = conditional
+| source_modules =
+|     kopf
+| conditional_modules =
+|     pykube
+|     kubernetes
+|     kubernetes_asyncio
+contract broken
+pair kopf._core kopf._cogs
+pair kopf._kits kopf._cogs
+pair kopf._kits kopf._core
+pair kopf.on kopf._cogs
+pair kopf.on kopf._core
+ignored 0
+contract broken
+pair kopf._core.engines kopf._core.actions
+pair kopf._core.engines kopf._core.intents
+pair kopf._core.intents kopf._core.actions
+pair kopf._core.reactor kopf._core.actions
+pair kopf._core.reactor kopf._core.engines
+pair kopf._core.reactor kopf._core.intents
+ignored 0
+contract broken
+pair kopf._cogs.aiokits kopf._cogs.helpers
+pair kopf._cogs.clients kopf._cogs.aiokits
+pair kopf._cogs.clients kopf._cogs.configs
+pair kopf._cogs.clients kopf._cogs.helpers
+pair kopf._cogs.clients kopf._cogs.structs
+pair kopf._cogs.configs kopf._cogs.structs
+pair kopf._cogs.structs kopf._cogs.helpers
+ignored 0
+contract broken
+pair kopf._cogs.configs.configuration kopf._cogs.configs.conventions
+pair kopf._cogs.configs.configuration kopf._cogs.configs.progress
+pair kopf._cogs.configs.progress kopf._cogs.configs.conventions
+ignored 0
+contract broken
+pair kopf._cogs.configs.configuration kopf._cogs.configs.conventions
+pair kopf._cogs.configs.configuration kopf._cogs.configs.diffbase
+pair kopf._cogs.configs.diffbase kopf._cogs.configs.conventions
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract broken
+pair kopf._kits kopf._cogs
+pair kopf._kits kopf._core
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract invalid
+end

@@ -19,7 +19,9 @@
 //! rules page), `identity.rs` that each breach is named in its canonical
 //! form (2.1 of the rules page), `listing.rs` that an implementation lists every breach,
 //! its certainty, its proof and each state as the model does (3.2, 5.2,
-//! 5.3, 5.6 and section 7 of the rules page), `points.rs` that a later
+//! 5.3, 5.6 and section 7 of the rules page), `cuts.rs` that a rule judged
+//! with a cut is judged as the model judges it (1.35 and 1.36 of the rules
+//! page), `points.rs` that a later
 //! point never follows fewer edges (2.10 of the graph page, 3.8 and 3.16 of
 //! the selector page, 4.8 of the rules page); the folder `named/` holds the laws of
 //! what a selector names; and the folder `judged/` holds
@@ -38,6 +40,7 @@
 
 mod chains;
 mod comparison;
+mod cuts;
 mod harness;
 mod held;
 mod identity;
@@ -62,6 +65,7 @@ pub use chains::{
     a_witness_is_the_first_of_the_shortest,
 };
 pub use comparison::a_head_is_compared_with_its_base_by_identity;
+pub use cuts::{a_cut_leaves_out_its_edges_alone, cut};
 pub use harness::{Case, Outcome, SHARE, check};
 pub use identity::names_each_breach_in_its_canonical_form;
 pub use implementation::{Implementation, Model};

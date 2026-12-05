@@ -1,0 +1,40 @@
+The compatible reading: import-linter 2.15's contracts, read from the file that it reads, translated into native rules and judged on the graph, and answered in import-linter's terms (`docs/spec/compat.md`).
+A crate of the engine's `application`, which `run` alone depends on (`crates/map.toml`). It reads a contract file's text or a `pyproject.toml`'s table, makes each contract as import-linter 2.15 makes it, reads it into the rules of `rules` with a cut for its ignored imports, judges them all on one graph, and names each breach by the pair of modules that it stands under. It reads no file and spells no line: `run` hands it the file's text and spells its report.
+
+## Rules
+
+- **The page comes before the code: [`docs/spec/compat.md`](../../../../../docs/spec/compat.md) states the reading,** and a statement enters it in the change that makes the code and a test hold it. Its last section names the test of each statement.
+- **Every behaviour is import-linter 2.15's on grimp 3.20, never a later version's,** and is held by a case that 2.15 answered: `tests/upstream/contracts.cases`, its own tests' inputs, and `tests/corpus/`, four projects' contract files, each recorded outside this tree. A case file is written by the recorder alone and never by hand; each carries the licence of what it was recorded from (`REUSE.toml`). Held by `tests/it/upstream.rs` and `tests/it/corpus.rs`.
+- **The INI form is read as Python's `configparser` reads it, and its cases are Python 3.15's answers,** so that a file reads here as it reads for import-linter. Held by `src/ini/tests.rs`.
+- **A contract is read into native rules and judged; no contract is judged by code of its own,** so that the compatible reading and the native one cannot differ in what a rule means. A contract that cannot be read so is `NotJudged` with its reason, and never kept. Held by `tests/it/upstream.rs`, for each exhaustive and custom contract.
+- **An ignored import is a cut that the contract's own rules are judged without, never an edge taken out of the graph,** so that no other contract sees it. Held by `tests/it/upstream.rs` and `tests/it/corpus.rs`.
+- **The nomination of `acyclic_siblings` is grimp's, ported inside this crate alone,** so that no native rule takes its grain. Held by `tests/it/upstream.rs` and `tests/it/corpus.rs`.
+
+## Language
+
+Owns:
+
+- **contract**: one of import-linter's declarations, `Contract`, with its id, its name, its type and its form; this is the one crate that says contract.
+- **compatible reading**: the reading of a contract file into native rules, and of their breaches back into import-linter's terms.
+- **pair**: the importer and the imported module that a breach stands under, at import-linter's grain, `Pair`, with its chains as modules.
+- **nominated**: an import between two children of a package that grimp's nomination would break, `Nominated`.
+- **not judged**: a contract that the reading cannot judge, with its reason.
+- **ignored import**: an import expression of a contract, read into a cut of its rules.
+
+Reads from below: rule, forbid, subject, grain, universe, avoiding, cut, breach, identity, proof, chain, as [`rules`](../../domain/rules/AGENTS.md) defines them; graph, view, file, external package, edge, point and follows, as [`graph`](../../domain/graph/AGENTS.md) does; a tool's table, `Tool`, from `ports`.
+
+Reads from the specification: module, module expression, import expression, layer, container, root package, as [`docs/spec/compat.md`](../../../../../docs/spec/compat.md) uses import-linter's words.
+
+Never says: a word of a face, such as command line, option or rendering; the name of a packaging tool.
+
+## Commands
+
+```sh
+cargo nextest run -p ordy-compat  # the INI cases, the upstream cases and the corpus
+```
+
+## Pointers
+
+- [`docs/spec/compat.md`](../../../../../docs/spec/compat.md), what the reading reads, judges and answers
+- [`upstream/ledger.toml`](../../../../../upstream/ledger.toml), each upstream test of a contract type and what holds it
+- [`../run/AGENTS.md`](../run/AGENTS.md), the run that reads the file and spells the report

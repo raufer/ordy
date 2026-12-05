@@ -58,7 +58,8 @@
 //! A [`View`] reads a graph as the certain graph or the possible one, and
 //! follows its edges up to a [`Point`] and of the mechanisms that a
 //! [`Followed`] names, between any two files, two source files, or two
-//! files of a set, [`View::within`]. Its [`Components`] are the largest
+//! files of a set, [`View::within`], and without the edges that a [`Cut`]
+//! holds, [`View::without`]. Its [`Components`] are the largest
 //! sets of files each of which reaches every other, in the order of their
 //! paths; [`Condensed`] numbers them sinks first, so that every edge goes
 //! to the same component or a smaller number. Its [`Closure`] on some sets
@@ -184,4 +185,4 @@ pub use roots::{
 pub use select::{Binding, Place, Position, Reason, Refusal, Selector, Set, Sign, Signs, Unbound};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use stdlib::standard_library;
-pub use view::{Closure, Components, Condensed, Followed, Point, View};
+pub use view::{Closure, Components, Condensed, Cut, Followed, Point, View};

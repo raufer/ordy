@@ -5,7 +5,7 @@ use crate::edge::Certainty;
 use crate::graph::Graph;
 use crate::id::{ExternalId, FileId, Role};
 use crate::select::Set;
-use crate::view::Followed;
+use crate::view::{Followed, View};
 
 use super::walk::{Nodes, Ways, dependents, reach};
 
@@ -75,5 +75,21 @@ impl<R: Role> Graph<'_, R> {
                 .map(|package| (package, surely(certain.1.contains(package))))
                 .collect(),
         }
+    }
+}
+
+impl<R: Role> View<'_, R> {
+    /// Returns the dependents of `to` on the view, avoiding `avoided`: the
+    /// files and the external packages of `to`, and every file that reaches
+    /// one of them by a route that the view follows and of which no node
+    /// but the first and the last is in `avoided` (3.21 and 3.22 of
+    /// `docs/spec/selector.md`). Of a set of units, its files are asked.
+    #[must_use]
+    pub fn dependents(&self, to: &Set<R>, avoided: &Set<R>) -> Set<R> {
+        let graph = self.graph();
+        let nodes =
+            |set: &Set<R>| -> Nodes<R> { (set.files(&graph).collect(), set.externals().collect()) };
+        let (files, externals) = dependents(&Ways::of(self.clone()), nodes(to), &nodes(avoided));
+        Set::of_files(files.iter(), externals.iter())
     }
 }

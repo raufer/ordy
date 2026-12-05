@@ -203,6 +203,7 @@ pub(crate) fn rule(
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
                 to: selector(at, fields.required("to")?, known)?,
                 forbids,
+                avoiding: None,
             },
             followed: Followed::default(),
             universe: Universe::Sources,

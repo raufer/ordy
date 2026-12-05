@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Why a file is invalid, as the reader says it.
 
-use ports::{Beside, Projects, Reading, StatedRoot};
+use std::collections::BTreeMap;
+
+use ports::{Beside, Projects, Reading, StatedRoot, Value};
 
 use crate::ProjectFiles;
 
@@ -294,4 +296,43 @@ fn setuptools_own_file_is_found_wherever_it_stands_among_what_is_beside() {
         [beside("setup.py"), beside("setup.cfg"), beside("setup.py")]
     );
     assert_eq!(readings[3], Reading::Roots(vec![StatedRoot::itself("src")]));
+}
+
+/// A tool's table is read with each value as it is written, and a file with no such table holds none.
+///
+/// Scenario: a `pyproject.toml` whose `[tool.importlinter]` holds a text, a boolean, a number and a list of one table, which holds a text and a list of texts, is asked for `importlinter` and for `other`; a file that is no TOML is asked for `importlinter`.
+///
+/// Expected behavior:
+/// - `importlinter` gives its table, the text as a text, the boolean as a boolean, the number as it is written, and the list of tables as a list of tables;
+/// - `other` gives none;
+/// - the file that is no TOML is refused in the words of the reader of TOML.
+#[test]
+fn a_tool_s_table_is_read_with_each_value_as_it_is_written() {
+    let text = b"[tool.importlinter]\nroot_package = \"shop\"\ninclude_external_packages = true\ndepth = 2\n[[tool.importlinter.contracts]]\nname = \"Layers\"\nlayers = [\"shop.web\", \"shop.db\"]\n";
+    let texts = |texts: &[&str]| {
+        Value::List(
+            texts
+                .iter()
+                .map(|text| Value::Text((*text).to_owned()))
+                .collect(),
+        )
+    };
+
+    let read = ProjectFiles.tool(text, "importlinter").unwrap();
+    let other = ProjectFiles.tool(text, "other").unwrap();
+    let refused = ProjectFiles.tool(b"[tool\n", "importlinter");
+
+    let contract = Value::Table(BTreeMap::from([
+        ("name".to_owned(), Value::Text("Layers".to_owned())),
+        ("layers".to_owned(), texts(&["shop.web", "shop.db"])),
+    ]));
+    let expected = BTreeMap::from([
+        ("root_package".to_owned(), Value::Text("shop".to_owned())),
+        ("include_external_packages".to_owned(), Value::Boolean(true)),
+        ("depth".to_owned(), Value::Written("2".to_owned())),
+        ("contracts".to_owned(), Value::List(vec![contract])),
+    ]);
+    assert_eq!(read, Some(expected));
+    assert_eq!(other, None);
+    assert!(refused.unwrap_err().starts_with("the file is no TOML: "));
 }

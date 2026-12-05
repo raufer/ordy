@@ -193,4 +193,16 @@ impl Refusal {
     pub fn unbuilt_graph(folder: &str, why: &str) -> Self {
         Self::of(Reason::UnbuiltGraph, &[folder, why])
     }
+
+    /// Returns the refusal of a command that finds no file of import-linter's contracts at `folder`: `file` is the file that `--config` named, or the files looked for.
+    #[must_use]
+    pub fn no_contract_file(folder: &str, file: &str) -> Self {
+        Self::of(Reason::NoContractFile, &[folder, file])
+    }
+
+    /// Returns the refusal of a file of import-linter's contracts, `file`, that does not read, for the reason `why`.
+    #[must_use]
+    pub fn invalid_contract_file(file: &str, why: &str) -> Self {
+        Self::of(Reason::InvalidContractFile, &[file, why])
+    }
 }

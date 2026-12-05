@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The rendering of a check in the compatible reading: import-linter's own report, its contracts each `KEPT`, `BROKEN` or `NOT JUDGED`, its counts, and each broken contract's pairs with their chains (5.3 of `docs/spec/compat.md`), made from the output alone.
+
+use std::fmt::Write as _;
+
+use formats::{Outcome, Output, PROGRAM, plain};
+use serde_json::Value;
+
+/// Returns the text at `key` of `value`, written plain, or nothing.
+fn text(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(plain)
+}
+
+/// Returns the count at `key` of `value`, or nothing.
+fn count(value: &Value, key: &str) -> Option<u64> {
+    value.get(key).and_then(Value::as_u64)
+}
+
+/// Returns the items of the list at `key` of `value`, none where there is none.
+fn items<'v>(value: &'v Value, key: &str) -> impl Iterator<Item = &'v Value> {
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+}
+
+/// Returns `word`, and its plural where `many` is not one.
+fn counted(many: u64, word: &str) -> String {
+    let plural = if many == 1 { "" } else { "s" };
+    format!("{many} {word}{plural}")
+}
+
+/// Writes the line of one contract to `rendering`: its name, its verdict, and how many imports its ignored imports left out and how many warnings it gives.
+fn contract(rendering: &mut String, contract: &Value) -> Option<()> {
+    let mut notes: Vec<String> = Vec::new();
+    let ignored = count(contract, "ignored")?;
+    if ignored > 0 {
+        notes.push(counted(ignored, "ignored import"));
+    }
+    let warnings = items(contract, "warnings").count() as u64;
+    if warnings > 0 {
+        notes.push(counted(warnings, "warning"));
+    }
+    let notes = if notes.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", notes.join(", "))
+    };
+    let verdict = match text(contract, "verdict")?.as_str() {
+        "kept" => "KEPT".to_owned(),
+        "broken" => "BROKEN".to_owned(),
+        _ => format!("NOT JUDGED: {}", text(contract, "why")?),
+    };
+    // A `String` takes every write, so neither this nor the writes below can fail.
+    let _ = writeln!(rendering, "{} {verdict}{notes}", text(contract, "name")?);
+    Some(())
+}
+
+/// Writes what breaks one broken contract to `rendering`: its name, underlined, then each pair with its chains, and each nominated import between a package's children.
+fn broken(rendering: &mut String, contract: &Value) -> Option<()> {
+    let name = text(contract, "name")?;
+    let _ = write!(
+        rendering,
+        "\n{name}\n{}\n\n",
+        "-".repeat(name.chars().count())
+    );
+    for pair in items(contract, "pairs") {
+        let (from, to) = (text(pair, "importer")?, text(pair, "imported")?);
+        let _ = writeln!(
+            rendering,
+            "{from} is not allowed to import {to}:\n"
+        );
+        for chain in items(pair, "chains") {
+            let modules: Vec<String> = chain
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_str)
+                .map(plain)
+                .collect();
+            let _ = writeln!(rendering, "- {}", modules.join(" -> "));
+        }
+        rendering.push('\n');
+    }
+    for cycle in items(contract, "cycles") {
+        let imports: Vec<&Value> = items(cycle, "imports").collect();
+        let _ = writeln!(
+            rendering,
+            "{} imports {} ({}), within {}:",
+            text(cycle, "importer")?,
+            text(cycle, "imported")?,
+            counted(imports.len() as u64, "import"),
+            text(cycle, "package")?,
+        );
+        for import in imports {
+            let (from, to) = (import.get(0)?.as_str()?, import.get(1)?.as_str()?);
+            let _ = writeln!(rendering, "- {} -> {}", plain(from), plain(to));
+        }
+        rendering.push('\n');
+    }
+    Some(())
+}
+
+/// Returns import-linter's report of a check's result.
+fn report(result: &Value) -> Option<String> {
+    let rule = |word: &str| "-".repeat(word.len());
+    let mut rendering = format!(
+        "=============\nImport Linter\n=============\n\n{0}\nContracts\n{0}\n\nAnalyzed {1} files, {2} dependencies.\n{3}\n\n",
+        rule("Contracts"),
+        count(result, "files")?,
+        count(result, "dependencies")?,
+        "-".repeat(37),
+    );
+    for each in items(result, "contracts") {
+        contract(&mut rendering, each)?;
+    }
+    for id in items(result, "twice").filter_map(Value::as_str) {
+        let _ = writeln!(
+            rendering,
+            "The id `{}` is given to more than one contract.",
+            plain(id)
+        );
+    }
+    let kept = count(result, "kept")?;
+    let other = count(result, "broken")? + count(result, "not_judged")?;
+    let _ = writeln!(rendering, "\nContracts: {kept} kept, {other} broken.");
+    let broken_ones: Vec<&Value> = items(result, "contracts")
+        .filter(|each| text(each, "verdict").as_deref() == Some("broken"))
+        .collect();
+    if !broken_ones.is_empty() {
+        let heading = "Broken contracts";
+        let _ = write!(rendering, "\n\n{0}\n{heading}\n{0}\n", rule(heading));
+    }
+    for each in broken_ones {
+        broken(&mut rendering, each)?;
+    }
+    Some(rendering)
+}
+
+/// Returns the rendering of the output of a check that is answered, or nothing for any other output.
+pub(crate) fn rendering(output: &Output) -> Option<String> {
+    let Outcome::Result { result, .. } = output.outcome() else {
+        return None;
+    };
+    match output.command().strip_prefix(PROGRAM)?.trim_start() {
+        "check" => report(result),
+        _ => None,
+    }
+}

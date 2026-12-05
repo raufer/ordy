@@ -1,0 +1,14 @@
+=============
+Import Linter
+=============
+
+---------
+Contracts
+---------
+
+Analyzed 7 files, 9 dependencies.
+-------------------------------------
+
+The alone contract KEPT
+
+Contracts: 1 kept, 0 broken.

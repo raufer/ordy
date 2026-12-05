@@ -67,6 +67,7 @@ pub struct Command {
     refusing: Vec<(Reason, &'static str)>,
     taking: &'static [&'static str],
     here: &'static [Reason],
+    failing: Option<fn(&Value) -> bool>,
 }
 
 impl fmt::Debug for Command {
@@ -105,6 +106,7 @@ impl Command {
             refusing: Vec::new(),
             taking: &[],
             here: &[],
+            failing: None,
         }
     }
 
@@ -114,6 +116,22 @@ impl Command {
     pub const fn taking(mut self, options: &'static [&'static str]) -> Self {
         self.taking = options;
         self
+    }
+
+    /// Returns the command, whose result says, as `failing` reads it, whether what it checks failed: the line is still its result, and the program exits with the class `generic`.
+    #[must_use]
+    pub const fn failing(mut self, failing: fn(&Value) -> bool) -> Self {
+        self.failing = Some(failing);
+        self
+    }
+
+    /// Returns whether `outcome` is a result that says that what the command checks failed.
+    #[must_use]
+    pub fn fails(&self, outcome: &Outcome) -> bool {
+        match (outcome, self.failing) {
+            (Outcome::Result { result, .. }, Some(failing)) => failing(result),
+            (Outcome::Result { .. } | Outcome::Refusal { .. }, _) => false,
+        }
     }
 
     /// Returns the options that the command takes as its own, each with one value.

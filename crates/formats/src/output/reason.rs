@@ -50,11 +50,15 @@ pub enum Reason {
     InvalidSelector,
     /// A set that a question is asked with names nothing of the graph.
     NamesNothing,
+    /// No file of import-linter's contracts is found where `check` looks.
+    NoContractFile,
+    /// The file of import-linter's contracts does not read as import-linter reads it.
+    InvalidContractFile,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -72,6 +76,8 @@ impl Reason {
         Self::InvalidPoint,
         Self::InvalidSelector,
         Self::NamesNothing,
+        Self::NoContractFile,
+        Self::InvalidContractFile,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -95,6 +101,8 @@ impl Reason {
             Self::InvalidPoint => "invalid_point",
             Self::InvalidSelector => "invalid_selector",
             Self::NamesNothing => "names_nothing",
+            Self::NoContractFile => "no_contract_file",
+            Self::InvalidContractFile => "invalid_contract_file",
         }
     }
 
@@ -114,12 +122,15 @@ impl Reason {
             | Self::InvalidWord
             | Self::InvalidOptionUse
             | Self::MissingOption => Code::Usage,
-            Self::UnknownName | Self::UnknownFolder | Self::NoRepository => Code::NotFound,
+            Self::UnknownName | Self::UnknownFolder | Self::NoRepository | Self::NoContractFile => {
+                Code::NotFound
+            }
             Self::InsideRepository
             | Self::BareRepository
             | Self::InvalidPoint
             | Self::InvalidSelector
-            | Self::NamesNothing => Code::InvalidInput,
+            | Self::NamesNothing
+            | Self::InvalidContractFile => Code::InvalidInput,
             Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph => Code::Generic,
         }
     }
@@ -154,6 +165,12 @@ impl Reason {
             Self::InvalidSelector => "A selector that the command was given does not read.",
             Self::NamesNothing => {
                 "A set that the question is asked with names nothing of the graph."
+            }
+            Self::NoContractFile => {
+                "No file of import-linter's contracts was found where the command looked."
+            }
+            Self::InvalidContractFile => {
+                "The file of import-linter's contracts does not read as import-linter reads it."
             }
         }
     }
@@ -211,6 +228,10 @@ impl Reason {
             Self::NamesNothing => {
                 "Name a file or a package of the codebase: the next actions ask the same question of the names nearest to it."
             }
+            Self::NoContractFile => {
+                "Write the contracts in `setup.cfg`, `.importlinter` or `pyproject.toml` at the repository's top, as import-linter reads them, or name their file with `--config`."
+            }
+            Self::InvalidContractFile => "Mend the file as `why` says, and check again.",
         }
     }
 
@@ -265,6 +286,19 @@ impl Reason {
                 ("folder", "The path that was asked about, as it was given."),
                 ("why", "What made no graph, as the program says it."),
             ],
+            Self::InvalidOptionUse
+            | Self::MissingOption
+            | Self::InvalidPoint
+            | Self::InvalidSelector
+            | Self::NamesNothing
+            | Self::NoContractFile
+            | Self::InvalidContractFile => self.asked_details(),
+        }
+    }
+
+    /// Returns the keys of the details of a refusal for a reason that a leaf's own parts give: its options, its sets and its file of contracts.
+    const fn asked_details(self) -> &'static [(&'static str, &'static str)] {
+        match self {
             Self::InvalidOptionUse => &[
                 ("option", "The option, as the command's template writes it."),
                 ("why", "Which it is: `twice`, or `no_value`."),
@@ -295,6 +329,35 @@ impl Reason {
                 ),
                 ("selector", "The set's canonical form."),
             ],
+            Self::NoContractFile => &[
+                ("folder", "The path that was asked about, as it was given."),
+                (
+                    "file",
+                    "The file that `--config` named, as it was given, or the files looked for, one space apart, in the order looked for.",
+                ),
+            ],
+            Self::InvalidContractFile => &[
+                (
+                    "file",
+                    "The file of contracts, by its path from the repository's top.",
+                ),
+                (
+                    "why",
+                    "Why it does not read, in import-linter's words where it has them.",
+                ),
+            ],
+            Self::UnknownCommand
+            | Self::UnknownOption
+            | Self::UnknownName
+            | Self::InvalidSetting
+            | Self::InvalidWord
+            | Self::UnknownFolder
+            | Self::NoRepository
+            | Self::InsideRepository
+            | Self::BareRepository
+            | Self::UnreadableFolder
+            | Self::NotATree
+            | Self::UnbuiltGraph => &[],
         }
     }
 }

@@ -46,12 +46,16 @@
 //! ```
 
 mod build;
+mod compatible;
 mod engine;
 mod profile;
 mod question;
 mod spell;
 
 pub use build::Threads;
+/// The compatible reading's own words, which a check's report is given in.
+pub use compat;
+pub use compatible::{Checked, Unchecked};
 pub use engine::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 pub use profile::{
     Cycle, Dropped, Files, Imports, LeftOut, NotThrough, Package, Passed, Profile, Project, Root,
@@ -61,4 +65,4 @@ pub use question::{
     Chain, Counted, Found, Given, Hop, HopWord, Members, Part, Posed, Question, Sure, Unasked,
     Witness,
 };
-pub use spell::{Answered, Refused, dependents, profile, reach, why};
+pub use spell::{Answered, Refused, check, dependents, profile, reach, why};

@@ -12,7 +12,7 @@
 #[cfg(test)]
 use std::cell::Cell;
 
-use crate::edge::Certainty;
+use crate::edge::{Certainty, Manner};
 use crate::graph::{Back, External, Graph, Onward};
 use crate::id::{ExternalId, FileId, Role};
 use crate::row::Row;
@@ -174,6 +174,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         if !self.view.holds(file) {
             return;
         }
+        let cut = self.view.cuts_from(file);
         for (manner, target) in rows.rows(file) {
             if !self.view.reads_manner(manner) {
                 walked.passed |= self.view.passes_over(manner);
@@ -184,18 +185,21 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
                 Target::File(to) => {
                     counted();
                     let to = u32::try_from(to).map(FileId::new);
-                    if let Some(to) = to.ok().filter(|to| self.view.holds(*to)) {
+                    let held = |to: &FileId<R>| self.view.holds(*to) && !self.view.cuts(file, *to);
+                    if let Some(to) = to.ok().filter(held) {
                         each(to);
                     }
                     continue;
                 }
             };
-            if !walked.first(set) {
+            // A file with a cut edge reads its target sets whole, and marks
+            // none, so that a file without one still reads what it cut.
+            if !cut && !walked.first(set) {
                 continue;
             }
             for to in rows.files(set) {
                 counted();
-                if self.view.holds(to) {
+                if self.view.holds(to) && !self.view.cuts(file, to) {
                     each(to);
                 }
             }
@@ -213,7 +217,7 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         rows.rows(file)
             .filter(move |(manner, _)| held && self.view.reads_manner(*manner))
             .flat_map(|(_, target)| rows.targets(target))
-            .filter(|to| self.view.holds(*to))
+            .filter(move |to| self.view.holds(*to) && !self.view.cuts(file, *to))
     }
 
     /// Gives `each` the files that have a followed edge into `file`, read
@@ -230,19 +234,26 @@ impl<'bytes, R: Role> Ways<'bytes, R> {
         if !self.view.holds(file) {
             return;
         }
+        let followed = |from: FileId<R>, manner: Manner| {
+            self.view.reads_manner(manner) && self.view.holds(from) && !self.view.cuts(from, file)
+        };
         for (from, manner) in rows.alone(file) {
             counted();
-            if self.view.reads_manner(manner) && self.view.holds(from) {
+            if followed(from, manner) {
                 each(from);
             }
         }
+        // A file that a cut edge goes to reads the target sets that hold it
+        // whole, and marks none, so that another file of a set still reads
+        // what the cut left out for this one.
+        let cut = self.view.cuts_into(file);
         for set in rows.sets(file) {
-            if !walked.first(set) {
+            if !cut && !walked.first(set) {
                 continue;
             }
             for (from, manner) in rows.rows(set) {
                 counted();
-                if self.view.reads_manner(manner) && self.view.holds(from) {
+                if followed(from, manner) {
                     each(from);
                 }
             }

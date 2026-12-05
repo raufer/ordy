@@ -60,12 +60,16 @@ fn opened_up(folder: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories: `room` is a repository whose project holds `app.py`, and whose own files ignore `locked/` and `shop.git/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, and `locked` is a folder. Nothing stands at `nope`.
+/// import-linter's contracts of the prepared repository: `app` stands alone, so that each is kept.
+const CONTRACTS: &str = "[importlinter]\nroot_package = app\n\n[importlinter:contract:alone]\nname = The app stands alone\ntype = independence\nmodules =\n    app\n";
+
+/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories: `room` is a repository whose project holds `app.py`, whose `.importlinter` holds one contract that is kept, and whose own files ignore `locked/` and `shop.git/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, and `locked` is a folder. Nothing stands at `nope`.
 fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
     let top = [
         ("pyproject.toml", "[project]\nname = \"room\"\n"),
         ("app.py", "x = 1\n"),
         (".gitignore", "locked/\nshop.git/\n"),
+        (".importlinter", CONTRACTS),
     ];
     let made = vec![
         repository(room, home, &top)?,
@@ -152,14 +156,14 @@ fn answered(printed: &Output) -> (Result<Option<String>, String>, Option<i32>) {
 
 /// Every example of a leaf is answered with a result, and every command line that a leaf states for a refusal is refused with that reason, when the program runs each as written over a tree that `git` made.
 ///
-/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py`, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, and a folder `locked` at the mode `000`. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
+/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py`, with one contract of import-linter's that is kept, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, and a folder `locked` at the mode `000`. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
 ///
 /// Expected behavior:
 /// - the repositories are made, and `locked` is a folder that the test's user cannot list;
 /// - `/tmp`, which the line for `no_repository` names, is in no repository on this machine: no `.git` stands at it or above it, and `git` finds none;
 /// - each example exits `0` with a result;
 /// - each refusing line exits with its reason's class, and is refused with that reason;
-/// - the two lines set apart are `ordy profile torn`, for `not_a_tree`, and `ordy profile odd`, for `unbuilt_graph`.
+/// - the four lines set apart are `ordy profile torn` and `ordy check torn`, for `not_a_tree`, and `ordy profile odd` and `ordy check odd`, for `unbuilt_graph`.
 #[test]
 fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_prepared_tree() {
     let left = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lines");
@@ -204,7 +208,15 @@ fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_pre
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(examples, Vec::<String>::new());
     assert_eq!(refusals, Vec::<String>::new());
-    assert_eq!(set_apart, ["ordy profile torn", "ordy profile odd"]);
+    assert_eq!(
+        set_apart,
+        [
+            "ordy profile torn",
+            "ordy profile odd",
+            "ordy check torn",
+            "ordy check odd"
+        ]
+    );
 }
 
 /// What a killed run left, folders at the mode `000` among them, is given its owner's mode back, so that it can be removed; a link beneath it is not followed, and nothing standing is nothing to mend.

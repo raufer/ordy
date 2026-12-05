@@ -1,0 +1,513 @@
+graph g1
+module kedro
+module kedro.__main__
+module kedro.config
+module kedro.config.abstract_config
+module kedro.config.omegaconf_config
+module kedro.framework
+module kedro.framework.cli
+module kedro.framework.cli.catalog
+module kedro.framework.cli.cli
+module kedro.framework.cli.hooks
+module kedro.framework.cli.hooks.manager
+module kedro.framework.cli.hooks.markers
+module kedro.framework.cli.hooks.specs
+module kedro.framework.cli.jupyter
+module kedro.framework.cli.pipeline
+module kedro.framework.cli.project
+module kedro.framework.cli.registry
+module kedro.framework.cli.server
+module kedro.framework.cli.starters
+module kedro.framework.cli.utils
+module kedro.framework.context
+module kedro.framework.context.catalog_mixins
+module kedro.framework.context.context
+module kedro.framework.hooks
+module kedro.framework.hooks.manager
+module kedro.framework.hooks.markers
+module kedro.framework.hooks.specs
+module kedro.framework.project
+module kedro.framework.session
+module kedro.framework.session._serving_config
+module kedro.framework.session.abstract_session
+module kedro.framework.session.service_session
+module kedro.framework.session.session
+module kedro.framework.session.store
+module kedro.framework.startup
+module kedro.inspection
+module kedro.inspection.grouping
+module kedro.inspection.helper
+module kedro.inspection.models
+module kedro.inspection.snapshot
+module kedro.io
+module kedro.io.cached_dataset
+module kedro.io.catalog_config_resolver
+module kedro.io.core
+module kedro.io.data_catalog
+module kedro.io.memory_dataset
+module kedro.io.shared_memory_dataset
+module kedro.ipython
+module kedro.logging
+module kedro.pipeline
+module kedro.pipeline.llm_context
+module kedro.pipeline.node
+module kedro.pipeline.pipeline
+module kedro.pipeline.preview_contract
+module kedro.pipeline.transcoding
+module kedro.runner
+module kedro.runner.parallel_runner
+module kedro.runner.runner
+module kedro.runner.sequential_runner
+module kedro.runner.task
+module kedro.runner.thread_runner
+module kedro.server
+module kedro.server.http_server
+module kedro.server.models
+module kedro.server.utils
+module kedro.utils
+module kedro.validation
+module kedro.validation.api
+module kedro.validation.core
+module kedro.validation.exceptions
+module kedro.validation.model_factory
+module kedro.validation.pandera_validator
+module kedro.validation.parameter_validator
+module kedro.validation.type_extractor
+module kedro.validation.utils
+import kedro kedro.ipython
+import kedro.__main__ kedro.framework.cli
+import kedro.config kedro.config.abstract_config
+import kedro.config kedro.config.omegaconf_config
+import kedro.config.omegaconf_config kedro.config.abstract_config
+import kedro.config.omegaconf_config kedro.utils
+import kedro.framework.cli kedro.framework.cli.cli
+import kedro.framework.cli kedro.framework.cli.utils
+import kedro.framework.cli.catalog kedro.framework.cli.utils
+import kedro.framework.cli.catalog kedro.framework.project
+import kedro.framework.cli.catalog kedro.framework.startup
+import kedro.framework.cli.cli kedro
+import kedro.framework.cli.cli kedro.framework.cli
+import kedro.framework.cli.cli kedro.framework.cli.hooks
+import kedro.framework.cli.cli kedro.framework.cli.utils
+import kedro.framework.cli.cli kedro.framework.project
+import kedro.framework.cli.cli kedro.framework.startup
+import kedro.framework.cli.cli kedro.utils
+import kedro.framework.cli.hooks kedro.framework.cli.hooks.manager
+import kedro.framework.cli.hooks kedro.framework.cli.hooks.markers
+import kedro.framework.cli.hooks.manager kedro.framework.cli.hooks.markers
+import kedro.framework.cli.hooks.manager kedro.framework.cli.hooks.specs
+import kedro.framework.cli.hooks.specs kedro.framework.cli.hooks.markers
+import kedro.framework.cli.hooks.specs kedro.framework.startup
+import kedro.framework.cli.jupyter kedro.framework.cli.utils
+import kedro.framework.cli.jupyter kedro.framework.project
+import kedro.framework.cli.jupyter kedro.framework.startup
+import kedro.framework.cli.pipeline kedro
+import kedro.framework.cli.pipeline kedro.framework.cli.utils
+import kedro.framework.cli.pipeline kedro.framework.project
+import kedro.framework.cli.pipeline kedro.framework.startup
+import kedro.framework.cli.project kedro
+import kedro.framework.cli.project kedro.framework.cli.utils
+import kedro.framework.cli.project kedro.framework.project
+import kedro.framework.cli.project kedro.framework.session.session
+import kedro.framework.cli.project kedro.framework.startup
+import kedro.framework.cli.project kedro.utils
+import kedro.framework.cli.registry kedro.framework.cli.utils
+import kedro.framework.cli.registry kedro.framework.project
+import kedro.framework.cli.registry kedro.framework.startup
+import kedro.framework.cli.server kedro.framework.cli.utils
+import kedro.framework.cli.server kedro.framework.startup
+import kedro.framework.cli.server kedro.server.utils
+import kedro.framework.cli.starters kedro
+import kedro.framework.cli.starters kedro.framework.cli.utils
+import kedro.framework.cli.utils kedro.framework.cli.project
+import kedro.framework.cli.utils kedro.utils
+import kedro.framework.context kedro.framework.context.catalog_mixins
+import kedro.framework.context kedro.framework.context.context
+import kedro.framework.context.catalog_mixins kedro.framework.project
+import kedro.framework.context.catalog_mixins kedro.io
+import kedro.framework.context.catalog_mixins kedro.io.core
+import kedro.framework.context.catalog_mixins kedro.pipeline
+import kedro.framework.context.context kedro.config
+import kedro.framework.context.context kedro.framework.context
+import kedro.framework.context.context kedro.framework.project
+import kedro.framework.context.context kedro.io
+import kedro.framework.context.context kedro.io.core
+import kedro.framework.context.context kedro.pipeline.transcoding
+import kedro.framework.context.context kedro.validation
+import kedro.framework.context.context kedro.validation.parameter_validator
+import kedro.framework.context.context kedro.validation.utils
+import kedro.framework.hooks kedro.framework.hooks.manager
+import kedro.framework.hooks kedro.framework.hooks.markers
+import kedro.framework.hooks.manager kedro.framework.hooks.markers
+import kedro.framework.hooks.manager kedro.framework.hooks.specs
+import kedro.framework.hooks.specs kedro.framework.context
+import kedro.framework.hooks.specs kedro.framework.hooks.markers
+import kedro.framework.hooks.specs kedro.io
+import kedro.framework.hooks.specs kedro.pipeline
+import kedro.framework.hooks.specs kedro.pipeline.node
+import kedro.framework.project kedro.io
+import kedro.framework.project kedro.pipeline
+import kedro.framework.project kedro.pipeline.pipeline
+import kedro.framework.project kedro.utils
+import kedro.framework.session kedro.framework.session.abstract_session
+import kedro.framework.session kedro.framework.session.service_session
+import kedro.framework.session kedro.framework.session.session
+import kedro.framework.session._serving_config kedro.config.abstract_config
+import kedro.framework.session._serving_config kedro.config.omegaconf_config
+import kedro.framework.session.service_session kedro
+import kedro.framework.session.service_session kedro.config
+import kedro.framework.session.service_session kedro.config.omegaconf_config
+import kedro.framework.session.service_session kedro.framework.context
+import kedro.framework.session.service_session kedro.framework.hooks
+import kedro.framework.session.service_session kedro.framework.hooks.manager
+import kedro.framework.session.service_session kedro.framework.project
+import kedro.framework.session.service_session kedro.framework.session._serving_config
+import kedro.framework.session.service_session kedro.framework.session.abstract_session
+import kedro.framework.session.service_session kedro.io
+import kedro.framework.session.service_session kedro.io.core
+import kedro.framework.session.service_session kedro.io.data_catalog
+import kedro.framework.session.service_session kedro.pipeline.pipeline
+import kedro.framework.session.service_session kedro.runner
+import kedro.framework.session.service_session kedro.utils
+import kedro.framework.session.session kedro
+import kedro.framework.session.session kedro.config
+import kedro.framework.session.session kedro.framework.context
+import kedro.framework.session.session kedro.framework.hooks
+import kedro.framework.session.session kedro.framework.hooks.manager
+import kedro.framework.session.session kedro.framework.project
+import kedro.framework.session.session kedro.framework.session.abstract_session
+import kedro.framework.session.session kedro.framework.session.store
+import kedro.framework.session.session kedro.io.core
+import kedro.framework.session.session kedro.io.data_catalog
+import kedro.framework.session.session kedro.pipeline.pipeline
+import kedro.framework.session.session kedro.runner
+import kedro.framework.session.session kedro.utils
+import kedro.framework.startup kedro
+import kedro.framework.startup kedro.framework.project
+import kedro.inspection kedro.framework.startup
+import kedro.inspection kedro.inspection.grouping
+import kedro.inspection kedro.inspection.models
+import kedro.inspection kedro.inspection.snapshot
+import kedro.inspection.grouping kedro.io
+import kedro.inspection.grouping kedro.io.cached_dataset
+import kedro.inspection.grouping kedro.io.core
+import kedro.inspection.grouping kedro.pipeline
+import kedro.inspection.grouping kedro.pipeline.transcoding
+import kedro.inspection.helper kedro.config
+import kedro.inspection.helper kedro.framework.project
+import kedro.inspection.helper kedro.inspection.models
+import kedro.inspection.helper kedro.io.catalog_config_resolver
+import kedro.inspection.helper kedro.io.core
+import kedro.inspection.models kedro.io.core
+import kedro.inspection.snapshot kedro.config
+import kedro.inspection.snapshot kedro.framework.project
+import kedro.inspection.snapshot kedro.framework.startup
+import kedro.inspection.snapshot kedro.inspection.helper
+import kedro.inspection.snapshot kedro.inspection.models
+import kedro.inspection.snapshot kedro.pipeline
+import kedro.inspection.snapshot kedro.pipeline.node
+import kedro.inspection.snapshot kedro.pipeline.transcoding
+import kedro.io kedro.io.cached_dataset
+import kedro.io kedro.io.catalog_config_resolver
+import kedro.io kedro.io.core
+import kedro.io kedro.io.data_catalog
+import kedro.io kedro.io.memory_dataset
+import kedro.io kedro.io.shared_memory_dataset
+import kedro.io.cached_dataset kedro.io.core
+import kedro.io.cached_dataset kedro.io.memory_dataset
+import kedro.io.catalog_config_resolver kedro.io.core
+import kedro.io.core kedro.utils
+import kedro.io.data_catalog kedro.io.cached_dataset
+import kedro.io.data_catalog kedro.io.catalog_config_resolver
+import kedro.io.data_catalog kedro.io.core
+import kedro.io.data_catalog kedro.io.memory_dataset
+import kedro.io.data_catalog kedro.io.shared_memory_dataset
+import kedro.io.data_catalog kedro.validation.core
+import kedro.io.data_catalog kedro.validation.exceptions
+import kedro.io.memory_dataset kedro.io.core
+import kedro.io.shared_memory_dataset kedro.io.core
+import kedro.ipython kedro.framework.cli
+import kedro.ipython kedro.framework.cli.project
+import kedro.ipython kedro.framework.cli.utils
+import kedro.ipython kedro.framework.project
+import kedro.ipython kedro.framework.session.session
+import kedro.ipython kedro.framework.startup
+import kedro.ipython kedro.pipeline.node
+import kedro.ipython kedro.utils
+import kedro.logging kedro.utils
+import kedro.pipeline kedro.pipeline.llm_context
+import kedro.pipeline kedro.pipeline.node
+import kedro.pipeline kedro.pipeline.pipeline
+import kedro.pipeline.llm_context kedro.pipeline.node
+import kedro.pipeline.llm_context kedro.pipeline.preview_contract
+import kedro.pipeline.node kedro.pipeline.preview_contract
+import kedro.pipeline.node kedro.pipeline.transcoding
+import kedro.pipeline.node kedro.utils
+import kedro.pipeline.pipeline kedro
+import kedro.pipeline.pipeline kedro.pipeline.node
+import kedro.pipeline.pipeline kedro.pipeline.transcoding
+import kedro.pipeline.pipeline kedro.utils
+import kedro.runner kedro.runner.parallel_runner
+import kedro.runner kedro.runner.runner
+import kedro.runner kedro.runner.sequential_runner
+import kedro.runner kedro.runner.task
+import kedro.runner kedro.runner.thread_runner
+import kedro.runner.parallel_runner kedro.io
+import kedro.runner.parallel_runner kedro.pipeline
+import kedro.runner.parallel_runner kedro.pipeline.node
+import kedro.runner.parallel_runner kedro.runner.runner
+import kedro.runner.runner kedro.framework.hooks.manager
+import kedro.runner.runner kedro.io
+import kedro.runner.runner kedro.pipeline
+import kedro.runner.runner kedro.pipeline.node
+import kedro.runner.runner kedro.runner.task
+import kedro.runner.sequential_runner kedro.io
+import kedro.runner.sequential_runner kedro.pipeline
+import kedro.runner.sequential_runner kedro.runner.runner
+import kedro.runner.task kedro.framework.hooks.manager
+import kedro.runner.task kedro.framework.project
+import kedro.runner.task kedro.io
+import kedro.runner.task kedro.pipeline.node
+import kedro.runner.thread_runner kedro.io
+import kedro.runner.thread_runner kedro.pipeline
+import kedro.runner.thread_runner kedro.runner.runner
+import kedro.server kedro.server.http_server
+import kedro.server.http_server kedro
+import kedro.server.http_server kedro.framework.cli.utils
+import kedro.server.http_server kedro.framework.project
+import kedro.server.http_server kedro.framework.session.service_session
+import kedro.server.http_server kedro.framework.startup
+import kedro.server.http_server kedro.inspection
+import kedro.server.http_server kedro.io.core
+import kedro.server.http_server kedro.runner
+import kedro.server.http_server kedro.server.models
+import kedro.server.http_server kedro.server.utils
+import kedro.server.http_server kedro.utils
+import kedro.server.models kedro.inspection.models
+import kedro.validation kedro.validation.api
+import kedro.validation kedro.validation.core
+import kedro.validation kedro.validation.exceptions
+import kedro.validation kedro.validation.model_factory
+import kedro.validation kedro.validation.pandera_validator
+import kedro.validation kedro.validation.parameter_validator
+import kedro.validation kedro.validation.type_extractor
+import kedro.validation.api kedro.io
+import kedro.validation.api kedro.validation.core
+import kedro.validation.api kedro.validation.exceptions
+import kedro.validation.core kedro.utils
+import kedro.validation.core kedro.validation.exceptions
+import kedro.validation.core kedro.validation.pandera_validator
+import kedro.validation.exceptions kedro.io.core
+import kedro.validation.model_factory kedro.validation.exceptions
+import kedro.validation.model_factory kedro.validation.utils
+import kedro.validation.pandera_validator kedro.validation.exceptions
+import kedro.validation.parameter_validator kedro.pipeline
+import kedro.validation.parameter_validator kedro.validation.exceptions
+import kedro.validation.parameter_validator kedro.validation.model_factory
+import kedro.validation.parameter_validator kedro.validation.type_extractor
+import kedro.validation.parameter_validator kedro.validation.utils
+import kedro.validation.type_extractor kedro.pipeline
+import kedro.validation.type_extractor kedro.pipeline.node
+import kedro.validation.type_extractor kedro.validation.utils
+import kedro.validation.utils kedro.validation.exceptions
+end
+run as-written
+| [importlinter]
+| root_packages =
+|     kedro
+| 
+| [importlinter:contract:cli-context-library-runner-extras-io-pipeline]
+| name = CLI > Context > Library, Runner > Extras > IO & Pipeline
+| type = layers
+| containers = kedro
+| layers =
+|     framework.cli
+|     framework.session
+|     framework.context
+|     framework.project
+|     runner
+|     io
+|     pipeline
+|     config
+| ignore_imports =
+|     kedro.runner.task -> kedro.framework.project
+|     kedro.framework.hooks.specs -> kedro.framework.context
+|     kedro -> kedro.ipython
+| 
+| [importlinter:contract:pipeline-and-io-are-independent]
+| name = Pipeline and IO are independent
+| type = independence
+| modules =
+|     kedro.pipeline
+|     kedro.io
+| ignore_imports =
+|     kedro -> kedro.ipython
+| 
+| [importlinter:contract:config-cannot-import-runner-et-al]
+| name = Config cannot import Runner et al
+| type = forbidden
+| source_modules =
+|     kedro.config
+| forbidden_modules =
+|     kedro.runner
+|     kedro.io
+|     kedro.pipeline
+| 
+| [importlinter:contract:runner-et-al-cannot-import-config]
+| name = Runner et al cannot import Config
+| type = forbidden
+| source_modules =
+|     kedro.runner
+|     kedro.io
+|     kedro.pipeline
+| forbidden_modules =
+|     kedro.config
+| ignore_imports =
+|     kedro.framework.context.context -> kedro.config
+|     kedro.framework.session.session -> kedro.config
+contract kept
+ignored 3
+contract kept
+ignored 1
+contract kept
+ignored 0
+contract kept
+ignored 2
+end
+run without-ignored-imports
+| [importlinter]
+| root_packages =
+|     kedro
+| 
+| [importlinter:contract:cli-context-library-runner-extras-io-pipeline]
+| name = CLI > Context > Library, Runner > Extras > IO & Pipeline
+| type = layers
+| containers = kedro
+| layers =
+|     framework.cli
+|     framework.session
+|     framework.context
+|     framework.project
+|     runner
+|     io
+|     pipeline
+|     config
+| 
+| [importlinter:contract:pipeline-and-io-are-independent]
+| name = Pipeline and IO are independent
+| type = independence
+| modules =
+|     kedro.pipeline
+|     kedro.io
+| 
+| [importlinter:contract:config-cannot-import-runner-et-al]
+| name = Config cannot import Runner et al
+| type = forbidden
+| source_modules =
+|     kedro.config
+| forbidden_modules =
+|     kedro.runner
+|     kedro.io
+|     kedro.pipeline
+| 
+| [importlinter:contract:runner-et-al-cannot-import-config]
+| name = Runner et al cannot import Config
+| type = forbidden
+| source_modules =
+|     kedro.runner
+|     kedro.io
+|     kedro.pipeline
+| forbidden_modules =
+|     kedro.config
+contract broken
+pair kedro.framework.session kedro.framework.cli
+pair kedro.pipeline kedro.framework.cli
+pair kedro.pipeline kedro.framework.project
+pair kedro.pipeline kedro.framework.session
+pair kedro.runner kedro.framework.context
+pair kedro.runner kedro.framework.project
+ignored 0
+contract broken
+pair kedro.pipeline kedro.io
+ignored 0
+contract kept
+ignored 0
+contract broken
+pair kedro.pipeline kedro.config
+pair kedro.runner kedro.config
+ignored 0
+end
+run turned-around
+| [importlinter]
+| root_packages =
+|     kedro
+| 
+| [importlinter:contract:cli-context-library-runner-extras-io-pipeline]
+| name = CLI > Context > Library, Runner > Extras > IO & Pipeline
+| type = layers
+| containers = kedro
+| layers =
+|     config
+|     pipeline
+|     io
+|     runner
+|     framework.project
+|     framework.context
+|     framework.session
+|     framework.cli
+| 
+| [importlinter:contract:pipeline-and-io-are-independent]
+| name = Pipeline and IO are independent
+| type = independence
+| modules =
+|     kedro.pipeline
+|     kedro.io
+| 
+| [importlinter:contract:config-cannot-import-runner-et-al]
+| name = Config cannot import Runner et al
+| type = forbidden
+| source_modules =
+|     kedro.runner
+|     kedro.io
+|     kedro.pipeline
+| forbidden_modules =
+|     kedro.config
+| 
+| [importlinter:contract:runner-et-al-cannot-import-config]
+| name = Runner et al cannot import Config
+| type = forbidden
+| source_modules =
+|     kedro.config
+| forbidden_modules =
+|     kedro.runner
+|     kedro.io
+|     kedro.pipeline
+contract broken
+pair kedro.framework.cli kedro.framework.project
+pair kedro.framework.cli kedro.framework.session
+pair kedro.framework.cli kedro.pipeline
+pair kedro.framework.context kedro.config
+pair kedro.framework.context kedro.framework.project
+pair kedro.framework.context kedro.io
+pair kedro.framework.context kedro.pipeline
+pair kedro.framework.project kedro.io
+pair kedro.framework.project kedro.pipeline
+pair kedro.framework.session kedro.config
+pair kedro.framework.session kedro.framework.context
+pair kedro.framework.session kedro.framework.project
+pair kedro.framework.session kedro.io
+pair kedro.framework.session kedro.pipeline
+pair kedro.framework.session kedro.runner
+pair kedro.runner kedro.io
+pair kedro.runner kedro.pipeline
+ignored 0
+contract broken
+pair kedro.pipeline kedro.io
+ignored 0
+contract broken
+pair kedro.pipeline kedro.config
+pair kedro.runner kedro.config
+ignored 0
+contract kept
+ignored 0
+end

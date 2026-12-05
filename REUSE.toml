@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Every file is The ordy Authors', under `MIT OR Apache-2.0`. A file that
 # can carry a comment carries its own SPDX licence line; a file that cannot is
-# licensed here. The copies under `upstream/` alone are other projects', and
-# keep their own licence and copyright line, at the end of this file.
+# licensed here. The copies under `upstream/`, and the cases recorded from
+# other projects under `compat/tests/`, alone are other projects', and keep
+# their own licence and copyright line, at the end of this file.
 version = 1
 
 [[annotations]]
@@ -31,3 +32,39 @@ path = ["upstream/import-linter/LICENSE", "upstream/import-linter/docs/authors.m
 precedence = "override"
 SPDX-FileCopyrightText = "Copyright (c) 2019, David Seddon"
 SPDX-License-Identifier = "BSD-2-Clause"
+
+# The cases that import-linter 2.15 answered on the inputs of its own tests,
+# recorded from them: import-linter's licence and copyright line.
+[[annotations]]
+path = ["crates/contexts/engine/application/compat/tests/upstream/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) 2019, David Seddon"
+SPDX-License-Identifier = "BSD-2-Clause"
+
+# The graphs and the contract files of four projects, as import-linter 2.15
+# read them, recorded with its answers: each project's licence and the
+# copyright line of its own licence file, or its stated authors where that
+# file has none.
+[[annotations]]
+path = ["crates/contexts/engine/application/compat/tests/corpus/kopf.cases"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) 2020-2025 Sergey Vasilyev <nolar@nolar.info>"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["crates/contexts/engine/application/compat/tests/corpus/usethis.cases"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) 2024 usethis contributors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["crates/contexts/engine/application/compat/tests/corpus/wemake.cases"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) 2018 wemake.services"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["crates/contexts/engine/application/compat/tests/corpus/kedro.cases"]
+precedence = "override"
+SPDX-FileCopyrightText = "Kedro"
+SPDX-License-Identifier = "Apache-2.0"

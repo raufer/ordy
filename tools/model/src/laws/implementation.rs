@@ -2,7 +2,7 @@
 //! What an implementation of the pages answers, which each law is asked of, and the model's own answers.
 
 use crate::graph::{Files, Followed, Graph};
-use crate::rules::{self, Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
+use crate::rules::{self, Breach, Cut, Declared, Holds, Judgment, OnUnits, Rule, State};
 use crate::selector::{self, Nodes, Refused, Selector, Set, Unbound};
 use crate::witness::{self, Reached, Way, Witness};
 
@@ -89,6 +89,17 @@ pub trait Implementation {
     /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)`
     /// where no member is in hand.
     fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound>;
+
+    /// Returns the judgment of `rule` on `graph` with the cut `cut`: its
+    /// routes and what its members name follow no edge that the cut holds
+    /// (1.35); the model's, unless the implementation judges cuts itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] as [`Implementation::judge`] does.
+    fn judge_without(&self, graph: &Graph, rule: &Rule, cut: &Cut) -> Result<Judgment, Unbound> {
+        rules::judge_without(rule, graph, cut)
+    }
 
     /// Returns the sign of `rule`.
     fn holds(&self, rule: &Rule) -> Holds;

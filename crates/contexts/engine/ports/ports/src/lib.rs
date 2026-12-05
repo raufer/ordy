@@ -50,7 +50,7 @@ mod tree;
 
 pub use cache::{Cache, Caches, GraphKey, Kept, MemoryCache, MemoryCaches, Stored};
 pub use parser::{MemoryParser, Parser, declared_encoding};
-pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot};
+pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot, Tool, Value};
 
 pub use tree::{
     Carried, Changes, Entry, LeftOut, MemoryFolders, MemoryRevisions, MemoryTree, Moved, NotATree,

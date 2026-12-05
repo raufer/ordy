@@ -122,15 +122,20 @@ fn named(set: &Plain) -> Vec<Atom<'_>> {
 /// no member is in hand: of a rule that is an error, no finding is stated
 /// (1.29).
 pub fn declared(rule: &Rule, head: &Graph) -> Result<Declared, Unbound> {
-    let (subject, other) = match &rule.form {
-        Form::Forbid { subject, to, .. } => (Some(subject), Some(to)),
-        Form::Acyclic { subject } => (Some(subject), None),
-        Form::Bound { subject, count, .. } => (subject.as_ref(), Some(count)),
+    let (subject, other, avoiding) = match &rule.form {
+        Form::Forbid {
+            subject,
+            to,
+            avoiding,
+            ..
+        } => (Some(subject), Some(to), avoiding.as_ref()),
+        Form::Acyclic { subject } => (Some(subject), None, None),
+        Form::Bound { subject, count, .. } => (subject.as_ref(), Some(count), None),
     };
     let out_of_place = subject.map_or_else(
         || other.is_some_and(Selector::names_a_member),
         |subject| subject.set.names_a_member(),
-    );
+    ) || avoiding.is_some_and(Selector::names_a_member);
     if out_of_place {
         return Err(Unbound);
     }
@@ -144,13 +149,18 @@ pub fn declared(rule: &Rule, head: &Graph) -> Result<Declared, Unbound> {
     let whole = &super::fault::held_to(head, &judged);
     #[cfg(not(test))]
     let whole = head;
-    let mut found: Declared = [&Some(naming), &members, &other.map(atoms)]
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|atom| atom.files(whole).is_empty())
-        .filter_map(|atom| atom.pattern())
-        .collect();
+    let mut found: Declared = [
+        &Some(naming),
+        &members,
+        &other.map(atoms),
+        &avoiding.map(atoms),
+    ]
+    .into_iter()
+    .flatten()
+    .flatten()
+    .filter(|atom| atom.files(whole).is_empty())
+    .filter_map(|atom| atom.pattern())
+    .collect();
     let nothing = members.is_some_and(|atoms| {
         atoms
             .iter()

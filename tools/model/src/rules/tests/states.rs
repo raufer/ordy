@@ -62,6 +62,7 @@ fn a_head_s_breach_is_owed_by_its_identity_in_the_same_reading_and_new_otherwise
             subject: of_files(&["a"]),
             to: Selector::paths(&["c", "d"]),
             forbids: Forbids::Reaching,
+            avoiding: None,
         },
         followed: Followed::default(),
         universe: Universe::Sources,

@@ -33,6 +33,7 @@ fn forbid(subject: Selector, to: &str, forbids: Forbids) -> Form {
         subject: of(subject),
         to: paths(&[to]),
         forbids,
+        avoiding: None,
     }
 }
 

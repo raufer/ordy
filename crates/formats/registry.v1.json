@@ -233,6 +233,26 @@
         "option": "Where the set was given, as the command's template writes it.",
         "selector": "The set's canonical form."
       }
+    },
+    {
+      "name": "no_contract_file",
+      "code": "not_found",
+      "message": "No file of import-linter's contracts was found where the command looked.",
+      "fix": "Write the contracts in `setup.cfg`, `.importlinter` or `pyproject.toml` at the repository's top, as import-linter reads them, or name their file with `--config`.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "file": "The file that `--config` named, as it was given, or the files looked for, one space apart, in the order looked for."
+      }
+    },
+    {
+      "name": "invalid_contract_file",
+      "code": "invalid_input",
+      "message": "The file of import-linter's contracts does not read as import-linter reads it.",
+      "fix": "Mend the file as `why` says, and check again.",
+      "details": {
+        "file": "The file of contracts, by its path from the repository's top.",
+        "why": "Why it does not read, in import-linter's words where it has them."
+      }
     }
   ]
 }

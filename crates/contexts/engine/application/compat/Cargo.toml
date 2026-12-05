@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "ordy-compat"
+description = "The compatible reading: import-linter's contracts read into native rules, judged on the graph and answered in import-linter's terms."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The graph that the rules are judged on, the rules and their judge, and the
+# table of a project's file that the reader of projects' files gives.
+[dependencies]
+graph.workspace = true
+ports.workspace = true
+rules.workspace = true

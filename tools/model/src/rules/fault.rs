@@ -49,6 +49,15 @@ pub(crate) enum Fault {
     /// A forbid judges the files of its second set alone, and never an
     /// external package that it names.
     ForbidsNoPackage,
+    /// A certain breach of the base is paid only where the head has no
+    /// breach of its identity at all, as a possible one is.
+    PaysOnTheStrictReading,
+    /// The cause of a new breach is every hop of its proof, those that the
+    /// base holds among them.
+    CausesWithEveryHop,
+    /// An external package of the base is paired with one of the head by
+    /// the same name alone.
+    PairsNoPackage,
 }
 
 thread_local! {

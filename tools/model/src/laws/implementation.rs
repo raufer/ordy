@@ -2,7 +2,7 @@
 //! What an implementation of the pages answers, which each law is asked of, and the model's own answers.
 
 use crate::graph::{Files, Followed, Graph};
-use crate::rules::{self, Breach, Declared, Holds, Judgment, OnUnits, Rule, State};
+use crate::rules::{self, Breach, Compared, Declared, Holds, Judgment, OnUnits, Rule, State};
 use crate::selector::{self, Nodes, Refused, Selector, Set, Unbound};
 use crate::witness::{self, Reached, Way, Witness};
 
@@ -112,6 +112,17 @@ pub trait Implementation {
         base: &Graph,
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound>;
+
+    /// Returns `head` compared with `base` under `rule`: each breach of the
+    /// head with its state and cause, and each breach of the base that is
+    /// paid; the model's, unless it says otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] as [`Implementation::judge`] does.
+    fn compared(&self, rule: &Rule, base: &Graph, head: &Graph) -> Result<Compared, Unbound> {
+        rules::compared(rule, base, head)
+    }
 
     /// Returns what of the declaration of `rule`, the head's rule, matches
     /// nothing where `head` is judged, against `base` where one is

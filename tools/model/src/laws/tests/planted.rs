@@ -430,15 +430,16 @@ impl Implementation for Planted {
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         let (strict, lenient) = readings(rules::read, rule, base)?;
         let blind = self.0 == Plant::CertaintyBlindOwing;
+        let packages = rules::paired(base, head);
         Ok(self
             .judge(head, rule)?
             .breaches
             .into_iter()
             .map(|breach| {
                 let state = if blind {
-                    rules::state(&breach, &strict, &strict)
+                    rules::state(&breach, &strict, &strict, &packages)
                 } else {
-                    rules::state(&breach, &strict, &lenient)
+                    rules::state(&breach, &strict, &lenient, &packages)
                 };
                 (breach, state)
             })

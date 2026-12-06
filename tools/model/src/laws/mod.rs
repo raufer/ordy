@@ -16,8 +16,10 @@
 //! what the unit graph proves (section 6 of the rules page), `order.rs` that
 //! no answer depends on order (8.1 of the rules page, 3.5 to 3.7 of the
 //! graph page), with the strategy that gives a rule in another order, `comparison.rs` two graphs compared (section 7 of the
-//! rules page), `identity.rs` that each breach is named in its canonical
-//! form (2.1 of the rules page), `listing.rs` that an implementation lists every breach,
+//! rules page), and its `paid.rs` that a head pays what it no longer owes
+//! and causes what it adds (7.6 to 7.10 of the rules page), `identity.rs`
+//! that each breach is named in its canonical form (2.1 of the rules page),
+//! `listing.rs` that an implementation lists every breach,
 //! its certainty, its proof and each state as the model does (3.2, 5.2,
 //! 5.3, 5.6 and section 7 of the rules page), `points.rs` that a later
 //! point never follows fewer edges (2.10 of the graph page, 3.8 and 3.16 of
@@ -61,7 +63,9 @@ pub use chains::{
     a_witness_depends_on_no_order, a_witness_is_a_route_of_its_view,
     a_witness_is_the_first_of_the_shortest,
 };
-pub use comparison::a_head_is_compared_with_its_base_by_identity;
+pub use comparison::{
+    a_head_is_compared_with_its_base_by_identity, paid_and_caused_breaches_balance,
+};
 pub use harness::{Case, Outcome, SHARE, check};
 pub use identity::names_each_breach_in_its_canonical_form;
 pub use implementation::{Implementation, Model};
@@ -83,8 +87,8 @@ pub use random::Random;
 pub use signs::{a_rule_holds_where_its_sign_says, a_rule_of_wider_sets_holds_where_its_sign_says};
 pub use strategy::{
     Hand, MECHANISMS, Mix, at_a_negative_place, between, broken, changed, edge, followed, graph,
-    grown, judged, lacking, larger, later, learnt, named, nested, rewired, rule, selector, set,
-    shuffled, smaller, spelled, subject, tree, universe, until, wide_rule,
+    grown, judged, lacking, larger, later, learnt, named, nested, renamed, rewired, rule, selector,
+    set, shuffled, smaller, spelled, subject, tree, universe, until, wide_rule,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

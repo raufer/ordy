@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of two graphs aligned, made by hand: files paired by their paths, and the difference of their edges and of their edges into external packages.
 
+use std::collections::BTreeSet;
+
 use crate::{Alignment, Base, Builder, Certainty, FileId, Graph, Head, Kind, Loads, Snapshot};
 
 /// The label of an import statement.
@@ -263,4 +265,105 @@ fn the_difference_pairs_a_target_set_whole_and_in_place_only_with_the_same_files
             vec!["f.py > d.py".to_owned()]
         )
     );
+}
+
+/// Returns a graph of the one source file `app.py`, which names each of
+/// `packages` at import, the first part of a dotted name a package with no
+/// file of the codebase.
+fn naming(packages: &[&str]) -> Snapshot {
+    let mut builder = Builder::default();
+    builder.file("app.py", Kind::Source);
+    let namespaces: BTreeSet<&str> = packages
+        .iter()
+        .filter_map(|package| package.split_once('.').map(|(first, _)| first))
+        .collect();
+    for namespace in namespaces {
+        builder.package(namespace);
+    }
+    for package in packages {
+        builder.external("app.py", package, Loads::AtImport, None);
+    }
+    builder.freeze().unwrap()
+}
+
+/// Returns the names of the head's packages paired with each of the
+/// base's, in the order of the base's names, aligning the base `old` and
+/// the head `new`; and whether the pairing is one to one.
+fn packages(old: &Snapshot, new: &Snapshot) -> (Vec<(String, Vec<String>)>, bool) {
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(old), Graph::of(new));
+    let packages = Alignment::of(base, head).packages();
+    let heads = base
+        .externals()
+        .map(|package| {
+            let names = packages
+                .heads(package)
+                .map(|paired| head.external_name(paired).unwrap().to_owned())
+                .collect();
+            (base.external_name(package).unwrap().to_owned(), names)
+        })
+        .collect();
+    (heads, packages.one_to_one())
+}
+
+/// The external packages of two graphs are paired by the same name, or by a name that one graph extends where the other names no package of it, and each pair reads back from the head's side.
+///
+/// Scenario: a base whose file `app.py` names `google`, `googleapis`, `httpx` and `zope.event`, under a package `zope` with no file, is aligned with a head whose `app.py` names `google.auth`, `google.cloud`, `googleapis`, `requests` and `zope`, under a package `google` with no file, as a head whose codebase gains a namespace package `google` and loses one `zope`; then the base is aligned with itself.
+///
+/// Expected behavior:
+/// - the base's `google` is paired with `google.auth` and `google.cloud`, `googleapis` with itself and not with `google.auth` though it shares a first part, `httpx` with none, and `zope.event` with `zope`;
+/// - the head's `google.cloud` reads back the base's `google` alone, and `requests` none;
+/// - the pairing is not one to one;
+/// - the base aligned with itself pairs each package with itself alone, one to one.
+#[test]
+fn external_packages_are_paired_by_their_names() {
+    let old = naming(&["google", "googleapis", "httpx", "zope.event"]);
+    let new = naming(&[
+        "google.auth",
+        "google.cloud",
+        "googleapis",
+        "requests",
+        "zope",
+    ]);
+    let owned = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>()
+    };
+
+    let (heads, one_to_one) = packages(&old, &new);
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(&old), Graph::of(&new));
+    let paired = Alignment::of(base, head).packages();
+    let back = |name: &str| -> Vec<&str> {
+        paired
+            .bases(head.external(name).unwrap())
+            .map(|package| base.external_name(package).unwrap())
+            .collect()
+    };
+    let (itself, itself_one_to_one) = packages(&old, &old);
+
+    assert_eq!(
+        heads,
+        [
+            ("google".to_owned(), owned(&["google.auth", "google.cloud"])),
+            ("googleapis".to_owned(), owned(&["googleapis"])),
+            ("httpx".to_owned(), Vec::new()),
+            ("zope.event".to_owned(), owned(&["zope"])),
+        ]
+    );
+    assert_eq!(
+        (back("google.cloud"), back("requests")),
+        (vec!["google"], vec![])
+    );
+    assert!(!one_to_one);
+    assert_eq!(
+        itself,
+        [
+            ("google".to_owned(), owned(&["google"])),
+            ("googleapis".to_owned(), owned(&["googleapis"])),
+            ("httpx".to_owned(), owned(&["httpx"])),
+            ("zope.event".to_owned(), owned(&["zope.event"])),
+        ]
+    );
+    assert!(itself_one_to_one);
 }

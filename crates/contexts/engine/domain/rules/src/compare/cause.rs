@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The cause of a new breach: each hop of its proof whose edge the base does not hold as the rule follows it, on the base's graph of the rule's universe and on the reading that found the breach, read through the alignment (7.8 of `docs/spec/rules.md`).
+
+use graph::{Alignment, Base, Followed, Head, Hop, IMPORT_STATEMENT, Packages, View};
+
+use crate::breach::{Breach, Proof};
+use crate::judge::Asked;
+use crate::rule::{Forbids, Form, Rule};
+
+/// What the causes of one comparison read of the base: its universes, each
+/// asked once, and the two graphs' files and packages paired.
+pub(super) struct Causes<'a> {
+    /// The base's universes asked.
+    asked: Asked<'a, Base>,
+    /// The two graphs aligned.
+    aligned: &'a Alignment<'a, 'a>,
+    /// Their external packages paired.
+    packages: &'a Packages,
+}
+
+impl<'a> Causes<'a> {
+    /// Returns what the causes read of the base of `aligned`, whose
+    /// packages `packages` pairs, nothing asked yet.
+    pub(super) fn new(aligned: &'a Alignment<'a, 'a>, packages: &'a Packages) -> Self {
+        Self {
+            asked: Asked::new(&aligned.base()),
+            aligned,
+            packages,
+        }
+    }
+
+    /// Returns the cause of `breach`, a new breach of `rule` on the head:
+    /// each hop of its proof that the base does not hold, in the proof's
+    /// order, on the view of the base within the rule's universe, read at
+    /// the breach's certainty, which is the positive places' certainty of
+    /// the reading that found it, and following what the rule follows, or
+    /// for a forbid with `direct = true` the edges by an import statement
+    /// up to its point (7.8, 1.13).
+    pub(super) fn of(&mut self, rule: &Rule, breach: &Breach<Head>) -> Vec<Hop<Head>> {
+        let universe = self.asked.universe(&rule.universe);
+        let naming = matches!(
+            rule.form,
+            Form::Forbid {
+                forbids: Forbids::Naming,
+                ..
+            }
+        );
+        let followed = if naming {
+            Followed::naming(rule.followed.point(), &[IMPORT_STATEMENT])
+        } else {
+            rule.followed.clone()
+        };
+        let view = self.asked.view(universe, breach.certainty, &followed);
+        let hops: Vec<Hop<Head>> = match &breach.proof {
+            Proof::Chain(witness) => witness.hops.clone(),
+            Proof::Hop(hop) => vec![*hop],
+            Proof::Cycle { there, back } => there.hops.iter().chain(&back.hops).copied().collect(),
+        };
+        hops.into_iter()
+            .filter(|hop| !self.holds(&view, hop))
+            .collect()
+    }
+
+    /// Returns whether `view`, of the base, holds `hop`, a hop of the head:
+    /// an edge that it follows between the base's files at the hop's two
+    /// paths, or, for a hop into an external package, an edge that it
+    /// follows from the base's file at the hop's first path into a package
+    /// paired with the hop's.
+    fn holds(&self, view: &View<'_, Base>, hop: &Hop<Head>) -> bool {
+        let aligned = self.aligned;
+        match hop {
+            Hop::File(edge) => {
+                let (Some(from), Some(to)) =
+                    (aligned.base_file(edge.from), aligned.base_file(edge.to))
+                else {
+                    return false;
+                };
+                view.edges_from(from).any(|held| held.to == to)
+            }
+            Hop::External(edge) => aligned.base_file(edge.from).is_some_and(|from| {
+                view.externals_from(from)
+                    .any(|held| self.packages.pairs(held.package, edge.package))
+            }),
+        }
+    }
+}

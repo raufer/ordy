@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Each breach of the head new or owed, and the base's breaches that the head pays, each new breach with its cause (7.1 to 7.10 of `docs/spec/rules.md`).
+
+use std::collections::BTreeMap;
+
+use graph::{Alignment, Base, Certainty, Head, Hop, Packages, Role, Unbound};
+
+use super::cause::Causes;
+use crate::breach::{Breach, Forbidden, Identity};
+use crate::rule::Rule;
+use crate::verdict::Judgment;
+
+/// The state of a breach of the head (7.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    /// The base has no breach of its identity on its reading.
+    New,
+    /// The base has a breach of its identity on its reading.
+    Owed,
+}
+
+/// A breach of the head, with its state, and its cause where it is new.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stated<'j> {
+    /// The breach, as the head's judgment holds it.
+    pub breach: &'j Breach<Head>,
+    /// Its state (7.2 to 7.4).
+    pub state: State,
+    /// The hops of its proof whose edges the base does not hold, in the
+    /// proof's order (7.8); none for an owed breach, and none for a new
+    /// breach whose member, or what it reaches, is new to the rule's sets
+    /// (7.9).
+    pub cause: Vec<Hop<Head>>,
+}
+
+/// One rule's breaches of a head compared with those of its base (section
+/// 7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Compared<'j> {
+    /// Each breach of the head, in the order of the head's judgment.
+    pub head: Vec<Stated<'j>>,
+    /// Each breach of the base that the head pays, in the order of the
+    /// base's judgment (7.6).
+    pub paid: Vec<&'j Breach<Base>>,
+}
+
+/// Returns, for each rule of `rules`, the head's judgment of `head` compared
+/// with the base's of `base`, the two judgments each given in the order of
+/// the rules, of the graphs that `aligned` aligns: each breach of the head
+/// new or owed against the base's breaches on its reading, an external
+/// package through the pairing of the two graphs' packages, each new one
+/// with its cause; and each breach of the base that the head pays. A rule
+/// unbound on either graph is unbound here.
+///
+/// # Examples
+///
+/// ```
+/// use graph::{Alignment, Base, Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector};
+/// use ordy_rules::{Forbids, Form, Grain, Rule, State, Subject, Universe, compare, judge_all};
+///
+/// let frozen = |edges: &[(&str, &str)]| {
+///     let mut builder = Builder::default();
+///     for path in ["web/page.py", "web/hub.py", "store/db.py"] {
+///         builder.file(path, Kind::Source);
+///     }
+///     for (from, to) in edges {
+///         builder.edge(from, to, Certainty::Certain, Loads::AtImport, "import statement", None);
+///     }
+///     builder.freeze()
+/// };
+/// let old = frozen(&[("web/page.py", "web/hub.py")])?;
+/// let new = frozen(&[("web/page.py", "web/hub.py"), ("web/hub.py", "store/db.py")])?;
+/// let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(&old), Graph::of(&new));
+/// let rules = [Rule {
+///     id: "web-loads-no-store".to_owned(),
+///     form: Form::Forbid {
+///         subject: Subject { set: Selector::read("//web/page.py", "")?, grain: Grain::Files },
+///         to: Selector::read("//store/db.py", "")?,
+///         forbids: Forbids::Reaching,
+///     },
+///     followed: Followed::up_to(Point::Mentioned),
+///     universe: Universe::Sources,
+/// }];
+///
+/// let (on_base, on_head) = (judge_all(&base, &rules), judge_all(&head, &rules));
+/// let compared = compare(&Alignment::of(base, head), &rules, &on_base, &on_head);
+///
+/// let one = compared[0].as_ref().map_err(|_| "the rule is bound")?;
+/// assert_eq!(one.head[0].state, State::New);
+/// assert_eq!(one.head[0].cause.len(), 1);
+/// assert_eq!(head.path(one.head[0].cause[0].from()), Some("web/hub.py"));
+/// assert!(one.paid.is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub fn compare<'j>(
+    aligned: &Alignment<'_, '_>,
+    rules: &[Rule],
+    base: &'j [Result<Judgment<Base>, Unbound>],
+    head: &'j [Result<Judgment<Head>, Unbound>],
+) -> Vec<Result<Compared<'j>, Unbound>> {
+    let packages = aligned.packages();
+    let mut causes = Causes::new(aligned, &packages);
+    rules
+        .iter()
+        .zip(base.iter().zip(head))
+        .map(|(rule, judged)| match judged {
+            (Ok(base), Ok(head)) => Ok(compared(
+                rule,
+                (base, head),
+                (aligned, &packages),
+                &mut causes,
+            )),
+            (Err(Unbound), _) | (_, Err(Unbound)) => Err(Unbound),
+        })
+        .collect()
+}
+
+/// Each breach of one judgment by its identity, with its certainty.
+type Certainties<'j> = BTreeMap<&'j Identity, Certainty>;
+
+/// Returns each breach of `judgment` by its identity, with its certainty.
+fn certainties<R: Role>(judgment: &Judgment<R>) -> Certainties<'_> {
+    judgment
+        .breaches
+        .iter()
+        .map(|breach| (&breach.identity, breach.certainty))
+        .collect()
+}
+
+/// Returns whether `certainties`, of the other graph, hold a breach of one
+/// of `identities` on the reading of a breach of `certainty`: a certain
+/// breach of it for a certain one, any breach of it for a possible one.
+fn held(certainties: &Certainties<'_>, identities: &[Identity], certainty: Certainty) -> bool {
+    identities.iter().any(|identity| {
+        certainties
+            .get(identity)
+            .is_some_and(|other| certainty == Certainty::Possible || *other == Certainty::Certain)
+    })
+}
+
+/// Returns `identity` with each name that `names` gives in place of the
+/// external package that it reaches; `identity` alone where it reaches
+/// none.
+fn through(identity: &Identity, names: impl Fn(&str) -> Vec<String>) -> Vec<Identity> {
+    let Identity::Forbid {
+        rule,
+        member,
+        reached: Forbidden::Package(name),
+    } = identity
+    else {
+        return vec![identity.clone()];
+    };
+    names(name)
+        .into_iter()
+        .map(|name| Identity::Forbid {
+            rule: rule.clone(),
+            member: member.clone(),
+            reached: Forbidden::Package(name),
+        })
+        .collect()
+}
+
+/// Returns the judgments of `rule` on the base and the head compared, the
+/// graphs that `aligned` aligns and their packages paired as `packages`.
+fn compared<'j>(
+    rule: &Rule,
+    (base, head): (&'j Judgment<Base>, &'j Judgment<Head>),
+    (aligned, packages): (&Alignment<'_, '_>, &Packages),
+    causes: &mut Causes<'_>,
+) -> Compared<'j> {
+    let (on_base, on_head) = (certainties(base), certainties(head));
+    let (old, new) = (aligned.base(), aligned.head());
+    let bases = |name: &str| -> Vec<String> {
+        new.external(name).map_or_else(Vec::new, |package| {
+            packages
+                .bases(package)
+                .filter_map(|paired| old.external_name(paired).map(str::to_owned))
+                .collect()
+        })
+    };
+    let heads = |name: &str| -> Vec<String> {
+        old.external(name).map_or_else(Vec::new, |package| {
+            packages
+                .heads(package)
+                .filter_map(|paired| new.external_name(paired).map(str::to_owned))
+                .collect()
+        })
+    };
+    let head_stated = head
+        .breaches
+        .iter()
+        .map(|breach| {
+            let owed = held(
+                &on_base,
+                &through(&breach.identity, bases),
+                breach.certainty,
+            );
+            let state = if owed { State::Owed } else { State::New };
+            let cause = match state {
+                State::New => causes.of(rule, breach),
+                State::Owed => Vec::new(),
+            };
+            Stated {
+                breach,
+                state,
+                cause,
+            }
+        })
+        .collect();
+    let paid = base
+        .breaches
+        .iter()
+        .filter(|breach| {
+            !held(
+                &on_head,
+                &through(&breach.identity, heads),
+                breach.certainty,
+            )
+        })
+        .collect();
+    Compared {
+        head: head_stated,
+        paid,
+    }
+}

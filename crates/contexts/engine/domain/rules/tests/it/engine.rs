@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The engine as an implementation of the reference model's pages: a model's graph frozen through a builder, a model's rule written in the engine's types through its selectors' canonical texts, and each answer read back into the model's types.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use graph::{
-    Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Node, Point, Selector, Signs,
-    Snapshot, Witness,
+    Alignment, Base, Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Node, Point,
+    Role, Selector, Signs, Snapshot, Witness,
 };
 use model::graph::{Certainty as Sure, Files, IMPORT_STATEMENT, Kind as Of};
 use model::laws::{Implementation, Model};
 use model::rules::{
-    self, Breach, Declared, Holds, Identity, Judgment, OnUnits, Proof, Rule, State,
+    self, Breach, Compared, Declared, Holds, Identity, Judgment, OnUnits, Proof, Rule, State,
 };
 use model::{Selector as Drawn, Unbound};
 use ordy_rules as engine;
@@ -21,7 +21,10 @@ use ordy_rules as engine;
 /// sets are held to elsewhere; a rule that holds one is not judged.
 pub(crate) struct Engine;
 
-/// Returns `graph` given to a builder and frozen, then opened.
+/// Returns `graph` given to a builder and frozen, then opened: the first
+/// part of a dotted name of an external package a package with no file of
+/// the codebase, as a graph that names it holds one (2.26 of
+/// `docs/spec/graph.md`).
 #[expect(
     clippy::unwrap_used,
     reason = "a graph that the model draws freezes, as the graph crate's laws hold; a refusal is a crash that the harness reports with its seed"
@@ -48,6 +51,14 @@ fn frozen(graph: &model::Graph) -> Snapshot {
     for unit in graph.units() {
         let files: Vec<&str> = unit.files.iter().map(String::as_str).collect();
         builder.unit(&unit.name, &files);
+    }
+    let namespaces: BTreeSet<&str> = graph
+        .externals()
+        .iter()
+        .filter_map(|edge| edge.package.split_once('.').map(|(first, _)| first))
+        .collect();
+    for namespace in namespaces {
+        builder.package(namespace);
     }
     for edge in graph.externals() {
         builder.external(&edge.file, &edge.package, loads(edge.loads), None);
@@ -173,7 +184,7 @@ fn judged(rule: &Rule) -> engine::Rule {
 }
 
 /// Returns the paths of the nodes of `chain`, in the route's order.
-fn route(graph: &Graph<'_, Head>, chain: &Witness<Head>) -> Vec<String> {
+fn route<R: Role>(graph: &Graph<'_, R>, chain: &Witness<R>) -> Vec<String> {
     let path = |node| match node {
         Node::File(file) => graph.path(file).unwrap_or_default().to_owned(),
         Node::External(package) => graph.external_name(package).unwrap_or_default().to_owned(),
@@ -191,11 +202,11 @@ fn route(graph: &Graph<'_, Head>, chain: &Witness<Head>) -> Vec<String> {
 /// universe in `model`, read at `certainty`, by the import statements up
 /// to the rule's point (3.1 and 3.2 of `docs/spec/rules.md`, 3.11 of
 /// `docs/spec/graph.md`).
-fn hop(
-    graph: &Graph<'_, Head>,
+fn hop<R: Role>(
+    graph: &Graph<'_, R>,
     model: &model::Graph,
     rule: &Rule,
-    one: &Hop<Head>,
+    one: &Hop<R>,
     certainty: Sure,
 ) -> Vec<String> {
     let from = graph.path(one.from()).unwrap_or_default().to_owned();
@@ -239,9 +250,55 @@ fn member(member: &engine::Member) -> rules::Member {
     }
 }
 
+/// Returns `breach` of the engine, of `rule` on `model`, in the model's
+/// words; a hop that proves it is the model's, or its paths are followed by
+/// what it shows.
+fn breach<R: Role>(
+    graph: &Graph<'_, R>,
+    model: &model::Graph,
+    rule: &Rule,
+    breach: &engine::Breach<R>,
+) -> Breach {
+    Breach {
+        identity: match &breach.identity {
+            engine::Identity::Forbid {
+                rule,
+                member: of,
+                reached,
+            } => Identity::Forbid {
+                rule: rule.clone(),
+                member: member(of),
+                reached: match reached {
+                    engine::Forbidden::File(path) => model::Node::File(path.clone()),
+                    engine::Forbidden::Package(name) => model::Node::External(name.clone()),
+                },
+            },
+            engine::Identity::Acyclic {
+                rule,
+                first,
+                second,
+            } => Identity::Acyclic {
+                rule: rule.clone(),
+                first: member(first),
+                second: member(second),
+            },
+        },
+        proof: match &breach.proof {
+            engine::Proof::Chain(chain) => Proof::Chain(route(graph, chain)),
+            engine::Proof::Hop(one) => {
+                Proof::Chain(hop(graph, model, rule, one, sure(breach.certainty)))
+            }
+            engine::Proof::Cycle { there, back } => Proof::Cycle {
+                there: route(graph, there),
+                back: route(graph, back),
+            },
+        },
+        certainty: sure(breach.certainty),
+    }
+}
+
 /// Returns `judgment` of the engine, of `rule` on `model`, in the model's
-/// words; a hop that proves a breach is the model's, or its paths are
-/// followed by what it shows.
+/// words, each breach as [`breach`] gives it.
 pub(crate) fn judgment(
     graph: &Graph<'_, Head>,
     model: &model::Graph,
@@ -251,42 +308,7 @@ pub(crate) fn judgment(
     let breaches = judgment
         .breaches
         .iter()
-        .map(|breach| Breach {
-            identity: match &breach.identity {
-                engine::Identity::Forbid {
-                    rule,
-                    member: of,
-                    reached,
-                } => Identity::Forbid {
-                    rule: rule.clone(),
-                    member: member(of),
-                    reached: match reached {
-                        engine::Forbidden::File(path) => model::Node::File(path.clone()),
-                        engine::Forbidden::Package(name) => model::Node::External(name.clone()),
-                    },
-                },
-                engine::Identity::Acyclic {
-                    rule,
-                    first,
-                    second,
-                } => Identity::Acyclic {
-                    rule: rule.clone(),
-                    first: member(first),
-                    second: member(second),
-                },
-            },
-            proof: match &breach.proof {
-                engine::Proof::Chain(chain) => Proof::Chain(route(graph, chain)),
-                engine::Proof::Hop(one) => {
-                    Proof::Chain(hop(graph, model, rule, one, sure(breach.certainty)))
-                }
-                engine::Proof::Cycle { there, back } => Proof::Cycle {
-                    there: route(graph, there),
-                    back: route(graph, back),
-                },
-            },
-            certainty: sure(breach.certainty),
-        })
+        .map(|one| breach(graph, model, rule, one))
         .collect();
     Judgment {
         verdict: match judgment.verdict {
@@ -295,6 +317,24 @@ pub(crate) fn judgment(
             engine::Verdict::Broken => rules::Verdict::Broken,
         },
         breaches,
+    }
+}
+
+/// Returns `hop`, a hop of a cause on `graph`, as the model's step: its
+/// first file's path, and its second file's path or its package's name.
+fn step(graph: &Graph<'_, Head>, hop: &Hop<Head>) -> rules::Step {
+    let path = |file| graph.path(file).unwrap_or_default().to_owned();
+    rules::Step {
+        from: path(hop.from()),
+        to: match hop {
+            Hop::File(edge) => model::Node::File(path(edge.to)),
+            Hop::External(edge) => model::Node::External(
+                graph
+                    .external_name(edge.package)
+                    .unwrap_or_default()
+                    .to_owned(),
+            ),
+        },
     }
 }
 
@@ -361,27 +401,52 @@ impl Implementation for Engine {
         base: &model::Graph,
         head: &model::Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
-        let on_base = self.judge(base, rule)?;
-        let on_lenient: BTreeMap<Identity, Proof> = on_base
-            .breaches
-            .iter()
-            .filter(|breach| breach.certainty == Sure::Certain)
-            .map(|breach| (breach.identity.clone(), breach.proof.clone()))
-            .collect();
-        let on_strict: BTreeMap<Identity, Proof> = on_base
-            .breaches
-            .into_iter()
-            .map(|breach| (breach.identity, breach.proof))
-            .collect();
         Ok(self
-            .judge(head, rule)?
-            .breaches
+            .compared(rule, base, head)?
+            .head
             .into_iter()
-            .map(|breach| {
-                let state = rules::state(&breach, &on_strict, &on_lenient);
-                (breach, state)
-            })
+            .map(|stated| (stated.breach, stated.state))
             .collect())
+    }
+
+    fn compared(
+        &self,
+        rule: &Rule,
+        base: &model::Graph,
+        head: &model::Graph,
+    ) -> Result<Compared, Unbound> {
+        let (old, new) = (frozen(base), frozen(head));
+        let (on_base, on_head): (Graph<'_, Base>, Graph<'_, Head>) =
+            (Graph::of(&old), Graph::of(&new));
+        let asked = [judged(rule)];
+        let (judged_base, judged_head) = (
+            engine::judge_all(&on_base, &asked),
+            engine::judge_all(&on_head, &asked),
+        );
+        let aligned = Alignment::of(on_base, on_head);
+        let compared = engine::compare(&aligned, &asked, &judged_base, &judged_head);
+        let Some(Ok(one)) = compared.into_iter().next() else {
+            return Err(Unbound);
+        };
+        Ok(Compared {
+            head: one
+                .head
+                .iter()
+                .map(|stated| rules::Stated {
+                    breach: breach(&on_head, head, rule, stated.breach),
+                    state: match stated.state {
+                        engine::State::New => State::New,
+                        engine::State::Owed => State::Owed,
+                    },
+                    cause: stated.cause.iter().map(|hop| step(&on_head, hop)).collect(),
+                })
+                .collect(),
+            paid: one
+                .paid
+                .iter()
+                .map(|paid| breach(&on_base, base, rule, paid))
+                .collect(),
+        })
     }
 
     fn declared(

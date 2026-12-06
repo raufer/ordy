@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a head pays of its base's breaches, the cause of each new breach, and the external packages of the two paired (7.6 to 7.10 of `docs/spec/rules.md`).
+
+use crate::graph::{Certainty, External, Followed, Graph, Loads};
+use crate::rules::{
+    Compared, Forbids, Form, Identity, Rule, State, Step, Universe, compared, joined, judge, paired,
+};
+use crate::selector::{Node, Selector};
+use Certainty::{Certain, Possible};
+
+use super::given::{graph, of_files, of_units};
+
+/// Returns a forbid of the files `from` to the paths `to`.
+fn forbid(from: &[&str], to: Selector) -> Rule {
+    Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: of_files(from),
+            to,
+            forbids: Forbids::Reaching,
+        },
+        followed: Followed::default(),
+        universe: Universe::Sources,
+    }
+}
+
+/// For each breach of a head, what it reaches, its certainty and its
+/// state; and for each paid breach, what it reaches and its certainty.
+type Told = (Vec<(String, Certainty, State)>, Vec<(String, Certainty)>);
+
+/// Returns, for each breach of `compared`'s head, what it reaches, its
+/// certainty and its state; and for each paid breach, what it reaches and
+/// its certainty.
+fn told(compared: &Compared) -> Told {
+    let reached = |identity: &Identity| match identity {
+        Identity::Forbid {
+            reached: Node::File(name) | Node::External(name),
+            ..
+        } => name.clone(),
+        Identity::Acyclic { .. } | Identity::Bound { .. } => String::new(),
+    };
+    (
+        compared
+            .head
+            .iter()
+            .map(|stated| {
+                (
+                    reached(&stated.breach.identity),
+                    stated.breach.certainty,
+                    stated.state,
+                )
+            })
+            .collect(),
+        compared
+            .paid
+            .iter()
+            .map(|breach| (reached(&breach.identity), breach.certainty))
+            .collect(),
+    )
+}
+
+/// Returns the step from `from` to the file `to`.
+fn step(from: &str, to: &str) -> Step {
+    Step {
+        from: from.to_owned(),
+        to: Node::File(to.to_owned()),
+    }
+}
+
+/// A base's breach is paid by the head's breaches on the same reading: a certain one where the head has no certain breach of its identity, a possible one where the head has none at all.
+///
+/// Scenario: a forbid of `a` to `c`, `d` and `e`. The base has certain edges `a` to `b`, `b` to `c` and `b` to `d`, and a possible edge `b` to `e`: it owes `a` with `c` and `d` for certain and with `e` possibly. The head drops `b` to `c`, makes `b` to `d` possible, and drops `b` to `e`.
+///
+/// Expected behavior:
+/// - the head has one breach, `a` with `d`, possible and owed, since the base has a breach of its identity;
+/// - the base's `a` with `c` is paid as certain, `a` with `d` is paid as certain though the head owes it as possible, and `a` with `e` is paid as possible;
+/// - the head's certain breaches, none, are the base's two less the two certain ones paid, plus no new certain one (7.7).
+#[test]
+fn a_base_s_breach_is_paid_where_the_head_has_none_of_its_identity_on_the_same_reading() {
+    let files = ["a", "b", "c", "d", "e"];
+    let base = graph(
+        &files,
+        &[
+            ("a", "b", Certain),
+            ("b", "c", Certain),
+            ("b", "d", Certain),
+            ("b", "e", Possible),
+        ],
+        &[],
+    );
+    let head = graph(&files, &[("a", "b", Certain), ("b", "d", Possible)], &[]);
+    let rule = forbid(&["a"], Selector::paths(&["c", "d", "e"]));
+
+    let (stated, paid) = told(&compared(&rule, &base, &head).unwrap());
+
+    assert_eq!(stated, [("d".to_owned(), Possible, State::Owed)]);
+    assert_eq!(
+        paid,
+        [
+            ("c".to_owned(), Certain),
+            ("d".to_owned(), Certain),
+            ("e".to_owned(), Possible)
+        ]
+    );
+    let on_base = judge(&rule, &base).unwrap().breaches;
+    let certain_on_base = on_base
+        .iter()
+        .filter(|breach| breach.certainty == Certain)
+        .count();
+    let certain_paid = paid
+        .iter()
+        .filter(|(_, certainty)| *certainty == Certain)
+        .count();
+    let certain_new = stated
+        .iter()
+        .filter(|(_, certainty, state)| *certainty == Certain && *state == State::New)
+        .count();
+    let certain_on_head = stated
+        .iter()
+        .filter(|(_, certainty, _)| *certainty == Certain)
+        .count();
+    assert_eq!(
+        (certain_on_head, certain_on_base, certain_paid, certain_new),
+        (0, 2, 2, 0)
+    );
+    assert_eq!(
+        certain_on_head + certain_paid,
+        certain_on_base + certain_new
+    );
+}
+
+/// The cause of a new breach is each hop of its proof that the base does not hold on the reading that found it, an edge possible on the base and certain on the head among them; a head compared with itself has none.
+///
+/// Scenario: a forbid of `a` to `d`. The base has certain edges `a` to `b`, a possible edge `b` to `c`, and no edge from `c`. The head makes `b` to `c` certain and adds a certain edge `c` to `d`. The head is compared with the base, and with itself.
+///
+/// Expected behavior:
+/// - the head's one breach, `a` with `d`, is certain and new, its chain `a`, `b`, `c`, `d`;
+/// - its cause is `b` to `c`, which the base holds as possible alone, then `c` to `d`; `a` to `b` is not in it;
+/// - the head compared with itself owes the breach, with no cause, and pays nothing.
+#[test]
+fn the_cause_of_a_new_breach_is_each_hop_that_the_base_does_not_hold_on_its_reading() {
+    let files = ["a", "b", "c", "d"];
+    let base = graph(&files, &[("a", "b", Certain), ("b", "c", Possible)], &[]);
+    let head = graph(
+        &files,
+        &[
+            ("a", "b", Certain),
+            ("b", "c", Certain),
+            ("c", "d", Certain),
+        ],
+        &[],
+    );
+    let rule = forbid(&["a"], Selector::paths(&["d"]));
+
+    let against_base = compared(&rule, &base, &head).unwrap();
+    let with_itself = compared(&rule, &head, &head).unwrap();
+
+    assert_eq!(
+        told(&against_base).0,
+        [("d".to_owned(), Certain, State::New)]
+    );
+    assert_eq!(
+        against_base.head.first().map(|stated| stated.cause.clone()),
+        Some(vec![step("b", "c"), step("c", "d")])
+    );
+    assert_eq!(
+        told(&with_itself).0,
+        [("d".to_owned(), Certain, State::Owed)]
+    );
+    assert!(
+        with_itself
+            .head
+            .iter()
+            .all(|stated| stated.cause.is_empty())
+    );
+    assert_eq!(with_itself.paid, []);
+}
+
+/// A new breach whose proof the base holds whole has an empty cause, and its member joined the rule's sets.
+///
+/// Scenario: a forbid at the grain of units, of the units that hold `a` or `b`, to `c`. Both graphs have a certain edge `a` to `c`; the base's unit `u` holds `b` alone, and the head's holds `a` and `b`.
+///
+/// Expected behavior:
+/// - the head's one breach, `u` with `c`, is certain and new, its chain `a`, `c`;
+/// - its cause is empty, since the base holds `a` to `c` in the rule's universe;
+/// - its member joined the rule's sets: `u` holds other files on the base.
+#[test]
+fn a_new_breach_with_an_empty_cause_is_one_whose_member_joined_the_rule_s_sets() {
+    let files = ["a", "b", "c"];
+    let base = graph(&files, &[("a", "c", Certain)], &[("u", &["b"])]);
+    let head = graph(&files, &[("a", "c", Certain)], &[("u", &["a", "b"])]);
+    let rule = Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: of_units(&["a", "b"]),
+            to: Selector::paths(&["c"]),
+            forbids: Forbids::Reaching,
+        },
+        followed: Followed::default(),
+        universe: Universe::Sources,
+    };
+
+    let against = compared(&rule, &base, &head).unwrap();
+
+    let new = against.head.first().unwrap();
+    assert_eq!(against.head.len(), 1);
+    assert_eq!((new.breach.certainty, new.state), (Certain, State::New));
+    assert_eq!(
+        new.breach.proof,
+        crate::rules::Proof::Chain(vec!["a".to_owned(), "c".to_owned()])
+    );
+    assert_eq!(new.cause, Vec::<Step>::new());
+    assert!(joined(&rule, (&base, &head), &new.breach, &paired(&base, &head)).unwrap());
+}
+
+/// Returns `graph` with each of `externals`, a file and a package, named at import.
+fn naming(graph: Graph, externals: &[(&str, &str)]) -> Graph {
+    graph
+        .with_externals(
+            externals
+                .iter()
+                .map(|&(file, package)| External {
+                    file: file.to_owned(),
+                    package: package.to_owned(),
+                    loads: Loads::AtImport,
+                })
+                .collect(),
+        )
+        .unwrap()
+}
+
+/// External packages pair by the same name, or where one graph names by a longer dotted name what the other names by a shorter one and neither names the other's, so that a forbid's breach of a package keeps its identity across the two.
+///
+/// Scenario: a forbid of `a` to `ext:google`. The base's `a` names `google` and `googleapis`; the head's `a` names `google.cloud` and `google.auth` and `googleapis`, as a head whose codebase gains the namespace package `google`. A second head names `google` and `google.cloud` both.
+///
+/// Expected behavior:
+/// - against the first head, `google` is paired with `google.auth` and `google.cloud`, `googleapis` with itself, and the pairing is not one to one;
+/// - the head's two breaches are owed, and nothing is paid;
+/// - against the second head, `google` is paired with `google` alone, since that head names both names.
+#[test]
+fn external_packages_pair_by_name_or_by_a_name_that_one_graph_extends() {
+    let files = ["a"];
+    let base = naming(
+        graph(&files, &[], &[]),
+        &[("a", "google"), ("a", "googleapis")],
+    );
+    let head = naming(
+        graph(&files, &[], &[]),
+        &[
+            ("a", "google.cloud"),
+            ("a", "google.auth"),
+            ("a", "googleapis"),
+        ],
+    );
+    let both = naming(
+        graph(&files, &[], &[]),
+        &[("a", "google"), ("a", "google.cloud")],
+    );
+    let rule = forbid(&["a"], Selector::External("google".to_owned()));
+
+    let packages = paired(&base, &head);
+    let against = compared(&rule, &base, &head).unwrap();
+
+    assert_eq!(packages.heads("google"), ["google.auth", "google.cloud"]);
+    assert_eq!(packages.heads("googleapis"), ["googleapis"]);
+    assert!(!packages.one_to_one());
+    assert_eq!(
+        told(&against),
+        (
+            vec![
+                ("google.auth".to_owned(), Certain, State::Owed),
+                ("google.cloud".to_owned(), Certain, State::Owed)
+            ],
+            Vec::new()
+        )
+    );
+    assert_eq!(paired(&base, &both).heads("google"), ["google"]);
+}

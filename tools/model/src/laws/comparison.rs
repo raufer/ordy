@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A head's breaches are compared with its base's by identity, on one reading, under the head's rule (section 7 of `docs/spec/rules.md`).
+//! A head's breaches are compared with its base's by identity, on one reading, under the head's rule (section 7 of `docs/spec/rules.md`); `paid.rs` holds what the head pays and causes (7.6 to 7.10).
 
 use std::collections::BTreeMap;
 
@@ -11,6 +11,10 @@ use super::held::{law, met, refused};
 use super::implementation::{Implementation, Model};
 use super::random::Random;
 use super::strategy::{self, Mix};
+
+mod paid;
+
+pub use paid::paid_and_caused_breaches_balance;
 
 /// Holds, on one case, section 7 of the rules page, against the model's
 /// lists and never the implementation's own: a rule of [`strategy::rule`],

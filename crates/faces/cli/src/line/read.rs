@@ -131,10 +131,18 @@ fn parted<'w>(tree: &Tree, words: &'w [String]) -> (Vec<Given<'w>>, Vec<&'w Stri
 
 /// Returns the refusal of the first of `options` that `command` takes as
 /// its own and that is given twice, or with no value, in their order: an
-/// option whose `=` is followed by nothing, such as `--to=`, has none.
+/// option whose `=` is followed by nothing, such as `--to=`, has none, and
+/// a switch is given with none.
 fn misused(command: &Command, options: &[Given<'_>]) -> Option<Refusal> {
     let mut seen: Vec<&str> = Vec::new();
     for option in options {
+        if command.switches().contains(&option.word) {
+            if seen.contains(&option.word) {
+                return Some(Refusal::invalid_option_use(option.word, "twice"));
+            }
+            seen.push(option.word);
+            continue;
+        }
         if !command.takes().contains(&option.name) {
             continue;
         }
@@ -154,8 +162,10 @@ fn misused(command: &Command, options: &[Given<'_>]) -> Option<Refusal> {
 /// An empty word is ignored. A command line is refused `unknown_command` when its
 /// first positional words spell no path, and else `unknown_option` when it
 /// gives an option that neither every command nor its leaf takes; one of
-/// the leaf's own options given twice or with no value is carried to be
-/// refused `invalid_option_use` after the setting is read. With no
+/// the leaf's own options given twice or with no value, or a switch given
+/// twice, is carried to be refused `invalid_option_use` after the setting
+/// is read. A switch is given as its word alone: given a value, it is an
+/// option that the leaf does not take. With no
 /// positional word the command line
 /// calls the leaf that describes the tree, or is refused `unknown_command`
 /// on a tree that has no such leaf.
@@ -197,6 +207,7 @@ pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
     let unknown = options.iter().find(|option| {
         OPTIONS.iter().all(|(name, _)| *name != option.word)
             && !command.takes().contains(&option.name)
+            && !command.switches().contains(&option.word)
     });
     if let Some(option) = unknown {
         let refusal = Refusal::unknown_option(&echo(option.word));
@@ -214,11 +225,14 @@ pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
         options: options
             .iter()
             .filter_map(|option| {
+                if command.switches().contains(&option.word) {
+                    return Some((option.word.to_owned(), String::new()));
+                }
                 option
                     .value
                     .map(|value| (option.name.to_owned(), value.to_owned()))
+                    .filter(|_| command.takes().contains(&option.name))
             })
-            .filter(|(name, _)| command.takes().contains(&name.as_str()))
             .collect(),
         misused: misused(command, &options),
         human,

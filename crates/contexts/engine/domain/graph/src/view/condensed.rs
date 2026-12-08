@@ -197,6 +197,7 @@ impl<'v, 'bytes, R: Role> Walk<'v, 'bytes, R> {
         if !view.holds(file) {
             return;
         }
+        let cut = view.cuts_from(file);
         for (manner, target) in rows.rows(file) {
             if !view.reads_manner(manner) {
                 continue;
@@ -204,9 +205,17 @@ impl<'v, 'bytes, R: Role> Walk<'v, 'bytes, R> {
             match target {
                 Target::File(to) => {
                     let to = u32::try_from(to).unwrap_or(u32::MAX);
-                    if view.holds(FileId::new(to)) {
+                    if view.holds(FileId::new(to)) && !view.cuts(file, FileId::new(to)) {
                         self.steps.push(to);
                     }
+                }
+                // A file with a cut edge steps to the files of its target
+                // sets, each that the cut leaves, and to no set.
+                Target::Set(set) if cut => {
+                    let files = rows
+                        .files(set)
+                        .filter(|to| view.holds(*to) && !view.cuts(file, *to));
+                    self.steps.extend(files.map(FileId::index));
                 }
                 Target::Set(set) => {
                     let set = u32::try_from(set).unwrap_or(u32::MAX);

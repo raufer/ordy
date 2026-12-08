@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A view: a frozen graph read as the certain graph or the possible one, followed up to a point and of a set of mechanisms.
 
+use std::sync::Arc;
+
+use super::cut::Cut;
 use super::followed::Followed;
 use super::point::Point;
 use crate::edge::{Certainty, Edge, Loads, Manner};
@@ -39,6 +42,8 @@ pub struct View<'bytes, R: Role> {
     outward: bool,
     /// Which files an edge is followed between.
     among: Among<R>,
+    /// The edges that the view does not follow, where it has a cut.
+    cut: Option<Arc<Cut<R>>>,
 }
 
 /// The files that a view follows an edge between.
@@ -69,6 +74,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             named,
             outward,
             among: Among::Files,
+            cut: None,
         }
     }
 }
@@ -103,6 +109,39 @@ impl<'bytes, R: Role> View<'bytes, R> {
             among: Among::Named(files),
             ..self
         }
+    }
+
+    /// Returns the same view without the edges that `cut` holds: it follows
+    /// no edge from a file to a file, nor into an external package, that
+    /// the cut gives by its two ends, and every other edge that it followed
+    /// (1.35 of `docs/spec/rules.md`). A cut that holds no edge leaves the
+    /// view as it was.
+    #[must_use]
+    pub fn without(self, cut: &Cut<R>) -> Self {
+        if cut.is_empty() {
+            return self;
+        }
+        Self {
+            cut: Some(Arc::new(cut.clone())),
+            ..self
+        }
+    }
+
+    /// Returns whether the view follows no edge from `from` to the file
+    /// `to`, for its cut alone.
+    pub(crate) fn cuts(&self, from: FileId<R>, to: FileId<R>) -> bool {
+        self.cut.as_ref().is_some_and(|cut| cut.cuts(from, to))
+    }
+
+    /// Returns whether the view's cut holds an edge from `file`.
+    pub(crate) fn cuts_from(&self, file: FileId<R>) -> bool {
+        self.cut.as_ref().is_some_and(|cut| cut.leaves(file))
+    }
+
+    /// Returns whether the view's cut holds an edge between two files that
+    /// goes to `file`.
+    pub(crate) fn cuts_into(&self, file: FileId<R>) -> bool {
+        self.cut.as_ref().is_some_and(|cut| cut.enters(file))
     }
 
     /// Returns the same view read at `certainty`.
@@ -146,6 +185,7 @@ impl<'bytes, R: Role> View<'bytes, R> {
         self.reads(edge.certainty, edge.loads, edge.mechanism)
             && self.holds(edge.from)
             && self.holds(edge.to)
+            && !self.cuts(edge.from, edge.to)
     }
 
     /// Returns whether the view follows an edge of `manner` between two
@@ -237,6 +277,12 @@ impl<'bytes, R: Role> View<'bytes, R> {
         file: FileId<R>,
     ) -> impl Fn(&External<R>) -> bool + use<R> {
         let outward = outward.filter(|_| self.holds(file));
-        move |edge| outward.is_some_and(|point| point.includes(edge.loads))
+        let cut = self.cut.clone().filter(|cut| cut.leaves(file));
+        move |edge| {
+            outward.is_some_and(|point| point.includes(edge.loads))
+                && cut
+                    .as_ref()
+                    .is_none_or(|cut| !cut.cuts_out(edge.from, edge.package))
+        }
     }
 }

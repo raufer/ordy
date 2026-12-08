@@ -152,10 +152,12 @@ fn with_subject(rule: &Rule, atom: fn(&Selector) -> Selector) -> Rule {
             subject,
             to,
             forbids,
+            avoiding,
         } => Form::Forbid {
             subject: unread(subject),
             to: to.clone(),
             forbids: *forbids,
+            avoiding: avoiding.clone(),
         },
         Form::Acyclic { subject } => Form::Acyclic {
             subject: unread(subject),

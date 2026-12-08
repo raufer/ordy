@@ -4,12 +4,12 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    CHAIN_SCHEMA, CHAIN_VERSION, DECISION_SCHEMA, DECISION_VERSION, DESCRIPTION_SCHEMA,
-    Description, Effect, FORMAT_VERSION, Generated, Leaf, OUTPUT_SCHEMA, Owed, PROFILE_SCHEMA,
-    PROFILE_VERSION, RECORD_SCHEMA, RECORD_VERSION, REGISTRY, REGISTRY_SCHEMA, Reason, SET_SCHEMA,
-    SET_VERSION, Tree, TreeEntry, TreeOption, breaks, chain_schema, decision_schema,
-    description_schema, generated, output_schema, owed, profile_schema, record_schema,
-    registry_schema, set_schema,
+    CHAIN_SCHEMA, CHAIN_VERSION, COMPATIBLE_SCHEMA, DECISION_SCHEMA, DECISION_VERSION,
+    DESCRIPTION_SCHEMA, Description, Effect, FORMAT_VERSION, Generated, Leaf, OUTPUT_SCHEMA, Owed,
+    PROFILE_SCHEMA, PROFILE_VERSION, RECORD_SCHEMA, RECORD_VERSION, REGISTRY, REGISTRY_SCHEMA,
+    Reason, SET_SCHEMA, SET_VERSION, Tree, TreeEntry, TreeOption, breaks, chain_schema,
+    compatible_schema, decision_schema, description_schema, generated, output_schema, owed,
+    profile_schema, record_schema, registry_schema, set_schema,
 };
 
 /// Returns a leaf with one example and one refusal, as a description gives it.
@@ -56,9 +56,9 @@ fn differs(file: &Generated, committed: &str) -> String {
 /// Scenario: the files that the crate generates are listed, and each text is compared with the committed text of the same file.
 ///
 /// Expected behavior:
-/// - the files are `schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json`, `registry.v1.json`, `schemas/record.v0.json`, `schemas/profile.v0.json`, `schemas/chain.v0.json`, `schemas/set.v0.json` and `schemas/decision.v0.json`, the number being the version of the output's format, `1`, and of the record's, the profile's, the chain's, the set's and the decision's, `0`;
-/// - the eight schemas carry the schema that the code states, against which a change to each is judged, and the registry's data none;
-/// - each schema states as its `$id` the name of its file without `.json`, `output.v1`, `description.v1`, `registry.v1`, `record.v0`, `profile.v0`, `chain.v0`, `set.v0` and `decision.v0`;
+/// - the files are `schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json`, `registry.v1.json`, `schemas/record.v0.json`, `schemas/profile.v0.json`, `schemas/chain.v0.json`, `schemas/set.v0.json`, `schemas/compatible.v0.json` and `schemas/decision.v0.json`, the number being the version of the output's format, `1`, and of the record's, the profile's, the chain's, the set's, the compatible reading's and the decision's, `0`;
+/// - the nine schemas carry the schema that the code states, against which a change to each is judged, and the registry's data none;
+/// - each schema states as its `$id` the name of its file without `.json`, `output.v1`, `description.v1`, `registry.v1`, `record.v0`, `profile.v0`, `chain.v0`, `set.v0`, `compatible.v0` and `decision.v0`;
 /// - each committed text is byte for byte the text that the code states, so that a file edited by hand fails here.
 #[test]
 fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name() {
@@ -87,6 +87,7 @@ fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_na
             "schemas/profile.v0.json",
             "schemas/chain.v0.json",
             "schemas/set.v0.json",
+            "schemas/compatible.v0.json",
             "schemas/decision.v0.json"
         ]
     );
@@ -102,6 +103,7 @@ fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_na
             Some(profile_schema()),
             Some(chain_schema()),
             Some(set_schema()),
+            Some(compatible_schema()),
             Some(decision_schema())
         ]
     );
@@ -120,6 +122,7 @@ fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_na
             Some("profile.v0"),
             Some("chain.v0"),
             Some("set.v0"),
+            Some("compatible.v0"),
             Some("decision.v0")
         ]
     );
@@ -132,6 +135,7 @@ fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_na
         PROFILE_SCHEMA,
         CHAIN_SCHEMA,
         SET_SCHEMA,
+        COMPATIBLE_SCHEMA,
         DECISION_SCHEMA,
     ];
     for (file, committed) in files.iter().zip(committed) {
@@ -203,8 +207,8 @@ fn a_change_that_breaks_no_reader_and_a_missing_file_are_owed_as_changed() {
     let grown = output_planted(|result| {
         result.insert("planted".to_owned(), json!({ "type": "string" }));
     });
-    let [_, description, _, registry, _, _, _, _, _] =
-        <[Generated; 9]>::try_from(generated()).unwrap();
+    let [_, description, _, registry, _, _, _, _, _, _] =
+        <[Generated; 10]>::try_from(generated()).unwrap();
     let files = vec![
         (grown.clone(), Some(OUTPUT_SCHEMA.to_owned())),
         (description.clone(), None),

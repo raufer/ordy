@@ -3,11 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use graph::{Followed, Role, Set, Unbound};
+use graph::{Cut, Followed, Role, Set, Unbound};
 
 use super::Reading;
 use super::asked::{Asked, Held};
-use super::{naming, reaching};
+use super::{alone, naming, reaching};
 use crate::rule::{Forbids, Form, Rule};
 use crate::verdict::Found;
 
@@ -44,14 +44,17 @@ type Shared = (usize, graph::Point, Vec<String>);
 /// in their order, each found by its identity with its proof; nothing for
 /// a rule that it does not name; [`Unbound`] for a rule whose subject names
 /// the member in hand. A group of rules whose closure on files would take
-/// more than `pays` words is asked of the unit graph first.
+/// more than `pays` words is asked of the unit graph first. A rule with a
+/// cut in `cuts`, at its own place, and a forbid on reaching with a set to
+/// avoid are each judged alone, on their own view.
 pub(super) fn found<R: Role>(
     asked: &mut Asked<'_, R>,
     rules: &[Rule],
     reading: Reading,
-    which: &[bool],
+    (which, cuts): (&[bool], &[Cut<R>]),
     pays: usize,
 ) -> Vec<Result<Found<R>, Unbound>> {
+    let none = Cut::of([]);
     let mut found: Vec<Result<Found<R>, Unbound>> =
         rules.iter().map(|_| Ok(Found::new())).collect();
     let mut groups: BTreeMap<Shared, Vec<Ask<R>>> = BTreeMap::new();
@@ -66,16 +69,27 @@ pub(super) fn found<R: Role>(
                 continue;
             }
         };
+        let cut = cuts.get(at).filter(|cut| !cut.is_empty());
+        let avoids = matches!(
+            rule.form,
+            Form::Forbid {
+                forbids: Forbids::Reaching,
+                avoiding: Some(_),
+                ..
+            }
+        );
+        if cut.is_some() || avoids {
+            let one = alone::found(asked, rules, reading, ask, (cut.unwrap_or(&none), pays));
+            set(&mut found, at, one);
+            continue;
+        }
         if let Form::Forbid {
             forbids: Forbids::Naming,
             ..
         } = rule.form
         {
-            set(
-                &mut found,
-                at,
-                Ok(naming::found(asked, rule, reading, &ask)),
-            );
+            let one = naming::found(asked, rule, reading, &ask, &none);
+            set(&mut found, at, Ok(one));
             continue;
         }
         let labels = rule.followed.labels().map(str::to_owned).collect();

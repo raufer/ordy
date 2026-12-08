@@ -1,0 +1,4185 @@
+graph g1
+external google
+module mypackage.blue
+module mypackage.green
+module mypackage.green.beta
+module mypackage.green.beta.sphere
+module mypackage.one
+module mypackage.one.alpha
+module mypackage.one.alpha.circle
+module mypackage.purple
+module mypackage.three
+module mypackage.two
+module mypackage.utils
+module mypackage.yellow
+external requests
+external sqlalchemy
+import mypackage.one.alpha mypackage.green.beta
+import mypackage.one.alpha.circle mypackage.green.beta.sphere
+import mypackage.three mypackage.green
+import mypackage.three sqlalchemy
+import mypackage.two mypackage.utils
+import mypackage.utils mypackage.purple
+end
+graph g2
+module mypackage
+module mypackage.one
+module mypackage.one.alpha
+import mypackage.one mypackage.one.alpha
+end
+graph g3
+external google
+module mypackage.blue
+module mypackage.green
+module mypackage.green.beta
+module mypackage.green.beta.sphere
+module mypackage.mauve
+module mypackage.mauve.gamma
+module mypackage.one
+module mypackage.one.alpha
+module mypackage.one.alpha.circle
+module mypackage.one.delta
+module mypackage.purple
+module mypackage.something
+module mypackage.three
+module mypackage.two
+module mypackage.utils
+module mypackage.yellow
+external requests
+external sqlalchemy
+import mypackage.one mypackage.mauve
+import mypackage.one.alpha mypackage.green.beta
+import mypackage.one.alpha.circle mypackage.green.beta.sphere
+import mypackage.one.delta mypackage.something
+import mypackage.something mypackage.mauve.gamma
+import mypackage.three mypackage.green
+import mypackage.three sqlalchemy
+import mypackage.two mypackage.utils
+import mypackage.utils mypackage.purple
+end
+graph g4
+external google
+module mypackage.blue
+module mypackage.green
+module mypackage.green.beta
+module mypackage.green.beta.sphere
+module mypackage.mauve
+module mypackage.mauve.gamma
+module mypackage.one
+module mypackage.one.alpha
+module mypackage.one.alpha.circle
+module mypackage.one.delta
+module mypackage.purple
+module mypackage.something
+module mypackage.three
+module mypackage.two
+module mypackage.utils
+module mypackage.yellow
+external requests
+external sqlalchemy
+import mypackage.one.alpha mypackage.green.beta
+import mypackage.one.alpha mypackage.mauve
+import mypackage.one.alpha.circle mypackage.green.beta.sphere
+import mypackage.one.delta mypackage.something
+import mypackage.something mypackage.mauve.gamma
+import mypackage.three mypackage.green
+import mypackage.three sqlalchemy
+import mypackage.two mypackage.utils
+import mypackage.utils mypackage.purple
+end
+graph g5
+external google
+module mypackage.blue
+module mypackage.green
+module mypackage.green.beta
+module mypackage.green.beta.sphere
+module mypackage.mauve
+module mypackage.mauve.beta
+module mypackage.mauve.gamma
+module mypackage.one
+module mypackage.one.alpha
+module mypackage.one.alpha.circle
+module mypackage.one.delta
+module mypackage.purple
+module mypackage.something
+module mypackage.three
+module mypackage.two
+module mypackage.utils
+module mypackage.yellow
+external requests
+external sqlalchemy
+import mypackage.one mypackage.mauve.beta
+import mypackage.one.alpha mypackage.green.beta
+import mypackage.one.alpha.circle mypackage.green.beta.sphere
+import mypackage.one.delta mypackage.something
+import mypackage.something mypackage.mauve.gamma
+import mypackage.three mypackage.green
+import mypackage.three sqlalchemy
+import mypackage.two mypackage.utils
+import mypackage.utils mypackage.purple
+end
+graph g6
+external google
+module mypackage.blue
+module mypackage.green
+module mypackage.green.beta
+module mypackage.green.beta.sphere
+module mypackage.mauve
+module mypackage.mauve.beta
+module mypackage.mauve.gamma
+module mypackage.one
+module mypackage.one.alpha
+module mypackage.one.alpha.circle
+module mypackage.one.delta
+module mypackage.purple
+module mypackage.something
+module mypackage.three
+module mypackage.two
+module mypackage.utils
+module mypackage.yellow
+external requests
+external sqlalchemy
+import mypackage.one.alpha mypackage.green.beta
+import mypackage.one.alpha mypackage.mauve.beta
+import mypackage.one.alpha.circle mypackage.green.beta.sphere
+import mypackage.one.delta mypackage.something
+import mypackage.something mypackage.mauve.gamma
+import mypackage.three mypackage.green
+import mypackage.three sqlalchemy
+import mypackage.two mypackage.utils
+import mypackage.utils mypackage.purple
+end
+graph g7
+module namespace.portionone
+module namespace.portionone.blue
+module namespace.subnamespace.portiontwo
+module namespace.subnamespace.portiontwo.blue
+module namespace.subnamespace.portiontwo.green
+external requests
+external sqlalchemy
+import namespace.portionone.blue namespace.subnamespace.portiontwo.green
+end
+graph g8
+module mypackage.blue
+module mypackage.green
+module mypackage.green.beta
+module mypackage.one
+module mypackage.one.alpha
+module mypackage.purple
+module mypackage.three
+module mypackage.two
+module mypackage.utils
+module mypackage.yellow
+external sqlalchemy
+import mypackage.one.alpha mypackage.green.beta
+import mypackage.three mypackage.green
+import mypackage.three sqlalchemy
+import mypackage.two mypackage.utils
+import mypackage.utils mypackage.purple
+end
+graph g9
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils
+import mypackage.high.blue mypackage.utils
+import mypackage.high.green mypackage.low.white.gamma
+import mypackage.high.green mypackage.medium.orange
+import mypackage.medium.orange mypackage.low.white
+import mypackage.utils mypackage.medium.red
+end
+graph g10
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils
+import mypackage.high.blue mypackage.utils
+import mypackage.high.green mypackage.low.white.gamma
+import mypackage.high.green mypackage.medium.orange
+import mypackage.medium.orange mypackage.high.green
+import mypackage.medium.orange mypackage.low.white
+import mypackage.utils mypackage.medium.red
+end
+graph g11
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils
+import mypackage.high.blue mypackage.utils
+import mypackage.high.green mypackage.low.white.gamma
+import mypackage.high.green mypackage.medium.orange
+import mypackage.low.white.gamma mypackage.medium.red
+import mypackage.medium.orange mypackage.low.white
+import mypackage.utils mypackage.medium.red
+end
+graph g12
+module mypackage
+module mypackage.high
+module mypackage.high.green
+module mypackage.low
+module mypackage.medium.orange
+module mypackage.medium.red
+module mypackage.medium_a
+module mypackage.medium_a.blue
+module mypackage.medium_b
+module mypackage.medium_b.red
+module mypackage.medium_c
+module mypackage.utils
+import mypackage.high.green mypackage.medium.orange
+import mypackage.medium_a.blue mypackage.medium_b.red
+import mypackage.utils mypackage.medium.red
+end
+graph g13
+module mypackage
+module mypackage.noncontainer
+module mypackage.noncontainer.blue
+module mypackage.one
+module mypackage.one.high
+module mypackage.one.high.blue
+module mypackage.one.high.green
+module mypackage.one.high.yellow
+module mypackage.one.high.yellow.alpha
+module mypackage.one.low
+module mypackage.one.low.black
+module mypackage.one.low.white
+module mypackage.one.low.white.gamma
+module mypackage.one.medium
+module mypackage.one.medium.orange
+module mypackage.one.medium.orange.beta
+module mypackage.one.medium.red
+module mypackage.three
+module mypackage.three.high
+module mypackage.three.high.white
+module mypackage.three.low
+module mypackage.three.low.cyan
+module mypackage.three.medium
+module mypackage.three.medium.purple
+module mypackage.two
+module mypackage.two.high
+module mypackage.two.high.red
+module mypackage.two.high.red.alpha
+module mypackage.two.low
+module mypackage.two.low.blue
+module mypackage.two.low.blue.gamma
+module mypackage.two.medium
+module mypackage.two.medium.green
+module mypackage.two.medium.green.beta
+import mypackage.one.high.green mypackage.one.low.white.gamma
+import mypackage.one.high.green mypackage.one.medium.orange
+import mypackage.one.medium.orange mypackage.one.low.white
+import mypackage.three.high.white mypackage.three.low.cyan
+import mypackage.three.high.white mypackage.three.medium.purple
+import mypackage.three.medium.purple mypackage.three.low.cyan
+import mypackage.two.high.red.alpha mypackage.two.low.blue.gamma
+import mypackage.two.high.red.alpha mypackage.two.medium.green.beta
+import mypackage.two.medium.green.beta mypackage.two.low.blue.gamma
+end
+graph g14
+module mypackage
+module mypackage.noncontainer
+module mypackage.noncontainer.blue
+module mypackage.one
+module mypackage.one.high
+module mypackage.one.high.blue
+module mypackage.one.high.green
+module mypackage.one.high.yellow
+module mypackage.one.high.yellow.alpha
+module mypackage.one.low
+module mypackage.one.low.black
+module mypackage.one.low.white
+module mypackage.one.low.white.gamma
+module mypackage.one.medium
+module mypackage.one.medium.orange
+module mypackage.one.medium.orange.beta
+module mypackage.one.medium.red
+module mypackage.three
+module mypackage.three.high
+module mypackage.three.high.white
+module mypackage.three.low
+module mypackage.three.low.cyan
+module mypackage.three.medium
+module mypackage.three.medium.purple
+module mypackage.two
+module mypackage.two.high
+module mypackage.two.high.red
+module mypackage.two.high.red.alpha
+module mypackage.two.low
+module mypackage.two.low.blue
+module mypackage.two.low.blue.gamma
+module mypackage.two.medium
+module mypackage.two.medium.green
+module mypackage.two.medium.green.beta
+import mypackage.one.high.green mypackage.one.low.white.gamma
+import mypackage.one.high.green mypackage.one.medium.orange
+import mypackage.one.medium.orange mypackage.one.low.white
+import mypackage.three.high.white mypackage.three.low.cyan
+import mypackage.three.high.white mypackage.three.medium.purple
+import mypackage.three.low.cyan mypackage.two.high.red.alpha
+import mypackage.three.medium.purple mypackage.three.low.cyan
+import mypackage.two.high.red.alpha mypackage.two.low.blue.gamma
+import mypackage.two.high.red.alpha mypackage.two.medium.green.beta
+import mypackage.two.medium.green.beta mypackage.one.high.green
+import mypackage.two.medium.green.beta mypackage.two.low.blue.gamma
+end
+graph g15
+module mypackage
+module mypackage.noncontainer
+module mypackage.noncontainer.blue
+module mypackage.one
+module mypackage.one.high
+module mypackage.one.high.blue
+module mypackage.one.high.green
+module mypackage.one.high.yellow
+module mypackage.one.high.yellow.alpha
+module mypackage.one.low
+module mypackage.one.low.black
+module mypackage.one.low.white
+module mypackage.one.low.white.gamma
+module mypackage.one.medium
+module mypackage.one.medium.orange
+module mypackage.one.medium.orange.beta
+module mypackage.one.medium.red
+module mypackage.three
+module mypackage.three.high
+module mypackage.three.high.white
+module mypackage.three.low
+module mypackage.three.low.cyan
+module mypackage.three.medium
+module mypackage.three.medium.purple
+module mypackage.two
+module mypackage.two.high
+module mypackage.two.high.red
+module mypackage.two.high.red.alpha
+module mypackage.two.low
+module mypackage.two.low.blue
+module mypackage.two.low.blue.gamma
+module mypackage.two.medium
+module mypackage.two.medium.green
+module mypackage.two.medium.green.beta
+import mypackage.one.high.green mypackage.one.low.white.gamma
+import mypackage.one.high.green mypackage.one.medium.orange
+import mypackage.one.medium.orange mypackage.one.low.white
+import mypackage.three.high.white mypackage.three.low.cyan
+import mypackage.three.high.white mypackage.three.medium.purple
+import mypackage.three.medium.purple mypackage.three.low.cyan
+import mypackage.two.high.red.alpha mypackage.two.low.blue.gamma
+import mypackage.two.high.red.alpha mypackage.two.medium.green.beta
+import mypackage.two.medium.green.beta mypackage.two.high.red.alpha
+import mypackage.two.medium.green.beta mypackage.two.low.blue.gamma
+end
+graph g16
+module mypackage
+module mypackage.noncontainer
+module mypackage.noncontainer.blue
+module mypackage.one
+module mypackage.one.high
+module mypackage.one.high.blue
+module mypackage.one.high.green
+module mypackage.one.high.yellow
+module mypackage.one.high.yellow.alpha
+module mypackage.one.low
+module mypackage.one.low.black
+module mypackage.one.low.white
+module mypackage.one.low.white.gamma
+module mypackage.one.medium
+module mypackage.one.medium.orange
+module mypackage.one.medium.orange.beta
+module mypackage.one.medium.red
+module mypackage.three
+module mypackage.three.high
+module mypackage.three.high.white
+module mypackage.three.low
+module mypackage.three.low.cyan
+module mypackage.three.medium
+module mypackage.three.medium.purple
+module mypackage.two
+module mypackage.two.high
+module mypackage.two.high.red
+module mypackage.two.high.red.alpha
+module mypackage.two.low
+module mypackage.two.low.blue
+module mypackage.two.low.blue.gamma
+module mypackage.two.medium
+module mypackage.two.medium.green
+module mypackage.two.medium.green.beta
+import mypackage.noncontainer.blue mypackage.two.high.red.alpha
+import mypackage.one.high.green mypackage.one.low.white.gamma
+import mypackage.one.high.green mypackage.one.medium.orange
+import mypackage.one.medium.orange mypackage.noncontainer.blue
+import mypackage.one.medium.orange mypackage.one.low.white
+import mypackage.three.high.white mypackage.three.low.cyan
+import mypackage.three.high.white mypackage.three.medium.purple
+import mypackage.three.medium.purple mypackage.three.low.cyan
+import mypackage.two.high.red.alpha mypackage.one.high.green
+import mypackage.two.high.red.alpha mypackage.two.low.blue.gamma
+import mypackage.two.high.red.alpha mypackage.two.medium.green.beta
+import mypackage.two.medium.green.beta mypackage.two.low.blue.gamma
+end
+graph g17
+module mypackage
+module mypackage.components.one
+module mypackage.components.one.high
+module mypackage.components.one.high.blue
+module mypackage.components.one.high.green
+module mypackage.components.one.high.yellow
+module mypackage.components.one.high.yellow.alpha
+module mypackage.components.one.low
+module mypackage.components.one.low.black
+module mypackage.components.one.low.white
+module mypackage.components.one.low.white.gamma
+module mypackage.components.one.medium
+module mypackage.components.one.medium.orange
+module mypackage.components.one.medium.orange.beta
+module mypackage.components.one.medium.red
+module mypackage.components.three
+module mypackage.components.three.high
+module mypackage.components.three.high.white
+module mypackage.components.three.low
+module mypackage.components.three.low.cyan
+module mypackage.components.three.medium
+module mypackage.components.three.medium.purple
+module mypackage.components.two
+module mypackage.components.two.high
+module mypackage.components.two.high.red
+module mypackage.components.two.high.red.alpha
+module mypackage.components.two.low
+module mypackage.components.two.low.blue
+module mypackage.components.two.low.blue.gamma
+module mypackage.components.two.medium
+module mypackage.components.two.medium.green
+module mypackage.components.two.medium.green.beta
+module mypackage.noncontainer
+module mypackage.noncontainer.blue
+module mypackage.one.high.green
+module mypackage.one.low.white
+module mypackage.one.low.white.gamma
+module mypackage.one.medium.orange
+module mypackage.three.high.white
+module mypackage.three.low.cyan
+module mypackage.three.medium.purple
+module mypackage.two.high.red.alpha
+module mypackage.two.low.blue.gamma
+module mypackage.two.medium.green.beta
+import mypackage.one.high.green mypackage.one.low.white.gamma
+import mypackage.one.high.green mypackage.one.medium.orange
+import mypackage.one.medium.orange mypackage.one.low.white
+import mypackage.three.high.white mypackage.three.low.cyan
+import mypackage.three.high.white mypackage.three.medium.purple
+import mypackage.three.medium.purple mypackage.three.low.cyan
+import mypackage.two.high.red.alpha mypackage.two.low.blue.gamma
+import mypackage.two.high.red.alpha mypackage.two.medium.green.beta
+import mypackage.two.medium.green.beta mypackage.two.low.blue.gamma
+end
+graph g18
+module mypackage
+module mypackage.components.one
+module mypackage.components.one.high
+module mypackage.components.one.high.blue
+module mypackage.components.one.high.green
+module mypackage.components.one.high.yellow
+module mypackage.components.one.high.yellow.alpha
+module mypackage.components.one.low
+module mypackage.components.one.low.black
+module mypackage.components.one.low.white
+module mypackage.components.one.low.white.gamma
+module mypackage.components.one.medium
+module mypackage.components.one.medium.orange
+module mypackage.components.one.medium.orange.beta
+module mypackage.components.one.medium.red
+module mypackage.components.three
+module mypackage.components.three.high
+module mypackage.components.three.high.white
+module mypackage.components.three.low
+module mypackage.components.three.low.cyan
+module mypackage.components.three.medium
+module mypackage.components.three.medium.purple
+module mypackage.components.two
+module mypackage.components.two.high
+module mypackage.components.two.high.red
+module mypackage.components.two.high.red.alpha
+module mypackage.components.two.low
+module mypackage.components.two.low.blue
+module mypackage.components.two.low.blue.gamma
+module mypackage.components.two.medium
+module mypackage.components.two.medium.green
+module mypackage.components.two.medium.green.beta
+module mypackage.noncontainer
+module mypackage.noncontainer.blue
+module mypackage.one.high.green
+module mypackage.one.low.white
+module mypackage.one.low.white.gamma
+module mypackage.one.medium.orange
+module mypackage.three.high.white
+module mypackage.three.low.cyan
+module mypackage.three.medium.purple
+module mypackage.two.high.red.alpha
+module mypackage.two.low.blue.gamma
+module mypackage.two.medium.green.beta
+import mypackage.components.two.medium.green.beta mypackage.components.two.high.red.alpha
+import mypackage.one.high.green mypackage.one.low.white.gamma
+import mypackage.one.high.green mypackage.one.medium.orange
+import mypackage.one.medium.orange mypackage.one.low.white
+import mypackage.three.high.white mypackage.three.low.cyan
+import mypackage.three.high.white mypackage.three.medium.purple
+import mypackage.three.medium.purple mypackage.three.low.cyan
+import mypackage.two.high.red.alpha mypackage.two.low.blue.gamma
+import mypackage.two.high.red.alpha mypackage.two.medium.green.beta
+import mypackage.two.medium.green.beta mypackage.two.low.blue.gamma
+end
+graph g19
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils.bar
+module mypackage.utils.baz
+module mypackage.utils.foo
+import mypackage.low.black mypackage.utils.baz
+import mypackage.low.white.gamma mypackage.utils.foo
+import mypackage.medium.orange.beta mypackage.high.blue
+import mypackage.utils.bar mypackage.high.yellow.alpha
+import mypackage.utils.baz mypackage.medium.red
+import mypackage.utils.foo mypackage.utils.bar
+end
+graph g20
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.blue
+module mypackage.low.green
+module mypackage.low.red
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils.foo
+import mypackage.low.blue mypackage.utils.foo
+import mypackage.low.green mypackage.utils.foo
+import mypackage.low.red mypackage.utils.foo
+import mypackage.utils.foo mypackage.high.yellow
+end
+graph g21
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.blue
+module mypackage.low.green
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils.bar
+module mypackage.utils.foo
+import mypackage.low.blue mypackage.utils.foo
+import mypackage.low.green mypackage.utils.foo
+import mypackage.utils.bar mypackage.high.yellow
+import mypackage.utils.foo mypackage.utils.bar
+end
+graph g22
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.red
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.low.yellow
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils.foo
+import mypackage.low.yellow mypackage.utils.foo
+import mypackage.utils.foo mypackage.high.blue
+import mypackage.utils.foo mypackage.high.green
+import mypackage.utils.foo mypackage.high.red
+end
+graph g23
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.low.yellow
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils.bar
+module mypackage.utils.foo
+import mypackage.low.yellow mypackage.utils.foo
+import mypackage.utils.bar mypackage.high.blue
+import mypackage.utils.bar mypackage.high.green
+import mypackage.utils.foo mypackage.utils.bar
+end
+graph g24
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.red
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.blue
+module mypackage.low.green
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils.bar
+module mypackage.utils.baz
+module mypackage.utils.foo
+import mypackage.low.blue mypackage.utils.foo
+import mypackage.low.green mypackage.utils.foo
+import mypackage.utils.bar mypackage.utils.baz
+import mypackage.utils.baz mypackage.high.red
+import mypackage.utils.baz mypackage.high.yellow
+import mypackage.utils.foo mypackage.utils.bar
+end
+graph g25
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+import mypackage.low.white.gamma mypackage.high.yellow.alpha
+end
+graph g26
+module mypackage
+module mypackage.high
+module mypackage.high.blue
+module mypackage.high.green
+module mypackage.high.yellow
+module mypackage.high.yellow.alpha
+module mypackage.low
+module mypackage.low.black
+module mypackage.low.white
+module mypackage.low.white.gamma
+module mypackage.medium
+module mypackage.medium.orange
+module mypackage.medium.orange.beta
+module mypackage.medium.red
+module mypackage.utils
+module mypackage.utils.bar
+module mypackage.utils.foo
+import mypackage.high.blue mypackage.utils
+import mypackage.high.green mypackage.low.white.gamma
+import mypackage.high.green mypackage.medium.orange
+import mypackage.low.black mypackage.medium.orange
+import mypackage.low.white.gamma mypackage.utils.foo
+import mypackage.medium.orange mypackage.low.white
+import mypackage.utils mypackage.medium.red
+import mypackage.utils.bar mypackage.high.yellow.alpha
+import mypackage.utils.foo mypackage.utils.bar
+end
+graph g27
+module mypackage
+module mypackage.foo
+module mypackage.foo.high
+module mypackage.foo.high.blue
+module mypackage.foo.low
+module mypackage.foo.low.alpha
+end
+graph g28
+module bar
+module bar.green
+module foo
+module foo.blue
+end
+graph g29
+module mypackage
+module mypackage.foo
+module mypackage.foo.high
+module mypackage.foo.low
+module mypackage.foo.medium
+external mypackagebeginscorrectly
+external notinpackage
+end
+graph g30
+module high
+module high.blue
+module high.green
+module high.yellow
+module high.yellow.alpha
+module low
+module low.black
+module low.white
+module low.white.gamma
+module medium
+module medium.orange
+module medium.orange.beta
+module medium.red
+module utils
+import high.blue utils
+import high.green low.white.gamma
+import high.green medium.orange
+import medium.orange low.white
+import utils medium.red
+end
+graph g31
+module high
+module high.blue
+module high.green
+module high.yellow
+module high.yellow.alpha
+module low
+module low.black
+module low.white
+module low.white.gamma
+module medium
+module medium.orange
+module medium.orange.beta
+module medium.red
+module utils
+import high.blue utils
+import high.green low.white.gamma
+import high.green medium.orange
+import medium.orange high.green
+import medium.orange low.white
+import utils medium.red
+end
+graph g32
+module namespace.portionone
+module namespace.portionone.blue
+module namespace.portionone.blue.high
+module namespace.portionone.blue.low
+module namespace.portionone.blue.middle
+module namespace.subnamespace.portiontwo
+module namespace.subnamespace.portiontwo.blue
+module namespace.subnamespace.portiontwo.blue.high
+module namespace.subnamespace.portiontwo.blue.low
+module namespace.subnamespace.portiontwo.blue.middle
+module namespace.subnamespace.portiontwo.green
+module namespace.subnamespace.portiontwo.green.high
+module namespace.subnamespace.portiontwo.green.low
+module namespace.subnamespace.portiontwo.green.middle
+import namespace.portionone.blue.high namespace.portionone.blue.middle
+import namespace.portionone.blue.middle namespace.portionone.blue.low
+import namespace.subnamespace.portiontwo.blue.high namespace.subnamespace.portiontwo.blue.middle
+import namespace.subnamespace.portiontwo.blue.low namespace.subnamespace.portiontwo.blue.middle
+import namespace.subnamespace.portiontwo.blue.middle namespace.subnamespace.portiontwo.blue.low
+import namespace.subnamespace.portiontwo.green.high namespace.subnamespace.portiontwo.green.middle
+import namespace.subnamespace.portiontwo.green.middle namespace.subnamespace.portiontwo.green.low
+end
+graph g33
+module bar
+module bar.blue
+module bar.green
+module bar.red
+module foo
+module foo.blue
+module foo.green
+module foo.red
+end
+graph g34
+module bar
+module bar.blue
+module bar.green
+module bar.red
+module bar.yellow
+module foo
+module foo.blue
+module foo.brown
+module foo.green
+module foo.red
+end
+graph g35
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.green
+module mypackage.other
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.gamma
+import mypackage.blue mypackage.other
+import mypackage.green mypackage.other
+end
+graph g36
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.green
+module mypackage.other
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.gamma
+end
+graph g37
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.green
+module mypackage.other
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.gamma
+import mypackage.blue mypackage.green
+end
+graph g38
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.green
+module mypackage.other
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.gamma
+import mypackage.blue mypackage.other
+import mypackage.other mypackage.green
+end
+graph g39
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.green
+module mypackage.other
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.gamma
+import mypackage.blue mypackage.green
+import mypackage.yellow mypackage.blue
+end
+graph g40
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.green
+module mypackage.other
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.gamma
+import mypackage.blue.alpha mypackage.yellow.gamma
+end
+graph g41
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.green
+module mypackage.other
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.gamma
+import mypackage.blue.beta.foo mypackage.green
+end
+graph g42
+module mypackage
+module mypackage.blue
+module mypackage.blue.alpha
+module mypackage.blue.baz.alpha
+module mypackage.blue.beta
+module mypackage.blue.beta.foo
+module mypackage.blue.foobar
+module mypackage.green
+module mypackage.green.bar
+module mypackage.green.bar.beta
+module mypackage.green.foo
+module mypackage.orange.bar
+module mypackage.other
+module mypackage.purple
+module mypackage.yellow
+module mypackage.yellow.delta
+module mypackage.yellow.foo
+module mypackage.yellow.gamma
+import mypackage.green.bar mypackage.orange.bar
+import mypackage.green.bar.beta mypackage.orange.bar
+import mypackage.green.foo mypackage.orange.bar
+import mypackage.orange.bar mypackage.purple
+import mypackage.purple mypackage.blue
+import mypackage.purple mypackage.blue.baz.alpha
+import mypackage.purple mypackage.blue.foobar
+import mypackage.yellow.foo mypackage.green.bar
+end
+graph g43
+module mypackage
+module mypackage.a
+module mypackage.b
+module mypackage.indirect
+module mypackage.irrelevant
+import mypackage.a mypackage.indirect
+import mypackage.a mypackage.irrelevant
+import mypackage.indirect mypackage.b
+end
+graph g44
+module mypackage
+module mypackage.blue
+module mypackage.green
+import mypackage.green mypackage.blue
+end
+graph g45
+module mypackage
+module mypackage.foo
+end
+graph g46
+module mypackage
+module mypackage.a
+module mypackage.b
+module mypackage.c
+import mypackage.a mypackage.b
+import mypackage.a mypackage.c
+end
+graph g47
+module namespace.portionone
+module namespace.portionone.blue
+module namespace.subnamespace.portiontwo
+module namespace.subnamespace.portiontwo.blue
+module namespace.subnamespace.portiontwo.green
+import namespace.portionone.blue namespace.subnamespace.portiontwo.green
+import namespace.subnamespace.portiontwo.blue namespace.subnamespace.portiontwo.green
+end
+graph g48
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.allowed mypackage.foo.protected
+end
+graph g49
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.foo.protected.other_models mypackage.foo.protected.models
+end
+graph g50
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.other_package.one mypackage.foo.sibling.models
+end
+graph g51
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.allowed mypackage.foo.protected.models
+end
+graph g52
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.other_package.one mypackage.foo.protected
+end
+graph g53
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.foo.sibling mypackage.foo.protected
+end
+graph g54
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.allowed.three.blue mypackage.foo.protected
+end
+graph g55
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.foo.sibling.models mypackage.foo.protected.models
+end
+graph g56
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.other_package.one mypackage.foo.protected.models
+end
+graph g57
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.other_protected.blue mypackage.foo.protected.models
+end
+graph g58
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.allowed.three.blue mypackage.foo.protected.models
+end
+graph g59
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.foo.protected.models.one mypackage.foo.protected.models.two
+end
+graph g60
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.foo.sibling mypackage.foo.protected.models
+end
+graph g61
+external django
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.allowed django
+end
+graph g62
+external django
+external django.core
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.allowed.one django.core
+end
+graph g63
+external django
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.other_package django
+end
+graph g64
+external django
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.other_package mypackage.foo.sibling
+end
+graph g65
+external django
+module mypackage
+module mypackage.bar
+module mypackage.bar.allowed
+module mypackage.bar.allowed.one
+module mypackage.bar.allowed.three.blue
+module mypackage.bar.allowed.two
+module mypackage.bar.other_package
+module mypackage.bar.other_package.one
+module mypackage.bar.other_package.two
+module mypackage.foo.protected
+module mypackage.foo.protected.models
+module mypackage.foo.protected.models.one
+module mypackage.foo.protected.models.two
+module mypackage.foo.protected.other_models
+module mypackage.foo.sibling
+module mypackage.foo.sibling.models
+module mypackage.other_protected
+module mypackage.other_protected.blue
+import mypackage.bar.other_package.one mypackage.foo.sibling
+end
+graph g66
+module mypackage
+module mypackage.blue
+module mypackage.blue.models
+module mypackage.blue.models.alpha
+module mypackage.brown
+module mypackage.brown.alpha
+module mypackage.green
+module mypackage.green.five
+module mypackage.green.four
+module mypackage.green.one
+module mypackage.green.three
+module mypackage.green.two
+module mypackage.orange
+module mypackage.orange.data
+module mypackage.orange.models
+module mypackage.yellow
+module mypackage.yellow.one
+import mypackage.green.five mypackage.blue.models.alpha
+import mypackage.green.one mypackage.blue.models
+import mypackage.green.three mypackage.blue.models
+import mypackage.yellow.one mypackage.brown
+import mypackage.yellow.one mypackage.brown.alpha
+import mypackage.yellow.one mypackage.orange.data
+import mypackage.yellow.one mypackage.orange.models
+end
+graph g67
+module pkg
+module pkg.blue
+end
+graph g68
+module pkg
+end
+graph g69
+module pkg
+module pkg.bar
+module pkg.bar.red
+module pkg.bar.red.five
+module pkg.bar.red.six
+module pkg.bar.yellow
+module pkg.foo
+module pkg.foo.blue
+module pkg.foo.blue.one
+module pkg.foo.green
+module pkg.foo.green.four
+module pkg.foo.green.three
+module pkg.foo.green.three.delta
+module pkg.foo.green.three.epsilon
+module pkg.foo.green.two
+module pkg.foo.green.two.beta
+module pkg.foo.green.two.gamma
+module pkg.foo.green.two.gamma.a
+module pkg.foo.green.two.gamma.b
+module pkg.foo.green.two.gamma.c
+module pkg.foo.orange
+import pkg.bar.red.five pkg.bar.red.six
+import pkg.foo.blue pkg.bar.yellow
+import pkg.foo.blue pkg.foo.green.two.beta
+import pkg.foo.blue pkg.foo.green.two.gamma.a
+import pkg.foo.blue pkg.foo.green.two.gamma.c
+import pkg.foo.blue.one pkg.foo.green.two.gamma
+import pkg.foo.blue.one pkg.foo.green.two.gamma.b
+import pkg.foo.green.three.delta pkg.foo.green.four
+import pkg.foo.green.three.epsilon pkg.foo.green.four
+import pkg.foo.green.two.beta pkg.foo.green.three.delta
+import pkg.foo.green.two.beta pkg.foo.green.three.epsilon
+import pkg.foo.green.two.beta pkg.foo.green.two.gamma
+end
+graph g70
+module pkg
+module pkg.bar
+module pkg.bar.red
+module pkg.bar.red.five
+module pkg.bar.red.six
+module pkg.bar.yellow
+module pkg.foo
+module pkg.foo.blue
+module pkg.foo.blue.one
+module pkg.foo.green
+module pkg.foo.green.four
+module pkg.foo.green.three
+module pkg.foo.green.three.delta
+module pkg.foo.green.three.epsilon
+module pkg.foo.green.two
+module pkg.foo.green.two.beta
+module pkg.foo.green.two.gamma
+module pkg.foo.green.two.gamma.a
+module pkg.foo.green.two.gamma.b
+module pkg.foo.green.two.gamma.c
+module pkg.foo.orange
+import pkg.bar.red pkg.foo.orange
+import pkg.bar.red.five pkg.bar.red.six
+import pkg.bar.red.six pkg.bar.red.five
+import pkg.foo.blue pkg.bar.yellow
+import pkg.foo.blue pkg.foo.green.two.beta
+import pkg.foo.blue pkg.foo.green.two.gamma.a
+import pkg.foo.blue pkg.foo.green.two.gamma.c
+import pkg.foo.blue.one pkg.foo.green.two.gamma
+import pkg.foo.blue.one pkg.foo.green.two.gamma.b
+import pkg.foo.green.four pkg.foo.green.three.delta
+import pkg.foo.green.four pkg.foo.green.two.gamma
+import pkg.foo.green.three.delta pkg.foo.green.four
+import pkg.foo.green.three.epsilon pkg.foo.green.four
+import pkg.foo.green.two.beta pkg.foo.green.three.delta
+import pkg.foo.green.two.beta pkg.foo.green.three.epsilon
+import pkg.foo.green.two.beta pkg.foo.green.two.gamma
+import pkg.foo.green.two.gamma pkg.foo.blue
+import pkg.foo.green.two.gamma pkg.foo.blue.one
+import pkg.foo.green.two.gamma pkg.foo.green.two.beta
+import pkg.foo.green.two.gamma.a pkg.foo.blue.one
+end
+graph g71
+module pkg
+module pkg.bar
+module pkg.bar.red
+module pkg.bar.red.five
+module pkg.bar.red.six
+module pkg.bar.yellow
+module pkg.foo
+module pkg.foo.blue
+module pkg.foo.blue.one
+module pkg.foo.green
+module pkg.foo.green.four
+module pkg.foo.green.three
+module pkg.foo.green.three.delta
+module pkg.foo.green.three.epsilon
+module pkg.foo.green.two
+module pkg.foo.green.two.beta
+module pkg.foo.green.two.gamma
+module pkg.foo.green.two.gamma.a
+module pkg.foo.green.two.gamma.b
+module pkg.foo.green.two.gamma.c
+module pkg.foo.orange
+import pkg.bar.red.five pkg.bar.red.six
+import pkg.foo.blue pkg.bar.yellow
+import pkg.foo.blue pkg.foo.green.two.beta
+import pkg.foo.blue pkg.foo.green.two.gamma.a
+import pkg.foo.blue pkg.foo.green.two.gamma.c
+import pkg.foo.blue.one pkg.foo.green.two.gamma
+import pkg.foo.blue.one pkg.foo.green.two.gamma.b
+import pkg.foo.green.four pkg.foo.green.two.gamma
+import pkg.foo.green.three.delta pkg.foo.green.four
+import pkg.foo.green.three.epsilon pkg.foo.green.four
+import pkg.foo.green.two.beta pkg.foo.green.three.delta
+import pkg.foo.green.two.beta pkg.foo.green.three.epsilon
+import pkg.foo.green.two.beta pkg.foo.green.two.gamma
+import pkg.foo.green.two.gamma pkg.foo.blue
+import pkg.foo.green.two.gamma pkg.foo.blue.one
+import pkg.foo.green.two.gamma.a pkg.foo.blue.one
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_kept_when_no_forbidden_modules_imported #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.yellow
+list ignore_imports
+option as_packages false
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_kept_when_no_forbidden_modules_imported #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.yellow
+list ignore_imports
+option as_packages true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_broken_when_forbidden_modules_imported #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+item mypackage.purple
+list ignore_imports
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.green
+pair mypackage.three mypackage.green
+pair mypackage.two mypackage.purple
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_broken_when_forbidden_modules_imported #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+item mypackage.purple
+list ignore_imports
+option as_packages false
+verdict broken
+pair mypackage.three mypackage.green
+pair mypackage.two mypackage.purple
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_broken_when_forbidden_external_modules_imported #0
+type forbidden
+on g1
+root mypackage
+session include_external_packages True
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item sqlalchemy
+item requests
+list ignore_imports
+option as_packages false
+verdict broken
+pair mypackage.three sqlalchemy
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_broken_when_forbidden_external_modules_imported #1
+type forbidden
+on g1
+root mypackage
+session include_external_packages True
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item sqlalchemy
+item requests
+list ignore_imports
+option as_packages true
+verdict broken
+pair mypackage.three sqlalchemy
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_forbidden_externals_but_graph_does_not_include_externals #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item sqlalchemy
+item requests
+list ignore_imports
+option as_packages false
+verdict invalid
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_forbidden_externals_but_graph_does_not_include_externals #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item sqlalchemy
+item requests
+list ignore_imports
+option as_packages true
+verdict invalid
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_forbidden_module_does_not_exist #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.nonexistent
+list ignore_imports
+option as_packages false
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_forbidden_module_does_not_exist #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.nonexistent
+list ignore_imports
+option as_packages true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_kept_when_forbidden_external_module_is_not_imported #0
+type forbidden
+on g1
+root mypackage
+session include_external_packages True
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item django
+list ignore_imports
+option as_packages true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_tolerates_duplicates #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.yellow
+list ignore_imports
+item mypackage.three -> mypackage.green
+item mypackage.utils -> mypackage.purple
+item mypackage.three -> mypackage.green
+option as_packages false
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_tolerates_duplicates #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.yellow
+list ignore_imports
+item mypackage.three -> mypackage.green
+item mypackage.utils -> mypackage.purple
+item mypackage.three -> mypackage.green
+option as_packages true
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_wildcards_in_source_modules_are_resolved #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one.*
+option forbidden_modules mypackage.green
+list ignore_imports
+option as_packages true
+verdict broken
+pair mypackage.one.alpha mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_recursive_wildcards_in_source_modules_are_resolved #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one.**
+option forbidden_modules mypackage.green
+list ignore_imports
+option as_packages true
+verdict broken
+pair mypackage.one.alpha mypackage.green
+pair mypackage.one.alpha.circle mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_wildcards_in_forbidden_modules_are_resolved #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+option forbidden_modules mypackage.green.*
+list ignore_imports
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.green.beta
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_recursive_wildcards_in_forbidden_modules_are_resolved #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+option forbidden_modules mypackage.green.**
+list ignore_imports
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.green.beta
+pair mypackage.one mypackage.green.beta.sphere
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_source_module_equal_to_forbidden_module_is_skipped #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+list forbidden_modules
+item mypackage.one
+list ignore_imports
+option as_packages false
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_source_module_equal_to_forbidden_module_is_skipped #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+list forbidden_modules
+item mypackage.one
+list ignore_imports
+option as_packages true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_wildcard_forbidding_source_module_skips_self_and_keeps_unrelated_source #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.blue
+list forbidden_modules
+item mypackage.*
+list ignore_imports
+option as_packages true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_wildcard_forbidding_source_module_still_detects_sibling_imports #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+list forbidden_modules
+item mypackage.*
+list ignore_imports
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_overlapping_modules_treated_as_packages_are_skipped #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+list forbidden_modules
+item mypackage.one.alpha
+list ignore_imports
+option as_packages true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_overlapping_modules_treated_as_packages_are_skipped #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one.alpha
+list forbidden_modules
+item mypackage.one
+list ignore_imports
+option as_packages true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_overlapping_modules_not_treated_as_packages_are_still_checked #0
+type forbidden
+on g2
+root mypackage
+list source_modules
+item mypackage.one
+list forbidden_modules
+item mypackage.one.alpha
+list ignore_imports
+option as_packages false
+verdict broken
+pair mypackage.one mypackage.one.alpha
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_with_wildcards #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.green
+list ignore_imports
+item mypackage.*.alpha -> mypackage.*.beta
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.green
+pair mypackage.three mypackage.green
+ignored 1
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_with_wildcards #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.green
+list ignore_imports
+item mypackage.*.alpha -> mypackage.*.beta
+option as_packages false
+verdict broken
+pair mypackage.three mypackage.green
+ignored 1
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_with_recursive_wildcards #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.green
+list ignore_imports
+item mypackage.**.alpha -> mypackage.**.beta
+item mypackage.**.circle -> mypackage.**.sphere
+option as_packages false
+verdict broken
+pair mypackage.three mypackage.green
+ignored 2
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_with_recursive_wildcards #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.green
+list ignore_imports
+item mypackage.**.alpha -> mypackage.**.beta
+item mypackage.**.circle -> mypackage.**.sphere
+option as_packages true
+verdict broken
+pair mypackage.three mypackage.green
+ignored 2
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #0
+type forbidden
+on g3
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports false
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #1
+type forbidden
+on g4
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports false
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #2
+type forbidden
+on g5
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports false
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #3
+type forbidden
+on g6
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports false
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #4
+type forbidden
+on g3
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports true
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #5
+type forbidden
+on g4
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports true
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #6
+type forbidden
+on g5
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports true
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_allow_indirect_imports #7
+type forbidden
+on g6
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.mauve
+list ignore_imports
+option allow_indirect_imports true
+option as_packages true
+verdict broken
+pair mypackage.one mypackage.mauve
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_adds_warnings #0
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+option forbidden_modules mypackage.purple
+list ignore_imports
+item mypackage.one -> mypackage.two.nonexistent
+item mypackage.*.nonexistent -> mypackage.three
+option unmatched_ignore_imports_alerting warn
+option as_packages False
+verdict broken
+pair mypackage.two mypackage.purple
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_ignore_imports_adds_warnings #1
+type forbidden
+on g1
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+option forbidden_modules mypackage.purple
+list ignore_imports
+item mypackage.one -> mypackage.two.nonexistent
+item mypackage.*.nonexistent -> mypackage.three
+option unmatched_ignore_imports_alerting warn
+option as_packages True
+verdict broken
+pair mypackage.two mypackage.purple
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_subpackages_of_external_packages_are_provided #0
+type forbidden
+on g1
+root mypackage
+session include_external_packages True
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item requests.something
+list ignore_imports
+option as_packages false
+verdict invalid
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_subpackages_of_external_packages_are_provided #1
+type forbidden
+on g1
+root mypackage
+session include_external_packages True
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item requests.something
+list ignore_imports
+option as_packages true
+verdict invalid
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_subpackages_of_external_packages_are_provided #2
+type forbidden
+on g1
+root mypackage
+session include_external_packages True
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item google.protobuf
+list ignore_imports
+option as_packages false
+verdict invalid
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContract::test_is_invalid_when_subpackages_of_external_packages_are_provided #3
+type forbidden
+on g1
+root mypackage
+session include_external_packages True
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item google.protobuf
+list ignore_imports
+option as_packages true
+verdict invalid
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContractForNamespacePackages::test_allows_forbidding_of_inter_portion_imports #0
+type forbidden
+on g7
+root namespace.portionone
+root namespace.subnamespace.portiontwo
+list source_modules
+item namespace.portionone.blue
+list forbidden_modules
+item namespace.subnamespace.portiontwo.green
+verdict broken
+pair namespace.portionone.blue namespace.subnamespace.portiontwo.green
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestForbiddenContractForNamespacePackages::test_allows_forbidding_of_inter_portion_imports #1
+type forbidden
+on g7
+root namespace.portionone
+root namespace.subnamespace.portiontwo
+list source_modules
+item namespace.portionone.blue
+list forbidden_modules
+item namespace.subnamespace.portiontwo.blue
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_forbidden.py TestVerbosePrint::test_verbose #0
+type forbidden
+on g8
+root mypackage
+list source_modules
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list forbidden_modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+item mypackage.purple
+list ignore_imports
+option allow_indirect_imports false
+verdict broken
+pair mypackage.one mypackage.green
+pair mypackage.three mypackage.green
+pair mypackage.two mypackage.purple
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractSingleContainers::test_no_illegal_imports_means_contract_is_kept #0
+type layers
+on g9
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractSingleContainers::test_illegal_child_imports_means_contract_is_broken #0
+type layers
+on g10
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.medium mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractSingleContainers::test_illegal_grandchild_to_child_means_contract_is_broken #0
+type layers
+on g11
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.medium
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractSiblingLayers::test_imports_between_sibling_modules #0
+type layers
+on g12
+root mypackage
+list layers
+item high
+item medium_a | medium_b | medium_c
+item low
+list containers
+item mypackage
+verdict broken
+pair mypackage.medium_a mypackage.medium_b
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractSiblingLayers::test_imports_between_sibling_modules #1
+type layers
+on g12
+root mypackage
+list layers
+item high
+item medium_a : medium_b : medium_c
+item low
+list containers
+item mypackage
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractSiblingLayers::test_imports_between_sibling_modules #2
+type layers
+on g12
+root mypackage
+list layers
+item mypackage.high
+item mypackage.medium_a | mypackage.medium_b | mypackage.medium_c
+item mypackage.low
+verdict broken
+pair mypackage.medium_a mypackage.medium_b
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractSiblingLayers::test_imports_between_sibling_modules #3
+type layers
+on g12
+root mypackage
+list layers
+item mypackage.high
+item mypackage.medium_a : mypackage.medium_b : mypackage.medium_c
+item mypackage.low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerMultipleContainers::test_no_illegal_imports_means_contract_is_kept #0
+type layers
+on g13
+root mypackage
+list containers
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list layers
+item high
+item medium
+item low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerMultipleContainers::test_imports_from_low_to_high_but_in_different_container_doesnt_break_contract #0
+type layers
+on g14
+root mypackage
+list containers
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list layers
+item high
+item medium
+item low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerMultipleContainers::test_illegal_grandchild_imports_means_contract_is_broken #0
+type layers
+on g15
+root mypackage
+list containers
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.two.medium mypackage.two.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerMultipleContainers::test_import_via_noncontainer_means_contract_is_broken #0
+type layers
+on g16
+root mypackage
+list containers
+item mypackage.one
+item mypackage.two
+item mypackage.three
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.one.medium mypackage.one.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractWildcardContainers::test_containers_can_use_wildcards #0
+type layers
+on g17
+root mypackage
+list containers
+item mypackage.components.*
+list layers
+item high
+item medium
+item low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractWildcardContainers::test_illegal_grandchild_imports_means_contract_is_broken #0
+type layers
+on g18
+root mypackage
+list containers
+item mypackage.components.*
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.components.two.medium mypackage.components.two.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_layer_contract_populates_metadata #0
+type layers
+on g19
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+pair mypackage.low mypackage.medium
+pair mypackage.medium mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_one_indirect #0
+type layers
+on g20
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_two_indirects #0
+type layers
+on g21
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_one_indirect #0
+type layers
+on g22
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_two_indirects #0
+type layers
+on g23
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_layer_contract_populates_firsts_and_lasts_three_indirects #0
+type layers
+on g24
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_accepts_missing_line_numbers #0
+type layers
+on g25
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractPopulatesMetadata::test_accepts_missing_line_numbers #1
+type layers
+on g25
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair mypackage.low mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #0
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #1
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item *.low.black -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #2
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item **.low.black -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #3
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.*.black -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #4
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.**.black -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #5
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.* -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #6
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.** -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #7
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> *.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #8
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> **.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #9
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> mypackage.*.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #10
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> mypackage.**.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #11
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> mypackage.medium.*
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #12
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> mypackage.medium.**
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #13
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.*.black -> mypackage.*.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #14
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.**.black -> mypackage.**.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #15
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.*.* -> mypackage.*.*
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 4
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept #16
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.** -> mypackage.**
+item mypackage.utils.foo -> mypackage.utils.bar
+verdict kept
+ignored 9
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_ignore_only_one_chain_should_fail_because_of_the_other #0
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.utils.bar -> mypackage.high.yellow.alpha
+verdict broken
+pair mypackage.low mypackage.medium
+ignored 1
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_multiple_ignore_from_same_chain_should_not_error #0
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.white.gamma -> mypackage.utils.foo
+item mypackage.utils.bar -> mypackage.high.yellow.alpha
+verdict broken
+pair mypackage.low mypackage.medium
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_ignore_from_nonexistent_importer_raises_missing_import #0
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.nonexistent.foo -> mypackage.high
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_ignore_from_nonexistent_importer_raises_missing_import #1
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.nonexistent.* -> mypackage.high
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_ignore_from_nonexistent_imported_raises_missing_import #0
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.high -> mypackage.nonexistent.foo
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_ignore_from_nonexistent_imported_raises_missing_import #1
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.high -> mypackage.nonexistent.*
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_ignore_imports_tolerates_duplicates #0
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.low.black -> mypackage.medium.orange
+item mypackage.utils.foo -> mypackage.utils.bar
+item mypackage.low.black -> mypackage.medium.orange
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_layers.py TestIgnoreImports::test_ignore_imports_adds_warnings #0
+type layers
+on g26
+root mypackage
+list containers
+item mypackage
+list layers
+item high
+item medium
+item low
+list ignore_imports
+item mypackage.high -> mypackage.nonexistent.*
+item mypackage.high -> mypackage.nonexistent.foo
+option unmatched_ignore_imports_alerting warn
+verdict broken
+pair mypackage.low mypackage.high
+pair mypackage.low mypackage.medium
+ignored 0
+end
+case tests/unit/contracts/test_layers.py test_optional_layers #0
+type layers
+on g27
+root mypackage
+list containers
+item mypackage.foo
+list layers
+item high
+item (medium)
+item low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py test_missing_containerless_layers_raise_value_error #0
+type layers
+on g28
+root foo
+root bar
+list containers
+list layers
+item foo
+item bar
+item baz
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py test_invalid_container #0
+type layers
+on g29
+root mypackage
+list containers
+item mypackage.foo
+item notingraph
+list layers
+item high
+item medium
+item low
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py test_invalid_container #1
+type layers
+on g29
+root mypackage
+list containers
+item mypackage.foo
+item notingraph.foo
+list layers
+item high
+item medium
+item low
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py test_invalid_container #2
+type layers
+on g29
+root mypackage
+list containers
+item mypackage.foo
+item notinpackage
+list layers
+item high
+item medium
+item low
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py test_invalid_container #3
+type layers
+on g29
+root mypackage
+list containers
+item mypackage.foo
+item notinpackage.foo
+list layers
+item high
+item medium
+item low
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py test_invalid_container #4
+type layers
+on g29
+root mypackage
+list containers
+item mypackage.foo
+item notinpackage.foo.one
+list layers
+item high
+item medium
+item low
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py test_invalid_container #5
+type layers
+on g29
+root mypackage
+list containers
+item mypackage.foo
+item mypackagebeginscorrectly
+list layers
+item high
+item medium
+item low
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py test_invalid_container_multiple_packages #0
+type layers
+root packageone
+root packagetwo
+list containers
+item notinpackages
+list layers
+item high
+item medium
+item low
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py TestLayerContractNoContainer::test_no_illegal_imports_means_contract_is_kept #0
+type layers
+on g9
+root mypackage
+list layers
+item mypackage.high
+item mypackage.medium
+item mypackage.low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractNoContainer::test_illegal_imports_means_contract_is_broken #0
+type layers
+on g10
+root mypackage
+list layers
+item mypackage.high
+item mypackage.medium
+item mypackage.low
+verdict broken
+pair mypackage.medium mypackage.high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractNoContainer::test_no_illegal_imports_across_multiple_root_packages_means_contract_is_kept #0
+type layers
+on g30
+root high
+root medium
+root low
+root utils
+list layers
+item high
+item medium
+item low
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayerContractNoContainer::test_illegal_imports_across_multiple_root_packages_means_contract_is_broken #0
+type layers
+on g31
+root mypackage
+list layers
+item high
+item medium
+item low
+verdict broken
+pair medium high
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayersContractForNamespacePackages::test_allows_namespace_containers #0
+type layers
+on g32
+root namespace.portionone
+root namespace.subnamespace.portiontwo
+list layers
+item high
+item middle
+item low
+list containers
+item namespace.subnamespace.portiontwo.green
+item namespace.portionone.blue
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestLayersContractForNamespacePackages::test_allows_namespace_containers #1
+type layers
+on g32
+root namespace.portionone
+root namespace.subnamespace.portiontwo
+list layers
+item high
+item middle
+item low
+list containers
+item namespace.subnamespace.portiontwo.green
+item namespace.subnamespace.portiontwo.blue
+verdict broken
+pair namespace.subnamespace.portiontwo.blue.low namespace.subnamespace.portiontwo.blue.middle
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_requires_containers #0
+type layers
+root foo
+list layers
+item red
+item green
+option exhaustive true
+verdict invalid
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_fails_for_single_missing_layer #0
+type layers
+on g33
+root foo
+list containers
+item foo
+list layers
+item red
+item green
+option exhaustive true
+verdict broken
+undeclared foo.blue
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_kept_for_ignored_single_missing_layer #0
+type layers
+on g33
+root foo
+list containers
+item foo
+list layers
+item red
+item green
+option exhaustive true
+list exhaustive_ignores
+item blue
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers #0
+type layers
+on g33
+root foo
+list containers
+item foo
+list layers
+item red
+option exhaustive true
+verdict broken
+undeclared foo.blue
+undeclared foo.green
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers_some_ignored #0
+type layers
+on g33
+root foo
+list containers
+item foo
+list layers
+item red
+option exhaustive true
+list exhaustive_ignores
+item blue
+verdict broken
+undeclared foo.green
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_multiple_containers_valid_contract #0
+type layers
+on g33
+root foo
+root bar
+list containers
+item foo
+item bar
+list layers
+item red
+item green
+option exhaustive true
+list exhaustive_ignores
+item blue
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_multiple_containers_optional_layers #0
+type layers
+on g33
+root foo
+root bar
+list containers
+item foo
+item bar
+list layers
+item red
+item green
+item (blue)
+option exhaustive true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_multiple_containers_optional_layers #1
+type layers
+on g33
+root foo
+root bar
+list containers
+item foo
+item bar
+list layers
+item red
+item green
+item (blue)
+option exhaustive true
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_layers.py TestExhaustiveContracts::test_undeclared_modules_in_multiple_containers #0
+type layers
+on g34
+root foo
+root bar
+list containers
+item foo
+item bar
+list layers
+item red
+item green
+option exhaustive true
+verdict broken
+undeclared bar.blue
+undeclared bar.yellow
+undeclared foo.blue
+undeclared foo.brown
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_when_modules_are_independent #0
+type independence
+on g35
+root mypackage
+list modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_when_wildcard_modules_are_independent #0
+type independence
+on g36
+root mypackage
+list modules
+item mypackage.*
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_when_wildcard_modules_are_not_independent #0
+type independence
+on g37
+root mypackage
+list modules
+item mypackage.*
+verdict broken
+pair mypackage.blue mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_when_root_imports_root_directly #0
+type independence
+on g37
+root mypackage
+list modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+verdict broken
+pair mypackage.blue mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_when_root_imports_root_indirectly #0
+type independence
+on g38
+root mypackage
+list modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+verdict broken
+pair mypackage.blue mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_chains_via_other_independent_modules_are_not_included #0
+type independence
+on g39
+root mypackage
+list modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+verdict broken
+pair mypackage.blue mypackage.green
+pair mypackage.yellow mypackage.blue
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_when_child_imports_child #0
+type independence
+on g40
+root mypackage
+list modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+verdict broken
+pair mypackage.blue mypackage.yellow
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_when_grandchild_imports_root #0
+type independence
+on g41
+root mypackage
+list modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+verdict broken
+pair mypackage.blue mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_independence.py TestIndependenceContract::test_extra_firsts_and_lasts #0
+type independence
+on g42
+root mypackage
+list modules
+item mypackage.blue
+item mypackage.green
+item mypackage.yellow
+verdict broken
+pair mypackage.green mypackage.blue
+pair mypackage.yellow mypackage.green
+ignored 0
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #0
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.a -> mypackage.irrelevant
+verdict broken
+pair mypackage.a mypackage.b
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #1
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.a -> mypackage.indirect
+verdict kept
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #2
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.indirect -> mypackage.b
+verdict kept
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #3
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.a -> *.irrelevant
+verdict broken
+pair mypackage.a mypackage.b
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #4
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.a -> **.irrelevant
+verdict broken
+pair mypackage.a mypackage.b
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #5
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item *.a -> *.indirect
+verdict kept
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #6
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item **.a -> **.indirect
+verdict kept
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #7
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.* -> mypackage.b
+verdict kept
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports #8
+type independence
+on g43
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.** -> mypackage.b
+verdict kept
+ignored 1
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports_adds_warnings #0
+type independence
+on g44
+root mypackage
+list modules
+item mypackage.green
+item mypackage.blue
+list ignore_imports
+item mypackage.green.* -> mypackage.blue
+item mypackage.nonexistent -> mypackage.blue
+option unmatched_ignore_imports_alerting warn
+verdict broken
+pair mypackage.green mypackage.blue
+ignored 0
+end
+case tests/unit/contracts/test_independence.py test_missing_module #0
+type independence
+on g45
+root mypackage
+list modules
+item mypackage.foo
+item mypackage.bar
+verdict invalid
+end
+case tests/unit/contracts/test_independence.py test_ignore_imports_tolerates_duplicates #0
+type independence
+on g46
+root mypackage
+list modules
+item mypackage.a
+item mypackage.b
+list ignore_imports
+item mypackage.a -> mypackage.b
+item mypackage.a -> mypackage.c
+item mypackage.a -> mypackage.b
+verdict kept
+ignored 2
+end
+case tests/unit/contracts/test_independence.py test_namespace_packages #0
+type independence
+on g47
+root namespace.portionone
+root namespace.subnamespace.portiontwo
+list modules
+item namespace.portionone.blue
+item namespace.subnamespace.portiontwo.blue
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_independence.py test_namespace_packages #1
+type independence
+on g47
+root namespace.portionone
+root namespace.subnamespace.portiontwo
+list modules
+item namespace.portionone.blue
+item namespace.subnamespace.portiontwo.green
+verdict broken
+pair namespace.portionone.blue namespace.subnamespace.portiontwo.green
+ignored 0
+end
+case tests/unit/contracts/test_independence.py test_namespace_packages #2
+type independence
+on g47
+root namespace.portionone
+root namespace.subnamespace.portiontwo
+list modules
+item namespace.subnamespace.portiontwo.blue
+item namespace.subnamespace.portiontwo.green
+verdict broken
+pair namespace.subnamespace.portiontwo.blue namespace.subnamespace.portiontwo.green
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package #0
+type protected
+on g48
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package #1
+type protected
+on g49
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package #2
+type protected
+on g50
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package #3
+type protected
+on g51
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package #4
+type protected
+on g52
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages False
+verdict broken
+pair mypackage.bar.other_package.one mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package #5
+type protected
+on g53
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages False
+verdict broken
+pair mypackage.foo.sibling mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package #6
+type protected
+on g54
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages False
+verdict broken
+pair mypackage.bar.allowed.three.blue mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package #0
+type protected
+on g49
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package #1
+type protected
+on g55
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict broken
+pair mypackage.foo.sibling.models mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package #2
+type protected
+on g56
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict broken
+pair mypackage.bar.other_package.one mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package #3
+type protected
+on g57
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict broken
+pair mypackage.other_protected.blue mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package #4
+type protected
+on g50
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package #5
+type protected
+on g48
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package #6
+type protected
+on g58
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_can_add_protected_modules_to_allowed_importers #0
+type protected
+on g57
+root mypackage
+list protected_modules
+item mypackage.foo.protected
+item mypackage.other_protected
+list allowed_importers
+item mypackage.other_protected
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #0
+type protected
+on g48
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #1
+type protected
+on g59
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #2
+type protected
+on g49
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict broken
+pair mypackage.foo.protected.other_models mypackage.foo.protected.models
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #3
+type protected
+on g50
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #4
+type protected
+on g51
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict broken
+pair mypackage.bar.allowed mypackage.foo.protected.models
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #5
+type protected
+on g56
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict broken
+pair mypackage.bar.other_package.one mypackage.foo.protected.models
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #6
+type protected
+on g60
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict broken
+pair mypackage.foo.sibling mypackage.foo.protected.models
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages #7
+type protected
+on g58
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict broken
+pair mypackage.bar.allowed.three.blue mypackage.foo.protected.models
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_handle_duplicated_illegal_imports #0
+type protected
+on g56
+root mypackage
+option protected_modules mypackage.foo.protected.*
+option allowed_importers mypackage.bar.allowed.*
+option as_packages False
+verdict broken
+pair mypackage.bar.other_package.one mypackage.foo.protected.models
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_protect_external_package #0
+type protected
+on g61
+root mypackage
+list protected_modules
+item django
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_protect_external_package #1
+type protected
+on g62
+root mypackage
+list protected_modules
+item django
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_protect_external_package #2
+type protected
+on g63
+root mypackage
+list protected_modules
+item django
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages False
+verdict broken
+pair mypackage.bar.other_package django
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_protect_external_package #3
+type protected
+on g64
+root mypackage
+list protected_modules
+item django
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages False
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_protect_external_package #4
+type protected
+on g65
+root mypackage
+list protected_modules
+item django
+list allowed_importers
+item mypackage.bar.allowed
+option as_packages True
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_render_broken_contract_guidance #0
+type protected
+on g60
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages True
+option broken_contract_guidance Use the mypackage.foo interface. More info: http://docs/protected
+verdict broken
+pair mypackage.foo.sibling mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_render_broken_contract_simple_with_package #0
+type protected
+on g60
+root mypackage
+option protected_modules mypackage.foo.protected
+option allowed_importers mypackage.bar.allowed
+option as_packages True
+verdict broken
+pair mypackage.foo.sibling mypackage.foo.protected
+ignored 0
+end
+case tests/unit/contracts/test_protected.py TestProtectedContract::test_render_broken_contract_full_with_package #0
+type protected
+on g66
+root mypackage
+list protected_modules
+item mypackage.**.models
+item mypackage.**.data
+item mypackage.brown
+list allowed_importers
+item mypackage.colors.*
+option as_packages true
+verdict broken
+pair mypackage.green.five mypackage.blue.models
+pair mypackage.green.one mypackage.blue.models
+pair mypackage.green.three mypackage.blue.models
+pair mypackage.yellow.one mypackage.brown
+pair mypackage.yellow.one mypackage.orange.data
+pair mypackage.yellow.one mypackage.orange.models
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_no_such_ancestor #0
+type acyclic_siblings
+on g67
+root pkg
+list ancestors
+item nonexistent
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_no_such_ancestor #1
+type acyclic_siblings
+on g67
+root pkg
+list ancestors
+item pkg
+item nonexistent
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_no_such_ancestor #2
+type acyclic_siblings
+on g67
+root pkg
+list ancestors
+item pkg
+item pkg.nonexistent_b
+item pkg.nonexistent_a
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_no_such_ancestor #3
+type acyclic_siblings
+on g67
+root pkg
+list ancestors
+item pkg.green.*
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_ancestor_with_no_children #0
+type acyclic_siblings
+on g68
+root pkg
+list ancestors
+item pkg
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_root_ancestor_depth_zero_no_cycles #0
+type acyclic_siblings
+on g69
+root pkg
+list ancestors
+item pkg
+option depth 0
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_skip_descendants #0
+type acyclic_siblings
+on g69
+root pkg
+list ancestors
+item pkg
+list skip_descendants
+item pkg
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_skip_descendants #1
+type acyclic_siblings
+on g69
+root pkg
+list ancestors
+item pkg.foo
+list skip_descendants
+item pkg.foo
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_skip_descendants #2
+type acyclic_siblings
+on g69
+root pkg
+list ancestors
+item pkg.*
+list skip_descendants
+item pkg.foo
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_skip_descendants #3
+type acyclic_siblings
+on g69
+root pkg
+list ancestors
+item pkg.*
+list skip_descendants
+item pkg.*
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_skip_descendants #4
+type acyclic_siblings
+on g69
+root pkg
+list ancestors
+item pkg.foo
+list skip_descendants
+item pkg.*
+verdict kept
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_skip_descendants #5
+type acyclic_siblings
+on g69
+root pkg
+list ancestors
+item pkg.*
+list skip_descendants
+item nonexistent
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_with_cycles #0
+type acyclic_siblings
+on g70
+root pkg
+list ancestors
+item pkg
+option depth 0
+verdict broken
+cycle pkg pkg.foo pkg.bar 1
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_with_cycles #1
+type acyclic_siblings
+on g70
+root pkg
+list ancestors
+item pkg.foo
+item pkg.foo.green.two
+option depth 0
+verdict broken
+cycle pkg.foo pkg.foo.green pkg.foo.blue 3
+cycle pkg.foo.green.two pkg.foo.green.two.gamma pkg.foo.green.two.beta 1
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_with_cycles #2
+type acyclic_siblings
+on g70
+root pkg
+list ancestors
+item pkg
+option depth 1
+verdict broken
+cycle pkg pkg.foo pkg.bar 1
+cycle pkg.foo pkg.foo.green pkg.foo.blue 3
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_with_cycles #3
+type acyclic_siblings
+on g70
+root pkg
+list ancestors
+item pkg
+verdict broken
+cycle pkg.bar.red pkg.bar.red.six pkg.bar.red.five 1
+cycle pkg pkg.foo pkg.bar 1
+cycle pkg.foo pkg.foo.green pkg.foo.blue 3
+cycle pkg.foo.green pkg.foo.green.four pkg.foo.green.three 1
+cycle pkg.foo.green pkg.foo.green.four pkg.foo.green.two 1
+cycle pkg.foo.green.two pkg.foo.green.two.gamma pkg.foo.green.two.beta 1
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_with_cycles #4
+type acyclic_siblings
+on g70
+root pkg
+list ancestors
+item pkg
+list skip_descendants
+item pkg.foo.green
+verdict broken
+cycle pkg.bar.red pkg.bar.red.six pkg.bar.red.five 1
+cycle pkg pkg.foo pkg.bar 1
+cycle pkg.foo pkg.foo.green pkg.foo.blue 3
+ignored 0
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractCheck::test_with_cycles #5
+type acyclic_siblings
+on g70
+root pkg
+list ancestors
+item pkg
+list skip_descendants
+item pkg.foo.green
+list ignore_imports
+item pkg.bar.red.six -> pkg.bar.red.five
+verdict broken
+cycle pkg pkg.foo pkg.bar 1
+cycle pkg.foo pkg.foo.green pkg.foo.blue 3
+ignored 1
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestAcyclicSiblingsContractValidate::test_depth_must_not_be_negative #0
+type acyclic_siblings
+root pkg
+list ancestors
+item pkg
+option depth -1
+verdict invalid
+end
+case tests/unit/contracts/test_acyclic_siblings.py TestVerbosePrint::test_verbose #0
+type acyclic_siblings
+on g71
+root pkg
+list ancestors
+item pkg
+verdict broken
+cycle pkg.foo pkg.foo.green pkg.foo.blue 3
+cycle pkg.foo.green pkg.foo.green.four pkg.foo.green.two 1
+ignored 0
+end

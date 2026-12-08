@@ -1,0 +1,282 @@
+format_version: 1
+ok: true
+command: ordy describe
+args:
+  name: check
+result:
+  leaf:
+    path: check
+    description: Check a repository's import-linter contracts on its graph, as import-linter judges them, and exit 1 where one is not kept.
+    template: ordy check --compat [<folder>] [--config <file>]
+    parameters:
+      type: object
+      properties:
+        folder:
+          description: The top of the repository whose contracts are checked; the current folder when none is given.
+          type: string
+          minLength: 1
+          maxLength: 129
+        compat:
+          description: Check in the compatible reading, as import-linter 2.15 judges the contracts: the one reading of this version, which the command line must choose.
+          type: boolean
+        config:
+          description: The file of import-linter's contracts, by its path from the top; else the first of `setup.cfg`, `.importlinter` and `pyproject.toml` that holds them.
+          type: string
+          maxLength: 129
+      additionalProperties: false
+    result:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      $id: compatible.v0
+      title: Compatible
+      description: What `check` returns in the compatible reading: what wrote it, which state of the files it read, the file of import-linter's contracts that it read, how many files and dependencies the graph holds, how many contracts are kept, broken and not judged, each contract with its verdict, its pairs and their chains, the imports nominated to break its cycles and how many imports its ignored imports left out, and each id given twice. Version 0.
+      type: object
+      properties:
+        format_version:
+          const: 0
+        producer:
+          type: string
+          pattern: ^ordy [^ ]+$
+        revision:
+          $ref: #/$defs/Revision
+        file:
+          type: string
+          minLength: 1
+        files:
+          type: integer
+          minimum: 0
+        dependencies:
+          type: integer
+          minimum: 0
+        kept:
+          type: integer
+          minimum: 0
+        broken:
+          type: integer
+          minimum: 0
+        not_judged:
+          type: integer
+          minimum: 0
+        contracts:
+          type: array
+          items:
+            $ref: #/$defs/Contract
+        twice:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+        - format_version
+        - producer
+        - revision
+        - file
+        - files
+        - dependencies
+        - kept
+        - broken
+        - not_judged
+        - contracts
+        - twice
+      $defs:
+        Revision:
+          description: Which state of the files was read, under the one key that names it: a revision that a history holds, by its id, or the files as they stand in a folder.
+          oneOf:
+            -
+              type: object
+              properties:
+                fixed:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                  required:
+                    - id
+              required:
+                - fixed
+            -
+              type: object
+              properties:
+                working:
+                  type: object
+                  properties: none
+                  required: none
+              required:
+                - working
+          not:
+            required:
+              - fixed
+              - working
+        Contract:
+          description: A contract as it was judged: its id, its name, its type, its verdict and why it was not judged where it was not, how many imports its ignored imports left out, its warnings, its pairs and its nominated imports.
+          type: object
+          properties:
+            id:
+              type: string
+              minLength: 1
+            name:
+              type: string
+              minLength: 1
+            type:
+              type: string
+            verdict:
+              enum:
+                - kept
+                - broken
+                - not_judged
+            why:
+              type: string
+              minLength: 1
+            ignored:
+              type: integer
+              minimum: 0
+            warnings:
+              type: array
+              items:
+                type: string
+                minLength: 1
+            pairs:
+              type: array
+              items:
+                $ref: #/$defs/Pair
+            cycles:
+              type: array
+              items:
+                $ref: #/$defs/Cycle
+          required:
+            - id
+            - name
+            - type
+            - verdict
+            - ignored
+            - warnings
+            - pairs
+            - cycles
+        Pair:
+          description: A pair of modules that breaks the contract, importer then imported, with each chain from the one to the other as modules in order.
+          type: object
+          properties:
+            importer:
+              type: string
+              minLength: 1
+            imported:
+              type: string
+              minLength: 1
+            chains:
+              type: array
+              items:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                minItems: 2
+          required:
+            - importer
+            - imported
+            - chains
+        Cycle:
+          description: The imports nominated to break a cycle among a package's children: the package, the importing child, the imported child, and each import between them, importing module then imported module.
+          type: object
+          properties:
+            package:
+              type: string
+              minLength: 1
+            importer:
+              type: string
+              minLength: 1
+            imported:
+              type: string
+              minLength: 1
+            imports:
+              type: array
+              items:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                minItems: 2
+                maxItems: 2
+          required:
+            - package
+            - importer
+            - imported
+            - imports
+    examples:
+      - ordy check --compat
+      - ordy check --compat --config .importlinter
+    effect: read
+    errors:
+      -
+        reason: no_reading
+        code: usage
+        exit_class: 2
+        fix: Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading.
+      -
+        reason: unknown_folder
+        code: not_found
+        exit_class: 3
+        fix: Give the path of a folder that is there, or give none to ask about the current folder.
+      -
+        reason: no_repository
+        code: not_found
+        exit_class: 3
+        fix: Give the top folder of a repository's working tree, or make the folder one.
+      -
+        reason: inside_repository
+        code: invalid_input
+        exit_class: 6
+        fix: Ask about the repository's top, the folder that `top` gives, whose files hold this folder's.
+      -
+        reason: bare_repository
+        code: invalid_input
+        exit_class: 6
+        fix: Give the top folder of a working tree of the repository.
+      -
+        reason: unreadable_folder
+        code: generic
+        exit_class: 1
+        fix: Make the folder and what it holds readable, as `why` says, and ask again.
+      -
+        reason: not_a_tree
+        code: generic
+        exit_class: 1
+        fix: Mend what lists `path` twice or beneath a file, a link or a nested tree, as `why` says, and ask again.
+      -
+        reason: unbuilt_graph
+        code: generic
+        exit_class: 1
+        fix: Report it to the program's maintainers with this line: the program failed, and the files are not at fault.
+      -
+        reason: no_contract_file
+        code: not_found
+        exit_class: 3
+        fix: Write the contracts in `setup.cfg`, `.importlinter` or `pyproject.toml` at the repository's top, as import-linter reads them, or name their file with `--config`.
+      -
+        reason: invalid_contract_file
+        code: invalid_input
+        exit_class: 6
+        fix: Mend the file as `why` says, and check again.
+      -
+        reason: invalid_option_use
+        code: usage
+        exit_class: 2
+        fix: Give the option once, with its value after it or after `=`, as the command's description says.
+      -
+        reason: unknown_option
+        code: usage
+        exit_class: 2
+        fix: Give only options that the command takes: its description lists its own, and the list of every leaf gives those that every command takes.
+      -
+        reason: invalid_setting
+        code: usage
+        exit_class: 2
+        fix: Set the setting to one of the values that `expected` gives, or unset it.
+      -
+        reason: invalid_word
+        code: usage
+        exit_class: 2
+        fix: Give each word of the command line as text, in UTF-8: the word at `place` is not.
+next_actions:
+  -
+    command: ordy describe
+    description: List every leaf of the tree, and the options that every command takes.

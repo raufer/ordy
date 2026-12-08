@@ -175,6 +175,7 @@ pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
             subject,
             to,
             forbids,
+            avoiding,
         } => Form::Forbid {
             subject: Subject {
                 set: shuffle(&subject.set),
@@ -182,6 +183,7 @@ pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
             },
             to: shuffle(to),
             forbids: *forbids,
+            avoiding: avoiding.as_ref().map(&mut shuffle),
         },
         Form::Acyclic { subject } => Form::Acyclic {
             subject: Subject {

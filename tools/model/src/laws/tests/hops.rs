@@ -131,17 +131,17 @@ fn arrives(edges: &Edges, to: &File, route: &mut Vec<File>) -> bool {
 /// then the package, its last hop that edge (3.17 of the graph page);
 /// `None` where no file of `from` reaches one of them.
 pub(super) fn into(
-    edges: &Edges,
+    (edges, avoided): (&Edges, &Files),
     from: &Files,
     leaving: &Leaving,
     package: &str,
 ) -> Option<Vec<File>> {
     let entering: Files = leaving
         .iter()
-        .filter(|(_, into)| into == package)
+        .filter(|(file, into)| into == package && (!avoided.contains(file) || from.contains(file)))
         .map(|(file, _)| file.clone())
         .collect();
-    let mut route = chain(edges, from, &entering)?;
+    let mut route = chain((edges, avoided), from, &entering)?;
     route.push(package.to_owned());
     Some(route)
 }
@@ -157,20 +157,31 @@ pub(super) fn hop(named: &Edges, from: &Files, to: &str) -> Option<Vec<File>> {
 
 /// Returns the chain from `from` to `to`: of every route from a file of the
 /// first to a file of the second that passes no file twice, the shortest,
-/// then the first by its paths.
-pub(super) fn chain(edges: &Edges, from: &Files, to: &Files) -> Option<Vec<File>> {
+/// then the first by its paths; of those routes, only those that take no
+/// step, a file between the first and the last, in `avoided`.
+pub(super) fn chain(
+    (edges, avoided): (&Edges, &Files),
+    from: &Files,
+    to: &Files,
+) -> Option<Vec<File>> {
     let mut best = None;
     for start in from {
-        shortest(edges, to, &mut vec![start.clone()], &mut best);
+        shortest((edges, avoided), to, &mut vec![start.clone()], &mut best);
     }
     best
 }
 
 /// Extends `route` by every edge out of its last file to a file it does not
-/// hold, keeping in `best` the shortest and first route that ends at a file
-/// of `to`. A route stops at the first such file and grows no longer than
-/// `best`, since a longer route is never the shortest.
-fn shortest(edges: &Edges, to: &Files, route: &mut Vec<File>, best: &mut Option<Vec<File>>) {
+/// hold, and that is of `to` or not of `avoided`, keeping in `best` the
+/// shortest and first route that ends at a file of `to`. A route stops at
+/// the first such file and grows no longer than `best`, since a longer
+/// route is never the shortest.
+fn shortest(
+    (edges, avoided): (&Edges, &Files),
+    to: &Files,
+    route: &mut Vec<File>,
+    best: &mut Option<Vec<File>>,
+) {
     if best.as_ref().is_some_and(|best| route.len() > best.len()) {
         return;
     }
@@ -185,9 +196,9 @@ fn shortest(edges: &Edges, to: &Files, route: &mut Vec<File>, best: &mut Option<
         return;
     }
     for (_, next) in edges.iter().filter(|(before, _)| *before == last) {
-        if !route.contains(next) {
+        if !route.contains(next) && (to.contains(next) || !avoided.contains(next)) {
             route.push(next.clone());
-            shortest(edges, to, route, best);
+            shortest((edges, avoided), to, route, best);
             route.pop();
         }
     }

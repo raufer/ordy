@@ -50,11 +50,19 @@ pub fn holds(rule: &Rule) -> Holds {
     let mut signs = BTreeSet::new();
     let none = BTreeSet::new();
     match &rule.form {
-        Form::Forbid { subject, to, .. } => {
+        Form::Forbid {
+            subject,
+            to,
+            avoiding,
+            ..
+        } => {
             signs.insert(Sign::Positive);
             let mut members = BTreeSet::new();
             reads(&subject.set, Sign::Positive, &none, &mut members);
             reads(to, Sign::Positive, &members, &mut signs);
+            if let Some(avoided) = avoiding {
+                reads(avoided, Sign::Negative, &none, &mut signs);
+            }
             signs.extend(members);
         }
         Form::Acyclic { subject } => {

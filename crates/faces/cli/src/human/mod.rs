@@ -2,9 +2,11 @@
 //! The rendering for a person: the output's own fields, laid out to be read, and nothing that the line lacks.
 //!
 //! `render.rs` lays out every output as its fields, `profile.rs` a
-//! profile as the few lines that a person reads, and `question.rs` the
-//! answer of a question likewise.
+//! profile as the few lines that a person reads, `question.rs` the
+//! answer of a question likewise, and `compatible.rs` a check as
+//! import-linter reports it.
 
+mod compatible;
 mod profile;
 mod question;
 mod render;

@@ -4,7 +4,7 @@
 use formats::{Output, plain};
 use serde_json::Value;
 
-use crate::human::{profile, question};
+use crate::human::{compatible, profile, question};
 
 /// How many spaces one level of nesting adds.
 const STEP: usize = 2;
@@ -49,7 +49,7 @@ fn put(text: &mut String, label: &str, value: &Value, depth: usize) {
     }
 }
 
-/// Returns the rendering of `output` for a person: each field of the line under its own name, in the line's order, nested fields indented, and every character that the line escapes written as its escape; or, for a result that reads as a profile, the few lines that say what it counts, and for the answer of a question, its chain or its members.
+/// Returns the rendering of `output` for a person: each field of the line under its own name, in the line's order, nested fields indented, and every character that the line escapes written as its escape; or, for a result that reads as a profile, the few lines that say what it counts, for the answer of a question, its chain or its members, and for a check, import-linter's report.
 ///
 /// It is made from the output alone, and its layout is no promise.
 ///
@@ -63,7 +63,10 @@ fn put(text: &mut String, label: &str, value: &Value, depth: usize) {
 /// ```
 #[must_use]
 pub fn render(output: &Output) -> String {
-    if let Some(rendering) = profile::rendering(output).or_else(|| question::rendering(output)) {
+    let rendering = profile::rendering(output)
+        .or_else(|| question::rendering(output))
+        .or_else(|| compatible::rendering(output));
+    if let Some(rendering) = rendering {
         return rendering;
     }
     let mut text = String::new();

@@ -36,12 +36,16 @@ pub type Declared = BTreeSet<Unmatched>;
 ///
 /// # Errors
 ///
-/// Returns [`Unbound`] where the rule's subject holds `self` or
-/// `siblings(self)`, a rule that is an error, of which no finding is stated
-/// (1.29).
+/// Returns [`Unbound`] where the rule's subject or a forbid's set to avoid
+/// holds `self` or `siblings(self)`, a rule that is an error, of which no
+/// finding is stated (1.29, 1.33).
 pub fn declared<R: Role>(rule: &Rule, head: &Graph<'_, R>) -> Result<Declared, Unbound> {
     let subject = &rule.form.subject().set;
-    if subject.names_a_member() {
+    let avoiding = match &rule.form {
+        Form::Forbid { avoiding, .. } => avoiding.as_ref(),
+        Form::Acyclic { .. } => None,
+    };
+    if subject.names_a_member() || avoiding.is_some_and(Selector::names_a_member) {
         return Err(Unbound);
     }
     let judged: BTreeSet<FileId<R>> = universe_files(head, &rule.universe).collect();
@@ -49,6 +53,7 @@ pub fn declared<R: Role>(rule: &Rule, head: &Graph<'_, R>) -> Result<Declared, U
     if let Form::Forbid { to, .. } = &rule.form {
         sets.push(to);
     }
+    sets.extend(avoiding);
     if let Universe::Named(named) = &rule.universe {
         sets.push(named.selector());
     }

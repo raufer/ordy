@@ -2,9 +2,9 @@
 //! Each law, run on the model, where it holds, and on the implementation that is wrong for it, where it is seen to fail; `laws/declared.rs` holds the law of what matches nothing, and `laws/sets.rs` those of sets that hold packages or units and of sets to avoid.
 
 use crate::laws::{
-    Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
-    a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says,
-    a_rule_judges_no_file_outside_the_universe_that_it_names,
+    Implementation, Model, Outcome, Random, a_cut_leaves_out_its_edges_alone,
+    a_head_is_compared_with_its_base_by_identity, a_later_point_never_follows_fewer_edges,
+    a_rule_holds_where_its_sign_says, a_rule_judges_no_file_outside_the_universe_that_it_names,
     a_rule_that_says_nothing_never_judges_a_test,
     a_wider_universe_is_stricter_or_looser_as_the_form_says, check,
     lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
@@ -14,6 +14,7 @@ use crate::laws::{
 };
 
 use super::points::{Check, WrongFor};
+use super::wrong::cuts::{Cuts, WrongCut};
 use super::wrong::names::{Hop, WrongHop};
 use super::wrong::universe::{Judged, WrongUniverse};
 use super::wrong::wider::{Row, WrongWider};
@@ -191,6 +192,32 @@ fn two_graphs_compare_by_identity_on_the_model_and_not_on_a_comparison_of_whole_
     assert_eq!(model.exit(), 0);
     assert_eq!(broken_statement(&wrong), Some("rules 7.4"), "{wrong:?}");
     assert_eq!(wrong.exit(), 1);
+}
+
+/// The law that a cut leaves out its edges alone holds on the model, and fails on an implementation blind to the cut and on one that follows the cut's edges into external packages.
+///
+/// Scenario: `a_cut_leaves_out_its_edges_alone` runs over the seeds 0 to 1999 on the model, on `WrongCut(Cuts::Blind)` and on `WrongCut(Cuts::FilesAlone)`.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - on each wrong implementation it is broken at 1.35 of the rules page, and exits `1`.
+#[test]
+fn a_cut_holds_on_the_model_and_fails_on_a_reading_blind_to_it() {
+    let (model, blind) = on_both(a_cut_leaves_out_its_edges_alone, &WrongCut(Cuts::Blind));
+    let files_alone = check(SEEDS, |random| {
+        a_cut_leaves_out_its_edges_alone(&WrongCut(Cuts::FilesAlone), random)
+    });
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    assert_eq!(broken_statement(&blind), Some("rules 1.35"), "{blind:?}");
+    assert_eq!(blind.exit(), 1);
+    assert_eq!(
+        broken_statement(&files_alone),
+        Some("rules 1.35"),
+        "{files_alone:?}"
+    );
+    assert_eq!(files_alone.exit(), 1);
 }
 
 /// The law that an implementation lists every breach as the model does holds on the model, and fails on an implementation that reads every position of a rule alike.

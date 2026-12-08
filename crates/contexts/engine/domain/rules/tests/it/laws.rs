@@ -2,9 +2,9 @@
 //! The engine held to each law of the rules page that it answers, on the graphs and rules that the reference model's strategies draw: only the rules that it judges, forbids and acyclic rules whose selectors a text writes.
 
 use model::laws::{
-    self, Implementation, Mix, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
-    a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says,
-    a_rule_judges_no_file_outside_the_universe_that_it_names,
+    self, Implementation, Mix, Outcome, Random, a_cut_leaves_out_its_edges_alone,
+    a_head_is_compared_with_its_base_by_identity, a_later_point_never_follows_fewer_edges,
+    a_rule_holds_where_its_sign_says, a_rule_judges_no_file_outside_the_universe_that_it_names,
     a_rule_that_says_nothing_never_judges_a_test,
     a_wider_universe_is_stricter_or_looser_as_the_form_says, check,
     lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
@@ -62,6 +62,21 @@ fn the_engine_judges_the_forbids_and_acyclic_rules_whose_selectors_a_text_writes
 fn the_engine_lists_every_breach_as_the_model_does() {
     let outcome = check(SEEDS, |random| {
         lists_every_breach_as_the_model_does(&Engine, random)
+    });
+
+    assert!(held(&outcome), "{outcome:?}");
+}
+
+/// The engine judges a rule with a cut as the model does: its routes and what its members name follow no edge of the cut.
+///
+/// Scenario: `a_cut_leaves_out_its_edges_alone` runs on the engine over the seeds 0 to 999: a rule that the engine judges, on a graph with certain and possible edges, and a cut of a third of its edges, between files and into external packages.
+///
+/// Expected behavior:
+/// - the law holds, on enough met cases able to fail.
+#[test]
+fn the_engine_judges_a_rule_with_a_cut_as_the_model_does() {
+    let outcome = check(SEEDS, |random| {
+        a_cut_leaves_out_its_edges_alone(&Engine, random)
     });
 
     assert!(held(&outcome), "{outcome:?}");

@@ -1,0 +1,1898 @@
+graph g1
+module usethis
+module usethis.__main__
+module usethis._backend
+module usethis._backend.dispatch
+module usethis._backend.poetry
+module usethis._backend.poetry.available
+module usethis._backend.poetry.call
+module usethis._backend.poetry.deps
+module usethis._backend.poetry.detect
+module usethis._backend.poetry.errors
+module usethis._backend.poetry.init
+module usethis._backend.uv
+module usethis._backend.uv.available
+module usethis._backend.uv.call
+module usethis._backend.uv.deps
+module usethis._backend.uv.detect
+module usethis._backend.uv.errors
+module usethis._backend.uv.init
+module usethis._backend.uv.link_mode
+module usethis._backend.uv.lockfile
+module usethis._backend.uv.toml
+module usethis._config
+module usethis._config_file
+module usethis._console
+module usethis._core
+module usethis._core.author
+module usethis._core.badge
+module usethis._core.browse
+module usethis._core.docstyle
+module usethis._core.list
+module usethis._core.readme
+module usethis._core.rule
+module usethis._core.show
+module usethis._core.status
+module usethis._core.tool
+module usethis._deps
+module usethis._detect
+module usethis._detect.pre_commit
+module usethis._detect.readme
+module usethis._fallback
+module usethis._file
+module usethis._file.dir
+module usethis._file.ini
+module usethis._file.ini.errors
+module usethis._file.ini.io_
+module usethis._file.manager
+module usethis._file.merge
+module usethis._file.print_
+module usethis._file.pyproject_toml
+module usethis._file.pyproject_toml.deps
+module usethis._file.pyproject_toml.errors
+module usethis._file.pyproject_toml.io_
+module usethis._file.pyproject_toml.name
+module usethis._file.pyproject_toml.project
+module usethis._file.pyproject_toml.requires_python
+module usethis._file.pyproject_toml.valid
+module usethis._file.pyproject_toml.write
+module usethis._file.setup_cfg
+module usethis._file.setup_cfg.errors
+module usethis._file.setup_cfg.io_
+module usethis._file.toml
+module usethis._file.toml.errors
+module usethis._file.toml.io_
+module usethis._file.types_
+module usethis._file.yaml
+module usethis._file.yaml.errors
+module usethis._file.yaml.io_
+module usethis._file.yaml.typing_
+module usethis._file.yaml.update
+module usethis._init
+module usethis._integrations
+module usethis._integrations.mkdocs
+module usethis._integrations.mkdocs.core
+module usethis._integrations.pre_commit
+module usethis._integrations.pre_commit.cmd_
+module usethis._integrations.pre_commit.core
+module usethis._integrations.pre_commit.errors
+module usethis._integrations.pre_commit.hooks
+module usethis._integrations.pre_commit.init
+module usethis._integrations.pre_commit.language
+module usethis._integrations.pre_commit.schema
+module usethis._integrations.pre_commit.version
+module usethis._integrations.pre_commit.yaml
+module usethis._integrations.project
+module usethis._integrations.project.build
+module usethis._integrations.project.errors
+module usethis._integrations.project.imports
+module usethis._integrations.project.layout
+module usethis._integrations.project.license
+module usethis._integrations.project.name
+module usethis._integrations.project.packages
+module usethis._integrations.pydantic
+module usethis._integrations.pydantic.dump
+module usethis._integrations.pydantic.typing_
+module usethis._integrations.pytest
+module usethis._integrations.pytest.core
+module usethis._integrations.readme
+module usethis._integrations.readme.path
+module usethis._integrations.sonarqube
+module usethis._integrations.sonarqube.config
+module usethis._integrations.sonarqube.errors
+module usethis._pipeweld
+module usethis._pipeweld.containers
+module usethis._pipeweld.func
+module usethis._pipeweld.ops
+module usethis._pipeweld.result
+module usethis._python
+module usethis._python.version
+module usethis._subprocess
+module usethis._tool
+module usethis._tool.all_
+module usethis._tool.base
+module usethis._tool.config
+module usethis._tool.heuristics
+module usethis._tool.impl
+module usethis._tool.impl.base
+module usethis._tool.impl.base.codespell
+module usethis._tool.impl.base.coverage_py
+module usethis._tool.impl.base.deptry
+module usethis._tool.impl.base.import_linter
+module usethis._tool.impl.base.mkdocs
+module usethis._tool.impl.base.pre_commit
+module usethis._tool.impl.base.pyproject_fmt
+module usethis._tool.impl.base.pyproject_toml
+module usethis._tool.impl.base.pytest
+module usethis._tool.impl.base.requirements_txt
+module usethis._tool.impl.base.ruff
+module usethis._tool.impl.base.tach
+module usethis._tool.impl.base.ty
+module usethis._tool.impl.spec
+module usethis._tool.impl.spec.all_
+module usethis._tool.impl.spec.codespell
+module usethis._tool.impl.spec.coverage_py
+module usethis._tool.impl.spec.deptry
+module usethis._tool.impl.spec.import_linter
+module usethis._tool.impl.spec.mkdocs
+module usethis._tool.impl.spec.pre_commit
+module usethis._tool.impl.spec.pyproject_fmt
+module usethis._tool.impl.spec.pyproject_toml
+module usethis._tool.impl.spec.pytest
+module usethis._tool.impl.spec.requirements_txt
+module usethis._tool.impl.spec.ruff
+module usethis._tool.impl.spec.tach
+module usethis._tool.impl.spec.ty
+module usethis._tool.pre_commit
+module usethis._tool.rule
+module usethis._tool.spec
+module usethis._toolset
+module usethis._toolset.arch
+module usethis._toolset.doc
+module usethis._toolset.format_
+module usethis._toolset.hook
+module usethis._toolset.lint
+module usethis._toolset.spellcheck
+module usethis._toolset.test
+module usethis._toolset.typecheck
+module usethis._types
+module usethis._types.backend
+module usethis._types.build_backend
+module usethis._types.deps
+module usethis._types.docstyle
+module usethis._types.status
+module usethis._ui
+module usethis._ui.app
+module usethis._ui.interface
+module usethis._ui.interface.arch
+module usethis._ui.interface.author
+module usethis._ui.interface.badge
+module usethis._ui.interface.browse
+module usethis._ui.interface.doc
+module usethis._ui.interface.docstyle
+module usethis._ui.interface.format_
+module usethis._ui.interface.hook
+module usethis._ui.interface.init
+module usethis._ui.interface.lint
+module usethis._ui.interface.list
+module usethis._ui.interface.readme
+module usethis._ui.interface.rule
+module usethis._ui.interface.show
+module usethis._ui.interface.spellcheck
+module usethis._ui.interface.status
+module usethis._ui.interface.test
+module usethis._ui.interface.tool
+module usethis._ui.interface.typecheck
+module usethis._ui.interface.version
+module usethis._ui.options
+module usethis.errors
+import usethis.__main__ usethis._ui.app
+import usethis._backend.dispatch usethis._backend.poetry.available
+import usethis._backend.dispatch usethis._backend.poetry.call
+import usethis._backend.dispatch usethis._backend.poetry.detect
+import usethis._backend.dispatch usethis._backend.uv.available
+import usethis._backend.dispatch usethis._backend.uv.call
+import usethis._backend.dispatch usethis._backend.uv.detect
+import usethis._backend.dispatch usethis._config
+import usethis._backend.dispatch usethis._types.backend
+import usethis._backend.poetry.available usethis._backend.poetry.call
+import usethis._backend.poetry.available usethis._backend.poetry.errors
+import usethis._backend.poetry.call usethis._backend.poetry.errors
+import usethis._backend.poetry.call usethis._config
+import usethis._backend.poetry.call usethis._console
+import usethis._backend.poetry.call usethis._file.pyproject_toml.io_
+import usethis._backend.poetry.call usethis._file.pyproject_toml.write
+import usethis._backend.poetry.call usethis._subprocess
+import usethis._backend.poetry.call usethis._types.backend
+import usethis._backend.poetry.call usethis.errors
+import usethis._backend.poetry.deps usethis._backend.poetry.call
+import usethis._backend.poetry.deps usethis._backend.poetry.errors
+import usethis._backend.poetry.deps usethis._types.deps
+import usethis._backend.poetry.detect usethis._config
+import usethis._backend.poetry.detect usethis._file.pyproject_toml.io_
+import usethis._backend.poetry.errors usethis.errors
+import usethis._backend.poetry.init usethis._backend.poetry.call
+import usethis._backend.poetry.init usethis._backend.poetry.errors
+import usethis._backend.poetry.init usethis._file.dir
+import usethis._backend.poetry.init usethis._file.pyproject_toml.errors
+import usethis._backend.uv.available usethis._backend.uv.call
+import usethis._backend.uv.available usethis._backend.uv.errors
+import usethis._backend.uv.available usethis._file.pyproject_toml.deps
+import usethis._backend.uv.available usethis._file.pyproject_toml.errors
+import usethis._backend.uv.available usethis._types.deps
+import usethis._backend.uv.call usethis._backend.uv.errors
+import usethis._backend.uv.call usethis._backend.uv.link_mode
+import usethis._backend.uv.call usethis._backend.uv.toml
+import usethis._backend.uv.call usethis._config
+import usethis._backend.uv.call usethis._console
+import usethis._backend.uv.call usethis._file.pyproject_toml.io_
+import usethis._backend.uv.call usethis._file.pyproject_toml.write
+import usethis._backend.uv.call usethis._subprocess
+import usethis._backend.uv.call usethis._types.backend
+import usethis._backend.uv.call usethis.errors
+import usethis._backend.uv.deps usethis._backend.uv.call
+import usethis._backend.uv.deps usethis._backend.uv.errors
+import usethis._backend.uv.deps usethis._backend.uv.toml
+import usethis._backend.uv.deps usethis._file.pyproject_toml.io_
+import usethis._backend.uv.deps usethis._types.deps
+import usethis._backend.uv.detect usethis._config
+import usethis._backend.uv.detect usethis._file.pyproject_toml.io_
+import usethis._backend.uv.errors usethis.errors
+import usethis._backend.uv.init usethis._backend.uv.call
+import usethis._backend.uv.init usethis._backend.uv.errors
+import usethis._backend.uv.init usethis._config
+import usethis._backend.uv.init usethis._file.dir
+import usethis._backend.uv.init usethis._file.pyproject_toml.errors
+import usethis._backend.uv.link_mode usethis._backend.uv.toml
+import usethis._backend.uv.link_mode usethis._file.pyproject_toml.errors
+import usethis._backend.uv.link_mode usethis._file.pyproject_toml.io_
+import usethis._backend.uv.lockfile usethis._backend.uv.call
+import usethis._backend.uv.lockfile usethis._config
+import usethis._backend.uv.lockfile usethis._console
+import usethis._backend.uv.toml usethis._file.toml.io_
+import usethis._config usethis._types.backend
+import usethis._config usethis._types.build_backend
+import usethis._config_file usethis._backend.uv.toml
+import usethis._config_file usethis._file.ini.io_
+import usethis._config_file usethis._file.pyproject_toml.io_
+import usethis._config_file usethis._file.setup_cfg.io_
+import usethis._config_file usethis._file.toml.io_
+import usethis._config_file usethis._file.yaml.io_
+import usethis._config_file usethis._integrations.pre_commit.yaml
+import usethis._console usethis._config
+import usethis._core.author usethis._console
+import usethis._core.author usethis._file.pyproject_toml.io_
+import usethis._core.author usethis._init
+import usethis._core.badge usethis._config
+import usethis._core.badge usethis._console
+import usethis._core.badge usethis._core.readme
+import usethis._core.badge usethis._integrations.project.name
+import usethis._core.badge usethis._integrations.readme.path
+import usethis._core.browse usethis._console
+import usethis._core.docstyle usethis._core.tool
+import usethis._core.docstyle usethis._tool.impl.base.ruff
+import usethis._core.docstyle usethis._types.docstyle
+import usethis._core.list usethis._console
+import usethis._core.list usethis._detect.readme
+import usethis._core.list usethis._tool.all_
+import usethis._core.list usethis._tool.impl.base.ruff
+import usethis._core.readme usethis._config
+import usethis._core.readme usethis._console
+import usethis._core.readme usethis._file.pyproject_toml.errors
+import usethis._core.readme usethis._file.pyproject_toml.name
+import usethis._core.readme usethis._integrations.project.name
+import usethis._core.readme usethis._integrations.readme.path
+import usethis._core.rule usethis._core.tool
+import usethis._core.rule usethis._tool.impl.base.deptry
+import usethis._core.rule usethis._tool.impl.base.ruff
+import usethis._core.show usethis._backend.dispatch
+import usethis._core.show usethis._console
+import usethis._core.show usethis._integrations.project.license
+import usethis._core.show usethis._integrations.project.name
+import usethis._core.show usethis._integrations.sonarqube.config
+import usethis._core.status usethis._console
+import usethis._core.status usethis._file.pyproject_toml.io_
+import usethis._core.status usethis._init
+import usethis._core.status usethis._types.status
+import usethis._core.tool usethis._backend.dispatch
+import usethis._core.tool usethis._backend.uv.call
+import usethis._core.tool usethis._backend.uv.lockfile
+import usethis._core.tool usethis._config
+import usethis._core.tool usethis._console
+import usethis._core.tool usethis._deps
+import usethis._core.tool usethis._file.pyproject_toml.valid
+import usethis._core.tool usethis._init
+import usethis._core.tool usethis._integrations.mkdocs.core
+import usethis._core.tool usethis._integrations.pre_commit.core
+import usethis._core.tool usethis._integrations.pre_commit.errors
+import usethis._core.tool usethis._integrations.pre_commit.hooks
+import usethis._core.tool usethis._integrations.pytest.core
+import usethis._core.tool usethis._tool.all_
+import usethis._core.tool usethis._tool.impl.base.codespell
+import usethis._core.tool usethis._tool.impl.base.coverage_py
+import usethis._core.tool usethis._tool.impl.base.deptry
+import usethis._core.tool usethis._tool.impl.base.import_linter
+import usethis._core.tool usethis._tool.impl.base.mkdocs
+import usethis._core.tool usethis._tool.impl.base.pre_commit
+import usethis._core.tool usethis._tool.impl.base.pyproject_fmt
+import usethis._core.tool usethis._tool.impl.base.pyproject_toml
+import usethis._core.tool usethis._tool.impl.base.pytest
+import usethis._core.tool usethis._tool.impl.base.requirements_txt
+import usethis._core.tool usethis._tool.impl.base.ruff
+import usethis._core.tool usethis._tool.impl.base.tach
+import usethis._core.tool usethis._tool.impl.base.ty
+import usethis._core.tool usethis._tool.rule
+import usethis._core.tool usethis._types.backend
+import usethis._core.tool usethis._types.deps
+import usethis._deps usethis._backend.dispatch
+import usethis._deps usethis._backend.poetry.deps
+import usethis._deps usethis._backend.uv.call
+import usethis._deps usethis._backend.uv.deps
+import usethis._deps usethis._backend.uv.errors
+import usethis._deps usethis._config
+import usethis._deps usethis._console
+import usethis._deps usethis._file.pyproject_toml.deps
+import usethis._deps usethis._file.pyproject_toml.errors
+import usethis._deps usethis._file.pyproject_toml.io_
+import usethis._deps usethis._types.backend
+import usethis._deps usethis._types.deps
+import usethis._deps usethis.errors
+import usethis._detect.pre_commit usethis._config
+import usethis._detect.pre_commit usethis._deps
+import usethis._detect.pre_commit usethis._types.deps
+import usethis._detect.readme usethis._integrations.readme.path
+import usethis._file.dir usethis._config
+import usethis._file.ini.errors usethis.errors
+import usethis._file.ini.io_ usethis._file.ini.errors
+import usethis._file.ini.io_ usethis._file.manager
+import usethis._file.ini.io_ usethis._file.print_
+import usethis._file.ini.io_ usethis._file.types_
+import usethis._file.manager usethis._config
+import usethis._file.manager usethis._file.types_
+import usethis._file.manager usethis.errors
+import usethis._file.print_ usethis._file.types_
+import usethis._file.pyproject_toml.deps usethis._file.pyproject_toml.errors
+import usethis._file.pyproject_toml.deps usethis._file.pyproject_toml.io_
+import usethis._file.pyproject_toml.deps usethis._types.deps
+import usethis._file.pyproject_toml.errors usethis._file.toml.errors
+import usethis._file.pyproject_toml.errors usethis.errors
+import usethis._file.pyproject_toml.io_ usethis._file.pyproject_toml.errors
+import usethis._file.pyproject_toml.io_ usethis._file.toml.errors
+import usethis._file.pyproject_toml.io_ usethis._file.toml.io_
+import usethis._file.pyproject_toml.io_ usethis._file.types_
+import usethis._file.pyproject_toml.name usethis._file.pyproject_toml.errors
+import usethis._file.pyproject_toml.name usethis._file.pyproject_toml.project
+import usethis._file.pyproject_toml.project usethis._file.pyproject_toml.errors
+import usethis._file.pyproject_toml.project usethis._file.pyproject_toml.io_
+import usethis._file.pyproject_toml.requires_python usethis._file.pyproject_toml.io_
+import usethis._file.pyproject_toml.requires_python usethis._python.version
+import usethis._file.pyproject_toml.valid usethis._config
+import usethis._file.pyproject_toml.valid usethis._console
+import usethis._file.pyproject_toml.valid usethis._file.dir
+import usethis._file.pyproject_toml.valid usethis._file.pyproject_toml.io_
+import usethis._file.pyproject_toml.write usethis._config
+import usethis._file.pyproject_toml.write usethis._file.pyproject_toml.io_
+import usethis._file.pyproject_toml.write usethis._file.pyproject_toml.valid
+import usethis._file.setup_cfg.errors usethis._file.ini.errors
+import usethis._file.setup_cfg.io_ usethis._file.ini.errors
+import usethis._file.setup_cfg.io_ usethis._file.ini.io_
+import usethis._file.setup_cfg.io_ usethis._file.setup_cfg.errors
+import usethis._file.setup_cfg.io_ usethis._file.types_
+import usethis._file.toml.errors usethis.errors
+import usethis._file.toml.io_ usethis._file.manager
+import usethis._file.toml.io_ usethis._file.merge
+import usethis._file.toml.io_ usethis._file.print_
+import usethis._file.toml.io_ usethis._file.toml.errors
+import usethis._file.toml.io_ usethis._file.types_
+import usethis._file.yaml.errors usethis.errors
+import usethis._file.yaml.io_ usethis._console
+import usethis._file.yaml.io_ usethis._file.manager
+import usethis._file.yaml.io_ usethis._file.merge
+import usethis._file.yaml.io_ usethis._file.print_
+import usethis._file.yaml.io_ usethis._file.types_
+import usethis._file.yaml.io_ usethis._file.yaml.errors
+import usethis._file.yaml.io_ usethis._file.yaml.typing_
+import usethis._file.yaml.io_ usethis._file.yaml.update
+import usethis._file.yaml.update usethis._file.yaml.typing_
+import usethis._init usethis._backend.dispatch
+import usethis._init usethis._backend.poetry.init
+import usethis._init usethis._backend.uv.init
+import usethis._init usethis._config
+import usethis._init usethis._console
+import usethis._init usethis._deps
+import usethis._init usethis._fallback
+import usethis._init usethis._file.pyproject_toml.io_
+import usethis._init usethis._integrations.project.name
+import usethis._init usethis._types.backend
+import usethis._init usethis._types.build_backend
+import usethis._integrations.mkdocs.core usethis._config
+import usethis._integrations.mkdocs.core usethis._console
+import usethis._integrations.mkdocs.core usethis._integrations.project.name
+import usethis._integrations.pre_commit.core usethis._backend.dispatch
+import usethis._integrations.pre_commit.core usethis._backend.poetry.call
+import usethis._integrations.pre_commit.core usethis._backend.poetry.detect
+import usethis._integrations.pre_commit.core usethis._backend.poetry.errors
+import usethis._integrations.pre_commit.core usethis._backend.uv.call
+import usethis._integrations.pre_commit.core usethis._backend.uv.detect
+import usethis._integrations.pre_commit.core usethis._backend.uv.errors
+import usethis._integrations.pre_commit.core usethis._config
+import usethis._integrations.pre_commit.core usethis._console
+import usethis._integrations.pre_commit.core usethis._integrations.pre_commit.errors
+import usethis._integrations.pre_commit.core usethis._subprocess
+import usethis._integrations.pre_commit.core usethis._types.backend
+import usethis._integrations.pre_commit.core usethis.errors
+import usethis._integrations.pre_commit.errors usethis.errors
+import usethis._integrations.pre_commit.hooks usethis._config
+import usethis._integrations.pre_commit.hooks usethis._console
+import usethis._integrations.pre_commit.hooks usethis._integrations.pre_commit.init
+import usethis._integrations.pre_commit.hooks usethis._integrations.pre_commit.language
+import usethis._integrations.pre_commit.hooks usethis._integrations.pre_commit.schema
+import usethis._integrations.pre_commit.hooks usethis._integrations.pre_commit.yaml
+import usethis._integrations.pre_commit.hooks usethis._pipeweld.containers
+import usethis._integrations.pre_commit.hooks usethis._pipeweld.func
+import usethis._integrations.pre_commit.init usethis._config
+import usethis._integrations.pre_commit.init usethis._console
+import usethis._integrations.pre_commit.language usethis._integrations.pre_commit.schema
+import usethis._integrations.pre_commit.language usethis._integrations.pre_commit.version
+import usethis._integrations.pre_commit.version usethis._config
+import usethis._integrations.pre_commit.version usethis._integrations.pre_commit.yaml
+import usethis._integrations.pre_commit.yaml usethis._file.yaml.io_
+import usethis._integrations.pre_commit.yaml usethis._file.yaml.update
+import usethis._integrations.pre_commit.yaml usethis._integrations.pre_commit.errors
+import usethis._integrations.pre_commit.yaml usethis._integrations.pre_commit.schema
+import usethis._integrations.pre_commit.yaml usethis._integrations.pydantic.dump
+import usethis._integrations.pre_commit.yaml usethis._integrations.pydantic.typing_
+import usethis._integrations.project.build usethis._file.pyproject_toml.io_
+import usethis._integrations.project.errors usethis.errors
+import usethis._integrations.project.imports usethis._config
+import usethis._integrations.project.imports usethis._integrations.project.errors
+import usethis._integrations.project.imports usethis._integrations.project.layout
+import usethis._integrations.project.layout usethis._config
+import usethis._integrations.project.license usethis._file.pyproject_toml.errors
+import usethis._integrations.project.license usethis._file.pyproject_toml.io_
+import usethis._integrations.project.license usethis._integrations.project.errors
+import usethis._integrations.project.name usethis._file.dir
+import usethis._integrations.project.name usethis._file.pyproject_toml.errors
+import usethis._integrations.project.name usethis._file.pyproject_toml.name
+import usethis._integrations.project.packages usethis._config
+import usethis._integrations.project.packages usethis._integrations.project.layout
+import usethis._integrations.pydantic.dump usethis._integrations.pydantic.typing_
+import usethis._integrations.pydantic.typing_ usethis._file.yaml.typing_
+import usethis._integrations.pytest.core usethis._config
+import usethis._integrations.pytest.core usethis._console
+import usethis._integrations.pytest.core usethis._integrations.project.layout
+import usethis._integrations.readme.path usethis._config
+import usethis._integrations.readme.path usethis._console
+import usethis._integrations.readme.path usethis.errors
+import usethis._integrations.sonarqube.config usethis._config
+import usethis._integrations.sonarqube.config usethis._console
+import usethis._integrations.sonarqube.config usethis._file.pyproject_toml.io_
+import usethis._integrations.sonarqube.config usethis._integrations.project.layout
+import usethis._integrations.sonarqube.config usethis._integrations.sonarqube.errors
+import usethis._integrations.sonarqube.config usethis._python.version
+import usethis._integrations.sonarqube.errors usethis.errors
+import usethis._pipeweld.func usethis._pipeweld.containers
+import usethis._pipeweld.func usethis._pipeweld.ops
+import usethis._pipeweld.func usethis._pipeweld.result
+import usethis._pipeweld.result usethis._pipeweld.containers
+import usethis._pipeweld.result usethis._pipeweld.ops
+import usethis._tool.all_ usethis._tool.impl.base.codespell
+import usethis._tool.all_ usethis._tool.impl.base.coverage_py
+import usethis._tool.all_ usethis._tool.impl.base.deptry
+import usethis._tool.all_ usethis._tool.impl.base.import_linter
+import usethis._tool.all_ usethis._tool.impl.base.mkdocs
+import usethis._tool.all_ usethis._tool.impl.base.pre_commit
+import usethis._tool.all_ usethis._tool.impl.base.pyproject_fmt
+import usethis._tool.all_ usethis._tool.impl.base.pyproject_toml
+import usethis._tool.all_ usethis._tool.impl.base.pytest
+import usethis._tool.all_ usethis._tool.impl.base.requirements_txt
+import usethis._tool.all_ usethis._tool.impl.base.ruff
+import usethis._tool.all_ usethis._tool.impl.base.tach
+import usethis._tool.all_ usethis._tool.impl.base.ty
+import usethis._tool.base usethis._backend.dispatch
+import usethis._tool.base usethis._backend.poetry.detect
+import usethis._tool.base usethis._backend.uv.detect
+import usethis._tool.base usethis._config
+import usethis._tool.base usethis._console
+import usethis._tool.base usethis._deps
+import usethis._tool.base usethis._detect.pre_commit
+import usethis._tool.base usethis._file.manager
+import usethis._tool.base usethis._file.types_
+import usethis._tool.base usethis._integrations.pre_commit.cmd_
+import usethis._tool.base usethis._integrations.pre_commit.hooks
+import usethis._tool.base usethis._tool.config
+import usethis._tool.base usethis._tool.heuristics
+import usethis._tool.base usethis._tool.rule
+import usethis._tool.base usethis._tool.spec
+import usethis._tool.base usethis._types.backend
+import usethis._tool.base usethis.errors
+import usethis._tool.config usethis._config
+import usethis._tool.config usethis._file.manager
+import usethis._tool.config usethis._file.pyproject_toml.io_
+import usethis._tool.config usethis._file.types_
+import usethis._tool.config usethis._init
+import usethis._tool.heuristics usethis._console
+import usethis._tool.heuristics usethis._tool.spec
+import usethis._tool.heuristics usethis.errors
+import usethis._tool.impl.base.codespell usethis._console
+import usethis._tool.impl.base.codespell usethis._tool.base
+import usethis._tool.impl.base.codespell usethis._tool.impl.spec.codespell
+import usethis._tool.impl.base.coverage_py usethis._backend.dispatch
+import usethis._tool.impl.base.coverage_py usethis._backend.poetry.detect
+import usethis._tool.impl.base.coverage_py usethis._backend.uv.detect
+import usethis._tool.impl.base.coverage_py usethis._console
+import usethis._tool.impl.base.coverage_py usethis._tool.base
+import usethis._tool.impl.base.coverage_py usethis._tool.heuristics
+import usethis._tool.impl.base.coverage_py usethis._tool.impl.spec.coverage_py
+import usethis._tool.impl.base.coverage_py usethis._tool.impl.spec.pytest
+import usethis._tool.impl.base.coverage_py usethis._types.backend
+import usethis._tool.impl.base.coverage_py usethis._types.deps
+import usethis._tool.impl.base.deptry usethis._console
+import usethis._tool.impl.base.deptry usethis._file.manager
+import usethis._tool.impl.base.deptry usethis._file.pyproject_toml.io_
+import usethis._tool.impl.base.deptry usethis._tool.base
+import usethis._tool.impl.base.deptry usethis._tool.impl.spec.deptry
+import usethis._tool.impl.base.deptry usethis._tool.rule
+import usethis._tool.impl.base.import_linter usethis._config
+import usethis._tool.impl.base.import_linter usethis._console
+import usethis._tool.impl.base.import_linter usethis._tool.base
+import usethis._tool.impl.base.import_linter usethis._tool.impl.base.ruff
+import usethis._tool.impl.base.import_linter usethis._tool.impl.spec.import_linter
+import usethis._tool.impl.base.import_linter usethis._tool.rule
+import usethis._tool.impl.base.mkdocs usethis._backend.dispatch
+import usethis._tool.impl.base.mkdocs usethis._backend.poetry.detect
+import usethis._tool.impl.base.mkdocs usethis._backend.uv.detect
+import usethis._tool.impl.base.mkdocs usethis._console
+import usethis._tool.impl.base.mkdocs usethis._tool.base
+import usethis._tool.impl.base.mkdocs usethis._tool.impl.spec.mkdocs
+import usethis._tool.impl.base.mkdocs usethis._types.backend
+import usethis._tool.impl.base.pre_commit usethis._console
+import usethis._tool.impl.base.pre_commit usethis._detect.pre_commit
+import usethis._tool.impl.base.pre_commit usethis._tool.base
+import usethis._tool.impl.base.pre_commit usethis._tool.impl.spec.pre_commit
+import usethis._tool.impl.base.pyproject_fmt usethis._backend.dispatch
+import usethis._tool.impl.base.pyproject_fmt usethis._backend.uv.call
+import usethis._tool.impl.base.pyproject_fmt usethis._backend.uv.errors
+import usethis._tool.impl.base.pyproject_fmt usethis._console
+import usethis._tool.impl.base.pyproject_fmt usethis._tool.base
+import usethis._tool.impl.base.pyproject_fmt usethis._tool.impl.spec.pyproject_fmt
+import usethis._tool.impl.base.pyproject_fmt usethis._types.backend
+import usethis._tool.impl.base.pyproject_toml usethis._console
+import usethis._tool.impl.base.pyproject_toml usethis._file.pyproject_toml.io_
+import usethis._tool.impl.base.pyproject_toml usethis._tool.base
+import usethis._tool.impl.base.pyproject_toml usethis._tool.heuristics
+import usethis._tool.impl.base.pyproject_toml usethis._tool.impl.spec.all_
+import usethis._tool.impl.base.pyproject_toml usethis._tool.impl.spec.pyproject_toml
+import usethis._tool.impl.base.pytest usethis._config
+import usethis._tool.impl.base.pytest usethis._console
+import usethis._tool.impl.base.pytest usethis._file.manager
+import usethis._tool.impl.base.pytest usethis._file.pyproject_toml.io_
+import usethis._tool.impl.base.pytest usethis._integrations.project.layout
+import usethis._tool.impl.base.pytest usethis._tool.base
+import usethis._tool.impl.base.pytest usethis._tool.heuristics
+import usethis._tool.impl.base.pytest usethis._tool.impl.spec.coverage_py
+import usethis._tool.impl.base.pytest usethis._tool.impl.spec.pytest
+import usethis._tool.impl.base.pytest usethis._types.deps
+import usethis._tool.impl.base.requirements_txt usethis._backend.dispatch
+import usethis._tool.impl.base.requirements_txt usethis._config
+import usethis._tool.impl.base.requirements_txt usethis._console
+import usethis._tool.impl.base.requirements_txt usethis._tool.base
+import usethis._tool.impl.base.requirements_txt usethis._tool.impl.spec.requirements_txt
+import usethis._tool.impl.base.requirements_txt usethis._types.backend
+import usethis._tool.impl.base.ruff usethis._backend.dispatch
+import usethis._tool.impl.base.ruff usethis._backend.poetry.detect
+import usethis._tool.impl.base.ruff usethis._backend.uv.call
+import usethis._tool.impl.base.ruff usethis._backend.uv.detect
+import usethis._tool.impl.base.ruff usethis._backend.uv.errors
+import usethis._tool.impl.base.ruff usethis._config
+import usethis._tool.impl.base.ruff usethis._config_file
+import usethis._tool.impl.base.ruff usethis._console
+import usethis._tool.impl.base.ruff usethis._fallback
+import usethis._tool.impl.base.ruff usethis._file.manager
+import usethis._tool.impl.base.ruff usethis._file.pyproject_toml.io_
+import usethis._tool.impl.base.ruff usethis._integrations.pre_commit.schema
+import usethis._tool.impl.base.ruff usethis._integrations.project.layout
+import usethis._tool.impl.base.ruff usethis._tool.base
+import usethis._tool.impl.base.ruff usethis._tool.config
+import usethis._tool.impl.base.ruff usethis._tool.impl.spec.ruff
+import usethis._tool.impl.base.ruff usethis._tool.pre_commit
+import usethis._tool.impl.base.ruff usethis._tool.rule
+import usethis._tool.impl.base.ruff usethis._types.backend
+import usethis._tool.impl.base.tach usethis._config
+import usethis._tool.impl.base.tach usethis._tool.base
+import usethis._tool.impl.base.tach usethis._tool.impl.spec.tach
+import usethis._tool.impl.base.ty usethis._console
+import usethis._tool.impl.base.ty usethis._tool.base
+import usethis._tool.impl.base.ty usethis._tool.impl.spec.ty
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.codespell
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.coverage_py
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.deptry
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.import_linter
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.mkdocs
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pre_commit
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pyproject_fmt
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pyproject_toml
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pytest
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.requirements_txt
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.ruff
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.tach
+import usethis._tool.impl.spec.all_ usethis._tool.impl.spec.ty
+import usethis._tool.impl.spec.codespell usethis._config
+import usethis._tool.impl.spec.codespell usethis._config_file
+import usethis._tool.impl.spec.codespell usethis._fallback
+import usethis._tool.impl.spec.codespell usethis._file.manager
+import usethis._tool.impl.spec.codespell usethis._file.pyproject_toml.errors
+import usethis._tool.impl.spec.codespell usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.codespell usethis._file.pyproject_toml.requires_python
+import usethis._tool.impl.spec.codespell usethis._file.setup_cfg.io_
+import usethis._tool.impl.spec.codespell usethis._integrations.pre_commit.schema
+import usethis._tool.impl.spec.codespell usethis._python.version
+import usethis._tool.impl.spec.codespell usethis._tool.base
+import usethis._tool.impl.spec.codespell usethis._tool.config
+import usethis._tool.impl.spec.codespell usethis._tool.pre_commit
+import usethis._tool.impl.spec.codespell usethis._types.deps
+import usethis._tool.impl.spec.coverage_py usethis._config
+import usethis._tool.impl.spec.coverage_py usethis._config_file
+import usethis._tool.impl.spec.coverage_py usethis._file.manager
+import usethis._tool.impl.spec.coverage_py usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.coverage_py usethis._file.setup_cfg.io_
+import usethis._tool.impl.spec.coverage_py usethis._integrations.project.layout
+import usethis._tool.impl.spec.coverage_py usethis._tool.base
+import usethis._tool.impl.spec.coverage_py usethis._tool.config
+import usethis._tool.impl.spec.deptry usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.deptry usethis._integrations.project.layout
+import usethis._tool.impl.spec.deptry usethis._tool.base
+import usethis._tool.impl.spec.deptry usethis._tool.config
+import usethis._tool.impl.spec.deptry usethis._tool.pre_commit
+import usethis._tool.impl.spec.deptry usethis._types.deps
+import usethis._tool.impl.spec.import_linter usethis._config
+import usethis._tool.impl.spec.import_linter usethis._config_file
+import usethis._tool.impl.spec.import_linter usethis._console
+import usethis._tool.impl.spec.import_linter usethis._file.ini.io_
+import usethis._tool.impl.spec.import_linter usethis._file.manager
+import usethis._tool.impl.spec.import_linter usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.import_linter usethis._file.setup_cfg.io_
+import usethis._tool.impl.spec.import_linter usethis._integrations.project.errors
+import usethis._tool.impl.spec.import_linter usethis._integrations.project.imports
+import usethis._tool.impl.spec.import_linter usethis._integrations.project.name
+import usethis._tool.impl.spec.import_linter usethis._integrations.project.packages
+import usethis._tool.impl.spec.import_linter usethis._tool.base
+import usethis._tool.impl.spec.import_linter usethis._tool.config
+import usethis._tool.impl.spec.import_linter usethis._tool.pre_commit
+import usethis._tool.impl.spec.import_linter usethis._tool.rule
+import usethis._tool.impl.spec.import_linter usethis._types.deps
+import usethis._tool.impl.spec.mkdocs usethis._config_file
+import usethis._tool.impl.spec.mkdocs usethis._file.manager
+import usethis._tool.impl.spec.mkdocs usethis._integrations.project.name
+import usethis._tool.impl.spec.mkdocs usethis._tool.base
+import usethis._tool.impl.spec.mkdocs usethis._tool.config
+import usethis._tool.impl.spec.mkdocs usethis._types.deps
+import usethis._tool.impl.spec.pre_commit usethis._backend.dispatch
+import usethis._tool.impl.spec.pre_commit usethis._fallback
+import usethis._tool.impl.spec.pre_commit usethis._integrations.pre_commit.cmd_
+import usethis._tool.impl.spec.pre_commit usethis._integrations.pre_commit.schema
+import usethis._tool.impl.spec.pre_commit usethis._tool.base
+import usethis._tool.impl.spec.pre_commit usethis._tool.pre_commit
+import usethis._tool.impl.spec.pre_commit usethis._types.backend
+import usethis._tool.impl.spec.pre_commit usethis._types.deps
+import usethis._tool.impl.spec.pyproject_fmt usethis._fallback
+import usethis._tool.impl.spec.pyproject_fmt usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.pyproject_fmt usethis._integrations.pre_commit.schema
+import usethis._tool.impl.spec.pyproject_fmt usethis._tool.base
+import usethis._tool.impl.spec.pyproject_fmt usethis._tool.config
+import usethis._tool.impl.spec.pyproject_fmt usethis._tool.pre_commit
+import usethis._tool.impl.spec.pyproject_fmt usethis._types.deps
+import usethis._tool.impl.spec.pyproject_toml usethis._tool.base
+import usethis._tool.impl.spec.pytest usethis._backend.uv.detect
+import usethis._tool.impl.spec.pytest usethis._config
+import usethis._tool.impl.spec.pytest usethis._config_file
+import usethis._tool.impl.spec.pytest usethis._file.manager
+import usethis._tool.impl.spec.pytest usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.pytest usethis._file.setup_cfg.io_
+import usethis._tool.impl.spec.pytest usethis._integrations.project.build
+import usethis._tool.impl.spec.pytest usethis._integrations.project.layout
+import usethis._tool.impl.spec.pytest usethis._tool.base
+import usethis._tool.impl.spec.pytest usethis._tool.config
+import usethis._tool.impl.spec.pytest usethis._tool.rule
+import usethis._tool.impl.spec.requirements_txt usethis._backend.dispatch
+import usethis._tool.impl.spec.requirements_txt usethis._fallback
+import usethis._tool.impl.spec.requirements_txt usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.requirements_txt usethis._integrations.pre_commit.schema
+import usethis._tool.impl.spec.requirements_txt usethis._tool.base
+import usethis._tool.impl.spec.requirements_txt usethis._tool.config
+import usethis._tool.impl.spec.requirements_txt usethis._tool.pre_commit
+import usethis._tool.impl.spec.requirements_txt usethis._types.backend
+import usethis._tool.impl.spec.ruff usethis._config
+import usethis._tool.impl.spec.ruff usethis._config_file
+import usethis._tool.impl.spec.ruff usethis._file.manager
+import usethis._tool.impl.spec.ruff usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.ruff usethis._tool.base
+import usethis._tool.impl.spec.ruff usethis._tool.config
+import usethis._tool.impl.spec.ruff usethis._types.deps
+import usethis._tool.impl.spec.tach usethis._config_file
+import usethis._tool.impl.spec.tach usethis._console
+import usethis._tool.impl.spec.tach usethis._file.manager
+import usethis._tool.impl.spec.tach usethis._integrations.project.errors
+import usethis._tool.impl.spec.tach usethis._integrations.project.imports
+import usethis._tool.impl.spec.tach usethis._integrations.project.layout
+import usethis._tool.impl.spec.tach usethis._integrations.project.name
+import usethis._tool.impl.spec.tach usethis._integrations.project.packages
+import usethis._tool.impl.spec.tach usethis._tool.base
+import usethis._tool.impl.spec.tach usethis._tool.config
+import usethis._tool.impl.spec.tach usethis._tool.pre_commit
+import usethis._tool.impl.spec.tach usethis._types.deps
+import usethis._tool.impl.spec.ty usethis._config
+import usethis._tool.impl.spec.ty usethis._config_file
+import usethis._tool.impl.spec.ty usethis._file.manager
+import usethis._tool.impl.spec.ty usethis._file.pyproject_toml.io_
+import usethis._tool.impl.spec.ty usethis._integrations.project.layout
+import usethis._tool.impl.spec.ty usethis._integrations.project.packages
+import usethis._tool.impl.spec.ty usethis._tool.base
+import usethis._tool.impl.spec.ty usethis._tool.config
+import usethis._tool.impl.spec.ty usethis._tool.pre_commit
+import usethis._tool.impl.spec.ty usethis._types.deps
+import usethis._tool.pre_commit usethis._backend.dispatch
+import usethis._tool.pre_commit usethis._integrations.pre_commit.language
+import usethis._tool.pre_commit usethis._integrations.pre_commit.schema
+import usethis._tool.pre_commit usethis._types.backend
+import usethis._tool.spec usethis._config
+import usethis._tool.spec usethis._deps
+import usethis._tool.spec usethis._file.manager
+import usethis._tool.spec usethis._file.pyproject_toml.io_
+import usethis._tool.spec usethis._integrations.pre_commit.hooks
+import usethis._tool.spec usethis._integrations.pre_commit.schema
+import usethis._tool.spec usethis._tool.config
+import usethis._tool.spec usethis._tool.pre_commit
+import usethis._tool.spec usethis._tool.rule
+import usethis._tool.spec usethis._types.deps
+import usethis._tool.spec usethis.errors
+import usethis._toolset.arch usethis._core.tool
+import usethis._toolset.doc usethis._core.tool
+import usethis._toolset.format_ usethis._core.tool
+import usethis._toolset.format_ usethis._tool.impl.base.pyproject_toml
+import usethis._toolset.hook usethis._core.tool
+import usethis._toolset.lint usethis._core.tool
+import usethis._toolset.spellcheck usethis._core.tool
+import usethis._toolset.test usethis._core.tool
+import usethis._toolset.typecheck usethis._core.tool
+import usethis._ui.app usethis._ui.interface.arch
+import usethis._ui.app usethis._ui.interface.author
+import usethis._ui.app usethis._ui.interface.badge
+import usethis._ui.app usethis._ui.interface.browse
+import usethis._ui.app usethis._ui.interface.doc
+import usethis._ui.app usethis._ui.interface.docstyle
+import usethis._ui.app usethis._ui.interface.format_
+import usethis._ui.app usethis._ui.interface.hook
+import usethis._ui.app usethis._ui.interface.init
+import usethis._ui.app usethis._ui.interface.lint
+import usethis._ui.app usethis._ui.interface.list
+import usethis._ui.app usethis._ui.interface.readme
+import usethis._ui.app usethis._ui.interface.rule
+import usethis._ui.app usethis._ui.interface.show
+import usethis._ui.app usethis._ui.interface.spellcheck
+import usethis._ui.app usethis._ui.interface.status
+import usethis._ui.app usethis._ui.interface.test
+import usethis._ui.app usethis._ui.interface.tool
+import usethis._ui.app usethis._ui.interface.typecheck
+import usethis._ui.app usethis._ui.interface.version
+import usethis._ui.interface.arch usethis._config
+import usethis._ui.interface.arch usethis._config_file
+import usethis._ui.interface.arch usethis._console
+import usethis._ui.interface.arch usethis._toolset.arch
+import usethis._ui.interface.arch usethis._types.backend
+import usethis._ui.interface.arch usethis._ui.options
+import usethis._ui.interface.arch usethis.errors
+import usethis._ui.interface.author usethis._config
+import usethis._ui.interface.author usethis._config_file
+import usethis._ui.interface.author usethis._console
+import usethis._ui.interface.author usethis._core.author
+import usethis._ui.interface.author usethis._types.backend
+import usethis._ui.interface.author usethis._ui.options
+import usethis._ui.interface.author usethis.errors
+import usethis._ui.interface.badge usethis._config
+import usethis._ui.interface.badge usethis._config_file
+import usethis._ui.interface.badge usethis._console
+import usethis._ui.interface.badge usethis._core.badge
+import usethis._ui.interface.badge usethis._ui.options
+import usethis._ui.interface.badge usethis.errors
+import usethis._ui.interface.browse usethis._config
+import usethis._ui.interface.browse usethis._console
+import usethis._ui.interface.browse usethis._core.browse
+import usethis._ui.interface.browse usethis._ui.options
+import usethis._ui.interface.browse usethis.errors
+import usethis._ui.interface.doc usethis._config
+import usethis._ui.interface.doc usethis._config_file
+import usethis._ui.interface.doc usethis._console
+import usethis._ui.interface.doc usethis._toolset.doc
+import usethis._ui.interface.doc usethis._types.backend
+import usethis._ui.interface.doc usethis._ui.options
+import usethis._ui.interface.doc usethis.errors
+import usethis._ui.interface.docstyle usethis._config
+import usethis._ui.interface.docstyle usethis._config_file
+import usethis._ui.interface.docstyle usethis._console
+import usethis._ui.interface.docstyle usethis._core.docstyle
+import usethis._ui.interface.docstyle usethis._types.backend
+import usethis._ui.interface.docstyle usethis._types.docstyle
+import usethis._ui.interface.docstyle usethis._ui.options
+import usethis._ui.interface.docstyle usethis.errors
+import usethis._ui.interface.format_ usethis._config
+import usethis._ui.interface.format_ usethis._config_file
+import usethis._ui.interface.format_ usethis._console
+import usethis._ui.interface.format_ usethis._toolset.format_
+import usethis._ui.interface.format_ usethis._types.backend
+import usethis._ui.interface.format_ usethis._ui.options
+import usethis._ui.interface.format_ usethis.errors
+import usethis._ui.interface.hook usethis._config
+import usethis._ui.interface.hook usethis._config_file
+import usethis._ui.interface.hook usethis._console
+import usethis._ui.interface.hook usethis._toolset.hook
+import usethis._ui.interface.hook usethis._types.backend
+import usethis._ui.interface.hook usethis._ui.options
+import usethis._ui.interface.hook usethis.errors
+import usethis._ui.interface.init usethis._config
+import usethis._ui.interface.init usethis._config_file
+import usethis._ui.interface.init usethis._console
+import usethis._ui.interface.init usethis._core.docstyle
+import usethis._ui.interface.init usethis._core.readme
+import usethis._ui.interface.init usethis._core.status
+import usethis._ui.interface.init usethis._init
+import usethis._ui.interface.init usethis._toolset.arch
+import usethis._ui.interface.init usethis._toolset.doc
+import usethis._ui.interface.init usethis._toolset.format_
+import usethis._ui.interface.init usethis._toolset.hook
+import usethis._ui.interface.init usethis._toolset.lint
+import usethis._ui.interface.init usethis._toolset.spellcheck
+import usethis._ui.interface.init usethis._toolset.test
+import usethis._ui.interface.init usethis._toolset.typecheck
+import usethis._ui.interface.init usethis._types.backend
+import usethis._ui.interface.init usethis._types.build_backend
+import usethis._ui.interface.init usethis._types.docstyle
+import usethis._ui.interface.init usethis._types.status
+import usethis._ui.interface.init usethis._ui.options
+import usethis._ui.interface.init usethis.errors
+import usethis._ui.interface.lint usethis._config
+import usethis._ui.interface.lint usethis._config_file
+import usethis._ui.interface.lint usethis._console
+import usethis._ui.interface.lint usethis._toolset.lint
+import usethis._ui.interface.lint usethis._types.backend
+import usethis._ui.interface.lint usethis._ui.options
+import usethis._ui.interface.lint usethis.errors
+import usethis._ui.interface.list usethis._config_file
+import usethis._ui.interface.list usethis._console
+import usethis._ui.interface.list usethis._core.list
+import usethis._ui.interface.list usethis.errors
+import usethis._ui.interface.readme usethis._backend.uv.detect
+import usethis._ui.interface.readme usethis._config
+import usethis._ui.interface.readme usethis._config_file
+import usethis._ui.interface.readme usethis._console
+import usethis._ui.interface.readme usethis._core.badge
+import usethis._ui.interface.readme usethis._core.readme
+import usethis._ui.interface.readme usethis._tool.impl.base.pre_commit
+import usethis._ui.interface.readme usethis._tool.impl.base.ruff
+import usethis._ui.interface.readme usethis._types.backend
+import usethis._ui.interface.readme usethis._ui.options
+import usethis._ui.interface.readme usethis.errors
+import usethis._ui.interface.rule usethis._config
+import usethis._ui.interface.rule usethis._config_file
+import usethis._ui.interface.rule usethis._console
+import usethis._ui.interface.rule usethis._core.rule
+import usethis._ui.interface.rule usethis._types.backend
+import usethis._ui.interface.rule usethis._ui.options
+import usethis._ui.interface.rule usethis.errors
+import usethis._ui.interface.show usethis._config
+import usethis._ui.interface.show usethis._config_file
+import usethis._ui.interface.show usethis._console
+import usethis._ui.interface.show usethis._core.show
+import usethis._ui.interface.show usethis._ui.options
+import usethis._ui.interface.show usethis.errors
+import usethis._ui.interface.spellcheck usethis._config
+import usethis._ui.interface.spellcheck usethis._config_file
+import usethis._ui.interface.spellcheck usethis._console
+import usethis._ui.interface.spellcheck usethis._toolset.spellcheck
+import usethis._ui.interface.spellcheck usethis._types.backend
+import usethis._ui.interface.spellcheck usethis._ui.options
+import usethis._ui.interface.spellcheck usethis.errors
+import usethis._ui.interface.status usethis._config
+import usethis._ui.interface.status usethis._config_file
+import usethis._ui.interface.status usethis._console
+import usethis._ui.interface.status usethis._core.status
+import usethis._ui.interface.status usethis._types.backend
+import usethis._ui.interface.status usethis._types.status
+import usethis._ui.interface.status usethis._ui.options
+import usethis._ui.interface.status usethis.errors
+import usethis._ui.interface.test usethis._config
+import usethis._ui.interface.test usethis._config_file
+import usethis._ui.interface.test usethis._console
+import usethis._ui.interface.test usethis._toolset.test
+import usethis._ui.interface.test usethis._types.backend
+import usethis._ui.interface.test usethis._ui.options
+import usethis._ui.interface.test usethis.errors
+import usethis._ui.interface.tool usethis._config
+import usethis._ui.interface.tool usethis._config_file
+import usethis._ui.interface.tool usethis._console
+import usethis._ui.interface.tool usethis._core.tool
+import usethis._ui.interface.tool usethis._tool.all_
+import usethis._ui.interface.tool usethis._types.backend
+import usethis._ui.interface.tool usethis._ui.options
+import usethis._ui.interface.tool usethis.errors
+import usethis._ui.interface.typecheck usethis._config
+import usethis._ui.interface.typecheck usethis._config_file
+import usethis._ui.interface.typecheck usethis._console
+import usethis._ui.interface.typecheck usethis._toolset.typecheck
+import usethis._ui.interface.typecheck usethis._types.backend
+import usethis._ui.interface.typecheck usethis._ui.options
+import usethis._ui.interface.typecheck usethis.errors
+import usethis._ui.interface.version usethis._console
+import usethis._ui.options usethis._config
+end
+run as-written
+| [importlinter]
+| root_packages =
+|     usethis
+| 
+| [importlinter:contract:acyclic-siblings]
+| name = Acyclic Siblings
+| type = acyclic_siblings
+| ancestors = usethis
+| 
+| [importlinter:contract:usethis]
+| name = usethis
+| type = layers
+| containers =
+|     usethis
+| layers =
+|     __main__
+|     _ui
+|     _toolset
+|     _core
+|     _tool
+|     _init
+|     _detect
+|     _deps
+|     _config_file
+|     _integrations
+|     _backend
+|     _file
+|     _subprocess | _console | _python
+|     _config
+|     _types | errors | _fallback
+|     _pipeweld
+| exhaustive = true
+| exhaustive_ignores =
+|     _version
+| 
+| [importlinter:contract:ui]
+| name = usethis._ui
+| type = layers
+| containers =
+|     usethis._ui
+| layers =
+|     app
+|     interface
+|     options
+| exhaustive = true
+| 
+| [importlinter:contract:core]
+| name = usethis._core
+| type = layers
+| containers =
+|     usethis._core
+| layers =
+|     badge | docstyle | list | rule
+|     author | browse | readme | show | status | tool
+| exhaustive = true
+| 
+| [importlinter:contract:tool]
+| name = usethis._tool
+| type = layers
+| containers =
+|     usethis._tool
+| layers =
+|     all_
+|     impl
+|     base
+|     heuristics
+|     spec
+|     config | pre_commit | rule
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl]
+| name = usethis._tool.impl
+| type = layers
+| containers =
+|     usethis._tool.impl
+| layers =
+|     base
+|     spec
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl_base]
+| name = usethis._tool.impl.base
+| type = layers
+| containers =
+|     usethis._tool.impl.base
+| layers =
+|     pyproject_toml
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     ruff
+|     pytest : coverage_py
+|     pre_commit
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl_spec]
+| name = usethis._tool.impl.spec
+| type = layers
+| containers =
+|     usethis._tool.impl.spec
+| layers =
+|     all_
+|     pyproject_toml
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     ruff
+|     pytest : coverage_py
+|     pre_commit
+| exhaustive = true
+| 
+| [importlinter:contract:integrations]
+| name = usethis._integrations
+| type = layers
+| containers =
+|     usethis._integrations
+| layers =
+|     pre_commit
+|     mkdocs | pytest | pydantic | sonarqube
+|     project | readme
+| exhaustive = true
+| 
+| [importlinter:contract:_file]
+| name = usethis._file
+| type = layers
+| containers =
+|     usethis._file
+| layers =
+|     pyproject_toml | setup_cfg
+|     ini | toml | yaml
+|     manager
+|     print_ | dir | merge
+|     types_
+| exhaustive = true
+| 
+| [importlinter:contract:ui_interface]
+| name = usethis._ui.interface
+| type = layers
+| containers =
+|     usethis._ui.interface
+| layers =
+|     arch | author | badge | browse | doc | docstyle | format_ | hook | init | lint | list | readme | rule | show | spellcheck | status | test | tool | typecheck | version
+| exhaustive = true
+| 
+| [importlinter:contract:pipeweld]
+| name = usethis._pipeweld
+| type = layers
+| containers =
+|     usethis._pipeweld
+| layers =
+|     func
+|     result
+|     containers | ops
+| exhaustive = true
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+end
+run without-ignored-imports
+| [importlinter]
+| root_packages =
+|     usethis
+| 
+| [importlinter:contract:acyclic-siblings]
+| name = Acyclic Siblings
+| type = acyclic_siblings
+| ancestors = usethis
+| 
+| [importlinter:contract:usethis]
+| name = usethis
+| type = layers
+| containers =
+|     usethis
+| layers =
+|     __main__
+|     _ui
+|     _toolset
+|     _core
+|     _tool
+|     _init
+|     _detect
+|     _deps
+|     _config_file
+|     _integrations
+|     _backend
+|     _file
+|     _subprocess | _console | _python
+|     _config
+|     _types | errors | _fallback
+|     _pipeweld
+| exhaustive = true
+| exhaustive_ignores =
+|     _version
+| 
+| [importlinter:contract:ui]
+| name = usethis._ui
+| type = layers
+| containers =
+|     usethis._ui
+| layers =
+|     app
+|     interface
+|     options
+| exhaustive = true
+| 
+| [importlinter:contract:core]
+| name = usethis._core
+| type = layers
+| containers =
+|     usethis._core
+| layers =
+|     badge | docstyle | list | rule
+|     author | browse | readme | show | status | tool
+| exhaustive = true
+| 
+| [importlinter:contract:tool]
+| name = usethis._tool
+| type = layers
+| containers =
+|     usethis._tool
+| layers =
+|     all_
+|     impl
+|     base
+|     heuristics
+|     spec
+|     config | pre_commit | rule
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl]
+| name = usethis._tool.impl
+| type = layers
+| containers =
+|     usethis._tool.impl
+| layers =
+|     base
+|     spec
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl_base]
+| name = usethis._tool.impl.base
+| type = layers
+| containers =
+|     usethis._tool.impl.base
+| layers =
+|     pyproject_toml
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     ruff
+|     pytest : coverage_py
+|     pre_commit
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl_spec]
+| name = usethis._tool.impl.spec
+| type = layers
+| containers =
+|     usethis._tool.impl.spec
+| layers =
+|     all_
+|     pyproject_toml
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     ruff
+|     pytest : coverage_py
+|     pre_commit
+| exhaustive = true
+| 
+| [importlinter:contract:integrations]
+| name = usethis._integrations
+| type = layers
+| containers =
+|     usethis._integrations
+| layers =
+|     pre_commit
+|     mkdocs | pytest | pydantic | sonarqube
+|     project | readme
+| exhaustive = true
+| 
+| [importlinter:contract:_file]
+| name = usethis._file
+| type = layers
+| containers =
+|     usethis._file
+| layers =
+|     pyproject_toml | setup_cfg
+|     ini | toml | yaml
+|     manager
+|     print_ | dir | merge
+|     types_
+| exhaustive = true
+| 
+| [importlinter:contract:ui_interface]
+| name = usethis._ui.interface
+| type = layers
+| containers =
+|     usethis._ui.interface
+| layers =
+|     arch | author | badge | browse | doc | docstyle | format_ | hook | init | lint | list | readme | rule | show | spellcheck | status | test | tool | typecheck | version
+| exhaustive = true
+| 
+| [importlinter:contract:pipeweld]
+| name = usethis._pipeweld
+| type = layers
+| containers =
+|     usethis._pipeweld
+| layers =
+|     func
+|     result
+|     containers | ops
+| exhaustive = true
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+contract kept
+ignored 0
+end
+run turned-around
+| [importlinter]
+| root_packages =
+|     usethis
+| 
+| [importlinter:contract:acyclic-siblings]
+| name = Acyclic Siblings
+| type = acyclic_siblings
+| ancestors = usethis
+| 
+| [importlinter:contract:usethis]
+| name = usethis
+| type = layers
+| containers =
+|     usethis
+| layers =
+|     _pipeweld
+|     _types | errors | _fallback
+|     _config
+|     _subprocess | _console | _python
+|     _file
+|     _backend
+|     _integrations
+|     _config_file
+|     _deps
+|     _detect
+|     _init
+|     _tool
+|     _core
+|     _toolset
+|     _ui
+|     __main__
+| exhaustive = true
+| exhaustive_ignores =
+|     _version
+| 
+| [importlinter:contract:ui]
+| name = usethis._ui
+| type = layers
+| containers =
+|     usethis._ui
+| layers =
+|     options
+|     interface
+|     app
+| exhaustive = true
+| 
+| [importlinter:contract:core]
+| name = usethis._core
+| type = layers
+| containers =
+|     usethis._core
+| layers =
+|     author | browse | readme | show | status | tool
+|     badge | docstyle | list | rule
+| exhaustive = true
+| 
+| [importlinter:contract:tool]
+| name = usethis._tool
+| type = layers
+| containers =
+|     usethis._tool
+| layers =
+|     config | pre_commit | rule
+|     spec
+|     heuristics
+|     base
+|     impl
+|     all_
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl]
+| name = usethis._tool.impl
+| type = layers
+| containers =
+|     usethis._tool.impl
+| layers =
+|     spec
+|     base
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl_base]
+| name = usethis._tool.impl.base
+| type = layers
+| containers =
+|     usethis._tool.impl.base
+| layers =
+|     pre_commit
+|     pytest : coverage_py
+|     ruff
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     pyproject_toml
+| exhaustive = true
+| 
+| [importlinter:contract:tool_impl_spec]
+| name = usethis._tool.impl.spec
+| type = layers
+| containers =
+|     usethis._tool.impl.spec
+| layers =
+|     pre_commit
+|     pytest : coverage_py
+|     ruff
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     pyproject_toml
+|     all_
+| exhaustive = true
+| 
+| [importlinter:contract:integrations]
+| name = usethis._integrations
+| type = layers
+| containers =
+|     usethis._integrations
+| layers =
+|     project | readme
+|     mkdocs | pytest | pydantic | sonarqube
+|     pre_commit
+| exhaustive = true
+| 
+| [importlinter:contract:_file]
+| name = usethis._file
+| type = layers
+| containers =
+|     usethis._file
+| layers =
+|     types_
+|     print_ | dir | merge
+|     manager
+|     ini | toml | yaml
+|     pyproject_toml | setup_cfg
+| exhaustive = true
+| 
+| [importlinter:contract:ui_interface]
+| name = usethis._ui.interface
+| type = layers
+| containers =
+|     usethis._ui.interface
+| layers =
+|     arch | author | badge | browse | doc | docstyle | format_ | hook | init | lint | list | readme | rule | show | spellcheck | status | test | tool | typecheck | version
+| exhaustive = true
+| 
+| [importlinter:contract:pipeweld]
+| name = usethis._pipeweld
+| type = layers
+| containers =
+|     usethis._pipeweld
+| layers =
+|     containers | ops
+|     result
+|     func
+| exhaustive = true
+contract kept
+ignored 0
+contract broken
+pair usethis.__main__ usethis._ui
+pair usethis._backend usethis._config
+pair usethis._backend usethis._console
+pair usethis._backend usethis._file
+pair usethis._backend usethis._subprocess
+pair usethis._backend usethis._types
+pair usethis._backend usethis.errors
+pair usethis._config usethis._types
+pair usethis._config_file usethis._backend
+pair usethis._config_file usethis._file
+pair usethis._config_file usethis._integrations
+pair usethis._console usethis._config
+pair usethis._core usethis._backend
+pair usethis._core usethis._config
+pair usethis._core usethis._console
+pair usethis._core usethis._deps
+pair usethis._core usethis._detect
+pair usethis._core usethis._file
+pair usethis._core usethis._init
+pair usethis._core usethis._integrations
+pair usethis._core usethis._tool
+pair usethis._core usethis._types
+pair usethis._deps usethis._backend
+pair usethis._deps usethis._config
+pair usethis._deps usethis._console
+pair usethis._deps usethis._file
+pair usethis._deps usethis._types
+pair usethis._deps usethis.errors
+pair usethis._detect usethis._config
+pair usethis._detect usethis._deps
+pair usethis._detect usethis._integrations
+pair usethis._detect usethis._types
+pair usethis._file usethis._config
+pair usethis._file usethis._console
+pair usethis._file usethis._python
+pair usethis._file usethis._types
+pair usethis._file usethis.errors
+pair usethis._init usethis._backend
+pair usethis._init usethis._config
+pair usethis._init usethis._console
+pair usethis._init usethis._deps
+pair usethis._init usethis._fallback
+pair usethis._init usethis._file
+pair usethis._init usethis._integrations
+pair usethis._init usethis._types
+pair usethis._integrations usethis._backend
+pair usethis._integrations usethis._config
+pair usethis._integrations usethis._console
+pair usethis._integrations usethis._file
+pair usethis._integrations usethis._pipeweld
+pair usethis._integrations usethis._python
+pair usethis._integrations usethis._subprocess
+pair usethis._integrations usethis._types
+pair usethis._integrations usethis.errors
+pair usethis._tool usethis._backend
+pair usethis._tool usethis._config
+pair usethis._tool usethis._config_file
+pair usethis._tool usethis._console
+pair usethis._tool usethis._deps
+pair usethis._tool usethis._detect
+pair usethis._tool usethis._fallback
+pair usethis._tool usethis._file
+pair usethis._tool usethis._init
+pair usethis._tool usethis._integrations
+pair usethis._tool usethis._python
+pair usethis._tool usethis._types
+pair usethis._tool usethis.errors
+pair usethis._toolset usethis._core
+pair usethis._toolset usethis._tool
+pair usethis._ui usethis._backend
+pair usethis._ui usethis._config
+pair usethis._ui usethis._config_file
+pair usethis._ui usethis._console
+pair usethis._ui usethis._core
+pair usethis._ui usethis._init
+pair usethis._ui usethis._tool
+pair usethis._ui usethis._toolset
+pair usethis._ui usethis._types
+pair usethis._ui usethis.errors
+ignored 0
+contract broken
+pair usethis._ui.app usethis._ui.interface
+pair usethis._ui.interface usethis._ui.options
+ignored 0
+contract broken
+pair usethis._core.badge usethis._core.readme
+pair usethis._core.docstyle usethis._core.tool
+pair usethis._core.rule usethis._core.tool
+ignored 0
+contract broken
+pair usethis._tool.all_ usethis._tool.impl
+pair usethis._tool.base usethis._tool.config
+pair usethis._tool.base usethis._tool.heuristics
+pair usethis._tool.base usethis._tool.rule
+pair usethis._tool.base usethis._tool.spec
+pair usethis._tool.heuristics usethis._tool.spec
+pair usethis._tool.impl usethis._tool.base
+pair usethis._tool.impl usethis._tool.config
+pair usethis._tool.impl usethis._tool.heuristics
+pair usethis._tool.impl usethis._tool.pre_commit
+pair usethis._tool.impl usethis._tool.rule
+pair usethis._tool.spec usethis._tool.config
+pair usethis._tool.spec usethis._tool.pre_commit
+pair usethis._tool.spec usethis._tool.rule
+ignored 0
+contract broken
+pair usethis._tool.impl.base usethis._tool.impl.spec
+ignored 0
+contract broken
+pair usethis._tool.impl.base.import_linter usethis._tool.impl.base.ruff
+ignored 0
+contract broken
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.codespell
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.coverage_py
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.deptry
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.import_linter
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.mkdocs
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pre_commit
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pyproject_fmt
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pyproject_toml
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pytest
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.requirements_txt
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.ruff
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.tach
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.ty
+ignored 0
+contract broken
+pair usethis._integrations.mkdocs usethis._integrations.project
+pair usethis._integrations.pre_commit usethis._integrations.pydantic
+pair usethis._integrations.pytest usethis._integrations.project
+pair usethis._integrations.sonarqube usethis._integrations.project
+ignored 0
+contract broken
+pair usethis._file.ini usethis._file.manager
+pair usethis._file.ini usethis._file.print_
+pair usethis._file.ini usethis._file.types_
+pair usethis._file.manager usethis._file.types_
+pair usethis._file.print_ usethis._file.types_
+pair usethis._file.pyproject_toml usethis._file.dir
+pair usethis._file.pyproject_toml usethis._file.toml
+pair usethis._file.pyproject_toml usethis._file.types_
+pair usethis._file.setup_cfg usethis._file.ini
+pair usethis._file.setup_cfg usethis._file.types_
+pair usethis._file.toml usethis._file.manager
+pair usethis._file.toml usethis._file.merge
+pair usethis._file.toml usethis._file.print_
+pair usethis._file.toml usethis._file.types_
+pair usethis._file.yaml usethis._file.manager
+pair usethis._file.yaml usethis._file.merge
+pair usethis._file.yaml usethis._file.print_
+pair usethis._file.yaml usethis._file.types_
+ignored 0
+contract kept
+ignored 0
+contract broken
+pair usethis._pipeweld.func usethis._pipeweld.containers
+pair usethis._pipeweld.func usethis._pipeweld.ops
+pair usethis._pipeweld.func usethis._pipeweld.result
+pair usethis._pipeweld.result usethis._pipeweld.containers
+pair usethis._pipeweld.result usethis._pipeweld.ops
+ignored 0
+end
+run turned-around-not-exhaustive
+| [importlinter]
+| root_packages =
+|     usethis
+| 
+| [importlinter:contract:acyclic-siblings]
+| name = Acyclic Siblings
+| type = acyclic_siblings
+| ancestors = usethis
+| 
+| [importlinter:contract:usethis]
+| name = usethis
+| type = layers
+| containers =
+|     usethis
+| layers =
+|     _pipeweld
+|     _types | errors | _fallback
+|     _config
+|     _subprocess | _console | _python
+|     _file
+|     _backend
+|     _integrations
+|     _config_file
+|     _deps
+|     _detect
+|     _init
+|     _tool
+|     _core
+|     _toolset
+|     _ui
+|     __main__
+| 
+| [importlinter:contract:ui]
+| name = usethis._ui
+| type = layers
+| containers =
+|     usethis._ui
+| layers =
+|     options
+|     interface
+|     app
+| 
+| [importlinter:contract:core]
+| name = usethis._core
+| type = layers
+| containers =
+|     usethis._core
+| layers =
+|     author | browse | readme | show | status | tool
+|     badge | docstyle | list | rule
+| 
+| [importlinter:contract:tool]
+| name = usethis._tool
+| type = layers
+| containers =
+|     usethis._tool
+| layers =
+|     config | pre_commit | rule
+|     spec
+|     heuristics
+|     base
+|     impl
+|     all_
+| 
+| [importlinter:contract:tool_impl]
+| name = usethis._tool.impl
+| type = layers
+| containers =
+|     usethis._tool.impl
+| layers =
+|     spec
+|     base
+| 
+| [importlinter:contract:tool_impl_base]
+| name = usethis._tool.impl.base
+| type = layers
+| containers =
+|     usethis._tool.impl.base
+| layers =
+|     pre_commit
+|     pytest : coverage_py
+|     ruff
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     pyproject_toml
+| 
+| [importlinter:contract:tool_impl_spec]
+| name = usethis._tool.impl.spec
+| type = layers
+| containers =
+|     usethis._tool.impl.spec
+| layers =
+|     pre_commit
+|     pytest : coverage_py
+|     ruff
+|     codespell | deptry | import_linter | mkdocs | pyproject_fmt | requirements_txt | tach | ty
+|     pyproject_toml
+|     all_
+| 
+| [importlinter:contract:integrations]
+| name = usethis._integrations
+| type = layers
+| containers =
+|     usethis._integrations
+| layers =
+|     project | readme
+|     mkdocs | pytest | pydantic | sonarqube
+|     pre_commit
+| 
+| [importlinter:contract:_file]
+| name = usethis._file
+| type = layers
+| containers =
+|     usethis._file
+| layers =
+|     types_
+|     print_ | dir | merge
+|     manager
+|     ini | toml | yaml
+|     pyproject_toml | setup_cfg
+| 
+| [importlinter:contract:ui_interface]
+| name = usethis._ui.interface
+| type = layers
+| containers =
+|     usethis._ui.interface
+| layers =
+|     arch | author | badge | browse | doc | docstyle | format_ | hook | init | lint | list | readme | rule | show | spellcheck | status | test | tool | typecheck | version
+| 
+| [importlinter:contract:pipeweld]
+| name = usethis._pipeweld
+| type = layers
+| containers =
+|     usethis._pipeweld
+| layers =
+|     containers | ops
+|     result
+|     func
+contract kept
+ignored 0
+contract broken
+pair usethis.__main__ usethis._ui
+pair usethis._backend usethis._config
+pair usethis._backend usethis._console
+pair usethis._backend usethis._file
+pair usethis._backend usethis._subprocess
+pair usethis._backend usethis._types
+pair usethis._backend usethis.errors
+pair usethis._config usethis._types
+pair usethis._config_file usethis._backend
+pair usethis._config_file usethis._file
+pair usethis._config_file usethis._integrations
+pair usethis._console usethis._config
+pair usethis._core usethis._backend
+pair usethis._core usethis._config
+pair usethis._core usethis._console
+pair usethis._core usethis._deps
+pair usethis._core usethis._detect
+pair usethis._core usethis._file
+pair usethis._core usethis._init
+pair usethis._core usethis._integrations
+pair usethis._core usethis._tool
+pair usethis._core usethis._types
+pair usethis._deps usethis._backend
+pair usethis._deps usethis._config
+pair usethis._deps usethis._console
+pair usethis._deps usethis._file
+pair usethis._deps usethis._types
+pair usethis._deps usethis.errors
+pair usethis._detect usethis._config
+pair usethis._detect usethis._deps
+pair usethis._detect usethis._integrations
+pair usethis._detect usethis._types
+pair usethis._file usethis._config
+pair usethis._file usethis._console
+pair usethis._file usethis._python
+pair usethis._file usethis._types
+pair usethis._file usethis.errors
+pair usethis._init usethis._backend
+pair usethis._init usethis._config
+pair usethis._init usethis._console
+pair usethis._init usethis._deps
+pair usethis._init usethis._fallback
+pair usethis._init usethis._file
+pair usethis._init usethis._integrations
+pair usethis._init usethis._types
+pair usethis._integrations usethis._backend
+pair usethis._integrations usethis._config
+pair usethis._integrations usethis._console
+pair usethis._integrations usethis._file
+pair usethis._integrations usethis._pipeweld
+pair usethis._integrations usethis._python
+pair usethis._integrations usethis._subprocess
+pair usethis._integrations usethis._types
+pair usethis._integrations usethis.errors
+pair usethis._tool usethis._backend
+pair usethis._tool usethis._config
+pair usethis._tool usethis._config_file
+pair usethis._tool usethis._console
+pair usethis._tool usethis._deps
+pair usethis._tool usethis._detect
+pair usethis._tool usethis._fallback
+pair usethis._tool usethis._file
+pair usethis._tool usethis._init
+pair usethis._tool usethis._integrations
+pair usethis._tool usethis._python
+pair usethis._tool usethis._types
+pair usethis._tool usethis.errors
+pair usethis._toolset usethis._core
+pair usethis._toolset usethis._tool
+pair usethis._ui usethis._backend
+pair usethis._ui usethis._config
+pair usethis._ui usethis._config_file
+pair usethis._ui usethis._console
+pair usethis._ui usethis._core
+pair usethis._ui usethis._init
+pair usethis._ui usethis._tool
+pair usethis._ui usethis._toolset
+pair usethis._ui usethis._types
+pair usethis._ui usethis.errors
+ignored 0
+contract broken
+pair usethis._ui.app usethis._ui.interface
+pair usethis._ui.interface usethis._ui.options
+ignored 0
+contract broken
+pair usethis._core.badge usethis._core.readme
+pair usethis._core.docstyle usethis._core.tool
+pair usethis._core.rule usethis._core.tool
+ignored 0
+contract broken
+pair usethis._tool.all_ usethis._tool.impl
+pair usethis._tool.base usethis._tool.config
+pair usethis._tool.base usethis._tool.heuristics
+pair usethis._tool.base usethis._tool.rule
+pair usethis._tool.base usethis._tool.spec
+pair usethis._tool.heuristics usethis._tool.spec
+pair usethis._tool.impl usethis._tool.base
+pair usethis._tool.impl usethis._tool.config
+pair usethis._tool.impl usethis._tool.heuristics
+pair usethis._tool.impl usethis._tool.pre_commit
+pair usethis._tool.impl usethis._tool.rule
+pair usethis._tool.spec usethis._tool.config
+pair usethis._tool.spec usethis._tool.pre_commit
+pair usethis._tool.spec usethis._tool.rule
+ignored 0
+contract broken
+pair usethis._tool.impl.base usethis._tool.impl.spec
+ignored 0
+contract broken
+pair usethis._tool.impl.base.import_linter usethis._tool.impl.base.ruff
+ignored 0
+contract broken
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.codespell
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.coverage_py
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.deptry
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.import_linter
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.mkdocs
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pre_commit
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pyproject_fmt
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pyproject_toml
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.pytest
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.requirements_txt
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.ruff
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.tach
+pair usethis._tool.impl.spec.all_ usethis._tool.impl.spec.ty
+ignored 0
+contract broken
+pair usethis._integrations.mkdocs usethis._integrations.project
+pair usethis._integrations.pre_commit usethis._integrations.pydantic
+pair usethis._integrations.pytest usethis._integrations.project
+pair usethis._integrations.sonarqube usethis._integrations.project
+ignored 0
+contract broken
+pair usethis._file.ini usethis._file.manager
+pair usethis._file.ini usethis._file.print_
+pair usethis._file.ini usethis._file.types_
+pair usethis._file.manager usethis._file.types_
+pair usethis._file.print_ usethis._file.types_
+pair usethis._file.pyproject_toml usethis._file.dir
+pair usethis._file.pyproject_toml usethis._file.toml
+pair usethis._file.pyproject_toml usethis._file.types_
+pair usethis._file.setup_cfg usethis._file.ini
+pair usethis._file.setup_cfg usethis._file.types_
+pair usethis._file.toml usethis._file.manager
+pair usethis._file.toml usethis._file.merge
+pair usethis._file.toml usethis._file.print_
+pair usethis._file.toml usethis._file.types_
+pair usethis._file.yaml usethis._file.manager
+pair usethis._file.yaml usethis._file.merge
+pair usethis._file.yaml usethis._file.print_
+pair usethis._file.yaml usethis._file.types_
+ignored 0
+contract kept
+ignored 0
+contract broken
+pair usethis._pipeweld.func usethis._pipeweld.containers
+pair usethis._pipeweld.func usethis._pipeweld.ops
+pair usethis._pipeweld.func usethis._pipeweld.result
+pair usethis._pipeweld.result usethis._pipeweld.containers
+pair usethis._pipeweld.result usethis._pipeweld.ops
+ignored 0
+end

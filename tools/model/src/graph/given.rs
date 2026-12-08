@@ -263,6 +263,34 @@ impl Graph {
         self.within(&self.files_of(Kind::Source))
     }
 
+    /// Returns the same graph without the edges that join two files of
+    /// `files`, each pair a file and the file that it goes to, and without
+    /// the edges into external packages of `packages`, each pair a file and
+    /// a package's name: every edge between the two ends of a pair, whatever
+    /// its mechanism, hop word and certainty (1.35 of `docs/spec/rules.md`).
+    #[must_use]
+    pub fn without(
+        &self,
+        files: &BTreeSet<(File, File)>,
+        packages: &BTreeSet<(File, String)>,
+    ) -> Self {
+        Self {
+            edges: self
+                .edges
+                .iter()
+                .filter(|edge| !files.contains(&(edge.from.clone(), edge.to.clone())))
+                .cloned()
+                .collect(),
+            externals: self
+                .externals
+                .iter()
+                .filter(|edge| !packages.contains(&(edge.file.clone(), edge.package.clone())))
+                .cloned()
+                .collect(),
+            ..self.clone()
+        }
+    }
+
     /// Returns the graph of its files that are in `files` alone: those
     /// files, each of its kind, the edges between them, the edges into
     /// external packages from them, and each unit with its files among

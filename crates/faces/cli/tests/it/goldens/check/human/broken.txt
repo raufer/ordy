@@ -1,0 +1,36 @@
+=============
+Import Linter
+=============
+
+---------
+Contracts
+---------
+
+Analyzed 7 files, 9 dependencies.
+-------------------------------------
+
+The layered contract BROKEN (1 ignored import)
+The siblings contract BROKEN
+The mine contract NOT JUDGED: its type, `shop.Custom`, is no type of import-linter's own
+
+Contracts: 0 kept, 3 broken.
+
+
+----------------
+Broken contracts
+----------------
+
+The layered contract
+--------------------
+
+shop.db is not allowed to import shop.web:
+
+- shop.db.rows -> shop.core -> shop.web.views
+
+
+The siblings contract
+---------------------
+
+shop.db imports shop.web (1 import), within shop:
+- shop.db.rows -> shop.web.views
+

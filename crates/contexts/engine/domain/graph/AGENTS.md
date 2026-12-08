@@ -32,7 +32,7 @@ Owns:
 - **manner**: an edge's certainty, its hop word and its mechanism together, which a snapshot keeps in one number of 4 bytes.
 - **edge row**: a file's edges of one manner and one line.
 - **target set**: the two or more files an edge row goes to; a row into one file holds it.
-- **view**: a graph as it is followed: certain or possible, to a point, of some mechanisms, in a set or not, `View`.
+- **view**: a graph as it is followed: certain or possible, to a point, of some mechanisms, in a set or not, with a cut's edges or without them, `View`.
 - **component**: a largest set of files each of which reaches every other on a view, `Components`.
 - **closure**: the sets each file of a view reaches, `Closure`.
 - **resolution**: what `resolve` finds for a dotted name, `Resolved`, as its doc says.
@@ -56,7 +56,7 @@ Owns:
 
 Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal is its `seal`, and a version its `Version`; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.
 
-Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, bears, gives (`Given`, `Several`), allowed order, regular package, namespace package, portion, extends its path, package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, an edge's line (`line`, `external_line`, `missing_line`), certain, possible, hop word, mechanism, label, point, follows, reaches, chain, witness and hop (`Witness`, `Hop`), unit, project, states (`States`), a root's source (`Source`), passed over (`Passed`, `Why`), a root dropped (`Dropped`), judged (`StatedRoot`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base, head, position (`Position`), sign (`Sign`) and universe, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does; selector (`Selector`), set (`Set`), glob, set to avoid, step, member in hand, home, refused (`Refusal`, `Reason`, `Place`) and canonical form, as `docs/spec/selector.md` does; of the standard library (`standard_library`), as `docs/spec/profile.md` does.
+Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, bears, gives (`Given`, `Several`), allowed order, regular package, namespace package, portion, extends its path, package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, an edge's line (`line`, `external_line`, `missing_line`), certain, possible, hop word, mechanism, label, point, follows, reaches, chain, witness and hop (`Witness`, `Hop`), unit, project, states (`States`), a root's source (`Source`), passed over (`Passed`, `Why`), a root dropped (`Dropped`), judged (`StatedRoot`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base, head, position (`Position`), sign (`Sign`), universe and cut (`Cut`), as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does; selector (`Selector`), set (`Set`), glob, set to avoid, step, member in hand, home, refused (`Refusal`, `Reason`, `Place`) and canonical form, as `docs/spec/selector.md` does; of the standard library (`standard_library`), as `docs/spec/profile.md` does.
 
 Never says: rule, breach, selection, contract; a parser's node; the name of a packaging tool.
 

@@ -2,6 +2,7 @@
 //! A head pays each breach of its base that it no longer owes, and each new breach has the hops that the head adds as its cause, the certain breaches balancing (7.6 to 7.10 of `docs/spec/rules.md`).
 
 use std::collections::BTreeSet;
+use std::fmt::Debug;
 
 use crate::graph::{Certainty, Followed, Graph};
 use crate::rules::{self, Breach, Compared, Forbids, Form, Rule, State, Universe};
@@ -98,6 +99,84 @@ fn certain<'b>(breaches: impl Iterator<Item = &'b Breach>) -> usize {
         .count()
 }
 
+/// Holds, where no package of `base` or `head` is paired with two of the
+/// other's and `rule` is no bound, that the head's certain breaches and the
+/// certain ones paid in `answered` number the base's certain breaches and
+/// the certain new ones (7.7), and that each new breach with an empty cause
+/// is one whose member or what it reaches joined the rule's sets (7.9).
+fn one_to_one(
+    rule: &Rule,
+    (base, head): (&Graph, &Graph),
+    answered: &Compared,
+    case: &dyn Debug,
+) -> Result<(), String> {
+    let packages = rules::paired(base, head);
+    if !packages.one_to_one() || matches!(rule.form, Form::Bound { .. }) {
+        return Ok(());
+    }
+    let on_base = Model.judge(base, rule).map_err(|_| refused(rule))?;
+    let on_head = certain(answered.head.iter().map(|stated| &stated.breach));
+    let new = certain(
+        answered
+            .head
+            .iter()
+            .filter(|stated| stated.state == State::New)
+            .map(|stated| &stated.breach),
+    );
+    let paid = certain(answered.paid.iter());
+    law(
+        on_head + paid == certain(on_base.breaches.iter()) + new,
+        "rules 7.7",
+        case,
+    )?;
+    for stated in &answered.head {
+        if stated.state == State::New && stated.cause.is_empty() {
+            let joined = rules::joined(rule, (base, head), &stated.breach, &packages)
+                .map_err(|_| refused(rule))?;
+            law(joined, "rules 7.9", &(case, stated))?;
+        }
+    }
+    Ok(())
+}
+
+/// Holds that `head` compared with itself under `rule` pays nothing and owes
+/// every breach, with no cause (7.6, 7.8), and, unless the rule is a bound,
+/// that no breach of it is one whose member or what it reaches joined the
+/// rule's sets (7.9): where nothing changed, nothing is new to them.
+fn with_itself(
+    implementation: &dyn Implementation,
+    rule: &Rule,
+    head: &Graph,
+    case: &dyn Debug,
+) -> Result<(), String> {
+    let itself = implementation
+        .compared(rule, head, head)
+        .map_err(|_| refused(rule))?;
+    law(
+        itself.paid.is_empty()
+            && itself
+                .head
+                .iter()
+                .all(|stated| stated.state == State::Owed && stated.cause.is_empty()),
+        "rules 7.6, a head compared with itself",
+        &(case, &itself),
+    )?;
+    if matches!(rule.form, Form::Bound { .. }) {
+        return Ok(());
+    }
+    let packages = rules::paired(head, head);
+    for stated in &itself.head {
+        let joined = rules::joined(rule, (head, head), &stated.breach, &packages)
+            .map_err(|_| refused(rule))?;
+        law(
+            !joined,
+            "rules 7.9, a head compared with itself",
+            &(case, stated),
+        )?;
+    }
+    Ok(())
+}
+
 /// Holds, on one case, 7.6 to 7.10 of the rules page against the model's
 /// lists and never the implementation's own: a rule of [`strategy::rule`]
 /// on a base of [`strategy::graph`] with certain and possible edges, and a
@@ -110,10 +189,11 @@ fn certain<'b>(breaches: impl Iterator<Item = &'b Breach>) -> usize {
 /// of the head the model's cause (7.8). Where no package of either graph
 /// pairs with two of the other's and the rule is no bound, the head's
 /// certain breaches and the certain ones paid number the base's certain
-/// breaches and the certain new ones (7.7). A new breach with an empty
+/// breaches and the certain new ones (7.7), and a new breach with an empty
 /// cause, of a forbid or an acyclic rule, is one whose member or what it
 /// reaches joined the rule's sets (7.9). A head compared with itself pays
-/// nothing and owes every breach, with no cause. A case meets the law's
+/// nothing and owes every breach, with no cause, and none of its breaches
+/// joined the rule's sets. A case meets the law's
 /// premise where the head has a breach or the base pays one, and could
 /// fail where a breach is paid or a cause holds a hop.
 ///
@@ -153,44 +233,8 @@ pub fn paid_and_caused_breaches_balance(
             .collect()
     };
     law(causes(&answered) == causes(&model), "rules 7.8", &case)?;
-    let packages = rules::paired(&base, &head);
-    let bound = matches!(rule.form, Form::Bound { .. });
-    if packages.one_to_one() && !bound {
-        let on_base = Model.judge(&base, &rule).map_err(|_| refused(&rule))?;
-        let on_head = certain(answered.head.iter().map(|stated| &stated.breach));
-        let new = certain(
-            answered
-                .head
-                .iter()
-                .filter(|stated| stated.state == State::New)
-                .map(|stated| &stated.breach),
-        );
-        let paid = certain(answered.paid.iter());
-        law(
-            on_head + paid == certain(on_base.breaches.iter()) + new,
-            "rules 7.7",
-            &case,
-        )?;
-    }
-    for stated in &answered.head {
-        if stated.state == State::New && stated.cause.is_empty() && !bound {
-            let joined = rules::joined(&rule, (&base, &head), &stated.breach, &packages)
-                .map_err(|_| refused(&rule))?;
-            law(joined, "rules 7.9", &(&case, stated))?;
-        }
-    }
-    let itself = implementation
-        .compared(&rule, &head, &head)
-        .map_err(|_| refused(&rule))?;
-    law(
-        itself.paid.is_empty()
-            && itself
-                .head
-                .iter()
-                .all(|stated| stated.state == State::Owed && stated.cause.is_empty()),
-        "rules 7.6, a head compared with itself",
-        &(&case, &itself),
-    )?;
+    one_to_one(&rule, (&base, &head), &answered, &case)?;
+    with_itself(implementation, &rule, &head, &case)?;
     let telling =
         !answered.paid.is_empty() || answered.head.iter().any(|stated| !stated.cause.is_empty());
     Ok(if answered.head.is_empty() && answered.paid.is_empty() {

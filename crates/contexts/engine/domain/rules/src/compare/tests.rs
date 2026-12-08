@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Two graphs compared by hand: what the head pays, each new breach's cause read on the base through the alignment of graphs of other files, and a breach of an external package that a namespace package renames (7.6, 7.8 and 7.10 of `docs/spec/rules.md`).
+//! Two graphs compared by hand: what the head pays, each new breach's cause read on the base through the alignment of graphs of other files and, for a forbid with `direct = true`, on the edges by which a file names another, and a breach of an external package that a namespace package renames (7.6, 7.8 and 7.10 of `docs/spec/rules.md`).
 
 use graph::{
     Alignment, Base, Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Point, Selector,
@@ -267,6 +267,49 @@ fn a_breach_of_a_package_that_a_namespace_package_renames_keeps_its_identity() {
                 vec!["app.py > httpx".to_owned()]
             ),
         ]
+    );
+    assert_eq!(paid, []);
+}
+
+/// A forbid with `direct = true` holds a hop on the base only by an edge by which the first file names the second up to its point, so an edge known by its parent package holds none.
+///
+/// Scenario: a forbid with `direct = true` of `m.py` to `r.py`, following every edge. The base's certain edge `m.py` to `r.py` is known by a parent package; the head's is known by an import statement.
+///
+/// Expected behavior:
+/// - the head's one breach, of `r.py`, is certain and new, and the base pays nothing;
+/// - its cause is `m.py` to `r.py`: the base's edge, which the rule follows but by which `m.py` names nothing, does not hold it.
+#[test]
+fn a_hop_of_a_direct_forbid_is_held_only_by_an_edge_by_which_the_file_names_the_other() {
+    let by = |mechanism: &str| {
+        let mut builder = Builder::default();
+        builder.file("m.py", Kind::Source);
+        builder.file("r.py", Kind::Source);
+        builder.edge(
+            "m.py",
+            "r.py",
+            Certainty::Certain,
+            Loads::AtImport,
+            mechanism,
+            None,
+        );
+        Snapshot::open(builder.freeze().unwrap().into_bytes()).unwrap()
+    };
+    let (old, new) = (by("parent package"), by(STATEMENT));
+    let mut rule = forbid("models-name-no-registry", "//m.py", "//r.py");
+    if let Form::Forbid { forbids, .. } = &mut rule.form {
+        *forbids = Forbids::Naming;
+    }
+
+    let (stated, paid) = told(&old, &new, &[rule]);
+
+    assert_eq!(
+        stated,
+        [(
+            "r.py".to_owned(),
+            Certainty::Certain,
+            State::New,
+            vec!["m.py > r.py".to_owned()]
+        )]
     );
     assert_eq!(paid, []);
 }

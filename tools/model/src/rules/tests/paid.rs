@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a head pays of its base's breaches, the cause of each new breach, and the external packages of the two paired (7.6 to 7.10 of `docs/spec/rules.md`).
 
-use crate::graph::{Certainty, External, Followed, Graph, Loads};
+use crate::graph::{Certainty, Edge, External, Followed, Graph, Loads};
 use crate::rules::{
     Compared, Forbids, Form, Identity, Rule, State, Step, Universe, compared, joined, judge, paired,
 };
@@ -175,6 +175,67 @@ fn the_cause_of_a_new_breach_is_each_hop_that_the_base_does_not_hold_on_its_read
             .all(|stated| stated.cause.is_empty())
     );
     assert_eq!(with_itself.paid, []);
+}
+
+/// A forbid with `direct = true` holds a hop on the base only by an edge by which the first file names the second up to its point, so an edge known by its parent package holds none.
+///
+/// Scenario: a forbid with `direct = true` of `m.py` to `r.py`, following every edge. The base's certain edge `m.py` to `r.py` is known by a parent package; the head's is known by an import statement.
+///
+/// Expected behavior:
+/// - the base has no breach, since `m.py` does not name `r.py`;
+/// - the head's one breach, `m.py` with `r.py`, is certain and new;
+/// - its cause is `m.py` to `r.py`: the base's edge, which the rule follows but by which `m.py` names nothing, does not hold it.
+#[test]
+fn a_hop_of_a_direct_forbid_is_held_only_by_an_edge_by_which_the_file_names_the_other() {
+    let files = vec!["m.py".to_owned(), "r.py".to_owned()];
+    let by = |mechanism: &str| {
+        let edge = Edge::known("m.py", "r.py", Certain, Loads::AtImport, mechanism);
+        Graph::new(files.clone(), vec![edge], Vec::new()).unwrap()
+    };
+    let (base, head) = (by("parent package"), by("import statement"));
+    let rule = Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: of_files(&["m.py"]),
+            to: Selector::paths(&["r.py"]),
+            forbids: Forbids::Naming,
+            avoiding: None,
+        },
+        followed: Followed::default(),
+        universe: Universe::Sources,
+    };
+
+    let on_base = judge(&rule, &base).unwrap();
+    let against = compared(&rule, &base, &head).unwrap();
+
+    assert_eq!(on_base.breaches, []);
+    assert_eq!(told(&against).0, [("r.py".to_owned(), Certain, State::New)]);
+    assert_eq!(
+        against.head.first().map(|stated| stated.cause.clone()),
+        Some(vec![step("m.py", "r.py")])
+    );
+}
+
+/// A new breach whose member and what it reaches are on the base as on the head joined nothing of the rule's sets, and its cause holds a hop.
+///
+/// Scenario: a forbid of `a` to `c`. Both graphs have the files `a`, `b` and `c` and a certain edge `a` to `b`; the head adds a certain edge `b` to `c`.
+///
+/// Expected behavior:
+/// - the head's one breach, `a` with `c`, is certain and new, its cause `b` to `c`;
+/// - it joined none of the rule's sets: `a` is the same member on the base, whose second set holds `c`.
+#[test]
+fn a_new_breach_of_a_member_and_a_file_that_the_base_holds_joined_nothing() {
+    let files = ["a", "b", "c"];
+    let base = graph(&files, &[("a", "b", Certain)], &[]);
+    let head = graph(&files, &[("a", "b", Certain), ("b", "c", Certain)], &[]);
+    let rule = forbid(&["a"], Selector::paths(&["c"]));
+
+    let against = compared(&rule, &base, &head).unwrap();
+
+    let new = against.head.first().unwrap();
+    assert_eq!(told(&against).0, [("c".to_owned(), Certain, State::New)]);
+    assert_eq!(new.cause, [step("b", "c")]);
+    assert!(!joined(&rule, (&base, &head), &new.breach, &paired(&base, &head)).unwrap());
 }
 
 /// A new breach whose proof the base holds whole has an empty cause, and its member joined the rule's sets.

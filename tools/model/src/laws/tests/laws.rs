@@ -157,7 +157,7 @@ fn what_the_unit_graph_proves_holds_on_the_model_and_fails_on_a_unit_graph_asked
 
 /// The law of order, 8.1 of the rules page, and 3.5 to 3.7 of the graph page, holds on the model, and fails on an implementation whose chains follow the edges in the order given.
 ///
-/// Scenario: `no_answer_depends_on_order` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, each given again by `order::shuffled_rule` and `strategy::shuffled`, on the model, and on `GivenOrder`.
+/// Scenario: `no_answer_depends_on_order` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, each given again by `order::shuffled_rule` and `strategy::shuffled`, once in two the graph also compared with a head changed from it and both given again, on the model, and on `GivenOrder`.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;

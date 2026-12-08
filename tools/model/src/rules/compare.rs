@@ -30,9 +30,10 @@ pub struct Stated {
     /// Its state (7.2, 7.3).
     pub state: State,
     /// The hops of its proof that the base does not hold, in the proof's
-    /// order (7.8); none for an owed breach, a breach of a bound, and a new
-    /// breach whose member, or what it reaches, is new to the rule's sets
-    /// (7.9).
+    /// order (7.8); none for an owed breach and a breach of a bound. Where
+    /// no package of either graph is paired with two of the other's, a new
+    /// breach with no cause is one whose member, or what it reaches, is new
+    /// to the rule's sets (7.9), though such a breach may have a cause too.
     pub cause: Vec<Step>,
 }
 

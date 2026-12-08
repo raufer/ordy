@@ -113,7 +113,10 @@ pub fn cause(rule: &Rule, base: &Graph, breach: &Breach, packages: &Paired) -> V
 /// base's second set for that member holds neither the file at the path
 /// that it reaches nor a package that `packages` pairs with the one that
 /// it reaches, or the base's set to avoid holds a step of its proof (1.32).
-/// Never of a bound.
+/// Never of a bound. Where no package of either graph is paired with two of
+/// the other's, a new breach whose cause is empty is one of which this
+/// holds (7.9); where one is, a hop into it may be held by the base's edge
+/// into one of the two while the base's second set holds the other alone.
 ///
 /// # Errors
 ///

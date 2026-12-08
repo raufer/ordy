@@ -111,9 +111,9 @@ fn the_engine_names_each_breach_in_its_canonical_form() {
     assert!(held(&outcome), "{outcome:?}");
 }
 
-/// No answer of the engine depends on the order of the graph's content or of a rule's paths.
+/// No answer of the engine, its comparison among them, depends on the order of the graph's content or of a rule's paths.
 ///
-/// Scenario: `no_answer_depends_on_order` runs on the engine over the seeds 0 to 999, each graph and rule given again in another order.
+/// Scenario: `no_answer_depends_on_order` runs on the engine over the seeds 0 to 999, each graph and rule given again in another order, once in two each graph also compared with a head changed from it and both given again.
 ///
 /// Expected behavior:
 /// - the law holds, on enough met cases able to fail.
@@ -171,7 +171,7 @@ fn the_engine_compares_a_head_with_its_base_by_identity() {
 
 /// The engine pays what a head no longer owes and gives each new breach the model's cause, the certain breaches balancing, on heads changed from their base and drawn apart from it.
 ///
-/// Scenario: `paid_and_caused_breaches_balance` runs on the engine over the seeds 0 to 999: a rule that the engine judges, on a base with certain and possible edges and a head changed from it or drawn apart, namespace packages added to one of the two once in three, each pair frozen and aligned and the engine's comparison read back.
+/// Scenario: `paid_and_caused_breaches_balance` runs on the engine over the seeds 0 to 999: a rule that the engine judges, on a base with certain and possible edges and a head changed from it or drawn apart, namespace packages added to one of the two once in two and then, once in two, the rule a forbid of every package that either names, each pair frozen and aligned and the engine's comparison read back.
 ///
 /// Expected behavior:
 /// - the law holds, on enough met cases able to fail.

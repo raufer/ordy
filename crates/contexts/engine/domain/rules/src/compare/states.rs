@@ -27,9 +27,10 @@ pub struct Stated<'j> {
     /// Its state (7.2 to 7.4).
     pub state: State,
     /// The hops of its proof whose edges the base does not hold, in the
-    /// proof's order (7.8); none for an owed breach, and none for a new
-    /// breach whose member, or what it reaches, is new to the rule's sets
-    /// (7.9).
+    /// proof's order (7.8); none for an owed breach. Where no package of
+    /// either graph is paired with two of the other's, a new breach with no
+    /// cause is one whose member, or what it reaches, is new to the rule's
+    /// sets (7.9), though such a breach may have a cause too.
     pub cause: Vec<Hop<Head>>,
 }
 

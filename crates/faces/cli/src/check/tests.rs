@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The leaf `check`: the file that `--config` names reaches the engine whole, and a result fails only where a contract is not kept or an id is given twice.
+//! The leaf `check`: it reads no file until `--compat` chooses the reading, the file that `--config` names reaches the engine whole, and a result fails only where a contract is not kept or an id is given twice.
 
 use std::sync::Arc;
 
@@ -35,15 +35,8 @@ fn kept(file: &str) -> Checked {
     }
 }
 
-/// The file that `--config` names reaches the engine whole, in either spelling, and the folder with it.
-///
-/// Scenario: a stand-in answers the current folder with `lint/contracts.ini` named, `pkg` with `setup.cfg` named, and refuses `odd.cfg`, named, as a file that does not read; the leaf is asked `check --config lint/contracts.ini`, `check pkg --config=setup.cfg` and `check --config odd.cfg`.
-///
-/// Expected behavior:
-/// - the first two are results, which name `lint/contracts.ini` and `setup.cfg` as the file read, and exit `0`;
-/// - the third is refused `invalid_contract_file`, and exits `6`.
-#[test]
-fn the_file_that_config_names_reaches_the_engine_whole() {
+/// Returns the tree of the leaf `check` over a stand-in that answers the current folder with `lint/contracts.ini` named, `pkg` with `setup.cfg` named, and refuses `odd.cfg`, named, as a file that does not read.
+fn planted() -> Tree {
     let unread = Unchecked::Unread {
         file: "odd.cfg".to_owned(),
         why: "File contains no section headers.".to_owned(),
@@ -56,21 +49,38 @@ fn the_file_that_config_names_reaches_the_engine_whole() {
         )
         .with_check("pkg", Some("setup.cfg"), Ok(kept("setup.cfg")))
         .with_check(".", Some("odd.cfg"), Err(unread));
-    let tree = Tree::new(vec![command(Arc::new(engine))]);
-    let asked = |line: &[&str]| {
-        let words: Vec<String> = line.iter().map(|word| (*word).to_owned()).collect();
-        let answered = answer(&tree, &words, None, "1.2.3");
-        let told = match answered.output().outcome() {
-            Outcome::Result { result, .. } => result["file"].clone(),
-            Outcome::Refusal { refusal, .. } => json!(refusal.reason()),
-        };
-        (told, answered.exit())
+    Tree::new(vec![command(Arc::new(engine))])
+}
+
+/// Returns what `tree` tells of `line`: the file that a result read, or the reason of a refusal with its details; and the exit.
+fn told(tree: &Tree, line: &[&str]) -> (serde_json::Value, u8) {
+    let words: Vec<String> = line.iter().map(|word| (*word).to_owned()).collect();
+    let answered = answer(tree, &words, None, "1.2.3");
+    let told = match answered.output().outcome() {
+        Outcome::Result { result, .. } => result["file"].clone(),
+        Outcome::Refusal { refusal, .. } => json!([refusal.reason(), refusal.details()]),
     };
+    (told, answered.exit())
+}
+
+/// The file that `--config` names reaches the engine whole, in either spelling, and the folder with it, where `--compat` chooses the reading.
+///
+/// Scenario: on [`planted`], the leaf is asked `check --compat --config lint/contracts.ini`, `check pkg --config=setup.cfg --compat` and `check --compat --config odd.cfg`.
+///
+/// Expected behavior:
+/// - the first two are results, which name `lint/contracts.ini` and `setup.cfg` as the file read, and exit `0`;
+/// - the third is refused `invalid_contract_file`, and exits `6`.
+#[test]
+fn the_file_that_config_names_reaches_the_engine_whole() {
+    let tree = planted();
 
     let told = [
-        asked(&["check", "--config", "lint/contracts.ini"]),
-        asked(&["check", "pkg", "--config=setup.cfg"]),
-        asked(&["check", "--config", "odd.cfg"]),
+        told(
+            &tree,
+            &["check", "--compat", "--config", "lint/contracts.ini"],
+        ),
+        told(&tree, &["check", "pkg", "--config=setup.cfg", "--compat"]),
+        told(&tree, &["check", "--compat", "--config", "odd.cfg"]),
     ];
 
     assert_eq!(
@@ -78,7 +88,56 @@ fn the_file_that_config_names_reaches_the_engine_whole() {
         [
             (json!("lint/contracts.ini"), 0),
             (json!("setup.cfg"), 0),
-            (json!("invalid_contract_file"), 6),
+            (
+                json!(["invalid_contract_file", {"file": "odd.cfg", "why": "File contains no section headers."}]),
+                6
+            ),
+        ]
+    );
+}
+
+/// Without `--compat` the check chooses no reading and reads no file; the switch is given once, as its word alone.
+///
+/// Scenario: on [`planted`], whose stand-in would answer each folder that these lines name, the leaf is asked `check --config lint/contracts.ini`, `check pkg`, `check --compat --compat`, `check --compat=yes` and `check --compat --config lint/contracts.ini --human`.
+///
+/// Expected behavior:
+/// - the first two are refused `no_reading`, which names `--compat`, and exit `2`, the engine not asked;
+/// - the third is refused `invalid_option_use`, `--compat` given `twice`, and exits `2`;
+/// - the fourth is refused `unknown_option`, the switch given a value being no option that the leaf takes, and exits `2`;
+/// - the last, the switch beside another option and `--human`, is the result, and exits `0`.
+#[test]
+fn without_compat_the_check_chooses_no_reading_and_reads_no_file() {
+    let tree = planted();
+
+    let told = [
+        told(&tree, &["check", "--config", "lint/contracts.ini"]),
+        told(&tree, &["check", "pkg"]),
+        told(&tree, &["check", "--compat", "--compat"]),
+        told(&tree, &["check", "--compat=yes"]),
+        told(
+            &tree,
+            &[
+                "check",
+                "--compat",
+                "--config",
+                "lint/contracts.ini",
+                "--human",
+            ],
+        ),
+    ];
+
+    let no_reading = (json!(["no_reading", {"option": "--compat"}]), 2);
+    assert_eq!(
+        told,
+        [
+            no_reading.clone(),
+            no_reading,
+            (
+                json!(["invalid_option_use", {"option": "--compat", "why": "twice"}]),
+                2
+            ),
+            (json!(["unknown_option", {"option": "--compat=yes"}]), 2),
+            (json!("lint/contracts.ini"), 0),
         ]
     );
 }

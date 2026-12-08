@@ -13,9 +13,11 @@ publish = false
 [lints]
 workspace = true
 
-# The graph that the rules are judged on, the rules and their judge, and the
-# table of a project's file that the reader of projects' files gives.
+# The graph that the rules are judged on, the rules and their judge, the
+# table of a project's file that the reader of projects' files gives, and
+# Python's rule of an identifier, by which grimp walks a package's folders.
 [dependencies]
+facts.workspace = true
 graph.workspace = true
 ports.workspace = true
 rules.workspace = true

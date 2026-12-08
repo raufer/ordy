@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Certainty, Cut, Graph, Node, Role, View};
+use graph::{Certainty, Cut, Graph, Head, Node, Role, View};
 use rules::{Breach, Forbidden, Member, Proof, judge_all_without};
 
 use crate::contract::{Contract, made};
@@ -11,19 +11,47 @@ use crate::modules::{Modules, package_of};
 use crate::nominate::Imports;
 use crate::options::Options;
 use crate::report::{Checked, Pair, Report, Verdict};
+use crate::table::{Reader, Table, built};
 use crate::translate::{Paired, Session, Side, Translated, translated, within};
 
-/// Returns the contracts of `options` checked on `graph`.
+/// Returns the contracts of `options` checked on the graph of grimp 3.20's
+/// modules, read from `graph`, whose roots are the folders `folders`, in
+/// the order that stands for Python's path.
 ///
 /// # Errors
 ///
 /// Why no contract is checked, as import-linter stops: no root package
-/// named, or one that the codebase does not hold.
-pub fn check<R: Role>(graph: &Graph<'_, R>, options: &Options) -> Result<Report, String> {
-    let modules = Modules::of(graph);
+/// named, or one that is a module, that the path does not hold, or that
+/// stands in a regular package.
+pub fn check<R: Role>(
+    graph: &Graph<'_, R>,
+    folders: &[String],
+    options: &Options,
+) -> Result<Report, String> {
+    let roots = options.roots();
+    let table = Table::of(graph, folders, &roots)?;
+    let reader = Reader {
+        table: &table,
+        roots: &roots,
+        external: options.says("include_external_packages"),
+    };
+    let snapshot = built(graph, &reader)?;
+    check_modules(&Graph::<Head>::of(&snapshot), options)
+}
+
+/// Returns the contracts of `options` checked on `graph`, whose files are
+/// grimp's modules already, as a graph recorded from grimp holds them.
+///
+/// # Errors
+///
+/// Why no contract is checked, as import-linter stops: no root package
+/// named, or one that the graph does not hold.
+pub fn check_modules<R: Role>(graph: &Graph<'_, R>, options: &Options) -> Result<Report, String> {
+    let roots = options.roots();
+    let modules = Modules::of(graph, &roots);
     let external = options.says("include_external_packages");
     let excluded = options.says("exclude_type_checking_imports");
-    let session = Session::of(&modules, options.roots(), (external, excluded))?;
+    let session = Session::of(&modules, roots, (external, excluded))?;
     let custom = options.custom();
     let contracts: Vec<Contract> = options
         .contracts

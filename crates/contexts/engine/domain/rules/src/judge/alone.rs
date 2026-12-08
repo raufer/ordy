@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A forbid with a set to avoid, and a rule judged with a cut, each judged on its own view: a forbid that avoids by one walk back from its second set and a search from each member that it hits, and any other rule as a group of one on the view without its cut (1.32 to 1.37 of `docs/spec/rules.md`).
+//! A forbid with a set to avoid, and a rule judged with a cut, each judged on its own view: a forbid that avoids by one walk back from its second set and a search from each member that it hits, and any other rule as a group of one on the view without its cut (1.32 to 1.36 of `docs/spec/rules.md`).
 
 use graph::{Cut, Followed, Node, Role, Set, Unbound, View};
 

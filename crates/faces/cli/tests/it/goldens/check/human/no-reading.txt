@@ -1,0 +1,18 @@
+format_version: 1
+ok: false
+command: ordy check
+args: none
+error:
+  code: usage
+  reason: no_reading
+  message: No reading of the contracts was chosen.
+  details:
+    option: --compat
+fix: Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading.
+next_actions:
+  -
+    command: ordy describe check
+    description: Describe `check`: its template, its parameters and its refusals.
+  -
+    command: ordy describe
+    description: List every leaf of the tree, and the options that every command takes.

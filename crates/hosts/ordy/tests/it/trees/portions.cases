@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A package that several folders give: a namespace package's portions joined, and a regular package's one folder.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case A2-namespace-portions
+path one/src
+path two/src
+file one/pyproject.toml
+| [project]
+| name = "one"
+file one/src/ns/trace/__init__.py
+| import ns.context
+file one/src/ns/trace/span.py
+| from ns.context import current
+file two/pyproject.toml
+| [project]
+| name = "two"
+file two/src/ns/context/__init__.py
+| current = 1
+file two/src/ns/context/vars.py
+| import ns.trace.span
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:forbid]
+| name = trace not context
+| type = forbidden
+| source_modules =
+|     ns.trace
+| forbidden_modules =
+|     ns.context
+|
+| [importlinter:contract:layers]
+| name = context over trace
+| type = layers
+| layers =
+|     ns.context
+|     ns.trace
+|
+| [importlinter:contract:protected]
+| name = all of ns
+| type = protected
+| protected_modules =
+|     ns.**
+| allowed_importers =
+|     ns.trace
+|
+| [importlinter:contract:cycles]
+| name = ns siblings
+| type = acyclic_siblings
+| ancestors =
+|     ns
+contract forbid broken
+pair ns.trace ns.context 1
+ignored 0
+contract layers broken
+pair ns.trace ns.context 1
+ignored 0
+contract protected broken
+pair ns.context.vars ns.trace 1
+pair ns.context.vars ns.trace.span 1
+ignored 0
+contract cycles broken
+cycle ns ns.context ns.trace 1
+ignored 0
+end
+
+case A2-regular-across-roots
+path core/src
+path sdk/src
+file core/pyproject.toml
+| [project]
+| name = "core"
+file core/src/air/__init__.py
+file core/src/air/models.py
+| import air.timetables
+file core/src/air/timetables.py
+| import air.models
+file core/src/air/logging.py
+| from air import sdk
+| from air.sdk.types import Thing
+| import air.models
+file sdk/pyproject.toml
+| [project]
+| name = "sdk"
+file sdk/src/air/sdk/__init__.py
+| import air.models
+file sdk/src/air/sdk/types.py
+| import air.timetables
+file .importlinter
+| [importlinter]
+| root_package = air
+|
+| [importlinter:contract:cycles]
+| name = air siblings
+| type = acyclic_siblings
+| ancestors =
+|     air
+|
+| [importlinter:contract:logging]
+| name = logging not air
+| type = forbidden
+| source_modules =
+|     air.logging
+| forbidden_modules =
+|     air.models
+|     air.timetables
+|
+| [importlinter:contract:protected]
+| name = all of air
+| type = protected
+| protected_modules =
+|     air.**
+| allowed_importers =
+|     air.logging
+contract cycles broken
+cycle air air.timetables air.models 1
+ignored 0
+contract logging broken
+pair air.logging air.models 1
+pair air.logging air.timetables 2
+ignored 0
+contract protected broken
+pair air.models air.timetables 1
+pair air.timetables air.models 1
+ignored 0
+end
+
+case A2-dotted-namespace-root
+path one/src
+path two/src
+file one/pyproject.toml
+| [project]
+| name = "one"
+file one/src/ns/sdk/__init__.py
+file one/src/ns/sdk/trace/__init__.py
+| import ns.sdk.metrics
+| import ns.api
+file one/src/ns/sdk/metrics/__init__.py
+| import ns.sdk.trace
+file two/pyproject.toml
+| [project]
+| name = "two"
+file two/src/ns/api/__init__.py
+file .importlinter
+| [importlinter]
+| root_package = ns.sdk
+| include_external_packages = True
+|
+| [importlinter:contract:cycles]
+| name = sdk siblings
+| type = acyclic_siblings
+| ancestors =
+|     ns.sdk
+|
+| [importlinter:contract:api]
+| name = sdk not api
+| type = forbidden
+| source_modules =
+|     ns.sdk
+| forbidden_modules =
+|     ns.api
+contract cycles broken
+cycle ns.sdk ns.sdk.trace ns.sdk.metrics 1
+ignored 0
+contract api not_judged
+why Invalid forbidden module ns.api: subpackages of external packages are not valid.
+end
+
+case A6-taken-from-another-root
+path core/src
+path sdk/src
+file .importlinter
+| [importlinter]
+| root_package = air
+|
+| [importlinter:contract:taken]
+| name = a name taken from another root's module
+| type = protected
+| protected_modules =
+|     air
+| allowed_importers =
+|     air.b
+| as_packages = False
+|
+| [importlinter:contract:imported]
+| name = another root's module imported
+| type = protected
+| protected_modules =
+|     air
+| allowed_importers =
+|     air.a
+| as_packages = False
+file core/pyproject.toml
+| [project]
+| name = "core"
+file core/src/air/__init__.py
+| __path__ = __import__("pkgutil").extend_path(__path__, __name__)
+file core/src/air/a.py
+| from air.sdk import Thing
+file core/src/air/b.py
+| import air.sdk
+file core/src/air/models.py
+| x = 1
+file sdk/pyproject.toml
+| [project]
+| name = "sdk"
+file sdk/src/air/__init__.py
+| __path__ = __import__("pkgutil").extend_path(__path__, __name__)
+file sdk/src/air/sdk/__init__.py
+| Thing = 1
+contract taken kept
+ignored 0
+contract imported broken
+pair air.b air 1
+ignored 0
+differs kept
+because `import air.sdk` names a module of another root, which grimp does not hold, and an edge into its file keeps no statement (2.32 of graph.md): the check reads it as `from air.sdk import Thing` is read, a name taken from the module, which gives grimp no import; grimp reads `import air.sdk` to `air`
+end

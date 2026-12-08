@@ -6,16 +6,16 @@ use rules::Forbids;
 
 use super::{Paired, Session, Side, expanded, forbid, union};
 use crate::contract::Protected;
-use crate::modules::Modules;
+use crate::modules::{Modules, Scope};
 
 /// Returns the forbids of `form`, the contract `id`.
 ///
 /// # Errors
 ///
-/// Why the contract is not judged: a protected module within the root
-/// packages, named without a wildcard, that the codebase does not hold,
-/// which import-linter's graph refuses. One outside them that no file
-/// imports protects nothing.
+/// Why the contract is not judged, in grimp's words: a protected module
+/// named without a wildcard that the graph does not hold, an external
+/// package among them where none is read or no file imports it; and so an
+/// allowed importer, read as a package.
 pub(super) fn rules<R: Role>(
     modules: &Modules<'_, '_, R>,
     session: &Session,
@@ -23,6 +23,20 @@ pub(super) fn rules<R: Role>(
     form: &Protected,
 ) -> Result<Vec<Paired>, String> {
     let scope = form.scope;
+    let absent = |name: &str| !modules.holds(name) && modules.external(name).is_none();
+    let unheld = form
+        .allowed
+        .iter()
+        .filter(|expression| scope == Scope::Package && !expression.is_wild())
+        .chain(
+            form.modules
+                .iter()
+                .filter(|expression| !expression.is_wild()),
+        )
+        .find(|expression| absent(&expression.0));
+    if let Some(expression) = unheld {
+        return Err(format!("\"{}\" not present in the graph.", expression.0));
+    }
     let allowed: Vec<String> = expanded(modules, &form.allowed)
         .iter()
         .filter_map(|name| modules.text(name, scope))
@@ -32,11 +46,6 @@ pub(super) fn rules<R: Role>(
     let mut protected: Vec<String> = Vec::new();
     for expression in &form.modules {
         for name in modules.expand(expression) {
-            let outside = !session.roots.iter().any(|root| super::within(&name, root));
-            let absent = !modules.holds(&name) && modules.external(&name).is_none();
-            if !expression.is_wild() && absent && !outside {
-                return Err(format!("Module '{name}' does not exist."));
-            }
             if !protected.contains(&name) {
                 protected.push(name);
             }

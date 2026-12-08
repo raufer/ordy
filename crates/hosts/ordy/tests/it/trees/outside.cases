@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A file outside the root packages' folders is the external package of its top name.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case A4-outside-the-roots-no-externals
+path .
+file pkg/__init__.py
+file pkg/a.py
+| import tests.helpers
+| from tests import other
+file tests/helpers.py
+| import pkg.a
+file tests/other.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = pkg not tests
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     tests
+|
+| [importlinter:contract:two]
+| name = a not pkg
+| type = forbidden
+| source_modules =
+|     pkg.a
+| forbidden_modules =
+|     pkg
+contract one not_judged
+why The top level configuration must have include_external_packages=True when there are external forbidden modules.
+contract two kept
+ignored 0
+end
+
+case W1-forbid-tests-imported
+path .
+file pkg/__init__.py
+file pkg/b.py
+file tests/__init__.py
+file tests/helpers.py
+file scripts/run.py
+file pkg/a.py
+| import tests.helpers
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:t]
+| name = t
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     tests
+contract t broken
+pair pkg tests 1
+ignored 0
+end
+
+case W2-forbid-tests-from
+path .
+file pkg/__init__.py
+file pkg/b.py
+file tests/__init__.py
+file tests/helpers.py
+file scripts/run.py
+file pkg/a.py
+| from tests import helpers
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:t]
+| name = t
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     tests
+contract t broken
+pair pkg tests 1
+ignored 0
+end
+
+case W3-source-outside-roots
+path .
+file pkg/__init__.py
+file pkg/b.py
+file tests/__init__.py
+file tests/helpers.py
+file scripts/run.py
+file pkg/a.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:t]
+| name = t
+| type = forbidden
+| source_modules =
+|     tests
+| forbidden_modules =
+|     pkg
+contract t not_judged
+why Module 'tests' does not exist.
+end
+
+case W4-protected-tests
+path .
+file pkg/__init__.py
+file pkg/b.py
+file tests/__init__.py
+file tests/helpers.py
+file scripts/run.py
+file pkg/a.py
+| import tests.helpers
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:t]
+| name = t
+| type = protected
+| protected_modules =
+|     tests
+| allowed_importers =
+|     pkg.b
+contract t broken
+pair pkg.a tests 1
+ignored 0
+end
+
+case W5-ignore-into-tests
+path .
+file pkg/__init__.py
+file pkg/b.py
+file tests/__init__.py
+file tests/helpers.py
+file scripts/run.py
+file pkg/a.py
+| import tests.helpers
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:t]
+| name = t
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     tests
+| ignore_imports =
+|     pkg.a -> tests
+contract t kept
+ignored 1
+end

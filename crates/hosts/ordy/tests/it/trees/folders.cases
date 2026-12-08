@@ -1,0 +1,290 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A folder with no `__init__.py`: no module inside a regular package, a namespace package outside one.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case A3-namespace-nested-folder
+path .
+file ns/x.py
+| import ns.sub.inner.deep
+file ns/sub/inner/__init__.py
+file ns/sub/inner/deep.py
+| import ns.other
+file ns/other/__init__.py
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:sub]
+| name = sub not other
+| type = forbidden
+| source_modules =
+|     ns.sub
+| forbidden_modules =
+|     ns.other
+|
+| [importlinter:contract:protected]
+| name = all of ns
+| type = protected
+| protected_modules =
+|     ns.**
+| allowed_importers =
+|     ns.x
+contract sub broken
+pair ns.sub ns.other 1
+ignored 0
+contract protected broken
+pair ns.sub.inner.deep ns.other 1
+ignored 0
+end
+
+case A3-regular-orphan-folder
+path .
+file pkg/__init__.py
+file pkg/a/__init__.py
+file pkg/a/orphan/x.py
+| import pkg.b
+file pkg/a/orphan/deeper/__init__.py
+| import pkg.b
+file pkg/b/__init__.py
+file pkg/c.py
+| import pkg.a.orphan.x
+| from pkg.a import orphan
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = a not b
+| type = forbidden
+| source_modules =
+|     pkg.a
+| forbidden_modules =
+|     pkg.b
+|
+| [importlinter:contract:two]
+| name = c not a
+| type = forbidden
+| source_modules =
+|     pkg.c
+| forbidden_modules =
+|     pkg.a
+contract one kept
+ignored 0
+contract two broken
+pair pkg.c pkg.a 1
+ignored 0
+differs kept
+because `from pkg.a import orphan` names a folder with no `__init__.py`, which gives no file, and the graph keeps no edge for a name that gives none (2.21 of graph.md); grimp reads it to `pkg.a`
+end
+
+case A-nsdir
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file pkg/scripts/tool.py
+| import other.x
+file .importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     other
+contract f kept
+ignored 0
+end
+
+case B-dashdir
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file pkg/my-dir/__init__.py
+file pkg/my-dir/x.py
+| import other.x
+file .importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     other
+contract f kept
+ignored 0
+end
+
+case C-dotted
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file pkg/a.b.py
+| import other.x
+file .importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     other
+contract f kept
+ignored 0
+end
+
+case D-stub
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file pkg/c.pyi
+| import other.x
+file .importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     other
+contract f kept
+ignored 0
+end
+
+case E-hidden
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file pkg/.h.py
+| import other.x
+file .importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     other
+contract f kept
+ignored 0
+end
+
+case AC-ns-root
+path .
+file ns/a/__init__.py
+| import ns.b.x
+file ns/b/__init__.py
+file ns/b/x.py
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:ac]
+| name = ac
+| type = independence
+| modules =
+|     ns.a
+|     ns.b
+contract ac broken
+pair ns.a ns.b 1
+ignored 0
+end
+
+case AC2-ns-nested
+path .
+file ns/sub/a/__init__.py
+| import ns.sub.b.x
+file ns/sub/b/__init__.py
+file ns/sub/b/x.py
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:ac]
+| name = ac
+| type = independence
+| modules =
+|     ns.sub.a
+|     ns.sub.b
+contract ac broken
+pair ns.sub.a ns.sub.b 1
+ignored 0
+end
+
+case t1
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = a not b
+| type = forbidden
+| source_modules = pkg.a
+| forbidden_modules = pkg.b
+file pkg/__init__.py
+file pkg/a/__init__.py
+file pkg/a/orphan/x.py
+| import pkg.b
+file pkg/b/__init__.py
+contract one kept
+ignored 0
+end
+
+case t6
+path .
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:one]
+| name = sub not other
+| type = forbidden
+| source_modules = ns.sub
+| forbidden_modules = ns.other
+file ns/other/__init__.py
+file ns/sub/inner/__init__.py
+| import ns.other
+contract one broken
+pair ns.sub ns.other 1
+ignored 0
+end

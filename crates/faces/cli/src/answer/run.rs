@@ -79,7 +79,7 @@ fn versioned(version: &str) -> Output {
     Output::new(PROGRAM.to_owned(), outcome, vec![Tree::listing()])
 }
 
-/// Returns the answer to a command line that calls a leaf, under `setting`, for the program at `version`: its arguments are those that its words give, and each of its own options, under the option's name less its `--`, carried as an output carries a caller's text.
+/// Returns the answer to a command line that calls a leaf, under `setting`, for the program at `version`: its arguments are those that its words give, and each of its own options, under the option's name less its `--`, carried as an output carries a caller's text, a switch as `true`.
 fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) -> Answered {
     let described = line.asks == Asks::Help;
     let (path, args) = if described {
@@ -93,7 +93,12 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
         let mut args = line.command.resolve(&line.words);
         for (name, value) in &line.options {
             let key = name.trim_start_matches('-').to_owned();
-            args.insert(key, Value::from(echo(value)));
+            let value = if line.command.switches().contains(&name.as_str()) {
+                Value::Bool(true)
+            } else {
+                Value::from(echo(value))
+            };
+            args.insert(key, value);
         }
         (line.command.leaf().path.as_str(), args)
     };

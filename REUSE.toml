@@ -48,7 +48,7 @@ SPDX-License-Identifier = "BSD-2-Clause"
 [[annotations]]
 path = ["crates/contexts/engine/application/compat/tests/corpus/kopf.cases"]
 precedence = "override"
-SPDX-FileCopyrightText = "Copyright (c) 2020-2025 Sergey Vasilyev <nolar@nolar.info>"
+SPDX-FileCopyrightText = ["Copyright (c) 2020-2025 Sergey Vasilyev <nolar@nolar.info>", "Copyright (c) 2019-2020 Zalando SE"]
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]

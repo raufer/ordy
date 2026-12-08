@@ -26,8 +26,9 @@ struct Element {
 /// # Errors
 ///
 /// Why the contract is not judged: a container outside the root packages,
-/// a layer that is not optional and that the codebase does not hold, or
-/// an `exhaustive` contract, whose bound this version does not judge.
+/// a layer that is not optional and that the codebase does not hold, a
+/// module in two layers, as grimp refuses it, or an `exhaustive`
+/// contract, whose bound this version does not judge.
 pub(super) fn layered<R: Role>(
     modules: &Modules<'_, '_, R>,
     session: &Session,
@@ -58,6 +59,9 @@ pub(super) fn layered<R: Role>(
                 ));
             }
         }
+    }
+    if let Some(why) = twice(&tails) {
+        return Err(why);
     }
     if form.exhaustive {
         return Err("it is exhaustive: that every child of a container is in a layer is a bound, which this version does not judge".to_owned());
@@ -106,6 +110,25 @@ pub(super) fn independent<R: Role>(
         independent: true,
     };
     of_elements(modules, session, id, None, &[layer])
+}
+
+/// Returns why `tails` may not be layers, in grimp's words, where a module
+/// stands in more than one of them; none where none does.
+fn twice(tails: &[&Tail]) -> Option<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut twice = std::collections::BTreeSet::new();
+    for tail in tails {
+        if !seen.insert(tail.name.as_str()) {
+            twice.insert(tail.name.as_str());
+        }
+    }
+    (!twice.is_empty()).then(|| {
+        let listed: Vec<String> = twice.iter().map(|name| format!("'{name}'")).collect();
+        format!(
+            "Modules can only belong to one layer, but the following appear in more than one: {}.",
+            listed.join(", ")
+        )
+    })
 }
 
 /// Returns why `container` may not hold layers, in import-linter's words.

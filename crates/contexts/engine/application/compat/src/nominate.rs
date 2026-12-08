@@ -61,7 +61,9 @@ fn named<R: Role>(
 /// Returns the packages of `form` whose children are judged, in the order
 /// that import-linter visits them: each ancestor in the order of their
 /// names, and below it each child, to the depth, but those skipped; a
-/// package with fewer than two children is visited and not judged.
+/// package with fewer than two children is visited and not judged, and a
+/// package that two ancestors reach is judged once, where it is first
+/// reached.
 ///
 /// # Errors
 ///
@@ -93,6 +95,8 @@ pub(crate) fn packages<R: Role>(
     for ancestor in &ancestors {
         visit(modules, ancestor, form.depth, &skipped, &mut packages);
     }
+    let mut seen = BTreeSet::new();
+    packages.retain(|package| seen.insert(package.clone()));
     Ok(packages)
 }
 

@@ -119,8 +119,8 @@ fn the_six_codes_are_spelt_as_the_page_spells_them_and_each_sets_its_own_exit_cl
 /// Scenario: every reason of the registry is asked for its name, its code and the keys of its details.
 ///
 /// Expected behavior:
-/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector`, `names_nothing`, `no_contract_file` and `invalid_contract_file`, in that order;
-/// - `unknown_command`, `unknown_option`, `invalid_setting`, `invalid_word`, `invalid_option_use` and `missing_option` have the code `usage`; `unknown_name`, `unknown_folder`, `no_repository` and `no_contract_file` the code `not_found`; `inside_repository`, `bare_repository`, `invalid_point`, `invalid_selector`, `names_nothing` and `invalid_contract_file` the code `invalid_input`; and `unreadable_folder`, `not_a_tree` and `unbuilt_graph` the code `generic`;
+/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector`, `names_nothing`, `no_such_revision`, `shallow_history`, `missing_objects`, `invalid_path`, `no_contract_file`, `invalid_contract_file` and `no_reading`, in that order;
+/// - `unknown_command`, `unknown_option`, `invalid_setting`, `invalid_word`, `invalid_option_use`, `missing_option` and `no_reading` have the code `usage`; `unknown_name`, `unknown_folder`, `no_repository`, `no_such_revision`, `shallow_history` and `no_contract_file` the code `not_found`; `inside_repository`, `bare_repository`, `invalid_point`, `invalid_selector`, `names_nothing`, `invalid_path` and `invalid_contract_file` the code `invalid_input`; and `unreadable_folder`, `not_a_tree`, `unbuilt_graph` and `missing_objects` the code `generic`;
 /// - each declares the keys that the page's table gives it.
 #[test]
 fn every_reason_has_the_page_s_code_and_declared_keys() {
@@ -194,6 +194,7 @@ fn every_reason_has_the_page_s_code_and_declared_keys() {
                 Code::InvalidInput,
                 vec!["file", "why"]
             ),
+            ("no_reading", Code::Usage, vec!["option"]),
         ]
     );
     for reason in Reason::ALL {
@@ -236,6 +237,7 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::InvalidPath => Refusal::invalid_path("a", "b", "c", "d"),
             Reason::NoContractFile => Refusal::no_contract_file("a", "b"),
             Reason::InvalidContractFile => Refusal::invalid_contract_file("a", "b"),
+            Reason::NoReading => Refusal::no_reading("a"),
         };
 
         let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();

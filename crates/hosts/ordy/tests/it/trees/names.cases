@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A file whose name is no identifier is a module, named from its path.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case A1-migrations
+path .
+file shop/__init__.py
+file shop/models.py
+| import shop.utils
+file shop/utils.py
+file shop/migrations/__init__.py
+file shop/migrations/env.py
+| import shop.migrations.utils
+file shop/migrations/utils.py
+file shop/migrations/versions/__init__.py
+file shop/migrations/versions/0001_initial.py
+| from shop.migrations import utils
+| import shop.models
+file shop/migrations/versions/0002_more-things.py
+| import shop.utils
+file shop/vendor/__init__.py
+file shop/vendor/unicode10-0-0.py
+| import shop.models
+file .importlinter
+| [importlinter]
+| root_package = shop
+|
+| [importlinter:contract:migrations]
+| name = migrations layered
+| type = layers
+| containers =
+|     shop.migrations
+| layers =
+|     versions
+|     env
+|     utils
+|
+| [importlinter:contract:vendor]
+| name = vendor not models
+| type = forbidden
+| source_modules =
+|     shop.vendor
+| forbidden_modules =
+|     shop.models
+|
+| [importlinter:contract:low]
+| name = utils not migrations
+| type = layers
+| layers =
+|     shop.migrations
+|     shop.utils
+|
+| [importlinter:contract:cycles]
+| name = shop siblings
+| type = acyclic_siblings
+| ancestors =
+|     shop
+contract migrations kept
+ignored 0
+contract vendor broken
+pair shop.vendor shop.models 1
+ignored 0
+contract low kept
+ignored 0
+contract cycles kept
+ignored 0
+end

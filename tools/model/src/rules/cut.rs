@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A cut: edges that a rule's routes and what its members name do not follow, each given by its two ends (1.35 to 1.37 of `docs/spec/rules.md`).
+//! A cut: edges that a rule's routes and what its members name do not follow, each given by its two ends (1.35 and 1.36 of `docs/spec/rules.md`).
 
 use std::collections::BTreeSet;
 

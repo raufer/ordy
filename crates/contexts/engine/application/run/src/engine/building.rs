@@ -154,13 +154,6 @@ pub(super) fn answered(
     Ok(build::profiled(&snapshot, &said, &linked, revision))
 }
 
-/// Returns the graph that `builder` holds, frozen and opened to be asked:
-/// the one place where a graph is opened, so that a graph kept between
-/// questions changes this alone.
-///
-/// # Errors
-///
-/// The [`BuildError`] of a content that makes no graph.
 /// The key under `[tool]` of a `pyproject.toml` that holds import-linter's options.
 const TOOL: &str = "importlinter";
 
@@ -177,7 +170,10 @@ fn contracts(
     folder: &str,
     named: Option<&str>,
 ) -> Result<(String, Options), Unchecked> {
-    let looked: Vec<&str> = named.map_or_else(|| FILES.to_vec(), |named| vec![named]);
+    let named = named.map(from_top);
+    let looked: Vec<&str> = named
+        .as_deref()
+        .map_or_else(|| FILES.to_vec(), |named| vec![named]);
     for name in &looked {
         let Ok(path) = TreePath::new(name.as_bytes()) else {
             continue;
@@ -211,6 +207,28 @@ fn contracts(
     })
 }
 
+/// Returns the path from the top that `named` gives, as a file is opened
+/// by it from the top: its parts `.` and its empty parts dropped. A path
+/// from the root of the file system is kept as it is, and names no file
+/// of the tree.
+fn from_top(named: &str) -> String {
+    if named.starts_with('/') {
+        return named.to_owned();
+    }
+    named
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Returns the graph that `builder` holds, frozen and opened to be asked:
+/// the one place where a graph is opened, so that a graph kept between
+/// questions changes this alone.
+///
+/// # Errors
+///
+/// The [`BuildError`] of a content that makes no graph.
 fn opened(builder: Builder) -> Result<Snapshot, BuildError> {
     builder.freeze()
 }
@@ -406,13 +424,20 @@ where
             .map_err(|refused| unanswered(folder, refused))?;
         // The file is read before the graph is built, as import-linter reads it, so that a check with no contracts builds nothing.
         let (file, options) = contracts(&tree, &self.outside.projects, folder, file)?;
-        let (snapshot, _, _) = self.built(folder, &tree, asked.roots())?;
-        let report = compat::check(&Graph::<Head>::of(&snapshot), &options).map_err(|why| {
-            Unchecked::Unread {
+        let (snapshot, _, linked) = self.built(folder, &tree, asked.roots())?;
+        // The roots, in their order, stand for Python's path, on which grimp finds the root packages.
+        let folders: Vec<String> = linked
+            .found
+            .roots()
+            .into_iter()
+            .map(|root| root.folder)
+            .collect();
+        let graph = Graph::<Head>::of(&snapshot);
+        let report =
+            compat::check(&graph, &folders, &options).map_err(|why| Unchecked::Unread {
                 file: file.clone(),
                 why,
-            }
-        })?;
+            })?;
         Ok(Checked { file, report })
     }
 }

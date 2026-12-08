@@ -108,11 +108,13 @@ pub enum Reason {
     NoContractFile,
     /// The file of import-linter's contracts does not read as import-linter reads it.
     InvalidContractFile,
+    /// `check` is asked with no reading of the contracts chosen.
+    NoReading,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -136,6 +138,7 @@ impl Reason {
         Self::InvalidPath,
         Self::NoContractFile,
         Self::InvalidContractFile,
+        Self::NoReading,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -165,6 +168,7 @@ impl Reason {
             Self::InvalidPath => "invalid_path",
             Self::NoContractFile => "no_contract_file",
             Self::InvalidContractFile => "invalid_contract_file",
+            Self::NoReading => "no_reading",
         }
     }
 
@@ -183,7 +187,8 @@ impl Reason {
             | Self::InvalidSetting
             | Self::InvalidWord
             | Self::InvalidOptionUse
-            | Self::MissingOption => Code::Usage,
+            | Self::MissingOption
+            | Self::NoReading => Code::Usage,
             Self::UnknownName
             | Self::UnknownFolder
             | Self::NoRepository
@@ -240,6 +245,7 @@ impl Reason {
             Self::InvalidContractFile => {
                 "The file of import-linter's contracts does not read as import-linter reads it."
             }
+            Self::NoReading => "No reading of the contracts was chosen.",
             Self::NoSuchRevision => "The repository's history holds no revision of this name.",
             Self::ShallowHistory => {
                 "The repository's history is cut, as a shallow clone's is, and holds no revision of this name."
@@ -318,6 +324,9 @@ impl Reason {
                 "Write the contracts in `setup.cfg`, `.importlinter` or `pyproject.toml` at the repository's top, as import-linter reads them, or name their file with `--config`."
             }
             Self::InvalidContractFile => "Mend the file as `why` says, and check again.",
+            Self::NoReading => {
+                "Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading."
+            }
         }
     }
 
@@ -382,7 +391,8 @@ impl Reason {
             | Self::MissingObjects
             | Self::InvalidPath
             | Self::NoContractFile
-            | Self::InvalidContractFile => self.asked_details(),
+            | Self::InvalidContractFile
+            | Self::NoReading => self.asked_details(),
         }
     }
 
@@ -429,6 +439,7 @@ impl Reason {
                     "Why it does not read, in import-linter's words where it has them.",
                 ),
             ],
+            Self::NoReading => &[("option", "The option that chooses the reading, `--compat`.")],
             Self::UnknownCommand
             | Self::UnknownOption
             | Self::UnknownName

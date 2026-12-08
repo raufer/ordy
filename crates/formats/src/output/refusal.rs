@@ -140,6 +140,12 @@ impl Refusal {
         Self::of(Reason::MissingOption, &[option])
     }
 
+    /// Returns the refusal of `check` asked with no reading chosen: `option` is the option that chooses one.
+    #[must_use]
+    pub fn no_reading(option: &str) -> Self {
+        Self::of(Reason::NoReading, &[option])
+    }
+
     /// Returns the refusal of a value of `option` that is no point.
     #[must_use]
     pub fn invalid_point(option: &str, value: &str) -> Self {

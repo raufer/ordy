@@ -113,21 +113,22 @@ fn golden(case: &str, form: Form) -> PathBuf {
 
 /// Every answer of the leaf `check` is its golden, in the form of the line and in import-linter's report, and exits as import-linter exits.
 ///
-/// Scenario: on the program's tree, five cases are answered twice, as they are and with `--human`: `check`, whose one contract is kept; `check /work/broken`, two contracts broken and one not judged; `check /work/twice`, one id given to two kept contracts; `check shop`, which holds no file of contracts; and `describe check`; each text is compared with its golden.
+/// Scenario: on the program's tree, six cases are answered twice, as they are and with `--human`: `check --compat`, whose one contract is kept; `check --compat /work/broken`, two contracts broken and one not judged; `check --compat /work/twice`, one id given to two kept contracts; `check --compat shop`, which holds no file of contracts; `check`, with no reading chosen; and `describe check`; each text is compared with its golden.
 ///
 /// Expected behavior:
 /// - the line is the golden under `goldens/check/json/`, and the rendering the golden under `goldens/check/human/`, to the byte;
-/// - the exit is `0` where every contract is kept and no id is given twice, `1` for `/work/broken` and `/work/twice`, though each is a result, and `3` for the repository with no file of contracts, in both forms;
+/// - the exit is `0` where every contract is kept and no id is given twice, `1` for `/work/broken` and `/work/twice`, though each is a result, `3` for the repository with no file of contracts, and `2` with no reading chosen, in both forms;
 /// - the line goes to standard output, and the rendering to standard output for a result and to standard error for the refusal.
 #[test]
 fn every_answer_of_the_leaf_check_is_its_golden_and_exits_as_import_linter_exits() {
     let tree = crate::profile::program();
     let overwrite = std::env::var("GOLDENS").is_ok_and(|value| value == "overwrite");
-    let cases: [(&str, &[&str], u8, bool); 5] = [
-        ("kept", &["check"], 0, false),
-        ("broken", &["check", "/work/broken"], 1, false),
-        ("twice", &["check", "/work/twice"], 1, false),
-        ("no-contract-file", &["check", "shop"], 3, true),
+    let cases: [(&str, &[&str], u8, bool); 6] = [
+        ("kept", &["check", "--compat"], 0, false),
+        ("broken", &["check", "--compat", "/work/broken"], 1, false),
+        ("twice", &["check", "--compat", "/work/twice"], 1, false),
+        ("no-contract-file", &["check", "--compat", "shop"], 3, true),
+        ("no-reading", &["check"], 2, true),
         ("described", &["describe", "check"], 0, false),
     ];
     let mut differ = Vec::new();

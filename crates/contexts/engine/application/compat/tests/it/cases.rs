@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{Builder, Certainty, Graph, Head, Kind, Loads, Snapshot};
-use ordy_compat::{Given, Verdict, check, options};
+use ordy_compat::{Given, Verdict, check_modules, options};
 
 /// One recorded case.
 #[derive(Default)]
@@ -27,8 +27,8 @@ pub(crate) struct Case {
     /// The pairs that break it, importer and imported.
     pub(crate) pairs: BTreeSet<(String, String)>,
     /// The imports nominated to break cycles: package, importer, imported
-    /// and how many.
-    pub(crate) cycles: BTreeSet<(String, String, String, usize)>,
+    /// and how many, as import-linter's set gave them.
+    pub(crate) cycles: Vec<(String, String, String, usize)>,
     /// How many imports its ignored imports left out.
     pub(crate) ignored: Option<usize>,
 }
@@ -114,7 +114,7 @@ pub(crate) fn read(text: &str) -> Recorded {
             }
             "cycle" => {
                 let parts: Vec<&str> = rest.split(' ').collect();
-                held.cycles.insert((
+                held.cycles.push((
                     parts[0].to_owned(),
                     parts[1].to_owned(),
                     parts[2].to_owned(),
@@ -248,7 +248,7 @@ pub(crate) fn differs(case: &Case, graphs: &BTreeMap<String, Listed>) -> Option<
     let snapshot = built(modules);
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let read = options(&Given::Ini(ini(case, modules))).unwrap().unwrap();
-    let report = match check(&graph, &read) {
+    let report = match check_modules(&graph, &read) {
         Ok(report) => report,
         Err(why) => {
             return (case.verdict != "invalid").then(|| format!("{}: refused: {why}", case.name));
@@ -265,7 +265,7 @@ pub(crate) fn differs(case: &Case, graphs: &BTreeMap<String, Listed>) -> Option<
         .iter()
         .map(|pair| (pair.importer.clone(), pair.imported.clone()))
         .collect();
-    let cycles: BTreeSet<(String, String, String, usize)> = checked
+    let cycles: Vec<(String, String, String, usize)> = checked
         .cycles
         .iter()
         .map(|cycle| {
@@ -291,8 +291,10 @@ pub(crate) fn differs(case: &Case, graphs: &BTreeMap<String, Listed>) -> Option<
     } else {
         case.verdict.as_str()
     };
+    let mut reported = case.cycles.clone();
+    reported.sort();
     let same = verdict == expected
-        && (verdict == "invalid" || (pairs == case.pairs && cycles == case.cycles && ignored));
+        && (verdict == "invalid" || (pairs == case.pairs && cycles == reported && ignored));
     (!same).then(|| {
         format!(
             "{}: import-linter {} {:?} {:?} {:?}, compat {verdict} {pairs:?} {cycles:?} {} {:?}",

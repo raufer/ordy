@@ -51,7 +51,7 @@ pub struct Asking<'a> {
     /// The words after the leaf's path, as they were given, whole.
     pub words: &'a [String],
     /// The leaf's own options that were given, each with its value, as
-    /// they were given, whole, in their order.
+    /// they were given, whole, in their order; a switch with an empty one.
     pub options: &'a [(String, String)],
 }
 
@@ -66,6 +66,7 @@ pub struct Command {
     run: Arc<Asks>,
     refusing: Vec<(Reason, &'static str)>,
     taking: &'static [&'static str],
+    switching: &'static [&'static str],
     here: &'static [Reason],
     failing: Option<fn(&Value) -> bool>,
 }
@@ -105,6 +106,7 @@ impl Command {
             run: Arc::new(run),
             refusing: Vec::new(),
             taking: &[],
+            switching: &[],
             here: &[],
             failing: None,
         }
@@ -115,6 +117,14 @@ impl Command {
     #[must_use]
     pub const fn taking(mut self, options: &'static [&'static str]) -> Self {
         self.taking = options;
+        self
+    }
+
+    /// Returns the command, taking `switches` as its own: options that it
+    /// takes with no value, each given as its word alone.
+    #[must_use]
+    pub const fn switching(mut self, switches: &'static [&'static str]) -> Self {
+        self.switching = switches;
         self
     }
 
@@ -138,6 +148,12 @@ impl Command {
     #[must_use]
     pub const fn takes(&self) -> &'static [&'static str] {
         self.taking
+    }
+
+    /// Returns the switches that the command takes as its own, each with no value.
+    #[must_use]
+    pub const fn switches(&self) -> &'static [&'static str] {
+        self.switching
     }
 
     /// Returns the command, stating that `line` provokes the refusal `reason`.

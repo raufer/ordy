@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! grimp 3.20's module table, read from the graph's files: the folders that each root package is found in on a path of the graph's roots, as `importlib.util.find_spec` finds them, and the modules that grimp's finder names in them (3.5 of `docs/spec/compat.md`).
+
+use std::collections::BTreeMap;
+
+use graph::{FileId, Graph, Role, TOP};
+
+/// What a dotted name is found to be on the path, as Python's path finder
+/// finds it.
+enum Spec {
+    /// A regular package: its one folder.
+    Regular(String),
+    /// A module's own file.
+    Module,
+    /// A namespace package: its portions, in the path's order.
+    Namespace(Vec<String>),
+}
+
+/// grimp's modules: each by its name, with the files that give it, none
+/// for a namespace package; and the name of each file that grimp reads.
+pub(crate) struct Table<R: Role> {
+    /// Each module, by its name, with the files that give it.
+    pub(crate) modules: BTreeMap<String, Vec<FileId<R>>>,
+    /// Each file that grimp reads, with its module's name.
+    pub(crate) names: BTreeMap<FileId<R>, String>,
+}
+
+/// The graph's files by their paths, as a folder's walk meets them.
+struct Paths<'bytes, R: Role> {
+    /// Each file, by its path.
+    files: BTreeMap<&'bytes str, FileId<R>>,
+}
+
+/// Returns `name` in the folder `folder`, the top standing for itself.
+fn joined(folder: &str, name: &str) -> String {
+    if folder == TOP {
+        name.to_owned()
+    } else {
+        format!("{folder}/{name}")
+    }
+}
+
+/// Returns whether grimp reads `file`, a file's name, as a module's: no
+/// hidden file, one that ends in `.py`, and no other dot.
+fn python(file: &str) -> bool {
+    let extension = file.rsplit_once('.').map(|(_, extension)| extension);
+    !file.starts_with('.') && extension == Some("py") && file.matches('.').count() == 1
+}
+
+impl<'bytes, R: Role> Paths<'bytes, R> {
+    /// Returns whether a file stands at `path`.
+    fn holds(&self, path: &str) -> bool {
+        self.files.contains_key(path)
+    }
+
+    /// Returns the files under the folder `folder`, by their path from it,
+    /// in the order of their paths.
+    fn under<'paths>(
+        &'paths self,
+        folder: &str,
+    ) -> impl Iterator<Item = (&'bytes str, FileId<R>)> + 'paths {
+        let prefix = if folder == TOP {
+            String::new()
+        } else {
+            format!("{folder}/")
+        };
+        self.files
+            .range::<str, _>((
+                std::ops::Bound::Included(prefix.as_str()),
+                std::ops::Bound::Unbounded,
+            ))
+            .map_while(move |(path, file)| Some((path.strip_prefix(prefix.as_str())?, *file)))
+    }
+
+    /// Returns what `name` is on the path `folders`, as `find_spec` finds
+    /// it, with whether the package above it has a file, as a regular
+    /// package has; none where it is not found, or where a part above it
+    /// is a module.
+    fn spec(&self, folders: &[String], name: &str) -> Option<(Spec, bool)> {
+        let parts: Vec<&str> = name.split('.').collect();
+        let mut search = folders.to_vec();
+        let mut above = false;
+        for (at, part) in parts.iter().enumerate() {
+            if part.is_empty() {
+                return None;
+            }
+            let mut found = None;
+            let mut portions = Vec::new();
+            for folder in &search {
+                let place = joined(folder, part);
+                if self.holds(&joined(&place, "__init__.py")) {
+                    found = Some(Spec::Regular(place));
+                    break;
+                }
+                if self.holds(&format!("{place}.py")) {
+                    found = Some(Spec::Module);
+                    break;
+                }
+                if self.under(&place).next().is_some() {
+                    portions.push(place);
+                }
+            }
+            let spec =
+                found.or_else(|| (!portions.is_empty()).then_some(Spec::Namespace(portions)))?;
+            if at + 1 == parts.len() {
+                return Some((spec, above));
+            }
+            above = !matches!(spec, Spec::Namespace(_));
+            search = match spec {
+                Spec::Regular(folder) => vec![folder],
+                Spec::Namespace(portions) => portions,
+                Spec::Module => return None,
+            };
+        }
+        None
+    }
+
+    /// Gives `table` the modules that grimp's finder names in `folder`, a
+    /// folder of the root package `name`: each file of a folder that a
+    /// walk from it meets, and each folder above such a file that is
+    /// outside every package with an `__init__.py`, a namespace package. A
+    /// folder whose name is no identifier is not walked, nor is one with
+    /// no `__init__.py` inside such a package.
+    fn walk(&self, name: &str, folder: &str, table: &mut Table<R>) {
+        for (path, file) in self.under(folder) {
+            let mut parts: Vec<&str> = path.split('/').collect();
+            let Some(own) = parts.pop() else {
+                continue;
+            };
+            let mut place = folder.to_owned();
+            let mut portion = false;
+            let mut namespaces = Vec::new();
+            let mut walked = true;
+            for at in 0..=parts.len() {
+                if let Some(part) = at.checked_sub(1).and_then(|before| parts.get(before)) {
+                    if !facts::identifier(part) {
+                        walked = false;
+                        break;
+                    }
+                    place = joined(&place, part);
+                }
+                let init = self.holds(&joined(&place, "__init__.py"));
+                if portion && !init {
+                    walked = false;
+                    break;
+                }
+                portion |= init;
+                if !portion {
+                    namespaces.push(at);
+                }
+            }
+            let Some(stem) = own.strip_suffix(".py").filter(|_| walked && python(own)) else {
+                continue;
+            };
+            let named = |taken: usize| {
+                std::iter::once(name)
+                    .chain(parts.iter().take(taken).copied())
+                    .collect::<Vec<_>>()
+                    .join(".")
+            };
+            let mut module = named(parts.len());
+            if stem != "__init__" {
+                module = format!("{module}.{stem}");
+            }
+            table.modules.entry(module.clone()).or_default().push(file);
+            table.names.entry(file).or_insert(module);
+            for taken in namespaces {
+                table.modules.entry(named(taken)).or_default();
+            }
+        }
+    }
+}
+
+impl<R: Role> Table<R> {
+    /// Returns grimp's modules of the root packages `roots` on the path of
+    /// the folders `folders`, in their order, from the files of `graph`.
+    ///
+    /// # Errors
+    ///
+    /// Where import-linter 2.15 or grimp 3.20 stops, in its words: a root
+    /// package that is a module, one not found on the path, or one inside
+    /// a regular package, for which grimp has no words.
+    pub(crate) fn of(
+        graph: &Graph<'_, R>,
+        folders: &[String],
+        roots: &[String],
+    ) -> Result<Self, String> {
+        let paths = Paths {
+            files: graph
+                .files()
+                .filter_map(|file| Some((graph.path(file)?, file)))
+                .collect(),
+        };
+        let specs: Vec<Option<(Spec, bool)>> =
+            roots.iter().map(|root| paths.spec(folders, root)).collect();
+        for (root, spec) in roots.iter().zip(&specs) {
+            if let Some((Spec::Module, _)) = spec {
+                return Err(format!(
+                    "'{root}' is a module, not a package. root_packages should only contain packages (directories with __init__.py), not individual .py files."
+                ));
+            }
+        }
+        let mut table = Self {
+            modules: BTreeMap::new(),
+            names: BTreeMap::new(),
+        };
+        for (root, spec) in roots.iter().zip(specs) {
+            let portions = match spec {
+                None | Some((Spec::Module, _)) => {
+                    return Err(format!(
+                        "Could not find package '{root}' in your Python path."
+                    ));
+                }
+                Some((Spec::Regular(_), true)) => {
+                    return Err(format!(
+                        "'{root}' is not a top level package: the package above it is a regular one."
+                    ));
+                }
+                Some((Spec::Regular(folder), false)) => vec![folder],
+                Some((Spec::Namespace(portions), _)) => portions,
+            };
+            for folder in portions {
+                paths.walk(root, &folder, &mut table);
+            }
+        }
+        Ok(table)
+    }
+
+    /// Returns whether grimp holds the module `name`.
+    pub(crate) fn holds(&self, name: &str) -> bool {
+        self.modules.contains_key(name)
+    }
+
+    /// Returns whether a module of grimp's stands below `name`.
+    pub(crate) fn parent(&self, name: &str) -> bool {
+        let prefix = format!("{name}.");
+        self.modules
+            .range::<str, _>((
+                std::ops::Bound::Included(prefix.as_str()),
+                std::ops::Bound::Unbounded,
+            ))
+            .next()
+            .is_some_and(|(held, _)| held.starts_with(&prefix))
+    }
+}

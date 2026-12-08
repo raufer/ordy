@@ -296,6 +296,15 @@
         "file": "The file of contracts, by its path from the repository's top.",
         "why": "Why it does not read, in import-linter's words where it has them."
       }
+    },
+    {
+      "name": "no_reading",
+      "code": "usage",
+      "message": "No reading of the contracts was chosen.",
+      "fix": "Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading.",
+      "details": {
+        "option": "The option that chooses the reading, `--compat`."
+      }
     }
   ]
 }

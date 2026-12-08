@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use graph::{Graph, Head};
-use ordy_compat::{Given, check, options};
+use ordy_compat::{Given, check_modules, options};
 use ports::{Tool, Value};
 
 use super::cases::{Listed, built};
@@ -76,8 +76,8 @@ fn a_pyproject_s_contracts_are_judged_as_the_same_contracts_in_the_ini_form() {
 
     let from_toml = options(&Given::Toml(Some(tool))).unwrap().unwrap();
     let from_ini = options(&Given::Ini(ini.to_owned())).unwrap().unwrap();
-    let toml_report = check(&graph, &from_toml).unwrap();
-    let ini_report = check(&graph, &from_ini).unwrap();
+    let toml_report = check_modules(&graph, &from_toml).unwrap();
+    let ini_report = check_modules(&graph, &from_ini).unwrap();
     let empty = options(&Given::Toml(Some(Tool::new()))).unwrap();
 
     assert_eq!(toml_report, ini_report);

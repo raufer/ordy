@@ -71,7 +71,7 @@ impl Expression {
 /// Where it is a list, or neither.
 pub(crate) fn text(raw: &Raw) -> Result<String, Refused> {
     match raw {
-        Raw::One(one) => Ok(one.clone()),
+        Raw::One(one) | Raw::Number(one) => Ok(one.clone()),
         Raw::Many(_) | Raw::Neither => {
             Err("Expected a single value, got multiple values.".to_owned())
         }
@@ -93,15 +93,32 @@ pub(crate) fn boolean(raw: &Raw) -> Result<bool, Refused> {
 }
 
 /// Returns `raw` as a whole number no lower than `minimum`, as Python's
-/// `int` reads a text: white space at either end, a sign, digits and `_`
-/// between them.
+/// `int` reads it: a text with white space at either end, a sign, digits
+/// and `_` between them; and a TOML number as `int` reads the value that
+/// `tomllib` gives, an integer in any base as itself and a float cut
+/// toward zero.
 ///
 /// # Errors
 ///
 /// Where it is no single value, no whole number, or lower.
 pub(crate) fn whole(raw: &Raw, minimum: i64) -> Result<i64, Refused> {
     let value = text(raw)?;
-    let digits = strip(&value);
+    let parsed = match raw {
+        Raw::Number(written) => toml_int(written),
+        Raw::One(_) | Raw::Many(_) | Raw::Neither => python_int(strip(&value)),
+    };
+    let Some(number) = parsed else {
+        return Err(format!("'{value}' is not an integer."));
+    };
+    if number < minimum {
+        return Err(format!("Must be >= {minimum}."));
+    }
+    Ok(number)
+}
+
+/// Returns the whole number that Python's `int` reads from `digits`: a
+/// sign, then digits with `_` between them; none for any other text.
+fn python_int(digits: &str) -> Option<i64> {
     let (negative, digits) = match digits.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, digits.strip_prefix('+').unwrap_or(digits)),
@@ -111,17 +128,38 @@ pub(crate) fn whole(raw: &Raw, minimum: i64) -> Result<i64, Refused> {
         && !digits.ends_with('_')
         && !digits.contains("__")
         && digits.chars().all(|c| c.is_ascii_digit() || c == '_');
-    let parsed = well_made
+    well_made
         .then(|| digits.replace('_', "").parse::<i64>().ok())
         .flatten()
-        .map(|number| if negative { -number } else { number });
-    let Some(number) = parsed else {
-        return Err(format!("'{value}' is not an integer."));
-    };
-    if number < minimum {
-        return Err(format!("Must be >= {minimum}."));
+        .map(|number| if negative { -number } else { number })
+}
+
+/// Returns the whole number that Python's `int` makes of the TOML number
+/// `written`, as the file writes it: an integer, in base 10, 16, 8 or 2,
+/// as itself, and a float that is finite cut toward zero; none for a
+/// float that is not, or a date or a time.
+fn toml_int(written: &str) -> Option<i64> {
+    let digits = written.replace('_', "");
+    let based = [("0x", 16), ("0o", 8), ("0b", 2)]
+        .into_iter()
+        .find_map(|(prefix, base)| Some((digits.strip_prefix(prefix)?, base)));
+    if let Some((rest, base)) = based {
+        return i64::from_str_radix(rest, base).ok();
     }
-    Ok(number)
+    if let Some(number) = python_int(&digits) {
+        return Some(number);
+    }
+    let cut = digits
+        .parse::<f64>()
+        .ok()
+        .filter(|float| float.is_finite())?
+        .trunc();
+    let fits = (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&cut);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the float is whole and within the range of an i64, which the line above asks"
+    )]
+    fits.then_some(cut as i64)
 }
 
 /// Returns `raw` as an alert level, the default where it is blank.
@@ -135,8 +173,8 @@ pub(crate) fn alerting(raw: &Raw) -> Result<Alerting, Refused> {
         "" | "error" => Ok(Alerting::Error),
         "warn" => Ok(Alerting::Warn),
         "none" => Ok(Alerting::Silent),
-        _ => Err(format!(
-            "'{value}' is not a valid choice. Valid choices are 'error', 'warn' or 'none'."
+        other => Err(format!(
+            "Invalid value '{other}': expected 'none', 'warn' or 'error'."
         )),
     }
 }
@@ -146,7 +184,7 @@ pub(crate) fn alerting(raw: &Raw) -> Result<Alerting, Refused> {
 #[must_use]
 pub(crate) fn items(raw: &Raw) -> Vec<String> {
     let all = match raw {
-        Raw::One(one) => vec![one.clone()],
+        Raw::One(one) | Raw::Number(one) => vec![one.clone()],
         Raw::Many(many) => many.clone(),
         Raw::Neither => Vec::new(),
     };

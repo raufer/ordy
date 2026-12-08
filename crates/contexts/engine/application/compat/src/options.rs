@@ -19,6 +19,10 @@ pub(crate) enum Raw {
     One(String),
     /// A list of texts, in their order.
     Many(Vec<String>),
+    /// A number, a date or a time of a TOML file, as the file writes it:
+    /// one text, save to a field of a whole number, which reads it as
+    /// Python's `int` reads the value that `tomllib` gives.
+    Number(String),
     /// A value that is neither, as a table within a contract's table: no
     /// option reads it.
     Neither,
@@ -64,7 +68,8 @@ impl Raw {
         match value {
             Value::List(items) => Self::Many(items.iter().filter_map(Self::text).collect()),
             Value::Table(_) => Self::Neither,
-            Value::Text(_) | Value::Boolean(_) | Value::Written(_) => {
+            Value::Written(written) => Self::Number(written.clone()),
+            Value::Text(_) | Value::Boolean(_) => {
                 Self::text(value).map_or(Self::Neither, Self::One)
             }
         }
@@ -115,7 +120,7 @@ impl Options {
                     .map(|(key, value)| (key, Raw::of_ini(&value))),
             );
             let id = match options.get("id") {
-                Some(Raw::One(id)) => Some(id.clone()),
+                Some(Raw::One(id) | Raw::Number(id)) => Some(id.clone()),
                 Some(Raw::Many(_) | Raw::Neither) | None => None,
             };
             contracts.push(Declared { id, options });
@@ -152,7 +157,7 @@ impl Options {
                         }
                     };
                     let id = match options.get("id") {
-                        Some(Raw::One(id)) => Some(id.clone()),
+                        Some(Raw::One(id) | Raw::Number(id)) => Some(id.clone()),
                         Some(Raw::Many(_) | Raw::Neither) | None => None,
                     };
                     Declared { id, options }
@@ -163,22 +168,22 @@ impl Options {
         Some(Self { session, contracts })
     }
 
-    /// Returns the root packages that the session names: `root_packages`,
-    /// or else `root_package`, as import-linter makes the one the other.
+    /// Returns the root packages that the session names, as import-linter
+    /// 2.15 hands them to grimp: `root_packages`, a list as it is, an empty
+    /// line within it an empty name, or a text one name for each of its
+    /// characters, as Python iterates a text; else `root_package`, one
+    /// name.
     #[must_use]
     pub(crate) fn roots(&self) -> Vec<String> {
-        match self
-            .session
-            .get("root_packages")
-            .or_else(|| self.session.get("root_package"))
-        {
-            Some(Raw::One(one)) => vec![one.clone()],
-            Some(Raw::Many(many)) => many
-                .iter()
-                .map(|root| strip(root).to_owned())
-                .filter(|root| !root.is_empty())
-                .collect(),
-            Some(Raw::Neither) | None => Vec::new(),
+        match self.session.get("root_packages") {
+            Some(Raw::Many(many)) => many.clone(),
+            Some(Raw::One(one) | Raw::Number(one)) => one.chars().map(String::from).collect(),
+            Some(Raw::Neither) => Vec::new(),
+            None => match self.session.get("root_package") {
+                Some(Raw::One(one) | Raw::Number(one)) => vec![one.clone()],
+                Some(Raw::Many(many)) => many.clone(),
+                Some(Raw::Neither) | None => Vec::new(),
+            },
         }
     }
 
@@ -196,7 +201,7 @@ impl Options {
     #[must_use]
     pub(crate) fn custom(&self) -> Vec<String> {
         let listed = match self.session.get("contract_types") {
-            Some(Raw::One(one)) => vec![one.clone()],
+            Some(Raw::One(one) | Raw::Number(one)) => vec![one.clone()],
             Some(Raw::Many(many)) => many.clone(),
             Some(Raw::Neither) | None => Vec::new(),
         };

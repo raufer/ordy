@@ -8,28 +8,35 @@ use formats::{Effect, Leaf, Reason, compatible_schema};
 use serde_json::json;
 
 use crate::Command;
-use crate::check::args::{self, CONFIG};
+use crate::check::args::{self, COMPAT, CONFIG};
 use crate::check::run::failing;
 use crate::line::ECHO;
 
 /// The path of the leaf in the tree.
 pub(crate) const PATH: &str = "check";
 
-/// The command lines that the leaf states will be refused, each with its reason: those of `profile`, of the same folders; `shop`, a repository that holds no file of contracts; `app.py`, which `--config` names, a file that does not read as one; and `--config` with no file.
-const REFUSING: [(Reason, &str); 13] = [
-    (Reason::UnknownFolder, "ordy check nope"),
-    (Reason::NoRepository, "ordy check /tmp"),
-    (Reason::InsideRepository, "ordy check shop/billing"),
-    (Reason::BareRepository, "ordy check shop.git"),
-    (Reason::UnreadableFolder, "ordy check locked"),
-    (Reason::NotATree, "ordy check torn"),
-    (Reason::UnbuiltGraph, "ordy check odd"),
-    (Reason::NoContractFile, "ordy check shop"),
-    (Reason::InvalidContractFile, "ordy check --config app.py"),
-    (Reason::InvalidOptionUse, "ordy check --config"),
+/// The command lines that the leaf states will be refused, each with its reason: `check` with no reading chosen; then, with `--compat`, those of `profile`, of the same folders; `shop`, a repository that holds no file of contracts; `app.py`, which `--config` names, a file that does not read as one; `--config` with no file; and `--compat` given twice.
+const REFUSING: [(Reason, &str); 14] = [
+    (Reason::NoReading, "ordy check"),
+    (Reason::UnknownFolder, "ordy check --compat nope"),
+    (Reason::NoRepository, "ordy check --compat /tmp"),
+    (Reason::InsideRepository, "ordy check --compat shop/billing"),
+    (Reason::BareRepository, "ordy check --compat shop.git"),
+    (Reason::UnreadableFolder, "ordy check --compat locked"),
+    (Reason::NotATree, "ordy check --compat torn"),
+    (Reason::UnbuiltGraph, "ordy check --compat odd"),
+    (Reason::NoContractFile, "ordy check --compat shop"),
+    (
+        Reason::InvalidContractFile,
+        "ordy check --compat --config app.py",
+    ),
+    (Reason::InvalidOptionUse, "ordy check --compat --config"),
     (Reason::UnknownOption, "ordy check --nope"),
-    (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy check"),
-    (Reason::InvalidWord, "ordy check $'a\\xff'"),
+    (
+        Reason::InvalidSetting,
+        "ORDY_OUTPUT=loud ordy check --compat",
+    ),
+    (Reason::InvalidWord, "ordy check --compat $'a\\xff'"),
 ];
 
 /// Returns the leaf `check` as a command of a tree, which asks `engine`.
@@ -44,6 +51,10 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
                 "minLength": 1,
                 "maxLength": ECHO + 1
             },
+            "compat": {
+                "description": "Check in the compatible reading, as import-linter 2.15 judges the contracts: the one reading of this version, which the command line must choose.",
+                "type": "boolean"
+            },
             "config": {
                 "description": "The file of import-linter's contracts, by its path from the top; else the first of `setup.cfg`, `.importlinter` and `pyproject.toml` that holds them.",
                 "type": "string",
@@ -55,12 +66,12 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
     let leaf = Leaf {
         path: PATH.to_owned(),
         description: "Check a repository's import-linter contracts on its graph, as import-linter judges them, and exit 1 where one is not kept.".to_owned(),
-        template: "ordy check [<folder>] [--config <file>]".to_owned(),
+        template: "ordy check --compat [<folder>] [--config <file>]".to_owned(),
         parameters: serde_json::from_value(parameters).unwrap_or_default(),
         result: serde_json::from_value(compatible_schema()).unwrap_or_default(),
         examples: vec![
-            "ordy check".to_owned(),
-            "ordy check --config .importlinter".to_owned(),
+            "ordy check --compat".to_owned(),
+            "ordy check --compat --config .importlinter".to_owned(),
         ],
         effect: Effect::Read,
         errors: REFUSING.iter().map(|(reason, _)| *reason).collect(),
@@ -70,6 +81,7 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
             super::run::run(engine.as_ref(), asking, args)
         })
         .taking(&[CONFIG])
+        .switching(&[COMPAT])
         .failing(failing),
         |command, (reason, line)| command.refusing(*reason, line),
     )

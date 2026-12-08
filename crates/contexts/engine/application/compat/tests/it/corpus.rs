@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use graph::{Graph, Head};
-use ordy_compat::{Given, Verdict, check, options};
+use ordy_compat::{Given, Verdict, check_modules, options};
 
 use super::cases::{Listed, built};
 
@@ -17,8 +17,8 @@ struct Answer {
     verdict: String,
     /// The pairs, importer and imported.
     pairs: BTreeSet<(String, String)>,
-    /// The nominated imports: package, importer, imported and how many.
-    cycles: BTreeSet<(String, String, String, usize)>,
+    /// The nominated imports: package, importer, imported and how many, as a list.
+    cycles: Vec<(String, String, String, usize)>,
     /// How many imports its ignored imports left out.
     ignored: Option<usize>,
 }
@@ -78,7 +78,7 @@ fn read(text: &str) -> (Listed, Vec<Run>) {
             (false, "cycle") => {
                 let parts: Vec<&str> = rest.split(' ').collect();
                 let answer = runs.last_mut().unwrap().answers.last_mut().unwrap();
-                answer.cycles.insert((
+                answer.cycles.push((
                     parts[0].to_owned(),
                     parts[1].to_owned(),
                     parts[2].to_owned(),
@@ -113,7 +113,7 @@ fn differing(text: &str) -> (Vec<String>, usize) {
     let mut found = 0;
     for run in runs {
         let read = options(&Given::Ini(run.file.clone())).unwrap().unwrap();
-        let report = check(&graph, &read).unwrap();
+        let report = check_modules(&graph, &read).unwrap();
         assert_eq!(report.contracts.len(), run.answers.len(), "{}", run.label);
         let exhaustive: Vec<bool> = run
             .file
@@ -164,7 +164,11 @@ fn differing(text: &str) -> (Vec<String>, usize) {
                 Answer {
                     verdict: answer.verdict.clone(),
                     pairs: answer.pairs.clone(),
-                    cycles: answer.cycles.clone(),
+                    cycles: {
+                        let mut reported = answer.cycles.clone();
+                        reported.sort();
+                        reported
+                    },
                     ignored: answer.ignored,
                 }
             };
@@ -202,7 +206,7 @@ fn kopf_s_contracts_are_judged_as_import_linter_judged_them() {
 ///
 /// Expected behavior:
 /// - each contract of each reading is kept, broken or not judged where import-linter kept it, broke it or refused it, but each exhaustive `layers` contract, which is not judged;
-/// - each broken one is broken by the same pairs, or nominates the same imports between the same children, and each leaves out as many ignored imports;
+/// - each broken one is broken by the same pairs, or nominates the same imports between the same children, each once and in the order of import-linter's report, and each leaves out as many ignored imports;
 /// - the readings break contracts by some pairs, so that the pairs are held.
 #[test]
 fn usethis_s_contracts_are_judged_as_import_linter_judged_them() {

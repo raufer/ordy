@@ -4,8 +4,9 @@
 //! `given.rs` holds the file as read; `ini/` reads an INI file as Python's
 //! `configparser` does; `options.rs` takes the session's and each
 //! contract's options from it, or from a `pyproject.toml`'s table; `fields/` and `contract.rs` make each
-//! contract as import-linter does; `modules.rs` names the graph's files by
-//! their modules; `ignores.rs` reads ignored imports into a cut;
+//! contract as import-linter does; `table/` finds grimp's modules in the
+//! graph's files and makes the graph of them that contracts are judged on;
+//! `modules.rs` names that graph's files by their modules; `ignores.rs` reads ignored imports into a cut;
 //! `translate/` reads each contract into rules; `nominate.rs` ports grimp's
 //! nomination of the imports that break cycles; `check.rs` judges them all,
 //! and `report.rs` holds the answer.
@@ -20,9 +21,10 @@ mod modules;
 mod nominate;
 mod options;
 mod report;
+mod table;
 mod translate;
 
-pub use check::check;
+pub use check::{check, check_modules};
 pub use contract::slug;
 pub use given::{FILES, Given, options};
 pub use nominate::Nominated;

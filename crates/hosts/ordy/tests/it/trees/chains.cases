@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A chain is the shortest over every import: grimp holds no import as only possible.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case C-possible-edge-shortest
+path .
+file pkg/__init__.py
+| def __getattr__(name):
+|     raise AttributeError(name)
+file pkg/a.py
+| from pkg import c
+| import pkg.b
+file pkg/b.py
+| import pkg.c
+file pkg/c.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = a not c
+| type = forbidden
+| source_modules =
+|     pkg.a
+| forbidden_modules =
+|     pkg.c
+|
+| [importlinter:contract:two]
+| name = c over a
+| type = layers
+| layers =
+|     pkg.c
+|     pkg.a
+contract one broken
+pair pkg.a pkg.c 1
+ignored 0
+contract two broken
+pair pkg.a pkg.c 1
+ignored 0
+end

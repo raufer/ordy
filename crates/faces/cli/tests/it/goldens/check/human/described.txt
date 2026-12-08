@@ -7,7 +7,7 @@ result:
   leaf:
     path: check
     description: Check a repository's import-linter contracts on its graph, as import-linter judges them, and exit 1 where one is not kept.
-    template: ordy check [<folder>] [--config <file>]
+    template: ordy check --compat [<folder>] [--config <file>]
     parameters:
       type: object
       properties:
@@ -16,6 +16,9 @@ result:
           type: string
           minLength: 1
           maxLength: 129
+        compat:
+          description: Check in the compatible reading, as import-linter 2.15 judges the contracts: the one reading of this version, which the command line must choose.
+          type: boolean
         config:
           description: The file of import-linter's contracts, by its path from the top; else the first of `setup.cfg`, `.importlinter` and `pyproject.toml` that holds them.
           type: string
@@ -199,10 +202,15 @@ result:
             - imported
             - imports
     examples:
-      - ordy check
-      - ordy check --config .importlinter
+      - ordy check --compat
+      - ordy check --compat --config .importlinter
     effect: read
     errors:
+      -
+        reason: no_reading
+        code: usage
+        exit_class: 2
+        fix: Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading.
       -
         reason: unknown_folder
         code: not_found

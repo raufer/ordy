@@ -3,6 +3,7 @@ ok: false
 command: ordy check
 args:
   folder: shop
+  compat: true
 error:
   code: not_found
   reason: no_contract_file

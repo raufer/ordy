@@ -73,7 +73,7 @@ A stable surface is promised from the first release on, and a pre-release is a r
 | `ordy dependents` | the command that lists what can load a set of files, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/dependents*.json` | preview |
 | `decision.v0` | the record of what a run answers of one change: the test files that it owes, each with why it is owed, or every test | `crates/formats/schemas/decision.v0.json` | preview |
 | `compatible.v0` | what `ordy check` returns: each of import-linter's contracts with its verdict, its ignored imports and the pairs of modules that break it, with their chains | `crates/formats/schemas/compatible.v0.json` | preview |
-| `ordy check` | the command that checks a repository's import-linter contracts in the compatible reading, as import-linter 2.15 judges them | `crates/faces/cli/tests/it/goldens/check/json/*.json` | preview |
+| `ordy check` | the command that checks a repository's import-linter contracts in the compatible reading, which its switch `--compat` chooses, as import-linter 2.15 judges them | `crates/faces/cli/tests/it/goldens/check/json/*.json` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `ordy` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `ordy describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
 

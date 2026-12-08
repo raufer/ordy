@@ -319,7 +319,7 @@ pub fn slug(name: &str) -> String {
 pub(crate) fn made(declared: &Declared, custom: &[String]) -> Contract {
     let options = &declared.options;
     let name = match options.get("name") {
-        Some(Raw::One(name)) => name.clone(),
+        Some(Raw::One(name) | Raw::Number(name)) => name.clone(),
         Some(Raw::Many(lines)) => lines.join("\n"),
         Some(Raw::Neither) | None => String::new(),
     };

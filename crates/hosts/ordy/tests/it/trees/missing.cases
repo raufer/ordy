@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The edge that the graph gives to the parent of a missing module.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case t4
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = c not a
+| type = forbidden
+| source_modules = pkg.c
+| forbidden_modules = pkg.a
+file pkg/__init__.py
+file pkg/a/__init__.py
+file pkg/c.py
+| from pkg.a.missing import thing
+contract one kept
+ignored 0
+differs broken
+because the edge to `pkg.a` that the missing `pkg.a.missing.thing` gives is kept, and an edge keeps no statement, so the check cannot tell it from one that another statement gives (2.17, 2.27 and 2.32 of graph.md); grimp reads the statement to `pkg`
+end

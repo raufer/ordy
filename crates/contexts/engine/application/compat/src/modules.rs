@@ -51,9 +51,9 @@ fn matches(pattern: &[&str], name: &[&str]) -> bool {
 }
 
 impl<'g, 'bytes, R: Role> Modules<'g, 'bytes, R> {
-    /// Returns the modules of `graph`.
+    /// Returns the modules of `graph`, whose root packages are `roots`.
     #[must_use]
-    pub(crate) fn of(graph: &'g Graph<'bytes, R>) -> Self {
+    pub(crate) fn of(graph: &'g Graph<'bytes, R>, roots: &[String]) -> Self {
         let mut files = BTreeMap::new();
         let mut names = BTreeMap::new();
         let mut folders = BTreeMap::new();
@@ -84,7 +84,7 @@ impl<'g, 'bytes, R: Role> Modules<'g, 'bytes, R> {
             .collect();
         let held = files
             .keys()
-            .chain(folders.keys().filter(|name| !name.contains('.')))
+            .chain(folders.keys().filter(|name| roots.contains(name)))
             .cloned()
             .collect();
         Self {
@@ -104,12 +104,11 @@ impl<'g, 'bytes, R: Role> Modules<'g, 'bytes, R> {
     }
 
     /// Returns whether the codebase holds the module `name` as grimp
-    /// does: a module of a file, or a package at the top whose folder has
-    /// none, a namespace package; a folder with no file below the top is
-    /// no module.
+    /// does: a module of a file, or a root package whose folder has none,
+    /// as a graph recorded from one of import-linter's tests may lack it.
     #[must_use]
     pub(crate) fn holds(&self, name: &str) -> bool {
-        self.files.contains_key(name) || (!name.contains('.') && self.folders.contains_key(name))
+        self.held.contains(name)
     }
 
     /// Returns the external package `name`, where a file names it.

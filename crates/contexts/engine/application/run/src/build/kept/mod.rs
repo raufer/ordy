@@ -19,5 +19,7 @@ mod taken;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+pub(crate) use key::Context;
 pub(crate) use key::{LAZY, context};
 pub(crate) use taken::{Here, keep, taken};

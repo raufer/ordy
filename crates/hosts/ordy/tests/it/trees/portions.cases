@@ -2,7 +2,7 @@
 # A package that several folders give: a namespace package's portions joined, and a regular package's one folder.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
-case A2-namespace-portions
+case namespace-package-from-two-portions
 path one/src
 path two/src
 file one/pyproject.toml
@@ -66,7 +66,7 @@ cycle ns ns.context ns.trace 1
 ignored 0
 end
 
-case A2-regular-across-roots
+case regular-package-from-one-of-two-roots
 path core/src
 path sdk/src
 file core/pyproject.toml
@@ -127,7 +127,7 @@ pair air.timetables air.models 1
 ignored 0
 end
 
-case A2-dotted-namespace-root
+case dotted-root-inside-a-namespace-package
 path one/src
 path two/src
 file one/pyproject.toml
@@ -168,7 +168,7 @@ contract api not_judged
 why Invalid forbidden module ns.api: subpackages of external packages are not valid.
 end
 
-case A6-taken-from-another-root
+case module-that-another-root-gives
 path core/src
 path sdk/src
 file .importlinter

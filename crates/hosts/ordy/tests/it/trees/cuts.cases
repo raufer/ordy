@@ -2,7 +2,7 @@
 # Ignored imports that cut one edge of a statement that names two files.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
-case t21
+case each-contract-type-ignoring-one-name-of-a-statement
 path .
 file .importlinter
 | [importlinter]
@@ -402,7 +402,7 @@ pair pkg.low.g pkg.high 1
 ignored 1
 end
 
-case t22
+case layers-ignoring-one-name-of-a-statement
 path .
 file .importlinter
 | [importlinter]

@@ -2,7 +2,7 @@
 # A chain is the shortest over every import: grimp holds no import as only possible.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
-case C-possible-edge-shortest
+case chain-through-a-name-that-getattr-may-bind
 path .
 file pkg/__init__.py
 | def __getattr__(name):

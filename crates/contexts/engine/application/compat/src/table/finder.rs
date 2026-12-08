@@ -72,6 +72,16 @@ impl<'bytes, R: Role> Paths<'bytes, R> {
             .map_while(move |(path, file)| Some((path.strip_prefix(prefix.as_str())?, *file)))
     }
 
+    /// Returns the file beside the folder `package` that is named as the
+    /// folder is, with `.py`, which grimp reads for the package's module in
+    /// place of its `__init__.py`; none where no such file stands.
+    fn beside(&self, package: &str) -> Option<FileId<R>> {
+        if package == TOP {
+            return None;
+        }
+        self.files.get(format!("{package}.py").as_str()).copied()
+    }
+
     /// Returns what `name` is on the path `folders`, as `find_spec` finds
     /// it, with whether the package above it has a file, as a regular
     /// package has; none where it is not found, or where a part above it
@@ -120,7 +130,11 @@ impl<'bytes, R: Role> Paths<'bytes, R> {
     /// walk from it meets, and each folder above such a file that is
     /// outside every package with an `__init__.py`, a namespace package. A
     /// folder whose name is no identifier is not walked, nor is one with
-    /// no `__init__.py` inside such a package.
+    /// no `__init__.py` inside such a package. A package's `__init__.py`
+    /// is not read where a file of the package's name with `.py` stands
+    /// beside its folder: grimp reads that file for the package's module,
+    /// which the walk meets below the root package and which is the root
+    /// package's own file at its top.
     fn walk(&self, name: &str, folder: &str, table: &mut Table<R>) {
         for (path, file) in self.under(folder) {
             let mut parts: Vec<&str> = path.split('/').collect();
@@ -159,7 +173,15 @@ impl<'bytes, R: Role> Paths<'bytes, R> {
                     .join(".")
             };
             let mut module = named(parts.len());
-            if stem != "__init__" {
+            let mut file = file;
+            if stem == "__init__" {
+                if let Some(read) = self.beside(&place) {
+                    if !parts.is_empty() {
+                        continue;
+                    }
+                    file = read;
+                }
+            } else {
                 module = format!("{module}.{stem}");
             }
             table.modules.entry(module.clone()).or_default().push(file);

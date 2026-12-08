@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# A folder with no `__init__.py`: no module inside a regular package, a namespace package outside one.
+# A folder with no `__init__.py`: no module inside a regular package, a namespace package outside one; and files that grimp reads as no module.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
-case A3-namespace-nested-folder
+case folder-without-init-inside-a-namespace-package
 path .
 file ns/x.py
 | import ns.sub.inner.deep
@@ -37,7 +37,7 @@ pair ns.sub.inner.deep ns.other 1
 ignored 0
 end
 
-case A3-regular-orphan-folder
+case folder-without-init-inside-a-regular-package
 path .
 file pkg/__init__.py
 file pkg/a/__init__.py
@@ -77,7 +77,48 @@ differs kept
 because `from pkg.a import orphan` names a folder with no `__init__.py`, which gives no file, and the graph keeps no edge for a name that gives none (2.21 of graph.md); grimp reads it to `pkg.a`
 end
 
-case A-nsdir
+case import-of-a-namespace-package-itself
+path .
+file ns/a.py
+| import ns.sub
+file ns/b.py
+| from ns import sub
+file ns/c.py
+| import ns.sub.inner
+file ns/sub/inner.py
+| x = 1
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:itself]
+| name = a and b not sub
+| type = forbidden
+| source_modules =
+|     ns.a
+|     ns.b
+| forbidden_modules =
+|     ns.sub
+|
+| [importlinter:contract:below]
+| name = c not sub
+| type = forbidden
+| source_modules =
+|     ns.c
+| forbidden_modules =
+|     ns.sub
+contract itself broken
+pair ns.a ns.sub 1
+pair ns.b ns.sub 1
+ignored 0
+differs kept
+because `import ns.sub` and `from ns import sub` name a namespace package, a folder with no `__init__.py`, which gives no file, and the graph keeps no edge for a name that gives none (2.21 of graph.md); grimp reads each to the namespace package `ns.sub`
+contract below broken
+pair ns.c ns.sub 1
+ignored 0
+end
+
+case scripts-folder-without-init-in-a-package
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -103,7 +144,7 @@ contract f kept
 ignored 0
 end
 
-case B-dashdir
+case folder-named-with-a-dash
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -130,7 +171,7 @@ contract f kept
 ignored 0
 end
 
-case C-dotted
+case file-named-with-two-dots
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -156,7 +197,7 @@ contract f kept
 ignored 0
 end
 
-case D-stub
+case stub-file
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -182,7 +223,7 @@ contract f kept
 ignored 0
 end
 
-case E-hidden
+case hidden-file
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -208,7 +249,7 @@ contract f kept
 ignored 0
 end
 
-case AC-ns-root
+case independence-in-a-namespace-root
 path .
 file ns/a/__init__.py
 | import ns.b.x
@@ -229,7 +270,7 @@ pair ns.a ns.b 1
 ignored 0
 end
 
-case AC2-ns-nested
+case independence-in-a-nested-namespace-package
 path .
 file ns/sub/a/__init__.py
 | import ns.sub.b.x
@@ -250,7 +291,7 @@ pair ns.sub.a ns.sub.b 1
 ignored 0
 end
 
-case t1
+case folder-without-init-importing-a-sibling
 path .
 file .importlinter
 | [importlinter]
@@ -270,7 +311,7 @@ contract one kept
 ignored 0
 end
 
-case t6
+case package-below-a-namespace-folder
 path .
 file .importlinter
 | [importlinter]

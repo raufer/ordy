@@ -2,7 +2,7 @@
 # A file outside the root packages' folders is the external package of its top name.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
-case A4-outside-the-roots-no-externals
+case outside-the-roots-without-external-packages
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -36,7 +36,55 @@ contract two kept
 ignored 0
 end
 
-case W1-forbid-tests-imported
+case file-outside-the-roots-reached-by-two-names
+path .
+path scripts
+file pyproject.toml
+| [project]
+| name = "top"
+file scripts/pyproject.toml
+| [project]
+| name = "scripts"
+file scripts/util.py
+| x = 1
+file pkg/__init__.py
+file pkg/a.py
+| import util
+file pkg/b.py
+| import scripts.util
+file pkg/c.py
+| from scripts import util
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:util]
+| name = no util
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     util
+|
+| [importlinter:contract:scripts]
+| name = no scripts
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     scripts
+contract util broken
+pair pkg util 1
+ignored 0
+contract scripts broken
+pair pkg scripts 1
+ignored 0
+differs kept
+because `scripts/util.py` stands outside every root package on two roots, the top and `scripts`, and the graph names the file once, `util`; an edge keeps no statement (2.32 of graph.md), so `import scripts.util` and `from scripts import util` are read as `import util`, where grimp reads them to the external package `scripts`
+end
+
+case forbidden-tests-folder-imported
 path .
 file pkg/__init__.py
 file pkg/b.py
@@ -62,7 +110,7 @@ pair pkg tests 1
 ignored 0
 end
 
-case W2-forbid-tests-from
+case forbidden-tests-folder-imported-with-from
 path .
 file pkg/__init__.py
 file pkg/b.py
@@ -88,7 +136,7 @@ pair pkg tests 1
 ignored 0
 end
 
-case W3-source-outside-roots
+case source-outside-the-roots
 path .
 file pkg/__init__.py
 file pkg/b.py
@@ -112,7 +160,7 @@ contract t not_judged
 why Module 'tests' does not exist.
 end
 
-case W4-protected-tests
+case protected-tests-folder
 path .
 file pkg/__init__.py
 file pkg/b.py
@@ -138,7 +186,7 @@ pair pkg.a tests 1
 ignored 0
 end
 
-case W5-ignore-into-tests
+case ignored-import-into-the-tests-folder
 path .
 file pkg/__init__.py
 file pkg/b.py

@@ -2,7 +2,7 @@
 # Contract files that import-linter 2.15 refuses, or judges a contract of not judged.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
-case G-ext-ignore-noext
+case ignored-external-import-without-external-packages
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -27,7 +27,7 @@ contract g not_judged
 why No matches for ignored import pkg.a -> requests.
 end
 
-case G2-ext-ignore-ext
+case ignored-external-import-with-external-packages
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -53,7 +53,7 @@ contract g kept
 ignored 1
 end
 
-case H-protected-ext-unimported
+case protected-external-package-not-imported
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -76,7 +76,7 @@ contract h not_judged
 why "requests" not present in the graph.
 end
 
-case H2-protected-ext-imported
+case protected-external-package-imported
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -101,7 +101,7 @@ pair pkg.b requests 1
 ignored 0
 end
 
-case H3-protected-ext-noext
+case protected-external-package-without-external-packages
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -124,7 +124,7 @@ contract h not_judged
 why "requests" not present in the graph.
 end
 
-case I-acyclic-nested-ancestors
+case acyclic-siblings-of-nested-ancestors
 path .
 file pkg/__init__.py
 file pkg/s/__init__.py
@@ -148,7 +148,7 @@ cycle pkg.s pkg.s.y pkg.s.x 1
 ignored 0
 end
 
-case I2-acyclic-wild
+case acyclic-siblings-of-a-wildcard-ancestor
 path .
 file pkg/__init__.py
 file pkg/s/__init__.py
@@ -172,7 +172,7 @@ cycle pkg.s pkg.s.y pkg.s.x 1
 ignored 0
 end
 
-case O-root-module
+case root-package-that-is-a-module
 path .
 file mod.py
 | import pkg.a
@@ -197,7 +197,7 @@ file .importlinter
 refused 'mod' is a module, not a package. root_packages should only contain packages (directories with __init__.py), not individual .py files.
 end
 
-case N3-comments-blank
+case root-packages-with-a-comment-and-a-blank-line
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -227,7 +227,7 @@ file .importlinter
 refused Could not find package '' in your Python path.
 end
 
-case N18-alerting-bad
+case unknown-alerting-value
 path .
 file pkg/__init__.py
 file pkg/a.py
@@ -253,7 +253,7 @@ contract f not_judged
 why Invalid value 'loud': expected 'none', 'warn' or 'error'.
 end
 
-case N19-depth-float-toml
+case depth-written-as-a-float-in-toml
 path .
 file pkg/__init__.py
 file pkg/s/__init__.py
@@ -276,7 +276,7 @@ cycle pkg.s pkg.s.y pkg.s.x 1
 ignored 0
 end
 
-case N20-config-dotslash
+case config-path-opening-with-dot-slash
 path .
 config ./conf/x.importlinter
 file pkg/__init__.py
@@ -303,7 +303,7 @@ pair pkg other 1
 ignored 0
 end
 
-case t2
+case unmatched-ignored-external-import
 path .
 file .importlinter
 | [importlinter]
@@ -337,7 +337,7 @@ contract two kept
 ignored 0
 end
 
-case t3
+case module-in-two-layers
 path .
 file .importlinter
 | [importlinter]
@@ -360,7 +360,7 @@ contract one not_judged
 why Modules can only belong to one layer, but the following appear in more than one: 'pkg.high'.
 end
 
-case t5
+case root-packages-on-one-line
 path .
 file .importlinter
 | [importlinter]
@@ -378,7 +378,7 @@ file pkg/b.py
 refused Could not find package 'p' in your Python path.
 end
 
-case t23
+case protected-external-packages-absent
 path .
 file .importlinter
 | [importlinter]

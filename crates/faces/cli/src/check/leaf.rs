@@ -15,7 +15,7 @@ use crate::line::ECHO;
 /// The path of the leaf in the tree.
 pub(crate) const PATH: &str = "check";
 
-/// The command lines that the leaf states will be refused, each with its reason: `check` with no reading chosen; then, with `--compat`, those of `profile`, of the same folders; `shop`, a repository that holds no file of contracts; `app.py`, which `--config` names, a file that does not read as one; `--config` with no file; and `--compat` given twice.
+/// The command lines that the leaf states will be refused, each with its reason: `check` with no reading chosen; with `--compat`, the folders that `profile`'s lines name, `nope`, `/tmp`, `shop/billing`, `shop.git`, `locked`, `torn` and `odd`; `shop`, a repository that holds no file of contracts; `app.py`, which `--config` names, a file that does not read as one; `--config` with no file; `--nope`, an option that the leaf does not take; `ORDY_OUTPUT=loud`, a value that the variable does not take; and the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, which is no text.
 const REFUSING: [(Reason, &str); 14] = [
     (Reason::NoReading, "ordy check"),
     (Reason::UnknownFolder, "ordy check --compat nope"),

@@ -37,6 +37,16 @@ impl Folds {
     }
 }
 
+/// Returns, for each of `names`, whether the module whose statements are
+/// `statements` binds it itself: in any of its scopes and in any way that
+/// `gather.rs` reads a binding, through `global` or `nonlocal` too. A name
+/// that a star import or a write that the text does not say binds is not
+/// counted.
+pub(crate) fn binds<const N: usize>(statements: &[Stmt], names: [&str; N]) -> [bool; N] {
+    let gather = Gather::module(statements);
+    names.map(|name| gather.bindings.iter().any(|(_, bound, _)| bound == name))
+}
+
 /// Returns the kept values of the computed strings of `statements`, a
 /// file's of `bytes` bytes, where a statement at the top was not read at
 /// each of `left_out`: such a statement may bind any of the module's names.

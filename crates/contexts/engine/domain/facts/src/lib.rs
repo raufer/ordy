@@ -17,7 +17,9 @@
 //! ([`Pragma`]). Minor 2 appends each computed string's values that may
 //! name a module or a package ([`Folded`]), as known strings or an open
 //! value ([`Values`]), after a name that the file's place gives
-//! ([`Anchor`]) where there is one.
+//! ([`Anchor`]) where there is one. Minor 3 appends each `try` clause
+//! whose statement catches an import's failure ([`Facts::catching`]), from
+//! which [`Facts::caught`] says whether a statement is caught.
 //! They are a function of the file's bytes and of the extractor alone, so a
 //! store keys them by the content id, the SHA-256 of the bytes, and by
 //! nothing else.
@@ -66,11 +68,12 @@
 //!     pytest_plugins: Vec::new(),
 //!     pragmas: Vec::new(),
 //!     folded: Vec::new(),
+//!     catching: Vec::new(),
 //! };
 //!
 //! let encoded = facts.encode()?;
 //!
-//! assert_eq!(encoded.get(..2), Some(&[2, 2][..]));
+//! assert_eq!(encoded.get(..2), Some(&[2, 3][..]));
 //! assert_eq!(Facts::decode(&encoded)?, facts);
 //! assert_eq!(facts.imports[0].binds(), Some("json"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())

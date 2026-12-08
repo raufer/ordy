@@ -5,7 +5,7 @@
 use std::fmt;
 
 use super::coherent::incoherent;
-use super::minor::{Minor0, Minor1, Minor2, joined};
+use super::minor::{Minor0, Minor1, Minor2, Minor3, joined};
 use super::seal::{SEAL, seal};
 use super::version::VERSION;
 use crate::file::Facts;
@@ -131,7 +131,12 @@ impl Facts {
         } else {
             postcard::take_from_bytes::<Minor2>(after).map_err(malformed)?
         };
-        let facts = joined(minor0, minor1, minor2);
+        let (minor3, after) = if minor < 3 {
+            (Minor3::default(), after)
+        } else {
+            postcard::take_from_bytes::<Minor3>(after).map_err(malformed)?
+        };
+        let facts = joined(minor0, minor1, minor2, minor3);
         let later = minor > VERSION.minor;
         if !later && !after.is_empty() {
             return Err(DecodeError::Trailing {

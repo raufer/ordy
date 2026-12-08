@@ -223,6 +223,7 @@ fn thirteen_deep(class: &Body, method: &Body, function: &Body, guards: [Guard; 1
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
         folded: Vec::new(),
+        catching: Vec::new(),
     }
 }
 
@@ -264,6 +265,31 @@ fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
     assert_eq!(stood, [&class, &method, &function]);
     assert_eq!(given, guards);
     assert_eq!(facts.within(None), Vec::<&Within>::new());
+}
+
+/// A statement is caught where it stands in a `try` clause that catches, with no body of a function or a method between them.
+///
+/// Scenario: the thirteen enclosures of the test above, each inside the one before, the first a `try` clause, then a class body, a branch under `TYPE_CHECKING`, an `if`, a method's body and on; whether a statement is caught is asked of the `if`, the class body, the method's body, the last enclosure, an index past them and the top level, once with the `try` clause said to catch and once with none said to.
+///
+/// Expected behavior:
+/// - with the `try` clause catching, a statement in the `if` and one in the class body are caught, the class body passed through;
+/// - one in the method's body and one in the last enclosure, which the method's and the function's bodies stand around, are not, and neither are one in an enclosure that the facts do not hold and one at the top level;
+/// - with no clause catching, none is caught.
+#[test]
+fn a_statement_is_caught_in_a_catching_try_clause_with_no_function_between() {
+    let (class, method, function) = bodies();
+    let deep = thirteen_deep(&class, &method, &function, guards());
+    let catching = Facts {
+        catching: vec![0],
+        ..deep.clone()
+    };
+    let asked = [Some(3), Some(1), Some(4), Some(12), Some(13), None];
+
+    let caught = asked.map(|innermost| catching.caught(innermost));
+    let uncaught = asked.map(|innermost| deep.caught(innermost));
+
+    assert_eq!(caught, [true, true, false, false, false, false]);
+    assert_eq!(uncaught, [false; 6]);
 }
 
 /// An extractor gives the version that it was made with.

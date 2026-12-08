@@ -223,6 +223,7 @@ pub(crate) fn facts_of(text: &Text) -> Facts {
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
         folded: Vec::new(),
+        catching: Vec::new(),
     }
 }
 

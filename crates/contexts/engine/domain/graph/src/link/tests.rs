@@ -215,6 +215,7 @@ fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> F
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
         folded: Vec::new(),
+        catching: Vec::new(),
     }
 }
 

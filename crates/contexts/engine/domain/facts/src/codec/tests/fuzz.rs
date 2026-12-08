@@ -31,13 +31,15 @@ const CUT: u64 = 50;
 /// the long text, a wide column, a file whose text was not read saying
 /// nothing and saying something, an enclosure at the top and inside
 /// another, an index past the enclosures, an anchor past the imports, known
-/// strings out of order, and each number of [`super::random::NUMBERS`] and
+/// strings out of order, a clause said to catch that is no `try` clause
+/// held, and each number of [`super::random::NUMBERS`] and
 /// [`super::random::OFFSETS`], in the order of their bytes.
-const DRAWN: [&str; 130] = [
+const DRAWN: [&str; 132] = [
     "a character of width 1",
     "a character of width 2",
     "a character of width 3",
     "a character of width 4",
+    "a clause said to catch that is no try clause held",
     "a column of more than 127",
     "a defaulted parameter",
     "a file of another encoding that says nothing",
@@ -130,6 +132,7 @@ const DRAWN: [&str; 130] = [
     "some arguments of a pragma",
     "some caps",
     "some chains",
+    "some clauses that catch",
     "some definitions",
     "some enclosures",
     "some fixtures",
@@ -194,8 +197,8 @@ fn resealed(bytes: &mut [u8]) {
 /// Returns a byte string of up to 127 bytes, of one of three kinds, each a
 /// third of the draws: bytes of any value; such bytes opened with major 2
 /// and a minor of 0, 1, 2 or 3 and sealed, so that they reach the facts; and
-/// bytes opened with major 2 and minor 3, a later minor whose bytes past
-/// those of minor 2 are read past, and sealed so, whose extractor and
+/// bytes opened with major 2 and minor 4, a later minor whose bytes past
+/// those of minor 3 are read past, and sealed so, whose extractor and
 /// whose every byte after the content id, from offset 43 on, are of
 /// [`LOW`], so that many read as facts.
 fn byte_string(random: &mut Random) -> Vec<u8> {
@@ -215,7 +218,7 @@ fn byte_string(random: &mut Random) -> Vec<u8> {
         bytes[1] = if kind == 1 {
             u8::try_from(random.below(4)).unwrap()
         } else {
-            3
+            4
         };
         resealed(&mut bytes);
     }
@@ -224,12 +227,12 @@ fn byte_string(random: &mut Random) -> Vec<u8> {
 
 /// Facts are pure: every drawn facts that the writer accepts reads back as written, and the writer refuses the rest.
 ///
-/// Scenario: 2,000 facts are drawn from seeds 0 to 1,999, each holding up to three of every list, of every alternative of every sum, with texts of each UTF-8 width and numbers at each end of a varint's widths; of the facts of a file whose text was not read, half hold nothing but their header and half whatever was drawn; one in eight of the others names an enclosure past those that it holds, and some of the rest a folded string that starts with an import past those held or lists its known strings in the other order. Each is encoded twice, and what is written is read back.
+/// Scenario: 2,000 facts are drawn from seeds 0 to 1,999, each holding up to three of every list, of every alternative of every sum, with texts of each UTF-8 width and numbers at each end of a varint's widths; of the facts of a file whose text was not read, half hold nothing but their header and half whatever was drawn; one in eight of the others names an enclosure past those that it holds, some of the rest a folded string that starts with an import past those held or lists its known strings in the other order, and some of the rest say that an enclosure past those held catches. Each is encoded twice, and what is written is read back.
 ///
 /// Expected behavior:
-/// - the census of what was drawn is exactly `DRAWN`: every alternative of every sum, each list holding an item, a lazy import, a name used while loading, each width of UTF-8, each number, a wide column, a file whose text was not read both saying nothing and saying something, an index past the enclosures, an anchor past the imports and known strings out of order;
+/// - the census of what was drawn is exactly `DRAWN`: every alternative of every sum, each list holding an item, a lazy import, a name used while loading, each width of UTF-8, each number, a wide column, a file whose text was not read both saying nothing and saying something, an index past the enclosures, an anchor past the imports, known strings out of order and a clause said to catch that is no try clause held;
 /// - each facts' two encodings are one, written or refused;
-/// - each facts of a file whose text was not read that say something, each that name an enclosure that they do not hold, and each whose folded string names an import that they do not hold or lists its known strings out of order, are refused by the writer as `Incoherent`;
+/// - each facts of a file whose text was not read that say something, each that name an enclosure that they do not hold, each whose folded string names an import that they do not hold or lists its known strings out of order, and each that say a clause catches that is no `try` clause that they hold, are refused by the writer as `Incoherent`;
 /// - every other facts is written, and its encoding reads back as the facts that wrote it.
 #[test]
 fn facts_are_pure_every_drawn_facts_that_the_writer_accepts_reads_back_as_written() {
@@ -278,7 +281,7 @@ fn facts_are_pure_facts_cut_short_are_refused() {
 
 /// Facts are pure: no bytes make the reader panic, and what it reads reads back the same.
 ///
-/// Scenario: the reader is given 20,000 byte strings of up to 127 bytes drawn from a seed, where the smallest facts are 50 bytes, of three kinds, each a third of them: bytes of any value; such bytes opened with major 2 and a minor of 0, 1, 2 or 3 and sealed, so that they reach the facts; and bytes opened with major 2 and the later minor 3 and sealed so, whose bytes after the content id are small, so that many read as facts.
+/// Scenario: the reader is given 20,000 byte strings of up to 127 bytes drawn from a seed, where the smallest facts are 50 bytes, of three kinds, each a third of them: bytes of any value; such bytes opened with major 2 and a minor of 0, 1, 2 or 3 and sealed, so that they reach the facts; and bytes opened with major 2 and the later minor 4 and sealed so, whose bytes after the content id are small, so that many read as facts.
 ///
 /// Expected behavior:
 /// - the reader returns for every input, and every facts that it reads is read back the same once encoded again;

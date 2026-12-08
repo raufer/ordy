@@ -3,8 +3,8 @@
 //! alternative of each sum, by a match in full, each list that holds an
 //! item, each width of UTF-8, each number, a wide column on its own, a file
 //! whose text was not read both saying nothing and saying something, an
-//! index past the enclosures, an anchor past the imports and known strings
-//! out of order. The
+//! index past the enclosures, an anchor past the imports, known strings
+//! out of order and a clause said to catch that is no `try` clause held. The
 //! fuzz holds it whole, so that a generator that stops drawing a shape is
 //! red.
 
@@ -355,8 +355,8 @@ impl Seen {
 }
 
 /// Returns whether `facts` hold an enclosure, a definition, an import, a
-/// name list, a cap, a string, a chain, a fixture, a request, a pragma or a
-/// folded string.
+/// name list, a cap, a string, a chain, a fixture, a request, a pragma, a
+/// folded string or a clause that catches.
 fn says_something(facts: &Facts) -> bool {
     let held = [
         facts.enclosures.len(),
@@ -372,6 +372,7 @@ fn says_something(facts: &Facts) -> bool {
         facts.pytest_plugins.len(),
         facts.pragmas.len(),
         facts.folded.len(),
+        facts.catching.len(),
     ];
     held.iter().any(|some| *some > 0)
 }
@@ -423,12 +424,30 @@ fn out_of_order(facts: &Facts) -> bool {
     })
 }
 
+/// Returns whether a clause that `facts` say catches is no `try` clause
+/// that they hold, or whether the clauses are not each once and in order.
+fn catches_astray(facts: &Facts) -> bool {
+    let astray = |index: &u32| {
+        let held = usize::try_from(*index)
+            .ok()
+            .and_then(|index| facts.enclosures.get(index));
+        !held.is_some_and(|enclosure| {
+            matches!(
+                enclosure.within,
+                Within::Guard(Guard::Try(Clause::Try { .. }))
+            )
+        })
+    };
+    facts.catching.iter().any(astray) || facts.catching.windows(2).any(|pair| pair[0] >= pair[1])
+}
+
 /// Returns whether `facts` say what cannot be, which the writer and the
 /// reader refuse: those of a file whose text was not read that say
-/// something, those that name an enclosure that they do not hold, and
-/// those whose folded string names an import that they do not hold or
-/// lists its known strings out of order. The tests' own reading, which
-/// calls nothing of the codec.
+/// something, those that name an enclosure that they do not hold, those
+/// whose folded string names an import that they do not hold or lists its
+/// known strings out of order, and those that say a clause catches that is
+/// no `try` clause that they hold. The tests' own reading, which calls
+/// nothing of the codec.
 pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
     let not_read = matches!(
         facts.header.parse,
@@ -438,6 +457,7 @@ pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
         || stands_nowhere(facts)
         || anchored_past(facts)
         || out_of_order(facts)
+        || catches_astray(facts)
 }
 
 /// Returns the words for what `drawn` holds, in their order.
@@ -455,6 +475,9 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         if out_of_order(facts) {
             seen.saw("known strings out of order");
         }
+        if catches_astray(facts) {
+            seen.saw("a clause said to catch that is no try clause held");
+        }
         seen.list(&facts.definitions, "some definitions");
         seen.list(&facts.imports, "some imports");
         seen.list(&facts.lazy_modules, "some lazy modules");
@@ -466,6 +489,7 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         seen.list(&facts.pytest_plugins, "some plugin lists");
         seen.list(&facts.pragmas, "some pragmas");
         seen.list(&facts.folded, "some folded strings");
+        seen.list(&facts.catching, "some clauses that catch");
         facts.folded.iter().for_each(|each| seen.folded(each));
         facts.fixtures.iter().for_each(|each| seen.fixture(each));
         facts.requests.iter().for_each(|each| seen.request(each));

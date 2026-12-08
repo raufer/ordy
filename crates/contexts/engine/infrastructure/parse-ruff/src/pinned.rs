@@ -35,10 +35,11 @@ use facts::seal;
 use crate::extract::{EXTRACTOR, PINNED, extract};
 
 /// The cases: each a text written to give a part of the facts.
-const CASES: [&str; 23] = [
+const CASES: [&str; 24] = [
     "import os.path\nimport a.b as c\nfrom x import y\nfrom x import y as z\nfrom . import w\nfrom ..p import *\nlazy import heavy\nos.path.join(p)\nc.d.e\n",
     "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import typed\n",
     "try:\n    import t1\nexcept (ImportError, errors.Bad):\n    import t2\nelse:\n    import t3\nfinally:\n    import t4\n",
+    "ImportError = OSError\ntry:\n    import s1\nexcept ImportError:\n    pass\ntry:\n    import s2\nexcept:\n    pass\n",
     "if flag:\n    import i1\nwith ctx:\n    import i2\nfor k in ks:\n    import i3\nwhile w:\n    import i4\nmatch m:\n    case 1:\n        import i5\n",
     "class K:\n    import inside\n    def method(self, a, b=1):\n        import deeper\ndef func(x):\n    import local\nX = 1\n",
     "__all__ = [\"a\", \"b\"]\n__all__ += [\"c\"]\n__all__.remove(\"a\")\n__all__.extend(names)\ndel __all__\n__lazy_modules__ = [\"heavy\"]\npytest_plugins = \"p.one,p.two\"\n",
@@ -184,7 +185,7 @@ fn digest(written: &[String]) -> String {
 
 /// What each list of the facts and each alternative of their sums is
 /// written as, one of which some input's facts must hold.
-const CENSUS: [&str; 59] = [
+const CENSUS: [&str; 60] = [
     "parse: Valid",
     "parse: NotUtf8",
     "parse: Invalid(",
@@ -244,6 +245,7 @@ const CENSUS: [&str; 59] = [
     "start: Some(Imported(",
     "value: Known(",
     "value: Open {",
+    "catching: [0",
 ];
 
 /// What each guard of a body is written as, one of which some input's
@@ -260,7 +262,7 @@ const GUARDS: [&str; 7] = [
 
 /// What the extractor gives over the fixed inputs moves only with the extractor's number, as the pin beside `EXTRACTOR` holds them.
 ///
-/// Scenario: the inputs are the three goldens, the benchmark's sample, 23 cases each written to give a part of the facts (a `for` loop's `else`, a column past a character of two bytes, `utf-8` and `utf8` declared, `\r\n` line ends, and a folded string of each form, anchor and scope among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, a well-formed statement that holds every kind of token that weighs something at the bound and one unit past it, a statement that is not well formed that holds every character and word that weighs something at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
+/// Scenario: the inputs are the three goldens, the benchmark's sample, 24 cases each written to give a part of the facts (a `try` clause that catches and one whose handler names a built-in that the file binds, a `for` loop's `else`, a column past a character of two bytes, `utf-8` and `utf8` declared, `\r\n` line ends, and a folded string of each form, anchor and scope among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, a well-formed statement that holds every kind of token that weighs something at the bound and one unit past it, a statement that is not well formed that holds every character and word that weighs something at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `EXTRACTOR` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where a reading changed, or the line to write at the same number where none did, with the reason in the change;

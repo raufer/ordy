@@ -14,6 +14,7 @@ use ruff_python_ast::{
     StmtMatch, StmtTry, StmtWhile, StmtWith,
 };
 
+use super::caught::{Catches, catches};
 use super::every::Look;
 use super::imports::bound;
 use super::own::Own;
@@ -56,6 +57,9 @@ pub(crate) struct Read {
     /// Each computed string's kept value, once for each anchor and value
     /// in each innermost enclosure: folded before the walk (`folded/`).
     pub(crate) folded: Vec<Folded>,
+    /// Each `try` clause kept as an enclosure that catches an import's
+    /// failure, by its index, in order (`caught.rs`).
+    pub(crate) catching: Vec<u32>,
 }
 
 /// The reading of one module: where it stands, and what it has found.
@@ -121,6 +125,10 @@ pub(super) struct Walk<'a> {
     /// Where the name of each import kept so far starts, in the order of
     /// the imports: an anchor of an import is found by it.
     pub(super) aliases: Vec<u32>,
+    /// Each `try` clause kept as an enclosure whose statement has a handler
+    /// that may catch an import's failure, by its index, with what makes it
+    /// catch, in the order that the clauses are left.
+    pub(super) attempts: Vec<(u32, Catches)>,
     /// What the statements read so far say.
     pub(super) found: Read,
 }
@@ -161,6 +169,7 @@ pub(crate) fn read<'a>(
         folds,
         kept_folded: Once::default(),
         aliases: Vec::new(),
+        attempts: Vec::new(),
         found: Read::default(),
     };
     let mut pending = left_out.iter().copied().peekable();
@@ -175,6 +184,7 @@ pub(crate) fn read<'a>(
         walk.left_out(offset);
     }
     walk.anchor_imports();
+    walk.found.catching = walk.catching(statements, left_out);
     walk.found
 }
 
@@ -222,13 +232,13 @@ impl<'a> Walk<'a> {
 
     /// Reads `statements` as standing in `guard`. The body of an `if` on
     /// `TYPE_CHECKING` does not run while the module loads.
-    fn guarded(&mut self, guard: Guard, statements: &'a [Stmt]) {
+    fn guarded(&mut self, guard: Guard, statements: &'a [Stmt]) -> Option<u32> {
         let idle = usize::from(guard == Guard::TypeChecking);
         self.within.push((Within::Guard(guard), None));
         self.idle += idle;
         self.body(statements);
         self.idle -= idle;
-        self.within.pop();
+        self.within.pop().and_then(|(_, kept)| kept)
     }
 
     /// Reads one statement, and those that it holds.
@@ -397,10 +407,14 @@ impl<'a> Walk<'a> {
     }
 
     /// Reads a `try` statement: each clause in its own guard, with whether
-    /// the statement has a `finally`.
+    /// the statement has a `finally`, and its `try` clause, where something
+    /// stands in it, with what makes it catch an import's failure.
     fn attempt(&mut self, attempt: &'a StmtTry) {
         let finally = !attempt.finalbody.is_empty();
-        self.guarded(Guard::Try(Clause::Try { finally }), &attempt.body);
+        let kept = self.guarded(Guard::Try(Clause::Try { finally }), &attempt.body);
+        if let (Some(index), Some(catches)) = (kept, catches(&attempt.handlers)) {
+            self.attempts.push((index, catches));
+        }
         for handler in &attempt.handlers {
             let ExceptHandler::ExceptHandler(handler) = handler;
             self.statement = handler.range.start().to_usize();

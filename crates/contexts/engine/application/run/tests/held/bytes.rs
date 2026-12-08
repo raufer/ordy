@@ -113,6 +113,7 @@ fn blank() -> Facts {
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
         folded: Vec::new(),
+        catching: Vec::new(),
     }
 }
 

@@ -3,11 +3,11 @@
 //! that the writer and the reader share, so that the writer refuses exactly
 //! what the reader would.
 
-use crate::file::{Anchor, Facts, Folded, ParseStatus, Values};
+use crate::file::{Anchor, Clause, Facts, Folded, Guard, ParseStatus, Values, Within};
 
 /// What is said of facts of a file whose text was not read that say
 /// something.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma or a folded string";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string or a clause that catches";
 
 /// What is said of facts that name an enclosure that they do not hold.
 const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request, a folded string or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
@@ -16,12 +16,17 @@ const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixt
 /// not hold, or whose known strings are not each once, in order.
 const MISREAD: &str = "a folded string starts with an import that the facts do not hold, or its known strings are not each once and in order";
 
+/// What is said of a clause that catches which is not a `try` clause that
+/// the facts hold, or of clauses that are not each once and in order.
+const NO_CLAUSE: &str = "a clause said to catch an import's failure is not a `try` clause that the facts hold, or the clauses are not each once and in order";
+
 /// Returns what `facts` say that cannot be, and nothing where they hold
 /// together: a file whose text was not read says nothing; whatever stands
 /// in an enclosure names one that the facts hold, an enclosure one before
 /// itself, as a fixture's body is one that they hold; and a folded string
 /// names an import that they hold, and lists its known strings each once,
-/// in order.
+/// in order; and each clause that catches is a `try` clause that they hold,
+/// each once and in order.
 pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
     let read_nothing = match facts.header.parse {
         ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => true,
@@ -39,7 +44,8 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
         && facts.requests.is_empty()
         && facts.pytest_plugins.is_empty()
         && facts.pragmas.is_empty()
-        && facts.folded.is_empty());
+        && facts.folded.is_empty()
+        && facts.catching.is_empty());
     if read_nothing && said {
         return Some(SAYS_NOTHING);
     }
@@ -71,7 +77,22 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
         .folded
         .iter()
         .all(|each| reads(each, facts.imports.len()));
-    (!read).then_some(MISREAD)
+    if !read {
+        return Some(MISREAD);
+    }
+    let clauses = facts.catching.iter().all(|index| {
+        let held = usize::try_from(*index)
+            .ok()
+            .and_then(|index| facts.enclosures.get(index));
+        held.is_some_and(|enclosure| {
+            matches!(
+                enclosure.within,
+                Within::Guard(Guard::Try(Clause::Try { .. }))
+            )
+        })
+    });
+    let ordered = facts.catching.is_sorted_by(|one, next| one < next);
+    (!(clauses && ordered)).then_some(NO_CLAUSE)
 }
 
 /// Returns whether `folded` names an import among the first `imports`, if

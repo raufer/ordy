@@ -32,7 +32,7 @@ fn outside<'bytes>(graph: &Graph<'bytes, Head>, path: &str) -> (Kept<'bytes>, Ke
 /// Scenario: under the top, `pkg/__init__.py`, `pkg/core.py`, `pkg/sub/__init__.py` and `pkg/sub/deep.py` say nothing, and `app.py` holds ten imports: `import pkg.sub.deep`; `from pkg import core`, in a function; `from pkg import helper`, a name that is no module; `import requests.adapters`; `from requests import get`, in the body of an `if TYPE_CHECKING:`; `import pkg.gone.more`; `from pkg.core import x`; `from . import x` and `from .a import *`, in a file with no package; and `import app`, its own file. The codebase is linked, frozen and opened.
 ///
 /// Expected behavior:
-/// - `app.py` has seven edges, each certain: to `pkg/__init__.py` by an import statement at import, which `from pkg import helper` and the missing import both name, and by a parent package at import and later; to `pkg/core.py` by an import statement at import and later; to `pkg/sub/__init__.py` by a parent package; and to `pkg/sub/deep.py` by an import statement;
+/// - `app.py` has seven edges, each certain: to `pkg/__init__.py` by an import statement at import, which `from pkg import helper` names, and by a parent package at import, on the way of the missing import among others, and later; to `pkg/core.py` by an import statement at import and later; to `pkg/sub/__init__.py` by a parent package; and to `pkg/sub/deep.py` by an import statement;
 /// - no edge goes from `app.py` to itself;
 /// - it has two edges into the external package `requests`, at import and for types only;
 /// - it has three missing imports, each at import: `.a`, `.x` and `pkg.gone.more`.
@@ -90,7 +90,7 @@ fn each_import_gives_its_edges_an_edge_into_an_external_package_or_a_missing_imp
 /// Scenario: under the top, `pkg/__init__.py` and `pkg/core.py` say nothing. `pkg/sub/deep.py`, whose package is `pkg.sub`, holds `from . import deep`, its own file; `from .. import core`; `from ... import x`, whose level leaves no part of the package; `from .gone import x`; and `from ..core import *`. `pkg/sub/__init__.py`, whose package is `pkg.sub` too, holds `from . import deep` and `from .. import core`. The codebase is linked, frozen and opened.
 ///
 /// Expected behavior:
-/// - `pkg/sub/deep.py` loads `pkg/__init__.py` by a parent package; `pkg/core.py` by an import statement; and `pkg/sub/__init__.py` by an import statement, as the last file on the way of `pkg.sub.gone.x`, and by a parent package; and no edge goes to itself;
+/// - `pkg/sub/deep.py` loads `pkg/__init__.py` by a parent package; `pkg/core.py` by an import statement; and `pkg/sub/__init__.py` by a parent package alone, on the way of `pkg.sub.gone.x`, which names no file; and no edge goes to itself;
 /// - its missing imports are `...x`, as it is written, and `pkg.sub.gone.x`, as it was looked up;
 /// - `pkg/sub/__init__.py` loads `pkg/__init__.py` by a parent package, and `pkg/core.py` and `pkg/sub/deep.py` by an import statement, and has no missing import.
 #[test]
@@ -120,7 +120,6 @@ fn a_statement_with_a_level_is_read_from_the_package_of_its_file() {
     let expected = [
         edge("pkg/__init__.py", PARENT_PACKAGE),
         edge("pkg/core.py", IMPORT_STATEMENT),
-        edge("pkg/sub/__init__.py", IMPORT_STATEMENT),
         edge("pkg/sub/__init__.py", PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "pkg/sub/deep.py"), expected);

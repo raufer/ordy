@@ -163,3 +163,67 @@ ignored 0
 contract c kept
 ignored 0
 end
+
+case file-beside-a-package-folder-with-relative-imports
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:f1]
+| name = foo not b
+| type = forbidden
+| source_modules =
+|     pkg.foo
+| forbidden_modules =
+|     pkg.b
+file pkg/__init__.py
+file pkg/b.py
+file pkg/foo.py
+| from . import b
+file pkg/foo/__init__.py
+| from .. import b
+contract f1 broken
+pair pkg.foo pkg.b 1
+ignored 0
+differs kept
+because `pkg/foo.py` stands beside the package's folder `pkg/foo`, so the graph gives that file no module name (1.10 of graph.md) and its `from . import b` names nothing (2.23); grimp reads the file for `pkg.foo` and that statement to `pkg.b`, and the check reads the file for `pkg.foo` with the imports that the graph gives it, none, and none of `pkg/foo/__init__.py`
+end
+
+case folder-without-init-beside-a-module-of-its-name-with-relative-imports
+path .
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:f1]
+| name = x not b
+| type = forbidden
+| source_modules =
+|     ns.x
+| forbidden_modules =
+|     ns.b
+| as_packages = False
+|
+| [importlinter:contract:f2]
+| name = y not c
+| type = forbidden
+| source_modules =
+|     ns.x.y
+| forbidden_modules =
+|     ns.c
+file ns/b.py
+file ns/c.py
+file ns/x.py
+| from . import b
+file ns/x/y.py
+| from .. import c
+contract f1 broken
+pair ns.x ns.b 1
+ignored 0
+contract f2 broken
+pair ns.x.y ns.c 1
+ignored 0
+differs kept
+because `ns/x/y.py` stands in the folder `ns/x`, which has no `__init__.py`, beside the module `ns/x.py`, which takes the name `ns.x`, so the graph gives that file no module name (1.10 of graph.md) and its `from .. import c` names nothing (2.23); grimp reads the file for `ns.x.y` and that statement to `ns.c`, and the check reads the file for `ns.x.y` with the imports that the graph gives it, none
+end

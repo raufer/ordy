@@ -64,7 +64,7 @@ fn a_package_that_extends_its_path_takes_every_folder_of_its_name_and_its_first_
 /// Scenario: the roots `r1`, `r2` and `r3` are given. `r1/pkg/x.py` stands in a folder with no `__init__.py`; `r2/pkg/__init__.py` binds nothing and stands beside `r2/pkg/a.py`; `r3/pkg/__init__.py` stands beside `r3/pkg/b.py`. `r1/app.py` holds `import pkg.a`, `import pkg.x` and `import pkg.b`.
 ///
 /// Expected behavior:
-/// - `app.py` loads `r2/pkg/a.py` and, three times named or on the way, `r2/pkg/__init__.py`, each edge certain, and nothing under `r1/pkg` or `r3/pkg`;
+/// - `app.py` loads `r2/pkg/a.py` and, on the way of each of its three statements, `r2/pkg/__init__.py`, each edge certain, and nothing under `r1/pkg` or `r3/pkg`;
 /// - `pkg.x` and `pkg.b`, which the regular package lacks, are missing imports of `app.py`, and no external package is named.
 #[test]
 fn a_regular_package_closes_its_name_whatever_folders_stand_before_and_after_it() {
@@ -86,7 +86,6 @@ fn a_regular_package_closes_its_name_whatever_folders_stand_before_and_after_it(
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
     let expected = [
-        certain("r2/pkg/__init__.py", IMPORT_STATEMENT),
         certain("r2/pkg/__init__.py", PARENT_PACKAGE),
         certain("r2/pkg/a.py", IMPORT_STATEMENT),
     ];
@@ -102,7 +101,7 @@ fn a_regular_package_closes_its_name_whatever_folders_stand_before_and_after_it(
 /// Scenario: the roots `r1` and `r2` are given. `r1/m.py` is a module, and `r2/m/__init__.py` a package of its name with `r2/m/s.py`; `r1/k.py` stands beside the package `r1/k/__init__.py`; `r1/q/__init__.py` binds `__path__`, and `r2/q.py` is a module beside the folder `r2/q` with `r2/q/b.py`. `r1/app.py` holds `import m.s`, `import k` and `import q.b`.
 ///
 /// Expected behavior:
-/// - `app.py` loads `r1/m.py`, which its missing import `m.s` names, the package `r1/k/__init__.py` and not `r1/k.py`, and `r1/q/__init__.py` on the way, each edge certain;
+/// - `app.py` loads `r1/m.py` on the way of its missing import `m.s`, which names no file, the package `r1/k/__init__.py` and not `r1/k.py`, and `r1/q/__init__.py` on the way, each edge certain;
 /// - `m.s` is the one missing import, and `q.b`, a part that the namespace package `q` lacks since the place of the module `r2/q.py` gives no portion, is an external package named `q.b`.
 #[test]
 fn a_module_closes_its_name_and_gives_no_portion_and_a_package_is_taken_before_a_module() {
@@ -126,7 +125,7 @@ fn a_module_closes_its_name_and_gives_no_portion_and_a_package_is_taken_before_a
 
     let expected = [
         certain("r1/k/__init__.py", IMPORT_STATEMENT),
-        certain("r1/m.py", IMPORT_STATEMENT),
+        certain("r1/m.py", PARENT_PACKAGE),
         certain("r1/q/__init__.py", PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "r1/app.py"), expected);
@@ -146,7 +145,7 @@ fn a_module_closes_its_name_and_gives_no_portion_and_a_package_is_taken_before_a
 ///
 /// Expected behavior:
 /// - the external packages are `zope.event` and `zope.schema`, each of the import root `zope`, and `app.py` has an edge into each, and `sub.py` one into `zope.event`, named from the top and not by its dots;
-/// - `app.py` loads `zope/interface/__init__.py` alone, which `from zope.interface import gone` names and the missing import `zope.interface.gone` names too;
+/// - `app.py` loads `zope/interface/__init__.py` alone: by an import statement, which `from zope.interface import gone` names, and by a parent package, on the way of the missing import `zope.interface.gone`, which names no file;
 /// - the statements that name an external package are three, counted together under the import root `zope`, and one statement writes a missing import.
 #[test]
 fn a_part_that_a_namespace_package_lacks_names_an_external_package_by_its_dotted_name() {
@@ -191,7 +190,11 @@ fn a_part_that_a_namespace_package_lacks_names_an_external_package_by_its_dotted
     assert_eq!(into("app.py"), ["zope.event", "zope.schema"]);
     assert_eq!(into("zope/interface/sub.py"), ["zope.event"]);
     let init = "zope/interface/__init__.py";
-    assert_eq!(loaded(&graph, "app.py"), [certain(init, IMPORT_STATEMENT)]);
+    let both = [
+        certain(init, IMPORT_STATEMENT),
+        certain(init, PARENT_PACKAGE),
+    ];
+    assert_eq!(loaded(&graph, "app.py"), both);
     let app = graph.file("app.py").unwrap();
     let missing: Vec<&str> = graph.missing_from(app).map(|import| import.name).collect();
     assert_eq!(missing, ["zope.interface.gone"]);
@@ -387,7 +390,7 @@ fn under_given_roots_a_package_two_levels_down_keeps_the_order_of_the_path_above
 /// Scenario: the top is the one root given. `pkg/__init__.py` is a regular package, and a folder `pkg/__init__` holds `x.py`. `app.py` holds `import pkg.__init__.x`.
 ///
 /// Expected behavior:
-/// - `app.py` writes the missing import `pkg.__init__.x`, and names the package's file, the last that the name gives on the way, with no edge to `pkg/__init__/x.py`;
+/// - `app.py` writes the missing import `pkg.__init__.x`, names no file and loads the package's file on the way, with no edge to `pkg/__init__/x.py`;
 /// - `pkg/__init__/x.py` has no module name.
 #[test]
 fn the_part_init_gives_nothing_also_where_a_folder_bears_that_name() {
@@ -401,7 +404,7 @@ fn the_part_init_gives_nothing_also_where_a_folder_bears_that_name() {
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
     assert_eq!(lacks(&graph, "app.py"), ["pkg.__init__.x"]);
-    let expected = [certain("pkg/__init__.py", IMPORT_STATEMENT)];
+    let expected = [certain("pkg/__init__.py", PARENT_PACKAGE)];
     assert_eq!(loaded(&graph, "app.py"), expected);
     let folder = graph.file("pkg/__init__/x.py").unwrap();
     assert_eq!(graph.module(folder), None);

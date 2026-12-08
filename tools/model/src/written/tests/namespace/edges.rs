@@ -2,7 +2,7 @@
 //! The tests of a part that a namespace package lacks, named as an external package by its dotted name, and of a statement with a level under a namespace package (2.23 and 2.26 of `docs/spec/graph.md`).
 
 use crate::graph::IMPORT_STATEMENT;
-use crate::written::{Import, Imported, Origin, read};
+use crate::written::{Import, Imported, Origin, PARENT_PACKAGE, read};
 
 use super::super::reading::{module, name, relative};
 use super::{certain, given};
@@ -14,7 +14,7 @@ use super::{certain, given};
 /// Expected behavior:
 /// - the four statements that name `zope.event` or something under it give one edge into the one external package `zope.event`, named down to the first part that the codebase lacks, later parts dropped;
 /// - `import zope`, a package with no file, gives nothing;
-/// - `import zope.interface.gone` writes the one missing import, `zope.interface.gone`, and names the regular package's `__init__.py`, the one edge between files.
+/// - `import zope.interface.gone` writes the one missing import, `zope.interface.gone`, names no file and loads the regular package's `__init__.py` on the way, by a parent package, the one edge between files.
 #[test]
 fn a_part_that_a_namespace_package_lacks_names_an_external_package_by_its_dotted_name() {
     let init = "zope/interface/__init__.py";
@@ -49,7 +49,7 @@ fn a_part_that_a_namespace_package_lacks_names_an_external_package_by_its_dotted
         .map(|missing| missing.name.as_str())
         .collect();
     assert_eq!(missing, ["zope.interface.gone"]);
-    assert_eq!(read.edges, [certain("main.py", init, IMPORT_STATEMENT)]);
+    assert_eq!(read.edges, [certain("main.py", init, PARENT_PACKAGE)]);
 }
 
 /// A statement with a level under a namespace package names a module of another portion, and names from the top the external package of a part that the package lacks.

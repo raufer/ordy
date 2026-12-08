@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A profile of a fixed revision of the repository at the folder asked: the revision's own files, named by the history's id; the refusals of a name that its history does not hold; and the graph that a run of another revision with the same files kept, taken by the id of the files.
+//! A profile of a fixed revision of the repository at the folder asked: the revision's own files, named by the history's id; the refusals of a name that its history does not hold; and the graph that a run of another revision with the same files kept, taken by the id of the files, and, as a working tree's, only under the context of this build's linking.
 
-use ports::{MemoryCaches, MemoryFolders, MemoryRevisions, MemoryTree, Revision, TreePath};
+use ports::{Caches, MemoryCaches, MemoryFolders, MemoryRevisions, MemoryTree, Revision, TreePath};
 
-use super::kept_graph::{FILES, here, parser, projects};
-use crate::build::Threads;
+use super::kept_graph::{Counted, FILES, answers, fresh, here, parser, projects, shop};
+use crate::build::{self, Threads};
 use crate::engine::{Asked, Building, Engine, Outside, Unanswered};
 use crate::profile::Profile;
 
@@ -137,4 +137,67 @@ fn a_revision_whose_files_were_kept_under_their_id_is_answered_from_that_graph()
     assert_eq!(taken.cycles().len(), 0);
     assert_eq!(fresh.cycles().len(), 1);
     assert_eq!(own.cycles().len(), 1);
+}
+
+/// A graph kept under the context of another linking's number is taken neither for a working tree nor for a revision's files, and each answer is the one that linking anew gives.
+///
+/// Scenario: the context of this build's runs, and the same context with linking's number one more, as a build that links otherwise keys what it keeps. Counted caches in memory are primed with the working tree `shop` at its place, and other caches with the profile of `shop` at `v1`, of id `c1`, whose files a history holds under the id `t1`. Each graph kept is kept again, its bytes as they were, in caches that hold nothing else: once under this build's context and once under the moved one. The working tree `shop` is answered with each of the first two caches, and the profile is asked at `v2`, of id `c2`, said to hold its files under `t1` too though its `price.py` closes a cycle, with each of the second two.
+///
+/// Expected behavior:
+/// - the moved number gives another context, of the same extractor;
+/// - the working tree asks for no cache of its facts where its graph was kept under this build's context, and for one where it was kept under the moved one, and each answer is the one that a run with no cache gives;
+/// - the profile at `v2` holds no cycle where the graph of `t1` was kept under this build's context, and the one cycle that its own files close where it was kept under the moved one.
+#[test]
+fn a_graph_kept_under_another_linking_number_is_taken_for_no_working_tree_and_no_revision() {
+    let extractor = super::importing(&[]).header.extractor;
+    let now = build::Context::now(extractor, 0, &[]);
+    let moved = build::Context {
+        linker: now.linker + 1,
+        ..now
+    };
+    let (this, other) = (now.key(), moved.key());
+    let tree = shop();
+    let primed = Counted::default();
+    let _ = answers(
+        &tree,
+        &parser(),
+        &projects(),
+        primed.clone(),
+        &Asked::at("shop"),
+    );
+    let graph = primed.caches.graph(&here(), &this).unwrap();
+    let history = MemoryRevisions::new()
+        .with("v1", at("c1", "t1", &FILES))
+        .with("v2", at("c2", "t1", &cyclic()));
+    let asked = |name: &str| Asked::at("shop").at_revision(name);
+    let revisions = MemoryCaches::new();
+    let _ = engine(history.clone(), revisions.clone()).profile(&asked("v1"));
+    let repository = here().repository;
+    let fixed = revisions.revision_graph(&repository, "t1", &this).unwrap();
+
+    let [(kept, kept_answer), (passed, passed_answer)] = [&this, &other].map(|key| {
+        let caches = Counted::default();
+        let _ = caches.caches.keep_graph(&here(), key, &graph);
+        let answered = answers(
+            &tree,
+            &parser(),
+            &projects(),
+            caches.clone(),
+            &Asked::at("shop"),
+        );
+        (caches.asked(), answered)
+    });
+    let at_v2 = [&this, &other].map(|key| {
+        let caches = MemoryCaches::new();
+        let _ = caches.keep_revision_graph(&repository, "t1", key, &fixed);
+        let profile = engine(history.clone(), caches).profile(&asked("v2"));
+        profile.unwrap().cycles().len()
+    });
+
+    assert_ne!(this.context, other.context);
+    assert_eq!(other.extractor, this.extractor);
+    assert_eq!([kept, passed], [0, 1]);
+    let expected = fresh(&tree);
+    assert_eq!([&kept_answer, &passed_answer], [&expected; 2]);
+    assert_eq!(at_v2, [0, 1]);
 }

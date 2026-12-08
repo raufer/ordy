@@ -95,7 +95,7 @@ fn each_init_of_a_namespace_package_gets_the_edge_as_possible_and_its_modules_st
 ///
 /// Expected behavior:
 /// - `one/first.py` loads its own project's `__init__.py` and `x.py`, each certain, and nothing of `two`;
-/// - `two/second.py` loads its own project's `__init__.py`, certain, which its missing import `utils.x` names, and nothing of `one`;
+/// - `two/second.py` loads its own project's `__init__.py`, certain, on the way of its missing import `utils.x`, which names no file, and nothing of `one`;
 /// - `three/third.py` loads both `__init__.py` and `one/utils/x.py`, each edge possible, and writes no missing import, since one order finds the module;
 /// - `three/other.py` loads both `__init__.py`, each by a possible edge, and writes the missing import `utils.gone`, which every order writes;
 /// - the names that several files bear are `utils` alone, a regular package of several projects, with its two files.
@@ -126,17 +126,17 @@ fn a_regular_package_of_two_projects_is_each_file_s_own_and_a_third_reads_it_onc
     assert_eq!(loaded(&graph, "one/first.py"), own);
     assert_eq!(
         loaded(&graph, "two/second.py"),
-        [edge(second, sure, IMPORT_STATEMENT)]
+        [edge(second, sure, PARENT_PACKAGE)]
     );
     let in_each = [
         edge(first, may, PARENT_PACKAGE),
         edge("one/utils/x.py", may, IMPORT_STATEMENT),
-        edge(second, may, IMPORT_STATEMENT),
+        edge(second, may, PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "three/third.py"), in_each);
     let both = [
-        edge(first, may, IMPORT_STATEMENT),
-        edge(second, may, IMPORT_STATEMENT),
+        edge(first, may, PARENT_PACKAGE),
+        edge(second, may, PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "three/other.py"), both);
     let missing = |path: &str| -> Vec<&str> {

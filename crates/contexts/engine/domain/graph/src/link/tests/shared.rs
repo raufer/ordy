@@ -12,7 +12,7 @@ use crate::{Graph, Head};
 /// Expected behavior:
 /// - `third/main.py` has a possible edge to each `tool.py`, and no certain one;
 /// - it writes no missing import: the order that has `right` before `left` gives `pack.deep`;
-/// - its edges of `import pack.deep` are possible: to `left/pack/__init__.py`, which the order that has `left` before `right` names, and to `shared/pack/deep.py`, with `shared/pack/__init__.py` on the way.
+/// - its edges of `import pack.deep` are possible: by a parent package to `left/pack/__init__.py`, which the order that has `left` before `right` loads on the way where the statement fails, and to `shared/pack/deep.py`, with `shared/pack/__init__.py` on the way.
 #[test]
 fn a_root_that_two_projects_give_is_each_one_s_own_at_its_own_place() {
     let main = vec![module("tool"), module("pack.deep")];
@@ -36,7 +36,7 @@ fn a_root_that_two_projects_give_is_each_one_s_own_at_its_own_place() {
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
     let expected = [
-        may("left/pack/__init__.py", IMPORT_STATEMENT),
+        may("left/pack/__init__.py", PARENT_PACKAGE),
         may("left/tool.py", IMPORT_STATEMENT),
         may("shared/pack/__init__.py", PARENT_PACKAGE),
         may("shared/pack/deep.py", IMPORT_STATEMENT),

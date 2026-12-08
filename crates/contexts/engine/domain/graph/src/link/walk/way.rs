@@ -33,8 +33,6 @@ pub(in crate::link) struct Way {
     /// several roots hold an `__init__.py`, which several projects give
     /// (2.59).
     pub(in crate::link) passes: bool,
-    /// The file of the longest prefix that gives one.
-    pub(in crate::link) last: Option<usize>,
     /// The files that every order of the way loads, in their order: one
     /// for each prefix that gives a file on every order, so that a file
     /// that two prefixes give stands twice. Read only through
@@ -49,13 +47,7 @@ pub(in crate::link) struct Way {
 
 /// What tells two ways of one prefix apart: all but the files met and
 /// the orders.
-type Alike = (
-    Option<usize>,
-    Path,
-    Option<Stands>,
-    (bool, bool),
-    Option<usize>,
-);
+type Alike = (Option<usize>, Path, Option<Stands>, (bool, bool));
 
 impl Way {
     /// Returns the file that the last part taken is, where it is one:
@@ -88,7 +80,7 @@ impl Way {
     fn alike(&self) -> Alike {
         let known = (self.open, self.passes);
         let path = self.path.clone();
-        (self.lacks, path, self.part, known, self.last)
+        (self.lacks, path, self.part, known)
     }
 
     /// Returns this way with the part that `stands` taken on the orders
@@ -104,7 +96,6 @@ impl Way {
             lacks: None,
             open: self.open && stands.namespace(),
             passes: self.passes,
-            last: file.or(self.last),
             every: every.into(),
             some: Rc::clone(&self.some),
             group,

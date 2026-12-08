@@ -76,7 +76,7 @@ fn a_name_is_kept_as_a_namespace_package_s_where_it_is_one_for_one_of_its_files(
 /// Scenario: the projects `a`, `b`, `c`, `e` and `z` each state their own folder as their root. `b/p/__init__.py` and `c/p/__init__.py` each bind `__path__`; `e/p.py` is a module; and `a/p/x.py` and `z/p/x.py` each stand in a folder with no `__init__.py`. `a/u.py` holds `import p.x`. With `a` first, the name passes through the package of two `__init__.py` where `b` or `c` stands before `e`, and gives the module of `e`, in which nothing is looked up, where `e` stands before both. Through the repository's asker `CPython` 3.15.2 answered, on the 120 orders of the five roots: the `__init__.py` of whichever of `b` and `c` stands first among `b`, `c` and `e`, and then the `x.py` of whichever of `a` and `z` stands first, on 80 of them, 20 for each pair; and `[u] e/p.py ! ModuleNotFoundError p.x` on the 40 that have `e` before `b` and `c`.
 ///
 /// Expected behavior:
-/// - `a/u.py` has a possible edge to each `__init__.py` on the way, to its own project's `x.py`, to the `x.py` of `z`, which only an order that has `z` before `a` loads, and to the module of `e`, which the statement names where it fails;
+/// - `a/u.py` has a possible edge to each `__init__.py` on the way, to its own project's `x.py`, to the `x.py` of `z`, which only an order that has `z` before `a` loads, and, by a parent package, to the module of `e`, which the statement loads on the way where it fails;
 /// - it writes no missing import, since the statement fails on some orders alone.
 #[test]
 fn a_statement_is_read_in_any_order_where_its_name_passes_on_one_order_with_its_own_project_first()
@@ -105,7 +105,7 @@ fn a_statement_is_read_in_any_order_where_its_name_passes_on_one_order_with_its_
         may("a/p/x.py", IMPORT_STATEMENT),
         may("b/p/__init__.py", PARENT_PACKAGE),
         may("c/p/__init__.py", PARENT_PACKAGE),
-        may("e/p.py", IMPORT_STATEMENT),
+        may("e/p.py", PARENT_PACKAGE),
         may("z/p/x.py", IMPORT_STATEMENT),
     ];
     assert_eq!(loaded(&graph, "a/u.py"), expected);
@@ -117,7 +117,7 @@ fn a_statement_is_read_in_any_order_where_its_name_passes_on_one_order_with_its_
 /// Scenario: the project `pa` states the roots `pa/a` and then `s`; the project `pb` states `s` alone; the project `pc` states `pc/c0` and then `pc/c1`; and the project `pe` its own folder. `pa/a/ns/__init__.py` binds `__path__`; `pc/c0/ns.py` is a module; and `s/ns/x.py` and `pc/c1/ns/x.py` each stand in a folder with no `__init__.py`. `pe/use.py` holds `import ns.x`. For the `x.py` of `pc` to be loaded, `pa/a` would stand before `pc/c0`, so `pa` before `pc`, and `pc/c1` before `s`, so `pc` before whichever of `pa` and `pb` brings `s`: with `pa` bringing it, `pa` before itself; with `pb`, `pb` before `pa`, `pa` before `pc` and `pc` before `pb`. Through the repository's asker `CPython` 3.15.2 answered, on the 24 orders of the four projects, `[use] pa/a/ns/__init__.py s/ns/x.py` on the 12 that have `pa` before `pc`, and `[use] pc/c0/ns.py ! ModuleNotFoundError ns.x` on the 12 others.
 ///
 /// Expected behavior:
-/// - `pe/use.py` has a possible edge to the `__init__.py` on the way, to the `x.py` of `s` and to the module of `pc`, which the statement names where it fails, and no edge to `pc/c1/ns/x.py`.
+/// - `pe/use.py` has a possible edge to the `__init__.py` on the way, to the `x.py` of `s` and, by a parent package, to the module of `pc`, which the statement loads on the way where it fails, and no edge to `pc/c1/ns/x.py`.
 #[test]
 fn an_order_that_three_projects_could_stand_in_only_round_a_ring_is_no_allowed_order() {
     let empty = || says(vec![], vec![]);
@@ -140,7 +140,7 @@ fn an_order_that_three_projects_could_stand_in_only_round_a_ring_is_no_allowed_o
 
     let expected = [
         may("pa/a/ns/__init__.py", PARENT_PACKAGE),
-        may("pc/c0/ns.py", IMPORT_STATEMENT),
+        may("pc/c0/ns.py", PARENT_PACKAGE),
         may("s/ns/x.py", IMPORT_STATEMENT),
     ];
     assert_eq!(loaded(&graph, "pe/use.py"), expected);

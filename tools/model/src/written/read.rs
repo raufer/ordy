@@ -172,12 +172,11 @@ struct Gave<'r> {
 /// Returns what `imported` gives on the outcome `reading` (2.21, 2.22,
 /// 2.26, 2.27): an edge by an import statement to the file that it
 /// names, and an edge by a parent package to each file on the way; a
-/// statement that fails closed names the last file that its name gives
-/// on the way and writes a missing import, and one that fails open, or
-/// whose first part gives nothing, names an external package.
+/// statement that fails closed names no file and writes a missing
+/// import, and one that fails open, or whose first part gives nothing,
+/// names an external package.
 fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> Gave<'r> {
     let looked = &reading.looked;
-    let mut on_the_way: Vec<&File> = looked.on_the_way.iter().collect();
     let mut loaded = Vec::new();
     let writes = match (&looked.gives, &looked.outside) {
         (Given::File(target), _) => {
@@ -187,17 +186,13 @@ fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> G
         }
         (Given::Package, _) => None,
         (Given::Nothing, Some(package)) => Some(Writes::External(package.clone())),
-        (Given::Nothing, None) if looked.first => {
-            let last = on_the_way.pop();
-            loaded.extend(last.map(|named| (named, IMPORT_STATEMENT, Certainty::Certain)));
-            Some(Writes::Missing(reading.name.clone(), looked.in_a_module))
-        }
+        (Given::Nothing, None) if looked.first => Some(Writes::Missing(reading.name.clone(), looked.in_a_module)),
         (Given::Nothing, None) => {
             let root = reading.name.split('.').next().unwrap_or_default();
             Some(Writes::External(root.to_owned()))
         }
     };
-    let on_the_way = on_the_way.into_iter();
+    let on_the_way = looked.on_the_way.iter();
     loaded.extend(on_the_way.map(|target| (target, PARENT_PACKAGE, Certainty::Certain)));
     Gave { loaded, writes }
 }

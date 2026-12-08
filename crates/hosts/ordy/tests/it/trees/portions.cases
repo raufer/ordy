@@ -218,3 +218,80 @@ ignored 0
 differs kept
 because `import air.sdk` names a module of another root, which grimp does not hold, and an edge into its file keeps no statement (2.32 of graph.md): the check reads it as `from air.sdk import Thing` is read, a name taken from the module, which gives grimp no import; grimp reads `import air.sdk` to `air`
 end
+
+case module-that-another-root-gives-with-external-packages
+path core/src
+path sdk/src
+file .importlinter
+| [importlinter]
+| root_package = air
+| include_external_packages = True
+|
+| [importlinter:contract:taken]
+| name = a name taken from another root's module
+| type = protected
+| protected_modules =
+|     air
+| allowed_importers =
+|     air.b
+| as_packages = False
+|
+| [importlinter:contract:imported]
+| name = another root's module imported
+| type = protected
+| protected_modules =
+|     air
+| allowed_importers =
+|     air.a
+| as_packages = False
+file core/pyproject.toml
+| [project]
+| name = "core"
+file core/src/air/__init__.py
+| __path__ = __import__("pkgutil").extend_path(__path__, __name__)
+file core/src/air/a.py
+| from air.sdk import Thing
+file core/src/air/b.py
+| import air.sdk
+file core/src/air/models.py
+| x = 1
+file sdk/pyproject.toml
+| [project]
+| name = "sdk"
+file sdk/src/air/__init__.py
+| __path__ = __import__("pkgutil").extend_path(__path__, __name__)
+file sdk/src/air/sdk/__init__.py
+| Thing = 1
+contract taken broken
+pair air.a air 1
+ignored 0
+contract imported broken
+pair air.b air 1
+ignored 0
+end
+
+case module-in-an-earlier-root-before-a-package-in-a-later-one
+path a/src
+path b/src
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:a]
+| name = m alone
+| type = independence
+| modules =
+|     pkg.m
+|     pkg
+file a/pyproject.toml
+| [project]
+| name = "a"
+file a/src/pkg.py
+| x = 1
+file b/pyproject.toml
+| [project]
+| name = "b"
+file b/src/pkg/__init__.py
+file b/src/pkg/m.py
+refused 'pkg' is a module, not a package. root_packages should only contain packages (directories with __init__.py), not individual .py files.
+end

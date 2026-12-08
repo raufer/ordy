@@ -9,17 +9,18 @@ use crate::{Graph, Head};
 
 /// A module that is lacking under a regular package is a missing import, also where the package that lacks it is a folder with no `__init__.py` or extends its path.
 ///
-/// Scenario: under the top, the regular package `shop` holds the folder `parts`, with no `__init__.py`, with `bolt.py` and `rel.py`, and the package `kits`, whose `__init__.py` binds `__path__`. `app.py` holds `import shop.parts.nut`, `from shop.parts import nut`, `import shop.kits.large` and `from shop.kits import large`; `shop/parts/rel.py` holds `from . import nut` and `from .nut import SIZE`. Python raises on each of the six, having loaded `shop` and, for the last two of `app.py`, `shop/kits/__init__.py`, also where a second root holds the modules under the same folders: the path of a package inside `shop` is made from the one folder of `shop`.
+/// Scenario: under the top, the regular package `shop` holds the folder `parts`, with no `__init__.py`, with `bolt.py` and `rel.py`, and the package `kits`, whose `__init__.py` binds `__path__`. `app.py` holds `import shop.parts.nut`, `from shop.parts import nut`, `from shop.parts.nut import SIZE`, `import shop.kits.large` and `from shop.kits import large`; `shop/parts/rel.py` holds `from . import nut` and `from .nut import SIZE`. Python raises on each of the seven, having imported `shop` and, for the last two of `app.py`, `shop/kits/__init__.py`, each as the parent of the part after it, and `shop.parts`, a package with no file, as the parent of `nut`, also where a second root holds the modules under the same folders: the path of a package inside `shop` is made from the one folder of `shop`.
 ///
 /// Expected behavior:
 /// - the graph holds no external package;
-/// - `app.py` has the missing imports `shop.kits.large` and `shop.parts.nut`, and `rel.py` has `shop.parts.nut` and `shop.parts.nut.SIZE`;
-/// - `app.py` names `shop/__init__.py`, the last file on the way to `shop.parts.nut`, and `shop/kits/__init__.py`, with `shop/__init__.py` on the way, and `rel.py` names `shop/__init__.py`, each for certain.
+/// - `app.py` has the missing imports `shop.kits.large`, `shop.parts.nut` and `shop.parts.nut.SIZE`, and `rel.py` has `shop.parts.nut` and `shop.parts.nut.SIZE`;
+/// - `app.py` names `shop/kits/__init__.py` by `from shop.kits import large` alone and loads it on the way of `shop.kits.large`, with `shop/__init__.py` on the way of each statement, and `rel.py` loads `shop/__init__.py` on the way, each for certain: a statement that writes a missing import names no file.
 #[test]
 fn a_part_lacking_under_a_regular_package_is_a_missing_import() {
     let app = vec![
         module("shop.parts.nut"),
         from("shop.parts", "nut"),
+        from("shop.parts.nut", "SIZE"),
         module("shop.kits.large"),
         from("shop.kits", "large"),
     ];
@@ -42,19 +43,19 @@ fn a_part_lacking_under_a_regular_package_is_a_missing_import() {
     assert_eq!(outside(&graph), [""; 0]);
     assert_eq!(
         lacks(&graph, "app.py"),
-        ["shop.kits.large", "shop.parts.nut"]
+        ["shop.kits.large", "shop.parts.nut", "shop.parts.nut.SIZE"]
     );
     assert_eq!(
         lacks(&graph, "shop/parts/rel.py"),
         ["shop.parts.nut", "shop.parts.nut.SIZE"]
     );
     let expected = [
-        sure("shop/__init__.py", IMPORT_STATEMENT),
         sure("shop/__init__.py", PARENT_PACKAGE),
         sure("shop/kits/__init__.py", IMPORT_STATEMENT),
+        sure("shop/kits/__init__.py", PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "app.py"), expected);
-    let expected = [sure("shop/__init__.py", IMPORT_STATEMENT)];
+    let expected = [sure("shop/__init__.py", PARENT_PACKAGE)];
     assert_eq!(loaded(&graph, "shop/parts/rel.py"), expected);
 }
 
@@ -64,7 +65,7 @@ fn a_part_lacking_under_a_regular_package_is_a_missing_import() {
 ///
 /// Expected behavior:
 /// - the external packages are `depot.parts.nut` and `depot.parts.washer`;
-/// - the one missing import of `app.py` is `depot.shop.nut`, and its one edge names `depot/shop/__init__.py`.
+/// - the one missing import of `app.py` is `depot.shop.nut`, and its one edge loads `depot/shop/__init__.py` on the way, by a parent package.
 #[test]
 fn a_part_is_an_external_package_s_only_where_each_package_above_is_a_namespace_package() {
     let app = vec![
@@ -84,7 +85,7 @@ fn a_part_is_an_external_package_s_only_where_each_package_above_is_a_namespace_
 
     assert_eq!(outside(&graph), ["depot.parts.nut", "depot.parts.washer"]);
     assert_eq!(lacks(&graph, "app.py"), ["depot.shop.nut"]);
-    let expected = [sure("depot/shop/__init__.py", IMPORT_STATEMENT)];
+    let expected = [sure("depot/shop/__init__.py", PARENT_PACKAGE)];
     assert_eq!(loaded(&graph, "app.py"), expected);
 }
 
@@ -95,7 +96,7 @@ fn a_part_is_an_external_package_s_only_where_each_package_above_is_a_namespace_
 /// Expected behavior:
 /// - the graph holds no external package;
 /// - the one missing import of `rc/main.py` is `kit.extra.none`, which every order writes;
-/// - every edge of `rc/main.py` is possible: to each `__init__.py` by an import statement, to that of `ra` by a parent package, and to `item.py`.
+/// - every edge of `rc/main.py` is possible: to each `__init__.py` by a parent package, and to `item.py` by an import statement.
 #[test]
 fn a_statement_that_fails_closed_in_each_of_several_projects_writes_its_missing_import() {
     let main = vec![module("kit.extra.item"), module("kit.extra.none")];
@@ -115,10 +116,9 @@ fn a_statement_that_fails_closed_in_each_of_several_projects_writes_its_missing_
     assert_eq!(outside(&graph), [""; 0]);
     assert_eq!(lacks(&graph, "rc/main.py"), ["kit.extra.none"]);
     let expected = [
-        may("ra/kit/__init__.py", IMPORT_STATEMENT),
         may("ra/kit/__init__.py", PARENT_PACKAGE),
         may("ra/kit/extra/item.py", IMPORT_STATEMENT),
-        may("rb/kit/__init__.py", IMPORT_STATEMENT),
+        may("rb/kit/__init__.py", PARENT_PACKAGE),
     ];
     assert_eq!(loaded(&graph, "rc/main.py"), expected);
 }

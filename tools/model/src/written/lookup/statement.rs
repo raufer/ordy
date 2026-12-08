@@ -33,14 +33,12 @@ pub(in crate::written) struct Reading {
 
 impl Reading {
     /// Returns the file that the import names on this outcome (2.21,
-    /// 2.27): the file that its name gives, or, where the statement
-    /// fails closed, the last file that its name gives on the way; none
-    /// where it names an external package or a package with no file.
+    /// 2.27): the file that its name gives; none where that is a package
+    /// with no file, or nothing, as where the statement fails.
     pub(in crate::written) fn names(&self) -> Option<&File> {
-        match (&self.looked.gives, &self.looked.outside) {
-            (Given::File(file), _) => Some(file),
-            (Given::Nothing, None) if self.looked.first => self.looked.on_the_way.last(),
-            (Given::Package | Given::Nothing, _) => None,
+        match &self.looked.gives {
+            Given::File(file) => Some(file),
+            Given::Package | Given::Nothing => None,
         }
     }
 

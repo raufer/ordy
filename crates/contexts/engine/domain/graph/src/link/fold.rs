@@ -63,8 +63,8 @@ pub(super) struct Asks<'asks> {
 /// at `c` alone names the file of `a.b`, save where the failure is open
 /// and that file does not make the name, in the sense in which 2.24
 /// says that a file makes one, which is then an external package's; a
-/// statement that fails closed names the last file that its name gives
-/// on the way and writes a missing import; and one that fails open, or
+/// statement that fails closed names no file and writes a missing import,
+/// each file on the way loaded on the way; and one that fails open, or
 /// whose first part gives nothing, names an external package.
 fn on_a_way(
     way: &Way,
@@ -90,8 +90,7 @@ fn on_a_way(
     } else {
         Writes::Missing
     };
-    let last = way.last.filter(|_| matches!(writes, Writes::Missing));
-    (last, Some(writes))
+    (None, Some(writes))
 }
 
 /// Returns the file that the import of `asked` names on `way`, by an

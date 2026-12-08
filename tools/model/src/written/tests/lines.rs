@@ -177,14 +177,14 @@ fn an_edge_into_an_external_package_keeps_the_least_line_of_the_statements_that_
     assert_eq!((read.external.len(), read.edges.len()), (3, 0));
 }
 
-/// A missing import keeps the least line of the statements that write it at its hop word, and the edge that its statement gives keeps the statement's line.
+/// A missing import keeps the least line of the statements that write it at its hop word, and the edge by a parent package that its statement gives keeps the statement's line.
 ///
 /// Scenario: `main.py` holds, given in this order, `import shop.gone` on line 20 and again on line 6, `import shop.gone` inside a function on line 31, and `from .lost import x` on line 2, which names nothing in a file with no package; the shop holds no `shop.gone`.
 ///
 /// Expected behavior:
 /// - the missing import `shop.gone` at import keeps line 6, the lesser of 20 and 6, and `shop.gone` later keeps line 31;
 /// - the missing import `.lost.x` keeps line 2;
-/// - the edge by an import statement to `shop/__init__.py`, the last file on the way to `shop.gone`, keeps line 6 at import and line 31 later.
+/// - the edge by a parent package to `shop/__init__.py`, on the way to `shop.gone`, keeps line 6 at import and line 31 later.
 #[test]
 fn a_missing_import_keeps_the_least_line_of_the_statements_that_write_it() {
     let read = shop(&[
@@ -205,8 +205,8 @@ fn a_missing_import_keeps_the_least_line_of_the_statements_that_write_it() {
     assert_eq!(
         read.lines,
         kept(&[
-            (named(MAIN, "shop/__init__.py", Loads::AtImport), 6),
-            (named(MAIN, "shop/__init__.py", Loads::Later), 31),
+            (parent(MAIN, "shop/__init__.py", Loads::AtImport), 6),
+            (parent(MAIN, "shop/__init__.py", Loads::Later), 31),
         ])
     );
 }
@@ -455,8 +455,8 @@ fn the_line_of_an_edge_is_the_same_in_whatever_order_files_and_statements_are_gi
 ///
 /// Expected behavior:
 /// - the two readings hold the same edges, the same edge into `yaml` and the same missing import;
-/// - the first keeps line 2 for the edge to `shop/prices.py` and for the edge by a parent package to `shop/__init__.py`, line 4 for the edge by an import statement to `shop/__init__.py`, line 3 for `yaml` and line 4 for `shop.gone`;
-/// - the second keeps 30, 30, 32, 31 and 32 for the same five.
+/// - the first keeps line 2 for the edge to `shop/prices.py` and for the edge by a parent package to `shop/__init__.py`, which `shop.gone` loads on the way too, line 3 for `yaml` and line 4 for `shop.gone`;
+/// - the second keeps 30, 30, 31 and 32 for the same four.
 #[test]
 fn an_edge_whose_statement_moves_to_another_line_is_the_same_edge_with_another_line() {
     let on = |lines: [u32; 3]| {
@@ -473,7 +473,6 @@ fn an_edge_whose_statement_moves_to_another_line_is_the_same_edge_with_another_l
             kept(&[
                 (named(MAIN, "shop/prices.py", at_import), prices),
                 (parent(MAIN, "shop/__init__.py", at_import), prices),
-                (named(MAIN, "shop/__init__.py", at_import), gone),
             ]),
             kept(&[(external("yaml", at_import), yaml)]),
             kept(&[(missing("shop.gone", at_import), gone)]),

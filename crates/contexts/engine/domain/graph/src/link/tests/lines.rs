@@ -203,7 +203,7 @@ fn a_certain_edge_keeps_its_first_certain_line_and_a_possible_edge_the_least_at_
 /// - the edge into `attr` for types only keeps line 10, and the edges into `yaml` keep line 3 at import and line 15 later;
 /// - the missing import `store.gone` keeps line 13 at import, line 31 later and line 6 for types only;
 /// - the missing import `store.lost`, which the two star imports write, keeps line 11, and `.away` keeps line 22;
-/// - the edge by an import statement to `store/__init__.py`, the last file on the way to each missing name, keeps line 11 at import, line 31 later and line 6 for types only.
+/// - the edge by a parent package to `store/__init__.py`, on the way to each missing name, keeps line 11 at import, line 31 later and line 6 for types only.
 #[test]
 fn an_external_edge_and_a_missing_import_keep_the_least_line_of_their_statements() {
     let function = [Within::Body(Body::Function { name: "f".into() })];
@@ -255,9 +255,9 @@ fn an_external_edge_and_a_missing_import_keep_the_least_line_of_their_statements
     assert_eq!(
         kept(&graph, "app.py"),
         [
-            (certain(init, at_import, IMPORT_STATEMENT), 11),
-            (certain(init, later, IMPORT_STATEMENT), 31),
-            (certain(init, for_types, IMPORT_STATEMENT), 6),
+            (certain(init, at_import, PARENT_PACKAGE), 11),
+            (certain(init, later, PARENT_PACKAGE), 31),
+            (certain(init, for_types, PARENT_PACKAGE), 6),
         ]
     );
 }
@@ -267,9 +267,9 @@ fn an_external_edge_and_a_missing_import_keep_the_least_line_of_their_statements
 /// Scenario: in the store, `app.py` writes six statements: `import store.stock.counts` on line 3, `import store.gone` on line 5 and `from store.lost import x` on line 9, the three in a part of the file that passed a cap; and `import store.gone` on line 28, `import store.prices` on line 40 and `import store.stock` on line 52. The store is linked with the file's facts as they would hold all six, and as they hold the three that are read.
 ///
 /// Expected behavior:
-/// - with all six, the edges by a parent package to `store/__init__.py` and to `store/stock/__init__.py` and the edge to `store/stock/counts.py` each keep line 3, the edge by an import statement to `store/__init__.py` keeps line 5, and the missing imports `store.gone` and `store.lost.x` keep the lines 5 and 9;
-/// - with the three that are read, `app.py` has four edges and not six: none to `store/stock/counts.py`, and none by a parent package to `store/stock/__init__.py`;
-/// - the edge by a parent package to `store/__init__.py` then keeps line 40, and the one by an import statement line 28, each the least line of the statements read;
+/// - with all six, the edges by a parent package to `store/__init__.py` and to `store/stock/__init__.py` and the edge to `store/stock/counts.py` each keep line 3, and the missing imports `store.gone` and `store.lost.x` keep the lines 5 and 9;
+/// - with the three that are read, `app.py` has three edges and not five: none to `store/stock/counts.py`, and none by a parent package to `store/stock/__init__.py`;
+/// - the edge by a parent package to `store/__init__.py` then keeps line 28, the least line of the statements read, of `import store.gone`, which loads it on the way;
 /// - the one missing import, `store.gone`, keeps line 28.
 #[test]
 fn a_statement_that_is_not_read_gives_no_edge_writes_no_missing_import_and_lends_no_line() {
@@ -301,7 +301,6 @@ fn a_statement_that_is_not_read_gives_no_edge_writes_no_missing_import_and_lends
     assert_eq!(
         kept(&whole, "app.py"),
         [
-            (certain(init, at_import, IMPORT_STATEMENT), 5),
             (certain(init, at_import, PARENT_PACKAGE), 3),
             prices,
             named,
@@ -319,8 +318,7 @@ fn a_statement_that_is_not_read_gives_no_edge_writes_no_missing_import_and_lends
     assert_eq!(
         kept(&as_read, "app.py"),
         [
-            (certain(init, at_import, IMPORT_STATEMENT), 28),
-            (certain(init, at_import, PARENT_PACKAGE), 40),
+            (certain(init, at_import, PARENT_PACKAGE), 28),
             prices,
             named,
         ]
@@ -394,7 +392,7 @@ fn the_imports_of_one_statement_share_its_line_and_two_statements_on_one_line_gi
 /// Scenario: in the store, which holds no `numpy` and no `store.gone`, `app.py` holds one statement three times, `import store.prices, numpy, store.gone`, whose three imports its facts place together: on line 1 at the top level; on line 65,536, one past what two bytes count, in the body of an `if TYPE_CHECKING:`; and on line 4,294,967,295, the last that four bytes count, in a function.
 ///
 /// Expected behavior:
-/// - each of the three edges that the statement gives keeps line 1 at import, line 4,294,967,295 later and line 65,536 for types only: the edge by an import statement to `store/__init__.py`, the last file on the way to `store.gone`, the edge by a parent package to that file, and the edge by an import statement to `store/prices.py`;
+/// - each of the two edges that the statement gives keeps line 1 at import, line 4,294,967,295 later and line 65,536 for types only: the edge by a parent package to `store/__init__.py`, on the way to `store.prices` and to `store.gone`, and the edge by an import statement to `store/prices.py`;
 /// - the edge into `numpy` keeps the same three lines at the three hop words;
 /// - the missing import `store.gone` keeps the same three lines at the three hop words.
 #[test]
@@ -422,7 +420,6 @@ fn a_statement_on_the_first_line_and_one_on_a_far_line_each_give_their_own_line(
     ];
     let edges = |to, label| hops.map(|(loads, line)| (certain(to, loads, label), line));
     let expected = [
-        edges("store/__init__.py", IMPORT_STATEMENT),
         edges("store/__init__.py", PARENT_PACKAGE),
         edges("store/prices.py", IMPORT_STATEMENT),
     ]

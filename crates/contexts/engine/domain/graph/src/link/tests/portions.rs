@@ -24,7 +24,7 @@ fn extending() -> facts::Facts {
 /// Scenario: of three projects, `rb` alone holds an `__init__.py` of `crate`, which binds `__path__`. `ra` and `rb` each hold `crate/item.py`, a regular package `crate/box` and `crate/deep/item.py`, and `ra` alone holds `crate/box/lid.py`. `ra/app.py` holds `import crate.item`, `import crate.box.lid` and `import crate.deep.item`. On every order of its path Python loads the three of `rb`, never those of `ra`, and fails on `crate.box.lid`.
 ///
 /// Expected behavior:
-/// - `ra/app.py` names `rb/crate/item.py`, `rb/crate/box/__init__.py` and `rb/crate/deep/item.py`, each for certain, with `rb/crate/__init__.py` on the way, and has no edge to a file of `ra`;
+/// - `ra/app.py` names `rb/crate/item.py` and `rb/crate/deep/item.py`, each for certain, and loads `rb/crate/box/__init__.py` for certain on the way of its missing import, which names no file, with `rb/crate/__init__.py` on the way of each, and has no edge to a file of `ra`;
 /// - its one missing import is `crate.box.lid`;
 /// - `ra/crate/item.py` has no module name.
 #[test]
@@ -52,7 +52,7 @@ fn the_portion_of_the_one_init_stands_first_whatever_the_own_project_holds() {
 
     let expected = [
         sure("rb/crate/__init__.py", PARENT_PACKAGE),
-        sure("rb/crate/box/__init__.py", IMPORT_STATEMENT),
+        sure("rb/crate/box/__init__.py", PARENT_PACKAGE),
         sure("rb/crate/deep/item.py", IMPORT_STATEMENT),
         sure("rb/crate/item.py", IMPORT_STATEMENT),
     ];
@@ -186,7 +186,7 @@ fn of_two_inits_under_two_roots_of_one_project_the_earlier_root_s_runs_on_every_
 /// Scenario: the members are three codebases under the given roots `r1` and `r2`, each with `r1/crate/__init__.py`, `r2/crate/far.py` and `r1/app.py`, which holds `import crate.far`. The `__init__.py` assigns `__path__` in the body of a class; in the body of an `if TYPE_CHECKING:`; and at its top level.
 ///
 /// Expected behavior:
-/// - in the first two the package is regular: `crate.far` is a missing import, and `app.py` names `r1/crate/__init__.py` alone;
+/// - in the first two the package is regular: `crate.far` is a missing import, and `app.py` names no file;
 /// - in the third `app.py` names `r2/crate/far.py`, in the other portion, and writes no missing import.
 #[test]
 fn an_assignment_of_the_path_in_a_class_body_or_under_type_checking_extends_nothing() {
@@ -213,7 +213,7 @@ fn an_assignment_of_the_path_in_a_class_body_or_under_type_checking_extends_noth
         (named, graph.missing_count())
     };
 
-    let regular = (vec!["r1/crate/__init__.py".to_owned()], 1);
+    let regular = (Vec::<String>::new(), 1);
     assert_eq!(read(&[class]), regular);
     assert_eq!(read(&[checking]), regular);
     assert_eq!(read(&[]), (vec!["r2/crate/far.py".to_owned()], 0));

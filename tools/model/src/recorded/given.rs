@@ -83,6 +83,7 @@ impl Tree {
                         statement: None,
                         line: NonZeroU32::MIN,
                         binds: bound(imported),
+                        caught: false,
                     };
                     imports.push((path.clone(), import));
                     above = Some(path);

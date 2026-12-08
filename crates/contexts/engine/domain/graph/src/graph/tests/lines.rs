@@ -2,6 +2,7 @@
 //! The tests of the line that a frozen graph is asked for: an edge known by what tells two edges apart, an edge into an external package, a missing import, and what the graph does not hold (2.29 of `docs/spec/graph.md`).
 
 use super::{PACKAGE, STATEMENT};
+use crate::Fails;
 use crate::line::numbered as line;
 use crate::{
     Builder, Certainty, Edge, External, ExternalId, FileId, Graph, Head, Kind, Loads, MechanismId,
@@ -32,8 +33,14 @@ fn graph(down: u32) -> Snapshot {
     builder.edge("lib.py", "util.py", certain, at_import, STATEMENT, on(4));
     builder.external("app.py", "httpx", at_import, on(2));
     builder.external("app.py", "httpx", later, on(21));
-    builder.missing("app.py", "pkg.gone", at_import, on(5));
-    builder.missing("app.py", "pkg.gone", Loads::ForTypes, on(9));
+    builder.missing("app.py", "pkg.gone", at_import, on(5), Fails::default());
+    builder.missing(
+        "app.py",
+        "pkg.gone",
+        Loads::ForTypes,
+        on(9),
+        Fails::default(),
+    );
     builder.freeze().unwrap()
 }
 
@@ -262,7 +269,7 @@ fn a_package_before_the_one_held_and_a_name_that_only_opens_the_one_held_have_no
     builder.package("pkg");
     builder.external("cli.py", "click", at_import, line(3));
     builder.external("web.py", "requests", at_import, line(14));
-    builder.missing("web.py", "pkg.gone", at_import, line(27));
+    builder.missing("web.py", "pkg.gone", at_import, line(27), Fails::default());
     let snapshot = builder.freeze().unwrap();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let web = graph.file("web.py").unwrap();

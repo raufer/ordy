@@ -1,8 +1,21 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 31 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
+//! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 32 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
 
+use crate::Fails;
 use crate::line::numbered as line;
 use crate::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Section, Snapshot};
+
+/// How a missing import fails that is caught and looked up in no module.
+pub(super) const CAUGHT: Fails = Fails {
+    caught: true,
+    in_a_module: false,
+};
+
+/// How a missing import fails that is caught and looked up in a module.
+pub(super) const LOOKED_UP: Fails = Fails {
+    caught: true,
+    in_a_module: true,
+};
 
 /// The number that stands for "none" in a section, written out.
 pub(super) const NONE: u32 = 0xFFFF_FFFF;
@@ -14,10 +27,13 @@ pub(super) const NONE: u32 = 0xFFFF_FFFF;
 /// unit `old` of no file; the module names `a` and `pkg.b`, which give
 /// those files, and the dotted name `pkg`, which gives a package with no
 /// file; three edges into the external packages `httpx`
-/// and `pytest`; and two missing imports of `a.py`, both of `pkg.gone`.
-/// The content is given out of its order, and some of it twice: the edge
-/// from `a.py` to `b.py` at import as possible on line 2 and as certain on
-/// line 9, and the edge from `t.py` into `httpx` on lines 12 and 6. One
+/// and `pytest`; and two missing imports of `a.py`, both of `pkg.gone`:
+/// at import, caught by nothing and looked up in no module, and later,
+/// caught and looked up in a module. The content is given out of its
+/// order, and some of it twice: the edge from `a.py` to `b.py` at import
+/// as possible on line 2 and as certain on line 9, the edge from `t.py`
+/// into `httpx` on lines 12 and 6, and the later missing import caught
+/// both times, looked up in a module once and in none once. One
 /// edge, one edge into an external package and one missing import are
 /// given with no line.
 pub(super) fn frozen() -> Snapshot {
@@ -42,7 +58,7 @@ pub(super) fn frozen() -> Snapshot {
     );
     builder.gives("pkg.b", "b.py");
     builder.file("t.py", Kind::Test);
-    builder.missing("a.py", "pkg.gone", Loads::Later, None);
+    builder.missing("a.py", "pkg.gone", Loads::Later, None, CAUGHT);
     builder.module("b.py", "pkg.b");
     builder.edge(
         "a.py",
@@ -72,9 +88,16 @@ pub(super) fn frozen() -> Snapshot {
         None,
     );
     builder.unit("lib", &["b.py", "a.py"]);
-    builder.missing("a.py", "pkg.gone", Loads::AtImport, line(5));
+    builder.missing(
+        "a.py",
+        "pkg.gone",
+        Loads::AtImport,
+        line(5),
+        Fails::default(),
+    );
     builder.file("a.py", Kind::Source);
     builder.external("a.py", "httpx", Loads::AtImport, line(3));
+    builder.missing("a.py", "pkg.gone", Loads::Later, None, LOOKED_UP);
     builder.edge(
         "a.py",
         "b.py",
@@ -98,13 +121,13 @@ pub(super) fn numbers(numbers: &[u32]) -> Vec<u8> {
         .collect()
 }
 
-/// The 31 sections of a snapshot, each as its bytes, in the table's order.
+/// The 32 sections of a snapshot, each as its bytes, in the table's order.
 #[derive(Clone)]
 pub(super) struct Parts(pub(super) Vec<Vec<u8>>);
 
 impl Parts {
     /// Returns the sections of the snapshot `bytes`, each read where the
-    /// table of 31 entries says that it lies.
+    /// table of 32 entries says that it lies.
     pub(super) fn of_snapshot(bytes: &[u8]) -> Self {
         let number = |at: usize| {
             let number = u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
@@ -114,7 +137,7 @@ impl Parts {
             let (start, length) = (number(28 + 16 * entry), number(36 + 16 * entry));
             bytes[start..start + length].to_vec()
         };
-        Self((0..31).map(section).collect())
+        Self((0..32).map(section).collect())
     }
 
     /// Returns the bytes of `section`, to be changed.
@@ -218,6 +241,8 @@ pub(super) fn parts() -> Parts {
         vec![0, 1, 0],
         // The hop word of each missing import: at import; later.
         vec![0, 1],
+        // How each fails: caught by nothing, 1; caught, and looked up in a module, 2.
+        vec![1, 2],
         b"a.pyb.pyt.py".to_vec(),
         b"import statementparent package".to_vec(),
         b"libold".to_vec(),
@@ -269,6 +294,7 @@ pub(super) fn frozen_again(graph: &Graph<'_, Head>) -> Vec<u8> {
                 missing.name,
                 missing.loads,
                 graph.missing_line(missing),
+                graph.missing_fails(missing).unwrap(),
             );
         }
     }

@@ -4,7 +4,7 @@
 use std::num::NonZeroU32;
 
 use facts::{
-    Defined, Definition, Enclosure, Facts, Guard, Import, Imported, Origin, Place, Within,
+    Clause, Defined, Definition, Enclosure, Facts, Guard, Import, Imported, Origin, Place, Within,
 };
 use model::recorded::Text;
 use ordy_graph::{LazyMode, StatedRoot, States};
@@ -94,6 +94,23 @@ fn bound_twice() -> Facts {
     if let Some(second) = facts.definitions.last_mut() {
         second.place.line = NonZeroU32::MIN.saturating_add(1);
     }
+    facts
+}
+
+/// Returns the facts of a file that holds `imports`, as [`holding`] gives
+/// them, its first in a `try` clause whose statement catches an import's
+/// failure.
+fn caught_first(imports: &[Imported]) -> Facts {
+    let mut facts = holding(imports, &[]);
+    let attempt = u32::try_from(facts.enclosures.len()).unwrap_or(u32::MAX);
+    facts.enclosures.push(Enclosure {
+        within: Within::Guard(Guard::Try(Clause::Try { finally: false })),
+        inside: None,
+    });
+    if let Some(first) = facts.imports.first_mut() {
+        first.within = Some(attempt);
+    }
+    facts.catching.push(attempt);
     facts
 }
 
@@ -250,9 +267,30 @@ fn of_roots() -> Vec<Input> {
     ]
 }
 
-/// Returns the cases written by hand, of names and then of roots.
+/// Returns the case written by hand of how missing imports fail: two
+/// missing imports of one file, one in a `try` clause that catches its
+/// failure and one looked up in a module.
+fn of_failing() -> Input {
+    let none = || holding(&[], &[]);
+    case(
+        vec![
+            ("pkg/__init__.py", none()),
+            ("pkg/mod.py", none()),
+            (
+                "app.py",
+                caught_first(&[module("pkg.lost"), module("pkg.mod.gone")]),
+            ),
+        ],
+        &["."],
+        Vec::new(),
+    )
+}
+
+/// Returns the cases written by hand, of names, of roots and of how
+/// missing imports fail.
 pub(super) fn cases() -> Vec<Input> {
     let mut cases = of_names();
     cases.extend(of_roots());
+    cases.push(of_failing());
     cases
 }

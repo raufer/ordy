@@ -103,6 +103,24 @@ pub(crate) fn outside(graph: &Graph<'_, Head>) -> (Outside, Outside) {
     (external, missing)
 }
 
+/// How each missing import of a graph fails, by its file, its name and its
+/// hop word: whether it is caught, and whether it is looked up in a module.
+pub(crate) type Failing = BTreeMap<(String, String, graph::Loads), (bool, bool)>;
+
+/// Returns how each missing import of `graph` fails.
+pub(crate) fn failing(graph: &Graph<'_, Head>) -> Failing {
+    let mut failing = Failing::new();
+    for file in graph.files() {
+        let path = graph.path(file).unwrap_or_default().to_owned();
+        for import in graph.missing_from(file) {
+            let fails = graph.missing_fails(import).unwrap_or_default();
+            let key = (path.clone(), import.name.to_owned(), hop_word(import.loads));
+            failing.insert(key, (fails.caught, fails.in_a_module));
+        }
+    }
+    failing
+}
+
 /// Linking reads the edges, the edges into external packages and the missing imports that the reference model reads.
 ///
 /// Scenario: 600 codebases are drawn from the seeds 0 to 599 by `written`: up to 14 files in 1 to 4 folders, under one of eight lists of roots, nested roots and a root that is a package among them, with packages with and without an `__init__.py`, modules beside packages, and files that no statement can name; each file with up to 5 imports, by `import`, by `from` and by a star, named from the top and by 1 to 3 dots, three in four of the names from the top among those that the paths spell, some written `lazy`, standing in eleven places, each on one of the lines 2 to 9, one file in two with one of its imports written once more on a drawn line and one in three with its first `from a import b` written as `import a.b` on the line below, and up to 3 definitions, `__getattr__` among their names and among the names that an import is given to bind; one file in three lists up to 3 modules as lazy, and one codebase in five runs under the lazy mode `all`. Each is given to the model with the hop word of each statement and the names that each file binds, and to `link` as files with their facts, twice, each time in a shuffled order, and what it gives is frozen and opened.
@@ -111,11 +129,11 @@ pub(crate) fn outside(graph: &Graph<'_, Head>) -> (Outside, Outside) {
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
 /// - the edges between files are the model's, each with its certainty, its hop word and its label;
 /// - the edges into external packages are the model's, each by its file, its package's name and its hop word;
-/// - the missing imports are the model's, each by its file, its name and its hop word;
-/// - the draws hold at least 3,000 edges, 100 of them possible and 700 by a parent package, 1,000 later and 800 for types only, 1,500 edges into external packages and 1,500 missing imports.
+/// - the missing imports are the model's, each by its file, its name and its hop word, and each fails as the model's does: caught or not, and looked up in a module or not, the `try` clause of each file at an odd place catching an import's failure;
+/// - the draws hold at least 3,000 edges, 100 of them possible and 700 by a parent package, 1,000 later and 800 for types only, 1,500 edges into external packages and 1,500 missing imports, 60 of them caught and 250 looked up in a module.
 #[test]
 fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_the_model_reads() {
-    let mut census = [0_usize; 7];
+    let mut census = [0_usize; 9];
     for seed in 0..600 {
         let mut rng = Rng::with_seed(seed);
         let drawn = written(&mut rng);
@@ -140,6 +158,21 @@ fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_th
             .map(|import| (import.file.clone(), import.name.clone(), import.loads))
             .collect();
         assert_eq!(missing, expected, "seed {seed}: {drawn:?}");
+        let fails = failing(&graph);
+        let expected: Failing = as_read
+            .missing_fails
+            .iter()
+            .map(|(import, fails)| {
+                let key = (import.file.clone(), import.name.clone(), import.loads);
+                (key, (fails.caught, fails.in_a_module))
+            })
+            .collect();
+        assert_eq!(fails, expected, "seed {seed}: {drawn:?}");
+        census[7] += fails.values().filter(|(caught, _)| *caught).count();
+        census[8] += fails
+            .values()
+            .filter(|(_, in_a_module)| *in_a_module)
+            .count();
         let count =
             |holds: &dyn Fn(&Edge) -> bool| as_read.edges.iter().filter(|e| holds(e)).count();
         census[0] += as_read.edges.len();
@@ -150,7 +183,7 @@ fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_th
         census[5] += external.len();
         census[6] += missing.len();
     }
-    let floors = [3_000, 100, 700, 1_000, 800, 1_500, 1_500];
+    let floors = [3_000, 100, 700, 1_000, 800, 1_500, 1_500, 60, 250];
     for (count, floor) in census.iter().zip(floors) {
         assert!(*count >= floor, "{census:?}");
     }

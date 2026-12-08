@@ -14,7 +14,7 @@ A crate of the engine's `domain`. It holds what its line names. It depends on `f
 - **The builder and the frozen graph take what a dotted name gives as given, and so a file's kind and its module name:** neither looks a name up in roots or reads a path; `link` looks names up, and `kind` reads a path. A name gives each file that it is said to give, by their paths, or a package with no file, and its parent gives something too; several files may bear one name, and a file's module name is one of the names that give it. Held by `src/graph/tests/names.rs` and `src/build/tests/wellmade.rs`.
 - **An external package is a node that is no file: edges go into it, none leaves it, and no view follows one; a missing import is kept by its file, its name and its hop word.** A package's name gives nothing, of one part or under a first part that gives something; its import root is its first part. A missing import's name from the top stands under a first part that gives something. Held by `src/graph/tests/names.rs`, `src/build/tests/wellmade.rs` and `tests/it/outside.rs`.
 - **A view follows the edges of the graph that it reads up to its point, of the mechanisms named or of every one, and lists its components, a file alone among them, in the order of `src/view/components.rs` or sinks first, its closure, a witness and members as graph 3.3, 3.11 to 3.18 say;** what a page counts of them is that page's. Held by `tests/it/components.rs`, `tests/it/chains.rs`, `src/view/tests.rs` and `src/algo/tests/chain.rs`.
-- **A codebase is read from what is given, and from no file, clock or other setting,** as the docs of `src/link/mod.rs`, `src/roots.rs` and `src/kind.rs` say. Held by `tests/it/link.rs`, `tests/it/several.rs`, `tests/it/roots.rs`, `tests/it/kinds.rs`, `tests/it/recorded.rs`, and the tests of `src/link/`, `src/roots/` and `src/kind/`.
+- **A codebase is read from what is given, and from no file, clock or setting,** as the docs of `src/link/mod.rs`, `src/roots.rs` and `src/kind.rs` say. Held by `tests/it/link.rs`, `tests/it/several.rs`, `tests/it/roots.rs`, `tests/it/kinds.rs`, `tests/it/recorded.rs`, and the tests of `src/link/`, `src/roots/` and `src/kind/`.
 - **Every change to what `link`, `roots`, `kind` and a freeze give raises `LINKER`,** so that a cache keyed by it keeps no other linking's graph. Held by `tests/it/link/pinned.rs`: `LINKER_READS` whole, its census both ways, what its inputs reach; no path given twice, no name opening with a dot.
 
 ## Language
@@ -45,8 +45,8 @@ Owns:
 - **signs**: the graph that a selector reads at each sign, and what a reach follows where it is given no point, `Signs`.
 - **binding**: the member in hand, read at each sign, `Binding`; none in hand, `Unbound`.
 - **walk**: the reach, dependents, imports and importers of some files and external packages, in `src/algo/`; a question's: `Reached`.
-- **signature**: the 12 bytes that every snapshot opens with.
-- **table**: the 31 entries after the header, each a section's start and length.
+- **signature**: the 12 bytes every snapshot opens with.
+- **table**: the 32 entries after the header, each a section's start and length.
 - **layout**: where each part of a snapshot stands and what it holds, as `src/snapshot/layout.rs` states it, under the version `VERSION`.
 - **section**: one list of a snapshot, `Section`.
 - **fault**: what a section holds that the layout does not admit, `Fault`; with its section, one of the reasons why bytes do not open, `OpenError`.
@@ -54,9 +54,9 @@ Owns:
 - **alignment**: two graphs' files paired by path, the one bridge between their ids, `Alignment`; their external packages paired by name, `Packages`.
 - **difference**: the edges that one of two graphs holds and the other does not, `Difference`; not `docs/spec/selector.md` 2.3's, of two sets.
 
-Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal is its `seal`, and a version its `Version`; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.
+Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal its `seal`, a version its `Version`; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.
 
-Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, bears, gives (`Given`, `Several`), allowed order, regular package, namespace package, portion, extends its path, package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, an edge's line (`line`, `external_line`, `missing_line`), certain, possible, hop word, mechanism, label, point, follows, reaches, chain, witness and hop (`Witness`, `Hop`), unit, project, states (`States`), a root's source (`Source`), passed over (`Passed`, `Why`), a root dropped (`Dropped`), judged (`StatedRoot`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base, head, position (`Position`), sign (`Sign`), universe and cut (`Cut`), as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does; selector (`Selector`), set (`Set`), glob, set to avoid, step, member in hand, home, refused (`Refusal`, `Reason`, `Place`) and canonical form, as `docs/spec/selector.md` does; of the standard library (`standard_library`), as `docs/spec/profile.md` does.
+Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, bears, gives (`Given`, `Several`), allowed order, regular package, namespace package, portion, extends its path, package with no file, external package (`ExternalId`), import root, missing import (`Missing`), caught, looked up in a module (`Fails`), edge, an edge's line (`line`, `external_line`, `missing_line`), certain, possible, hop word, mechanism, label, point, follows, reaches, chain, witness and hop (`Witness`, `Hop`), unit, project, states (`States`), a root's source (`Source`), passed over (`Passed`, `Why`), a root dropped (`Dropped`), judged (`StatedRoot`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base, head, position (`Position`), sign (`Sign`), universe and cut (`Cut`), as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does; selector (`Selector`), set (`Set`), glob, set to avoid, step, member in hand, home, refused (`Refusal`, `Reason`, `Place`) and canonical form, as `docs/spec/selector.md` does; of the standard library (`standard_library`), as `docs/spec/profile.md` does.
 
 Never says: rule, breach, selection, contract; a parser's node; the name of a packaging tool.
 
@@ -70,5 +70,5 @@ cargo test --doc -p ordy-graph  # the doc examples
 ## Pointers
 
 - [`docs/spec/graph.md`](../../../../../docs/spec/graph.md), sections 1, 2 and 4: what a graph holds
-- [`src/snapshot/tests/sample.rs`](src/snapshot/tests/sample.rs), one small graph and its 31 sections
+- [`src/snapshot/tests/sample.rs`](src/snapshot/tests/sample.rs), one small graph
 - [`tools/model/AGENTS.md`](../../../../../tools/model/AGENTS.md), the reference model

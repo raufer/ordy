@@ -4,12 +4,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
+use super::lookup::Stands;
 use super::order::Group;
 use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statement::{Asked, Statement};
 use super::walk::Way;
 use crate::build::Builder;
 use crate::edge::{Certainty, Loads};
+use crate::graph::Fails;
 use crate::name::first_part;
 
 /// What one import gives over the orders that count: each edge by the
@@ -23,6 +25,8 @@ pub(super) struct Folded {
     pub(super) external: Vec<String>,
     /// The missing imports, each by its name.
     pub(super) missing: Vec<String>,
+    /// Whether some way looks the missing part up in a module (2.61).
+    pub(super) in_a_module: bool,
 }
 
 /// What a statement that fails writes on one way (2.26, 2.27).
@@ -135,6 +139,7 @@ pub(super) fn folded<'ways>(
     let mut sure: Option<Vec<usize>> = None;
     let mut fails = true;
     let (mut external, mut missing) = (BTreeSet::new(), false);
+    let mut in_a_module = false;
     for (module, way) in ways {
         let gave = gave(way, module, asked, asks);
         // The file named is the file of one prefix, and of the others a
@@ -159,7 +164,10 @@ pub(super) fn folded<'ways>(
         });
         match gave.writes {
             None => fails = false,
-            Some(Writes::Missing) => missing = true,
+            Some(Writes::Missing) => {
+                missing = true;
+                in_a_module |= matches!(way.part, Some(Stands::Module(_)));
+            }
             Some(Writes::External(package)) => {
                 external.insert(package);
             }
@@ -181,6 +189,7 @@ pub(super) fn folded<'ways>(
         missing: std::iter::once(asked.name.clone())
             .filter(|_| writes_missing)
             .collect(),
+        in_a_module: writes_missing && in_a_module,
     }
 }
 
@@ -216,8 +225,12 @@ impl Folded {
             builder.external(path, package, statement.loads, line);
             builder.statement_entering(path, package, statement.at);
         }
+        let fails = Fails {
+            caught: statement.caught,
+            in_a_module: self.in_a_module,
+        };
         for name in &self.missing {
-            builder.missing(path, name, statement.loads, line);
+            builder.missing(path, name, statement.loads, line, fails);
             builder.statement_missing(path, statement.at);
         }
         for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {

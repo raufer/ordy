@@ -289,6 +289,7 @@ impl Drawn {
                 statement: None,
                 line: NonZeroU32::MIN,
                 binds: bound(imported),
+                caught: false,
             };
             (file.clone(), import)
         };

@@ -96,6 +96,11 @@ pub struct Import {
     /// `import a.b`, else the name that a `from` statement imports; none
     /// for a star, and none where the caller gives none (2.24).
     pub binds: Option<String>,
+    /// Whether its statement stands in the `try` clause of a `try`
+    /// statement that catches an import's failure, with no body of a
+    /// function or of a method between (2.60); not where the caller says
+    /// nothing.
+    pub caught: bool,
 }
 
 /// What an import names, in its statement's form (2.18).
@@ -166,6 +171,7 @@ impl Import {
             statement: None,
             line: NonZeroU32::MIN,
             binds: None,
+            caught: false,
         }
     }
 
@@ -184,6 +190,7 @@ impl Import {
             statement: None,
             line: NonZeroU32::MIN,
             binds: None,
+            caught: false,
         }
     }
 
@@ -204,6 +211,7 @@ impl Import {
             statement: None,
             line: NonZeroU32::MIN,
             binds: None,
+            caught: false,
         }
     }
 
@@ -223,6 +231,16 @@ impl Import {
     pub fn binding(self, name: &str) -> Self {
         Self {
             binds: Some(name.to_owned()),
+            ..self
+        }
+    }
+
+    /// Returns this import as one whose statement stands in a `try`
+    /// clause that catches an import's failure (2.60).
+    #[must_use]
+    pub fn caught(self) -> Self {
+        Self {
+            caught: true,
             ..self
         }
     }

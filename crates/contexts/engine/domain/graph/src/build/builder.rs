@@ -7,6 +7,7 @@ use std::num::NonZeroU32;
 use super::intern::Interner;
 use super::sets::Sets;
 use crate::edge::{Certainty, Loads};
+use crate::graph::Fails;
 use crate::kind::Kind;
 use crate::name::first_part;
 use crate::stdlib::standard_library;
@@ -157,7 +158,7 @@ pub struct Builder {
     /// import root.
     pub(super) entering: Vec<Outside>,
     /// The missing imports.
-    pub(super) missing: Vec<Outside>,
+    pub(super) missing: Vec<(Outside, Fails)>,
     /// Each statement that names an external package: its path, where it
     /// starts, and the package's name. It is counted, and not frozen.
     pub(super) entered: Vec<(u32, (u32, u32), Box<str>)>,
@@ -282,15 +283,25 @@ impl Builder {
     /// The first part of a name from the top gives something: where that
     /// part gives nothing, the statement names an external package. One
     /// given twice is one missing import, and keeps the least line that
-    /// it was given with.
-    pub fn missing(&mut self, path: &str, name: &str, loads: Loads, line: Option<NonZeroU32>) {
+    /// it was given with. `fails` says how it fails (2.60 and 2.61 of
+    /// `docs/spec/graph.md`): one given twice is caught where both givings
+    /// are, and looked up in a module where either is.
+    pub fn missing(
+        &mut self,
+        path: &str,
+        name: &str,
+        loads: Loads,
+        line: Option<NonZeroU32>,
+        fails: Fails,
+    ) {
         if let Some(path) = self.path(path) {
-            self.missing.push(Outside {
+            let given = Outside {
                 path,
                 name: name.into(),
                 loads,
                 line,
-            });
+            };
+            self.missing.push((given, fails));
         }
     }
 

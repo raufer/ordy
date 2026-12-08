@@ -10,7 +10,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 68] = [
+pub(crate) const CENSUS: [&str; 70] = [
     "a package's file",
     "a module",
     "a source file",
@@ -73,6 +73,8 @@ pub(crate) const CENSUS: [&str; 68] = [
     "an edge to a parent package",
     "an edge into an external package",
     "a missing import",
+    "a missing import caught",
+    "a missing import looked up in a module",
     "a statement that names the standard library",
     "a name that gives one file",
     "a name that gives several files",
@@ -279,6 +281,17 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
     ] {
         if counted > 0 {
             lines.insert(line);
+        }
+    }
+    for file in graph.files() {
+        for missing in graph.missing_from(file) {
+            let fails = graph.missing_fails(missing).unwrap_or_default();
+            if fails.caught {
+                lines.insert("a missing import caught");
+            }
+            if fails.in_a_module {
+                lines.insert("a missing import looked up in a module");
+            }
         }
     }
     for (_, gives) in graph.given() {

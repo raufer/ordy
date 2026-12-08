@@ -113,10 +113,28 @@ pub(super) fn written(
     kinds(&mut writer, sections, files);
     writer.copied(sections.bytes(Section::ExternalLoads));
     writer.copied(sections.bytes(Section::MissingLoads));
-    if files.same() {
-        writer.copied(sections.bytes(Section::PathText));
-    } else {
-        writer.texts(&merged);
+    writer.copied(sections.bytes(Section::MissingFails));
+    texts(
+        &mut writer,
+        sections,
+        rewritten,
+        (!files.same()).then_some(&merged),
+    );
+    writer.sealed()
+}
+
+/// Writes the sections of text of the snapshot of `sections`: the paths
+/// `merged`, or the graph's where the files are the same; the labels of
+/// the edges `rewritten`; and the names, as the graph holds them.
+fn texts(
+    writer: &mut Writer,
+    sections: &Sections<'_>,
+    rewritten: &Rewritten<'_>,
+    merged: Option<&Vec<&str>>,
+) {
+    match merged {
+        None => writer.copied(sections.bytes(Section::PathText)),
+        Some(merged) => writer.texts(merged),
     }
     if rewritten.labels.same() {
         writer.copied(sections.bytes(Section::LabelText));
@@ -127,7 +145,6 @@ pub(super) fn written(
     writer.copied(sections.bytes(Section::ModuleNameText));
     writer.copied(sections.bytes(Section::ExternalNameText));
     writer.copied(sections.bytes(Section::MissingNameText));
-    writer.sealed()
 }
 
 /// Returns the paths of the files overlaid in their order: `held`, the

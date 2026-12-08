@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a frozen graph keeps of the outside of its files: the external packages, the edges into them, the missing imports, and the line that each edge and each missing import keeps.
+//! What a frozen graph keeps of the outside of its files: the external packages, the edges into them, the missing imports, the line that each edge and each missing import keeps, and how each missing import fails.
 
 use std::num::NonZeroU32;
 
@@ -35,6 +35,44 @@ pub struct Missing<'bytes, R: Role> {
     pub name: &'bytes str,
     /// The hop word of where the statement stands.
     pub loads: Loads,
+}
+
+/// How a missing import fails, as far as the import system decides it
+/// without running code (2.60 and 2.61 of `docs/spec/graph.md`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Fails {
+    /// Whether every statement of its file that writes it at its hop word
+    /// stands in a `try` clause whose statement catches its failure, with
+    /// no body of a function or a method between the two.
+    pub caught: bool,
+    /// Whether some order that counts looks its missing part up in a
+    /// module, which is no package: a name that code may put in
+    /// `sys.modules` while it runs.
+    pub in_a_module: bool,
+}
+
+impl Fails {
+    /// Returns the byte that a snapshot keeps it as: 1 where it is not
+    /// caught, plus 2 where it is looked up in a module. Two givings of
+    /// one missing import are kept as the two bytes joined by `|`: caught
+    /// where both are, and looked up in a module where either is.
+    #[must_use]
+    pub const fn byte(self) -> u8 {
+        (!self.caught as u8) | ((self.in_a_module as u8) << 1)
+    }
+
+    /// Returns what `byte` keeps, where it is one that [`Fails::byte`]
+    /// gives.
+    #[must_use]
+    pub const fn of(byte: u8) -> Option<Self> {
+        if byte > 3 {
+            return None;
+        }
+        Some(Self {
+            caught: byte & 1 == 0,
+            in_a_module: byte & 2 != 0,
+        })
+    }
 }
 
 impl<'bytes, R: Role> Graph<'bytes, R> {
@@ -208,6 +246,24 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             names.text(*at) == Some(missing.name) && loads.get(*at) == Some(&missing.loads.byte())
         })?;
         line::of(lines.get(at)?.get())
+    }
+
+    /// Returns how `missing`, a missing import, fails (2.60 and 2.61 of
+    /// `docs/spec/graph.md`); none for a missing import that the graph does
+    /// not hold.
+    #[must_use]
+    pub fn missing_fails(&self, missing: Missing<'_, R>) -> Option<Fails> {
+        let offsets = self.sections.numbers(Section::MissingOffsets);
+        let range = between(offsets, place(missing.from.index()))?;
+        let names = self
+            .sections
+            .texts(Section::MissingNameOffsets, Section::MissingNameText);
+        let loads = self.sections.bytes(Section::MissingLoads);
+        let fails = self.sections.bytes(Section::MissingFails);
+        let at = range.into_iter().find(|at| {
+            names.text(*at) == Some(missing.name) && loads.get(*at) == Some(&missing.loads.byte())
+        })?;
+        Fails::of(*fails.get(at)?)
     }
 
     /// Returns how many missing imports the graph keeps.

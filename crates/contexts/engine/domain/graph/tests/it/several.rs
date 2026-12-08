@@ -8,7 +8,7 @@ use model::graph::Edge;
 use model::written::{AsRead, Way, module_name, read};
 use ordy_graph::{Graph, Head};
 
-use crate::link::{Outside, built, edges, given_to_some_file, outside};
+use crate::link::{Failing, Outside, built, edges, failing, given_to_some_file, outside};
 use crate::written::{Written, in_projects, small};
 
 mod census;
@@ -43,6 +43,8 @@ struct Told {
     edges: Vec<Edge>,
     /// The edges into external packages, and the missing imports.
     outside: (Outside, Outside),
+    /// How each missing import fails.
+    failing: Failing,
     /// Each file's module name, in the order of the paths drawn.
     modules: Vec<Option<String>>,
     /// Each dotted name that gives something, with its files.
@@ -77,6 +79,7 @@ fn linked(drawn: &Written, rng: &mut Rng) -> Option<(Told, bool)> {
     let told = Told {
         edges: edges(&graph),
         outside: outside(&graph),
+        failing: failing(&graph),
         modules: drawn.paths.iter().map(named).collect(),
         given: graph.given().map(given).collect(),
         borne: borne.map(way).collect(),
@@ -103,6 +106,14 @@ fn modelled(drawn: &Written, codebase: &model::Codebase, as_read: &AsRead) -> To
                 .map(|import| (import.file.clone(), import.name.clone(), import.loads))
                 .collect(),
         ),
+        failing: as_read
+            .missing_fails
+            .iter()
+            .map(|(import, fails)| {
+                let key = (import.file.clone(), import.name.clone(), import.loads);
+                (key, (fails.caught, fails.in_a_module))
+            })
+            .collect(),
         modules: drawn
             .paths
             .iter()
@@ -129,7 +140,7 @@ fn below(census: &[usize; COUNTS], floors: &[usize; COUNTS]) -> Vec<(&'static st
 ///
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
-/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages, each by its package's dotted name, and the missing imports;
+/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages, each by its package's dotted name, and the missing imports, each failing as the model's does;
 /// - each file has the module name that the model gives it, or none;
 /// - the dotted names that give something are those that the model gives some file something for, each with every file that it gives one of them;
 /// - the names that several files bear are the model's, each with its files in the order of their paths and with its way;
@@ -163,7 +174,7 @@ fn linking_reads_several_projects_and_each_name_that_several_files_bear_as_the_m
 ///
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
-/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages, each by its package's dotted name, and the missing imports;
+/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages, each by its package's dotted name, and the missing imports, each failing as the model's does;
 /// - each file has the module name that the model gives it, or none;
 /// - the dotted names that give something are those that the model gives some file something for, each with every file that it gives one of them;
 /// - the names that several files bear are the model's, each with its files in the order of their paths and with its way;
@@ -197,7 +208,7 @@ fn linking_reads_more_codebases_of_several_projects_as_the_model_reads_them() {
 ///
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
-/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages and the missing imports;
+/// - the edges between files are the model's, each with its certainty, its hop word and its label, and so are the edges into external packages and the missing imports, each failing as the model's does;
 /// - each file has the module name that the model gives it, or none;
 /// - the dotted names that give something are those that the model gives some file something for, each with every file that it gives one of them;
 /// - the names that several files bear are the model's, each with its files and with its way;

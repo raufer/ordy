@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The layout of a snapshot: a header of 28 bytes, a table of 31 entries, then the 31 sections, one after the other in the table's order.
+//! The layout of a snapshot: a header of 28 bytes, a table of 32 entries, then the 32 sections, one after the other in the table's order.
 //!
 //! The header is the signature, 12 bytes; the version, its major and then
 //! its minor, a number of 4 bytes each; and the seal, 8 bytes: the seal of
@@ -24,7 +24,7 @@ pub(crate) const SIGNATURE: [u8; 12] = *b"frozen graph";
 /// A minor appends bytes after the last section of the minor before it,
 /// and changes nothing that an earlier minor wrote, so that a reader of an
 /// earlier minor reads a later one whole and ignores what it appends. Any
-/// other change, a section added among the 31 or a number of another
+/// other change, a section added among the 32 or a number of another
 /// width among them, is a new major, which a reader of another major
 /// refuses. A snapshot is kept to save a freeze, so a new major costs one
 /// freeze of each graph. Before the first release no snapshot has a
@@ -51,7 +51,7 @@ pub(crate) const HEADER: usize = 28;
 pub(crate) const ENTRY: usize = 16;
 
 /// How many sections a snapshot holds.
-pub(crate) const SECTIONS: usize = 31;
+pub(crate) const SECTIONS: usize = 32;
 
 /// How many external packages a snapshot holds at most: 65,536, so that
 /// opening keeps the list of the packages in use on the stack.
@@ -159,6 +159,9 @@ pub enum Section {
     ExternalLoads,
     /// For each missing import, a byte for its hop word.
     MissingLoads,
+    /// For each missing import, a byte for how it fails, as
+    /// [`Fails::byte`](crate::Fails::byte) says.
+    MissingFails,
     /// The paths, one after the other in order, in UTF-8.
     PathText,
     /// The labels of the mechanisms, one after the other in order, in UTF-8.
@@ -204,6 +207,7 @@ impl Section {
         Self::Kinds,
         Self::ExternalLoads,
         Self::MissingLoads,
+        Self::MissingFails,
         Self::PathText,
         Self::LabelText,
         Self::UnitNameText,
@@ -240,6 +244,7 @@ impl Section {
             Self::Kinds
             | Self::ExternalLoads
             | Self::MissingLoads
+            | Self::MissingFails
             | Self::PathText
             | Self::LabelText
             | Self::UnitNameText
@@ -261,7 +266,7 @@ pub(crate) struct Span {
 }
 
 /// Where each section of one snapshot lies: the sections stand one after
-/// the other in the order of the table, so 32 places bound the 31 of them.
+/// the other in the order of the table, so 33 places bound the 32 of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Layout {
     /// Where the first section starts, then where each section ends.

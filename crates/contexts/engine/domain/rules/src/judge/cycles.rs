@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The acyclic rules of a group at the grain of files, judged by the components of their view: two files reach each other exactly where they share a component, so each pair of members in one component is a breach, proved by the chain there and the chain back, each found on the component's files alone by one search from each member (1.6, 2.1 and 3.1 of `docs/spec/rules.md`; 3.6 of `docs/spec/graph.md`).
+//! The acyclic rules of a group at the grain of files, judged by the components of their view: two files reach each other exactly where they share a component, so each pair of members in one component is a breach, proved by the chain there and the chain back, each found on the component's files alone by one search from each member (1.6, 2.1 and 3.1 of `docs/spec/rules.md`; 3.6 and 3.10 of `docs/spec/graph.md`).
 
 use std::collections::BTreeMap;
 

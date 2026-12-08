@@ -26,7 +26,8 @@ fn said_of(read: &AsRead, from: &str) -> Vec<String> {
 /// Expected behavior:
 /// - with the first, the edge from `user.py` to `pkg/core.py` is possible: 2.24 reads an import that names no file as one that names another file than the module, wider than the run in which a `try` holds it;
 /// - with the second, it is possible: the lazy import names the module and loads nothing, and the import under it binds the name from elsewhere;
-/// - with the third and with the fourth, it is certain.
+/// - with the third, it is certain;
+/// - with the fourth, it is possible: the lazy import writes a missing import and names no file (2.27), so it makes the name, as the first does, and loads `pkg/core.py` only where its name is first used: wider than the run, in which the statement of `user.py` used it.
 #[test]
 fn an_import_of_the_package_s_file_that_binds_the_name_is_read_by_what_it_names() {
     let second = NonZeroU32::MIN.saturating_add(1);
@@ -44,7 +45,7 @@ fn an_import_of_the_package_s_file_that_binds_the_name_is_read_by_what_it_names(
     assert_eq!(names_nothing, Certainty::Possible);
     assert_eq!(lazy_then_elsewhere, Certainty::Possible);
     assert_eq!(elsewhere_then_loaded, Certainty::Certain);
-    assert_eq!(fails_closed, Certainty::Certain);
+    assert_eq!(fails_closed, Certainty::Possible);
 }
 
 /// A name that the `__init__.py` of a package that extends its path binds by an import is one that the file makes: `from ns import c` names that file, and no external package.

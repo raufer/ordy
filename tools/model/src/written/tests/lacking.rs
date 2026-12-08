@@ -36,7 +36,7 @@ fn external(file: &str, package: &str) -> External {
 /// Expected behavior:
 /// - the reading keeps no edge into an external package;
 /// - `app.py` writes the missing import `shop.parts.nut`, once for its two statements, and `rel.py` writes `shop.parts.nut` and `shop.parts.nut.SIZE`;
-/// - each of the two files names `shop/__init__.py`, the last file on the way, for certain, and no other edge is read.
+/// - each of the two files names no file and loads `shop/__init__.py` on the way, by a parent package, for certain, and no other edge is read.
 #[test]
 fn a_module_that_a_folder_inside_a_regular_package_lacks_is_a_missing_import() {
     let (init, rel) = ("shop/__init__.py", "shop/parts/rel.py");
@@ -62,8 +62,8 @@ fn a_module_that_a_folder_inside_a_regular_package_lacks_is_a_missing_import() {
     assert_eq!(
         read.edges,
         sorted(&[
-            certain("app.py", init, IMPORT_STATEMENT),
-            certain(rel, init, IMPORT_STATEMENT),
+            certain("app.py", init, PARENT_PACKAGE),
+            certain(rel, init, PARENT_PACKAGE),
         ])
     );
 }
@@ -74,7 +74,7 @@ fn a_module_that_a_folder_inside_a_regular_package_lacks_is_a_missing_import() {
 ///
 /// Expected behavior:
 /// - the reading keeps no edge into an external package, and the one missing import `shop.kits.large`;
-/// - `app.py` names `shop/kits/__init__.py` for certain, by both statements, with `shop/__init__.py` on the way.
+/// - `app.py` names `shop/kits/__init__.py` for certain by `from shop.kits import large`, and loads it on the way by `import shop.kits.large`, which names no file, with `shop/__init__.py` on the way of both.
 #[test]
 fn a_module_that_an_extending_package_inside_a_regular_package_lacks_is_a_missing_import() {
     let (shop, kits) = ("shop/__init__.py", "shop/kits/__init__.py");
@@ -101,6 +101,7 @@ fn a_module_that_an_extending_package_inside_a_regular_package_lacks_is_a_missin
         sorted(&[
             certain("app.py", shop, PARENT_PACKAGE),
             certain("app.py", kits, IMPORT_STATEMENT),
+            certain("app.py", kits, PARENT_PACKAGE),
         ])
     );
 }
@@ -111,7 +112,7 @@ fn a_module_that_an_extending_package_inside_a_regular_package_lacks_is_a_missin
 ///
 /// Expected behavior:
 /// - `app.py` has an edge into the external packages `depot.parts.washer` and `depot.parts.nut`, each named down to the part that the codebase lacks;
-/// - `import depot.shop.nut` writes the one missing import, `depot.shop.nut`, and names `depot/shop/__init__.py`, the one edge of the reading.
+/// - `import depot.shop.nut` writes the one missing import, `depot.shop.nut`, names no file and loads `depot/shop/__init__.py` on the way, by a parent package, the one edge of the reading.
 #[test]
 fn a_part_is_an_external_package_s_only_where_each_package_above_it_is_a_namespace_package() {
     let shop = "depot/shop/__init__.py";
@@ -135,5 +136,5 @@ fn a_part_is_an_external_package_s_only_where_each_package_above_it_is_a_namespa
         read.missing.into_iter().collect::<Vec<_>>(),
         [missing("app.py", "depot.shop.nut")]
     );
-    assert_eq!(read.edges, [certain("app.py", shop, IMPORT_STATEMENT)]);
+    assert_eq!(read.edges, [certain("app.py", shop, PARENT_PACKAGE)]);
 }

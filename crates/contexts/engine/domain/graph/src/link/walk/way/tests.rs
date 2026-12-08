@@ -18,7 +18,6 @@ fn loading(every: &[usize], some: &[usize]) -> Way {
         lacks: None,
         open: true,
         passes: false,
-        last: None,
         every: every.into(),
         some: some.into(),
         group: NOTHING,

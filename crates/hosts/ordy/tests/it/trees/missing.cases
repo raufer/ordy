@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The edge that the graph gives to the parent of a missing module.
+# A module missing below a package, by each form of statement: one that writes a missing import names no file, and the files on its way are loaded by a parent package, which the check does not follow.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
 case import-from-a-missing-module-below-a-package
@@ -19,6 +19,67 @@ file pkg/c.py
 | from pkg.a.missing import thing
 contract one kept
 ignored 0
-differs broken
-because the edge to `pkg.a` that the missing `pkg.a.missing.thing` gives is kept, and an edge keeps no statement, so the check cannot tell it from one that another statement gives (2.17, 2.27 and 2.32 of graph.md); grimp reads the statement to `pkg`
+end
+
+case missing-modules-below-a-package-by-each-form
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:c]
+| name = c not a
+| type = forbidden
+| source_modules = pkg.c
+| forbidden_modules = pkg.a
+|
+| [importlinter:contract:d]
+| name = d not a
+| type = forbidden
+| source_modules = pkg.d
+| forbidden_modules = pkg.a
+|
+| [importlinter:contract:e]
+| name = e not a
+| type = forbidden
+| source_modules = pkg.e
+| forbidden_modules = pkg.a
+|
+| [importlinter:contract:f]
+| name = f not a
+| type = forbidden
+| source_modules = pkg.f
+| forbidden_modules = pkg.a
+|
+| [importlinter:contract:g]
+| name = g not b
+| type = forbidden
+| source_modules = pkg.g
+| forbidden_modules = pkg.b
+file pkg/__init__.py
+file pkg/a/__init__.py
+file pkg/b.py
+file pkg/c.py
+| import pkg.a.missing
+file pkg/d.py
+| from pkg.a import missing
+file pkg/e.py
+| from pkg.a.missing.deeper import thing
+file pkg/f.py
+| from .a.missing import thing
+file pkg/g.py
+| import pkg.b.missing
+contract c broken
+pair pkg.c pkg.a 1
+ignored 0
+contract d broken
+pair pkg.d pkg.a 1
+ignored 0
+contract e kept
+ignored 0
+contract f kept
+ignored 0
+contract g broken
+pair pkg.g pkg.b 1
+ignored 0
 end

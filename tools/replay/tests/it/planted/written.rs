@@ -47,7 +47,12 @@ breaches = [
 [[selected]]
 on = "tree"
 selector = { imports = ["pkg/core.py"] }
-files = ["pkg/__init__.py"]
+files = []
+
+[[selected]]
+on = "tree"
+selector = { reach = ["pkg/core.py"] }
+files = ["pkg/__init__.py", "pkg/core.py"]
 ```
 
 ```toml layer-2
@@ -70,12 +75,12 @@ fn written(from: &str, to: &str) -> String {
     WRITTEN.replacen(from, to, 1)
 }
 
-/// A graph given as written is read into its edges, to the file that each statement names and to each package on the way, and a missing import names the last file that its name gives.
+/// A graph given as written is read into its edges, to the file that each statement names and to each package on the way, and a missing import names no file and loads the files on its way.
 ///
-/// Scenario: a case gives its graph as three files under the top and three statements: `app.py` imports `pkg.core` and, later, `requests`, and `pkg/core.py` imports `pkg.gone`. It states the one external package and the one missing import, judges a forbid of `app.py` to `pkg/__init__.py`, and asks the imports of `pkg/core.py`; it is checked on the model.
+/// Scenario: a case gives its graph as three files under the top and three statements: `app.py` imports `pkg.core` and, later, `requests`, and `pkg/core.py` imports `pkg.gone`. It states the one external package and the one missing import, judges a forbid of `app.py` to `pkg/__init__.py`, and asks the imports of `pkg/core.py` and what it reaches; it is checked on the model.
 ///
 /// Expected behavior:
-/// - the case holds, having compared one judgment and one set: the forbid is broken by the one hop to the package's file, loaded on the way to `pkg.core`, and `pkg/core.py` names the package's file by its missing import.
+/// - the case holds, having compared one judgment and two sets: the forbid is broken by the one hop to the package's file, loaded on the way to `pkg.core`; and `pkg/core.py` names no file by its missing import, and its reach holds the package's file, loaded on its way, beside itself.
 #[test]
 fn a_graph_given_as_written_is_read_into_its_edges_in_a_case() {
     let checked = checked("written.md", WRITTEN, &Model, &pages());
@@ -84,7 +89,7 @@ fn a_graph_given_as_written_is_read_into_its_edges_in_a_case() {
         checked.map(|(held, _)| held),
         Ok(Held {
             judged: 1,
-            selected: 1
+            selected: 2
         })
     );
 }

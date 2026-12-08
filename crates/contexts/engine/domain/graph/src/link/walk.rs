@@ -135,7 +135,6 @@ impl<'index, 'given> Lookups<'index, 'given> {
                 lacks: None,
                 open: true,
                 passes: false,
-                last: None,
                 every: Every::default(),
                 some: Rc::from([]),
                 group,

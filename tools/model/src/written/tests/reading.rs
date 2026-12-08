@@ -166,17 +166,17 @@ fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way
     assert_eq!(kept, [(0, 0); 5]);
 }
 
-/// A name whose first part is held nowhere is an external package's, a node named by its import root with an edge into it, a name held in part and no further in a regular package or a module is a missing import, kept by its name, which names the last file that the name gives on the way, and a name that a package with no file lacks is an external package's too.
+/// A name whose first part is held nowhere is an external package's, a node named by its import root with an edge into it, a name held in part and no further in a regular package or a module is a missing import, kept by its name, which names no file and loads each file that the name gives on the way by a parent package, and a name that a package with no file lacks is an external package's too.
 ///
 /// Scenario: on the plain codebase with `w/x.py` in a folder with no `__init__.py` and the stub `only.pyi`, which this version does not read, as a later one may, the file `q.py` holds ten statements: `import zz.sub` and `from zz.sub import thing`; `import only`; `import a.b.nothing`, `import a.x.y`, `from a.x import y` and `import m.sub`; `from m import nothing`; `from w import nothing`; and `import w`.
 ///
 /// Expected behavior:
 /// - the edges into external packages are one to `only`, which no file with the ending `.py` holds, one to `zz`, and one to `w.nothing`, a part that the package with no file `w` lacks, each at import, and the packages are those three;
 /// - the missing imports kept are `a.b.nothing`, `a.x.y` and `m.sub`, each once;
-/// - `a.b.nothing` names `a/b/__init__.py`, with `a/__init__.py` on the way; `a.x.y`, written either way, names `a/__init__.py`; `m.sub` names `m.py`, as `from m import nothing` does; and `from w import nothing`, whose one prefix is a package with no file, names no file;
+/// - each missing import names no file and loads the files on its way by a parent package: `a.b.nothing` loads `a/__init__.py` and `a/b/__init__.py`; `a.x.y`, written either way, loads `a/__init__.py`; and `m.sub` loads `m.py`, which `from m import nothing` names, by an import statement; and `from w import nothing`, whose one prefix is a package with no file, names no file;
 /// - `import w`, a package with no file, gives no edge and is kept nowhere.
 #[test]
-fn an_external_package_is_a_node_by_its_import_root_and_a_missing_import_names_its_last_file() {
+fn an_external_package_is_a_node_by_its_import_root_and_a_missing_import_names_no_file() {
     let imports = [
         module("zz.sub"),
         name("zz.sub", "thing"),
@@ -216,10 +216,10 @@ fn an_external_package_is_a_node_by_its_import_root_and_a_missing_import_names_i
     assert_eq!(
         read.edges,
         sorted(&[
-            edge("q.py", "a/b/__init__.py", Loads::AtImport, IMPORT_STATEMENT),
+            edge("q.py", "a/b/__init__.py", Loads::AtImport, PARENT_PACKAGE),
             edge("q.py", "a/__init__.py", Loads::AtImport, PARENT_PACKAGE),
-            edge("q.py", "a/__init__.py", Loads::AtImport, IMPORT_STATEMENT),
             edge("q.py", "m.py", Loads::AtImport, IMPORT_STATEMENT),
+            edge("q.py", "m.py", Loads::AtImport, PARENT_PACKAGE),
         ])
     );
 }
@@ -330,7 +330,7 @@ fn no_edge_goes_from_a_file_to_itself_and_an_edge_read_twice_is_one_edge() {
 /// Expected behavior:
 /// - the two readings are equal;
 /// - the script has its three edges for `a.b.c`, its external package `zz`, and its relative name kept as the missing import `.helper`;
-/// - `m.py` has its edge to `a/e.py`, its two edges to `a/__init__.py`, by a parent package and, for the missing import `a.x`, by an import statement, and that missing import.
+/// - `m.py` has its edge to `a/e.py`, its one edge to `a/__init__.py`, by a parent package, on the way of both statements, the missing import `a.x` naming no file, and that missing import.
 #[test]
 fn a_reading_is_the_same_whatever_order_its_files_and_imports_were_given_in() {
     let script = "scripts/my-script.py";
@@ -361,7 +361,6 @@ fn a_reading_is_the_same_whatever_order_its_files_and_imports_were_given_in() {
             edge(script, "a/b/__init__.py", at, PARENT_PACKAGE),
             edge("m.py", "a/e.py", at, IMPORT_STATEMENT),
             edge("m.py", "a/__init__.py", at, PARENT_PACKAGE),
-            edge("m.py", "a/__init__.py", at, IMPORT_STATEMENT),
         ])
     );
     assert_eq!(
@@ -379,7 +378,7 @@ fn a_reading_is_the_same_whatever_order_its_files_and_imports_were_given_in() {
 ///
 /// Expected behavior:
 /// - the one missing import is `a.b.nothing`, kept as standing later;
-/// - it names `a/b/__init__.py`, with `a/__init__.py` on the way, each later;
+/// - it names no file, and loads `a/__init__.py` and `a/b/__init__.py` on the way, each later;
 /// - `import a.sub` and `from a import sub` each give the edge by a parent package to `a/__init__.py`, at import, and no edge by an import statement: the name gives a package with no file, and falls back to no file.
 #[test]
 fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file() {
@@ -403,7 +402,7 @@ fn a_missing_import_keeps_its_hop_word_and_a_package_with_no_file_names_no_file(
     assert_eq!(
         read.edges,
         sorted(&[
-            edge("q.py", "a/b/__init__.py", Loads::Later, IMPORT_STATEMENT),
+            edge("q.py", "a/b/__init__.py", Loads::Later, PARENT_PACKAGE),
             edge("q.py", "a/__init__.py", Loads::Later, PARENT_PACKAGE),
             edge("q.py", "a/__init__.py", Loads::AtImport, PARENT_PACKAGE),
         ])

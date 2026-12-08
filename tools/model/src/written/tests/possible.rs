@@ -106,7 +106,7 @@ fn the_edge_of_from_p_import_n_is_possible_where_the_file_of_p_makes_n_without_l
 /// Scenario: on the same codebase, `p/__init__.py` binds `n` and `__getattr__` and holds `from .other import *`, so that it makes `n` in three ways, and `q.py` holds `from p import n`. The codebase is read with one statement more on the first line of `p/__init__.py`, above the star import and the two names, in turn: `from . import n`; `import p.n`; `from .n import thing`; `import p.n.nothing`, a missing import, which loads `p.n` on the way; and `from . import n` standing later.
 ///
 /// Expected behavior:
-/// - with each of the four statements that stand at import, the edge from `q.py` to `p/n.py` is certain, and so is the edge from `p/__init__.py` to `p/n.py`;
+/// - with each of the four statements that stand at import, the edge from `q.py` to `p/n.py` is certain, and so is the edge from `p/__init__.py` to `p/n.py`: by an import statement with the first three, and by a parent package with the missing import, which names no file;
 /// - with the statement that stands later, the edge from `q.py` to `p/n.py` is possible, and so is the edge from `p/__init__.py` to `p/n.py`, later: the file's own statement is read as any `from p import n` is.
 #[test]
 fn a_statement_of_the_file_of_p_that_loads_p_n_at_import_leaves_the_edge_certain() {
@@ -118,9 +118,9 @@ fn a_statement_of_the_file_of_p_that_loads_p_n_at_import_leaves_the_edge_certain
         relative(1, "", "n"),
         module("p.n"),
         relative(1, "n", "thing"),
-        module("p.n.nothing"),
     ]
     .map(with);
+    let read_missing = with(module("p.n.nothing"));
     let read_later = with(later);
 
     let own = |certainty, loads| {
@@ -133,7 +133,12 @@ fn a_statement_of_the_file_of_p_that_loads_p_n_at_import_leaves_the_edge_certain
         Certainty::Certain,
         &own(Certainty::Certain, Loads::AtImport),
     );
-    assert_eq!(read, [(); 4].map(|()| certain.clone()));
+    assert_eq!(read, [(); 3].map(|()| certain.clone()));
+    let on_the_way = [
+        edge(PACKAGE, OTHER, Loads::AtImport, IMPORT_STATEMENT),
+        edge(PACKAGE, MODULE, Loads::AtImport, PARENT_PACKAGE),
+    ];
+    assert_eq!(read_missing, expected(Certainty::Certain, &on_the_way));
     assert_eq!(
         read_later,
         expected(Certainty::Possible, &own(Certainty::Possible, Loads::Later))

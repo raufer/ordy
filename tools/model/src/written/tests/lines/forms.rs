@@ -160,7 +160,7 @@ fn a_missing_import_keeps_the_least_line_of_its_statements_at_each_hop_word() {
 /// Expected behavior:
 /// - the missing import `shop.lost` keeps line 11, the lesser of 18 and 11;
 /// - the missing import `.away`, kept by its dots and its module, keeps line 22;
-/// - the edge by an import statement to `shop/__init__.py`, the last file on the way to `shop.lost`, keeps line 11, and the reading holds no other edge.
+/// - the edge by a parent package to `shop/__init__.py`, on the way to `shop.lost`, keeps line 11, and the reading holds no other edge.
 #[test]
 fn a_missing_import_that_a_star_import_writes_keeps_the_line_of_that_statement() {
     let at_import = Loads::AtImport;
@@ -192,7 +192,7 @@ fn a_missing_import_that_a_star_import_writes_keeps_the_line_of_that_statement()
     );
     assert_eq!(
         read.lines,
-        kept(&[(named(MAIN, "shop/__init__.py", at_import), 11)])
+        kept(&[(parent(MAIN, "shop/__init__.py", at_import), 11)])
     );
 }
 

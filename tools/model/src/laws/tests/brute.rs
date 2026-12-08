@@ -7,6 +7,7 @@
 //! of `hops.rs`, read by brute force from the graph page.
 
 mod compared;
+mod declared;
 pub(super) mod spelled;
 
 use std::collections::BTreeMap;
@@ -14,16 +15,14 @@ use std::collections::BTreeMap;
 use crate::graph::{Certainty, File, Files, Graph, Kind};
 use crate::laws::{Case, Implementation, Mix, Random, graph, rule};
 use crate::rules::{
-    Breach, Declared, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject,
-    Universe, Unmatched, Verdict,
+    Breach, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Universe,
+    Verdict,
 };
 use crate::selector::{Node, Selector};
 
-use self::spelled::{globbed, stands};
+use self::declared::unmatched;
 use super::hops::{chain, edges, hop, into, leaving, named, named_outside};
-use super::sets::{
-    Hand, Reading, an_atom_names, flip, flipped, kind_of, names, naming, nodes, patterns, set,
-};
+use super::sets::{Hand, Reading, flip, flipped, kind_of, names, nodes, set};
 
 /// What a reading finds of a rule: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;
@@ -123,12 +122,17 @@ fn in_hand(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Option<Vec
 /// package.
 fn forbidden(
     id: &str,
-    (subject, to, forbids): (&Subject, &Selector, Forbids),
+    (subject, to, forbids, avoiding): (&Subject, &Selector, Forbids, Option<&Selector>),
     graph: &Graph,
     reading: Reading<'_>,
     found: &mut Found,
 ) -> Option<()> {
-    let routes = edges(graph, reading.0, reading.2, reading.3);
+    let avoided = match avoiding {
+        Some(set) => nodes(set, graph, flipped(reading), None)?.0,
+        None => Files::new(),
+    };
+    let every = edges(graph, reading.0, reading.2, reading.3);
+    let routes = (&every, &avoided);
     let names = named(graph, reading.0, reading.3, reading.2.up_to);
     let leaves = leaving(graph, reading.2, reading.3);
     let outside = named_outside(graph, reading.3, reading.2.up_to);
@@ -137,14 +141,14 @@ fn forbidden(
         let (files, packages) = nodes(to, graph, reading, Some(hand.hand()))?;
         for reached in files {
             let proof = match forbids {
-                Forbids::Reaching => chain(&routes, own, &Files::from([reached.clone()])),
+                Forbids::Reaching => chain(routes, own, &Files::from([reached.clone()])),
                 Forbids::Naming => hop(&names, own, &reached),
             };
             add(found, (id, &hand.member, Node::File(reached)), proof);
         }
         for package in packages {
             let proof = match forbids {
-                Forbids::Reaching => into(&routes, own, &leaves, &package),
+                Forbids::Reaching => into(routes, own, &leaves, &package),
                 Forbids::Naming => hop(&outside, own, &package),
             };
             add(found, (id, &hand.member, Node::External(package)), proof);
@@ -180,17 +184,11 @@ fn cyclic(
     let given = members(subject, graph, reading)?;
     for (first, there_from) in &given {
         for (second, back_from) in given.iter().filter(|(second, _)| *second > first) {
+            let routes = edges(graph, reading.0, reading.2, reading.3);
+            let none = Files::new();
             if let (Some(there), Some(back)) = (
-                chain(
-                    &edges(graph, reading.0, reading.2, reading.3),
-                    there_from,
-                    back_from,
-                ),
-                chain(
-                    &edges(graph, reading.0, reading.2, reading.3),
-                    back_from,
-                    there_from,
-                ),
+                chain((&routes, &none), there_from, back_from),
+                chain((&routes, &none), back_from, there_from),
             ) {
                 found.insert(
                     Identity::Acyclic {
@@ -267,48 +265,6 @@ fn universe(rule: &Rule, graph: &Graph) -> Files {
     graph.files().iter().filter(judged).cloned().collect()
 }
 
-/// Returns what of the declaration of `rule` matches nothing on `graph`,
-/// from the page's two definitions: each path of its sets at which the
-/// graph has no file, and each unit of them that holds no file there,
-/// whatever the rule's universe (1.23); and the rule, where it has a
-/// subject and no file of its universe is named by a path, a unit or a kind
-/// of its subject's set (1.24).
-fn unmatched(rule: &Rule, graph: &Graph) -> Declared {
-    let (subject, other) = match &rule.form {
-        Form::Forbid { subject, to, .. } => (Some(subject), Some(to)),
-        Form::Acyclic { subject } => (Some(subject), None),
-        Form::Bound { subject, count, .. } => (subject.as_ref(), Some(count)),
-    };
-    let mut held: Vec<Unmatched> = match &rule.universe {
-        Universe::Named(set) => naming(set),
-        Universe::Sources | Universe::WithTests => Vec::new(),
-    };
-    held.extend(
-        subject
-            .into_iter()
-            .flat_map(|subject| patterns(&subject.set)),
-    );
-    held.extend(other.into_iter().flat_map(patterns));
-    let nothing = |pattern: &Unmatched| match pattern {
-        Unmatched::Path(path) => !graph.files().iter().any(|file| stands(path, file)),
-        Unmatched::Unit(name) => !graph
-            .units()
-            .iter()
-            .any(|unit| globbed(name, &unit.name) && !unit.files.is_empty()),
-        Unmatched::Rule => false,
-    };
-    let mut found: Declared = held.into_iter().filter(nothing).collect();
-    let named = |subject: &Subject| {
-        universe(rule, graph)
-            .iter()
-            .any(|file| an_atom_names(&subject.set, graph, file))
-    };
-    if subject.is_some_and(|subject| !named(subject)) {
-        found.insert(Unmatched::Rule);
-    }
-    found
-}
-
 /// Returns what `reading` of `graph` finds of `rule`, from the page's table
 /// of breaches and proofs, on the files of the rule's universe, its source
 /// files alone where it says nothing of tests, every file where it judges
@@ -324,9 +280,10 @@ fn read(rule: &Rule, graph: &Graph, (positive, negative): (Certainty, Certainty)
             subject,
             to,
             forbids,
+            avoiding,
         } => forbidden(
             &rule.id,
-            (subject, to, *forbids),
+            (subject, to, *forbids, avoiding.as_ref()),
             graph,
             reading,
             &mut found,

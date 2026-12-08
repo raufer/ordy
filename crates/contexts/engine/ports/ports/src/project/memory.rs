@@ -8,6 +8,7 @@ use facts::ContentId;
 use super::beside::Beside;
 use super::port::Projects;
 use super::reading::Reading;
+use super::tool::Tool;
 
 /// Holds, in memory, what each project's file states: the reading that a test gave for its bytes.
 ///
@@ -22,6 +23,9 @@ pub struct MemoryProjects {
     given: BTreeMap<ContentId, Reading>,
     /// The number that it states as its reader's.
     reader: u32,
+    /// The tables given for each file, by the content id of its bytes,
+    /// each by its tool's name.
+    tools: BTreeMap<ContentId, BTreeMap<String, Tool>>,
 }
 
 impl MemoryProjects {
@@ -31,6 +35,7 @@ impl MemoryProjects {
         Self {
             given: BTreeMap::new(),
             reader: 0,
+            tools: BTreeMap::new(),
         }
     }
 
@@ -49,6 +54,19 @@ impl MemoryProjects {
     }
 }
 
+impl MemoryProjects {
+    /// Returns the form with `tool` as the table that the file of `bytes`
+    /// holds for the tool `name`.
+    #[must_use]
+    pub fn with_tool(mut self, bytes: &[u8], name: &str, tool: Tool) -> Self {
+        self.tools
+            .entry(ContentId::of(bytes))
+            .or_default()
+            .insert(name.to_owned(), tool);
+        self
+    }
+}
+
 impl Projects for MemoryProjects {
     fn reading(&self, _: &str, file: &[u8], _: &[String], _: &[Beside]) -> Reading {
         if let Err(refused) = std::str::from_utf8(file) {
@@ -61,6 +79,20 @@ impl Projects for MemoryProjects {
             .get(&ContentId::of(file))
             .cloned()
             .unwrap_or(Reading::Nothing)
+    }
+
+    fn tool(&self, file: &[u8], name: &str) -> Result<Option<Tool>, String> {
+        if let Err(refused) = std::str::from_utf8(file) {
+            return Err(format!(
+                "the file is not UTF-8 from its byte at offset {}",
+                refused.valid_up_to()
+            ));
+        }
+        Ok(self
+            .tools
+            .get(&ContentId::of(file))
+            .and_then(|tools| tools.get(name))
+            .cloned())
     }
 
     fn reader(&self) -> u32 {

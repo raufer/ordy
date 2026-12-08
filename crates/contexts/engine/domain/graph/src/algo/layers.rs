@@ -314,7 +314,7 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
         let view = &self.ways.view;
         match next {
             Node::File(to) => {
-                if !(view.holds(file) && view.holds(to)) {
+                if !(view.holds(file) && view.holds(to)) || view.cuts(file, to) {
                     return None;
                 }
                 self.rows

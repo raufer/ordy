@@ -5,10 +5,13 @@
 //! and groups the rules by their view; `reaching.rs` judges a group of
 //! forbids and acyclic rules on one closure of their view, and proves
 //! each breach by its chain; `naming.rs` judges a forbid with
-//! `direct = true` by the edges into its second set; `units.rs` asks the
+//! `direct = true` by the edges into its second set; `alone.rs` judges a
+//! forbid with a set to avoid, and a rule with a cut, on its own view;
+//! `units.rs` asks the
 //! unit graph where its cost bound says that it pays; `reading.rs` holds
 //! the two readings, and `whole.rs` judges a rule set with them.
 
+mod alone;
 mod asked;
 mod naming;
 mod plan;
@@ -23,4 +26,4 @@ mod tests;
 pub(crate) use asked::{Asked, universe_files};
 pub(crate) use reading::Reading;
 pub use units::{OnUnits, on_units};
-pub use whole::{judge, judge_all};
+pub use whole::{judge, judge_all, judge_all_without};

@@ -21,7 +21,7 @@ Owns:
 
 Reads from below: view, closure, selector, set, witness, hop, edge, edge into an external package, certain, possible, point, follows, alignment and packages paired, as [`graph`](../graph/AGENTS.md) defines them.
 
-Reads from the specification: rule, form, forbid, acyclic, subject, member, grain, universe, breach, identity, proof, chain, cycle, reading, strict, lenient, verdict (kept, possibly broken, broken), position, sign (`Holds`), unit graph, base, head, new, owed, paid and cause, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) defines them; external package, as `docs/spec/graph.md` does; finding (`Finding`), mode, span (`Span`) and fingerprint, as `docs/spec/record.md` does.
+Reads from the specification: rule, form, forbid, acyclic, subject, member, grain, universe, breach, identity, proof, chain, cycle, reading, strict, lenient, verdict (kept, possibly broken, broken), position, sign (`Holds`), unit graph, cut (`Cut`), base, head, new, owed, paid and cause, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) defines them; external package, as `docs/spec/graph.md` does; set to avoid, as `docs/spec/selector.md` does; finding (`Finding`), mode, span (`Span`) and fingerprint, as `docs/spec/record.md` does.
 
 Never says: selection, contract, measure; a parser's node; the name of a packaging tool.
 

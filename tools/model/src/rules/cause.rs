@@ -6,7 +6,7 @@ use crate::selector::{Node, Unbound, names, set};
 
 use super::breach::{Breach, Identity, Proof};
 use super::paired::Paired;
-use super::read::{in_hand, members};
+use super::read::{avoided, in_hand, members};
 use super::rule::{Forbids, Form, Rule};
 use super::verdict::{lenient, strict};
 
@@ -112,7 +112,8 @@ pub fn cause(rule: &Rule, base: &Graph, breach: &Breach, packages: &Paired) -> V
 /// one of other files than the head gives it; or, for a forbid, the
 /// base's second set for that member holds neither the file at the path
 /// that it reaches nor a package that `packages` pairs with the one that
-/// it reaches. Never of a bound.
+/// it reaches, or the base's set to avoid holds a step of its proof (1.32).
+/// Never of a bound.
 ///
 /// # Errors
 ///
@@ -132,7 +133,12 @@ pub fn joined(
     let (old, new) = (rule.universe.of(base), rule.universe.of(head));
     match (&rule.form, &breach.identity) {
         (
-            Form::Forbid { subject, to, .. },
+            Form::Forbid {
+                subject,
+                to,
+                avoiding,
+                ..
+            },
             Identity::Forbid {
                 member, reached, ..
             },
@@ -155,7 +161,20 @@ pub fn joined(
                     |node| matches!(node, Node::External(package) if packages.pairs(package, name)),
                 ),
             };
-            Ok(!in_set)
+            let avoided = avoided(avoiding.as_ref(), &old, reading)?;
+            let stepped = match &breach.proof {
+                Proof::Chain(route) => {
+                    let last = match reached {
+                        Node::File(_) => route.len().saturating_sub(1),
+                        Node::External(_) => route.len(),
+                    };
+                    route
+                        .get(1..last)
+                        .is_some_and(|steps| steps.iter().any(|step| avoided.contains(step)))
+                }
+                Proof::Cycle { .. } | Proof::Over { .. } | Proof::Under { .. } => false,
+            };
+            Ok(!in_set || stepped)
         }
         (Form::Acyclic { subject }, Identity::Acyclic { first, second, .. }) => {
             let (was, is) = (

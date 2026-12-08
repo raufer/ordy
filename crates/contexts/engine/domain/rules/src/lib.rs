@@ -67,6 +67,7 @@
 //!         },
 //!         to: Selector::read("//billing/client.py", "")?,
 //!         forbids: Forbids::Reaching,
+//!         avoiding: None,
 //!     },
 //!     followed: Followed::up_to(Point::Mentioned),
 //!     universe: Universe::Sources,
@@ -92,7 +93,7 @@ pub use breach::{Breach, Forbidden, Identity, Member, Proof};
 pub use compare::{Compared, State, Stated, compare};
 pub use declared::{Declared, Unmatched, declared};
 pub use finding::{Finding, Mode, Span, findings};
-pub use judge::{OnUnits, judge, judge_all, on_units};
+pub use judge::{OnUnits, judge, judge_all, judge_all_without, on_units};
 pub use rule::{Forbids, Form, Grain, Named, Rule, Subject, Universe};
 pub use sign::{Holds, holds};
 pub use verdict::{Judgment, Verdict};

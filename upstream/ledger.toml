@@ -531,114 +531,114 @@ test_format_duration = { state = "not yet covered" }
 test_user_options_returns_false_on_unsupported_type_for_equality = { state = "not yet covered" }
 
 [import-linter."tests/unit/contracts/test_acyclic_siblings.py"]
-"TestAcyclicSiblingsContractCheck::test_no_such_ancestor" = { state = "not yet covered" }
-"TestAcyclicSiblingsContractCheck::test_ancestor_with_no_children" = { state = "not yet covered" }
-"TestAcyclicSiblingsContractCheck::test_root_ancestor_depth_zero_no_cycles" = { state = "not yet covered" }
-"TestAcyclicSiblingsContractCheck::test_skip_descendants" = { state = "not yet covered" }
-"TestAcyclicSiblingsContractCheck::test_with_cycles" = { state = "not yet covered" }
-"TestAcyclicSiblingsContractValidate::test_depth_must_not_be_negative" = { state = "not yet covered" }
-"TestVerbosePrint::test_verbose" = { state = "not yet covered" }
-"TestRenderBrokenContract::test_render_broken_contract_guidance" = { state = "not yet covered" }
-"TestRenderBrokenContract::test_render" = { state = "not yet covered" }
+"TestAcyclicSiblingsContractCheck::test_no_such_ancestor" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_acyclic_siblings_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestAcyclicSiblingsContractCheck::test_ancestor_with_no_children" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_acyclic_siblings_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestAcyclicSiblingsContractCheck::test_root_ancestor_depth_zero_no_cycles" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_acyclic_siblings_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestAcyclicSiblingsContractCheck::test_skip_descendants" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_acyclic_siblings_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestAcyclicSiblingsContractCheck::test_with_cycles" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_acyclic_siblings_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestAcyclicSiblingsContractValidate::test_depth_must_not_be_negative" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_acyclic_siblings_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestVerbosePrint::test_verbose" = { state = "does not apply", reason = "It holds the lines that import-linter prints as it checks a contract with `--verbose`, which the compatible reading does not print (`docs/spec/compat.md` 5.3)." }
+"TestRenderBrokenContract::test_render_broken_contract_guidance" = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+"TestRenderBrokenContract::test_render" = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
 
 [import-linter."tests/unit/contracts/test_forbidden.py"]
-"TestForbiddenContract::test_is_kept_when_no_forbidden_modules_imported" = { state = "not yet covered" }
-"TestForbiddenContract::test_is_broken_when_forbidden_modules_imported" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_kept_when_no_forbidden_modules_imported" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_is_broken_when_forbidden_modules_imported" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
 "TestForbiddenContract::test_is_broken_when_forbidden_external_modules_imported" = { state = "covered", path = "tools/model/src/rules/tests/packages.rs", test = "a_forbid_breaches_where_a_member_reaches_a_package_of_its_second_set" }
-"TestForbiddenContract::test_is_invalid_when_forbidden_externals_but_graph_does_not_include_externals" = { state = "not yet covered" }
-"TestForbiddenContract::test_is_invalid_when_forbidden_module_does_not_exist" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_invalid_when_forbidden_externals_but_graph_does_not_include_externals" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_is_invalid_when_forbidden_module_does_not_exist" = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
 "TestForbiddenContract::test_is_kept_when_forbidden_external_module_is_not_imported" = { state = "covered", path = "tools/model/src/rules/tests/packages.rs", test = "a_forbid_breaches_where_a_member_reaches_a_package_of_its_second_set" }
-"TestForbiddenContract::test_ignore_imports_tolerates_duplicates" = { state = "not yet covered" }
-"TestForbiddenContract::test_wildcards_in_source_modules_are_resolved" = { state = "not yet covered" }
-"TestForbiddenContract::test_recursive_wildcards_in_source_modules_are_resolved" = { state = "not yet covered" }
-"TestForbiddenContract::test_wildcards_in_forbidden_modules_are_resolved" = { state = "not yet covered" }
-"TestForbiddenContract::test_recursive_wildcards_in_forbidden_modules_are_resolved" = { state = "not yet covered" }
-"TestForbiddenContract::test_source_module_equal_to_forbidden_module_is_skipped" = { state = "not yet covered" }
-"TestForbiddenContract::test_wildcard_forbidding_source_module_skips_self_and_keeps_unrelated_source" = { state = "not yet covered" }
-"TestForbiddenContract::test_wildcard_forbidding_source_module_still_detects_sibling_imports" = { state = "not yet covered" }
-"TestForbiddenContract::test_overlapping_modules_treated_as_packages_are_skipped" = { state = "not yet covered" }
-"TestForbiddenContract::test_overlapping_modules_not_treated_as_packages_are_still_checked" = { state = "not yet covered" }
-"TestForbiddenContract::test_ignore_imports_with_wildcards" = { state = "not yet covered" }
-"TestForbiddenContract::test_ignore_imports_with_recursive_wildcards" = { state = "not yet covered" }
-"TestForbiddenContract::test_allow_indirect_imports" = { state = "not yet covered" }
-"TestForbiddenContract::test_ignore_imports_adds_warnings" = { state = "not yet covered" }
-"TestForbiddenContract::test_is_invalid_when_subpackages_of_external_packages_are_provided" = { state = "not yet covered" }
-"TestForbiddenContractForNamespacePackages::test_allows_forbidding_of_inter_portion_imports" = { state = "not yet covered" }
-test_render_broken_contract = { state = "not yet covered" }
-test_render_broken_contract_guidance = { state = "not yet covered" }
-"TestVerbosePrint::test_verbose" = { state = "not yet covered" }
+"TestForbiddenContract::test_ignore_imports_tolerates_duplicates" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_wildcards_in_source_modules_are_resolved" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_recursive_wildcards_in_source_modules_are_resolved" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_wildcards_in_forbidden_modules_are_resolved" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_recursive_wildcards_in_forbidden_modules_are_resolved" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_source_module_equal_to_forbidden_module_is_skipped" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_wildcard_forbidding_source_module_skips_self_and_keeps_unrelated_source" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_wildcard_forbidding_source_module_still_detects_sibling_imports" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_overlapping_modules_treated_as_packages_are_skipped" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_overlapping_modules_not_treated_as_packages_are_still_checked" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_ignore_imports_with_wildcards" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_ignore_imports_with_recursive_wildcards" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_allow_indirect_imports" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_ignore_imports_adds_warnings" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContract::test_is_invalid_when_subpackages_of_external_packages_are_provided" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestForbiddenContractForNamespacePackages::test_allows_forbidding_of_inter_portion_imports" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_render_broken_contract = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+test_render_broken_contract_guidance = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+"TestVerbosePrint::test_verbose" = { state = "does not apply", reason = "It holds the lines that import-linter prints as it checks a contract with `--verbose`, which the compatible reading does not print (`docs/spec/compat.md` 5.3)." }
 
 [import-linter."tests/unit/contracts/test_independence.py"]
-"TestIndependenceContract::test_when_modules_are_independent" = { state = "not yet covered" }
-"TestIndependenceContract::test_when_wildcard_modules_are_independent" = { state = "not yet covered" }
-"TestIndependenceContract::test_when_wildcard_modules_are_not_independent" = { state = "not yet covered" }
-"TestIndependenceContract::test_when_root_imports_root_directly" = { state = "not yet covered" }
-"TestIndependenceContract::test_when_root_imports_root_indirectly" = { state = "not yet covered" }
-"TestIndependenceContract::test_chains_via_other_independent_modules_are_not_included" = { state = "not yet covered" }
-"TestIndependenceContract::test_when_child_imports_child" = { state = "not yet covered" }
-"TestIndependenceContract::test_when_grandchild_imports_root" = { state = "not yet covered" }
-"TestIndependenceContract::test_extra_firsts_and_lasts" = { state = "not yet covered" }
-test_ignore_imports = { state = "not yet covered" }
-test_ignore_imports_adds_warnings = { state = "not yet covered" }
-test_render_broken_contract_guidance = { state = "not yet covered" }
-test_render_broken_contract = { state = "not yet covered" }
-test_missing_module = { state = "not yet covered" }
-test_ignore_imports_tolerates_duplicates = { state = "not yet covered" }
-test_namespace_packages = { state = "not yet covered" }
+"TestIndependenceContract::test_when_modules_are_independent" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_when_wildcard_modules_are_independent" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_when_wildcard_modules_are_not_independent" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_when_root_imports_root_directly" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_when_root_imports_root_indirectly" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_chains_via_other_independent_modules_are_not_included" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_when_child_imports_child" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_when_grandchild_imports_root" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIndependenceContract::test_extra_firsts_and_lasts" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_ignore_imports = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_ignore_imports_adds_warnings = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_render_broken_contract_guidance = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+test_render_broken_contract = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+test_missing_module = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_ignore_imports_tolerates_duplicates = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_namespace_packages = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_independence_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
 
 [import-linter."tests/unit/contracts/test_layers.py"]
-test_layer_field = { state = "not yet covered" }
-test_layer_field_raises_error_if_both_independent_and_non_independent = { state = "not yet covered" }
-test_layer_field_rejects_duplicate_modules = { state = "not yet covered" }
-test_duplicate_modules_in_a_layer_are_invalid_contract_options = { state = "not yet covered" }
-test_duplicate_layers_are_invalid = { state = "not yet covered" }
-test_layer_field_rejects_contained_modules = { state = "not yet covered" }
-test_contained_modules_in_a_layer_are_invalid_contract_options = { state = "not yet covered" }
-test_nested_layers_are_invalid = { state = "not yet covered" }
-"TestLayerContractSingleContainers::test_no_illegal_imports_means_contract_is_kept" = { state = "not yet covered" }
-"TestLayerContractSingleContainers::test_illegal_child_imports_means_contract_is_broken" = { state = "not yet covered" }
-"TestLayerContractSingleContainers::test_illegal_grandchild_to_child_means_contract_is_broken" = { state = "not yet covered" }
-"TestLayerContractSiblingLayers::test_imports_between_sibling_modules" = { state = "not yet covered" }
-"TestLayerMultipleContainers::test_no_illegal_imports_means_contract_is_kept" = { state = "not yet covered" }
-"TestLayerMultipleContainers::test_imports_from_low_to_high_but_in_different_container_doesnt_break_contract" = { state = "not yet covered" }
-"TestLayerMultipleContainers::test_illegal_grandchild_imports_means_contract_is_broken" = { state = "not yet covered" }
-"TestLayerMultipleContainers::test_import_via_noncontainer_means_contract_is_broken" = { state = "not yet covered" }
-"TestLayerContractWildcardContainers::test_containers_can_use_wildcards" = { state = "not yet covered" }
-"TestLayerContractWildcardContainers::test_illegal_grandchild_imports_means_contract_is_broken" = { state = "not yet covered" }
-"TestLayerContractPopulatesMetadata::test_layer_contract_populates_metadata" = { state = "not yet covered" }
-"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_one_indirect" = { state = "not yet covered" }
-"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_two_indirects" = { state = "not yet covered" }
-"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_one_indirect" = { state = "not yet covered" }
-"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_two_indirects" = { state = "not yet covered" }
-"TestLayerContractPopulatesMetadata::test_layer_contract_populates_firsts_and_lasts_three_indirects" = { state = "not yet covered" }
-"TestLayerContractPopulatesMetadata::test_accepts_missing_line_numbers" = { state = "not yet covered" }
-"TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept" = { state = "not yet covered" }
-"TestIgnoreImports::test_ignore_only_one_chain_should_fail_because_of_the_other" = { state = "not yet covered" }
-"TestIgnoreImports::test_multiple_ignore_from_same_chain_should_not_error" = { state = "not yet covered" }
-"TestIgnoreImports::test_ignore_from_nonexistent_importer_raises_missing_import" = { state = "not yet covered" }
-"TestIgnoreImports::test_ignore_from_nonexistent_imported_raises_missing_import" = { state = "not yet covered" }
-"TestIgnoreImports::test_ignore_imports_tolerates_duplicates" = { state = "not yet covered" }
-"TestIgnoreImports::test_ignore_imports_adds_warnings" = { state = "not yet covered" }
-test_optional_layers = { state = "not yet covered" }
-test_missing_containerless_layers_raise_value_error = { state = "not yet covered" }
-test_render_broken_contract_guidance = { state = "not yet covered" }
-test_render_broken_contract = { state = "not yet covered" }
-test_invalid_container = { state = "not yet covered" }
-test_invalid_container_multiple_packages = { state = "not yet covered" }
-"TestLayerContractNoContainer::test_no_illegal_imports_means_contract_is_kept" = { state = "not yet covered" }
-"TestLayerContractNoContainer::test_illegal_imports_means_contract_is_broken" = { state = "not yet covered" }
-"TestLayerContractNoContainer::test_no_illegal_imports_across_multiple_root_packages_means_contract_is_kept" = { state = "not yet covered" }
-"TestLayerContractNoContainer::test_illegal_imports_across_multiple_root_packages_means_contract_is_broken" = { state = "not yet covered" }
-"TestLayersContractForNamespacePackages::test_allows_namespace_containers" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_requires_containers" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_misspelled_option_is_invalid" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_fails_for_single_missing_layer" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_kept_for_ignored_single_missing_layer" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers_some_ignored" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_multiple_containers_valid_contract" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_multiple_containers_optional_layers" = { state = "not yet covered" }
-"TestExhaustiveContracts::test_undeclared_modules_in_multiple_containers" = { state = "not yet covered" }
+test_layer_field = { state = "covered", path = "crates/contexts/engine/application/compat/src/fields/tests.rs", test = "a_layer_s_text_gives_its_elements_and_whether_they_are_independent" }
+test_layer_field_raises_error_if_both_independent_and_non_independent = { state = "covered", path = "crates/contexts/engine/application/compat/src/fields/tests.rs", test = "a_layer_split_by_both_signs_is_refused" }
+test_layer_field_rejects_duplicate_modules = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
+test_duplicate_modules_in_a_layer_are_invalid_contract_options = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
+test_duplicate_layers_are_invalid = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
+test_layer_field_rejects_contained_modules = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
+test_contained_modules_in_a_layer_are_invalid_contract_options = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
+test_nested_layers_are_invalid = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
+"TestLayerContractSingleContainers::test_no_illegal_imports_means_contract_is_kept" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractSingleContainers::test_illegal_child_imports_means_contract_is_broken" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractSingleContainers::test_illegal_grandchild_to_child_means_contract_is_broken" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractSiblingLayers::test_imports_between_sibling_modules" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerMultipleContainers::test_no_illegal_imports_means_contract_is_kept" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerMultipleContainers::test_imports_from_low_to_high_but_in_different_container_doesnt_break_contract" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerMultipleContainers::test_illegal_grandchild_imports_means_contract_is_broken" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerMultipleContainers::test_import_via_noncontainer_means_contract_is_broken" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractWildcardContainers::test_containers_can_use_wildcards" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractWildcardContainers::test_illegal_grandchild_imports_means_contract_is_broken" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_metadata" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_one_indirect" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_two_indirects" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_one_indirect" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_two_indirects" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_firsts_and_lasts_three_indirects" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractPopulatesMetadata::test_accepts_missing_line_numbers" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIgnoreImports::test_ignore_only_one_chain_should_fail_because_of_the_other" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIgnoreImports::test_multiple_ignore_from_same_chain_should_not_error" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIgnoreImports::test_ignore_from_nonexistent_importer_raises_missing_import" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIgnoreImports::test_ignore_from_nonexistent_imported_raises_missing_import" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIgnoreImports::test_ignore_imports_tolerates_duplicates" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestIgnoreImports::test_ignore_imports_adds_warnings" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_optional_layers = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_missing_containerless_layers_raise_value_error = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_render_broken_contract_guidance = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+test_render_broken_contract = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+test_invalid_container = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+test_invalid_container_multiple_packages = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractNoContainer::test_no_illegal_imports_means_contract_is_kept" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractNoContainer::test_illegal_imports_means_contract_is_broken" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractNoContainer::test_no_illegal_imports_across_multiple_root_packages_means_contract_is_kept" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayerContractNoContainer::test_illegal_imports_across_multiple_root_packages_means_contract_is_broken" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestLayersContractForNamespacePackages::test_allows_namespace_containers" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestExhaustiveContracts::test_requires_containers" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestExhaustiveContracts::test_misspelled_option_is_invalid" = { state = "does not apply", reason = "It holds a refusal that import-linter 2.17 makes and 2.15 does not, and the compatible reading holds to 2.15 (`docs/spec/compat.md` 1.1)." }
+"TestExhaustiveContracts::test_fails_for_single_missing_layer" = { state = "does not apply", reason = "It holds that an exhaustive `layers` contract is kept or broken by the children of its containers that are in no layer, a bound that this version does not judge: the compatible reading answers such a contract not judged (`docs/spec/compat.md` 4.3)." }
+"TestExhaustiveContracts::test_kept_for_ignored_single_missing_layer" = { state = "does not apply", reason = "It holds that an exhaustive `layers` contract is kept or broken by the children of its containers that are in no layer, a bound that this version does not judge: the compatible reading answers such a contract not judged (`docs/spec/compat.md` 4.3)." }
+"TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers" = { state = "does not apply", reason = "It holds that an exhaustive `layers` contract is kept or broken by the children of its containers that are in no layer, a bound that this version does not judge: the compatible reading answers such a contract not judged (`docs/spec/compat.md` 4.3)." }
+"TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers_some_ignored" = { state = "does not apply", reason = "It holds that an exhaustive `layers` contract is kept or broken by the children of its containers that are in no layer, a bound that this version does not judge: the compatible reading answers such a contract not judged (`docs/spec/compat.md` 4.3)." }
+"TestExhaustiveContracts::test_multiple_containers_valid_contract" = { state = "does not apply", reason = "It holds that an exhaustive `layers` contract is kept or broken by the children of its containers that are in no layer, a bound that this version does not judge: the compatible reading answers such a contract not judged (`docs/spec/compat.md` 4.3)." }
+"TestExhaustiveContracts::test_multiple_containers_optional_layers" = { state = "does not apply", reason = "It holds that an exhaustive `layers` contract is kept or broken by the children of its containers that are in no layer, a bound that this version does not judge: the compatible reading answers such a contract not judged (`docs/spec/compat.md` 4.3)." }
+"TestExhaustiveContracts::test_undeclared_modules_in_multiple_containers" = { state = "does not apply", reason = "It holds that an exhaustive `layers` contract is kept or broken by the children of its containers that are in no layer, a bound that this version does not judge: the compatible reading answers such a contract not judged (`docs/spec/compat.md` 4.3)." }
 
 [import-linter."tests/unit/contracts/test_private_modules.py"]
 "TestIsPrivateModule::test_is_private_module" = { state = "not yet covered" }
@@ -673,15 +673,15 @@ test_invalid_container_multiple_packages = { state = "not yet covered" }
 "TestPrivateModulesContractRender::test_render_broken_contract_guidance" = { state = "not yet covered" }
 
 [import-linter."tests/unit/contracts/test_protected.py"]
-"TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package" = { state = "not yet covered" }
-"TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package" = { state = "not yet covered" }
-"TestProtectedContract::test_can_add_protected_modules_to_allowed_importers" = { state = "not yet covered" }
-"TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages" = { state = "not yet covered" }
-"TestProtectedContract::test_handle_duplicated_illegal_imports" = { state = "not yet covered" }
-"TestProtectedContract::test_protect_external_package" = { state = "not yet covered" }
-"TestProtectedContract::test_render_broken_contract_guidance" = { state = "not yet covered" }
-"TestProtectedContract::test_render_broken_contract_simple_with_package" = { state = "not yet covered" }
-"TestProtectedContract::test_render_broken_contract_full_with_package" = { state = "not yet covered" }
+"TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_protected_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_protected_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestProtectedContract::test_can_add_protected_modules_to_allowed_importers" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_protected_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_protected_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestProtectedContract::test_handle_duplicated_illegal_imports" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_protected_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestProtectedContract::test_protect_external_package" = { state = "covered", path = "crates/contexts/engine/application/compat/tests/it/upstream.rs", test = "each_protected_contract_of_import_linter_s_tests_is_judged_as_it_judged_it" }
+"TestProtectedContract::test_render_broken_contract_guidance" = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+"TestProtectedContract::test_render_broken_contract_simple_with_package" = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
+"TestProtectedContract::test_render_broken_contract_full_with_package" = { state = "does not apply", reason = "It holds the text that import-linter prints for a broken contract, which the compatible reading does not copy line for line: it answers the same verdict and pairs (`docs/spec/compat.md` 5.3)." }
 
 [import-linter."tests/unit/domain/test_contract.py"]
 test_contract_validation = { state = "not yet covered" }

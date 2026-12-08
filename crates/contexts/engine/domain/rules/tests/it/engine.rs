@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use graph::{
-    Alignment, Base, Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Node, Point,
+    Alignment, Base, Builder, Certainty, Cut, Followed, Graph, Head, Hop, Kind, Loads, Node, Point,
     Role, Selector, Signs, Snapshot, Witness,
 };
 use model::graph::{Certainty as Sure, Files, IMPORT_STATEMENT, Kind as Of};
@@ -138,12 +138,17 @@ pub(crate) fn rule(rule: &Rule) -> Option<engine::Rule> {
             subject: of,
             to,
             forbids,
+            avoiding,
         } => engine::Form::Forbid {
             subject: subject(of)?,
             to: selector(to)?,
             forbids: match forbids {
                 rules::Forbids::Reaching => engine::Forbids::Reaching,
                 rules::Forbids::Naming => engine::Forbids::Naming,
+            },
+            avoiding: match avoiding {
+                Some(set) => Some(selector(set)?),
+                None => None,
             },
         },
         rules::Form::Acyclic { subject: of } => engine::Form::Acyclic {
@@ -371,6 +376,30 @@ impl Implementation for Engine {
         let snapshot = frozen(model);
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
         let judged = engine::judge(&graph, &judged(rule)).map_err(unbound)?;
+        Ok(judgment(&graph, model, rule, &judged))
+    }
+
+    fn judge_without(
+        &self,
+        model: &model::Graph,
+        rule: &Rule,
+        cut: &rules::Cut,
+    ) -> Result<Judgment, Unbound> {
+        let snapshot = frozen(model);
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        let files = cut
+            .files
+            .iter()
+            .filter_map(|(from, to)| Some((graph.file(from)?, Node::File(graph.file(to)?))));
+        let packages = cut.packages.iter().filter_map(|(from, package)| {
+            Some((graph.file(from)?, Node::External(graph.external(package)?)))
+        });
+        let cuts = [Cut::of(files.chain(packages))];
+        let judged = engine::judge_all_without(&graph, std::slice::from_ref(&judged(rule)), &cuts)
+            .into_iter()
+            .next()
+            .unwrap_or(Err(graph::Unbound))
+            .map_err(unbound)?;
         Ok(judgment(&graph, model, rule, &judged))
     }
 

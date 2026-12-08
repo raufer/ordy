@@ -62,13 +62,19 @@ const POSITIVE: Reads = Reads {
 /// Returns the sign of `rule`, from the signs of the places where it reads
 /// the graph (4.2 to 4.5): the subject and the second set stand at
 /// positive places, and so does the reading of what a member reaches or
-/// names; `self` and `siblings(self)` read the graph where the subject does,
-/// at the sign of the place where they stand (4.7).
+/// names; a forbid's set to avoid stands at a negative place (4.4);
+/// `self` and `siblings(self)` read the graph where the subject does, at
+/// the sign of the place where they stand (4.7).
 #[must_use]
 pub fn holds(rule: &Rule) -> Holds {
     let members = reads(&rule.form.subject().set, Reads::default());
     let reads = match &rule.form {
-        Form::Forbid { to, .. } => POSITIVE.and(members).and(reads(to, members)),
+        Form::Forbid { to, avoiding, .. } => {
+            let avoided = avoiding.as_ref().map_or_else(Reads::default, |set| {
+                reads(set, Reads::default()).at(Sign::Other)
+            });
+            POSITIVE.and(members).and(reads(to, members)).and(avoided)
+        }
         Form::Acyclic { .. } => POSITIVE.and(members),
     };
     match (reads.positive, reads.negative) {

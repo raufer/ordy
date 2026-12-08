@@ -18,6 +18,7 @@ fn forbid(from: &[&str], to: Selector) -> Rule {
             subject: of_files(from),
             to,
             forbids: Forbids::Reaching,
+            avoiding: None,
         },
         followed: Followed::default(),
         universe: Universe::Sources,
@@ -195,6 +196,7 @@ fn a_new_breach_with_an_empty_cause_is_one_whose_member_joined_the_rule_s_sets()
             subject: of_units(&["a", "b"]),
             to: Selector::paths(&["c"]),
             forbids: Forbids::Reaching,
+            avoiding: None,
         },
         followed: Followed::default(),
         universe: Universe::Sources,
@@ -208,6 +210,47 @@ fn a_new_breach_with_an_empty_cause_is_one_whose_member_joined_the_rule_s_sets()
     assert_eq!(
         new.breach.proof,
         crate::rules::Proof::Chain(vec!["a".to_owned(), "c".to_owned()])
+    );
+    assert_eq!(new.cause, Vec::<Step>::new());
+    assert!(joined(&rule, (&base, &head), &new.breach, &paired(&base, &head)).unwrap());
+}
+
+/// A new breach whose proof the base holds whole, but steps through the base's set to avoid, has an empty cause, and the set to avoid is what changed.
+///
+/// Scenario: a forbid of `a` to `c` avoiding the unit `v`. Both graphs have certain edges `a` to `b` and `b` to `c`; the base's `v` holds `b`, and the head's holds `c` alone.
+///
+/// Expected behavior:
+/// - the base has no breach: its one route steps through `b`, which it avoids;
+/// - the head's one breach, `a` with `c`, is certain and new, its chain `a`, `b`, `c`, and its cause empty;
+/// - it joined the rule's sets: the base's set to avoid holds `b`, a step of its proof.
+#[test]
+fn a_new_breach_whose_step_the_base_avoids_has_an_empty_cause_and_joined_the_rule_s_sets() {
+    let files = ["a", "b", "c"];
+    let edges = [("a", "b", Certain), ("b", "c", Certain)];
+    let base = graph(&files, &edges, &[("v", &["b"])]);
+    let head = graph(&files, &edges, &[("v", &["c"])]);
+    let rule = Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: of_files(&["a"]),
+            to: Selector::paths(&["c"]),
+            forbids: Forbids::Reaching,
+            avoiding: Some(Selector::unit("v")),
+        },
+        followed: Followed::default(),
+        universe: Universe::Sources,
+    };
+
+    let on_base = judge(&rule, &base).unwrap();
+    let against = compared(&rule, &base, &head).unwrap();
+
+    let new = against.head.first().unwrap();
+    assert_eq!(on_base.breaches, []);
+    assert_eq!(against.head.len(), 1);
+    assert_eq!((new.breach.certainty, new.state), (Certain, State::New));
+    assert_eq!(
+        new.breach.proof,
+        crate::rules::Proof::Chain(vec!["a".to_owned(), "b".to_owned(), "c".to_owned()])
     );
     assert_eq!(new.cause, Vec::<Step>::new());
     assert!(joined(&rule, (&base, &head), &new.breach, &paired(&base, &head)).unwrap());

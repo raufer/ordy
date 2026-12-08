@@ -1,0 +1,406 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Contract files that import-linter 2.15 refuses, or judges a contract of not judged.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case ignored-external-import-without-external-packages
+path .
+file pkg/__init__.py
+file pkg/a.py
+| import requests
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:g]
+| name = g
+| type = forbidden
+| source_modules =
+|     pkg.a
+| forbidden_modules =
+|     pkg.b
+| ignore_imports =
+|     pkg.a -> requests
+contract g not_judged
+why No matches for ignored import pkg.a -> requests.
+end
+
+case ignored-external-import-with-external-packages
+path .
+file pkg/__init__.py
+file pkg/a.py
+| import requests
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:g]
+| name = g
+| type = forbidden
+| source_modules =
+|     pkg.a
+| forbidden_modules =
+|     pkg.b
+| ignore_imports =
+|     pkg.a -> requests
+contract g kept
+ignored 1
+end
+
+case protected-external-package-not-imported
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:h]
+| name = h
+| type = protected
+| protected_modules =
+|     requests
+| allowed_importers =
+|     pkg.a
+contract h not_judged
+why "requests" not present in the graph.
+end
+
+case protected-external-package-imported
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+| import requests
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+| include_external_packages = True
+|
+| [importlinter:contract:h]
+| name = h
+| type = protected
+| protected_modules =
+|     requests
+| allowed_importers =
+|     pkg.a
+contract h broken
+pair pkg.b requests 1
+ignored 0
+end
+
+case protected-external-package-without-external-packages
+path .
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+| import requests
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:h]
+| name = h
+| type = protected
+| protected_modules =
+|     requests
+| allowed_importers =
+|     pkg.a
+contract h not_judged
+why "requests" not present in the graph.
+end
+
+case acyclic-siblings-of-nested-ancestors
+path .
+file pkg/__init__.py
+file pkg/s/__init__.py
+file pkg/s/x.py
+| import pkg.s.y
+file pkg/s/y.py
+| import pkg.s.x
+file pkg/t.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:i]
+| name = i
+| type = acyclic_siblings
+| ancestors =
+|     pkg
+|     pkg.s
+contract i broken
+cycle pkg.s pkg.s.y pkg.s.x 1
+ignored 0
+end
+
+case acyclic-siblings-of-a-wildcard-ancestor
+path .
+file pkg/__init__.py
+file pkg/s/__init__.py
+file pkg/s/x.py
+| import pkg.s.y
+file pkg/s/y.py
+| import pkg.s.x
+file pkg/t.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:i]
+| name = i
+| type = acyclic_siblings
+| ancestors =
+|     pkg
+|     pkg.**
+contract i broken
+cycle pkg.s pkg.s.y pkg.s.x 1
+ignored 0
+end
+
+case root-package-that-is-a-module
+path .
+file mod.py
+| import pkg.a
+file pkg/__init__.py
+file pkg/a.py
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_packages =
+|     mod
+|     pkg
+|
+| [importlinter:contract:o]
+| name = o
+| type = forbidden
+| source_modules =
+|     mod
+| forbidden_modules =
+|     pkg.a
+refused 'mod' is a module, not a package. root_packages should only contain packages (directories with __init__.py), not individual .py files.
+end
+
+case root-packages-with-a-comment-and-a-blank-line
+path .
+file pkg/__init__.py
+file pkg/a.py
+| import other.x
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|   # a comment
+|
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     ; c
+|     pkg
+|     
+|     # pkg.b
+| forbidden_modules =
+|
+|     other
+refused Could not find package '' in your Python path.
+end
+
+case unknown-alerting-value
+path .
+file pkg/__init__.py
+file pkg/a.py
+| import other.x
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file .importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     other
+| unmatched_ignore_imports_alerting = loud
+contract f not_judged
+why Invalid value 'loud': expected 'none', 'warn' or 'error'.
+end
+
+case depth-written-as-a-float-in-toml
+path .
+file pkg/__init__.py
+file pkg/s/__init__.py
+file pkg/s/x.py
+| import pkg.s.y
+file pkg/s/y.py
+| import pkg.s.x
+file pkg/t.py
+file pyproject.toml
+| [tool.importlinter]
+| root_package = "pkg"
+|
+| [[tool.importlinter.contracts]]
+| name = "A"
+| type = "acyclic_siblings"
+| ancestors = ["pkg"]
+| depth = 1.0
+contract  broken
+cycle pkg.s pkg.s.y pkg.s.x 1
+ignored 0
+end
+
+case config-path-opening-with-dot-slash
+path .
+config ./conf/x.importlinter
+file pkg/__init__.py
+file pkg/a.py
+| import other.x
+file pkg/b.py
+file other/__init__.py
+file other/x.py
+file conf/x.importlinter
+| [importlinter]
+| root_packages =
+|     pkg
+|     other
+|
+| [importlinter:contract:f]
+| name = f
+| type = forbidden
+| source_modules =
+|     pkg
+| forbidden_modules =
+|     other
+contract f broken
+pair pkg other 1
+ignored 0
+end
+
+case unmatched-ignored-external-import
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = a not b
+| type = forbidden
+| source_modules = pkg.a
+| forbidden_modules = pkg.b
+| ignore_imports =
+|     pkg.a -> requests
+|
+| [importlinter:contract:two]
+| name = a not b wild
+| type = forbidden
+| source_modules = pkg.a
+| forbidden_modules = pkg.b
+| unmatched_ignore_imports_alerting = none
+| ignore_imports =
+|     pkg.a -> *
+file pkg/__init__.py
+file pkg/a.py
+| import requests
+| import pkg.c
+file pkg/b.py
+file pkg/c.py
+contract one not_judged
+why No matches for ignored import pkg.a -> requests.
+contract two kept
+ignored 0
+end
+
+case module-in-two-layers
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = layered
+| type = layers
+| layers =
+|     pkg.mid
+|     pkg.high
+|     pkg.low
+|     pkg.high
+file pkg/__init__.py
+file pkg/high.py
+file pkg/low.py
+file pkg/mid.py
+| import pkg.high
+contract one not_judged
+why Modules can only belong to one layer, but the following appear in more than one: 'pkg.high'.
+end
+
+case root-packages-on-one-line
+path .
+file .importlinter
+| [importlinter]
+| root_packages = pkg
+|
+| [importlinter:contract:one]
+| name = a not b
+| type = forbidden
+| source_modules = pkg.a
+| forbidden_modules = pkg.b
+file pkg/__init__.py
+file pkg/a.py
+| import pkg.b
+file pkg/b.py
+refused Could not find package 'p' in your Python path.
+end
+
+case protected-external-packages-absent
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = protect django, no externals
+| type = protected
+| protected_modules = django
+| allowed_importers = pkg.b
+|
+| [importlinter:contract:two]
+| name = protect flask, not imported
+| type = protected
+| protected_modules = flask
+| allowed_importers = pkg.b
+file pkg/__init__.py
+file pkg/a.py
+| import django
+file pkg/b.py
+contract one not_judged
+why "django" not present in the graph.
+contract two not_judged
+why "flask" not present in the graph.
+end

@@ -77,6 +77,7 @@ pub struct Compared<'j> {
 ///         subject: Subject { set: Selector::read("//web/page.py", "")?, grain: Grain::Files },
 ///         to: Selector::read("//store/db.py", "")?,
 ///         forbids: Forbids::Reaching,
+///         avoiding: None,
 ///     },
 ///     followed: Followed::up_to(Point::Mentioned),
 ///     universe: Universe::Sources,

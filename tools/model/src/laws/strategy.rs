@@ -306,8 +306,9 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
 /// three files. A forbid's second set is given, once in two, an external
 /// package that [`graph`] draws, or one that no file names, at either sign.
 /// The rule follows the edges that [`followed`] draws; a forbid then says
-/// `direct = true` once in three; and the rule's universe is that of
-/// [`universe`].
+/// `direct = true` once in three; the rule's universe is that of
+/// [`universe`]; and a forbid has, once in three, a set to avoid that names
+/// no member.
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     let mut form = if random.one_in(3) {
@@ -321,6 +322,7 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
                     outside(random, to)
                 },
                 forbids: Forbids::Reaching,
+                avoiding: None,
             },
             1 => Form::Acyclic {
                 subject: subject(random, graph),
@@ -353,11 +355,17 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     {
         *forbids = Forbids::Naming;
     }
+    let universe = universe(random, graph);
+    if let Form::Forbid { avoiding, .. } = &mut form
+        && random.one_in(3)
+    {
+        *avoiding = Some(selector(random, graph, 1, Hand::Nothing));
+    }
     Rule {
         id: "rule".to_owned(),
         form,
         followed,
-        universe: universe(random, graph),
+        universe,
     }
 }
 
@@ -427,6 +435,7 @@ pub fn at_a_negative_place(random: &mut Random, graph: &Graph) -> Form {
             subject,
             to: Selector::difference(other, named),
             forbids: Forbids::Reaching,
+            avoiding: None,
         },
         1 => Form::Bound {
             subject: Some(subject),

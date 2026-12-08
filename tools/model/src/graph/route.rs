@@ -115,7 +115,21 @@ fn walk<'e, N: Ord + Clone>(
 /// of `from` reaches a file of `to`.
 #[must_use]
 pub fn chain(from: &Files, to: &Files, edges: &Edges) -> Option<Vec<File>> {
-    let distance = distances(to, edges);
+    chain_avoiding(from, to, edges, &Files::new())
+}
+
+/// Returns the chain from `from` to `to` on `edges` by the routes of which no
+/// file but the first and the last is in `avoided`, as [`chain`] chooses it
+/// among them (3.21 of `docs/spec/selector.md`; 1.32 of
+/// `docs/spec/rules.md`); `None` where no such route joins them.
+#[must_use]
+pub fn chain_avoiding(
+    from: &Files,
+    to: &Files,
+    edges: &Edges,
+    avoided: &Files,
+) -> Option<Vec<File>> {
+    let distance = distances(to, edges, avoided);
     let (mut left, first) = from
         .iter()
         .filter_map(|file| distance.get(file).map(|steps| (*steps, file)))
@@ -126,6 +140,7 @@ pub fn chain(from: &Files, to: &Files, edges: &Edges) -> Option<Vec<File>> {
         let next = edges
             .iter()
             .filter(|(before, after)| *before == at && distance.get(after) == Some(&(left - 1)))
+            .filter(|(_, after)| left == 1 || !avoided.contains(after))
             .map(|(_, after)| after)
             .min()?
             .clone();
@@ -136,9 +151,11 @@ pub fn chain(from: &Files, to: &Files, edges: &Edges) -> Option<Vec<File>> {
     Some(route)
 }
 
-/// Returns, for each file that reaches a file of `to`, the fewest edges of a
-/// route from it to a file of `to`.
-fn distances(to: &Files, edges: &Edges) -> BTreeMap<File, usize> {
+/// Returns, for each file that reaches a file of `to` by a route of which no
+/// file but the first and the last is in `avoided`, the fewest edges of such
+/// a route from it to a file of `to`: a file of `avoided` is given its
+/// number, as the first of a route, and no route goes on through it.
+fn distances(to: &Files, edges: &Edges, avoided: &Files) -> BTreeMap<File, usize> {
     let mut distance: BTreeMap<File, usize> = to.iter().map(|file| (file.clone(), 0)).collect();
     let mut layer: Vec<File> = to.iter().cloned().collect();
     let mut steps = 0;
@@ -149,7 +166,9 @@ fn distances(to: &Files, edges: &Edges) -> BTreeMap<File, usize> {
             for (before, _) in edges.iter().filter(|(_, after)| after == file) {
                 if let Entry::Vacant(slot) = distance.entry(before.clone()) {
                     slot.insert(steps);
-                    next.push(before.clone());
+                    if !avoided.contains(before) {
+                        next.push(before.clone());
+                    }
                 }
             }
         }

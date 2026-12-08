@@ -301,7 +301,7 @@ const WRITTEN: [(&str, Fault); 16] = [
 
 /// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
 ///
-/// Scenario: the members are the pairs of `FAULTS`, the list that the sixteen tests above are written from, each a test's name and the fault that it carries; they are compared with the sixteen pairs of `WRITTEN`, written out, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
+/// Scenario: the members are the pairs of `FAULTS`, the list that the sixteen tests above are written from, each a test's name and the fault that it carries; they are compared with the sixteen pairs of `WRITTEN`, written out, and each fault is given to `named`, the match on every fault. For each fault, on a thread of its own, since a thread carries its own fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
 ///
 /// Expected behavior:
 /// - the list holds exactly the sixteen pairs of `WRITTEN`, each test with the fault that its name says;
@@ -318,12 +318,13 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             })
         })
     };
-    let outcomes: Vec<Outcome> = FAULTS.iter().map(|(_, fault)| alone(*fault)).collect();
-
-    let helped: Vec<[Outcome; 2]> = FAULTS
-        .iter()
-        .map(|(_, fault)| read_under(*fault, BOTH))
-        .collect();
+    let (outcomes, helped): (Vec<Outcome>, Vec<[Outcome; 2]>) = std::thread::scope(|scope| {
+        let runs: Vec<_> = FAULTS
+            .iter()
+            .map(|(_, fault)| scope.spawn(move || (alone(*fault), read_under(*fault, BOTH))))
+            .collect();
+        runs.into_iter().map(|run| run.join().unwrap()).unzip()
+    });
 
     assert_eq!(FAULTS, WRITTEN);
     assert!(FAULTS.iter().all(|(name, fault)| named(*fault) == *name));

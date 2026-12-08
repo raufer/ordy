@@ -106,3 +106,19 @@ files = ["crates/faces/cli/tests/it/goldens/questions/json/dependents*.json"]
 name = "decision.v0"
 tier = "preview"
 files = ["crates/formats/schemas/decision.v0.json"]
+
+# What `ordy check` returns, at version 0 and in preview: each of
+# import-linter's contracts with its verdict and the pairs that break it, as
+# `docs/spec/compat.md` states them.
+[[surface]]
+name = "compatible.v0"
+tier = "preview"
+files = ["crates/formats/schemas/compatible.v0.json"]
+
+# The command that checks a repository's import-linter contracts in the
+# compatible reading, in preview: its lines, as the goldens of its JSON
+# output state them.
+[[surface]]
+name = "ordy check"
+tier = "preview"
+files = ["crates/faces/cli/tests/it/goldens/check/json/*.json"]

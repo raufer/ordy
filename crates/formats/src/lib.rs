@@ -47,6 +47,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod compatible;
 mod decision;
 mod depth;
 mod output;
@@ -55,6 +56,10 @@ mod question;
 mod record;
 mod version;
 
+pub use compatible::{
+    COMPATIBLE_SCHEMA, COMPATIBLE_VERSION, Compatible, Cycle, Judged, Judgment, Pair,
+    compatible_schema,
+};
 pub use decision::{
     DECISION_SCHEMA, DECISION_VERSION, Decided, Decision, DecisionError, Tested, TestedBy,
     Unnarrowed, UnnarrowedBy, decision_schema,

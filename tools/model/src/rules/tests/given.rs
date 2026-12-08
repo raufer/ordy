@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The graphs, sets and subjects that the tests of the rules are given.
 
-use crate::graph::{Certainty, Edge, File, Graph, Unit};
-use crate::rules::{Grain, Subject};
+use crate::graph::{Certainty, EVERY, Edge, File, Graph, Unit};
+use crate::rules::{Form, Grain, Plain, Rule, Subject, Universe};
 use crate::selector::Selector;
 
 /// Returns the graph of `files`, the edges `edges` and `units`, which the
@@ -45,4 +45,20 @@ pub(super) fn of_units(paths: &[&str]) -> Subject {
         set: Selector::paths(paths),
         grain: Grain::Units,
     }
+}
+
+/// Returns the rule `rule` of `form`, following every edge, of `universe`.
+pub(super) fn rule(form: Form, universe: Universe) -> Rule {
+    Rule {
+        id: "rule".to_owned(),
+        form,
+        followed: EVERY.clone(),
+        universe,
+    }
+}
+
+/// Returns the rule `rule` of `form`, following every edge, that names as
+/// its universe the files at `paths`.
+pub(super) fn naming(form: Form, paths: &[&str]) -> Rule {
+    rule(form, Universe::Named(Plain::paths(paths)))
 }

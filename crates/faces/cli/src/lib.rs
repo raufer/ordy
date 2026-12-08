@@ -28,6 +28,7 @@
 //! ```
 
 mod answer;
+mod check;
 mod dependents;
 mod describe;
 mod human;
@@ -39,6 +40,7 @@ mod tree;
 mod why;
 
 pub use answer::{Answered, Form, OUTPUT, Stream, answer, tree};
+pub use check::command as check;
 pub use dependents::command as dependents;
 pub use human::render;
 pub use line::ECHO;

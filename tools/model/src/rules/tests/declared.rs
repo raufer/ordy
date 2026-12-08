@@ -44,6 +44,7 @@ fn forbid(subject: Selector, to: Selector) -> Form {
         },
         to,
         forbids: Forbids::Reaching,
+        avoiding: None,
     }
 }
 

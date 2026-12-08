@@ -51,6 +51,7 @@ fn forbid(id: &str, from: &str, to: &str) -> Rule {
             },
             to: Selector::read(to, "").unwrap(),
             forbids: Forbids::Reaching,
+            avoiding: None,
         },
         followed: Followed::up_to(Point::Mentioned),
         universe: Universe::Sources,

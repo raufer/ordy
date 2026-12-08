@@ -104,11 +104,17 @@ pub enum Reason {
     MissingObjects,
     /// The revision asked records a path that no checkout can hold.
     InvalidPath,
+    /// No file of import-linter's contracts is found where `check` looks.
+    NoContractFile,
+    /// The file of import-linter's contracts does not read as import-linter reads it.
+    InvalidContractFile,
+    /// `check` is asked with no reading of the contracts chosen.
+    NoReading,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 24] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -130,6 +136,9 @@ impl Reason {
         Self::ShallowHistory,
         Self::MissingObjects,
         Self::InvalidPath,
+        Self::NoContractFile,
+        Self::InvalidContractFile,
+        Self::NoReading,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -157,6 +166,9 @@ impl Reason {
             Self::ShallowHistory => "shallow_history",
             Self::MissingObjects => "missing_objects",
             Self::InvalidPath => "invalid_path",
+            Self::NoContractFile => "no_contract_file",
+            Self::InvalidContractFile => "invalid_contract_file",
+            Self::NoReading => "no_reading",
         }
     }
 
@@ -175,18 +187,21 @@ impl Reason {
             | Self::InvalidSetting
             | Self::InvalidWord
             | Self::InvalidOptionUse
-            | Self::MissingOption => Code::Usage,
+            | Self::MissingOption
+            | Self::NoReading => Code::Usage,
             Self::UnknownName
             | Self::UnknownFolder
             | Self::NoRepository
             | Self::NoSuchRevision
-            | Self::ShallowHistory => Code::NotFound,
+            | Self::ShallowHistory
+            | Self::NoContractFile => Code::NotFound,
             Self::InsideRepository
             | Self::BareRepository
             | Self::InvalidPoint
             | Self::InvalidSelector
             | Self::NamesNothing
-            | Self::InvalidPath => Code::InvalidInput,
+            | Self::InvalidPath
+            | Self::InvalidContractFile => Code::InvalidInput,
             Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph | Self::MissingObjects => {
                 Code::Generic
             }
@@ -224,6 +239,13 @@ impl Reason {
             Self::NamesNothing => {
                 "A set that the question is asked with names nothing of the graph."
             }
+            Self::NoContractFile => {
+                "No file of import-linter's contracts was found where the command looked."
+            }
+            Self::InvalidContractFile => {
+                "The file of import-linter's contracts does not read as import-linter reads it."
+            }
+            Self::NoReading => "No reading of the contracts was chosen.",
             Self::NoSuchRevision => "The repository's history holds no revision of this name.",
             Self::ShallowHistory => {
                 "The repository's history is cut, as a shallow clone's is, and holds no revision of this name."
@@ -298,6 +320,13 @@ impl Reason {
                 "Fetch every object of the repository, with `git fetch --refetch --no-filter` in a clone made with a filter, and ask again."
             }
             Self::InvalidPath => "Name another revision, one whose every path git can check out.",
+            Self::NoContractFile => {
+                "Write the contracts in `setup.cfg`, `.importlinter` or `pyproject.toml` at the repository's top, as import-linter reads them, or name their file with `--config`."
+            }
+            Self::InvalidContractFile => "Mend the file as `why` says, and check again.",
+            Self::NoReading => {
+                "Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading."
+            }
         }
     }
 
@@ -352,6 +381,24 @@ impl Reason {
                 ("folder", "The path that was asked about, as it was given."),
                 ("why", "What made no graph, as the program says it."),
             ],
+            Self::InvalidOptionUse
+            | Self::MissingOption
+            | Self::InvalidPoint
+            | Self::InvalidSelector
+            | Self::NamesNothing
+            | Self::NoSuchRevision
+            | Self::ShallowHistory
+            | Self::MissingObjects
+            | Self::InvalidPath
+            | Self::NoContractFile
+            | Self::InvalidContractFile
+            | Self::NoReading => self.asked_details(),
+        }
+    }
+
+    /// Returns the keys of the details of a refusal for a reason that a leaf's own parts give: its options, its sets, its revision and its file of contracts.
+    const fn asked_details(self) -> &'static [(&'static str, &'static str)] {
+        match self {
             Self::InvalidOptionUse => &[
                 ("option", "The option, as the command's template writes it."),
                 ("why", "Which it is: `twice`, or `no_value`."),
@@ -375,6 +422,36 @@ impl Reason {
             Self::NoSuchRevision | Self::ShallowHistory => OF_A_NAME,
             Self::MissingObjects => OF_AN_OBJECT,
             Self::InvalidPath => OF_A_PATH,
+            Self::NoContractFile => &[
+                ("folder", "The path that was asked about, as it was given."),
+                (
+                    "file",
+                    "The file that `--config` named, as it was given, or the files looked for, one space apart, in the order looked for.",
+                ),
+            ],
+            Self::InvalidContractFile => &[
+                (
+                    "file",
+                    "The file of contracts, by its path from the repository's top.",
+                ),
+                (
+                    "why",
+                    "Why it does not read, in import-linter's words where it has them.",
+                ),
+            ],
+            Self::NoReading => &[("option", "The option that chooses the reading, `--compat`.")],
+            Self::UnknownCommand
+            | Self::UnknownOption
+            | Self::UnknownName
+            | Self::InvalidSetting
+            | Self::InvalidWord
+            | Self::UnknownFolder
+            | Self::NoRepository
+            | Self::InsideRepository
+            | Self::BareRepository
+            | Self::UnreadableFolder
+            | Self::NotATree
+            | Self::UnbuiltGraph => &[],
         }
     }
 }

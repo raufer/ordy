@@ -60,12 +60,15 @@ fn opened_up(folder: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// import-linter's contracts of the prepared repository: the package `lib` stands alone, so that each is kept.
+const CONTRACTS: &str = "[importlinter]\nroot_package = lib\n\n[importlinter:contract:alone]\nname = The library stands alone\ntype = independence\nmodules =\n    lib\n";
+
 /// Runs `git` with `words` in `folder`, as the user whose home is `home`, with a name and an address of its own for what it records, and returns whether it succeeded.
 ///
 /// # Errors
 ///
 /// Where `git` cannot be started.
-fn git(folder: &Path, home: &Path, words: &[&str]) -> std::io::Result<bool> {
+pub(crate) fn git(folder: &Path, home: &Path, words: &[&str]) -> std::io::Result<bool> {
     let named = [
         "-c",
         "user.name=A Test",
@@ -78,12 +81,14 @@ fn git(folder: &Path, home: &Path, words: &[&str]) -> std::io::Result<bool> {
         .success())
 }
 
-/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py`, which records it and then records nothing changed, lets a clone filter its objects, and whose own files ignore `locked/`, `shop.git/`, `cut/`, `thin/` and `hand/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, `hand` a repository whose one revision, written by hand, records a file named `.GIT`, and `locked` is a folder. Nothing stands at `nope`.
+/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py` and the package `lib`, whose `.importlinter` holds one contract that is kept, which records them and then records nothing changed, lets a clone filter its objects, and whose own files ignore `locked/`, `shop.git/`, `cut/`, `thin/` and `hand/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, `hand` a repository whose one revision, written by hand, records a file named `.GIT`, and `locked` is a folder. Nothing stands at `nope`.
 fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
     let top = [
         ("pyproject.toml", "[project]\nname = \"room\"\n"),
         ("app.py", "x = 1\n"),
+        ("lib/__init__.py", ""),
         (".gitignore", "locked/\nshop.git/\ncut/\nthin/\nhand/\n"),
+        (".importlinter", CONTRACTS),
     ];
     let origin = format!("file://{}", room.display());
     let made = vec![
@@ -91,7 +96,14 @@ fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
         git(
             room,
             home,
-            &["add", "pyproject.toml", "app.py", ".gitignore"],
+            &[
+                "add",
+                "pyproject.toml",
+                "app.py",
+                "lib/__init__.py",
+                ".gitignore",
+                ".importlinter",
+            ],
         )?,
         git(
             room,
@@ -244,14 +256,14 @@ fn answered(printed: &Output) -> (Result<Option<String>, String>, Option<i32>) {
 
 /// Every example of a leaf is answered with a result, and every command line that a leaf states for a refusal is refused with that reason, when the program runs each as written over a tree that `git` made.
 ///
-/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py`, recorded twice, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, `cut`, a clone of the repository cut to its last revision, `thin`, a clone of it with no file's bytes, `hand`, a repository whose one revision records a file named `.GIT`, and a folder `locked` at the mode `000`. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
+/// Scenario: a tree is prepared with `git`: a repository whose project holds `app.py` and the package `lib`, with one contract of import-linter's that is kept, recorded twice, and in it a repository `shop` with its folder `billing`, a repository `shop.git` with no working tree, `cut`, a clone of the repository cut to its last revision, `thin`, a clone of it with no file's bytes, `hand`, a repository whose one revision records a file named `.GIT`, and a folder `locked` at the mode `000`. Each example and each refusing line of each leaf of the program's tree is run as written, by `bash` in the prepared repository, the program first on the path; a line for a reason that no tree gives is set apart. What the test made is removed when it ends, whether it passes or panics; a kill leaves the tree, `locked` at the mode `000` among it, and the next run gives each of its folders its owner's mode back and removes it before it makes its own.
 ///
 /// Expected behavior:
 /// - the repositories, the revisions and the clones are made, and `locked` is a folder that the test's user cannot list;
 /// - `/tmp`, which the line for `no_repository` names, is in no repository on this machine: no `.git` stands at it or above it, and `git` finds none;
 /// - each example exits `0` with a result;
 /// - each refusing line exits with its reason's class, and is refused with that reason;
-/// - the two lines set apart are `ordy profile torn`, for `not_a_tree`, and `ordy profile odd`, for `unbuilt_graph`.
+/// - the four lines set apart are `ordy profile torn` and `ordy check --compat torn`, for `not_a_tree`, and `ordy profile odd` and `ordy check --compat odd`, for `unbuilt_graph`.
 #[test]
 fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_prepared_tree() {
     let left = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lines");
@@ -296,7 +308,15 @@ fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_pre
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(examples, Vec::<String>::new());
     assert_eq!(refusals, Vec::<String>::new());
-    assert_eq!(set_apart, ["ordy profile torn", "ordy profile odd"]);
+    assert_eq!(
+        set_apart,
+        [
+            "ordy profile torn",
+            "ordy profile odd",
+            "ordy check --compat torn",
+            "ordy check --compat odd"
+        ]
+    );
 }
 
 /// What a killed run left, folders at the mode `000` among them, is given its owner's mode back, so that it can be removed; a link beneath it is not followed, and nothing standing is nothing to mend.

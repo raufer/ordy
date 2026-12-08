@@ -1,0 +1,430 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Ignored imports that cut one edge of a statement that names two files.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case each-contract-type-ignoring-one-name-of-a-statement
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:c1]
+| name = c1 layers ignore pkg.low.f -> pkg.high.t
+| type = layers
+| layers =
+|     high
+|     low
+| containers = pkg
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c2]
+| name = c2 independence ignore pkg.low.f -> pkg.high.t
+| type = independence
+| modules =
+|     pkg.low
+|     pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c3]
+| name = c3 forbidden ignore pkg.low.f -> pkg.high.t
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.t
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c4]
+| name = c4 protected ignore pkg.low.f -> pkg.high.t
+| type = protected
+| protected_modules = pkg.high.t
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c5]
+| name = c5 forbidden ignore pkg.low.f -> pkg.high.t
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.u
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c6]
+| name = c6 protected ignore pkg.low.f -> pkg.high.t
+| type = protected
+| protected_modules = pkg.high.u
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c7]
+| name = c7 forbidden ignore pkg.low.f -> pkg.high.t
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high
+| allow_indirect_imports = True
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c8]
+| name = c8 forbidden ignore pkg.low.f -> pkg.high.t
+| type = forbidden
+| source_modules =
+|     pkg.low.f
+|     pkg.low.g
+| forbidden_modules = pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.t
+|
+| [importlinter:contract:c9]
+| name = c9 layers ignore pkg.low.f -> pkg.high.u
+| type = layers
+| layers =
+|     high
+|     low
+| containers = pkg
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c10]
+| name = c10 independence ignore pkg.low.f -> pkg.high.u
+| type = independence
+| modules =
+|     pkg.low
+|     pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c11]
+| name = c11 forbidden ignore pkg.low.f -> pkg.high.u
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.t
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c12]
+| name = c12 protected ignore pkg.low.f -> pkg.high.u
+| type = protected
+| protected_modules = pkg.high.t
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c13]
+| name = c13 forbidden ignore pkg.low.f -> pkg.high.u
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.u
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c14]
+| name = c14 protected ignore pkg.low.f -> pkg.high.u
+| type = protected
+| protected_modules = pkg.high.u
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c15]
+| name = c15 forbidden ignore pkg.low.f -> pkg.high.u
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high
+| allow_indirect_imports = True
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c16]
+| name = c16 forbidden ignore pkg.low.f -> pkg.high.u
+| type = forbidden
+| source_modules =
+|     pkg.low.f
+|     pkg.low.g
+| forbidden_modules = pkg.high
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+|
+| [importlinter:contract:c17]
+| name = c17 layers ignore pkg.low.g -> pkg.high.t
+| type = layers
+| layers =
+|     high
+|     low
+| containers = pkg
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c18]
+| name = c18 independence ignore pkg.low.g -> pkg.high.t
+| type = independence
+| modules =
+|     pkg.low
+|     pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c19]
+| name = c19 forbidden ignore pkg.low.g -> pkg.high.t
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.t
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c20]
+| name = c20 protected ignore pkg.low.g -> pkg.high.t
+| type = protected
+| protected_modules = pkg.high.t
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c21]
+| name = c21 forbidden ignore pkg.low.g -> pkg.high.t
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.u
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c22]
+| name = c22 protected ignore pkg.low.g -> pkg.high.t
+| type = protected
+| protected_modules = pkg.high.u
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c23]
+| name = c23 forbidden ignore pkg.low.g -> pkg.high.t
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high
+| allow_indirect_imports = True
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c24]
+| name = c24 forbidden ignore pkg.low.g -> pkg.high.t
+| type = forbidden
+| source_modules =
+|     pkg.low.f
+|     pkg.low.g
+| forbidden_modules = pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.t
+|
+| [importlinter:contract:c25]
+| name = c25 layers ignore pkg.low.g -> pkg.high.u
+| type = layers
+| layers =
+|     high
+|     low
+| containers = pkg
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+|
+| [importlinter:contract:c26]
+| name = c26 independence ignore pkg.low.g -> pkg.high.u
+| type = independence
+| modules =
+|     pkg.low
+|     pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+|
+| [importlinter:contract:c27]
+| name = c27 forbidden ignore pkg.low.g -> pkg.high.u
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.t
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+|
+| [importlinter:contract:c28]
+| name = c28 protected ignore pkg.low.g -> pkg.high.u
+| type = protected
+| protected_modules = pkg.high.t
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+|
+| [importlinter:contract:c29]
+| name = c29 forbidden ignore pkg.low.g -> pkg.high.u
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high.u
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+|
+| [importlinter:contract:c30]
+| name = c30 protected ignore pkg.low.g -> pkg.high.u
+| type = protected
+| protected_modules = pkg.high.u
+| allowed_importers = pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+|
+| [importlinter:contract:c31]
+| name = c31 forbidden ignore pkg.low.g -> pkg.high.u
+| type = forbidden
+| source_modules = pkg.low
+| forbidden_modules = pkg.high
+| allow_indirect_imports = True
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+|
+| [importlinter:contract:c32]
+| name = c32 forbidden ignore pkg.low.g -> pkg.high.u
+| type = forbidden
+| source_modules =
+|     pkg.low.f
+|     pkg.low.g
+| forbidden_modules = pkg.high
+| ignore_imports =
+|     pkg.low.g -> pkg.high.u
+file pkg/__init__.py
+file pkg/high/__init__.py
+file pkg/high/t.py
+file pkg/high/u.py
+file pkg/low/__init__.py
+file pkg/low/f.py
+| from pkg.high import t, u
+file pkg/low/g.py
+| from pkg.high import t, u
+contract c1 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c2 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c3 broken
+pair pkg.low pkg.high.t 1
+ignored 1
+contract c4 broken
+pair pkg.low.g pkg.high.t 1
+ignored 1
+contract c5 broken
+pair pkg.low pkg.high.u 1
+ignored 1
+contract c6 broken
+pair pkg.low.f pkg.high.u 1
+pair pkg.low.g pkg.high.u 1
+ignored 1
+contract c7 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c8 broken
+pair pkg.low.f pkg.high 1
+pair pkg.low.g pkg.high 1
+ignored 1
+contract c9 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c10 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c11 broken
+pair pkg.low pkg.high.t 1
+ignored 1
+contract c12 broken
+pair pkg.low.f pkg.high.t 1
+pair pkg.low.g pkg.high.t 1
+ignored 1
+contract c13 broken
+pair pkg.low pkg.high.u 1
+ignored 1
+contract c14 broken
+pair pkg.low.g pkg.high.u 1
+ignored 1
+contract c15 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c16 broken
+pair pkg.low.f pkg.high 1
+pair pkg.low.g pkg.high 1
+ignored 1
+contract c17 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c18 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c19 broken
+pair pkg.low pkg.high.t 1
+ignored 1
+contract c20 broken
+pair pkg.low.f pkg.high.t 1
+ignored 1
+contract c21 broken
+pair pkg.low pkg.high.u 1
+ignored 1
+contract c22 broken
+pair pkg.low.f pkg.high.u 1
+pair pkg.low.g pkg.high.u 1
+ignored 1
+contract c23 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c24 broken
+pair pkg.low.f pkg.high 1
+pair pkg.low.g pkg.high 1
+ignored 1
+contract c25 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c26 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c27 broken
+pair pkg.low pkg.high.t 1
+ignored 1
+contract c28 broken
+pair pkg.low.f pkg.high.t 1
+pair pkg.low.g pkg.high.t 1
+ignored 1
+contract c29 broken
+pair pkg.low pkg.high.u 1
+ignored 1
+contract c30 broken
+pair pkg.low.f pkg.high.u 1
+ignored 1
+contract c31 broken
+pair pkg.low pkg.high 1
+ignored 1
+contract c32 broken
+pair pkg.low.f pkg.high 1
+pair pkg.low.g pkg.high 1
+ignored 1
+end
+
+case layers-ignoring-one-name-of-a-statement
+path .
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:one]
+| name = high over low
+| type = layers
+| containers = pkg
+| layers =
+|     high
+|     low
+| ignore_imports =
+|     pkg.low.f -> pkg.high.u
+file pkg/__init__.py
+file pkg/high/__init__.py
+file pkg/high/t.py
+file pkg/high/u.py
+file pkg/low/__init__.py
+file pkg/low/f.py
+| from pkg.high import t, u
+contract one broken
+pair pkg.low pkg.high 1
+ignored 1
+end

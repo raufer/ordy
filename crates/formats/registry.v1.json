@@ -276,6 +276,35 @@
         "path": "The path that no checkout can hold, from the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
         "why": "Why no checkout can hold it, as the program says it."
       }
+    },
+    {
+      "name": "no_contract_file",
+      "code": "not_found",
+      "message": "No file of import-linter's contracts was found where the command looked.",
+      "fix": "Write the contracts in `setup.cfg`, `.importlinter` or `pyproject.toml` at the repository's top, as import-linter reads them, or name their file with `--config`.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "file": "The file that `--config` named, as it was given, or the files looked for, one space apart, in the order looked for."
+      }
+    },
+    {
+      "name": "invalid_contract_file",
+      "code": "invalid_input",
+      "message": "The file of import-linter's contracts does not read as import-linter reads it.",
+      "fix": "Mend the file as `why` says, and check again.",
+      "details": {
+        "file": "The file of contracts, by its path from the repository's top.",
+        "why": "Why it does not read, in import-linter's words where it has them."
+      }
+    },
+    {
+      "name": "no_reading",
+      "code": "usage",
+      "message": "No reading of the contracts was chosen.",
+      "fix": "Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading.",
+      "details": {
+        "option": "The option that chooses the reading, `--compat`."
+      }
     }
   ]
 }

@@ -54,7 +54,9 @@ fn drawn(random: &mut Random) -> Snapshot {
 
 /// Returns the rules judged on each graph: forbids at both grains on what
 /// their members reach and name, two of them of the same members, of files, units and an external package,
-/// and acyclic rules at both grains, in each universe.
+/// and acyclic rules at both grains, two of them at the grain of files
+/// over sets that share a unit, so that one view judges both by its
+/// components, in each universe.
 fn rules() -> Vec<Rule> {
     let read = |text: &str| Selector::read(text, "").unwrap();
     let forbids = [
@@ -94,6 +96,11 @@ fn rules() -> Vec<Rule> {
         };
         forms.push(Form::Acyclic { subject });
     }
+    let subject = Subject {
+        set: read("//u1 union //u3"),
+        grain: Grain::Files,
+    };
+    forms.push(Form::Acyclic { subject });
     let named = Named::of(read("//u0 union //u1 union //u3")).unwrap();
     let universes = [
         Universe::Sources,
@@ -144,7 +151,7 @@ fn the_unit_graph_asked_first_gives_the_judgment_of_the_closure_on_files() {
 
 /// A rule set judged at once gives each rule the judgment that it has judged alone.
 ///
-/// Scenario: over the seeds 0 to 299, a graph of four units is drawn as above; the rules of [`rules`], which share sets, universes and views, are judged at once, and each again on its own.
+/// Scenario: over the seeds 0 to 299, a graph of four units is drawn as above; the rules of [`rules`], which share sets, universes and views, two acyclic rules at the grain of files among them in each universe, are judged at once, and each again on its own.
 ///
 /// Expected behavior:
 /// - each rule's judgment at once is its judgment alone: its verdict, and its breaches with their identities, proofs and certainties;

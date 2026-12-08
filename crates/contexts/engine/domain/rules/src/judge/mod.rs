@@ -4,8 +4,9 @@
 //! `asked.rs` asks each set once; `plan.rs` reads what each rule asks
 //! and groups the rules by their view; `reaching.rs` judges a group of
 //! forbids and acyclic rules on one closure of their view, and proves
-//! each breach by its chain; `naming.rs` judges a forbid with
-//! `direct = true` by the edges into its second set; `alone.rs` judges a
+//! each breach by its chain; `cycles.rs` judges its acyclic rules at the
+//! grain of files from the view's components instead; `naming.rs` judges
+//! a forbid with `direct = true` by the edges into its second set; `alone.rs` judges a
 //! forbid with a set to avoid, and a rule with a cut, on its own view;
 //! `units.rs` asks the
 //! unit graph where its cost bound says that it pays; `reading.rs` holds
@@ -13,6 +14,7 @@
 
 mod alone;
 mod asked;
+mod cycles;
 mod naming;
 mod plan;
 mod reaching;

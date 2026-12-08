@@ -19,7 +19,9 @@ const UNIT_GRAPH_PAYS: usize = 1 << 24;
 ///
 /// Each set is asked once for each text, universe and reading, and the
 /// rules that follow one view share one closure of it, on the second sets
-/// and the members that they ask. The strict reading is asked first: a
+/// and the members that they ask, but for the acyclic rules at the grain of
+/// files, which share that view's components instead and take no column.
+/// The strict reading is asked first: a
 /// rule that it finds kept is kept (5.2), and the lenient reading is asked
 /// only of the others, and not even of them where the graph holds no
 /// possible edge, so that the two readings are one.

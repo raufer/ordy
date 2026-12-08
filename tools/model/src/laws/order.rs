@@ -18,7 +18,9 @@ use super::strategy::{self, Mix};
 /// judgment, sign and showing on the unit graph, and has the same of its
 /// declaration matching nothing, as the same rule and graph
 /// given in another order by [`shuffled_rule`] and
-/// [`strategy::shuffled`] (rules 8.1); and the chain of each breach of a
+/// [`strategy::shuffled`], and, once in two, the same comparison with a
+/// head changed from the graph, by `compared_alike` (rules 8.1); and the
+/// chain of each breach of a
 /// forbid whose member is a file is the shortest route from the member to
 /// the file reached, of the graph of the rule's universe that its certainty
 /// reads, on the edges that the forbid follows or, with `direct = true`,
@@ -76,6 +78,14 @@ pub fn no_answer_depends_on_order(
         "rules 8.1, what matches nothing",
         &(&case, &matched, &matched_otherwise),
     )?;
+    if random.one_in(2) {
+        compared_alike(
+            implementation,
+            random,
+            (&rule, &graph),
+            (&rule_otherwise, &graph_otherwise),
+        )?;
+    }
     for breach in &judgment.breaches {
         if let Some((chain, first)) = chains(&graph, &rule, breach) {
             law(
@@ -95,6 +105,34 @@ pub fn no_answer_depends_on_order(
     } else {
         met(routed)
     })
+}
+
+/// Holds 8.1 of the rules page of a comparison: `graph`, as a base,
+/// compared under `rule` with a head that [`strategy::changed`] makes of
+/// it, each file left out once in four by [`strategy::lacking`], gives the
+/// same states, paid breaches and causes as `graph_otherwise` compared under
+/// `rule_otherwise` with that head given in another order by
+/// [`strategy::shuffled`].
+fn compared_alike(
+    implementation: &dyn Implementation,
+    random: &mut Random,
+    (rule, graph): (&Rule, &Graph),
+    (rule_otherwise, graph_otherwise): (&Rule, &Graph),
+) -> Result<(), String> {
+    let changed = strategy::changed(random, graph);
+    let head = strategy::lacking(random, &changed);
+    let head_otherwise = strategy::shuffled(random, &head);
+    let compared = implementation
+        .compared(rule, graph, &head)
+        .map_err(|_| refused(rule))?;
+    let otherwise = implementation
+        .compared(rule_otherwise, graph_otherwise, &head_otherwise)
+        .map_err(|_| refused(rule))?;
+    law(
+        compared == otherwise,
+        "rules 8.1, the comparison",
+        &(graph, rule, &head, &head_otherwise, &compared, &otherwise),
+    )
 }
 
 /// Returns, for a forbid's breach whose member is a file, its chain and the

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The graphs that a law compares with a given one: with fewer edges or more, between its certain and its possible graph, with more learnt, changed into a head, given in another order, and with the edges of some of its files changed.
+//! The graphs that a law compares with a given one: with fewer edges or more, between its certain and its possible graph, with more learnt, changed into a head, given in another order, with the edges of some of its files changed, and with a namespace package added to its codebase.
 
-use crate::graph::{Certainty, Edge, Files, Graph};
+use crate::graph::{Certainty, Edge, External, Files, Graph};
 
 use super::super::random::Random;
 use super::{Mix, edge};
@@ -159,4 +159,25 @@ pub fn rewired(random: &mut Random, graph: &Graph, outside: &Files) -> Graph {
         }
     }
     graph.with_edges(edges)
+}
+
+/// Returns `graph` as its codebase reads with a namespace package of each
+/// external package's name added: each edge into an external package goes
+/// into a package under it instead, its name followed by `.cloud` or by
+/// `.auth`, as likely, so that no edge into a package of the graph's names
+/// is left, and every other edge stays (2.26 of `docs/spec/graph.md`).
+#[must_use]
+pub fn renamed(random: &mut Random, graph: &Graph) -> Graph {
+    let externals = graph
+        .externals()
+        .iter()
+        .map(|edge| {
+            let part = if random.one_in(2) { "cloud" } else { "auth" };
+            External {
+                package: format!("{}.{part}", edge.package),
+                ..edge.clone()
+            }
+        })
+        .collect();
+    graph.clone().leading_out(externals)
 }

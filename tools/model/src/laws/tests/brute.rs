@@ -6,6 +6,7 @@
 //! edges followed, the edges that files name, a route and a chain are those
 //! of `hops.rs`, read by brute force from the graph page.
 
+mod compared;
 mod declared;
 pub(super) mod spelled;
 
@@ -14,8 +15,8 @@ use std::collections::BTreeMap;
 use crate::graph::{Certainty, File, Files, Graph, Kind};
 use crate::laws::{Case, Implementation, Mix, Random, graph, rule};
 use crate::rules::{
-    Breach, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, State, Subject,
-    Universe, Verdict,
+    Breach, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Universe,
+    Verdict,
 };
 use crate::selector::{Node, Selector};
 
@@ -343,37 +344,13 @@ fn judged((strict, lenient): &(Found, Found)) -> Judgment {
     Judgment { verdict, breaches }
 }
 
-/// Returns each breach of the head's judgment `head` with the state that
-/// section 7 defines, against the base's breaches on the same reading, of
-/// the base's two readings `base`.
-fn compared((strict, lenient): &(Found, Found), head: Judgment) -> Vec<(Breach, State)> {
-    let states = head.breaches.into_iter().map(|breach| {
-        let same = if breach.certainty == Certainty::Certain {
-            lenient
-        } else {
-            strict
-        };
-        let state = match (same.get(&breach.identity), &breach.proof, &breach.identity) {
-            (None, _, _) => State::New,
-            (
-                Some(Proof::Over { count: then, .. }),
-                Proof::Over { count: now, .. },
-                Identity::Bound {
-                    side: Side::Upper, ..
-                },
-            ) if now > then => State::New,
-            (Some(_), _, _) => State::Owed,
-        };
-        (breach, state)
-    });
-    states.collect()
-}
-
 /// Holds an implementation's lists to the page's definitions read by brute
 /// force: a rule of `strategy::rule` on a graph of two to six files, every
 /// size that `strategy::graph` draws, with
 /// certain and possible edges, a head changed from it, the judgment of each
-/// and the comparison equal to what the definitions give, each graph read
+/// and the comparison, with what is paid and each cause, equal to what the
+/// definitions give, and so the head compared with itself as it reads with
+/// namespace packages added, each graph read
 /// once on each reading, and what of the rule's declaration matches nothing
 /// on each graph, and on the head with files left out, where a unit may
 /// hold no file, equal to what the definitions give. A case meets the
@@ -420,15 +397,7 @@ pub(super) fn lists_what_the_pages_define_of(
             ));
         }
     }
-    let defined_states = compared(&on_base, judged(&on_head));
-    let answered_states = implementation
-        .compare(&rule, &base, &head)
-        .map_err(|_| "the implementation refused a well-made rule")?;
-    if answered_states != defined_states {
-        return Err(format!(
-            "rules section 7: {rule:?}, {base:?} to {head:?}: {answered_states:?} where the pages define {defined_states:?}"
-        ));
-    }
+    compared::holds(&rule, (&base, &head), (&on_base, &on_head), implementation)?;
     let lacking = crate::laws::lacking(random, &head);
     let (told, matched) = (
         implementation.declared(&rule, None, &lacking),
@@ -439,6 +408,14 @@ pub(super) fn lists_what_the_pages_define_of(
             "rules 1.23 and 1.24, on a graph that lacks files: {rule:?} on {lacking:?}: {told:?} where the pages define {matched:?}"
         ));
     }
+    let renamed = crate::laws::renamed(random, &head);
+    let on_renamed = read(&renamed)?;
+    compared::holds(
+        &rule,
+        (&head, &renamed),
+        (&on_head, &on_renamed),
+        implementation,
+    )?;
     let possible = base
         .edges()
         .iter()

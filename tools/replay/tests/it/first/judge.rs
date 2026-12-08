@@ -3,7 +3,9 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use model::{Breach, Declared, Holds, Implementation, Judgment, OnUnits, Rule, State};
+use model::{
+    Breach, Compared, Declared, Holds, Implementation, Judgment, OnUnits, Rule, State, Step,
+};
 use replay::cases::Block;
 use toml::de::DeTable;
 
@@ -142,20 +144,26 @@ fn read(at: At<'_>) -> Result<Layer, String> {
 }
 
 /// What an implementation answers of one rule: its judgment on the graph,
-/// its comparison with the base where one is named, its sign, what the unit
-/// graph shows of it, and what of its declaration matches nothing on the
-/// graph, against the base where one is named.
+/// its comparison with the base where one is named, its states and then its
+/// causes and what it pays, its sign, what the unit graph shows of it, and
+/// what of its declaration matches nothing on the graph, against the base
+/// where one is named.
 type Answered = (
     Judgment,
-    Option<Vec<(Breach, State)>>,
+    Option<(Vec<(Breach, State)>, Compared)>,
     Holds,
     OnUnits,
     Declared,
 );
 
+/// A breach that an implementation gives: the breach, its state where a
+/// base is named, and its cause there.
+type Given = (Breach, Option<State>, Option<Vec<Step>>);
+
 /// Returns each difference between the judgment `expected` and what
 /// `implementation` gives: its verdict, its breaches, each with its state
-/// where a base is named, its judgment's list against its comparison's, the
+/// where a base is named and its cause where the case states one, what of
+/// the base it pays, its judgment's list against its comparison's, the
 /// rule's sign and what the unit graph shows of it where the case states
 /// them, and what of its declaration matches nothing, whether the case
 /// states it or not.
@@ -179,7 +187,10 @@ fn judge(
     let asked = catch_unwind(AssertUnwindSafe(|| -> Result<Answered, model::Unbound> {
         let judgment = implementation.judge(on, rule)?;
         let compared = match base.flatten() {
-            Some(base) => Some(implementation.compare(rule, base, on)?),
+            Some(base) => Some((
+                implementation.compare(rule, base, on)?,
+                implementation.compared(rule, base, on)?,
+            )),
             None => None,
         };
         Ok((
@@ -243,19 +254,23 @@ fn judge(
 }
 
 /// Returns the breaches that the implementation gives for `expected`, each
-/// with its state where a base is named; where it is, a difference goes to
-/// `differences` if the judgment lists other breaches than the comparison.
+/// with its state and its cause where a base is named, the cause of the
+/// comparison's breach of its identity; where a base is named, a difference
+/// goes to `differences` if the judgment lists other breaches than the
+/// comparison, and for each difference of what it pays from what the case
+/// states.
 fn listed(
     at: At<'_>,
     expected: &Judged,
     judgment: Judgment,
-    compared: Option<Vec<(Breach, State)>>,
+    compared: Option<(Vec<(Breach, State)>, Compared)>,
     differences: &mut Vec<String>,
-) -> Vec<(Breach, Option<State>)> {
+) -> Vec<Given> {
     match compared {
-        Some(compared) => {
+        Some((answered, compared)) => {
+            differences.extend(paid_differences(at, expected, compared.paid.clone()));
             let mut listed: Vec<&Breach> = judgment.breaches.iter().collect();
-            let mut stated: Vec<&Breach> = compared.iter().map(|(breach, _)| breach).collect();
+            let mut stated: Vec<&Breach> = answered.iter().map(|(breach, _)| breach).collect();
             listed.sort_by(|one, other| one.identity.cmp(&other.identity));
             stated.sort_by(|one, other| one.identity.cmp(&other.identity));
             if listed != stated {
@@ -264,46 +279,95 @@ fn listed(
                     &format!("The implementation's judgment lists {listed:?}, and its comparison with the base gives {stated:?}: the two differ."),
                 ));
             }
-            compared
+            answered
                 .into_iter()
-                .map(|(breach, state)| (breach, Some(state)))
+                .map(|(breach, state)| {
+                    let cause = compared
+                        .head
+                        .iter()
+                        .find(|stated| stated.breach.identity == breach.identity)
+                        .map(|stated| stated.cause.clone());
+                    (breach, Some(state), cause)
+                })
                 .collect()
         }
         None => judgment
             .breaches
             .into_iter()
-            .map(|breach| (breach, None))
+            .map(|breach| (breach, None, None))
             .collect(),
     }
 }
 
+/// Returns each difference between the breaches of the base that
+/// `expected` states to be paid and those that the implementation pays,
+/// `paid`, where the case states them: a breach of the case that none paid
+/// equals, at its line, and a breach paid that the case does not state, at
+/// the judgment's line.
+fn paid_differences(at: At<'_>, expected: &Judged, mut paid: Vec<Breach>) -> Vec<String> {
+    let mut differences = Vec::new();
+    if expected.paid.is_none() {
+        return differences;
+    }
+    for (breach, start) in expected.paid.iter().flatten() {
+        if let Some(found) = paid.iter().position(|other| other == breach) {
+            paid.remove(found);
+        } else {
+            differences.push(at.fault(
+                *start,
+                &format!("The implementation pays no such breach: the case expects {breach:?} to be paid."),
+            ));
+        }
+    }
+    differences.extend(paid.iter().map(|breach| {
+        at.fault(
+            expected.start,
+            &format!("The implementation pays a breach that the case does not state: {breach:?}."),
+        )
+    }));
+    differences
+}
+
 /// Returns each difference between the breaches that `expected` lists and
 /// those that the implementation `given`: a breach of the case that no
-/// breach given equals, whole, with its state, at the breach's line; and a
+/// breach given equals, whole, with its state, and with its cause where the
+/// case states one, at the breach's line; and a
 /// breach given that the case does not list, at the judgment's line.
-fn breaches(at: At<'_>, expected: &Judged, mut given: Vec<(Breach, Option<State>)>) -> Vec<String> {
+fn breaches(at: At<'_>, expected: &Judged, mut given: Vec<Given>) -> Vec<String> {
     let mut differences = Vec::new();
     let mut missed = Vec::new();
-    for (breach, state, start) in &expected.breaches {
-        if let Some(found) = given
-            .iter()
-            .position(|(other, at_state)| other == breach && at_state == state)
-        {
+    for (breach, state, cause, start) in &expected.breaches {
+        if let Some(found) = given.iter().position(|(other, at_state, caused)| {
+            other == breach
+                && at_state == state
+                && cause
+                    .as_ref()
+                    .is_none_or(|cause| caused.as_ref() == Some(cause))
+        }) {
             given.remove(found);
         } else {
             missed.push(&breach.identity);
             let same = given
                 .iter()
-                .find(|(other, _)| other.identity == breach.identity);
-            differences.push(at.fault(
-                *start,
-                &format!("The implementation gives no such breach: the case expects {breach:?} {state:?}, and for its identity the implementation gives {same:?}."),
-            ));
+                .find(|(other, _, _)| other.identity == breach.identity);
+            let (stated, caused) = (
+                same.map(|(other, at_state, _)| (other, at_state)),
+                same.and_then(|(_, _, caused)| caused.as_ref()),
+            );
+            let fault = match cause {
+                None => format!(
+                    "The implementation gives no such breach: the case expects {breach:?} {state:?}, and for its identity the implementation gives {stated:?}."
+                ),
+                Some(cause) => format!(
+                    "The implementation gives no such breach: the case expects {breach:?} {state:?} caused by {cause:?}, and for its identity the implementation gives {stated:?} caused by {caused:?}."
+                ),
+            };
+            differences.push(at.fault(*start, &fault));
         }
     }
-    for (breach, state) in given
+    for (breach, state, _) in given
         .iter()
-        .filter(|(breach, _)| !missed.contains(&&breach.identity))
+        .filter(|(breach, _, _)| !missed.contains(&&breach.identity))
     {
         differences.push(at.fault(
             expected.start,

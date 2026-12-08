@@ -6,8 +6,9 @@
 //! what they name, and the acyclic rule; each judged on a graph with its
 //! three verdicts, each breach with its identity and its proof; the sign of
 //! each rule; what the unit graph shows of a rule; what of a declaration
-//! matches nothing; and each breach as one diagnostic. It holds no bound,
-//! no declaration read from a file, and no base.
+//! matches nothing; each breach as one diagnostic; and two graphs'
+//! judgments compared. It holds no bound, and no declaration read from a
+//! file.
 //!
 //! A [`Rule`] has an id, a [`Form`], what it follows, the graph's
 //! [`Followed`](graph::Followed), and a [`Universe`]: the source files, every file, or the
@@ -31,6 +32,12 @@
 //! matches nothing on a head, each an [`Unmatched`] of a [`Declared`];
 //! [`findings`] each breach of a judgment as one [`Finding`], with its
 //! [`Mode`] and its [`Span`].
+//!
+//! [`compare`] compares a rule set's judgments of a base and a head, the
+//! two graphs given with their [`Alignment`](graph::Alignment): for each
+//! rule, its [`Compared`], each breach of the head [`Stated`] new or owed,
+//! its [`State`], and with its cause where it is new, and each breach of
+//! the base that the head pays.
 //!
 //! # Examples
 //!
@@ -74,6 +81,7 @@
 //! ```
 
 mod breach;
+mod compare;
 mod declared;
 mod finding;
 mod judge;
@@ -82,6 +90,7 @@ mod sign;
 mod verdict;
 
 pub use breach::{Breach, Forbidden, Identity, Member, Proof};
+pub use compare::{Compared, State, Stated, compare};
 pub use declared::{Declared, Unmatched, declared};
 pub use finding::{Finding, Mode, Span, findings};
 pub use judge::{OnUnits, judge, judge_all, judge_all_without, on_units};

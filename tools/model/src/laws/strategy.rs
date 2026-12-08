@@ -18,7 +18,7 @@ mod sets;
 mod spelled;
 mod universes;
 
-pub use derived::{between, changed, lacking, larger, learnt, rewired, shuffled, smaller};
+pub use derived::{between, changed, lacking, larger, learnt, renamed, rewired, shuffled, smaller};
 pub use judged::{judged, until};
 pub use sets::{grown, set, tree, wide_rule};
 pub use spelled::{broken, spelled};

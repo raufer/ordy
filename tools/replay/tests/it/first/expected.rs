@@ -17,11 +17,17 @@
 //! of the rule's declaration matches nothing on the graph judged,
 //! `matches_nothing`: a table of `paths` and `units`, each a list, and of
 //! `rule = true` where the rule itself does; the implementation must find
-//! exactly those, and none where the key is not given.
+//! exactly those, and none where the key is not given. Where the rule is
+//! compared, a breach may state its `cause`, a list of hops, each the
+//! `[from, to]` of its two files, which the implementation must give
+//! exactly where it is stated (7.8 of the rules page); and the judgment
+//! may state what of the base is `paid`, a list of the base's breaches,
+//! each a table as above with no state, which the implementation must give
+//! exactly where the key is given (7.6).
 
 use model::{
     Breach, Certainty, Declared, Files, Form, Grain, Holds, Identity, Member, Node, OnUnits, Proof,
-    Rule, Selector, Side, State, Unmatched, Verdict,
+    Rule, Selector, Side, State, Step, Unmatched, Verdict,
 };
 
 use super::fields::{At, Fields, Value, list, number, table, text, texts, truth, word};
@@ -39,8 +45,12 @@ pub(crate) struct Judged {
     /// The verdict expected, and the byte of the block where it is given.
     pub(crate) verdict: (Verdict, usize),
     /// The breaches expected, each with its state where the rule is
-    /// compared, and the byte of the block where it is given.
-    pub(crate) breaches: Vec<(Breach, Option<State>, usize)>,
+    /// compared, its cause where the case states one, and the byte of the
+    /// block where it is given.
+    pub(crate) breaches: Vec<Expected>,
+    /// The breaches of the base expected to be paid, each with the byte of
+    /// the block where it is given, where the case states them.
+    pub(crate) paid: Option<Vec<(Breach, usize)>>,
     /// The byte of the block where the judgment is given.
     pub(crate) start: usize,
     /// The sign expected of the rule (4.5 of the rules page), if the case
@@ -56,6 +66,15 @@ pub(crate) struct Judged {
     /// the judgment's.
     pub(crate) matches_nothing: (Declared, usize),
 }
+
+/// A breach as a table gives it: the breach, its state where the rule is
+/// compared, and its cause where the case states one.
+type Read = (Breach, Option<State>, Option<Vec<Step>>);
+
+/// A breach that a case expects: the breach, its state where the rule is
+/// compared, its cause where the case states one, and the byte of the block
+/// where it is given.
+pub(crate) type Expected = (Breach, Option<State>, Option<Vec<Step>>, usize);
 
 /// Returns what the table at `matches_nothing` states to match nothing, with
 /// its byte: each of its `paths`, each of its `units`, and the rule where it
@@ -106,6 +125,43 @@ pub(crate) struct Selected {
     pub(crate) files: (Files, usize),
 }
 
+/// Returns the fault of a breach given where no rule of the layer is
+/// judged, at `start`.
+fn unjudged(at: At<'_>, start: usize) -> String {
+    at.fault(start, "No rule of the layer is judged here.")
+}
+
+/// Returns the breaches of the base that `fields` states to be paid by its
+/// key `paid`, of the rule `judging`, each with its byte; none where the key
+/// is not given, and a fault where it is given and the judgment names no
+/// graph it is compared `against`.
+fn paid(
+    at: At<'_>,
+    fields: &mut Fields<'_, '_>,
+    judging: Option<&Rule>,
+    against: Option<&str>,
+) -> Result<Option<Vec<(Breach, usize)>>, String> {
+    let Some(given) = fields.optional("paid") else {
+        return Ok(None);
+    };
+    if against.is_none() {
+        return Err(at.fault(
+            given.span().start,
+            "A judgment states what is `paid` only where it names the graph it is compared `against`.",
+        ));
+    }
+    let mut paid = Vec::new();
+    for item in list(at, given)? {
+        let start = item.span().start;
+        let (breach, _, _) = judging.map_or_else(
+            || Err(unjudged(at, start)),
+            |judging| breach(at, item, judging, None),
+        )?;
+        paid.push((breach, start));
+    }
+    Ok(Some(paid))
+}
+
 /// Returns the judgment of the table `value`, of one of `rules`.
 pub(crate) fn judged(
     at: At<'_>,
@@ -145,12 +201,14 @@ pub(crate) fn judged(
     let mut breaches = Vec::new();
     let judging = rules.get(rule).map(|(rule, _)| rule);
     for item in list(at, fields.required("breaches")?)? {
-        let (breach, state) = judging.map_or_else(
-            || Err(at.fault(item.span().start, "No rule of the layer is judged here.")),
-            |judging| breach(at, item, judging, against.as_deref()),
+        let start = item.span().start;
+        let (breach, state, cause) = judging.map_or_else(
+            || Err(unjudged(at, start)),
+            |judging| self::breach(at, item, judging, against.as_deref()),
         )?;
-        breaches.push((breach, state, item.span().start));
+        breaches.push((breach, state, cause, start));
     }
+    let paid = paid(at, &mut fields, judging, against.as_deref())?;
     let holds = fields
         .optional("holds")
         .map(|given| {
@@ -182,6 +240,7 @@ pub(crate) fn judged(
         against,
         verdict: (verdict, given.span().start),
         breaches,
+        paid,
         start: named.span().start,
         holds,
         on_units,
@@ -221,13 +280,14 @@ pub(crate) const fn name_of(side: Side) -> &'static str {
 }
 
 /// Returns the breach of `rule` that the table `value` gives, with its state
-/// where the rule is compared `against` a graph.
+/// and the cause that it states, if any, where the rule is compared
+/// `against` a graph.
 fn breach(
     at: At<'_>,
     value: &Value<'_>,
     rule: &Rule,
     against: Option<&str>,
-) -> Result<(Breach, Option<State>), String> {
+) -> Result<Read, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let id = rule.id.clone();
     let (identity, proof) = match &rule.form {
@@ -281,6 +341,27 @@ fn breach(
             "certain" => Certainty::Certain,
             _ => Certainty::Possible,
         };
+    let (state, cause) = compared(at, &mut fields, against)?;
+    fields.done()?;
+    Ok((
+        Breach {
+            identity,
+            proof,
+            certainty,
+        },
+        state,
+        cause,
+    ))
+}
+
+/// Returns the state of a breach that `fields` gives where its rule is
+/// compared `against` a graph, and the cause that it states, if any; a
+/// fault where it states a cause and the rule is not compared.
+fn compared(
+    at: At<'_>,
+    fields: &mut Fields<'_, '_>,
+    against: Option<&str>,
+) -> Result<(Option<State>, Option<Vec<Step>>), String> {
     let state = if against.is_some() {
         Some(
             match word(at, fields.required("state")?, &["new", "owed"])?.as_str() {
@@ -291,15 +372,35 @@ fn breach(
     } else {
         None
     };
-    fields.done()?;
-    Ok((
-        Breach {
-            identity,
-            proof,
-            certainty,
-        },
-        state,
-    ))
+    let cause = match (fields.optional("cause"), against) {
+        (None, _) => None,
+        (Some(given), Some(_)) => Some(cause(at, given)?),
+        (Some(given), None) => {
+            return Err(at.fault(
+                given.span().start,
+                "A breach states its `cause` only where its rule is compared `against` a graph.",
+            ));
+        }
+    };
+    Ok((state, cause))
+}
+
+/// Returns the cause that `value` states: each hop, the `[from, to]` of its
+/// two files' paths.
+fn cause(at: At<'_>, value: &Value<'_>) -> Result<Vec<Step>, String> {
+    list(at, value)?
+        .iter()
+        .map(|hop| match texts(at, hop)?.as_slice() {
+            [from, to] => Ok(Step {
+                from: from.clone(),
+                to: Node::File(to.clone()),
+            }),
+            _ => Err(at.fault(
+                hop.span().start,
+                "A hop of a cause is the `[from, to]` of its two files.",
+            )),
+        })
+        .collect()
 }
 
 /// Returns the member that `value` names, at `grain`.

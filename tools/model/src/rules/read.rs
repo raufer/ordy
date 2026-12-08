@@ -131,7 +131,7 @@ pub fn read_without(
 /// # Errors
 ///
 /// Returns [`Unbound`] where the set names the member in hand (1.33).
-fn avoided(
+pub(super) fn avoided(
     avoiding: Option<&Selector>,
     graph: &Graph,
     reading: Reading<'_>,
@@ -242,7 +242,11 @@ fn hop(files: &Files, reached: &str, named: &Edges) -> Option<Vec<File>> {
 
 /// Returns the members of `subject`, each with its files, in the order of
 /// their names (1.3). The subject's set is read with no member in hand.
-fn members(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Result<Members, Unbound> {
+pub(super) fn members(
+    subject: &Subject,
+    graph: &Graph,
+    reading: Reading<'_>,
+) -> Result<Members, Unbound> {
     let set = evaluate(&subject.set, graph, reading, None)?;
     Ok(match subject.grain {
         Grain::Files => set
@@ -272,11 +276,11 @@ fn members(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Result<Mem
 
 /// The member in hand, with the files that `self` and `siblings(self)` name
 /// on a reading and on the flipped reading.
-struct InHand {
+pub(super) struct InHand {
     /// The member.
-    member: Member,
+    pub(super) member: Member,
     /// Its files, as the reading gives the subject.
-    files: Files,
+    pub(super) files: Files,
     /// Its siblings' files, as the reading gives the subject.
     siblings: Files,
     /// Its files, as the flipped reading gives the subject.
@@ -287,7 +291,7 @@ struct InHand {
 
 impl InHand {
     /// Returns the binding that names this member in hand.
-    const fn binding(&self) -> Binding<'_> {
+    pub(super) const fn binding(&self) -> Binding<'_> {
         Binding {
             member: &self.files,
             siblings: &self.siblings,
@@ -300,7 +304,11 @@ impl InHand {
 /// Returns each member of `subject` as `reading` gives it, in the order of
 /// the members' names, with what `self` and `siblings(self)` name for it on
 /// `reading` and on the flipped reading.
-fn in_hand(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Result<Vec<InHand>, Unbound> {
+pub(super) fn in_hand(
+    subject: &Subject,
+    graph: &Graph,
+    reading: Reading<'_>,
+) -> Result<Vec<InHand>, Unbound> {
     let given = members(subject, graph, reading)?;
     let flipped = members(subject, graph, reading.flipped())?;
     Ok(given

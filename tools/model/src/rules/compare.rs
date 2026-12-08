@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A head's breaches against a base's, under the head's rule: new or owed (section 7 of `docs/spec/rules.md`).
+//! A head's breaches against a base's, under the head's rule: new or owed, what of the base is paid, and the cause of each new breach (section 7 of `docs/spec/rules.md`).
 
 use std::collections::BTreeMap;
 
 use crate::graph::{Certainty, Graph};
-use crate::selector::Unbound;
+use crate::selector::{Node, Unbound};
 
 use super::breach::{Breach, Identity, Proof};
+use super::cause::{Step, cause};
+use super::paired::{Paired, paired};
 use super::read::read;
 use super::rule::{Rule, Side};
 use super::verdict::{judge, lenient, strict};
@@ -20,6 +22,35 @@ pub enum State {
     Owed,
 }
 
+/// A breach of the head, with its state, and its cause where it is new.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stated {
+    /// The breach.
+    pub breach: Breach,
+    /// Its state (7.2, 7.3).
+    pub state: State,
+    /// The hops of its proof that the base does not hold, in the proof's
+    /// order (7.8); none for an owed breach and a breach of a bound. Where
+    /// no package of either graph is paired with two of the other's, a new
+    /// breach with no cause is one whose member, or what it reaches, is new
+    /// to the rule's sets (7.9), though such a breach may have a cause too.
+    pub cause: Vec<Step>,
+}
+
+/// A head compared with its base under the head's rule (section 7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Compared {
+    /// Each breach of the head, in the order of the head's judgment.
+    pub head: Vec<Stated>,
+    /// Each breach of the base that is paid, in the order of the base's
+    /// judgment (7.6).
+    pub paid: Vec<Breach>,
+}
+
+/// What one reading finds of a rule: each breach by its identity, with its
+/// proof.
+type Found = BTreeMap<Identity, Proof>;
+
 /// Returns each breach of `rule` on `head`, in the order of the head's
 /// judgment, with its state against `base` (7.1 to 7.4).
 ///
@@ -28,34 +59,93 @@ pub enum State {
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand.
 pub fn compare(rule: &Rule, base: &Graph, head: &Graph) -> Result<Vec<(Breach, State)>, Unbound> {
-    let on_strict = read(rule, base, strict())?;
-    let on_lenient = read(rule, base, lenient())?;
-    Ok(judge(rule, head)?
-        .breaches
+    Ok(compared(rule, base, head)?
+        .head
         .into_iter()
-        .map(|breach| {
-            let state = state(&breach, &on_strict, &on_lenient);
-            (breach, state)
-        })
+        .map(|stated| (stated.breach, stated.state))
         .collect())
 }
 
+/// Returns `head` compared with `base` under `rule`: each breach of the
+/// head with its state and cause, and each breach of the base that is paid
+/// (section 7).
+///
+/// # Errors
+///
+/// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
+/// no member is in hand.
+pub fn compared(rule: &Rule, base: &Graph, head: &Graph) -> Result<Compared, Unbound> {
+    let packages = paired(base, head);
+    let on_base = (read(rule, base, strict())?, read(rule, base, lenient())?);
+    let on_head = (read(rule, head, strict())?, read(rule, head, lenient())?);
+    let mut stated = Vec::new();
+    for breach in judge(rule, head)?.breaches {
+        let state = state(&breach, &on_base.0, &on_base.1, &packages);
+        let cause = match state {
+            State::New => cause(rule, base, &breach, &packages),
+            State::Owed => Vec::new(),
+        };
+        stated.push(Stated {
+            breach,
+            state,
+            cause,
+        });
+    }
+    let paid = judge(rule, base)?
+        .breaches
+        .into_iter()
+        .filter(|breach| is_paid(breach, &on_head.0, &on_head.1, &packages))
+        .collect();
+    Ok(Compared { head: stated, paid })
+}
+
+/// Returns the proof of the breach of `on` whose identity is `identity`
+/// read through `names`: of an external package that it reaches, by any
+/// name that `names` gives for it; of every other identity, as it is (7.4).
+fn found<'f>(identity: &Identity, on: &'f Found, names: &[&str]) -> Option<&'f Proof> {
+    let Identity::Forbid {
+        rule,
+        member,
+        reached: Node::External(_),
+    } = identity
+    else {
+        return on.get(identity);
+    };
+    names.iter().find_map(|name| {
+        on.get(&Identity::Forbid {
+            rule: rule.clone(),
+            member: member.clone(),
+            reached: Node::External((*name).to_owned()),
+        })
+    })
+}
+
+/// Returns the name of the external package that `identity` reaches, if
+/// any.
+fn package(identity: &Identity) -> Option<&str> {
+    match identity {
+        Identity::Forbid {
+            reached: Node::External(name),
+            ..
+        } => Some(name),
+        Identity::Forbid { .. } | Identity::Acyclic { .. } | Identity::Bound { .. } => None,
+    }
+}
+
 /// Returns the state of `breach`, a head's, against the breaches that the
-/// base's strict and lenient readings find: a certain breach against the
-/// lenient reading's, a possible one against the strict reading's, and an
-/// upper side's count against the base's count on that same reading (7.2,
-/// 7.3).
+/// base's strict and lenient readings find, an external package that it
+/// reaches by the names of the base's packages that `packages` pairs with
+/// it: a certain breach against the lenient reading's, a possible one
+/// against the strict reading's, and an upper side's count against the
+/// base's count on that same reading (7.2 to 7.4).
 #[must_use]
-pub fn state(
-    breach: &Breach,
-    on_strict: &BTreeMap<Identity, Proof>,
-    on_lenient: &BTreeMap<Identity, Proof>,
-) -> State {
+pub fn state(breach: &Breach, on_strict: &Found, on_lenient: &Found, packages: &Paired) -> State {
     let same_reading = match breach.certainty {
         Certainty::Certain => on_lenient,
         Certainty::Possible => on_strict,
     };
-    let Some(before) = same_reading.get(&breach.identity) else {
+    let bases = package(&breach.identity).map_or_else(Vec::new, |name| packages.bases(name));
+    let Some(before) = found(&breach.identity, same_reading, &bases) else {
         return State::New;
     };
     let upper = matches!(
@@ -73,4 +163,25 @@ pub fn state(
     } else {
         State::Owed
     }
+}
+
+/// Returns whether `breach`, a base's, is paid against the breaches that
+/// the head's strict and lenient readings find, an external package that it
+/// reaches by the names of the head's packages that `packages` pairs with
+/// it: a certain breach where the lenient reading has none of its
+/// identity, and a possible one where the strict reading has none (7.6).
+#[must_use]
+pub fn is_paid(breach: &Breach, on_strict: &Found, on_lenient: &Found, packages: &Paired) -> bool {
+    let same_reading = match breach.certainty {
+        Certainty::Certain => on_lenient,
+        Certainty::Possible => on_strict,
+    };
+    #[cfg(test)]
+    let same_reading = if super::fault::carries(super::fault::Fault::PaysOnTheStrictReading) {
+        on_strict
+    } else {
+        same_reading
+    };
+    let heads = package(&breach.identity).map_or_else(Vec::new, |name| packages.heads(name));
+    found(&breach.identity, same_reading, &heads).is_none()
 }

@@ -109,8 +109,9 @@
 //! graph that it assumes, byte for byte what a freeze of that graph's
 //! content writes, or gives an [`OverlayError`]. An [`Alignment`] pairs
 //! the files of a base and a head by their paths, the one bridge between
-//! their ids, and [`Alignment::difference`] gives their [`Difference`]: the
-//! edges that each holds and the other does not.
+//! their ids, [`Alignment::packages`] pairs their external packages by
+//! their names, as [`Packages`], and [`Alignment::difference`] gives their
+//! [`Difference`]: the edges that each holds and the other does not.
 //!
 //! # Examples
 //!
@@ -168,7 +169,7 @@ mod stdlib;
 mod view;
 
 pub use algo::{Direction, Hop, Node, Reached, Witness};
-pub use aligned::{Alignment, Difference};
+pub use aligned::{Alignment, Difference, Packages};
 pub use build::{Borne, BuildError, Builder, Statements, Way};
 pub use edge::{Certainty, Edge, Loads};
 pub use graph::{Edges, External, Given, Graph, Missing, Resolved, Several};

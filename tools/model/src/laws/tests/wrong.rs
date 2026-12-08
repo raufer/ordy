@@ -14,6 +14,7 @@ pub(super) mod chains;
 pub(super) mod cuts;
 pub(super) mod declared;
 pub(super) mod names;
+pub(super) mod paid;
 pub(super) mod sets;
 pub(super) mod universe;
 pub(super) mod wider;

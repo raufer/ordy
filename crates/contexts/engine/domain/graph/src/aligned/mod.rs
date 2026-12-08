@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Two graphs aligned: the files of a base and of a head paired by their paths, the one bridge between the ids of the two; and their difference, the edges that each holds and the other does not.
+//! Two graphs aligned: the files of a base and of a head paired by their paths, the one bridge between the ids of the two; their external packages paired by their names; and their difference, the edges that each holds and the other does not.
 //!
-//! `paired.rs` pairs the files, and `difference.rs` reads the difference
-//! from the alignment.
+//! `paired.rs` pairs the files, `packages.rs` the external packages, and
+//! `difference.rs` reads the difference from the alignment.
 //!
 //! What it keeps to, each with what holds it:
 //!
@@ -10,6 +10,12 @@
 //!   are the same, and never otherwise; an id never crosses from one graph
 //!   to the other but through the pairing. Held by the types, and by
 //!   `tests/it/overlays/aligned.rs` against the paths of drawn graphs.
+//! - A package of the base and one of the head are paired where their
+//!   names are the same, or where one extends the other by dotted parts and
+//!   neither graph names the other's (7.10 of `docs/spec/rules.md`). Held
+//!   by `aligned/tests.rs`, and by the law of
+//!   `crates/contexts/engine/domain/rules/tests/it/laws.rs` against the
+//!   model's pairing on drawn graphs.
 //! - The difference is the edges of the one that the other does not hold,
 //!   each told by its two files' paths, its label, its hop word and its
 //!   certainty, as a reading of both graphs whole tells them, so that the
@@ -23,10 +29,12 @@
 //!   nothing yet.
 
 mod difference;
+mod packages;
 mod paired;
 
 #[cfg(test)]
 mod tests;
 
 pub use difference::Difference;
+pub use packages::Packages;
 pub use paired::Alignment;

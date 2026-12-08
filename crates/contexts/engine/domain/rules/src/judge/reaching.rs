@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A group of forbids and acyclic rules that follow one view, judged on one closure of it: a column for each distinct second set, for each member's own second set, and for each member of an acyclic rule; a member is hit where its files' components have the column, and each breach of a hit member is proved by its chain, from one search for each member's files, whatever rules ask them (1.5, 1.6, 3.1 and 3.2 of `docs/spec/rules.md`).
+//! A group of forbids and acyclic rules that follow one view, judged on one closure of it, an acyclic rule at the grain of files from the view's components instead: a column for each distinct second set, for each member's own second set, and for each member of an acyclic rule at the grain of units; a member is hit where its files' components have the column, and each breach of a hit member is proved by its chain, from one search for each member's files, whatever rules ask them (1.5, 1.6, 3.1 and 3.2 of `docs/spec/rules.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,7 +7,7 @@ use graph::{Closure, ExternalId, FileId, Node, Role, Set, View, Witness};
 
 use super::asked::{Asked, Held};
 use super::plan::{Ask, Target};
-use super::units;
+use super::{cycles, units};
 use crate::breach::{Forbidden, Identity, Proof};
 use crate::rule::Rule;
 use crate::verdict::Found;
@@ -21,9 +21,11 @@ enum Placed {
 }
 
 /// Returns what the view `view` finds of each rule of `asks`, by the
-/// rule's place in `rules`: first, where a closure on files would take
-/// more than `pays` words, the rules that the unit graph shows kept are
-/// found to have no breach and are taken out of the closure.
+/// rule's place in `rules`: an acyclic rule at the grain of files from the
+/// view's components, and the others on its closure; first, where that
+/// closure on files would take more than `pays` words, the rules that the
+/// unit graph shows kept are found to have no breach and are taken out of
+/// the closure.
 pub(super) fn found<R: Role>(
     asked: &Asked<'_, R>,
     rules: &[Rule],
@@ -31,6 +33,9 @@ pub(super) fn found<R: Role>(
     asks: Vec<Ask<R>>,
     pays: usize,
 ) -> Vec<(usize, Found<R>)> {
+    let (by_components, asks): (Vec<Ask<R>>, Vec<Ask<R>>) =
+        asks.into_iter().partition(|ask| cycles::judged(rules, ask));
+    let by_files = cycles::found(rules, view, &by_components);
     let files = view.graph().files().len();
     let words = columns_asked(&asks).div_ceil(64).saturating_mul(files);
     let (mut found, asks) = if words > pays {
@@ -38,6 +43,7 @@ pub(super) fn found<R: Role>(
     } else {
         (Vec::new(), asks)
     };
+    found.extend(by_files);
     let (columns, placed) = placed(asked, &asks);
     let closure = view.closure(&columns);
     let judged = Judged {

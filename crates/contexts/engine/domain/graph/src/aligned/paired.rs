@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The files of two graphs paired by their paths.
+//! The files of two graphs paired by their paths, and across the moves of a change.
 
 use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::graph::Graph;
 use crate::id::{Base, FileId, Head};
@@ -9,13 +10,16 @@ use crate::snapshot::{Section, Sections, place};
 
 /// Two graphs aligned: each file of the base paired with the file of the
 /// head at the same path, or with none, and each file of the head with the
-/// file of the base, or with none.
+/// file of the base, or with none; and, where it is given the moves of a
+/// change, each file that a move takes from the one to the other paired
+/// across it (7.11 of `docs/spec/rules.md`).
 ///
 /// It is the one bridge between the ids of the two graphs, whose types
-/// never mix: an id of the base gives the id of the head at its path, and
-/// back. It pairs the files by their paths alone, whatever their kinds,
-/// edges, units or names; two graphs of the same paths pair each file with
-/// the file at its own place.
+/// never mix: an id of the base gives the id of the head paired with it,
+/// and back. It pairs the files by their paths and the moves alone,
+/// whatever their kinds, edges, units or names; two graphs of the same
+/// paths pair each file with the file at its own place. Its difference
+/// reads the files by their paths alone.
 ///
 /// # Examples
 ///
@@ -47,8 +51,23 @@ pub struct Alignment<'base, 'head> {
     pub(super) base: Graph<'base, Base>,
     /// The head.
     pub(super) head: Graph<'head, Head>,
-    /// How the files are paired.
+    /// How the files are paired by their paths.
     files: Paired,
+    /// The files paired across a move, each by its place: for each file
+    /// of the base that a move takes to the head, the head's file, and for
+    /// each such file of the head, the base's.
+    moved: Moved,
+}
+
+/// The files of two graphs paired across moves, each by its place.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Moved {
+    /// The base's files that a move takes to the head, each with the
+    /// head's file.
+    heads: BTreeMap<u32, u32>,
+    /// The head's files that a move brings from the base, each with the
+    /// base's file.
+    bases: BTreeMap<u32, u32>,
 }
 
 /// How the files of two graphs are paired.
@@ -82,7 +101,45 @@ impl<'base, 'head> Alignment<'base, 'head> {
             None => Paired::Same,
             Some((heads, bases)) => Paired::Merged { heads, bases },
         };
-        Self { base, head, files }
+        Self {
+            base,
+            head,
+            files,
+            moved: Moved::default(),
+        }
+    }
+
+    /// Returns the same alignment with `moves`, each from a path of the
+    /// base to a path of the head, pairing their files: a move pairs where
+    /// the base holds a file at its first path and none at its second, the
+    /// head a file at its second and none at its first, and no other move
+    /// names either path, a move given twice read once; any other move
+    /// pairs nothing. So the answer is the same whatever order the moves
+    /// are given in (7.11 and 8.1 of `docs/spec/rules.md`).
+    #[must_use]
+    pub fn moved<'m>(mut self, moves: impl IntoIterator<Item = (&'m str, &'m str)>) -> Self {
+        let given: BTreeSet<(&str, &str)> = moves.into_iter().collect();
+        let mut named: BTreeMap<&str, usize> = BTreeMap::new();
+        for (from, to) in &given {
+            *named.entry(from).or_default() += 1;
+            *named.entry(to).or_default() += 1;
+        }
+        let once = |path: &str| named.get(path) == Some(&1);
+        let (base, head) = (self.base, self.head);
+        let mut across = Moved::default();
+        for (from, to) in given {
+            let ends = (base.file(from), head.file(to));
+            let (Some(old), Some(new)) = ends else {
+                continue;
+            };
+            let apart = head.file(from).is_none() && base.file(to).is_none();
+            if apart && once(from) && once(to) {
+                across.heads.insert(old.index(), new.index());
+                across.bases.insert(new.index(), old.index());
+            }
+        }
+        self.moved = across;
+        self
     }
 
     /// Returns the base.
@@ -97,6 +154,12 @@ impl<'base, 'head> Alignment<'base, 'head> {
         self.head
     }
 
+    /// Returns whether a move pairs any file of the two graphs.
+    #[must_use]
+    pub fn holds_moves(&self) -> bool {
+        !self.moved.heads.is_empty()
+    }
+
     /// Returns whether each file is paired with the file at its own place:
     /// the two graphs hold the same paths.
     #[must_use]
@@ -104,11 +167,32 @@ impl<'base, 'head> Alignment<'base, 'head> {
         self.files == Paired::Same
     }
 
+    /// Returns the head's file paired with `file`, a file of the base: the
+    /// one at its path, or the one that a move takes it to; none where the
+    /// head holds neither, or the base holds no such file.
+    #[must_use]
+    pub fn head_file(&self, file: FileId<Base>) -> Option<FileId<Head>> {
+        self.head_at_path(file).or_else(|| {
+            let moved = self.moved.heads.get(&file.index())?;
+            self.head.file_at(*moved)
+        })
+    }
+
+    /// Returns the base's file paired with `file`, a file of the head: the
+    /// one at its path, or the one that a move brings it from; none where
+    /// the base holds neither, or the head holds no such file.
+    #[must_use]
+    pub fn base_file(&self, file: FileId<Head>) -> Option<FileId<Base>> {
+        self.base_at_path(file).or_else(|| {
+            let moved = self.moved.bases.get(&file.index())?;
+            self.base.file_at(*moved)
+        })
+    }
+
     /// Returns the head's file at the path of `file`, a file of the base;
     /// none where the head holds no file there, or the base holds no such
     /// file.
-    #[must_use]
-    pub fn head_file(&self, file: FileId<Base>) -> Option<FileId<Head>> {
+    pub(super) fn head_at_path(&self, file: FileId<Base>) -> Option<FileId<Head>> {
         let paired = match &self.files {
             Paired::Same => Some(file.index()),
             Paired::Merged { heads, .. } => heads.get(place(file.index())).copied(),
@@ -119,8 +203,7 @@ impl<'base, 'head> Alignment<'base, 'head> {
     /// Returns the base's file at the path of `file`, a file of the head;
     /// none where the base holds no file there, or the head holds no such
     /// file.
-    #[must_use]
-    pub fn base_file(&self, file: FileId<Head>) -> Option<FileId<Base>> {
+    pub(super) fn base_at_path(&self, file: FileId<Head>) -> Option<FileId<Base>> {
         let paired = match &self.files {
             Paired::Same => Some(file.index()),
             Paired::Merged { bases, .. } => bases.get(place(file.index())).copied(),

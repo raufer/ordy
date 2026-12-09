@@ -51,7 +51,7 @@ Owns:
 - **section**: one list of a snapshot, `Section`.
 - **fault**: what a section holds that the layout does not admit, `Fault`; with its section, one of the reasons why bytes do not open, `OpenError`.
 - **overlay**: imports cut and imports and files added, assumed of a graph, `Overlay`.
-- **alignment**: two graphs' files paired by path, the one bridge between their ids, `Alignment`; their external packages paired by name, `Packages`.
+- **alignment**: two graphs' files paired by path or move, the one bridge between their ids, `Alignment`; their packages paired by name, `Packages`.
 - **difference**: the edges that one of two graphs holds and the other does not, `Difference`; not selector 2.3's, of two sets.
 
 Reads from below: seal (`seal`), major and minor (`Version`), as [`facts`](../facts/AGENTS.md) defines them; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.

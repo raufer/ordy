@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The cause of a new breach: the hops of its proof whose edges the base does not hold as the rule follows them, and whether a breach is new because its member or what it reaches joined the rule's sets (7.8 and 7.9 of `docs/spec/rules.md`).
+//! The cause of a new breach: the hops of its proof whose edges the base does not hold as the rule follows them, and whether a breach is new because its member or what it reaches joined the rule's sets (7.8 and 7.9 of `docs/spec/rules.md`), each file of the head read as the base's file paired with it (7.11).
 
-use crate::graph::{File, Graph};
+use crate::graph::{File, Files, Graph};
 use crate::selector::{Node, Unbound, names, set};
 
-use super::breach::{Breach, Identity, Proof};
+use super::super::breach::{Breach, Identity, Member, Proof};
+use super::super::read::{avoided, in_hand, members};
+use super::super::rule::{Forbids, Form, Rule};
+use super::super::verdict::{lenient, strict};
+use super::moved::Moved;
 use super::paired::Paired;
-use super::read::{avoided, in_hand, members};
-use super::rule::{Forbids, Form, Rule};
-use super::verdict::{lenient, strict};
 
 /// One hop of a proof: from a file to a file, or into an external package.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -64,12 +65,18 @@ pub fn steps(breach: &Breach) -> Vec<Step> {
 
 /// Returns the cause of `breach`, a new breach of `rule` on the head: each
 /// hop of its proof whose edge `base` does not hold as the rule follows
-/// it, on the graph of the rule's universe there and on the reading that
-/// found the breach, an edge into an external package by the packages that
-/// `packages` pairs with the one that it reaches (7.8, 7.10). A forbid with
-/// `direct = true` follows what files name (1.13).
+/// it, between the base's files that `files` pairs with the hop's, on the
+/// graph of the rule's universe there and on the reading that found the
+/// breach, an edge into an external package by the packages that
+/// `packages` pairs with the one that it reaches (7.8, 7.10, 7.11). A
+/// forbid with `direct = true` follows what files name (1.13).
 #[must_use]
-pub fn cause(rule: &Rule, base: &Graph, breach: &Breach, packages: &Paired) -> Vec<Step> {
+pub fn cause(
+    rule: &Rule,
+    base: &Graph,
+    breach: &Breach,
+    (packages, files): (&Paired, &Moved),
+) -> Vec<Step> {
     let graph = rule.universe.of(base);
     let reading = match breach.certainty {
         crate::graph::Certainty::Certain => lenient(),
@@ -88,25 +95,32 @@ pub fn cause(rule: &Rule, base: &Graph, breach: &Breach, packages: &Paired) -> V
     } else {
         graph.followed(reading.positive, &rule.followed)
     };
-    let held = |step: &Step| match &step.to {
-        Node::File(to) => edges.contains(&(step.from.clone(), to.clone())),
-        Node::External(package) => graph.externals().iter().any(|edge| {
-            let followed = if naming {
-                rule.followed.up_to.includes(edge.loads)
-            } else {
-                rule.followed.follows_out(edge)
-            };
-            edge.file == step.from && packages.pairs(&edge.package, package) && followed
-        }),
-        Node::Missing(name) => graph.writing_names().any(|import| {
-            import.file == step.from
-                && import.name == *name
-                && rule.followed.up_to.includes(import.loads)
-        }),
+    let held = |step: &Step| {
+        let Some(from) = files.base(&step.from) else {
+            return false;
+        };
+        match &step.to {
+            Node::File(to) => files
+                .base(to)
+                .is_some_and(|to| edges.contains(&(from.to_owned(), to.to_owned()))),
+            Node::External(package) => graph.externals().iter().any(|edge| {
+                let followed = if naming {
+                    rule.followed.up_to.includes(edge.loads)
+                } else {
+                    rule.followed.follows_out(edge)
+                };
+                edge.file == from && packages.pairs(&edge.package, package) && followed
+            }),
+            Node::Missing(name) => graph.writing_names().any(|import| {
+                import.file == from
+                    && import.name == *name
+                    && rule.followed.up_to.includes(import.loads)
+            }),
+        }
     };
     let every = steps(breach);
     #[cfg(test)]
-    if super::fault::carries(super::fault::Fault::CausesWithEveryHop) {
+    if super::super::fault::carries(super::super::fault::Fault::CausesWithEveryHop) {
         return every;
     }
     every.into_iter().filter(|step| !held(step)).collect()
@@ -114,11 +128,13 @@ pub fn cause(rule: &Rule, base: &Graph, breach: &Breach, packages: &Paired) -> V
 
 /// Returns whether `breach`, a breach of `rule` on `head`, is one whose
 /// member, or what it reaches, is new to the rule's sets against `base`
-/// (7.9): on the reading that found it, the base has no such member, or
-/// one of other files than the head gives it; or, for a forbid, the
-/// base's second set for that member holds neither the file at the path
-/// that it reaches nor a package that `packages` pairs with the one that
-/// it reaches, or the base's set to avoid holds a step of its proof (1.32).
+/// (7.9), each file of the head read as the base's file that `files`
+/// pairs with it (7.11): on the reading that found it, the base has no
+/// such member, or one whose files are not those paired with the head's;
+/// or, for a forbid, the base's second set for that member holds neither
+/// the file paired with the one that it reaches nor a package that
+/// `packages` pairs with the one that it reaches, or the base's set to
+/// avoid holds a step of its proof (1.32).
 /// Never of a bound. Where no package of either graph is paired with two of
 /// the other's, a new breach whose cause is empty is one of which this
 /// holds (7.9); where one is, a hop into it may be held by the base's edge
@@ -132,8 +148,10 @@ pub fn joined(
     rule: &Rule,
     (base, head): (&Graph, &Graph),
     breach: &Breach,
-    packages: &Paired,
+    (packages, files): (&Paired, &Moved),
 ) -> Result<bool, Unbound> {
+    let as_base = |member: &Member| member_of_base(member, files);
+    let paired = |head_files: &Files| files_of_base(head_files, files);
     let reading = match breach.certainty {
         crate::graph::Certainty::Certain => lenient(),
         crate::graph::Certainty::Possible => strict(),
@@ -154,18 +172,24 @@ pub fn joined(
         ) => {
             let was = in_hand(subject, &old, reading)?;
             let is = in_hand(subject, &new, reading)?;
+            let Some(member_was) = as_base(member) else {
+                return Ok(true);
+            };
             let (Some(was), Some(is)) = (
-                was.iter().find(|hand| hand.member == *member),
+                was.iter().find(|hand| hand.member == member_was),
                 is.iter().find(|hand| hand.member == *member),
             ) else {
                 return Ok(true);
             };
-            if was.files != is.files {
+            if Some(&was.files) != paired(&is.files).as_ref() {
                 return Ok(true);
             }
             let nodes = set(to, &old, reading, Some(was.binding()))?.nodes(&old);
             let in_set = match reached {
-                Node::File(_) | Node::Missing(_) => nodes.contains(reached),
+                Node::File(file) => files
+                    .base(file)
+                    .is_some_and(|file| nodes.contains(&Node::File(file.to_owned()))),
+                Node::Missing(_) => nodes.contains(reached),
                 Node::External(name) => nodes.iter().any(
                     |node| matches!(node, Node::External(package) if packages.pairs(package, name)),
                 ),
@@ -177,9 +201,11 @@ pub fn joined(
                         Node::File(_) => route.len().saturating_sub(1),
                         Node::External(_) | Node::Missing(_) => route.len(),
                     };
-                    route
-                        .get(1..last)
-                        .is_some_and(|steps| steps.iter().any(|step| avoided.contains(step)))
+                    route.get(1..last).is_some_and(|steps| {
+                        steps
+                            .iter()
+                            .any(|step| files.base(step).is_some_and(|step| avoided.contains(step)))
+                    })
                 }
                 Proof::Cycle { .. } | Proof::Over { .. } | Proof::Under { .. } => false,
             };
@@ -190,16 +216,37 @@ pub fn joined(
                 members(subject, &old, reading)?,
                 members(subject, &new, reading)?,
             );
-            let files = |members: &[(super::breach::Member, crate::graph::Files)], member| {
+            let files_of = |members: &[(Member, Files)], member: &Member| {
                 members
                     .iter()
                     .find(|(other, _)| other == member)
                     .map(|(_, files)| files.clone())
             };
-            let same =
-                |member| files(&was, member).is_some() && files(&was, member) == files(&is, member);
+            let same = |member: &Member| {
+                let was = as_base(member).and_then(|member| files_of(&was, &member));
+                was.is_some() && was == files_of(&is, member).as_ref().and_then(paired)
+            };
             Ok(!(same(first) && same(second)))
         }
         _ => Ok(false),
     }
+}
+
+/// Returns `member`, of the head, as the member of the base that `files`
+/// pairs with it: a file by the base's file paired with it, none where
+/// there is none, and a unit by its name.
+fn member_of_base(member: &Member, files: &Moved) -> Option<Member> {
+    match member {
+        Member::File(file) => files.base(file).map(|file| Member::File(file.to_owned())),
+        Member::Unit(name) => Some(Member::Unit(name.clone())),
+    }
+}
+
+/// Returns `head_files`, files of the head, as the base's files that
+/// `files` pairs with them; none where one has none paired with it.
+fn files_of_base(head_files: &Files, files: &Moved) -> Option<Files> {
+    head_files
+        .iter()
+        .map(|file| files.base(file).map(str::to_owned))
+        .collect()
 }

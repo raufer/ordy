@@ -77,8 +77,8 @@ impl Tree for Stamped {
             .or_else(|| self.tree.stamp(path))
     }
 
-    fn changed_since(&self, base: &Self) -> Result<Changes, TreeError> {
-        self.tree.changed_since(&base.tree)
+    fn changed_since<B: Tree>(&self, base: &B) -> Result<Changes, TreeError> {
+        self.tree.changed_since(base)
     }
 }
 

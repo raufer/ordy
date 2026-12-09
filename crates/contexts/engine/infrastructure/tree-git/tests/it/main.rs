@@ -20,7 +20,8 @@
 //! `memory/` the memory of a tree's folders that one tree keeps for the
 //! next,
 //! `stamp.rs` where a tree stands and each file's stamp; `revision/` the
-//! tree at a fixed revision, read with no checkout;
+//! tree at a fixed revision, read with no checkout; `moved/` what changed
+//! between two trees, each move as git's rename detection finds it;
 //! `home.rs` writes a user's files and lists a working tree, `git.rs`
 //! runs the program, and `room.rs` says where the folders are made. The
 //! prepared trees hold links, which the tests make on Unix.
@@ -37,6 +38,8 @@ mod home;
 mod links;
 #[cfg(unix)]
 mod memory;
+#[cfg(unix)]
+mod moved;
 #[cfg(unix)]
 mod names;
 #[cfg(unix)]

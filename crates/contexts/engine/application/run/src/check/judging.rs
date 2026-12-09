@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rules judged on a head and on each graph of its base: each rule's verdict on the head and its counts, each breach of the head with its state and, where it is new, its cause, and the base's breaches that the head pays (section 7 of `docs/spec/rules.md`, 7.11 for several bases).
+//! The rules judged on a head and on each graph of its base: each rule's verdict on the head and its counts, each breach of the head with its state and, where it is new, its cause, and the base's breaches that the head pays (section 7 of `docs/spec/rules.md`, 7.13 for several bases).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -43,7 +43,7 @@ struct Joined {
 impl Joined {
     /// Returns its cause, where no base owes it: each hop of its cause
     /// against the first base that its cause against every other base
-    /// holds too (7.11); none where a base owes it.
+    /// holds too (7.13); none where a base owes it.
     fn cause(&self) -> Option<Vec<Hopped<Head>>> {
         let (first, others) = self.causes.split_first()?;
         (!self.owed).then(|| {
@@ -120,7 +120,7 @@ fn joined<'j>(compared: &[rules::Compared<'j>]) -> BTreeMap<&'j Identity, Joined
 
 /// Returns the base's breaches that the head pays, over each of
 /// `compared`: each identity once, certain where some base pays it as a
-/// certain breach (7.11).
+/// certain breach (7.13).
 fn paid<'j>(compared: &[rules::Compared<'j>]) -> BTreeMap<&'j Identity, Certainty> {
     let mut paid: BTreeMap<&Identity, Certainty> = BTreeMap::new();
     for against in compared {
@@ -208,7 +208,7 @@ fn found(
 /// `docs/spec/rules.md` refuses them is judged on no graph, and says
 /// where; each other rule is judged on the head and on each base, each
 /// breach of the head new or owed, with its cause where it is new, and the
-/// base's breaches that the head pays, as 7.11 there joins several bases;
+/// base's breaches that the head pays, as 7.13 there joins several bases;
 /// and, of a rule whose second set holds missing names, the missing imports
 /// that it leaves undecided, with `installers`, the head's files that
 /// install names.

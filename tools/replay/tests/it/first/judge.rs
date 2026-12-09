@@ -189,7 +189,7 @@ fn judge(
         let compared = match base.flatten() {
             Some(base) => Some((
                 implementation.compare(rule, base, on)?,
-                implementation.compared(rule, base, on)?,
+                implementation.compared(rule, base, on, &model::rules::Moves::default())?,
             )),
             None => None,
         };

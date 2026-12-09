@@ -18,7 +18,7 @@ What `ordy check` answers of a change: the rules that it holds, judged on the gr
 5. A revision that `--base` or `--at` names and that the history does not hold is refused `no_such_revision` where the history is whole, and `shallow_history` where it is cut, as 1.10 of [`profile.md`](profile.md) says; the base's and the head's trees are refused `missing_objects` and `invalid_path` as 1.10 there says. Each of the four holds `details.option`, `--base` or `--at`, the option that named the revision, or that would have named it.
 6. Where both revisions are found and have no merge base, the check is refused `shallow_history` where the history is cut, so that the merge base may stand before the cut, with `details.revision` the base asked and `details.option` `--base`; and `no_merge_base`, with the code `not_found` and the exit `3`, where the history is whole, so that the two share no history, as an orphan branch does not.
 7. A history that is cut and gives a merge base is read as one that is whole: the check runs, and the record's `base.shallow` says that the history is cut (section 2 of [`record.md`](record.md)).
-8. With several merge bases, each is a graph of the base: the rules are judged on each, and a breach of the head is owed where any base owes it (7.11 of [`rules.md`](rules.md)).
+8. With several merge bases, each is a graph of the base: the rules are judged on each, and a breach of the head is owed where any base owes it (7.13 of [`rules.md`](rules.md)).
 9. The base's graph is built from the history as `profile --at` builds one (1.79 of [`graph.md`](graph.md)), whatever the base's working tree holds: no file of the folder as it stands takes part.
 
 ## 3. The rules and the configuration

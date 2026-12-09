@@ -69,9 +69,10 @@ impl<'a> Causes<'a> {
     }
 
     /// Returns whether the base writes what `missing`, a missing import of
-    /// the head, writes: a missing import by which the base's file at its
-    /// path, a file of the universe asked as `universe`, writes the same
-    /// missing name at a hop word that `point` includes (7.8).
+    /// the head, writes: a missing import by which the base's file paired
+    /// with its file (7.11), a file of the universe asked as `universe`,
+    /// writes the same missing name at a hop word that `point` includes
+    /// (7.8).
     fn writes(&self, universe: usize, point: Point, missing: MissingAt<Head>) -> bool {
         let (base, head) = (self.aligned.base(), self.aligned.head());
         let Some(from) = self.aligned.base_file(missing.from) else {
@@ -86,10 +87,10 @@ impl<'a> Causes<'a> {
     }
 
     /// Returns whether `view`, of the base, holds `hop`, a hop of the head:
-    /// an edge that it follows between the base's files at the hop's two
-    /// paths, or, for a hop into an external package, an edge that it
-    /// follows from the base's file at the hop's first path into a package
-    /// paired with the hop's.
+    /// an edge that it follows between the base's files paired with the
+    /// hop's two files, by path or move (7.11), or, for a hop into an
+    /// external package, an edge that it follows from the base's file paired
+    /// with the hop's first into a package paired with the hop's (7.10).
     fn holds(&self, view: &View<'_, Base>, hop: &Hop<Head>) -> bool {
         let aligned = self.aligned;
         match hop {

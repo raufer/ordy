@@ -7,12 +7,15 @@
 //! [`GitTree`], and the tree at each revision that it holds, read from its
 //! objects with no checkout, as a [`FixedTree`]; [`Repositories`] gives
 //! the working tree at a folder that a caller names, and the repository
-//! there, as the engine asks for them; what changed between two
-//! revisions arrives beside them. Nothing of the library's own types leaves the crate,
+//! there, as the engine asks for them. What changed from one of its trees
+//! to another, a revision's or the working tree, pairs the files that left
+//! a path with those that reached one as git's rename detection pairs
+//! them. Nothing of the library's own types leaves the crate,
 //! and no program is started: the repository's own files are read, and no
 //! file of a user's, neither an exclude file nor a configuration, so that
 //! one repository gives one working tree whoever asks.
 
+mod changed;
 mod revision;
 mod tree;
 

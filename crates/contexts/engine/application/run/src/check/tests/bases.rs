@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The base of a check: each merge base of the head's commit and the revision named, or the remote's default branch; its refusals, each with its option; a cut history; and several merge bases joined (section 2 of `docs/spec/check.md`, 7.11 of `docs/spec/rules.md`).
+//! The base of a check: each merge base of the head's commit and the revision named, or the remote's default branch; its refusals, each with its option; a cut history; and several merge bases joined (section 2 of `docs/spec/check.md`, 7.13 of `docs/spec/rules.md`).
 
 use ports::{MemoryProjects, MemoryRevisions};
 

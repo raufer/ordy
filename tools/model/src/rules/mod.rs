@@ -6,21 +6,20 @@
 //! with a [`Cut`] does not follow; `breach.rs` a [`Breach`] with its
 //! [`Identity`] and [`Proof`]; `read.rs` what one reading of a graph finds;
 //! `sign.rs` the sign of a rule; `verdict.rs` the two readings and the
-//! [`Judgment`]; `units.rs` what the unit graph shows; `compare.rs` a head's
-//! breaches against a base's, and what of the base is paid; `paired.rs` the
-//! external packages of the two paired; `cause.rs` the cause of a new
-//! breach; `declared.rs` what of a rule's declaration
+//! [`Judgment`]; `units.rs` what the unit graph shows; `compare/` a head's
+//! breaches against a base's, what of the base is paid, the external
+//! packages of the two paired, their files paired by their paths and across
+//! the [`Moves`] of a change, and the cause of a new breach; `declared.rs`
+//! what of a rule's declaration
 //! matches nothing on a head, [`Unmatched`]; `fault.rs`, for the tests alone, the faults
 //! that the model can be made to carry.
 
 mod breach;
-mod cause;
 mod compare;
 mod cut;
 mod declared;
 #[cfg(test)]
 pub(crate) mod fault;
-mod paired;
 mod read;
 mod refused;
 mod rule;
@@ -33,11 +32,12 @@ mod verdict;
 mod tests;
 
 pub use breach::{Breach, Identity, Member, Proof};
-pub use cause::{Step, cause, joined, steps};
-pub use compare::{Compared, State, Stated, compare, compared, is_paid, state};
+pub use compare::{
+    Compared, Moved, Moves, Paired, State, Stated, Step, cause, compare, compared, is_paid, joined,
+    moved, named, paired, state, steps,
+};
 pub use cut::Cut;
 pub use declared::{Declared, Unmatched, declared};
-pub use paired::{Paired, paired};
 pub use read::{read, read_without};
 pub use refused::Misplaced;
 pub use rule::{Forbids, Form, Grain, Rule, Side, Subject};

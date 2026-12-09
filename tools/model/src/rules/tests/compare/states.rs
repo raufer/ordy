@@ -6,8 +6,8 @@ use crate::graph::Followed;
 use crate::rules::{Breach, Forbids, Form, Rule, Side, State, Universe, compare};
 use crate::selector::Selector;
 
-use super::given::graph;
-use super::given::of_files;
+use super::super::given::graph;
+use super::super::given::of_files;
 
 /// Returns each breach's certainty and state, in the order of the head's judgment.
 fn states(compared: &[(Breach, State)]) -> Vec<(crate::graph::Certainty, State)> {

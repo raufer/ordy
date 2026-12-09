@@ -384,7 +384,7 @@ impl Tree for Planted {
         }
     }
 
-    fn changed_since(&self, base: &Self) -> Result<Changes, TreeError> {
+    fn changed_since<B: Tree>(&self, base: &B) -> Result<Changes, TreeError> {
         let mut changes = Changes::between(base, self)?;
         if self.lie == Lie::NoChange {
             return Ok(Changes::default());
@@ -398,7 +398,7 @@ impl Tree for Planted {
                 .honest
                 .entries()?
                 .into_iter()
-                .filter(|entry| base.honest.bytes(&entry.path).is_ok())
+                .filter(|entry| base.bytes(&entry.path).is_ok())
                 .filter_map(|entry| {
                     Some((entry.path.clone(), self.honest.bytes(&entry.path).ok()?))
                 })
@@ -425,11 +425,16 @@ impl Tree for Planted {
             changes.moved.extend(copies);
         }
         if self.lie == Lie::MovesAnEmptyFile {
-            let empty = |tree: &Self, path: &TreePath| {
-                tree.honest.bytes(path).is_ok_and(|bytes| bytes.is_empty())
-            };
-            let from = changes.removed.iter().position(|path| empty(base, path));
-            let to = changes.added.iter().position(|path| empty(self, path));
+            let empty =
+                |bytes: Result<Vec<u8>, TreeError>| bytes.is_ok_and(|bytes| bytes.is_empty());
+            let from = changes
+                .removed
+                .iter()
+                .position(|path| empty(base.bytes(path)));
+            let to = changes
+                .added
+                .iter()
+                .position(|path| empty(self.honest.bytes(path)));
             if let (Some(from), Some(to)) = (from, to) {
                 changes.moved.push(Moved {
                     from: changes.removed.remove(from),

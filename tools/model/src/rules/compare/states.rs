@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A head's breaches against a base's, under the head's rule: new or owed, what of the base is paid, and the cause of each new breach (section 7 of `docs/spec/rules.md`).
+//! A head's breaches against a base's, under the head's rule: new or owed, what of the base is paid, and the cause of each new breach (7.1 to 7.7 of `docs/spec/rules.md`).
 
 use std::collections::BTreeMap;
 
 use crate::graph::{Certainty, Graph};
 use crate::selector::{Node, Unbound};
 
-use super::breach::{Breach, Identity, Proof};
+use super::super::breach::{Breach, Identity, Proof};
+use super::super::read::read;
+use super::super::rule::{Rule, Side};
+use super::super::verdict::{judge, lenient, strict};
 use super::cause::{Step, cause};
+use super::moved::{Moves, moved, named};
 use super::paired::{Paired, paired};
-use super::read::read;
-use super::rule::{Rule, Side};
-use super::verdict::{judge, lenient, strict};
 
 /// The state of a head's breach (7.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,37 +53,52 @@ pub struct Compared {
 type Found = BTreeMap<Identity, Proof>;
 
 /// Returns each breach of `rule` on `head`, in the order of the head's
-/// judgment, with its state against `base` (7.1 to 7.4).
+/// judgment, with its state against `base`, no file moved (7.1 to 7.4).
 ///
 /// # Errors
 ///
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand.
 pub fn compare(rule: &Rule, base: &Graph, head: &Graph) -> Result<Vec<(Breach, State)>, Unbound> {
-    Ok(compared(rule, base, head)?
+    Ok(compared(rule, base, head, &Moves::default())?
         .head
         .into_iter()
         .map(|stated| (stated.breach, stated.state))
         .collect())
 }
 
-/// Returns `head` compared with `base` under `rule`: each breach of the
-/// head with its state and cause, and each breach of the base that is paid
-/// (section 7).
+/// Returns `head` compared with `base` under `rule`, their files paired by
+/// their paths and across `moves`: each breach of the head with its state
+/// and cause, and each breach of the base that is paid (section 7), each
+/// breach compared by its identity named in the other graph's paths
+/// (7.11, 7.12).
 ///
 /// # Errors
 ///
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand.
-pub fn compared(rule: &Rule, base: &Graph, head: &Graph) -> Result<Compared, Unbound> {
+pub fn compared(
+    rule: &Rule,
+    base: &Graph,
+    head: &Graph,
+    moves: &Moves,
+) -> Result<Compared, Unbound> {
     let packages = paired(base, head);
+    let files = moved(base, head, moves);
     let on_base = (read(rule, base, strict())?, read(rule, base, lenient())?);
     let on_head = (read(rule, head, strict())?, read(rule, head, lenient())?);
     let mut stated = Vec::new();
     for breach in judge(rule, head)?.breaches {
-        let state = state(&breach, &on_base.0, &on_base.1, &packages);
+        let as_base = named(&breach.identity, |file| files.base(file).map(str::to_owned));
+        let state = as_base.map_or(State::New, |identity| {
+            let breach = Breach {
+                identity,
+                ..breach.clone()
+            };
+            state(&breach, &on_base.0, &on_base.1, &packages)
+        });
         let cause = match state {
-            State::New => cause(rule, base, &breach, &packages),
+            State::New => cause(rule, base, &breach, (&packages, &files)),
             State::Owed => Vec::new(),
         };
         stated.push(Stated {
@@ -94,7 +110,16 @@ pub fn compared(rule: &Rule, base: &Graph, head: &Graph) -> Result<Compared, Unb
     let paid = judge(rule, base)?
         .breaches
         .into_iter()
-        .filter(|breach| is_paid(breach, &on_head.0, &on_head.1, &packages))
+        .filter(|breach| {
+            let as_head = named(&breach.identity, |file| files.head(file).map(str::to_owned));
+            as_head.is_none_or(|identity| {
+                let breach = Breach {
+                    identity,
+                    ..breach.clone()
+                };
+                is_paid(&breach, &on_head.0, &on_head.1, &packages)
+            })
+        })
         .collect();
     Ok(Compared { head: stated, paid })
 }
@@ -157,7 +182,7 @@ pub fn state(breach: &Breach, on_strict: &Found, on_lenient: &Found, packages: &
     );
     let risen = matches!((&breach.proof, before), (Proof::Over { count: now, .. }, Proof::Over { count: then, .. }) if now > then);
     #[cfg(test)]
-    let risen = risen && !super::fault::carries(super::fault::Fault::OwesARisenCount);
+    let risen = risen && !super::super::fault::carries(super::super::fault::Fault::OwesARisenCount);
     if upper && risen {
         State::New
     } else {
@@ -177,11 +202,12 @@ pub fn is_paid(breach: &Breach, on_strict: &Found, on_lenient: &Found, packages:
         Certainty::Possible => on_strict,
     };
     #[cfg(test)]
-    let same_reading = if super::fault::carries(super::fault::Fault::PaysOnTheStrictReading) {
-        on_strict
-    } else {
-        same_reading
-    };
+    let same_reading =
+        if super::super::fault::carries(super::super::fault::Fault::PaysOnTheStrictReading) {
+            on_strict
+        } else {
+            same_reading
+        };
     let heads = package(&breach.identity).map_or_else(Vec::new, |name| packages.heads(name));
     found(&breach.identity, same_reading, &heads).is_none()
 }

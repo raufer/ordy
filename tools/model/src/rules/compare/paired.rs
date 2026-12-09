@@ -74,7 +74,8 @@ pub fn paired(base: &Graph, head: &Graph) -> Paired {
             let extends = old != new && (holds_package(old, new) || holds_package(new, old));
             let apart = !news.contains(old) && !olds.contains(new);
             #[cfg(test)]
-            let extends = extends && !super::fault::carries(super::fault::Fault::PairsNoPackage);
+            let extends = extends
+                && !super::super::fault::carries(super::super::fault::Fault::PairsNoPackage);
             if old == new || (extends && apart) {
                 pairs.insert((old.clone(), new.clone()));
             }

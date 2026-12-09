@@ -108,8 +108,9 @@
 //! imports and files added. [`Graph::overlaid`] writes the snapshot of the
 //! graph that it assumes, byte for byte what a freeze of that graph's
 //! content writes, or gives an [`OverlayError`]. An [`Alignment`] pairs
-//! the files of a base and a head by their paths, the one bridge between
-//! their ids, [`Alignment::packages`] pairs their external packages by
+//! the files of a base and a head by their paths, and across the moves
+//! that [`Alignment::moved`] gives it, the one bridge between their ids;
+//! [`Alignment::packages`] pairs their external packages by
 //! their names, as [`Packages`], and [`Alignment::difference`] gives their
 //! [`Difference`]: the edges that each holds and the other does not.
 //!

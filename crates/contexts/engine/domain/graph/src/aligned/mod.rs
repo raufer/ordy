@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Two graphs aligned: the files of a base and of a head paired by their paths, the one bridge between the ids of the two; their external packages paired by their names; and their difference, the edges that each holds and the other does not.
+//! Two graphs aligned: the files of a base and of a head paired by their paths and across the moves of a change, the one bridge between the ids of the two; their external packages paired by their names; and their difference, the edges that each holds and the other does not.
 //!
 //! `paired.rs` pairs the files, `packages.rs` the external packages, and
 //! `difference.rs` reads the difference from the alignment.
@@ -7,9 +7,14 @@
 //! What it keeps to, each with what holds it:
 //!
 //! - A file of the base and a file of the head are paired where their paths
-//!   are the same, and never otherwise; an id never crosses from one graph
-//!   to the other but through the pairing. Held by the types, and by
-//!   `tests/it/overlays/aligned.rs` against the paths of drawn graphs.
+//!   are the same, or where a move given takes the one to the other (7.11
+//!   of `docs/spec/rules.md`), and never otherwise; an id never crosses
+//!   from one graph to the other but through the pairing. Held by the
+//!   types, by `tests/it/overlays/aligned.rs` against the paths of drawn
+//!   graphs, and by `aligned/tests.rs` for the moves that pair and those
+//!   that pair nothing.
+//! - The difference reads the files by their paths alone, so that a move
+//!   changes nothing of it. Held by `aligned/tests.rs`.
 //! - A package of the base and one of the head are paired where their
 //!   names are the same, or where one extends the other by dotted parts and
 //!   neither graph names the other's (7.10 of `docs/spec/rules.md`). Held

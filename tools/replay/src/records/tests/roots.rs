@@ -159,6 +159,7 @@ fn the_comparer_reads_a_path_as_the_reference_model_names_its_file() {
         found: Found::Given(vec![TOP.to_owned(), "services/api".to_owned()]),
         imports: Vec::new(),
         binds: Vec::new(),
+        installs: Vec::new(),
     };
     let (first, hidden) = (codebase(&FILES), codebase(&["shop.py", "shop/__init__.py"]));
     let given = roots(&[".", "services/api"]);

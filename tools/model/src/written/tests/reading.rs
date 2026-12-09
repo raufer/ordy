@@ -31,6 +31,7 @@ pub(super) fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, 
             .iter()
             .map(|&(file, name)| Bound::on_line(file, name, BELOW))
             .collect(),
+        installs: Vec::new(),
     })
 }
 

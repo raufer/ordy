@@ -37,7 +37,8 @@ Owns:
 - **enclosure**: a body or a guard that statements stand in, held once, `Enclosure`.
 - **clause**: one of the four parts of a `try` statement: `try`, `except` and `else`, each with whether its statement has a `finally` too, and `finally`, `Clause`.
 - **caught**: of a statement, in a `try` clause that catches the class its failure raises (`Raised`), `Catching` with its `Catches`, no function's body between, `Facts::caught`.
-- **lazy import**: an import whose statement is written with the soft keyword `lazy`.
+- **installs names**: of a file, writes `sys.modules`, `sys.meta_path` or `sys.path_hooks`, `Facts::installs`.
+- **lazy import**: an import whose statement is written `lazy`.
 - **used while loading**: of an import, the first place where code that runs while its module loads uses its bound name, `used_while_loading`.
 - **name list**: one statement at a module's top level that sets, extends, removes from or deletes its `lazy_modules`, its `all` or its `pytest_plugins` (a **plugin list**), with the names that it writes as string literals, `Names`.
 - **string**: a string literal whose value reads as a dotted name, `Literal`; a **chain**, an attribute chain on a bound name, `Chain`: each kept once in each enclosure, at its first place.
@@ -47,7 +48,7 @@ Owns:
 - **pragma**: a directive to a tool in a comment, `# <tool>: <verb>(<arguments>)`, `Pragma`.
 - **place**: where a thing is written: its line and its column, each counted from 1, the column in Unicode code points, `Place`.
 - **codec**: the bytes that facts are kept in: the version, the seal, then the facts, in postcard's wire format.
-- **seal**: the first 8 bytes of the SHA-256 of runs of bytes one after the other, `seal`, which finds damage and not forgery: the codec seals the facts' bytes with it.
+- **seal**: the first 8 bytes of the SHA-256 of runs of bytes one after the other, `seal`, which finds damage and not forgery.
 - **major**: the first number of the codec's `Version`: a reader reads its own alone.
 - **minor**: the second number of the codec's `Version`: it appends to the one before.
 

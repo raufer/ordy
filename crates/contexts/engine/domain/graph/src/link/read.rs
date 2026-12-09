@@ -19,6 +19,8 @@ use super::sure::{Asking, Sure, may_make};
 use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
+use crate::edge::Loads;
+use crate::graph::Fails;
 use crate::kind::TEST_NAMES;
 use crate::stdlib::{NAMES, READ};
 
@@ -129,6 +131,7 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 ///     pragmas: Vec::new(),
 ///     folded: Vec::new(),
 ///     catching: Vec::new(),
+///     installs: false,
 /// };
 /// let import = Import {
 ///     imported: Imported::Module { module: "billing.ledger".to_owned(), alias: None },
@@ -379,6 +382,8 @@ impl<'index, 'given> Linking<'index, 'given> {
     /// each once for its file and in groups of one manner and one line,
     /// and the external packages and the missing imports of each statement.
     fn edges(&mut self, builder: &mut Builder) {
+        let mut pending = Vec::new();
+        let mut at_import = Vec::new();
         for file in 0..self.statements.len() {
             let Some(from) = self.path(file) else {
                 continue;
@@ -398,9 +403,57 @@ impl<'index, 'given> Linking<'index, 'given> {
                         ..Folded::default()
                     },
                 };
-                gives.put(builder, &mut edges, (from, file), statement);
+                gives.put(builder, (&mut edges, &mut pending), (from, file), statement);
             }
+            let loaded = edges
+                .keys()
+                .filter(|(_, loads, _)| *loads == Loads::AtImport);
+            at_import.extend(loaded.map(|(target, ..)| (file, *target)));
             put_edges(builder, from, edges, &|target| self.path(target));
         }
+        let installs = self.codebase.files.iter().map(|file| file.facts.installs);
+        let tainted = tainted(installs.collect(), &at_import);
+        for missing in pending {
+            let Some(path) = self.path(missing.file) else {
+                continue;
+            };
+            let installed = missing
+                .on_the_way
+                .iter()
+                .any(|file| tainted.get(*file).copied().unwrap_or(false));
+            let fails = Fails {
+                installed,
+                ..missing.fails
+            };
+            builder.missing(path, &missing.name, missing.loads, missing.line, fails);
+        }
     }
+}
+
+/// Returns, for each file by its place, whether it reaches at import a
+/// file that installs names, itself among them (2.62): one walk back from
+/// the installers, `installs` saying which files are, over the edges at
+/// import `at_import`, each a file's place and its target's.
+fn tainted(installs: Vec<bool>, at_import: &[(usize, usize)]) -> Vec<bool> {
+    let mut back: Vec<Vec<usize>> = vec![Vec::new(); installs.len()];
+    for (from, to) in at_import {
+        if let Some(sources) = back.get_mut(*to) {
+            sources.push(*from);
+        }
+    }
+    let mut waiting: Vec<usize> = (0..installs.len())
+        .filter(|file| installs.get(*file).copied().unwrap_or(false))
+        .collect();
+    let mut tainted = installs;
+    while let Some(file) = waiting.pop() {
+        for source in back.get(file).into_iter().flatten() {
+            if let Some(slot) = tainted.get_mut(*source)
+                && !*slot
+            {
+                *slot = true;
+                waiting.push(*source);
+            }
+        }
+    }
+    tainted
 }

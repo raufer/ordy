@@ -5,13 +5,14 @@ use crate::graph::{Graph, Loads, Missing};
 use crate::laws::{Implementation, Model};
 use crate::selector::{Node, Selector, Set, Why, canonical, read};
 
-/// How a drawn missing import fails: written, caught, or looked up in a
-/// module.
+/// How a drawn missing import fails: written, caught, looked up in a
+/// module, or installed by a file on its way.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum How {
     Written,
     Caught,
     LookedUp,
+    Installed,
 }
 
 /// Returns the missing import of `name` from `file`, at import, failing as
@@ -23,12 +24,14 @@ fn import(file: &str, name: &str, how: How) -> Missing {
         loads: Loads::AtImport,
         caught: how == How::Caught,
         in_a_module: how == How::LookedUp,
+        installed: how == How::Installed,
     }
 }
 
 /// Returns a graph whose files with a module name write `gone`, `gone.deep`,
-/// `goner` and `.up`, and fail to write `gone.sub` three ways: caught, looked
-/// up in a module, and from `script.py`, which has no module name.
+/// `goner` and `.up`, and fail to write `gone.sub` four ways: caught, looked
+/// up in a module, installed by a file on its way, and from `script.py`,
+/// which has no module name.
 fn graph() -> Graph {
     let files = ["a.py", "b.py", "c.py", "d.py", "script.py"];
     Graph::new(files.map(str::to_owned).to_vec(), Vec::new(), Vec::new())
@@ -41,6 +44,7 @@ fn graph() -> Graph {
                     import("b.py", "gone.sub", How::Caught),
                     import("c.py", "gone.sub", How::LookedUp),
                     import("c.py", "goner", How::Written),
+                    import("d.py", "gone.sub", How::Installed),
                     import("script.py", "gone.sub", How::Written),
                 ],
                 ["a.py", "b.py", "c.py", "d.py"].map(str::to_owned).into(),
@@ -64,7 +68,7 @@ fn named(selector: &Selector) -> Vec<String> {
     }
 }
 
-/// `missing:` names each missing name that a file writes, and a missing import that is caught, looked up in a module or in a file with no module name is none.
+/// `missing:` names each missing name that a file writes, and a missing import that is caught, looked up in a module, installed or in a file with no module name is none.
 ///
 /// Scenario: on the graph written by hand, `missing:` is asked bare, then with `gone`, `gone.sub`, `go` and `.up` after it.
 ///

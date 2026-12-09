@@ -33,6 +33,7 @@ pub(super) fn to_core(from: &str, own: &[Import], made: &[(&str, u32)]) -> Certa
         binds: made
             .chain([Bound::on_line("other.py", "core", line(1))])
             .collect(),
+        installs: Vec::new(),
     };
     let edges = read(&codebase).edges;
     let to_core = |edge: &&crate::graph::Edge| edge.from == from && edge.to == CORE;

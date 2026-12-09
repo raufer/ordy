@@ -61,6 +61,8 @@ pub(crate) struct Read {
     /// failure, in the order of their indices, with which failures it
     /// catches (`caught.rs`).
     pub(crate) catching: Vec<facts::Catching>,
+    /// Whether the module installs names at load (`installs.rs`).
+    pub(crate) installs: bool,
 }
 
 /// The reading of one module: where it stands, and what it has found.

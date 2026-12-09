@@ -8,6 +8,7 @@ use facts::{Cap, ContentId, Extractor, Facts, Header, ParseStatus};
 
 use crate::encoding::declared;
 use crate::folded::{Folds, folds};
+use crate::installs::installs;
 use crate::syntax::{DEPTH, fits, parse, pragmas, stopped, too_deep, too_long};
 use crate::text::Lines;
 use crate::walk::{Read, read};
@@ -28,7 +29,7 @@ pub const EXTRACTOR: Extractor = Extractor::new(7);
 /// changed, by the toolchain, the random generator, the seal or the inputs,
 /// is written again at the same number, with the reason in that change.
 #[cfg(test)]
-pub(crate) const PINNED: (u32, &str) = (7, "9dae9f0cda16bee6");
+pub(crate) const PINNED: (u32, &str) = (7, "4c20b5f0af2dc19d");
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -193,6 +194,7 @@ fn reading(text: &str, lines: &Lines<'_>, left_out: &[usize]) -> (ParseStatus, R
         Folds::default()
     };
     let mut said = read(tree.statements(), lines, left_out, folds);
+    said.installs = installs(tree.statements());
     said.pragmas = pragmas(text, tree.comments(), lines);
     (tree.status(lines), said)
 }
@@ -220,5 +222,6 @@ fn facts(content: ContentId, parse: ParseStatus, caps: Vec<Cap>, said: Read) -> 
         pragmas: said.pragmas,
         folded: said.folded,
         catching: said.catching,
+        installs: said.installs,
     }
 }

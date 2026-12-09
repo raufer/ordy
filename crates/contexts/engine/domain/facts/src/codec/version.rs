@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 /// by such a reader as other facts. Each minor's golden is kept, so that an
 /// older reader's test reads it; and a reader of a later minor reads an
 /// earlier minor's bytes by taking the values that they lack as absent:
-/// each list that a later minor appends, empty. Any
+/// each list that a later minor appends, empty, and its flag false. Any
 /// other change, a field or an alternative added to a value of minor 0
 /// among them, is a new major, which a reader of another major refuses.
 /// The facts are a cache, so a new major costs one extraction of each file.
@@ -34,5 +34,6 @@ pub struct Version {
 /// lists of minor 0, the strings, the chains, the fixtures, the requests,
 /// the list of `pytest_plugins` and the pragmas, in that order; minor 2
 /// appends, after them, the folded strings; minor 3 appends, after those,
-/// the `try` clauses that catch an import's failure.
+/// the `try` clauses that catch an import's failure, then whether the file
+/// installs names.
 pub const VERSION: Version = Version { major: 2, minor: 3 };

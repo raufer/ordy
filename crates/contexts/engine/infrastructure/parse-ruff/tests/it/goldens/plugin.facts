@@ -582,4 +582,5 @@ Facts {
             catches: ImportError,
         },
     ],
+    installs: false,
 }

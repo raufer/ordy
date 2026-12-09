@@ -64,6 +64,7 @@ pub(super) fn frozen(graph: &model::Graph) -> Snapshot {
         let fails = Fails {
             caught: import.caught,
             in_a_module: import.in_a_module,
+            installed: import.installed,
             ..Fails::default()
         };
         builder.missing(&import.file, &import.name, loads(import.loads), None, fails);

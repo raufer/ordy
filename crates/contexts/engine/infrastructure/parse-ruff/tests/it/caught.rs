@@ -48,12 +48,13 @@ fn caught(facts: &Facts) -> Vec<(&str, [bool; 2])> {
 
 /// A `try` clause catches where a handler of its statement names a built-in that an import's failure is, bare or among a tuple's own items, or has no type, and `ModuleNotFoundError` catches that class alone.
 ///
-/// Scenario: a file of fifteen `try` statements, each importing one module in its `try` clause: their handlers are `ImportError`, `ModuleNotFoundError`, `Exception`, `BaseException`, a bare `except`, `(ValueError, ImportError)`, `((KeyError, (ImportError,)),)`, `except* ImportError`, `ValueError` before a bare `except`, and `ModuleNotFoundError` before `(KeyError, (ImportError,))`; then `ValueError`, `errors.ImportError`, `[ImportError]`, `OSError`, and `ImportError` in the `except` clause, whose import is in the handler.
+/// Scenario: a file of sixteen `try` statements, each importing one module in its `try` clause: their handlers are `ImportError`, `ModuleNotFoundError`, `Exception`, `BaseException`, a bare `except`, `(ValueError, ImportError)`, `((KeyError, (ImportError,)),)`, `except* ImportError`, `ValueError` before a bare `except`, `ModuleNotFoundError` before `(KeyError, (ImportError,))`, and `(KeyError, (ImportError,))` before `ImportError`; then `ValueError`, `errors.ImportError`, `[ImportError]`, `OSError`, and `ImportError` in the `except` clause, whose import is in the handler.
 ///
 /// Expected behavior:
 /// - the imports under `ImportError`, `Exception`, `BaseException`, a bare `except`, the flat tuple, `except*` and the bare `except` after `ValueError` are caught whatever the failure raises;
 /// - those under `ModuleNotFoundError`, alone and before the tuple that holds a tuple, are caught where the failure raises it alone;
 /// - that under `((KeyError, (ImportError,)),)` is not: its one item is a tuple, and Python raises `TypeError` there;
+/// - nor that under `(KeyError, (ImportError,))` before `ImportError`: Python raises `TypeError` at the first handler, and the second is never tried;
 /// - those of the next four are not: a class that an import's failure is no instance of, an attribute, a list, which Python refuses to match by, and `OSError`;
 /// - the import in a handler that names `ImportError` is not: the handler does not catch its own failure.
 #[test]
@@ -69,6 +70,7 @@ fn a_try_clause_catches_where_a_handler_names_a_built_in_that_an_import_s_failur
         "except* ImportError:",
         "except ValueError:\n    pass\nexcept:",
         "except ModuleNotFoundError:\n    pass\nexcept (KeyError, (ImportError,)):",
+        "except (KeyError, (ImportError,)):\n    pass\nexcept ImportError:",
         "except ValueError:",
         "except errors.ImportError:",
         "except [ImportError]:",
@@ -85,7 +87,7 @@ fn a_try_clause_catches_where_a_handler_names_a_built_in_that_an_import_s_failur
 
     let answers = [
         BOTH, NOT_FOUND, BOTH, BOTH, BOTH, BOTH, NONE, BOTH, BOTH, NOT_FOUND, NONE, NONE, NONE,
-        NONE,
+        NONE, NONE,
     ];
     let mut expected: Vec<(&str, [bool; 2])> =
         modules.iter().map(String::as_str).zip(answers).collect();

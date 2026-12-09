@@ -224,6 +224,7 @@ pub(crate) fn facts_of(text: &Text) -> Facts {
         pragmas: Vec::new(),
         folded: Vec::new(),
         catching: Vec::new(),
+        installs: false,
     }
 }
 

@@ -3,9 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::edges::{
-    Certainty, EVERY, Edge, Edges, External, Followed, IMPORT_STATEMENT, Loads, Point,
-};
+use super::edges::{Certainty, EVERY, Edge, Edges, External, Followed, IMPORT_STATEMENT, Point};
+use super::missing::Missing;
 
 /// A file, by its path from the codebase's top, its parts joined by `/`.
 pub type File = String;
@@ -61,23 +60,6 @@ pub enum Malformed {
     /// A missing import, or a module name, is of a path that is no file of
     /// the graph.
     Missing(File),
-}
-
-/// A missing import of a file (2.27 of `docs/spec/graph.md`): the name that
-/// it looks up, its hop word, and how it fails (2.60, 2.61).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Missing {
-    /// The file whose statements write it.
-    pub file: File,
-    /// The name, as the graph keeps it.
-    pub name: String,
-    /// The hop word of where its statements stand.
-    pub loads: Loads,
-    /// Whether each statement that writes it stands in a `try` clause that
-    /// catches an import's failure (2.60).
-    pub caught: bool,
-    /// Whether its missing part is looked up in a module (2.61).
-    pub in_a_module: bool,
 }
 
 /// A graph: its files, edges, units and test files, and its edges into
@@ -297,10 +279,14 @@ impl Graph {
 
     /// Returns the missing imports by which a file writes a missing name
     /// (1.16 of `docs/spec/selector.md`): those not caught, whose missing
-    /// part is not looked up in a module, of a file that has a module name.
+    /// part is not looked up in a module and on whose way no file reaches
+    /// one that installs names, of a file that has a module name.
     pub fn writing_names(&self) -> impl Iterator<Item = &Missing> {
         self.missing.iter().filter(|import| {
-            !import.caught && !import.in_a_module && self.named.contains(&import.file)
+            !import.caught
+                && !import.in_a_module
+                && !import.installed
+                && self.named.contains(&import.file)
         })
     }
 

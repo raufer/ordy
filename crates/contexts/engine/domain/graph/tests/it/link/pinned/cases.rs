@@ -290,11 +290,35 @@ fn of_failing() -> Input {
     )
 }
 
+/// Returns the case written by hand of a file on the way that reaches
+/// one that installs names (2.62): the package `reg`, whose file loads
+/// `reg.tools` at import, which installs names, and the package `plain`;
+/// `app.py` imports `reg.virt` and `plain.lost`, and the first alone is
+/// installed.
+fn of_installing() -> Input {
+    let mut tools = holding(&[], &[]);
+    tools.installs = true;
+    case(
+        vec![
+            ("reg/__init__.py", holding(&[module("reg.tools")], &[])),
+            ("reg/tools.py", tools),
+            ("plain/__init__.py", holding(&[], &[])),
+            (
+                "app.py",
+                holding(&[module("reg.virt"), module("plain.lost")], &[]),
+            ),
+        ],
+        &["."],
+        Vec::new(),
+    )
+}
+
 /// Returns the cases written by hand, of names, of roots and of how
 /// missing imports fail.
 pub(super) fn cases() -> Vec<Input> {
     let mut cases = of_names();
     cases.extend(of_roots());
     cases.push(of_failing());
+    cases.push(of_installing());
     cases
 }

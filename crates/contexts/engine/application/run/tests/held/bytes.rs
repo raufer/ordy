@@ -114,6 +114,7 @@ fn blank() -> Facts {
         pragmas: Vec::new(),
         folded: Vec::new(),
         catching: Vec::new(),
+        installs: false,
     }
 }
 

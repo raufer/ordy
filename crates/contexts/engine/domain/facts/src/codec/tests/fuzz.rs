@@ -34,7 +34,7 @@ const CUT: u64 = 50;
 /// strings out of order, a clause said to catch that is no `try` clause
 /// held, and each number of [`super::random::NUMBERS`] and
 /// [`super::random::OFFSETS`], in the order of their bytes.
-const DRAWN: [&str; 134] = [
+const DRAWN: [&str; 135] = [
     "a character of width 1",
     "a character of width 2",
     "a character of width 3",
@@ -46,6 +46,7 @@ const DRAWN: [&str; 134] = [
     "a defaulted parameter",
     "a file of another encoding that says nothing",
     "a file of another encoding that says something",
+    "a file that installs names",
     "a file that is not UTF-8 and says nothing",
     "a file that is not UTF-8 and says something",
     "a fixture's decorator",

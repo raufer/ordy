@@ -344,6 +344,7 @@ fn a_file_under_a_link_is_of_the_project_whose_folder_holds_the_link() {
         found: found.clone(),
         imports: Vec::new(),
         binds: Vec::new(),
+        installs: Vec::new(),
     };
 
     assert_eq!(read.projects, owned(&[TOP, "app", "lib"]));

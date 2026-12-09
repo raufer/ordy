@@ -347,7 +347,7 @@ impl Random {
     /// [`TEXTS`], whose every definition and import stands at the top or in
     /// an enclosure that the facts hold, and each of whose `try` clauses is
     /// said to catch half the time, every failure or `ModuleNotFoundError`
-    /// alone as likely, whether or not a file whose text was
+    /// alone as likely, and which install names at load half the time, whether or not a file whose text was
     /// not read says something.
     fn shaped(&mut self) -> Facts {
         let bytes = self.text();
@@ -374,6 +374,7 @@ impl Random {
             pragmas: self.some(Self::pragma),
             folded: self.some(Self::folded),
             catching: Vec::new(),
+            installs: self.below(2) == 0,
         };
         let tries = facts.enclosures.iter().zip(0_u32..);
         let caught = tries.filter(|(held, _)| is_try(held)).map(|(_, at)| at);

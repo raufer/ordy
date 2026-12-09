@@ -109,7 +109,7 @@ pub(super) fn written(graph: &Graph, universe: &Files, point: Point) -> Leaving 
         .missing()
         .iter()
         .filter(|import| universe.contains(&import.file) && includes(point, import.loads))
-        .filter(|import| !import.caught && !import.in_a_module)
+        .filter(|import| !import.caught && !import.in_a_module && !import.installed)
         .filter(|import| graph.named_files().contains(&import.file))
         .map(|import| (import.file.clone(), import.name.clone()))
         .collect()

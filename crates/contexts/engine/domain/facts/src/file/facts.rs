@@ -73,6 +73,13 @@ pub struct Facts {
     /// `BaseException`, or a tuple of classes that holds one; those that
     /// raise `ModuleNotFoundError` alone for one that names it alone.
     pub catching: Vec<Catching>,
+    /// Whether the file **installs** names at load: whether its text writes,
+    /// anywhere in it, to `sys.modules`, `sys.meta_path` or `sys.path_hooks`,
+    /// by an assignment to an item, `setdefault`, `update`, `__setitem__`,
+    /// `append`, `insert`, `extend` or `+=`, through the `sys` that it
+    /// imports or a name that it binds to one of the three. Such a file may
+    /// make a module that no file gives (2.62 of `docs/spec/graph.md`).
+    pub installs: bool,
 }
 
 impl Facts {
@@ -111,6 +118,7 @@ impl Facts {
     ///     pragmas: Vec::new(),
     ///     folded: Vec::new(),
     ///     catching: Vec::new(),
+    ///     installs: false,
     /// };
     ///
     /// assert_eq!(facts.within(Some(1)), [&class, &Within::Guard(Guard::If)]);
@@ -174,6 +182,7 @@ impl Facts {
     ///     pragmas: Vec::new(),
     ///     folded: Vec::new(),
     ///     catching: vec![Catching { clause: 0, catches: Catches::ModuleNotFoundError }],
+    ///     installs: false,
     /// };
     ///
     /// assert!(facts.caught(Some(1), Raised::ModuleNotFoundError));

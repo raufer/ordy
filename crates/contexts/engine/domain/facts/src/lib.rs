@@ -21,7 +21,8 @@
 //! whose statement catches an import's failure ([`Facts::catching`]), with
 //! which failures it catches ([`Catches`]), from which [`Facts::caught`]
 //! says whether a statement is caught, by the class that its failure
-//! raises ([`Raised`]).
+//! raises ([`Raised`]), and then whether the file installs names at load
+//! ([`Facts::installs`]).
 //! They are a function of the file's bytes and of the extractor alone, so a
 //! store keys them by the content id, the SHA-256 of the bytes, and by
 //! nothing else.
@@ -71,6 +72,7 @@
 //!     pragmas: Vec::new(),
 //!     folded: Vec::new(),
 //!     catching: Vec::new(),
+//!     installs: false,
 //! };
 //!
 //! let encoded = facts.encode()?;

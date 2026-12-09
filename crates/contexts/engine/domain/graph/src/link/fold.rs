@@ -31,6 +31,29 @@ pub(super) struct Folded {
     /// The class that the statement's failure raises: a plain
     /// `ImportError` where it raises one on some way (2.60).
     pub(super) raised: Raised,
+    /// The files loaded on the way of each way on which the statement
+    /// writes its missing import, each once (2.22, 2.62).
+    pub(super) on_the_way: Vec<usize>,
+}
+
+/// A missing import of one statement, given to the builder once every
+/// file is read, so that whether a file on its way reaches one that
+/// installs names is known (2.62): its file's place, its name, its hop
+/// word, its line, how it fails as far as the statement says, and the
+/// files loaded on its way.
+pub(super) struct Pending {
+    /// The place of the file whose statement writes it.
+    pub(super) file: usize,
+    /// Its name.
+    pub(super) name: String,
+    /// Its hop word.
+    pub(super) loads: Loads,
+    /// The line on which the statement starts.
+    pub(super) line: Option<NonZeroU32>,
+    /// How it fails, as far as the statement says.
+    pub(super) fails: Fails,
+    /// The files loaded on its way.
+    pub(super) on_the_way: Vec<usize>,
 }
 
 /// What a statement that fails writes on one way (2.26, 2.27).
@@ -144,6 +167,7 @@ pub(super) fn folded<'ways>(
     let (mut external, mut missing) = (BTreeSet::new(), false);
     let mut in_a_module = false;
     let mut raised = Raised::ModuleNotFoundError;
+    let mut on_the_way: BTreeSet<usize> = BTreeSet::new();
     for (module, way) in ways {
         let gave = gave(way, module, asked, asks);
         // The file named is the file of one prefix, and of the others a
@@ -172,6 +196,7 @@ pub(super) fn folded<'ways>(
                 missing = true;
                 in_a_module |= matches!(way.part, Some(Stands::Module(_)));
                 raised = raised.max(raises(way, asked));
+                on_the_way.extend(every.iter().chain(way.some.iter()).copied());
             }
             Some(Writes::External(package)) => {
                 external.insert(package);
@@ -196,6 +221,7 @@ pub(super) fn folded<'ways>(
             .collect(),
         in_a_module: writes_missing && in_a_module,
         raised,
+        on_the_way: on_the_way.into_iter().filter(|_| writes_missing).collect(),
     }
 }
 
@@ -238,7 +264,7 @@ impl Folded {
     pub(super) fn put(
         &self,
         builder: &mut Builder,
-        edges: &mut Edges,
+        (edges, pending): (&mut Edges, &mut Vec<Pending>),
         from: (&str, usize),
         statement: &Statement<'_>,
     ) {
@@ -256,9 +282,17 @@ impl Folded {
             },
             in_a_module: self.in_a_module,
             raised: self.raised,
+            installed: false,
         };
         for name in &self.missing {
-            builder.missing(path, name, statement.loads, line, fails);
+            pending.push(Pending {
+                file: place,
+                name: name.clone(),
+                loads: statement.loads,
+                line,
+                fails,
+                on_the_way: self.on_the_way.clone(),
+            });
             builder.statement_missing(path, statement.at);
         }
         for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {

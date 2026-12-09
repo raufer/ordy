@@ -28,4 +28,5 @@ pub(super) fn silence(facts: &mut Facts) {
     facts.pragmas.clear();
     facts.folded.clear();
     facts.catching.clear();
+    facts.installs = false;
 }

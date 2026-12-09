@@ -165,12 +165,13 @@ fn imports_from_typing() -> Vec<u8> {
 
 /// Returns the bytes that minor 3 writes of facts whose bytes under minor 0
 /// are `minor_0`: the same fields under version 2.3, then six empty lists of
-/// minor 1, the empty list of minor 2 and the empty list of minor 3, sealed
-/// as the codec seals them.
+/// minor 1, the empty list of minor 2, the empty list of minor 3 and minor
+/// 3's false for a file that installs nothing, sealed as the codec seals
+/// them.
 fn under_minor_3(minor_0: &[u8]) -> Vec<u8> {
     sealed(
         &[0x02, 0x03],
-        &joined(&[minor_0.get(10..).unwrap(), &[0x00; 8]]),
+        &joined(&[minor_0.get(10..).unwrap(), &[0x00; 9]]),
     )
 }
 
@@ -209,7 +210,7 @@ pub(super) fn plugin_bytes() -> Vec<u8> {
 /// Expected behavior:
 /// - the module holds 663 bytes;
 /// - minor 0's bytes, 398 of them, the seal among them, read as the facts, each list of minor 1, minor 2 and minor 3 empty;
-/// - the facts are written as the same fields under version 2.3, then eight bytes, one for each empty list of minor 1, of minor 2 and of minor 3, sealed: 406 bytes;
+/// - the facts are written as the same fields under version 2.3, then nine bytes, one for each empty list of minor 1, of minor 2 and of minor 3 and one for a file that installs nothing, sealed: 407 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its_type() {
@@ -222,7 +223,7 @@ fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its
     assert_eq!(minor_0.len(), 398);
     assert_eq!(Facts::decode(&minor_0), Ok(facts.clone()));
     assert_eq!(encoded, under_minor_3(&minor_0));
-    assert_eq!(encoded.len(), 406);
+    assert_eq!(encoded.len(), 407);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 
@@ -236,7 +237,7 @@ fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its
 /// - the third is `Valid` with one cap, `Depth`, index 0, bound 1 and line 3;
 /// - the fourth is `Encoded`, index 3, with the encoding's name as written, and holds nothing else;
 /// - under minor 0 each is 51, 75, 53 and 58 bytes, its seal among them, and reads as the facts;
-/// - each is written as those fields under version 2.3, then eight empty lists, sealed: 59, 83, 61 and 66 bytes;
+/// - each is written as those fields under version 2.3, then eight empty lists and a false, sealed: 60, 84, 62 and 67 bytes;
 /// - each reads back as the facts that wrote it.
 #[test]
 fn each_parse_status_and_a_cap_are_written_as_their_index_and_their_fields() {
@@ -295,7 +296,7 @@ fn each_parse_status_and_a_cap_are_written_as_their_index_and_their_fields() {
     assert_eq!(encoded[1], under_minor_3(&minor_0[1]));
     assert_eq!(encoded[2], under_minor_3(&minor_0[2]));
     assert_eq!(encoded[3], under_minor_3(&minor_0[3]));
-    assert_eq!(encoded.each_ref().map(Vec::len), [59, 83, 61, 66]);
+    assert_eq!(encoded.each_ref().map(Vec::len), [60, 84, 62, 67]);
     assert_eq!(Facts::decode(&encoded[0]), Ok(latin()));
     assert_eq!(Facts::decode(&encoded[1]), Ok(open()));
     assert_eq!(Facts::decode(&encoded[2]), Ok(nested()));

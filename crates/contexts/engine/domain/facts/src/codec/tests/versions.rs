@@ -18,7 +18,7 @@ use crate::{
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string or a clause that catches";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches or names installed at load";
 
 /// What the writer and the reader say of facts that name an enclosure that
 /// they do not hold.
@@ -26,17 +26,18 @@ const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixt
 
 /// Returns the bytes of [`latin`]'s facts after their version and their
 /// seal, as minor 3 writes them: minor 0's, then eight empty lists, six of
-/// minor 1, one of minor 2 and one of minor 3.
+/// minor 1, one of minor 2 and one of minor 3, and minor 3's false for a
+/// file that installs nothing.
 fn body() -> Vec<u8> {
     latin().encode().unwrap().split_off(10)
 }
 
 /// Returns the bytes of [`latin`]'s facts as minor 0 wrote them: those of
-/// minor 3 without the eight empty lists that minor 1, minor 2 and minor 3
+/// minor 3 without the nine bytes that minor 1, minor 2 and minor 3
 /// append.
 fn body_of_minor_0() -> Vec<u8> {
     let mut body = body();
-    body.truncate(body.len() - 8);
+    body.truncate(body.len() - 9);
     body
 }
 

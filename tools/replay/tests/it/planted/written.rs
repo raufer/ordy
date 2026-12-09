@@ -357,6 +357,7 @@ fn each_statement_of_a_graph_given_as_written_is_the_statement_of_its_place_in_t
         found: Found::Given(vec![".".to_owned()]),
         imports,
         binds: Vec::new(),
+        installs: Vec::new(),
     });
 
     assert_eq!(numbers, [Some(1), Some(2), Some(3), Some(3)]);

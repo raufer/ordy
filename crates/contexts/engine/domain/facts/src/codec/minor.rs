@@ -61,6 +61,8 @@ pub(super) struct Minor2 {
 pub(super) struct Minor3 {
     /// The `try` clauses that catch an import's failure.
     catching: Vec<Catching>,
+    /// Whether the file installs names at load.
+    installs: bool,
 }
 
 /// Returns the facts that minor 0's fields, minor 1's lists, minor 2's
@@ -81,5 +83,6 @@ pub(super) fn joined(minor0: Minor0, minor1: Minor1, minor2: Minor2, minor3: Min
         pragmas: minor1.pragmas,
         folded: minor2.folded,
         catching: minor3.catching,
+        installs: minor3.installs,
     }
 }

@@ -149,6 +149,7 @@ fn importing(modules: &[&str]) -> Facts {
         pragmas: Vec::new(),
         folded: Vec::new(),
         catching: Vec::new(),
+        installs: false,
     }
 }
 

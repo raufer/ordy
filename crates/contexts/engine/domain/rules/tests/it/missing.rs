@@ -8,8 +8,8 @@ use graph::{
     Snapshot,
 };
 use ordy_rules::{
-    Forbids, Form, Grain, Misplaced, Named, OnUnits, Rule, State, Subject, Universe, Verdict,
-    compare, declared, findings, judge, judge_all, on_units,
+    Forbids, Form, Grain, Misplaced, Named, OnUnits, Proof, Rule, State, Subject, Universe,
+    Verdict, compare, declared, findings, judge, judge_all, on_units,
 };
 
 type Fault = Box<dyn std::error::Error>;
@@ -110,6 +110,71 @@ fn a_direct_forbid_finds_each_missing_name_written_up_to_its_point() -> Result<(
     );
     assert_eq!(loaded, (Verdict::Broken, vec![gone]));
     assert_eq!(named, (Verdict::Broken, vec![types]));
+    Ok(())
+}
+
+/// The proof of a breach of a missing name is the missing import of the member's first file by its path that writes it, and of that file's the first by its hop word.
+///
+/// Scenario: the unit `u` holds `a.py` and `b.py`, each with a module name: `b.py` writes `pkg.gone` at import, on its line 4, and `a.py` writes it later, on its line 7, and for types only, on its line 9. The source files are forbidden, at the grain of units, to write `missing:` up to `mentioned`.
+///
+/// Expected behavior:
+/// - the one breach, `u` with `pkg.gone`, is proved by the missing import of `a.py` written later, at its line 7: `a.py` comes first by its path, though `b.py` writes the name at import, and its missing import written later comes before the one for types only.
+#[test]
+fn the_proof_of_a_missing_name_is_the_first_file_s_by_path_and_then_by_hop_word()
+-> Result<(), Fault> {
+    let mut builder = Builder::default();
+    for (path, name) in [("a.py", "a"), ("b.py", "b")] {
+        builder.file(path, Kind::Source);
+        builder.module(path, name);
+    }
+    builder.unit("u", &["a.py", "b.py"]);
+    builder.package("pkg");
+    for (path, loads, line) in [
+        ("b.py", Loads::AtImport, 4),
+        ("a.py", Loads::ForTypes, 9),
+        ("a.py", Loads::Later, 7),
+    ] {
+        builder.missing(
+            path,
+            "pkg.gone",
+            loads,
+            NonZeroU32::new(line),
+            Fails::default(),
+        );
+    }
+    let snapshot = builder.freeze()?;
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    let mut rule = forbid("kind:source", "missing:", Point::Mentioned)?;
+    if let Form::Forbid { subject, .. } = &mut rule.form {
+        subject.grain = Grain::Units;
+    }
+
+    let judgment = judge(&graph, &rule)?;
+
+    let proved: Vec<(String, Option<&str>, Option<Loads>, u32)> = findings(&graph, &judgment)
+        .iter()
+        .map(|finding| {
+            let hop = judgment
+                .breaches
+                .first()
+                .and_then(|breach| match &breach.proof {
+                    Proof::Hop(Hop::Missing(at)) => Some(*at),
+                    Proof::Hop(Hop::File(_) | Hop::External(_))
+                    | Proof::Chain(_)
+                    | Proof::Cycle { .. } => None,
+                });
+            (
+                finding.fingerprint.join(" "),
+                graph.path(finding.span.file),
+                hop.map(|at| at.loads),
+                finding.span.line.map_or(0, NonZeroU32::get),
+            )
+        })
+        .collect();
+    assert_eq!(
+        proved,
+        [("u pkg.gone".to_owned(), Some("a.py"), Some(Loads::Later), 7)]
+    );
     Ok(())
 }
 

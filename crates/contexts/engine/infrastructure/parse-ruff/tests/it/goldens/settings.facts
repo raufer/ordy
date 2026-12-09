@@ -567,4 +567,5 @@ Facts {
     pragmas: [],
     folded: [],
     catching: [],
+    installs: false,
 }

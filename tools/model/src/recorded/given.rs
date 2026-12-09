@@ -103,6 +103,7 @@ impl Tree {
             found,
             imports,
             binds,
+            installs: Vec::new(),
         }
     }
 }

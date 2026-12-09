@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What each form of statement names: a file, the files on the way, an external package or a missing import, and what statements name outside the codebase counted by statement (2.18, 2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`).
+//! What each form of statement names: a file, the files on the way, an external package or a missing import, and what statements name outside the codebase counted by statement (2.18, 2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`); `statements/fails.rs` how each missing import fails.
 
 use std::num::NonZeroU32;
 
@@ -8,6 +8,8 @@ use facts::{Body, Guard, Import, Place, Within};
 use super::super::{IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, TOP};
 use super::{Placed, from, linked, loaded, module, says, standing, star};
 use crate::{BuildError, Certainty, Codebase, Graph, Head, Kind, Loads, Written, link};
+
+mod fails;
 
 /// What a file keeps of the outside, of one sort: each by its name and
 /// its hop word.

@@ -298,6 +298,7 @@ impl Drawn {
             found,
             imports: self.imports.iter().map(import).collect(),
             binds: self.binds.clone(),
+            installs: Vec::new(),
         }
     }
 

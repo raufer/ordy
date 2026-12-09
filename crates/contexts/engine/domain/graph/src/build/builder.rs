@@ -282,10 +282,11 @@ impl Builder {
     /// written, with its dots, where none was, and is kept as it is given.
     /// The first part of a name from the top gives something: where that
     /// part gives nothing, the statement names an external package. One
-    /// given twice is one missing import, and keeps the least line that
-    /// it was given with. `fails` says how it fails (2.60 and 2.61 of
-    /// `docs/spec/graph.md`): one given twice is caught where both givings
-    /// are, and looked up in a module where either is.
+    /// given twice is one missing import, and keeps the least line that a
+    /// giving not caught gave, or, where each is caught, the least line of
+    /// them all (2.35 of `docs/spec/graph.md`). `fails` says how it fails
+    /// (2.60 to 2.62): one given twice is caught where both givings are,
+    /// and each of the rest where either is.
     pub fn missing(
         &mut self,
         path: &str,

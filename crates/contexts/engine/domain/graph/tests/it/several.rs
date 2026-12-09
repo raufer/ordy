@@ -8,7 +8,9 @@ use model::graph::Edge;
 use model::written::{AsRead, Way, module_name, read};
 use ordy_graph::{Graph, Head};
 
-use crate::link::{Failing, Outside, built, edges, failing, given_to_some_file, outside};
+use crate::link::{
+    Failing, Outside, built, edges, failing, failing_read, given_to_some_file, outside,
+};
 use crate::written::{Written, in_projects, small};
 
 mod census;
@@ -106,14 +108,7 @@ fn modelled(drawn: &Written, codebase: &model::Codebase, as_read: &AsRead) -> To
                 .map(|import| (import.file.clone(), import.name.clone(), import.loads))
                 .collect(),
         ),
-        failing: as_read
-            .missing_fails
-            .iter()
-            .map(|(import, fails)| {
-                let key = (import.file.clone(), import.name.clone(), import.loads);
-                (key, (fails.caught, fails.in_a_module))
-            })
-            .collect(),
+        failing: failing_read(as_read),
         modules: drawn
             .paths
             .iter()

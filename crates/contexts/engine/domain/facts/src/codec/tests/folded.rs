@@ -40,7 +40,7 @@ const FOLDING_SEAL_1: &str = "6661c3ecc900c1a5";
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string or a clause that catches";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches or names installed at load";
 
 /// What the writer and the reader say of facts that name an enclosure that
 /// they do not hold.
@@ -114,6 +114,7 @@ fn unfolded() -> Facts {
         pragmas: Vec::new(),
         folded: Vec::new(),
         catching: Vec::new(),
+        installs: false,
     }
 }
 
@@ -218,7 +219,7 @@ fn folded_strings() -> Vec<u8> {
 /// Expected behavior:
 /// - the module holds 138 bytes;
 /// - minor 2's bytes, the version 2.2, the seal, the fields of minor 0 and the lists of minor 1, then the three folded strings, as written out below, 184 of them, read as the facts, their list of minor 3 empty;
-/// - the facts are written as the same fields under version 2.3, then one byte for the empty list of minor 3, sealed: 185 bytes;
+/// - the facts are written as the same fields under version 2.3, then two bytes, for the empty list of minor 3 and for a file that installs nothing, sealed: 186 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn minor_2_appends_the_folded_strings_after_the_whole_of_minor_1_s_lists() {
@@ -231,8 +232,11 @@ fn minor_2_appends_the_folded_strings_after_the_whole_of_minor_1_s_lists() {
     assert_eq!(FOLDING.len(), 138);
     assert_eq!(minor_2.len(), 184);
     assert_eq!(Facts::decode(&minor_2), Ok(facts.clone()));
-    assert_eq!(encoded, sealed(&[0x02, 0x03], &joined(&[&lists, &[0x00]])));
-    assert_eq!(encoded.len(), 185);
+    assert_eq!(
+        encoded,
+        sealed(&[0x02, 0x03], &joined(&[&lists, &[0x00, 0x00]]))
+    );
+    assert_eq!(encoded.len(), 186);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 

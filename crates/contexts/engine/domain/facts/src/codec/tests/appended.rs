@@ -17,7 +17,7 @@ const CONFTEST_SEAL: &str = "caae36a2c14f85da";
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string or a clause that catches";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches or names installed at load";
 
 /// What the writer and the reader say of facts that name an enclosure that
 /// they do not hold.
@@ -144,7 +144,7 @@ pub(super) fn requests_to_pragmas() -> Vec<u8> {
 /// Expected behavior:
 /// - the module holds 335 bytes;
 /// - minor 1's bytes, the version 2.1, the seal, minor 0's fields, then the strings, the chains, the fixtures, the requests, the plugin list and the pragmas, as written out below, 452 of them, read as the facts, their lists of minor 2 and minor 3 empty;
-/// - the facts are written as the same fields under version 2.3, then two bytes for the empty lists of minor 2 and minor 3, sealed: 454 bytes;
+/// - the facts are written as the same fields under version 2.3, then three bytes, for the empty lists of minor 2 and minor 3 and for a file that installs nothing, sealed: 455 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn minor_1_appends_its_six_lists_after_the_whole_of_minor_0_s_fields() {
@@ -159,9 +159,9 @@ fn minor_1_appends_its_six_lists_after_the_whole_of_minor_0_s_fields() {
     assert_eq!(Facts::decode(&minor_1), Ok(facts.clone()));
     assert_eq!(
         encoded,
-        sealed(&[0x02, 0x03], &joined(&[&lists, &[0x00, 0x00]]))
+        sealed(&[0x02, 0x03], &joined(&[&lists, &[0x00, 0x00, 0x00]]))
     );
-    assert_eq!(encoded.len(), 454);
+    assert_eq!(encoded.len(), 455);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 

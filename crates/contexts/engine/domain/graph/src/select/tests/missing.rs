@@ -10,9 +10,10 @@ static EVERY: Followed = Followed::up_to(Point::Mentioned);
 
 /// Returns a graph whose files `a.py`, `b.py` and `c.py` have module names
 /// and `script.py` none: `a.py` writes `pkg.gone` at import and, caught,
-/// later; `b.py` writes `pkg.gone.deep` and, caught, `pkg.sub`; `c.py`
-/// writes `pkg.sub` where a module looks it up, and `.up`; `script.py`
-/// writes `pkg.gone`. The package `pkg` is the codebase's, with no file.
+/// later, and `pkg.lent`, which a file on its way installs; `b.py` writes
+/// `pkg.gone.deep` and, caught, `pkg.sub`; `c.py` writes `pkg.sub` where a
+/// module looks it up, `pkg.goner` and `.up`; `script.py` writes
+/// `pkg.gone`. The package `pkg` is the codebase's, with no file.
 fn snapshot() -> Snapshot {
     let mut builder = Builder::default();
     for path in ["a.py", "b.py", "c.py", "script.py"] {
@@ -26,10 +27,16 @@ fn snapshot() -> Snapshot {
         caught,
         in_a_module,
         raised: Raised::ModuleNotFoundError,
+        installed: false,
+    };
+    let installed = Fails {
+        installed: true,
+        ..fails(false, false)
     };
     for (path, name, loads, how) in [
         ("a.py", "pkg.gone", Loads::AtImport, fails(false, false)),
         ("a.py", "pkg.gone", Loads::Later, fails(true, false)),
+        ("a.py", "pkg.lent", Loads::AtImport, installed),
         (
             "b.py",
             "pkg.gone.deep",
@@ -38,6 +45,7 @@ fn snapshot() -> Snapshot {
         ),
         ("b.py", "pkg.sub", Loads::AtImport, fails(true, false)),
         ("c.py", "pkg.sub", Loads::AtImport, fails(false, true)),
+        ("c.py", "pkg.goner", Loads::AtImport, fails(false, false)),
         ("c.py", ".up", Loads::ForTypes, fails(false, false)),
         (
             "script.py",
@@ -72,11 +80,11 @@ fn named(graph: &Graph<'_, Head>, text: &str, universe: Option<&[&str]>) -> Vec<
 
 /// `missing:` names the missing names that files write, at or under a dotted name, and within a universe those that its files write.
 ///
-/// Scenario: on the graph written by hand, `missing:`, `missing:pkg.gone` and `missing:pkg.sub` are asked of the whole graph, and `missing:` within `b.py` and `script.py`.
+/// Scenario: on the graph written by hand, `missing:`, `missing:pkg.gone`, `missing:pkg.sub` and `missing:pkg.lent` are asked of the whole graph, and `missing:` within `b.py` and `script.py`.
 ///
 /// Expected behavior:
-/// - `missing:` names `.up`, `pkg.gone` and `pkg.gone.deep`: `pkg.sub` is caught where `b.py` writes it and looked up in a module where `c.py` does;
-/// - `missing:pkg.gone` names `pkg.gone` and `pkg.gone.deep`, and `missing:pkg.sub` none;
+/// - `missing:` names `.up`, `pkg.gone`, `pkg.gone.deep` and `pkg.goner`: `pkg.sub` is caught where `b.py` writes it and looked up in a module where `c.py` does, and a file on the way to `pkg.lent` installs names;
+/// - `missing:pkg.gone` names `pkg.gone` and `pkg.gone.deep`, by whole dotted parts, and not `pkg.goner`, which its text starts with; `missing:pkg.sub` and `missing:pkg.lent` name none;
 /// - within `b.py` and `script.py`, `missing:` names `pkg.gone.deep` alone, `script.py` having no module name.
 #[test]
 fn missing_names_are_those_that_the_files_asked_write() {
@@ -85,13 +93,17 @@ fn missing_names_are_those_that_the_files_asked_write() {
 
     assert_eq!(
         named(&graph, "missing:", None),
-        [".up", "pkg.gone", "pkg.gone.deep"]
+        [".up", "pkg.gone", "pkg.gone.deep", "pkg.goner"]
     );
     assert_eq!(
         named(&graph, "missing:pkg.gone", None),
         ["pkg.gone", "pkg.gone.deep"]
     );
     assert_eq!(named(&graph, "missing:pkg.sub", None), Vec::<String>::new());
+    assert_eq!(
+        named(&graph, "missing:pkg.lent", None),
+        Vec::<String>::new()
+    );
     assert_eq!(
         named(&graph, "missing:", Some(&["b.py", "script.py"])),
         ["pkg.gone.deep"]

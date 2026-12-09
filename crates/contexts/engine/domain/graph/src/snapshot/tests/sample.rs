@@ -11,6 +11,7 @@ pub(super) const CAUGHT: Fails = Fails {
     caught: true,
     in_a_module: false,
     raised: Raised::ModuleNotFoundError,
+    installed: false,
 };
 
 /// How a missing import fails that is caught and looked up in a module,
@@ -19,6 +20,7 @@ pub(super) const LOOKED_UP: Fails = Fails {
     caught: true,
     in_a_module: true,
     raised: Raised::ImportError,
+    installed: false,
 };
 
 /// The number that stands for "none" in a section, written out.

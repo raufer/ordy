@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A codebase as written: its files, what is found of its roots, and each file's imports as their statements write them, each with the line on which its statement starts (1.7, 1.16, 2.18 and 2.30 of `docs/spec/graph.md`).
 
+use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use crate::graph::{File, Loads};
@@ -31,6 +32,10 @@ pub struct Codebase {
     /// the module of the name is asked on each order; a name given here
     /// is bound on every order.
     pub binds: Vec<Bound>,
+    /// The files that install names at load: whose text writes, anywhere
+    /// in it, to `sys.modules`, `sys.meta_path` or `sys.path_hooks`
+    /// (2.62).
+    pub installs: Vec<File>,
 }
 
 /// One name that a file binds at its top level by a definition or by an
@@ -67,6 +72,25 @@ impl Codebase {
     pub fn binds(&self, file: &str, name: &str) -> bool {
         let named = |binding: &Bound| binding.file == file && binding.name == name;
         self.binds.iter().any(named)
+    }
+
+    /// Returns the files that reach at import a file that installs names,
+    /// those of [`Codebase::installs`] among them (2.62): each file from
+    /// which an edge of `at_import`, each a file and the file that it loads
+    /// at import, leads to one of them, and so on back.
+    pub(super) fn tainted(&self, at_import: &[(&File, &File)]) -> BTreeSet<File> {
+        let mut tainted: BTreeSet<File> = self.installs.iter().cloned().collect();
+        loop {
+            let reached: Vec<File> = at_import
+                .iter()
+                .filter(|(from, to)| tainted.contains(*to) && !tainted.contains(*from))
+                .map(|(from, _)| (*from).clone())
+                .collect();
+            if reached.is_empty() {
+                return tainted;
+            }
+            tainted.extend(reached);
+        }
     }
 }
 

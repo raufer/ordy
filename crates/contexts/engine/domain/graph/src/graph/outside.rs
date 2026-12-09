@@ -51,8 +51,10 @@ pub struct MissingAt<R: Role> {
     place: usize,
 }
 
-/// How a missing import fails, as far as the import system decides it
-/// without running code (2.60 and 2.61 of `docs/spec/graph.md`).
+/// How a missing import fails (2.60 to 2.62 of `docs/spec/graph.md`):
+/// whether it is caught, the class that it raises, and whether code may
+/// make it, a module that binds `__path__` or a file on its way that
+/// installs names.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fails {
     /// Whether every statement of its file that writes it at its hop word
@@ -67,26 +69,33 @@ pub struct Fails {
     /// The class that its failure raises: a plain `ImportError` where some
     /// statement that writes it raises one on some order.
     pub raised: Raised,
+    /// Whether a file that Python loads on the way to its missing part, on
+    /// some order that counts, reaches at import a file that installs
+    /// names (2.62): code that may make the module while it loads.
+    pub installed: bool,
 }
 
 impl Fails {
     /// Returns the byte that a snapshot keeps it as: 1 where it is not
     /// caught, plus 2 where it is looked up in a module, plus 4 where its
-    /// failure raises a plain `ImportError`. Two givings of one missing
-    /// import are kept as the two bytes joined by `|`: caught where both
-    /// are, looked up in a module where either is, and a plain
-    /// `ImportError` where either raises one.
+    /// failure raises a plain `ImportError`, plus 8 where a file on its way
+    /// reaches one that installs names. Two givings of one missing import
+    /// are kept as the two bytes joined by `|`: caught where both are, and
+    /// each of the others where either is.
     #[must_use]
     pub const fn byte(self) -> u8 {
         let plain = matches!(self.raised, Raised::ImportError);
-        (!self.caught as u8) | ((self.in_a_module as u8) << 1) | ((plain as u8) << 2)
+        (!self.caught as u8)
+            | ((self.in_a_module as u8) << 1)
+            | ((plain as u8) << 2)
+            | ((self.installed as u8) << 3)
     }
 
     /// Returns what `byte` keeps, where it is one that [`Fails::byte`]
     /// gives.
     #[must_use]
     pub const fn of(byte: u8) -> Option<Self> {
-        if byte > 7 {
+        if byte > 15 {
             return None;
         }
         Some(Self {
@@ -97,6 +106,7 @@ impl Fails {
             } else {
                 Raised::ImportError
             },
+            installed: byte & 8 != 0,
         })
     }
 }
@@ -238,9 +248,10 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
 
     /// Returns the missing imports by which `file` writes a missing name
     /// (1.16 of `docs/spec/selector.md`), by their name and then their hop
-    /// word: those not caught whose missing part is looked up in no module
-    /// (2.60 and 2.61 of `docs/spec/graph.md`), and none where the file has
-    /// no module name (1.10).
+    /// word: those not caught, whose missing part is looked up in no module
+    /// and on whose way no file reaches one that installs names (2.60 to
+    /// 2.62 of `docs/spec/graph.md`), and none where the file has no module
+    /// name (1.10).
     pub fn writing_from(
         &self,
         file: FileId<R>,
@@ -254,7 +265,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         let fails = self.sections.bytes(Section::MissingFails);
         range.filter_map(move |at| {
             let fails = Fails::of(*fails.get(at)?)?;
-            (!fails.caught && !fails.in_a_module).then_some(())?;
+            (!fails.caught && !fails.in_a_module && !fails.installed).then_some(())?;
             Some(MissingAt {
                 from: file,
                 loads: Loads::of(*loads.get(at)?)?,

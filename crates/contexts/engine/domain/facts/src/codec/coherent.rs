@@ -7,7 +7,7 @@ use crate::file::{Anchor, Clause, Facts, Folded, Guard, ParseStatus, Values, Wit
 
 /// What is said of facts of a file whose text was not read that say
 /// something.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string or a clause that catches";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches or names installed at load";
 
 /// What is said of facts that name an enclosure that they do not hold.
 const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request, a folded string or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
@@ -45,7 +45,8 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
         && facts.pytest_plugins.is_empty()
         && facts.pragmas.is_empty()
         && facts.folded.is_empty()
-        && facts.catching.is_empty());
+        && facts.catching.is_empty()
+        && !facts.installs);
     if read_nothing && said {
         return Some(SAYS_NOTHING);
     }

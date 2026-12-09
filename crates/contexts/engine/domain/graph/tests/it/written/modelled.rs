@@ -327,6 +327,7 @@ impl Written {
                     pragmas: Vec::new(),
                     folded: Vec::new(),
                     catching,
+                    installs: Self::installs(file),
                 }
             })
             .collect()
@@ -343,6 +344,13 @@ impl Written {
             1 => Caught::ImportError,
             _ => Caught::ModuleNotFoundError,
         }
+    }
+
+    /// Returns whether the file at the place `file` among the paths
+    /// installs names (2.62): one at a place that is 3 past a multiple of
+    /// four, so that no draw moves.
+    pub(crate) const fn installs(file: usize) -> bool {
+        file % 4 == 3
     }
 
     /// Returns the kind drawn for the file at `path`: a test file under a
@@ -373,6 +381,13 @@ impl Written {
             found: self.found(),
             imports: Vec::new(),
             binds: binds.collect(),
+            installs: self
+                .paths
+                .iter()
+                .enumerate()
+                .filter(|(file, _)| Self::installs(*file))
+                .map(|(_, path)| path.clone())
+                .collect(),
         }
     }
 

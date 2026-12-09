@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a set of drawn facts holds, as one word for each thing seen: each
-//! alternative of each sum, by a match in full, each list that holds an
-//! item, each width of UTF-8, each number, a wide column on its own, a file
-//! whose text was not read both saying nothing and saying something, an
-//! index past the enclosures, an anchor past the imports, known strings
-//! out of order and a clause said to catch that is no `try` clause held. The
-//! fuzz holds it whole, so that a generator that stops drawing a shape is
-//! red.
+//! alternative of each sum, by a match in full, each list that holds an item,
+//! each width of UTF-8, each number, a wide column on its own, a file whose
+//! text was not read both saying nothing and saying something, an index past
+//! the enclosures, an anchor past the imports, known strings out of order and a
+//! clause said to catch that is no `try` clause held. The fuzz holds it whole,
+//! so that a generator that stops drawing a shape is red.
 
 use std::collections::BTreeSet;
 
@@ -357,7 +356,7 @@ impl Seen {
 
 /// Returns whether `facts` hold an enclosure, a definition, an import, a
 /// name list, a cap, a string, a chain, a fixture, a request, a pragma, a
-/// folded string or a clause that catches.
+/// folded string or a clause that catches, or install names.
 fn says_something(facts: &Facts) -> bool {
     let held = [
         facts.enclosures.len(),
@@ -374,6 +373,7 @@ fn says_something(facts: &Facts) -> bool {
         facts.pragmas.len(),
         facts.folded.len(),
         facts.catching.len(),
+        usize::from(facts.installs),
     ];
     held.iter().any(|some| *some > 0)
 }
@@ -474,6 +474,9 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         seen.list(&facts.pragmas, "some pragmas");
         seen.list(&facts.folded, "some folded strings");
         seen.list(&facts.catching, "some clauses that catch");
+        if facts.installs {
+            seen.saw("a file that installs names");
+        }
         for catching in &facts.catching {
             seen.saw(&format!("a clause that catches {:?}", catching.catches));
         }

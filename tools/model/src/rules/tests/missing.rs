@@ -12,7 +12,8 @@ use crate::selector::{Node, Selector};
 use super::given::{files, of_files, of_units};
 
 /// Returns the missing import of `name` from `file`, whose statements stand
-/// where `loads` says, not caught and looked up in no module.
+/// where `loads` says, not caught, looked up in no module and installed by
+/// no file on its way.
 fn import(file: &str, name: &str, loads: Loads) -> Missing {
     Missing {
         file: file.to_owned(),
@@ -20,6 +21,7 @@ fn import(file: &str, name: &str, loads: Loads) -> Missing {
         loads,
         caught: false,
         in_a_module: false,
+        installed: false,
     }
 }
 

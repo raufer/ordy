@@ -348,6 +348,7 @@ pub(crate) fn written(
         found,
         imports,
         binds: bound,
+        installs: Vec::new(),
     };
     let reading = read(&codebase);
     let named = files
@@ -394,6 +395,7 @@ pub(crate) fn written(
                 loads,
                 caught: fails.caught,
                 in_a_module: fails.in_a_module,
+                installed: fails.installed,
             },
         )
         .collect();

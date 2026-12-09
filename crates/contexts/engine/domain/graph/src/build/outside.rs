@@ -88,9 +88,11 @@ impl Builder {
 
     /// Returns the missing imports in order, each once: by their file,
     /// their name and the byte of their hop word, with the least line that
-    /// each was given with, a line before none, and how its givings fail
-    /// joined, as [`Fails::byte`](crate::Fails::byte) says. The first part of a name
-    /// from the top is one of `given`, the names that give something.
+    /// each was given with by a giving that is not caught, or, where each
+    /// is caught, by any, a line before none (2.35 of `docs/spec/graph.md`),
+    /// and how its givings fail joined, as [`Fails::byte`](crate::Fails::byte)
+    /// says. The first part of a name from the top is one of `given`, the
+    /// names that give something.
     pub(super) fn missed(
         &self,
         files: &[Option<u32>],
@@ -121,8 +123,9 @@ impl Builder {
                 ))
             })
             .collect();
-        missing.sort_unstable_by_key(|(file, name, loads, line, _)| {
-            (*file, *name, *loads, line::rank(*line))
+        // A giving that is not caught, whose byte holds 1, sorts first.
+        missing.sort_unstable_by_key(|(file, name, loads, line, fails)| {
+            (*file, *name, *loads, fails & 1 == 0, line::rank(*line))
         });
         let fits = |name: &str| {
             let from_the_top = !after_dots(name).1;
@@ -135,8 +138,8 @@ impl Builder {
                 name: (*name).to_owned(),
             });
         }
-        // Of the givings of one missing import, the first keeps the least
-        // line, and takes the bytes of how the others fail.
+        // Of the givings of one missing import, the first keeps its line,
+        // and takes the bytes of how the others fail.
         missing.dedup_by(|later, kept| {
             let same = (later.0, later.1, later.2) == (kept.0, kept.1, kept.2);
             if same {

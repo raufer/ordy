@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::graph::{Certainty, Edge, Files, Graph, chain, unit_graph};
+use crate::graph::{Certainty, Edge, File, Files, Graph, Point, chain, unit_graph};
 use crate::laws::{Implementation, Model};
 use crate::rules::{
     self, Breach, Declared, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule,
@@ -76,6 +76,18 @@ fn members(
     })
 }
 
+/// Returns the chain of one hop by which the first file of `files` by its
+/// path that writes the missing name `name` up to `point` writes it.
+fn written_by(graph: &Graph, files: &Files, name: &str, point: Point) -> Option<Vec<File>> {
+    let writes = |file: &&File| {
+        graph.writing_names().any(|import| {
+            import.file == **file && import.name == name && point.includes(import.loads)
+        })
+    };
+    let file = files.iter().find(writes)?;
+    Some(vec![file.clone(), name.to_owned()])
+}
+
 /// Returns the files of every member of `members` but `member`.
 fn siblings(members: &[(Member, Files)], member: &Member) -> Files {
     members
@@ -120,6 +132,7 @@ fn read_unflipped(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Result<Fo
                                 route
                             })
                         }
+                        Node::Missing(name) => written_by(graph, files, name, rule.followed.up_to),
                     };
                     if let Some(route) = route {
                         found.insert(
@@ -238,6 +251,7 @@ fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => {}
         Selector::Union(one, other) | Selector::Intersection(one, other) => {

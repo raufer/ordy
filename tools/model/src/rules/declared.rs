@@ -91,7 +91,9 @@ fn atoms(set: &Selector) -> Vec<Atom<'_>> {
         | Selector::Importers(part, _)
         | Selector::Units(part)
         | Selector::Files(part) => atoms(part),
-        Selector::External(_) | Selector::Member | Selector::Siblings => Vec::new(),
+        Selector::External(_) | Selector::Missing(_) | Selector::Member | Selector::Siblings => {
+            Vec::new()
+        }
     }
 }
 

@@ -83,6 +83,7 @@ impl Tree {
                         statement: None,
                         line: NonZeroU32::MIN,
                         binds: bound(imported),
+                        caught: crate::written::Caught::Nothing,
                     };
                     imports.push((path.clone(), import));
                     above = Some(path);
@@ -102,6 +103,7 @@ impl Tree {
             found,
             imports,
             binds,
+            installs: Vec::new(),
         }
     }
 }

@@ -79,6 +79,7 @@ fn told(old: &Snapshot, new: &Snapshot, rules: &[Rule]) -> Told {
         let to = match hop {
             Hop::File(edge) => head.path(edge.to),
             Hop::External(edge) => head.external_name(edge.package),
+            Hop::Missing(missing) => head.written(*missing),
         };
         format!(
             "{} > {}",

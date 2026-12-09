@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the names, what a dotted name gives and a file's module name among them, and of the edges into external packages and the missing imports.
 
+use crate::Fails;
 use crate::{
     Builder, Certainty, ExternalId, Followed, Given, Graph, Head, Kind, Loads, Point, Snapshot,
 };
@@ -125,18 +126,18 @@ fn a_file_s_module_name_is_one_of_the_names_that_give_it_and_a_file_that_no_name
 fn the_edges_into_external_packages_and_the_missing_imports_stand_in_their_order() {
     let mut builder = Builder::default();
     builder.external("b.py", "requests", Loads::Later, None);
-    builder.missing("a.py", "pkg.zzz", Loads::Later, None);
+    builder.missing("a.py", "pkg.zzz", Loads::Later, None, Fails::default());
     builder.package("pkg");
     builder.external("a.py", "requests", Loads::Later, None);
     builder.file("b.py", Kind::Source);
-    builder.missing("a.py", "pkg.aaa", Loads::Later, None);
+    builder.missing("a.py", "pkg.aaa", Loads::Later, None, Fails::default());
     builder.external("a.py", "attrs", Loads::ForTypes, None);
-    builder.missing("a.py", "..rel", Loads::AtImport, None);
+    builder.missing("a.py", "..rel", Loads::AtImport, None, Fails::default());
     builder.external("a.py", "requests", Loads::AtImport, None);
     builder.file("a.py", Kind::Source);
-    builder.missing("a.py", "pkg.aaa", Loads::AtImport, None);
+    builder.missing("a.py", "pkg.aaa", Loads::AtImport, None, Fails::default());
     builder.external("a.py", "requests", Loads::Later, None);
-    builder.missing("a.py", "pkg.zzz", Loads::Later, None);
+    builder.missing("a.py", "pkg.zzz", Loads::Later, None, Fails::default());
     let snapshot = builder.freeze().unwrap();
 
     let snapshot = Snapshot::open(snapshot.into_bytes()).unwrap();
@@ -210,7 +211,7 @@ fn a_file_and_an_external_package_of_a_larger_graph_have_nothing_of_the_outside_
         let mut builder = Builder::default();
         for path in paths {
             builder.file(path, Kind::Source);
-            builder.missing(path, ".gone", Loads::AtImport, None);
+            builder.missing(path, ".gone", Loads::AtImport, None, Fails::default());
             for root in roots {
                 builder.external(path, root, Loads::AtImport, None);
             }

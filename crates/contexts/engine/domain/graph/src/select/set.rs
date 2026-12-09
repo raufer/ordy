@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The set that a selector names: some files and external packages of a graph, or some of its units (1.1, 2.1 to 2.6 and 7.1 to 7.5 of `docs/spec/selector.md`).
+//! The set that a selector names: some files, external packages and missing names of a graph, or some of its units (1.1, 2.1 to 2.6 and 7.1 to 7.5 of `docs/spec/selector.md`).
+
+use std::collections::BTreeSet;
 
 use crate::algo::Nodes;
 use crate::graph::Graph;
@@ -7,19 +9,24 @@ use crate::id::{ExternalId, FileId, Role, UnitId};
 use crate::row::Row;
 
 /// The set that a selector names on a graph, of one of two sorts: a set of
-/// files, some files of the graph and some of its external packages; or a set
-/// of units, some of its units. It is read beside the graph that it is of.
+/// files, some files of the graph, some of its external packages and some
+/// of the missing names that its files write; or a set of units, some of
+/// its units. It is read beside the graph that it is of.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Set<R: Role>(Sort<R>);
 
 /// The two sorts of a set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Sort<R: Role> {
-    /// A set of files, with its external packages.
-    Files(Row<FileId<R>>, Row<ExternalId<R>>),
+    /// A set of files, with its external packages and its missing names.
+    Files(Row<FileId<R>>, Row<ExternalId<R>>, Names),
     /// A set of units.
     Units(Row<UnitId<R>>),
 }
+
+/// Missing names, each as the graph keeps it (1.16 of
+/// `docs/spec/selector.md`).
+type Names = BTreeSet<Box<str>>;
 
 /// An operator that joins two sets.
 #[derive(Clone, Copy)]
@@ -38,6 +45,15 @@ impl Join {
             Self::Difference => one.difference(other),
         }
     }
+
+    /// Returns what the operator makes of two sets of missing names.
+    fn of_names(self, one: &Names, other: &Names) -> Names {
+        match self {
+            Self::Union => one.union(other).cloned().collect(),
+            Self::Intersection => one.intersection(other).cloned().collect(),
+            Self::Difference => one.difference(other).cloned().collect(),
+        }
+    }
 }
 
 impl<R: Role> Set<R> {
@@ -49,17 +65,42 @@ impl<R: Role> Set<R> {
         Self(Sort::Files(
             files.into_iter().collect(),
             externals.into_iter().collect(),
+            Names::new(),
         ))
+    }
+
+    /// Returns the set of files that holds the missing names `names`
+    /// alone.
+    pub fn of_missing<'n>(names: impl IntoIterator<Item = &'n str>) -> Self {
+        let names = names.into_iter().map(Box::from).collect();
+        Self(Sort::Files(Row::none(), Row::none(), names))
     }
 
     /// Returns the set of files that holds `nodes`.
     pub(super) fn of_nodes(nodes: Nodes<R>) -> Self {
-        Self(Sort::Files(nodes.0, nodes.1))
+        Self(Sort::Files(nodes.0, nodes.1, Names::new()))
+    }
+
+    /// Returns the set with `names` as its missing names, where it is a set
+    /// of files; a set of units as it is.
+    pub(super) fn naming(self, names: Names) -> Self {
+        match self.0 {
+            Sort::Files(files, externals, _) => Self(Sort::Files(files, externals, names)),
+            Sort::Units(units) => Self(Sort::Units(units)),
+        }
     }
 
     /// Returns the set of units that holds `units`.
     pub fn of_units(units: impl IntoIterator<Item = UnitId<R>>) -> Self {
         Self(Sort::Units(units.into_iter().collect()))
+    }
+
+    /// Returns the set as a set of files: its own, or the files of its
+    /// units, with its external packages and its missing names.
+    #[must_use]
+    pub fn into_files(self, graph: &Graph<'_, R>) -> Self {
+        let names = self.clone().into_missing();
+        Self::of_nodes(self.into_nodes(graph)).naming(names)
     }
 
     /// Returns whether it is a set of units.
@@ -81,11 +122,31 @@ impl<R: Role> Set<R> {
     /// names; none of a set of units.
     pub fn externals(&self) -> impl Iterator<Item = ExternalId<R>> {
         match &self.0 {
-            Sort::Files(_, externals) => Some(externals.iter()),
+            Sort::Files(_, externals, _) => Some(externals.iter()),
             Sort::Units(_) => None,
         }
         .into_iter()
         .flatten()
+    }
+
+    /// Returns the missing names of the set, in their order; none of a set
+    /// of units.
+    pub fn missing(&self) -> impl Iterator<Item = &str> {
+        match &self.0 {
+            Sort::Files(_, _, names) => Some(names.iter().map(AsRef::as_ref)),
+            Sort::Units(_) => None,
+        }
+        .into_iter()
+        .flatten()
+    }
+
+    /// Returns the missing names of the set, of a set that is no longer
+    /// read; none of a set of units.
+    pub(super) fn into_missing(self) -> Names {
+        match self.0 {
+            Sort::Files(_, _, names) => names,
+            Sort::Units(_) => Names::new(),
+        }
     }
 
     /// Returns the units of the set on `graph`, in the order of their names:
@@ -93,7 +154,7 @@ impl<R: Role> Set<R> {
     pub fn units(&self, graph: &Graph<'_, R>) -> impl Iterator<Item = UnitId<R>> {
         let row: Row<UnitId<R>> = match &self.0 {
             Sort::Units(units) => units.clone(),
-            Sort::Files(files, _) => files
+            Sort::Files(files, ..) => files
                 .iter()
                 .filter_map(|file| graph.unit_of(file))
                 .collect(),
@@ -105,7 +166,7 @@ impl<R: Role> Set<R> {
     #[must_use]
     pub fn holds_file(&self, graph: &Graph<'_, R>, file: FileId<R>) -> bool {
         match &self.0 {
-            Sort::Files(files, _) => files.contains(file),
+            Sort::Files(files, ..) => files.contains(file),
             Sort::Units(units) => graph.unit_of(file).is_some_and(|unit| units.contains(unit)),
         }
     }
@@ -135,9 +196,15 @@ impl<R: Role> Set<R> {
             (Sort::Units(one), Sort::Units(other)) => Sort::Units(join.of(one, &other)),
             (one @ Sort::Files(..), other @ (Sort::Files(..) | Sort::Units(_)))
             | (one @ Sort::Units(_), other @ Sort::Files(..)) => {
-                let (files, externals) = Self(one).into_nodes(graph);
-                let (others, beyond) = Self(other).into_nodes(graph);
-                Sort::Files(join.of(files, &others), join.of(externals, &beyond))
+                let (one, other) = (Self(one), Self(other));
+                let (names, more) = (one.clone().into_missing(), other.clone().into_missing());
+                let (files, externals) = one.into_nodes(graph);
+                let (others, beyond) = other.into_nodes(graph);
+                Sort::Files(
+                    join.of(files, &others),
+                    join.of(externals, &beyond),
+                    join.of_names(&names, &more),
+                )
             }
         })
     }
@@ -146,7 +213,9 @@ impl<R: Role> Set<R> {
     /// external packages; a set of units as it is.
     pub(super) fn held(self, files: &Row<FileId<R>>) -> Self {
         match self.0 {
-            Sort::Files(own, externals) => Self(Sort::Files(own.intersection(files), externals)),
+            Sort::Files(own, externals, names) => {
+                Self(Sort::Files(own.intersection(files), externals, names))
+            }
             Sort::Units(units) => Self(Sort::Units(units)),
         }
     }
@@ -160,7 +229,7 @@ impl<R: Role> Set<R> {
     /// Returns what [`Set::nodes`] returns, of a set that is no longer read.
     pub(super) fn into_nodes(self, graph: &Graph<'_, R>) -> Nodes<R> {
         match self.0 {
-            Sort::Files(files, externals) => (files, externals),
+            Sort::Files(files, externals, _) => (files, externals),
             Sort::Units(units) => (
                 units
                     .iter()

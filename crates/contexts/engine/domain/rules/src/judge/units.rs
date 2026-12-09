@@ -37,7 +37,8 @@ pub enum OnUnits {
 
 /// Returns what the unit graph of `graph` shows of `rule`: the unit graph
 /// of the view of its strict reading within its universe (6.5), its sets
-/// asked on the graph's files.
+/// asked on the graph's files; nothing of a rule that holds missing names,
+/// of which the unit graph holds none (6.7).
 ///
 /// # Errors
 ///
@@ -46,7 +47,7 @@ pub enum OnUnits {
 pub fn on_units<R: Role>(graph: &Graph<'_, R>, rule: &Rule) -> Result<OnUnits, Unbound> {
     let mut asked = Asked::new(graph);
     let ask = super::plan::ask(&mut asked, rule, 0, Reading::Strict)?;
-    if !matches!(holds(rule), Holds::OnSmaller | Holds::OnBoth) {
+    if rule.holds_missing() || !matches!(holds(rule), Holds::OnSmaller | Holds::OnBoth) {
         return Ok(OnUnits::FilesAlone);
     }
     let view = view_of(&asked, rule, &ask);
@@ -227,9 +228,19 @@ impl Quotient {
     }
 
     /// Returns whether no member of `ask` reaches, by a route of `hops`, a
-    /// node of what it is judged against.
+    /// node of what it is judged against; never where that holds missing
+    /// names, which the unit graph holds none of (6.7).
     fn shows_kept<R: Role>(&self, asked: &Asked<'_, R>, ask: &Ask<R>, hops: Hops) -> bool {
         let graph = asked.graph();
+        let names = |set: &Set<R>| set.missing().next().is_some();
+        let writes = match &ask.target {
+            Target::Static(set) => asked.get(*set).is_some_and(names),
+            Target::PerMember(sets) => sets.iter().any(names),
+            Target::Members => false,
+        };
+        if writes {
+            return false;
+        }
         let own = |held: &Held<R>| self.nodes(held.files.iter().copied());
         match &ask.target {
             Target::Static(set) => {

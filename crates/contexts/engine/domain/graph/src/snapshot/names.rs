@@ -12,6 +12,7 @@ use super::layout::{NONE, Section};
 use super::read::Texts;
 use super::read::{Sections, between, place};
 use crate::edge::Loads;
+use crate::graph::Fails;
 use crate::name::{after_dots, first_part, is_dotted, is_missing_name, is_one_part, parent};
 
 /// Holds the sections of `sections` that `check.rs` leaves, for a snapshot
@@ -177,7 +178,8 @@ fn entering(sections: &Sections<'_>, files: usize) -> Result<(), OpenError> {
 /// Holds the missing imports: each name is UTF-8 and well made, dots
 /// alone or a dotted name, with dots before it or none; the first part
 /// of a name from the top is a dotted name of the snapshot;
-/// each hop word is one, and each has a line or none; and each file's
+/// each hop word is one, and each has a line or none; each byte of how
+/// it fails is one that [`Fails::byte`] gives; and each file's
 /// stand by their name and then their hop word, none twice.
 fn missing(sections: &Sections<'_>) -> Result<(), OpenError> {
     let text = Section::MissingNameText;
@@ -188,6 +190,10 @@ fn missing(sections: &Sections<'_>) -> Result<(), OpenError> {
     }
     if sections.numbers(Section::MissingLines).len() != count {
         return Err(refused(Section::MissingLines, Fault::Miscounted));
+    }
+    let fails = sections.bytes(Section::MissingFails);
+    if fails.len() != count {
+        return Err(refused(Section::MissingFails, Fault::Miscounted));
     }
     let name_offsets = sections.numbers(Section::MissingNameOffsets);
     rising(
@@ -212,6 +218,9 @@ fn missing(sections: &Sections<'_>) -> Result<(), OpenError> {
     }
     if loads.iter().any(|byte| Loads::of(*byte).is_none()) {
         return Err(refused(Section::MissingLoads, Fault::Unknown));
+    }
+    if fails.iter().any(|byte| Fails::of(*byte).is_none()) {
+        return Err(refused(Section::MissingFails, Fault::Unknown));
     }
     for file in 0..offsets.len().saturating_sub(1) {
         let mut before = None;

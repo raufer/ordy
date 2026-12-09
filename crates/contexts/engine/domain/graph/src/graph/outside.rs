@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a frozen graph keeps of the outside of its files: the external packages, the edges into them, the missing imports, and the line that each edge and each missing import keeps.
+//! What a frozen graph keeps of the outside of its files: the external packages, the edges into them, the missing imports, the line that each edge and each missing import keeps, and how each missing import fails.
 
 use std::num::NonZeroU32;
+
+use facts::Raised;
 
 use super::files::ids;
 use super::view::Graph;
@@ -35,6 +37,78 @@ pub struct Missing<'bytes, R: Role> {
     pub name: &'bytes str,
     /// The hop word of where the statement stands.
     pub loads: Loads,
+}
+
+/// A missing import by its place among the graph's: what a hop into a
+/// missing name shows, kept as an edge is, with no text of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MissingAt<R: Role> {
+    /// The file whose statements write it.
+    pub from: FileId<R>,
+    /// The hop word of where they stand.
+    pub loads: Loads,
+    /// Its place among the graph's missing imports.
+    place: usize,
+}
+
+/// How a missing import fails (2.60 to 2.62 of `docs/spec/graph.md`):
+/// whether it is caught, the class that it raises, and whether code may
+/// make it, a module that binds `__path__` or a file on its way that
+/// installs names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Fails {
+    /// Whether every statement of its file that writes it at its hop word
+    /// stands in a `try` clause whose statement catches the class that its
+    /// failure raises, with no body of a function or a method between the
+    /// two.
+    pub caught: bool,
+    /// Whether some order that counts looks its missing part up in a
+    /// module, which is no package: a name that code may put in
+    /// `sys.modules` while it runs.
+    pub in_a_module: bool,
+    /// The class that its failure raises: a plain `ImportError` where some
+    /// statement that writes it raises one on some order.
+    pub raised: Raised,
+    /// Whether a file that Python loads on the way to its missing part, on
+    /// some order that counts, reaches at import a file that installs
+    /// names (2.62): code that may make the module while it loads.
+    pub installed: bool,
+}
+
+impl Fails {
+    /// Returns the byte that a snapshot keeps it as: 1 where it is not
+    /// caught, plus 2 where it is looked up in a module, plus 4 where its
+    /// failure raises a plain `ImportError`, plus 8 where a file on its way
+    /// reaches one that installs names. Two givings of one missing import
+    /// are kept as the two bytes joined by `|`: caught where both are, and
+    /// each of the others where either is.
+    #[must_use]
+    pub const fn byte(self) -> u8 {
+        let plain = matches!(self.raised, Raised::ImportError);
+        (!self.caught as u8)
+            | ((self.in_a_module as u8) << 1)
+            | ((plain as u8) << 2)
+            | ((self.installed as u8) << 3)
+    }
+
+    /// Returns what `byte` keeps, where it is one that [`Fails::byte`]
+    /// gives.
+    #[must_use]
+    pub const fn of(byte: u8) -> Option<Self> {
+        if byte > 15 {
+            return None;
+        }
+        Some(Self {
+            caught: byte & 1 == 0,
+            in_a_module: byte & 2 != 0,
+            raised: if byte & 4 == 0 {
+                Raised::ModuleNotFoundError
+            } else {
+                Raised::ImportError
+            },
+            installed: byte & 8 != 0,
+        })
+    }
 }
 
 impl<'bytes, R: Role> Graph<'bytes, R> {
@@ -172,6 +246,50 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
         })
     }
 
+    /// Returns the missing imports by which `file` writes a missing name
+    /// (1.16 of `docs/spec/selector.md`), by their name and then their hop
+    /// word: those not caught, whose missing part is looked up in no module
+    /// and on whose way no file reaches one that installs names (2.60 to
+    /// 2.62 of `docs/spec/graph.md`), and none where the file has no module
+    /// name (1.10).
+    pub fn writing_from(
+        &self,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = MissingAt<R>> + use<'bytes, R> {
+        let offsets = self.sections.numbers(Section::MissingOffsets);
+        let named = self.module(file).is_some();
+        let range = between(offsets, place(file.index()))
+            .filter(|_| named)
+            .unwrap_or_default();
+        let loads = self.sections.bytes(Section::MissingLoads);
+        let fails = self.sections.bytes(Section::MissingFails);
+        range.filter_map(move |at| {
+            let fails = Fails::of(*fails.get(at)?)?;
+            (!fails.caught && !fails.in_a_module && !fails.installed).then_some(())?;
+            Some(MissingAt {
+                from: file,
+                loads: Loads::of(*loads.get(at)?)?,
+                place: at,
+            })
+        })
+    }
+
+    /// Returns the name that `missing` writes, as the graph keeps it.
+    #[must_use]
+    pub fn written(&self, missing: MissingAt<R>) -> Option<&'bytes str> {
+        self.sections
+            .texts(Section::MissingNameOffsets, Section::MissingNameText)
+            .text(missing.place)
+    }
+
+    /// Returns the line that `missing` keeps, as [`Graph::missing_line`]
+    /// gives it.
+    #[must_use]
+    pub fn written_line(&self, missing: MissingAt<R>) -> Option<NonZeroU32> {
+        let lines = self.sections.numbers(Section::MissingLines);
+        line::of(lines.get(missing.place)?.get())
+    }
+
     /// Returns the line that `edge`, an edge into an external package,
     /// keeps: the least line of the statements of its file that give it
     /// (2.32 of `docs/spec/graph.md`); none where no statement gives it,
@@ -208,6 +326,24 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             names.text(*at) == Some(missing.name) && loads.get(*at) == Some(&missing.loads.byte())
         })?;
         line::of(lines.get(at)?.get())
+    }
+
+    /// Returns how `missing`, a missing import, fails (2.60 and 2.61 of
+    /// `docs/spec/graph.md`); none for a missing import that the graph does
+    /// not hold.
+    #[must_use]
+    pub fn missing_fails(&self, missing: Missing<'_, R>) -> Option<Fails> {
+        let offsets = self.sections.numbers(Section::MissingOffsets);
+        let range = between(offsets, place(missing.from.index()))?;
+        let names = self
+            .sections
+            .texts(Section::MissingNameOffsets, Section::MissingNameText);
+        let loads = self.sections.bytes(Section::MissingLoads);
+        let fails = self.sections.bytes(Section::MissingFails);
+        let at = range.into_iter().find(|at| {
+            names.text(*at) == Some(missing.name) && loads.get(*at) == Some(&missing.loads.byte())
+        })?;
+        Fails::of(*fails.get(at)?)
     }
 
     /// Returns how many missing imports the graph keeps.

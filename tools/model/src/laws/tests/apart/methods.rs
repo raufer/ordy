@@ -10,7 +10,15 @@ const GIVEN: &str = include_str!("../../../graph/given.rs");
 
 /// The methods of a graph that the brute-force reading may call: its plain
 /// accessors, each returning a list that the graph was given.
-const ACCESSORS: [&str; 5] = ["edges", "externals", "files", "tests", "units"];
+const ACCESSORS: [&str; 7] = [
+    "edges",
+    "externals",
+    "files",
+    "missing",
+    "named_files",
+    "tests",
+    "units",
+];
 
 /// Returns the name of each function of `impl Graph` in `text`, the model's
 /// graph.
@@ -40,11 +48,11 @@ fn calls(text: &str) -> Vec<String> {
 
 /// The brute-force reading calls no method of the model's graph but its plain accessors, in any of its five files, and each call of another planted in it is seen.
 ///
-/// Scenario: the methods of `impl Graph` are listed from `graph/given.rs`, as the crate is built from it; the texts of `brute.rs`, `hops.rs`, `sets.rs`, `spelled.rs` and `compared.rs` are read outside their `use` statements for a call of any of them but the five accessors that return what the graph was given. Then the reading of `brute.rs` is given three lines planted one at a time: a file's kind asked of the graph, the files of its sources graph, and a graph made by `Graph::new`.
+/// Scenario: the methods of `impl Graph` are listed from `graph/given.rs`, as the crate is built from it; the texts of `brute.rs`, `hops.rs`, `sets.rs`, `spelled.rs` and `compared.rs` are read outside their `use` statements for a call of any of them but the seven accessors that return what the graph was given. Then the reading of `brute.rs` is given three lines planted one at a time: a file's kind asked of the graph, the files of its sources graph, and a graph made by `Graph::new`.
 ///
 /// Expected behavior:
-/// - the graph lists the five accessors among more methods, `kind`, `sources` and `named` among them;
-/// - none of the five files calls a method of the graph but the five accessors;
+/// - the graph lists the seven accessors among more methods, `kind`, `sources` and `named` among them;
+/// - none of the five files calls a method of the graph but the seven accessors;
 /// - each planted line is a call of the method that it names: `kind`, then `sources` and `file_set`, then `new`.
 #[test]
 fn the_brute_force_reading_calls_no_method_of_the_graph_but_its_plain_accessors() {

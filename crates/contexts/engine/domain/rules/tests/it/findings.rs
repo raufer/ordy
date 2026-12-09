@@ -97,6 +97,10 @@ fn said(graph: &Graph<'_, Head>, rule: &Rule) -> Result<(Verdict, Vec<Said>), Un
             let hops = finding.chain.iter().map(|hop| match hop {
                 Hop::File(edge) => (path(edge.from), path(edge.to)),
                 Hop::External(edge) => (path(edge.from), name(edge.package)),
+                Hop::Missing(missing) => (
+                    path(missing.from),
+                    graph.written(*missing).unwrap_or_default().to_owned(),
+                ),
             });
             (
                 finding.code.to_owned(),

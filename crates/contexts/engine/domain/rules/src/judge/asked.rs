@@ -128,6 +128,15 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
         }
     }
 
+    /// Returns whether the universe numbered `universe` holds `file`.
+    pub(crate) fn holds(&self, universe: usize, file: FileId<R>) -> bool {
+        match self.universes.get(universe) {
+            Some((_, Some(files))) => files.holds_file(&self.graph, file),
+            Some((_, None)) => true,
+            None => false,
+        }
+    }
+
     /// Returns the set numbered `at`, a set of files and external
     /// packages.
     pub(crate) fn get(&self, at: usize) -> Option<&Set<R>> {
@@ -168,8 +177,9 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
         Ok(at)
     }
 
-    /// Returns the set of files and external packages that `selector`
-    /// names within the universe numbered `universe`, read at `signs`, with
+    /// Returns the set of files, external packages and missing names that
+    /// `selector` names within the universe numbered `universe`, read at
+    /// `signs`, with
     /// `binding` as the member in hand; asked anew, and kept nowhere.
     ///
     /// # Errors
@@ -192,7 +202,7 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
             Some(files) => selector.set_within(graph, signs, binding, files)?,
             None => selector.set(graph, signs, binding)?,
         };
-        Ok(Set::of_files(set.files(graph), set.externals()))
+        Ok(set.into_files(graph))
     }
 
     /// Returns the members of `subject` within the universe numbered

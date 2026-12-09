@@ -17,11 +17,12 @@ Owns:
 - **compared**: one rule's breaches of a head against its base's, `Compared`, each `Stated` with its `State`.
 - **unmatched**: what of a declaration names nothing on a head, `Unmatched`, gathered as `Declared`.
 - **on units**: what the unit graph shows of a rule, `OnUnits`.
-- **forbidden**: what a forbid's breach reaches or names beside its member, a file by its path or an external package by its dotted name, `Forbidden`.
+- **forbidden**: what a forbid's breach reaches or names beside its member, a file by its path, an external package by its dotted name or a missing name, `Forbidden`.
+- **misplaced**: where a rule holds missing names that this version does not read, `Misplaced`, its text the refusal's reason.
 
 Reads from below: view, closure, component, selector, set, witness, hop, edge, edge into an external package, certain, possible, point, follows, alignment and packages paired, as [`graph`](../graph/AGENTS.md) defines them.
 
-Reads from the specification: rule, form, forbid, acyclic, subject, member, grain, universe, breach, identity, proof, chain, cycle, reading, strict, lenient, verdict (kept, possibly broken, broken), position, sign (`Holds`), unit graph, cut (`Cut`), base, head, new, owed, paid and cause, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) defines them; external package, as `docs/spec/graph.md` does; set to avoid, as `docs/spec/selector.md` does; finding (`Finding`), mode, span (`Span`) and fingerprint, as `docs/spec/record.md` does.
+Reads from the specification: rule, form, forbid, acyclic, subject, member, grain, universe, breach, identity, proof, chain, cycle, reading, strict, lenient, verdict (kept, possibly broken, broken), position, sign (`Holds`), unit graph, cut (`Cut`), base, head, new, owed, paid and cause, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) defines them; external package, as `docs/spec/graph.md` does; set to avoid and missing name, as `docs/spec/selector.md` does; finding (`Finding`), mode, span (`Span`) and fingerprint, as `docs/spec/record.md` does.
 
 Never says: selection, contract, measure; a parser's node; the name of a packaging tool.
 

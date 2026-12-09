@@ -20,6 +20,8 @@ impl Display for Node {
             Self::Path(path) => quoted(formatter, "", &format!("//{path}")),
             Self::Unit(name) => quoted(formatter, "unit:", name),
             Self::External(name) => quoted(formatter, "ext:", name),
+            Self::Missing(None) => formatter.write_str("missing:"),
+            Self::Missing(Some(name)) => quoted(formatter, "missing:", name),
             Self::Kind(Kind::Source) => formatter.write_str("kind:source"),
             Self::Kind(Kind::Test) => formatter.write_str("kind:test"),
             Self::Member => formatter.write_str("self"),

@@ -4,13 +4,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
+use super::lookup::Stands;
 use super::order::Group;
 use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statement::{Asked, Statement};
 use super::walk::Way;
 use crate::build::Builder;
 use crate::edge::{Certainty, Loads};
+use crate::graph::Fails;
 use crate::name::first_part;
+use facts::Raised;
 
 /// What one import gives over the orders that count: each edge by the
 /// file that it goes to, its label and its certainty; each external
@@ -23,6 +26,34 @@ pub(super) struct Folded {
     pub(super) external: Vec<String>,
     /// The missing imports, each by its name.
     pub(super) missing: Vec<String>,
+    /// Whether some way looks the missing part up in a module (2.61).
+    pub(super) in_a_module: bool,
+    /// The class that the statement's failure raises: a plain
+    /// `ImportError` where it raises one on some way (2.60).
+    pub(super) raised: Raised,
+    /// The files loaded on the way of each way on which the statement
+    /// writes its missing import, each once (2.22, 2.62).
+    pub(super) on_the_way: Vec<usize>,
+}
+
+/// A missing import of one statement, given to the builder once every
+/// file is read, so that whether a file on its way reaches one that
+/// installs names is known (2.62): its file's place, its name, its hop
+/// word, its line, how it fails as far as the statement says, and the
+/// files loaded on its way.
+pub(super) struct Pending {
+    /// The place of the file whose statement writes it.
+    pub(super) file: usize,
+    /// Its name.
+    pub(super) name: String,
+    /// Its hop word.
+    pub(super) loads: Loads,
+    /// The line on which the statement starts.
+    pub(super) line: Option<NonZeroU32>,
+    /// How it fails, as far as the statement says.
+    pub(super) fails: Fails,
+    /// The files loaded on its way.
+    pub(super) on_the_way: Vec<usize>,
 }
 
 /// What a statement that fails writes on one way (2.26, 2.27).
@@ -134,6 +165,9 @@ pub(super) fn folded<'ways>(
     let mut sure: Option<Vec<usize>> = None;
     let mut fails = true;
     let (mut external, mut missing) = (BTreeSet::new(), false);
+    let mut in_a_module = false;
+    let mut raised = Raised::ModuleNotFoundError;
+    let mut on_the_way: BTreeSet<usize> = BTreeSet::new();
     for (module, way) in ways {
         let gave = gave(way, module, asked, asks);
         // The file named is the file of one prefix, and of the others a
@@ -158,7 +192,12 @@ pub(super) fn folded<'ways>(
         });
         match gave.writes {
             None => fails = false,
-            Some(Writes::Missing) => missing = true,
+            Some(Writes::Missing) => {
+                missing = true;
+                in_a_module |= matches!(way.part, Some(Stands::Module(_)));
+                raised = raised.max(raises(way, asked));
+                on_the_way.extend(every.iter().chain(way.some.iter()).copied());
+            }
             Some(Writes::External(package)) => {
                 external.insert(package);
             }
@@ -180,6 +219,26 @@ pub(super) fn folded<'ways>(
         missing: std::iter::once(asked.name.clone())
             .filter(|_| writes_missing)
             .collect(),
+        in_a_module: writes_missing && in_a_module,
+        raised,
+        on_the_way: on_the_way.into_iter().filter(|_| writes_missing).collect(),
+    }
+}
+
+/// Returns the class that Python raises where the import of `asked` fails
+/// closed on `way` (2.60): a plain `ImportError` for a relative name that
+/// goes beyond the top of its package, which the graph keeps with its dots
+/// in front, and for `from a.b import c` where `a.b` is found and lacks
+/// `c`; `ModuleNotFoundError` where a module that the statement asks for is
+/// found nowhere.
+fn raises(way: &Way, asked: &Asked<'_>) -> Raised {
+    let parts = asked.name.split('.').count();
+    let beyond = asked.name.starts_with('.');
+    let lacks_the_name = asked.from.is_some() && way.lacks.is_some_and(|taken| taken + 1 == parts);
+    if beyond || lacks_the_name {
+        Raised::ImportError
+    } else {
+        Raised::ModuleNotFoundError
     }
 }
 
@@ -205,7 +264,7 @@ impl Folded {
     pub(super) fn put(
         &self,
         builder: &mut Builder,
-        edges: &mut Edges,
+        (edges, pending): (&mut Edges, &mut Vec<Pending>),
         from: (&str, usize),
         statement: &Statement<'_>,
     ) {
@@ -215,8 +274,25 @@ impl Folded {
             builder.external(path, package, statement.loads, line);
             builder.statement_entering(path, package, statement.at);
         }
+        let [not_found, plain] = statement.caught;
+        let fails = Fails {
+            caught: match self.raised {
+                Raised::ModuleNotFoundError => not_found,
+                Raised::ImportError => plain,
+            },
+            in_a_module: self.in_a_module,
+            raised: self.raised,
+            installed: false,
+        };
         for name in &self.missing {
-            builder.missing(path, name, statement.loads, line);
+            pending.push(Pending {
+                file: place,
+                name: name.clone(),
+                loads: statement.loads,
+                line,
+                fails,
+                on_the_way: self.on_the_way.clone(),
+            });
             builder.statement_missing(path, statement.at);
         }
         for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {

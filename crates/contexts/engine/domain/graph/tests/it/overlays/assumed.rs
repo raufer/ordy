@@ -10,6 +10,7 @@ use ordy_graph::{
 };
 
 use crate::drawn::{Content, hop_word};
+use ordy_graph::Fails;
 
 /// The label of an import statement, which an import added is known by.
 pub(crate) const STATEMENT: &str = "import statement";
@@ -154,7 +155,13 @@ pub(crate) fn lined(content: &Content, rng: &mut Rng) -> Result<Snapshot, BuildE
         builder.external(path, root, hop_word(*loads), drawn_line(rng));
     }
     for (path, name, loads) in &content.missing {
-        builder.missing(path, name, hop_word(*loads), drawn_line(rng));
+        builder.missing(
+            path,
+            name,
+            hop_word(*loads),
+            drawn_line(rng),
+            Fails::default(),
+        );
     }
     builder.freeze()
 }
@@ -195,7 +202,7 @@ pub(crate) fn rebuilt(
         }
         for missing in graph.missing_from(file) {
             let line = graph.missing_line(missing);
-            builder.missing(path, missing.name, missing.loads, line);
+            builder.missing(path, missing.name, missing.loads, line, Fails::default());
         }
     }
     for unit in graph.units() {

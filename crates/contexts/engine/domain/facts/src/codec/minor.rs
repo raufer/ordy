@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The facts as each minor writes them: minor 0's fields, then the lists
-//! that minor 1 appends after them, then the list that minor 2 appends, so
-//! that the reader reads the bytes of each minor.
+//! that minor 1 appends after them, then the list that minor 2 appends, then
+//! the list that minor 3 appends, so that the reader reads the bytes of each
+//! minor.
 
 use serde::Deserialize;
 
 use crate::file::{
-    Chain, Definition, Enclosure, Facts, Fixture, Folded, Header, Import, Literal, Names, Pragma,
-    Request,
+    Catching, Chain, Definition, Enclosure, Facts, Fixture, Folded, Header, Import, Literal, Names,
+    Pragma, Request,
 };
 
 /// Holds what minor 0 writes: the facts' fields up to `all`, in the order of
@@ -54,9 +55,19 @@ pub(super) struct Minor2 {
     folded: Vec<Folded>,
 }
 
-/// Returns the facts that minor 0's fields, minor 1's lists and minor 2's
-/// list hold together.
-pub(super) fn joined(minor0: Minor0, minor1: Minor1, minor2: Minor2) -> Facts {
+/// Holds what minor 3 appends after minor 2's list, in the order of
+/// [`Facts`]: empty in the bytes of an earlier minor, which do not write it.
+#[derive(Default, Deserialize)]
+pub(super) struct Minor3 {
+    /// The `try` clauses that catch an import's failure.
+    catching: Vec<Catching>,
+    /// Whether the file installs names at load.
+    installs: bool,
+}
+
+/// Returns the facts that minor 0's fields, minor 1's lists, minor 2's
+/// list and minor 3's list hold together.
+pub(super) fn joined(minor0: Minor0, minor1: Minor1, minor2: Minor2, minor3: Minor3) -> Facts {
     Facts {
         header: minor0.header,
         enclosures: minor0.enclosures,
@@ -71,5 +82,7 @@ pub(super) fn joined(minor0: Minor0, minor1: Minor1, minor2: Minor2) -> Facts {
         pytest_plugins: minor1.pytest_plugins,
         pragmas: minor1.pragmas,
         folded: minor2.folded,
+        catching: minor3.catching,
+        installs: minor3.installs,
     }
 }

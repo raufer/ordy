@@ -93,7 +93,7 @@ impl Universe {
             .iter()
             .filter(|node| match node {
                 Named::File(path) => files.contains(path),
-                Named::External(_) => true,
+                Named::External(_) | Named::Missing(_) => true,
             })
             .cloned()
             .collect()

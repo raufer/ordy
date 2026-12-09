@@ -64,6 +64,7 @@ fn rewritten(set: &Selector, at: &dyn Fn(Selector) -> Selector) -> Selector {
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => set.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),
@@ -182,7 +183,7 @@ fn first_package(graph: &Graph, set: Set) -> Set {
             nodes
                 .into_iter()
                 .filter(|node| match node {
-                    Node::File(_) => true,
+                    Node::File(_) | Node::Missing(_) => true,
                     Node::External(name) => Some(name) == first,
                 })
                 .collect(),

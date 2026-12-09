@@ -59,8 +59,9 @@ pub(crate) struct Content<'given> {
     /// keeps its line.
     pub(crate) entering: Vec<(u32, u32, u8, u32)>,
     /// The missing imports: the file, the name and the byte of the hop
-    /// word, rising, none twice, each with the number that keeps its line.
-    pub(crate) missing: Vec<(u32, &'given str, u8, u32)>,
+    /// word, rising, none twice, each with the number that keeps its line
+    /// and the byte of how it fails.
+    pub(crate) missing: Vec<(u32, &'given str, u8, u32, u8)>,
 }
 
 /// Returns the snapshot of `content`; none where a list of it is longer
@@ -76,11 +77,7 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     let unit_names: Vec<&str> = content.units.iter().map(|(name, _)| *name).collect();
     let unit_sizes = content.units.iter().map(|(_, members)| members.len());
     let module_names: Vec<&str> = content.modules.iter().map(|(name, _)| *name).collect();
-    let missing_names: Vec<&str> = content
-        .missing
-        .iter()
-        .map(|(_, name, _, _)| *name)
-        .collect();
+    let missing_names: Vec<&str> = content.missing.iter().map(|(_, name, ..)| *name).collect();
     let entering = content.entering.iter();
     let missing = content.missing.iter();
 
@@ -111,10 +108,11 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     writer.numbers(entering.clone().map(|(.., line)| *line));
     writer.offsets(degrees(files, missing.clone().map(|(file, ..)| *file)).into_iter())?;
     writer.offsets(missing_names.iter().map(|name| name.len()))?;
-    writer.numbers(missing.clone().map(|(.., line)| *line));
+    writer.numbers(missing.clone().map(|(_, _, _, line, _)| *line));
     writer.bytes(content.kinds.iter().map(|kind| kind.byte()));
     writer.bytes(entering.map(|(_, _, loads, _)| *loads));
-    writer.bytes(missing.map(|(_, _, loads, _)| *loads));
+    writer.bytes(missing.clone().map(|(_, _, loads, ..)| *loads));
+    writer.bytes(missing.map(|(.., fails)| *fails));
     writer.texts(&content.paths);
     writer.texts(&content.labels);
     writer.texts(&unit_names);

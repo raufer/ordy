@@ -37,4 +37,4 @@ pub use place::Place;
 pub use pragma::Pragma;
 pub use pytest::{Autouse, Fixture, FixtureName, FixtureValue, Request, Requested};
 pub use string::Literal;
-pub use within::{Body, Clause, Enclosure, Guard, Within};
+pub use within::{Body, Catches, Catching, Clause, Enclosure, Guard, Raised, Within};

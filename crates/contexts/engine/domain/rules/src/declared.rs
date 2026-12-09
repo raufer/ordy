@@ -64,6 +64,7 @@ pub fn declared<R: Role>(rule: &Rule, head: &Graph<'_, R>) -> Result<Declared, U
             Position::Path(path) => Some((position, Unmatched::Path(path.to_owned()))),
             Position::Unit(name) => Some((position, Unmatched::Unit(name.to_owned()))),
             Position::External(_)
+            | Position::Missing(_)
             | Position::Kind(_)
             | Position::Member
             | Position::Siblings

@@ -86,9 +86,11 @@ pub(super) fn patterns(set: &Selector) -> Vec<Unmatched> {
     match set {
         Selector::Paths(paths) => paths.iter().cloned().map(Unmatched::Path).collect(),
         Selector::Unit(name) => vec![Unmatched::Unit(name.clone())],
-        Selector::Kind(_) | Selector::External(_) | Selector::Member | Selector::Siblings => {
-            Vec::new()
-        }
+        Selector::Kind(_)
+        | Selector::External(_)
+        | Selector::Missing(_)
+        | Selector::Member
+        | Selector::Siblings => Vec::new(),
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => [patterns(one), patterns(other)].concat(),
@@ -128,7 +130,9 @@ pub(super) fn an_atom_names(set: &Selector, graph: &Graph, file: &File) -> bool 
             .iter()
             .any(|unit| globbed(name, &unit.name) && unit.files.contains(file)),
         Selector::Kind(kind) => kind_of(graph, file) == *kind,
-        Selector::External(_) | Selector::Member | Selector::Siblings => false,
+        Selector::External(_) | Selector::Missing(_) | Selector::Member | Selector::Siblings => {
+            false
+        }
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => {
@@ -150,6 +154,46 @@ pub(super) fn an_atom_names(set: &Selector, graph: &Graph, file: &File) -> bool 
 
 /// The external packages of a set, by their dotted names.
 pub(super) type Packages = BTreeSet<String>;
+
+/// Returns the missing names of the set that `selector` names, of those
+/// that files of the universe write at any point, `written` giving them:
+/// a `missing:` names those of its dotted name and under it by whole
+/// parts, or every one where it is bare; a union, an intersection and a
+/// difference join them as sets; and every other selector names none,
+/// `files` dropping them (1.16, 1.17, 2.1 to 2.3 and 7.4 of the selector
+/// page).
+pub(super) fn missing_names(selector: &Selector, written: &Leaving) -> Packages {
+    let of = |part: &Selector| missing_names(part, written);
+    match selector {
+        Selector::Missing(prefix) => written
+            .iter()
+            .map(|(_, name)| name)
+            .filter(|name| {
+                prefix.as_ref().is_none_or(|prefix| {
+                    let (prefix, name): (Vec<&str>, Vec<&str>) =
+                        (prefix.split('.').collect(), name.split('.').collect());
+                    name.len() >= prefix.len() && name.iter().zip(&prefix).all(|(a, b)| a == b)
+                })
+            })
+            .cloned()
+            .collect(),
+        Selector::Union(one, other) => of(one).union(&of(other)).cloned().collect(),
+        Selector::Intersection(one, other) => of(one).intersection(&of(other)).cloned().collect(),
+        Selector::Difference(one, other) => of(one).difference(&of(other)).cloned().collect(),
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::External(_)
+        | Selector::Reach(..)
+        | Selector::Dependents(..)
+        | Selector::Imports(..)
+        | Selector::Importers(..)
+        | Selector::Units(_)
+        | Selector::Files(_)
+        | Selector::Member
+        | Selector::Siblings => Packages::new(),
+    }
+}
 
 /// Returns the files of the set that `selector` names on `graph`, read as
 /// `reading` gives, with `hand` as the member in hand, as [`nodes`] gives
@@ -178,9 +222,11 @@ pub(super) fn nodes(
     let of = |part: &Selector| nodes(part, graph, reading, hand);
     let none = || (Files::new(), Packages::new());
     let parts = match selector {
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) | Selector::External(_) => {
-            [none(), none()]
-        }
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::External(_)
+        | Selector::Missing(_) => [none(), none()],
         Selector::Union(one, other) | Selector::Intersection(one, other) => [of(one)?, of(other)?],
         Selector::Difference(one, other) => [
             of(one)?,
@@ -223,6 +269,7 @@ pub(super) fn nodes(
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Units(_)
         | Selector::Files(_)
         | Selector::Union(..)
@@ -301,7 +348,7 @@ fn holds(
         Selector::Units(_) => graph.units().iter().any(|unit| {
             unit.files.contains(file) && unit.files.iter().any(|held| one.0.contains(held))
         }),
-        Selector::External(_) => false,
+        Selector::External(_) | Selector::Missing(_) => false,
     }
 }
 
@@ -353,7 +400,8 @@ fn holds_package(
         | Selector::Siblings
         | Selector::Importers(..)
         | Selector::Units(_)
-        | Selector::Files(_) => false,
+        | Selector::Files(_)
+        | Selector::Missing(_) => false,
     }
 }
 

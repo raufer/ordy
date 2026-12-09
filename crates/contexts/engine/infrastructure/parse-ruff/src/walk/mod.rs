@@ -8,9 +8,11 @@
 //! comprehension keeps for itself in `own.rs`; `every.rs` looks at every
 //! expression of a statement, for the dotted strings of `strings.rs`, the
 //! chains of `chains.rs` and the calls of `pytest.rs`, which reads the
-//! fixtures and the requests of a `def` too; and `shape.rs` names the few
-//! shapes of an expression that the others tell apart.
+//! fixtures and the requests of a `def` too; `caught.rs` says which `try`
+//! clauses catch an import's failure; and `shape.rs` names the few shapes of
+//! an expression that the others tell apart.
 
+mod caught;
 mod chains;
 mod definitions;
 mod every;

@@ -70,7 +70,8 @@ const OUTSIDE: [&str; 5] = ["google", "google.cloud", "googleapis", "httpx", "ab
 /// drawn as [`edge`] draws one; an edge from a file into a package of
 /// `PACKAGES` once in six, with a hop word of [`edge`]'s; each file in one
 /// of three units or in none, each as likely, a unit that holds none once in
-/// two left out; and each file a test file once in four.
+/// two left out; each file a test file once in four; and its missing
+/// imports, as `missing.rs` draws them.
 #[must_use]
 pub fn tree(random: &mut Random, mix: Mix) -> Graph {
     let files: Vec<String> = FILES
@@ -103,7 +104,7 @@ pub fn tree(random: &mut Random, mix: Mix) -> Graph {
     units.retain(|unit| !unit.files.is_empty() || random.one_in(2));
     let tests = files.iter().filter(|_| random.one_in(4)).cloned().collect();
     let graph = Graph::unchecked(files, edges, units).tested(tests);
-    graph.leading_out(externals)
+    super::missing::missing(graph.leading_out(externals))
 }
 
 /// Returns an edge from `file` into `package`, its hop word drawn as
@@ -303,6 +304,7 @@ fn widened(random: &mut Random, graph: &Graph, set: &Selector) -> Selector {
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => set.clone(),
         Selector::Union(one, other) => {

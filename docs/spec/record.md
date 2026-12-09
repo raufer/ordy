@@ -53,7 +53,7 @@ A **finding** is one breach that a run found (2.1 of [`rules.md`](rules.md)), as
 | `chain` | list | always | The breach's chain (3.6 of [`graph.md`](graph.md)), as one **hop** for each of its edges, in the route's order. The list is empty for a breach whose proof is no chain. |
 | `why` | text | when the rule says why it holds | Why the rule holds, as its author wrote it. |
 | `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it. |
-| `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file or the external package that it reaches or names (1.30 of [`rules.md`](rules.md)); for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
+| `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file or the external package that it reaches or names (1.30 of [`rules.md`](rules.md)), or the missing name that it writes (1.37 of [`rules.md`](rules.md)); for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
 
 A hop, the one shape of a hop wherever a chain is shown, as in the result of `why` (section 2 of [`questions.md`](questions.md)):
 
@@ -61,7 +61,7 @@ A hop, the one shape of a hop wherever a chain is shown, as in the result of `wh
 |---|---|---|
 | `file` | text | The path of the file that the edge goes from. |
 | `line` | whole number | The line of `file`, from `1`, that states the edge (3.12 of [`graph.md`](graph.md)). A record's hop always holds it, since every edge read from a codebase keeps its line; the result of `why` leaves it out of a hop whose edge keeps none. |
-| `imports` | text | The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into (3.17 of [`graph.md`](graph.md)). |
+| `imports` | text | The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into (3.17 of [`graph.md`](graph.md)); for the one hop of a breach of a missing name, `missing:` and the name that its missing import writes (1.37 of [`rules.md`](rules.md)). |
 | `edge` | text | `certain` or `possible` (2.2 of [`graph.md`](graph.md)). |
 | `when` | text | The edge's hop word, `at import`, `later` or `for types only` (2.6 of [`graph.md`](graph.md)). |
 | `mechanism` | text | The label of the edge's mechanism (2.7 of [`graph.md`](graph.md)), such as `import statement`. |

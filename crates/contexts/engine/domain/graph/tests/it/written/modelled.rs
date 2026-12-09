@@ -4,11 +4,11 @@
 use std::num::NonZeroU32;
 
 use facts::{
-    Body, Change, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts, Header,
-    Names, ParseStatus, Place, Within,
+    Body, Catches, Catching, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent,
+    Extractor, Facts, Guard, Header, Names, ParseStatus, Place, Within,
 };
 use model::graph::Loads;
-use model::written::{Found, Rooted, package};
+use model::written::{Caught, Found, Rooted, package};
 use model::{Imported, Origin};
 use ordy_graph::{Kind, LazyMode};
 
@@ -141,15 +141,22 @@ impl Statement {
     }
 
     /// Returns the import as the model takes it, with its hop word, the
-    /// line on which its statement starts, and the name that it binds at
-    /// the top level of its file.
-    pub(crate) fn as_modelled(&self) -> model::Import {
+    /// line on which its statement starts, the name that it binds at the
+    /// top level of its file, and whether it is caught: in the `try`
+    /// clause of the file at the place `file`, where that clause catches
+    /// (2.60).
+    pub(crate) fn as_modelled(&self, file: usize) -> model::Import {
         model::Import {
             imported: self.imported.clone(),
             loads: self.loads(),
             statement: None,
             line: self.line,
             binds: self.binds().map(str::to_owned),
+            caught: if self.stands == Stands::Try {
+                Written::catches(file)
+            } else {
+                Caught::Nothing
+            },
         }
     }
 
@@ -299,6 +306,7 @@ impl Written {
                     .map(|import| import.as_facts(&mut enclosures))
                     .collect();
                 let definitions = definitions(file, &mut enclosures);
+                let catching = catching(file, &enclosures);
                 Facts {
                     header: Header {
                         extractor: Extractor::new(1),
@@ -318,9 +326,31 @@ impl Written {
                     pytest_plugins: Vec::new(),
                     pragmas: Vec::new(),
                     folded: Vec::new(),
+                    catching,
+                    installs: Self::installs(file),
                 }
             })
             .collect()
+    }
+
+    /// Returns which failures the `try` clause of the file at the place
+    /// `file` among the paths catches: none for a file at a place that is
+    /// a multiple of three, every one, as a handler of `ImportError`
+    /// catches, for the next, and those that raise `ModuleNotFoundError`
+    /// alone for the one after.
+    pub(crate) const fn catches(file: usize) -> Caught {
+        match file % 3 {
+            0 => Caught::Nothing,
+            1 => Caught::ImportError,
+            _ => Caught::ModuleNotFoundError,
+        }
+    }
+
+    /// Returns whether the file at the place `file` among the paths
+    /// installs names (2.62): one at a place that is 3 past a multiple of
+    /// four, so that no draw moves.
+    pub(crate) const fn installs(file: usize) -> bool {
+        file % 4 == 3
     }
 
     /// Returns the kind drawn for the file at `path`: a test file under a
@@ -351,6 +381,13 @@ impl Written {
             found: self.found(),
             imports: Vec::new(),
             binds: binds.collect(),
+            installs: self
+                .paths
+                .iter()
+                .enumerate()
+                .filter(|(file, _)| Self::installs(*file))
+                .map(|(_, path)| path.clone())
+                .collect(),
         }
     }
 
@@ -363,12 +400,30 @@ impl Written {
             .paths
             .iter()
             .zip(&self.imports)
-            .flat_map(|(path, imports)| {
+            .enumerate()
+            .flat_map(|(file, (path, imports))| {
                 imports
                     .iter()
-                    .map(move |import| (path.clone(), import.as_modelled()))
+                    .map(move |import| (path.clone(), import.as_modelled(file)))
             })
             .collect();
         codebase
     }
+}
+
+/// Returns the `try` clauses among `enclosures`, those of the file at the
+/// place `file`, each catching as [`Written::catches`] says.
+fn catching(file: usize, enclosures: &[Enclosure]) -> Vec<Catching> {
+    let attempt = Within::Guard(Guard::Try(Clause::Try { finally: false }));
+    let catches = match Written::catches(file) {
+        Caught::Nothing => return Vec::new(),
+        Caught::ModuleNotFoundError => Catches::ModuleNotFoundError,
+        Caught::ImportError => Catches::ImportError,
+    };
+    enclosures
+        .iter()
+        .zip(0..)
+        .filter(|(enclosure, _)| enclosure.within == attempt)
+        .map(|(_, clause)| Catching { clause, catches })
+        .collect()
 }

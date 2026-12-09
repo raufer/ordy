@@ -133,7 +133,7 @@ impl Place {
             Self::Option => &["when", "avoiding"],
             Self::Point => &["at-import", "loaded", "mentioned"],
             Self::Kind => &["source", "test"],
-            Self::Prefix => &["unit", "ext", "kind"],
+            Self::Prefix => &["unit", "ext", "kind", "missing"],
         }
     }
 

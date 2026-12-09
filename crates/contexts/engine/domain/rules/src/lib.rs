@@ -94,6 +94,6 @@ pub use compare::{Compared, State, Stated, compare};
 pub use declared::{Declared, Unmatched, declared};
 pub use finding::{Finding, Mode, Span, findings};
 pub use judge::{OnUnits, judge, judge_all, judge_all_without, on_units};
-pub use rule::{Forbids, Form, Grain, Named, Rule, Subject, Universe};
+pub use rule::{Forbids, Form, Grain, Misplaced, Named, Rule, Subject, Universe};
 pub use sign::{Holds, holds};
 pub use verdict::{Judgment, Verdict};

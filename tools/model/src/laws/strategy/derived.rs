@@ -100,8 +100,9 @@ pub fn changed(random: &mut Random, graph: &Graph) -> Graph {
 }
 
 /// Returns `graph` with its files, its edges, its units, each unit's files
-/// and its test files each put in a random order: the same graph, given
-/// otherwise.
+/// and its test files each put in a random order, and its missing imports
+/// and module names in one of a stream of their own, as `missing.rs`
+/// draws one: the same graph, given otherwise.
 #[must_use]
 pub fn shuffled(random: &mut Random, graph: &Graph) -> Graph {
     let mut files = graph.files().to_vec();
@@ -117,9 +118,12 @@ pub fn shuffled(random: &mut Random, graph: &Graph) -> Graph {
     random.shuffle(&mut tests);
     let mut externals = graph.externals().to_vec();
     random.shuffle(&mut externals);
+    let mut missing = graph.missing().to_vec();
+    super::missing::stream_of(&files).shuffle(&mut missing);
     Graph::unchecked(files, edges, units)
         .tested(tests)
         .leading_out(externals)
+        .writing(missing, graph.named_files().clone())
 }
 
 /// Returns `graph` with each of its files left out once in four: the files

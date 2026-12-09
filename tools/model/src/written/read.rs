@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, and the names that several files bear: each import read on every order of the roots that counts, and the outcomes folded (2.21 to 2.27, 2.29 to 2.35, 2.53 and 2.56 to 2.58 of `docs/spec/graph.md`).
+//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, each missing import with how it fails, and the names that several files bear: each import read on every order of the roots that counts, and the outcomes folded (2.21 to 2.27, 2.29 to 2.35, 2.53 and 2.56 to 2.62 of `docs/spec/graph.md`).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,7 +9,7 @@ use crate::graph::{Certainty, Edge, External, File, IMPORT_STATEMENT, Loads};
 
 use super::borne::{Borne, borne};
 use super::certainty::certainty;
-use super::codebase::{Codebase, Import, Imported};
+use super::codebase::{Codebase, Import, Imported, Raised};
 use super::lookup::{Given, Lookup, Reading, Walker};
 
 /// The label of an edge to a package that Python loads on the way to the
@@ -60,6 +60,28 @@ pub struct Missing {
     pub loads: Loads,
 }
 
+/// How a missing import fails (2.60 to 2.62): whether each statement that
+/// writes it is caught, whether, for one of them on an order that counts,
+/// the part that gives nothing is looked up in a module, the class that
+/// its failure raises, and whether a file on its way reaches one that
+/// installs names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Fails {
+    /// Whether every statement that writes it stands in a `try` clause
+    /// that catches the class that its failure raises (2.60).
+    pub caught: bool,
+    /// Whether the part that gives nothing is looked up in a module, for
+    /// a statement that writes it on an order that counts (2.61).
+    pub in_a_module: bool,
+    /// The class that its failure raises: a plain `ImportError` where a
+    /// statement that writes it raises one on some order (2.60).
+    pub raised: Raised,
+    /// Whether a file that Python loads on the way to its missing part,
+    /// for a statement that writes it on an order that counts, reaches at
+    /// import a file that installs names, itself among them (2.62).
+    pub installed: bool,
+}
+
 /// A statement of a file that writes a missing import: one for each
 /// statement and each missing import that it writes, kept beside the
 /// missing imports so that the statements that write them can be counted
@@ -100,8 +122,12 @@ pub struct AsRead {
     /// line of the statements that give it (2.32).
     pub external_lines: BTreeMap<External, NonZeroU32>,
     /// The line that each missing import keeps: the least line of the
-    /// statements that write it (2.35).
+    /// statements that write it and are not caught, or, where each is
+    /// caught, of them all (2.35).
     pub missing_lines: BTreeMap<Missing, NonZeroU32>,
+    /// How each missing import fails (2.60, 2.61). Every missing import
+    /// of the reading has an entry.
+    pub missing_fails: BTreeMap<Missing, Fails>,
     /// Each dotted name that several files bear, with those files and
     /// with which way it is (2.53).
     pub borne: BTreeMap<String, Borne>,
@@ -135,8 +161,10 @@ fn keep_line<K: Ord>(lines: &mut BTreeMap<K, NonZeroU32>, kept: K, line: NonZero
 
 /// What a statement that fails writes on one order (2.26, 2.27).
 enum Writes {
-    /// A missing import, by its name.
-    Missing(String),
+    /// A missing import, by its name, whether the part that gives nothing
+    /// is looked up in a module (2.61), the class that the failure raises
+    /// (2.60), and the files loaded on the way (2.62).
+    Missing(String, bool, Raised, Vec<File>),
     /// An edge into an external package, by the package's name.
     External(String),
 }
@@ -169,7 +197,22 @@ fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> G
         }
         (Given::Package, _) => None,
         (Given::Nothing, Some(package)) => Some(Writes::External(package.clone())),
-        (Given::Nothing, None) if looked.first => Some(Writes::Missing(reading.name.clone())),
+        (Given::Nothing, None) if looked.first => {
+            let parts = reading.name.split('.').count();
+            let lacks_the_name =
+                reading.ends_with_the_imported && looked.lacking.is_some_and(|at| at + 1 == parts);
+            let raised = if lacks_the_name {
+                Raised::ImportError
+            } else {
+                Raised::ModuleNotFoundError
+            };
+            Some(Writes::Missing(
+                reading.name.clone(),
+                looked.in_a_module,
+                raised,
+                looked.on_the_way.clone(),
+            ))
+        }
         (Given::Nothing, None) => {
             let root = reading.name.split('.').next().unwrap_or_default();
             Some(Writes::External(root.to_owned()))
@@ -183,9 +226,18 @@ fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> G
 impl AsRead {
     /// Keeps the missing import `name` that `import`, written in `file` as
     /// `statement`, writes (2.27): once for its file, its name and its hop
-    /// word, with the least line of the statements that write it (2.35),
-    /// and the statement beside it.
-    fn write(&mut self, file: &File, import: &Import, statement: Statement, name: String) {
+    /// word, with the least line of the statements that write it and are
+    /// not caught, or, where each is caught, of them all (2.35), as caught
+    /// where each of them is (2.60), as looked up in a module where one of
+    /// them is (2.61), each statement failing as `fails` says, and the
+    /// statement beside it. Whether it is installed is kept once every
+    /// import is read (2.62).
+    fn write(
+        &mut self,
+        (file, import, statement): (&File, &Import, Statement),
+        name: String,
+        fails: Fails,
+    ) {
         self.writing.insert(Writing {
             file: file.clone(),
             name: name.clone(),
@@ -196,8 +248,70 @@ impl AsRead {
             name,
             loads: import.loads,
         };
-        keep_line(&mut self.missing_lines, missing.clone(), import.line);
+        match self.missing_fails.get(&missing).map(|held| held.caught) {
+            Some(true) if !fails.caught => {
+                self.missing_lines.insert(missing.clone(), import.line);
+            }
+            Some(false) if fails.caught => {}
+            _ => keep_line(&mut self.missing_lines, missing.clone(), import.line),
+        }
+        self.missing_fails
+            .entry(missing.clone())
+            .and_modify(|held| {
+                held.caught &= fails.caught;
+                held.in_a_module |= fails.in_a_module;
+                held.raised = held.raised.max(fails.raised);
+                held.installed |= fails.installed;
+            })
+            .or_insert(fails);
         self.missing.insert(missing);
+    }
+
+    /// Keeps what `import`, written in `file` as `statement`, writes where
+    /// it fails on every outcome `gave` (2.58): each external package that
+    /// one outcome names, or, where none names any, its missing imports,
+    /// each with the files loaded on its way kept in `on_the_way` (2.62).
+    fn fail(
+        &mut self,
+        (file, import, statement): (&File, &Import, Statement),
+        gave: &[Gave<'_>],
+        on_the_way: &mut BTreeMap<Missing, BTreeSet<File>>,
+    ) {
+        let mut external = BTreeSet::new();
+        let mut missing: BTreeMap<String, (bool, Raised, BTreeSet<File>)> = BTreeMap::new();
+        for writes in gave.iter().filter_map(|one| one.writes.as_ref()) {
+            match writes {
+                Writes::External(package) => {
+                    external.insert(package.clone());
+                }
+                Writes::Missing(name, in_a_module, raised, loaded) => {
+                    let held = missing.entry(name.clone()).or_default();
+                    held.0 |= *in_a_module;
+                    held.1 = held.1.max(*raised);
+                    held.2.extend(loaded.iter().cloned());
+                }
+            }
+        }
+        for package in &external {
+            self.enter(file, import, statement, package.clone());
+        }
+        for (name, (in_a_module, raised, loaded)) in
+            missing.into_iter().filter(|_| external.is_empty())
+        {
+            let fails = Fails {
+                caught: import.caught.covers(raised),
+                in_a_module,
+                raised,
+                installed: false,
+            };
+            let written = Missing {
+                file: file.clone(),
+                name: name.clone(),
+                loads: import.loads,
+            };
+            on_the_way.entry(written).or_default().extend(loaded);
+            self.write((file, import, statement), name, fails);
+        }
     }
 
     /// Keeps the edge from `file` into the external package `package`,
@@ -310,6 +424,7 @@ pub fn read(codebase: &Codebase) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Kept> = BTreeMap::new();
     let mut read = AsRead::default();
     let mut lookups: BTreeMap<&File, Lookup<'_>> = BTreeMap::new();
+    let mut on_the_way: BTreeMap<Missing, BTreeSet<File>> = BTreeMap::new();
     let statements = statements(codebase);
     for ((file, import), statement) in codebase.imports.iter().zip(statements) {
         let lookup = lookups
@@ -318,7 +433,13 @@ pub fn read(codebase: &Codebase) -> AsRead {
         let on_each = match lookup.read(&import.imported) {
             Ok(on_each) => on_each,
             Err(written) => {
-                read.write(file, import, statement, written);
+                let fails = Fails {
+                    caught: import.caught.covers(Raised::ImportError),
+                    in_a_module: false,
+                    raised: Raised::ImportError,
+                    installed: false,
+                };
+                read.write((file, import, statement), written, fails);
                 continue;
             }
         };
@@ -349,19 +470,18 @@ pub fn read(codebase: &Codebase) -> AsRead {
                 .or_insert(given);
         }
         if gave.iter().all(|one| one.writes.is_some()) {
-            let (mut external, mut missing) = (BTreeSet::new(), BTreeSet::new());
-            for writes in gave.iter().filter_map(|one| one.writes.as_ref()) {
-                match writes {
-                    Writes::External(package) => external.insert(package.clone()),
-                    Writes::Missing(name) => missing.insert(name.clone()),
-                };
-            }
-            for package in &external {
-                read.enter(file, import, statement, package.clone());
-            }
-            for name in missing.into_iter().filter(|_| external.is_empty()) {
-                read.write(file, import, statement, name);
-            }
+            read.fail((file, import, statement), &gave, &mut on_the_way);
+        }
+    }
+    let at_import: Vec<(&File, &File)> = edges
+        .keys()
+        .filter(|(_, _, loads, _)| *loads == Loads::AtImport)
+        .map(|(from, to, _, _)| (*from, to))
+        .collect();
+    let tainted = codebase.tainted(&at_import);
+    for (missing, loaded) in on_the_way {
+        if let Some(fails) = read.missing_fails.get_mut(&missing) {
+            fails.installed |= loaded.iter().any(|file| tainted.contains(file));
         }
     }
     (read.edges, read.lines) = listed(edges);

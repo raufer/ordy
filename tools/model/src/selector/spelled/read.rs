@@ -230,6 +230,7 @@ impl<'w> Reader<'w> {
         let of: fn(&str) -> Selector = match prefix {
             "unit" => Selector::unit,
             "ext" => Selector::external,
+            "missing" => |name: &str| Selector::missing(Some(name)),
             "kind" => {
                 return match rest {
                     "source" => Ok(Selector::kind(Kind::Source)),
@@ -244,7 +245,7 @@ impl<'w> Reader<'w> {
             other => return Err(Why::Unknown(Place::Prefix, other.to_owned()).at(at)),
         };
         let dotted = |name: &str| {
-            if prefix == "ext" && name.split('.').any(str::is_empty) {
+            if matches!(prefix, "ext" | "missing") && name.split('.').any(str::is_empty) {
                 Err(Why::NotDotted.at(at))
             } else {
                 Ok(of(name))
@@ -258,6 +259,7 @@ impl<'w> Reader<'w> {
                 self.next += 1;
                 dotted(name)
             }
+            Some(_) | None if prefix == "missing" => Ok(Selector::missing(None)),
             Some(_) | None => {
                 let quoted = self.unquoted.clone().filter(|refused| refused.at == end);
                 Err(quoted

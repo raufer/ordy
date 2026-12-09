@@ -12,6 +12,8 @@ pub enum Node {
     File(File),
     /// The external package of this dotted name.
     External(String),
+    /// The missing name of this text, as the graph keeps it (1.16).
+    Missing(String),
 }
 
 /// Some files and external packages of a graph.
@@ -55,7 +57,7 @@ impl Set {
             .into_iter()
             .filter_map(|node| match node {
                 Node::File(file) => Some(file),
-                Node::External(_) => None,
+                Node::External(_) | Node::Missing(_) => None,
             })
             .collect()
     }

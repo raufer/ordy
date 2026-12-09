@@ -12,7 +12,7 @@ pub(super) mod spelled;
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Certainty, File, Files, Graph, Kind};
+use crate::graph::{Certainty, File, Files, Graph, Kind, Point};
 use crate::laws::{Case, Implementation, Mix, Random, graph, rule};
 use crate::rules::{
     Breach, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Universe,
@@ -21,8 +21,8 @@ use crate::rules::{
 use crate::selector::{Node, Selector};
 
 use self::declared::unmatched;
-use super::hops::{chain, edges, hop, into, leaving, named, named_outside};
-use super::sets::{Hand, Reading, flip, flipped, kind_of, names, nodes, set};
+use super::hops::{chain, edges, hop, into, leaving, named, named_outside, written};
+use super::sets::{Hand, Reading, flip, flipped, kind_of, missing_names, names, nodes, set};
 
 /// What a reading finds of a rule: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;
@@ -119,7 +119,9 @@ fn in_hand(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Option<Vec
 /// first such file by its path; and a member and an external package of
 /// the second set that a route from one of its files enters by its last
 /// hop, or that one of its files names, the chain to it ending at the
-/// package.
+/// package; and, with `direct = true`, a member and a missing name of the
+/// second set that one of its files writes, the first such file by its
+/// path (1.37).
 fn forbidden(
     id: &str,
     (subject, to, forbids, avoiding): (&Subject, &Selector, Forbids, Option<&Selector>),
@@ -152,6 +154,14 @@ fn forbidden(
                 Forbids::Naming => hop(&outside, own, &package),
             };
             add(found, (id, &hand.member, Node::External(package)), proof);
+        }
+        if forbids == Forbids::Naming {
+            let anywhere = written(graph, reading.3, Point::Mentioned);
+            let up_to = written(graph, reading.3, reading.2.up_to);
+            for name in missing_names(to, &anywhere) {
+                let proof = hop(&up_to, own, &name);
+                add(found, (id, &hand.member, Node::Missing(name)), proof);
+            }
         }
     }
     Some(())

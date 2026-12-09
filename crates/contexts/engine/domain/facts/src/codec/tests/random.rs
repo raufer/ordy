@@ -6,11 +6,13 @@
 
 use std::num::NonZeroU32;
 
+use super::catching::is_try;
+use super::silenced::{not_read, silence};
 use crate::{
-    Anchor, Autouse, Body, Cap, Chain, Change, Clause, ContentId, Defined, Definition, Enclosure,
-    Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded, Guard, Header, Import,
-    Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request, Requested, Unparsed,
-    Values, Within,
+    Anchor, Autouse, Body, Cap, Catches, Catching, Chain, Change, Clause, ContentId, Defined,
+    Definition, Enclosure, Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded,
+    Guard, Header, Import, Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request,
+    Requested, Unparsed, Values, Within,
 };
 
 /// Texts that reach each length of a varint's first byte and each width of UTF-8.
@@ -33,8 +35,8 @@ pub(super) const OFFSETS: [u64; 5] = [0, 1, 127, 128, u64::MAX];
 
 /// Small bytes, 0 thirteen times in sixteen: drawn from them, the bytes after a
 /// content id often read as facts, a length as 0 and an index as one that
-/// its sum has, even with the six lists of minor 1 and the list of minor 2 to
-/// read past minor 0's.
+/// its sum has, even with the six lists of minor 1 and the lists of minor 2
+/// and minor 3 to read past minor 0's.
 pub(super) const LOW: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
 
 /// A source of random draws, fixed by its seed.
@@ -343,8 +345,10 @@ impl Random {
 
     /// Returns facts of any shape, of the bytes of a text drawn from
     /// [`TEXTS`], whose every definition and import stands at the top or in
-    /// an enclosure that the facts hold, whether or not a file whose text
-    /// was not read says something.
+    /// an enclosure that the facts hold, and each of whose `try` clauses is
+    /// said to catch half the time, every failure or `ModuleNotFoundError`
+    /// alone as likely, and which install names at load half the time, whether or not a file whose text was
+    /// not read says something.
     fn shaped(&mut self) -> Facts {
         let bytes = self.text();
         let mut facts = Facts {
@@ -369,7 +373,22 @@ impl Random {
             pytest_plugins: self.some(Self::names),
             pragmas: self.some(Self::pragma),
             folded: self.some(Self::folded),
+            catching: Vec::new(),
+            installs: self.below(2) == 0,
         };
+        let tries = facts.enclosures.iter().zip(0_u32..);
+        let caught = tries.filter(|(held, _)| is_try(held)).map(|(_, at)| at);
+        let mut catching = Vec::new();
+        for clause in caught {
+            if self.below(2) == 0 {
+                let catches = match self.below(2) {
+                    0 => Catches::ImportError,
+                    _ => Catches::ModuleNotFoundError,
+                };
+                catching.push(Catching { clause, catches });
+            }
+        }
+        facts.catching = catching;
         let held = facts.enclosures.len();
         if held > 0 {
             facts.fixtures = self.some(Self::fixture);
@@ -424,7 +443,8 @@ impl Random {
     /// enclosure past those that the facts hold; and one in eight has its
     /// first folded string, where it has one, start with an import past
     /// those that the facts hold, or, where its known strings are two or
-    /// more, list them in the other order. The writer refuses each.
+    /// more, list them in the other order; and one in six of the rest says
+    /// that an enclosure past those held catches. The writer refuses each.
     pub(super) fn facts(&mut self) -> Facts {
         let mut facts = self.shaped();
         if not_read(&facts) {
@@ -446,33 +466,12 @@ impl Random {
                     }
                 }
             }
+        } else if self.below(6) == 0 {
+            facts.catching.push(Catching {
+                clause: u32::try_from(facts.enclosures.len()).unwrap(),
+                catches: Catches::ImportError,
+            });
         }
         facts
     }
-}
-
-/// Returns whether `facts` are of a file whose text was not read.
-fn not_read(facts: &Facts) -> bool {
-    matches!(
-        facts.header.parse,
-        ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. }
-    )
-}
-
-/// Leaves `facts` nothing but their header's extractor, content id and
-/// parse status.
-fn silence(facts: &mut Facts) {
-    facts.header.caps.clear();
-    facts.enclosures.clear();
-    facts.definitions.clear();
-    facts.imports.clear();
-    facts.lazy_modules.clear();
-    facts.all.clear();
-    facts.strings.clear();
-    facts.chains.clear();
-    facts.fixtures.clear();
-    facts.requests.clear();
-    facts.pytest_plugins.clear();
-    facts.pragmas.clear();
-    facts.folded.clear();
 }

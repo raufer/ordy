@@ -23,22 +23,26 @@ impl Member {
 }
 
 /// What a forbid's breach reaches, or names, beside its member: a file of
-/// the second set, by its path, or an external package of it, by its
-/// dotted name as the graph names it (2.1, 1.30).
+/// the second set, by its path, an external package of it, by its dotted
+/// name as the graph names it, or a missing name of it, as the graph keeps
+/// it (2.1, 1.30, 1.37).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Forbidden {
     /// A file, by its path.
     File(String),
     /// An external package, by its dotted name.
     Package(String),
+    /// A missing name that a file of the member writes.
+    Missing(String),
 }
 
 impl Forbidden {
-    /// Returns its name: the file's path or the package's dotted name.
+    /// Returns its name: the file's path, the package's dotted name or the
+    /// missing name.
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Self::File(name) | Self::Package(name) => name,
+            Self::File(name) | Self::Package(name) | Self::Missing(name) => name,
         }
     }
 }
@@ -104,7 +108,9 @@ pub enum Proof<R: Role> {
     /// A forbid's with `direct = true`: the edge by which a file of the
     /// member names the file or the package, of the member's files that
     /// name it the one whose path comes first, and of its edges to it the
-    /// one that comes first (3.11 of `docs/spec/graph.md`).
+    /// one that comes first (3.11 of `docs/spec/graph.md`); or the missing
+    /// import by which such a file writes the missing name, the one whose
+    /// hop word comes first.
     Hop(Hop<R>),
     /// An acyclic rule's: the chain from the first member's files to the
     /// second's, and the chain back.

@@ -287,7 +287,7 @@ impl<R: Role> Judged<'_, '_, R> {
         chains.into_iter().min_by(|one, other| {
             let route = |chain: &Witness<R>| -> Vec<Node<R>> {
                 std::iter::once(chain.start)
-                    .chain(chain.hops.iter().map(graph::Hop::to))
+                    .chain(chain.hops.iter().filter_map(graph::Hop::to))
                     .collect()
             };
             (one.hops.len(), route(one)).cmp(&(other.hops.len(), route(other)))

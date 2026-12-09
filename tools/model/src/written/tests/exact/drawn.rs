@@ -289,6 +289,7 @@ impl Drawn {
                 statement: None,
                 line: NonZeroU32::MIN,
                 binds: bound(imported),
+                caught: crate::written::Caught::Nothing,
             };
             (file.clone(), import)
         };
@@ -297,6 +298,7 @@ impl Drawn {
             found,
             imports: self.imports.iter().map(import).collect(),
             binds: self.binds.clone(),
+            installs: Vec::new(),
         }
     }
 

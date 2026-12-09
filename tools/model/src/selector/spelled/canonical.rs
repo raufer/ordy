@@ -27,6 +27,8 @@ fn written(selector: &Selector) -> Option<Written> {
             .reduce(|one, other| Some(joined(&one?, "union", &other?)))?,
         Selector::Unit(name) => alone(quoted("unit:", name)?),
         Selector::External(name) => alone(quoted("ext:", name)?),
+        Selector::Missing(None) => alone("missing:".to_owned()),
+        Selector::Missing(Some(name)) => alone(quoted("missing:", name)?),
         Selector::Kind(Kind::Source) => alone("kind:source".to_owned()),
         Selector::Kind(Kind::Test) => alone("kind:test".to_owned()),
         Selector::Union(one, other) => Some(joined(&written(one)?, "union", &written(other)?)),

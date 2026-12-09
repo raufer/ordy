@@ -100,7 +100,7 @@ fn the_folder_of_the_cases_holds_the_fourteen_canonical_cases() {
 /// Expected behavior:
 /// - the pages read are the eight of `docs/spec/`, and `graph.md` gives its section 2 and its statement 2.6;
 /// - no case gives a failure;
-/// - the cases compare 38 judgments and 12 sets in all.
+/// - the cases compare 39 judgments and 12 sets in all.
 #[test]
 fn every_canonical_case_holds_on_the_reference_model() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
@@ -134,7 +134,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
     );
     assert!(pages["graph.md"].contains("2") && pages["graph.md"].contains("2.6"));
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!((judged, selected), (38, 12));
+    assert_eq!((judged, selected), (39, 12));
 }
 
 /// Every command line of a canonical case hands its words under bash and under zsh.

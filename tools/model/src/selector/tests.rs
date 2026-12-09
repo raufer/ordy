@@ -9,6 +9,7 @@ use super::{Binding, Own, Reading, Selector, Unbound, evaluate};
 mod atoms;
 mod avoiding;
 mod grains;
+mod missing;
 mod naming;
 mod outside;
 

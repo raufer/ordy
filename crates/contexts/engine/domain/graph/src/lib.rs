@@ -172,7 +172,10 @@ pub use algo::{Direction, Hop, Node, Reached, Witness};
 pub use aligned::{Alignment, Difference, Packages};
 pub use build::{Borne, BuildError, Builder, Statements, Way};
 pub use edge::{Certainty, Edge, Loads};
-pub use graph::{Edges, External, Given, Graph, Missing, Resolved, Several};
+/// The class that Python raises for an import's failure, which [`Fails`]
+/// keeps (2.60 of `docs/spec/graph.md`).
+pub use facts::Raised;
+pub use graph::{Edges, External, Fails, Given, Graph, Missing, MissingAt, Resolved, Several};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{

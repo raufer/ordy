@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The shapes of an expression that reading a target, a test or a list of
-//! names tells apart, by one match that names every kind of expression: a
-//! kind that another version of the parser adds stops the build here.
+//! names tells apart, and where a statement starts, each by one match that
+//! names every kind: a kind that another version of the parser adds stops
+//! the build here.
 
 use ruff_python_ast::{
-    Expr, ExprAttribute, ExprBinOp, ExprCall, ExprName, ExprStringLiteral, ExprSubscript,
+    Expr, ExprAttribute, ExprBinOp, ExprCall, ExprName, ExprStringLiteral, ExprSubscript, Stmt,
 };
 
 /// Names what an expression is, as far as the reading of statements asks.
@@ -90,4 +91,38 @@ pub(super) fn bound<'a>(target: &'a Expr, names: &mut Vec<&'a ExprName>) {
             | Shape::Other => {}
         }
     }
+}
+
+/// Returns where `statement` starts. Every kind of statement is named, so
+/// that a kind that another version of the parser adds stops the build
+/// here.
+pub(super) fn start(statement: &Stmt) -> usize {
+    let range = match statement {
+        Stmt::FunctionDef(statement) => statement.range,
+        Stmt::ClassDef(statement) => statement.range,
+        Stmt::Return(statement) => statement.range,
+        Stmt::Delete(statement) => statement.range,
+        Stmt::TypeAlias(statement) => statement.range,
+        Stmt::Assign(statement) => statement.range,
+        Stmt::AugAssign(statement) => statement.range,
+        Stmt::AnnAssign(statement) => statement.range,
+        Stmt::For(statement) => statement.range,
+        Stmt::While(statement) => statement.range,
+        Stmt::If(statement) => statement.range,
+        Stmt::With(statement) => statement.range,
+        Stmt::Match(statement) => statement.range,
+        Stmt::Raise(statement) => statement.range,
+        Stmt::Try(statement) => statement.range,
+        Stmt::Assert(statement) => statement.range,
+        Stmt::Import(statement) => statement.range,
+        Stmt::ImportFrom(statement) => statement.range,
+        Stmt::Global(statement) => statement.range,
+        Stmt::Nonlocal(statement) => statement.range,
+        Stmt::Expr(statement) => statement.range,
+        Stmt::Pass(statement) => statement.range,
+        Stmt::Break(statement) => statement.range,
+        Stmt::Continue(statement) => statement.range,
+        Stmt::IpyEscapeCommand(statement) => statement.range,
+    };
+    range.start().to_usize()
 }

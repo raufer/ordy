@@ -21,6 +21,7 @@ fn star(module: &str, loads: Loads) -> Import {
         statement: None,
         line: NonZeroU32::MIN,
         binds: None,
+        caught: crate::written::Caught::Nothing,
     }
 }
 
@@ -175,6 +176,7 @@ fn a_missing_import_that_a_star_import_writes_keeps_the_line_of_that_statement()
         statement: None,
         line: NonZeroU32::MIN,
         binds: None,
+        caught: crate::written::Caught::Nothing,
     };
 
     let read = shop(&[

@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The bodies and the guards that a statement stands in, between its module
-//! and itself, as its file writes them.
+//! and itself, as its file writes them; and, in `caught.rs`, which `try`
+//! clauses catch an import's failure.
 
 use serde::{Deserialize, Serialize};
+
+mod caught;
+
+pub use caught::{Catches, Catching, Raised};
 
 /// Names one body or one guard that a statement stands in. A statement's
 /// list of them runs from the outside in, and its module, which encloses

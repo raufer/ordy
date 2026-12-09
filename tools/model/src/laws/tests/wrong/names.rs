@@ -45,6 +45,7 @@ fn turned(selector: &Selector, hop: Hop) -> Selector {
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),
@@ -103,6 +104,7 @@ fn pinned(selector: &Selector, point: Point) -> Selector {
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),

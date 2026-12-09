@@ -246,7 +246,7 @@ Decisions are held against decisions recorded elsewhere, an oracle's, as records
 | 5.1 | `crates/formats/src/record/tests/schema.rs`, for the number in the file's name and the format that the schema states; `crates/formats/src/record/tests/read.rs`, for the plain spelling and each spelling that is not; `crates/formats/src/record/tests/schema.rs`, for a record that writes the version `0.0`, which meets `record.v0.json` and which the reader refuses |
 | 5.2 to 5.4, 5.6 | `crates/formats/src/record/tests/read.rs` |
 | 5.5 | `OUT-003`: `cargo xtask gen` refuses each such change to the committed schema, and `cargo xtask verify` judges the committed schema that a change touches against the base's, as for the output; for another meaning, no test: it is the rule for whoever changes the format |
-| section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement |
+| section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement; `crates/formats/src/record/tests/held.rs`, for 6.5 to 6.8, among them a cause that goes back and one that names a place twice |
 | 7.1 | `crates/formats/src/record/tests/read.rs` |
 | 4.1 | no test: definitions, which no answer of this version gives, but `new` and `owed`, the states of [`rules.md`](rules.md) |
 | 4.2 | `crates/contexts/engine/application/run/src/check/tests/rules.rs` and `crates/contexts/engine/application/run/src/check/tests/bases.rs`, for the cause of a new breach as places of its chain and its span, against one base and against two; `crates/hosts/ordy/tests/it/checked.rs`, for the hop that uncommitted work adds |

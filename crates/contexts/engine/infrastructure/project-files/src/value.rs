@@ -74,7 +74,9 @@ pub(crate) fn tool(file: &[u8], name: &str) -> Result<Option<ports::Tool>, Strin
     let parsed = DeTable::parse(text)
         .map_err(|refused| format!("the file is no TOML: {}", refused.message().trim_end()))?;
     let tool = under(parsed.get_ref(), "tool")
-        .and_then(|tools| under(&tools, name))
+        .and_then(DeValue::as_table)
+        .and_then(|tools| under(tools, name))
+        .and_then(DeValue::as_table)
         .map(|table| {
             table
                 .iter()
@@ -87,22 +89,35 @@ pub(crate) fn tool(file: &[u8], name: &str) -> Result<Option<ports::Tool>, Strin
 /// Returns the keys of the table that `file`, the bytes of a TOML file,
 /// holds at the keys `at`, each table under the one before, the file's top
 /// where `at` is empty: each key's name, in the order in which the file
-/// writes them, by where each is first written; or none where it holds no
-/// table there.
+/// writes them, by where each is first written; or none where it holds
+/// nothing there, or where a key before the last holds a value that is no
+/// table.
 ///
 /// # Errors
 ///
-/// Why the file is invalid, as [`read`] says.
+/// Why the file is invalid, as [`read`] says; and, where the last key of
+/// `at` holds a value that is no table, that value's shape, as an
+/// integer's or an array of tables'.
 pub(crate) fn keys(file: &[u8], at: &[&str]) -> Result<Option<Vec<String>>, String> {
     let text = utf8(file)?;
     let parsed = DeTable::parse(text)
         .map_err(|refused| format!("the file is no TOML: {}", refused.message().trim_end()))?;
     let mut table = parsed.get_ref().clone();
-    for key in at {
-        let Some(inner) = under(&table, key) else {
+    for (place, key) in at.iter().enumerate() {
+        let Some(value) = under(&table, key) else {
             return Ok(None);
         };
-        table = inner;
+        match value.as_table() {
+            Some(inner) => table = inner.clone(),
+            None if place + 1 == at.len() => {
+                return Err(format!(
+                    "`{}` is {}, not a table",
+                    at.join("."),
+                    shape(value)
+                ));
+            }
+            None => return Ok(None),
+        }
     }
     let mut written: Vec<(usize, String)> = table
         .iter()
@@ -112,13 +127,32 @@ pub(crate) fn keys(file: &[u8], at: &[&str]) -> Result<Option<Vec<String>>, Stri
     Ok(Some(written.into_iter().map(|(_, key)| key).collect()))
 }
 
-/// Returns the table at `key` of `table`, none where it holds none or a
-/// value that is no table.
-fn under<'i>(table: &DeTable<'i>, key: &str) -> Option<DeTable<'i>> {
+/// Returns the value at `key` of `table`, none where it holds none.
+fn under<'t, 'i>(table: &'t DeTable<'i>, key: &str) -> Option<&'t DeValue<'i>> {
     table
         .iter()
         .find(|(held, _)| held.get_ref().as_ref() == key)
-        .and_then(|(_, value)| value.get_ref().as_table().cloned())
+        .map(|(_, value)| value.get_ref())
+}
+
+/// Returns the shape of `value`, as a refusal of a value that is no table
+/// names it.
+fn shape(value: &DeValue<'_>) -> &'static str {
+    match value {
+        DeValue::String(_) => "a string",
+        DeValue::Integer(_) => "an integer",
+        DeValue::Float(_) => "a float",
+        DeValue::Boolean(_) => "a boolean",
+        DeValue::Datetime(_) => "a date or a time",
+        DeValue::Array(items)
+            if !items.is_empty()
+                && items.iter().all(|item| item.get_ref().as_table().is_some()) =>
+        {
+            "an array of tables"
+        }
+        DeValue::Array(_) => "an array",
+        DeValue::Table(_) => "a table",
+    }
 }
 
 /// Returns `file` as text.

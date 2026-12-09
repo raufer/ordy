@@ -7,7 +7,7 @@ use graph::{Base, Graph};
 use ports::{Caches, Parser, Projects, Revisions, Tree, TreeError, WorkingTrees};
 
 use super::asked::Asked;
-use super::building::{Building, contracts};
+use super::building::{Building, contracts, through};
 use crate::build;
 use crate::check::{self, Judged, Side, Unjudged};
 use crate::question::{Unanswered, unanswered};
@@ -82,10 +82,17 @@ where
     ) -> Result<Judged, Unjudged> {
         let folder = asked.folder();
         let projects = &self.outside().projects;
-        let configuration = check::configured(tree, projects, folder, refused(folder, Side::Head))?;
+        let entries = self.entries_of(folder, tree).map_err(unbuilt(Side::Head))?;
+        let listed = through(folder, &entries).map_err(unbuilt(Side::Head))?;
+        let configuration = check::configured(
+            (tree, &listed),
+            projects,
+            folder,
+            refused(folder, Side::Head),
+        )?;
         let resolved = check::resolved(history, folder, asked.revision(), base)?;
         let (snapshot, said, linked) = self
-            .built(folder, tree, asked.roots())
+            .built_through(folder, tree, (&entries, &listed), asked.roots())
             .map_err(unbuilt(Side::Head))?;
         let (mut bases, mut snapshots, mut moved) = (Vec::new(), Vec::new(), Vec::new());
         for commit in &resolved.base.commits {

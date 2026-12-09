@@ -39,9 +39,13 @@ pub(crate) fn commit(repository: &gix::Repository, name: &str) -> Result<String,
 
 /// Returns each merge base of the commits that `one` and `other` name in
 /// `repository`, by their ids in the order of the ids, as `git merge-base
-/// --all` gives them; none where they share no commit that the history
-/// holds. A commit whose parents a cut history does not hold ends the walk
-/// there.
+/// --all` gives them over the parents that the history records; none where
+/// they share no commit that the history holds. No replacement or graft is
+/// followed, as for a fixed revision, so that where the repository keeps
+/// one, git's own answer may differ. In a cut history the walk goes on
+/// through a commit that the history marks as cut to each parent whose
+/// commit it holds all the same, and a commit whose parents it does not
+/// hold ends the walk there.
 ///
 /// # Errors
 ///
@@ -69,12 +73,19 @@ pub(crate) fn merge_bases(
 /// Returns the remote of the upstream of the branch that `repository`'s
 /// `HEAD` names, where that branch has one that is a remote by name: none
 /// for a detached head, a branch with no upstream, an upstream that is
-/// the repository itself (`.`) or a remote written as an address.
+/// the repository itself (`.`) or a remote written as an address. A
+/// branch has an upstream, as git reads it, only where its settings name
+/// both its remote, `branch.<name>.remote`, and the branch to merge,
+/// `branch.<name>.merge`.
 fn upstream(repository: &gix::Repository) -> Option<String> {
     let head = repository.head_name().ok()??;
     let (category, short) = head.as_ref().category_and_short_name()?;
     (category == Category::LocalBranch).then_some(())?;
-    let remote = repository.branch_remote_name(short, gix::remote::Direction::Fetch)?;
+    let fetch = gix::remote::Direction::Fetch;
+    repository
+        .branch_remote_ref_name(head.as_ref(), fetch)?
+        .ok()?;
+    let remote = repository.branch_remote_name(short, fetch)?;
     let name = remote.as_symbol()?;
     (name != ".").then(|| name.to_owned())
 }

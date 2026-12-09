@@ -220,7 +220,10 @@ pub enum Unjudged {
         /// The folder asked of.
         folder: String,
     },
-    /// The configuration does not read as TOML.
+    /// The file that may hold the configuration, `ordy.toml` or
+    /// `pyproject.toml`, cannot be read for one: it is no TOML, holds
+    /// `tool.ordy` in another shape than a table, is a link left out, or,
+    /// `ordy.toml`, a folder.
     InvalidConfiguration {
         /// The file, by its path from the top.
         file: String,

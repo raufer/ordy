@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The configuration of a check, looked for at the top alone: `ordy.toml`, or the table `[tool.ordy]` of the top's `pyproject.toml` (section 3 of `docs/spec/check.md`).
+//! The configuration of a check, looked for at the top alone: `ordy.toml`, or the table `[tool.ordy]` of the top's `pyproject.toml`, each read as the tree reads a file through its links (section 3 of `docs/spec/check.md`).
 
-use ports::{Projects, Tree, TreeError, TreePath};
+use ports::{NotThrough, Projects, ReadThrough, Tree, TreeError, TreePath};
 
 use super::answer::{Configured, Unjudged};
 
@@ -14,21 +14,89 @@ const PROJECT: &str = "pyproject.toml";
 /// The keys of the table of `pyproject.toml` that holds the configuration.
 const TABLE: [&str; 2] = ["tool", "ordy"];
 
-/// Returns the bytes of the file `name` at the top of `tree`; none where no
-/// file stands there.
+/// Returns why a link at the top named `name` is left out, as the
+/// refusal of a configuration says it.
+fn left(name: &str, why: NotThrough) -> String {
+    let leads = match why {
+        NotThrough::Outside => "leads outside the tree",
+        NotThrough::Nothing => "leads to nothing",
+        NotThrough::Loop => "leads back to itself",
+        NotThrough::Bound => "is past the bound of what links may add",
+    };
+    format!("`{name}` is a link that {leads}")
+}
+
+/// Returns whether `through` holds a folder, or a nested tree, at `path`:
+/// a nested tree there, or a file beneath it.
+fn folder_at(through: &ReadThrough<'_>, path: &TreePath) -> bool {
+    let mut beneath = path.as_bytes().to_vec();
+    beneath.push(b'/');
+    let first = through
+        .files
+        .partition_point(|file| file.path.as_bytes() < beneath.as_slice());
+    let filed = through
+        .files
+        .get(first)
+        .is_some_and(|file| file.path.as_bytes().starts_with(&beneath));
+    filed || through.nested.contains(path)
+}
+
+/// Returns the bytes of the file `name` at the top of `tree`, which
+/// `through` reads through its links: the file's own, or those of the file
+/// that a link there leads to; none where nothing stands there, or a
+/// folder.
 ///
 /// # Errors
 ///
-/// The tree's refusal, where the file cannot be read.
-fn at_top(tree: &impl Tree, name: &str) -> Result<Option<Vec<u8>>, TreeError> {
+/// `refused` of the tree's refusal, where the file cannot be read;
+/// [`Unjudged::InvalidConfiguration`], where a link there is left out.
+fn at_top(
+    (tree, through): (&impl Tree, &ReadThrough<'_>),
+    name: &str,
+    refused: &impl Fn(TreeError) -> Unjudged,
+) -> Result<Option<Vec<u8>>, Unjudged> {
     let Ok(path) = TreePath::new(name.as_bytes()) else {
         return Ok(None);
     };
     match tree.bytes(&path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(TreeError::NoSuchFile { .. } | TreeError::NotAFile { .. }) => Ok(None),
-        Err(refused) => Err(refused),
+        Ok(bytes) => return Ok(Some(bytes)),
+        Err(TreeError::NoSuchFile { .. } | TreeError::NotAFile { .. }) => {}
+        Err(other) => return Err(refused(other)),
     }
+    let invalid = |why: String| Unjudged::InvalidConfiguration {
+        file: name.to_owned(),
+        why,
+    };
+    if let Ok(at) = through.files.binary_search_by(|file| file.path.cmp(&path)) {
+        let of = through.files.get(at).map(|file| file.bytes_of);
+        return of.map(|of| tree.bytes(of).map_err(refused)).transpose();
+    }
+    if let Some(link) = through.left_out.iter().find(|link| link.path == path) {
+        return Err(invalid(left(name, link.why)));
+    }
+    Ok(None)
+}
+
+/// Returns the bytes of `ordy.toml` at the top of `tree`, as [`at_top`]
+/// reads them.
+///
+/// # Errors
+///
+/// Those of [`at_top`], and [`Unjudged::InvalidConfiguration`] where a
+/// folder, or a nested tree, stands there.
+fn own_at_top(
+    tree: (&impl Tree, &ReadThrough<'_>),
+    refused: &impl Fn(TreeError) -> Unjudged,
+) -> Result<Option<Vec<u8>>, Unjudged> {
+    let bytes = at_top(tree, OWN, refused)?;
+    let folder = TreePath::new(OWN.as_bytes()).is_ok_and(|path| folder_at(tree.1, &path));
+    if bytes.is_none() && folder {
+        return Err(Unjudged::InvalidConfiguration {
+            file: OWN.to_owned(),
+            why: format!("`{OWN}` is a folder, not a file"),
+        });
+    }
+    Ok(bytes)
 }
 
 /// Returns the keys of the table at `at` of the file `file`, whose bytes
@@ -37,7 +105,8 @@ fn at_top(tree: &impl Tree, name: &str) -> Result<Option<Vec<u8>>, TreeError> {
 ///
 /// # Errors
 ///
-/// [`Unjudged::InvalidConfiguration`], where the file does not read.
+/// [`Unjudged::InvalidConfiguration`], where the file does not read, or
+/// holds a value there that is no table.
 fn keys(
     projects: &impl Projects,
     (file, bytes): (&str, &[u8]),
@@ -51,27 +120,31 @@ fn keys(
         })
 }
 
-/// Returns the configuration that the top of `tree` holds, read by
-/// `projects`, where it holds one: `ordy.toml`, or the table `[tool.ordy]`
-/// of `pyproject.toml`; none where it holds neither. This version knows no
-/// key, so the configuration read is an empty one.
+/// Returns the configuration that the top of `tree` holds, which `through`
+/// reads through its links, read by `projects`, where it holds one:
+/// `ordy.toml`, or the table `[tool.ordy]` of `pyproject.toml`; none where
+/// it holds neither. Each is read as the tree reads a file: a link that
+/// leads to a file is read as that file. This version knows no key, so the
+/// configuration read is an empty one.
 ///
 /// # Errors
 ///
 /// `refused` of the tree's refusal, where a file cannot be read;
 /// [`Unjudged::InvalidConfiguration`], where `ordy.toml`, or
-/// `pyproject.toml`, does not read as TOML, `ordy.toml` first;
-/// [`Unjudged::TwoConfigurations`], where both hold one, `folder` naming
-/// the folder asked of; and [`Unjudged::UnknownKey`], with the first key
-/// in the file's order, where the one read holds a key.
+/// `pyproject.toml`, is a link that the reading leaves out, or does not
+/// read as TOML, `ordy.toml` first, where `ordy.toml` is a folder, or where
+/// `tool.ordy` is no table; [`Unjudged::TwoConfigurations`], where both
+/// hold one, `folder` naming the folder asked of; and
+/// [`Unjudged::UnknownKey`], with the first key in the file's order, where
+/// the one read holds a key.
 pub(crate) fn configured(
-    tree: &impl Tree,
+    tree: (&impl Tree, &ReadThrough<'_>),
     projects: &impl Projects,
     folder: &str,
     refused: impl Fn(TreeError) -> Unjudged,
 ) -> Result<Option<Configured>, Unjudged> {
-    let own = at_top(tree, OWN).map_err(&refused)?;
-    let project = at_top(tree, PROJECT).map_err(&refused)?;
+    let own = own_at_top(tree, &refused)?;
+    let project = at_top(tree, PROJECT, &refused)?;
     let own = own
         .map(|bytes| keys(projects, (OWN, &bytes), &[]))
         .transpose()?;

@@ -68,7 +68,7 @@ pub enum Reason {
     InvalidContractFile,
     /// The top of the repository holds two configurations: an `ordy.toml` and a `[tool.ordy]` table.
     TwoConfigurations,
-    /// The configuration does not read as TOML.
+    /// The file that may hold the configuration cannot be read for one.
     InvalidConfiguration,
     /// The configuration holds a key that the program does not know.
     UnknownKey,
@@ -227,7 +227,9 @@ impl Reason {
             Self::TwoConfigurations => {
                 "The top of the repository holds two configurations: an `ordy.toml` and a `[tool.ordy]` table in `pyproject.toml`."
             }
-            Self::InvalidConfiguration => "The configuration does not read as TOML.",
+            Self::InvalidConfiguration => {
+                "The file at `file`, `ordy.toml` or the project's file `pyproject.toml` that may hold a `[tool.ordy]` table, cannot be read for a configuration."
+            }
             Self::UnknownKey => "The configuration holds a key that this version does not know.",
             Self::UnreadChange => {
                 "A file that the change added or changed was not read whole, so the graph may lack its imports."

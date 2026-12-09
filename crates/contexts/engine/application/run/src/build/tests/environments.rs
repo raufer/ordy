@@ -52,3 +52,34 @@ fn an_environment_is_left_out_by_its_folder_and_nothing_under_it_is_read() {
     );
     assert_eq!(others, (0, 0, 0));
 }
+
+/// A folder whose name only begins with an environment's name is no part of that environment: it is read, and it is an environment of its own only where it holds `pyvenv.cfg`.
+///
+/// Scenario: a tree holds the environment `.venv`, with a module; `.venv2`, a folder beside it with a module and no `pyvenv.cfg`; and the environment `.venv3`, beside both, with a module.
+///
+/// Expected behavior:
+/// - the environments left out are `.venv` and `.venv3`;
+/// - the codebase's one file is `.venv2`'s module.
+#[test]
+fn a_sibling_whose_name_begins_with_an_environment_s_is_no_part_of_it() {
+    let tree = MemoryTree::new(Revision::Working)
+        .with_file(at(b".venv/pyvenv.cfg"), "home = /usr\n")
+        .and_then(|tree| tree.with_file(at(b".venv/lib/site.py"), "y = 1\n"))
+        .and_then(|tree| tree.with_file(at(b".venv2/kept.py"), "x = 1\n"))
+        .and_then(|tree| tree.with_file(at(b".venv3/pyvenv.cfg"), "home = /usr\n"))
+        .and_then(|tree| tree.with_file(at(b".venv3/run.py"), "v = 1\n"))
+        .unwrap();
+
+    let read = read(
+        &tree,
+        &MemoryParser::new(blank()),
+        &MemoryProjects::new(),
+        Threads::ONE,
+        NO_CACHE,
+    )
+    .unwrap();
+
+    assert_eq!(read.left_out.environments(), [".venv", ".venv3"]);
+    let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(files, [".venv2/kept.py"]);
+}

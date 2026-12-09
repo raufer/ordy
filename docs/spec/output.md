@@ -122,7 +122,7 @@ The reasons:
 | `no_contract_file` | `not_found` | `check` finds no file of import-linter's contracts at the top of the repository: none of `setup.cfg`, `.importlinter` and `pyproject.toml` holds them, or the file that `--config` names is not there or holds none (2.1 of [`compat.md`](compat.md)) | `folder`, `file` |
 | `invalid_contract_file` | `invalid_input` | the file of contracts that `check` reads does not read as import-linter reads it, or names a root package that the graph lacks (2.2 to 2.5 of [`compat.md`](compat.md)) | `file`, `why` |
 | `two_configurations` | `invalid_input` | the top of the repository that `check` reads holds both an `ordy.toml` and a `[tool.ordy]` table in its `pyproject.toml` (3.3 of [`check.md`](check.md)) | `folder` |
-| `invalid_configuration` | `invalid_input` | the configuration that `check` reads, or the top's `pyproject.toml` that may hold it, does not read as TOML (3.4 of [`check.md`](check.md)) | `file`, `why` |
+| `invalid_configuration` | `invalid_input` | the file that may hold the configuration that `check` reads, `ordy.toml` or the top's `pyproject.toml`, does not read as TOML, holds `tool.ordy` in another shape than a table, is a link that the tree leaves out, or, `ordy.toml`, is a folder (3.4 and 3.8 to 3.10 of [`check.md`](check.md)) | `file`, `why` |
 | `unknown_key` | `invalid_input` | the configuration that `check` reads holds a key, of which this version knows none (3.5 of [`check.md`](check.md)) | `file`, `key` |
 | `unread_change` | `invalid_input` | a file that the change that `check` judges adds or changes is not read whole (4.3 of [`check.md`](check.md)) | `folder`, `files`, `count` |
 

@@ -164,7 +164,8 @@ fn answered(
 /// - the second layer waits for no section of a page;
 /// - each line exits as the case states, `4`;
 /// - the line of `ordy check` is a result whose new breaches of `ordy/no-cycle-at-import` are the pairs that the first layer judges new on the head, and whose owed breaches are those it judges owed, and the rendering of `--human` names each file of each new pair;
-/// - `ordy/no-missing-import` is kept, with nothing new or owed.
+/// - the new breach's cause is the one import that `wallet.py` adds, of `vouchers.py`;
+/// - `ordy/no-missing-import` is kept, with nothing new or owed, and no missing import left undecided.
 #[test]
 fn each_line_of_the_first_minute_exits_as_the_case_states_and_its_breaches_are_the_first_layer_s() {
     let (first, second) = (block("toml layer-1"), block("toml layer-2"));
@@ -200,6 +201,21 @@ fn each_line_of_the_first_minute_exits_as_the_case_states_and_its_breaches_are_t
         counts.owed.certain + counts.owed.possible,
     );
     assert_eq!(new_and_owed, (0, 0));
+    assert_eq!(
+        missing.undecided.as_ref().map(|undecided| undecided.total),
+        Some(0)
+    );
+    let caused: Vec<Vec<(&str, &str)>> = record
+        .findings
+        .iter()
+        .map(|found| {
+            let places = found.cause.iter().flatten();
+            let hops = places.filter_map(|place| found.chain.get(usize::try_from(*place).ok()?));
+            hops.map(|hop| (hop.file.as_str(), hop.imports.as_str()))
+                .collect()
+        })
+        .collect();
+    assert_eq!(caused, [[("shop/wallet.py", "shop/vouchers.py")]]);
     let rendered = String::from_utf8_lossy(&printed(&["check", "--human"]).stdout).into_owned();
     let named = new
         .iter()

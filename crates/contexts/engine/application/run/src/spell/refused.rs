@@ -170,7 +170,7 @@ impl Refused {
             Unjudged::UnreadChange { files, .. } => {
                 let shown: Vec<&str> = files.iter().take(SHOWN_FILES).map(String::as_str).collect();
                 let count = files.len().to_string();
-                Refusal::unread_change(&echo(folder), &echo(&shown.join(", ")), &count)
+                Refusal::unread_change(&echo(folder), &shown.join(", "), &count)
             }
         };
         Self::alone(refusal)

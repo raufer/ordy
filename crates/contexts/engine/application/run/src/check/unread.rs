@@ -8,6 +8,20 @@ use ports::{Tree, TreePath};
 use super::answer::Unjudged;
 use crate::build::Said;
 
+/// Returns `bytes` with each CRLF turned into LF, and nothing else
+/// changed: a lone CR stays as it is.
+fn lf(bytes: &[u8]) -> Vec<u8> {
+    let mut turned = Vec::with_capacity(bytes.len());
+    let mut each = bytes.iter().peekable();
+    while let Some(&byte) = each.next() {
+        if byte == b'\r' && each.peek() == Some(&&b'\n') {
+            continue;
+        }
+        turned.push(byte);
+    }
+    turned
+}
+
 /// Returns each file of the codebase that `said` says of, by its path,
 /// with the path of the file whose bytes it holds.
 fn bytes_of(said: &Said) -> BTreeMap<&str, &TreePath> {
@@ -21,9 +35,10 @@ fn bytes_of(said: &Said) -> BTreeMap<&str, &TreePath> {
 /// adds or changes, in the order of their paths: each file not admitted or
 /// capped on the head, `tree` and what `said` says of its codebase, that a
 /// graph of `bases`, each a base's tree with what is said of its codebase,
-/// lacks at its path, or holds other bytes there. A file whose bytes either
-/// tree cannot give is taken as changed, so that a check never passes a
-/// file that it could not compare.
+/// lacks at its path, or holds other bytes there once each CRLF of either
+/// side is read as LF, as Python reads it. A file whose bytes either tree
+/// cannot give is taken as changed, so that a check never passes a file
+/// that it could not compare.
 pub(crate) fn changed<T: Tree, B: Tree>(
     (tree, said): (&T, &Said),
     bases: &[(B, Said)],
@@ -45,9 +60,15 @@ pub(crate) fn changed<T: Tree, B: Tree>(
     unread
         .into_iter()
         .filter(|path| {
-            let ours = head.get(path).and_then(|of| tree.bytes(of).ok());
+            let ours = head
+                .get(path)
+                .and_then(|of| tree.bytes(of).ok())
+                .map(|bytes| lf(&bytes));
             bases.iter().any(|(base, theirs)| {
-                let theirs = theirs.get(path).and_then(|of| base.bytes(of).ok());
+                let theirs = theirs
+                    .get(path)
+                    .and_then(|of| base.bytes(of).ok())
+                    .map(|bytes| lf(&bytes));
                 ours.is_none() || theirs.is_none() || ours != theirs
             })
         })

@@ -334,7 +334,7 @@
     {
       "name": "invalid_configuration",
       "code": "invalid_input",
-      "message": "The configuration does not read as TOML.",
+      "message": "The file at `file`, `ordy.toml` or the project's file `pyproject.toml` that may hold a `[tool.ordy]` table, cannot be read for a configuration.",
       "fix": "Mend the file as `why` says, and check again.",
       "details": {
         "file": "The configuration's file, by its path from the repository's top.",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The check of a change in its native reading, asked of clones that `git` made: a fresh clone, checked against its remote's default branch, uncommitted work that the check reads, a file that the work moves, and a clone whose remote records no default branch; and, in `first_hour.rs`, the first minute of a case, over the history that it states.
+//! The check of a change in its native reading, asked of clones that `git` made: a fresh clone, checked against its remote's default branch, uncommitted work that the check reads, a file that the work moves, and a clone whose remote records no default branch; in `ends.rs`, clones whose files `git` writes with CRLF; and, in `first_hour.rs`, the first minute of a case, over the history that it states.
 
 use std::path::Path;
 use std::process::Output;
@@ -9,6 +9,7 @@ use formats::{Outcome, Record};
 use crate::lines::{committed, git};
 use crate::profile::{fresh, placed, ran};
 
+mod ends;
 mod first_hour;
 
 /// The files of the repository that every clone below is made from: two modules that load each other at import, and two more, `c.py` importing `d.py`, which imports nothing.

@@ -95,10 +95,10 @@ fn a_record_whose_rules_and_findings_do_not_hold_together_is_refused() {
 
 /// A record whose base, owed and paid parts, causes and counts do not hold together is refused, naming the statement and where it fails.
 ///
-/// Scenario: the example record is read with one fault planted at a time: an owed finding in a record with no base, an owed finding among `findings`, a base with no `paid`, a rule with no counts beside a base, and an owed part whose finding is new (6.5); a new finding with no cause, one whose cause is out of its chain, and one whose cause goes back (6.6); a rule that counts no new breach beside its new finding, and a paid part that counts more than the rules do (6.7); a kept rule that says why it was refused (6.8).
+/// Scenario: the example record is read with one fault planted at a time: an owed finding in a record with no base, an owed finding among `findings`, a base with no `paid`, a rule with no counts beside a base, and an owed part whose finding is new (6.5); a new finding with no cause, one whose cause is out of its chain, one whose cause goes back, and one whose cause names a place twice (6.6); a rule that counts no new breach beside its new finding, and a paid part that counts more than the rules do (6.7); a kept rule that says why it was refused (6.8).
 ///
 /// Expected behavior:
-/// - each of the eleven is refused with its statement and the rule's id or the finding's code, or the part's name.
+/// - each of the twelve is refused with its statement and the rule's id or the finding's code, or the part's name.
 #[test]
 fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
     let removed = |key: &'static str| {
@@ -106,6 +106,7 @@ fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
             value.as_object_mut().unwrap().remove(key);
         }
     };
+    let caused = |places: Value| (planted(finding("cause", places)), unheld("6.6", LEDGER));
 
     let faults = read(vec![
         (
@@ -147,7 +148,7 @@ fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
             }),
             unheld("6.6", LEDGER),
         ),
-        (planted(finding("cause", json!([1]))), unheld("6.6", LEDGER)),
+        caused(json!([1])),
         (
             planted(|value| {
                 let hop = value["findings"][0]["chain"][0].clone();
@@ -159,6 +160,7 @@ fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
             }),
             unheld("6.6", LEDGER),
         ),
+        caused(json!([0, 0])),
         (
             planted(|value| value["rules"][0]["new"]["certain"] = json!(0)),
             unheld("6.7", LEDGER),

@@ -42,11 +42,14 @@ pub trait Projects {
     /// file, holds at the keys `at`, each table under the one before, the
     /// file's own top where `at` is empty: each key as TOML gives its name,
     /// in the order in which the file writes them; or none where the file
-    /// holds no table there. A reader that reads no TOML answers none.
+    /// holds nothing there, or a value that is no table under a key before
+    /// the last. A reader that reads no TOML answers none.
     ///
     /// # Errors
     ///
-    /// Why the file is invalid, as a text, as [`Projects::tool`] says.
+    /// Why the file is invalid, as a text, as [`Projects::tool`] says; and,
+    /// where the last key holds a value that is no table, that value's
+    /// shape, as `` `tool.ordy` is an integer, not a table `` says it.
     fn keys(&self, file: &[u8], at: &[&str]) -> Result<Option<Vec<String>>, String> {
         let _ = (file, at);
         Ok(None)

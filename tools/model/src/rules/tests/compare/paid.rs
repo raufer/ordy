@@ -9,7 +9,7 @@ use crate::rules::{
 use crate::selector::{Node, Selector};
 use Certainty::{Certain, Possible};
 
-use super::given::{graph, of_files, of_units};
+use super::super::given::{graph, of_files, of_units};
 
 /// Returns a forbid of the files `from` to the paths `to`.
 fn forbid(from: &[&str], to: Selector) -> Rule {

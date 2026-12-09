@@ -9,7 +9,7 @@ use crate::rules::{
 };
 use crate::selector::{Node, Selector};
 
-use super::given::{files, graph, of_files};
+use super::super::given::{files, graph, of_files};
 
 /// Returns each breach of the head of `compared` by its identity, with its
 /// state, and each paid breach by its identity.

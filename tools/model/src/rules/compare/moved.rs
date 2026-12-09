@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph::{File, Graph};
 use crate::selector::Node;
 
-use super::breach::{Identity, Member};
+use super::super::breach::{Identity, Member};
 
 /// The moves of a change, as whatever gives the two graphs gives them:
 /// each from a path of the base to a path of the head, in the order given,

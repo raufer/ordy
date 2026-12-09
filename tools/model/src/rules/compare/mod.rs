@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A head's breaches against a base's, under the head's rule: new or owed, what of the base is paid, and the cause of each new breach (section 7 of `docs/spec/rules.md`).
+//!
+//! `paired.rs` pairs the external packages of the two graphs (7.10);
+//! `moved.rs` their files, by their paths and across the moves of a change
+//! (7.11), and names a breach in the other graph's files (7.12); `cause.rs`
+//! the cause of a new breach (7.8 and 7.9).
+
+pub(super) mod cause;
+pub(super) mod moved;
+pub(super) mod paired;
 
 use std::collections::BTreeMap;
 
 use crate::graph::{Certainty, Graph};
 use crate::selector::{Node, Unbound};
 
+use self::cause::{Step, cause};
+use self::moved::{Moves, moved, named};
+use self::paired::{Paired, paired};
 use super::breach::{Breach, Identity, Proof};
-use super::cause::{Step, cause};
-use super::moved::{Moves, moved, named};
-use super::paired::{Paired, paired};
 use super::read::read;
 use super::rule::{Rule, Side};
 use super::verdict::{judge, lenient, strict};

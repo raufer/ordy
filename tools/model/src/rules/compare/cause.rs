@@ -4,12 +4,12 @@
 use crate::graph::{File, Files, Graph};
 use crate::selector::{Node, Unbound, names, set};
 
-use super::breach::{Breach, Identity, Member, Proof};
+use super::super::breach::{Breach, Identity, Member, Proof};
+use super::super::read::{avoided, in_hand, members};
+use super::super::rule::{Forbids, Form, Rule};
+use super::super::verdict::{lenient, strict};
 use super::moved::Moved;
 use super::paired::Paired;
-use super::read::{avoided, in_hand, members};
-use super::rule::{Forbids, Form, Rule};
-use super::verdict::{lenient, strict};
 
 /// One hop of a proof: from a file to a file, or into an external package.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -120,7 +120,7 @@ pub fn cause(
     };
     let every = steps(breach);
     #[cfg(test)]
-    if super::fault::carries(super::fault::Fault::CausesWithEveryHop) {
+    if super::super::fault::carries(super::super::fault::Fault::CausesWithEveryHop) {
         return every;
     }
     every.into_iter().filter(|step| !held(step)).collect()

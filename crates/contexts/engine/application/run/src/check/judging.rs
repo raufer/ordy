@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rules judged on a head and on each graph of its base: each rule's verdict on the head and its counts, each breach of the head with its state and, where it is new, its cause, and the base's breaches that the head pays (section 7 of `docs/spec/rules.md`, 7.13 for several bases).
+//! The rules judged on a head and on each graph of its base: each rule's verdict on the head and its counts, each breach of the head with its state and, where it is new, its cause, and the base's breaches that the head pays (section 7 of `docs/spec/rules.md`: 7.11 and 7.12 for the files that a move pairs, 7.13 for several bases).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,6 +29,10 @@ pub(crate) struct Ruled {
     /// The base's breaches that the head pays, in the same order.
     pub(crate) paid: Vec<Paid>,
 }
+
+/// The moves that take files of a base to the head's, each from a path of
+/// the base to a path of the head (7.11 of `docs/spec/rules.md`).
+pub(crate) type Moves = Vec<(String, String)>;
 
 /// One breach of the head against every base: whether a base owes it, and
 /// its cause against each base that does not.
@@ -204,7 +208,8 @@ fn found(
 }
 
 /// Returns what `rules` say of `head` compared with each of `bases`, one
-/// at least: a rule that holds missing names where 1.38 of
+/// at least, each with the moves that take its files to the head's (7.11
+/// and 7.12 of `docs/spec/rules.md`): a rule that holds missing names where 1.38 of
 /// `docs/spec/rules.md` refuses them is judged on no graph, and says
 /// where; each other rule is judged on the head and on each base, each
 /// breach of the head new or owed, with its cause where it is new, and the
@@ -214,7 +219,7 @@ fn found(
 /// install names.
 pub(crate) fn ruled(
     head: &Graph<'_, Head>,
-    bases: &[Graph<'_, Base>],
+    bases: &[(Graph<'_, Base>, &Moves)],
     rules: &[DefaultRule],
     installers: &[String],
 ) -> Ruled {
@@ -223,12 +228,18 @@ pub(crate) fn ruled(
         .partition(|rule| rule.rule.misplaced().is_none());
     let asked: Vec<Rule> = judged.iter().map(|rule| rule.rule.clone()).collect();
     let on_head = judge_all(head, &asked);
-    let on_bases: Vec<Vec<Result<Judgment<Base>, Unbound>>> =
-        bases.iter().map(|base| judge_all(base, &asked)).collect();
+    let on_bases: Vec<Vec<Result<Judgment<Base>, Unbound>>> = bases
+        .iter()
+        .map(|(base, _)| judge_all(base, &asked))
+        .collect();
     let compared: Vec<Vec<Result<rules::Compared<'_>, Unbound>>> = bases
         .iter()
         .zip(&on_bases)
-        .map(|(base, on_base)| compare(&Alignment::of(*base, *head), &asked, on_base, &on_head))
+        .map(|((base, moves), on_base)| {
+            let pairs = moves.iter().map(|(from, to)| (from.as_str(), to.as_str()));
+            let aligned = Alignment::of(*base, *head).moved(pairs);
+            compare(&aligned, &asked, on_base, &on_head)
+        })
         .collect();
     let mut said = Ruled::default();
     for (place, rule) in judged.into_iter().enumerate() {

@@ -23,6 +23,23 @@ const fn unbuilt(side: Side) -> impl Fn(Unanswered) -> Unjudged {
     move |unanswered| Unjudged::of(unanswered, side)
 }
 
+/// Returns the moves from the base's tree `base` to the head's tree `head`,
+/// as the trees tell them, each from a path of the base to a path of the
+/// head (7.11 of `docs/spec/rules.md`); a move whose path is no text pairs
+/// nothing, since no file of a graph stands at such a path.
+///
+/// # Errors
+///
+/// As [`Tree::moved_since`].
+fn moves<H: Tree, B: Tree>(head: &H, base: &B) -> Result<check::Moves, TreeError> {
+    let moved = head.moved_since(base)?;
+    let texts = moved.into_iter().filter_map(|each| {
+        let (from, to) = (each.from.text()?, each.to.text()?);
+        Some((from.to_owned(), to.to_owned()))
+    });
+    Ok(texts.collect())
+}
+
 impl<W, P, J, C> Building<W, P, J, C>
 where
     W: WorkingTrees,
@@ -70,18 +87,19 @@ where
         let (snapshot, said, linked) = self
             .built(folder, tree, asked.roots())
             .map_err(unbuilt(Side::Head))?;
-        let mut bases = Vec::new();
-        let mut snapshots = Vec::new();
+        let (mut bases, mut snapshots, mut moved) = (Vec::new(), Vec::new(), Vec::new());
         for commit in &resolved.base.commits {
             let at_base = history.tree(commit).map_err(refused(folder, Side::Base))?;
             let (snapshot, said, _) = self
                 .built(folder, &at_base, asked.roots())
                 .map_err(unbuilt(Side::Base))?;
+            moved.push(moves(tree, &at_base).map_err(refused(folder, Side::Head))?);
             bases.push((at_base, said));
             snapshots.push(snapshot);
         }
         check::unread_refused(folder, check::changed((tree, &said), &bases))?;
-        let graphs: Vec<Graph<'_, Base>> = snapshots.iter().map(Graph::of).collect();
+        let graphs: Vec<(Graph<'_, Base>, &check::Moves)> =
+            snapshots.iter().map(Graph::of).zip(&moved).collect();
         let ruled = check::ruled(
             &Graph::of(&snapshot),
             &graphs,

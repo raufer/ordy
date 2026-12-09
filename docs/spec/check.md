@@ -20,6 +20,7 @@ What `ordy check` answers of a change: the rules that it holds, judged on the gr
 7. A history that is cut and gives a merge base is read as one that is whole: the check runs, and the record's `base.shallow` says that the history is cut (section 2 of [`record.md`](record.md)).
 8. With several merge bases, each is a graph of the base: the rules are judged on each, and a breach of the head is owed where any base owes it (7.13 of [`rules.md`](rules.md)).
 9. The base's graph is built from the history as `profile --at` builds one (1.79 of [`graph.md`](graph.md)), whatever the base's working tree holds: no file of the folder as it stands takes part.
+10. The files of the head and of each base are paired across the moves that git's rename detection finds from the base's commit to the head, the working tree's files among them (7.11 of [`rules.md`](rules.md)): so a file that the change moves keeps the breaches that it owed, each compared through the pairing (7.12 there).
 
 ## 3. The rules and the configuration
 
@@ -85,6 +86,7 @@ A refusal:
 | 2.5, 2.6 | `crates/contexts/engine/application/run/src/check/tests/bases.rs`, for each refusal and its option, and two revisions that share no history, whole and cut; `crates/contexts/engine/infrastructure/tree-git/tests/it/revision/merged.rs`, for a cut history that finds no merge base before the cut; `crates/hosts/ordy/tests/it/lines.rs`, for an orphan branch, on a tree that `git` made |
 | 2.7 | `crates/contexts/engine/infrastructure/tree-git/tests/it/revision/merged.rs`, for a history that is cut; `crates/contexts/engine/application/run/src/check/tests/bases.rs`, for a cut history that gives a merge base, read with `base.shallow` |
 | 2.9 | `crates/contexts/engine/application/run/src/check/tests/bases.rs`, for a base read from its commit while the working tree holds a cycle that the commit lacks |
+| 2.10 | `crates/contexts/engine/application/run/src/check/tests/moved.rs`, for a file moved with its bytes, whose cycle and missing import stay owed; `crates/hosts/ordy/tests/it/checked.rs`, for a file that uncommitted work moves; `crates/contexts/engine/infrastructure/tree-git/tests/it/moved/`, for the moves that git itself finds |
 | 3.1 | `crates/contexts/engine/domain/rules/src/defaults/tests.rs`; `crates/contexts/engine/application/run/src/check/tests/rules.rs` |
 | 3.2 to 3.6 | `crates/contexts/engine/application/run/src/check/tests/configured.rs`, for each file, both, one that is no TOML, a key at each level and an empty one; `crates/contexts/engine/infrastructure/project-files/src/tests/table.rs`, for the reading of a whole file |
 | 3.7 | `crates/contexts/engine/application/run/src/check/tests/rules.rs`, for a rule that holds missing names in its subject |

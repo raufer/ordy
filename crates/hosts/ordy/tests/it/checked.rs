@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The check of a change in its native reading, asked of clones that `git` made: a fresh clone, checked against its remote's default branch, uncommitted work that the check reads, and a clone whose remote records no default branch; and, in `first_hour.rs`, the first minute of a case, over the history that it states.
+//! The check of a change in its native reading, asked of clones that `git` made: a fresh clone, checked against its remote's default branch, uncommitted work that the check reads, a file that the work moves, and a clone whose remote records no default branch; and, in `first_hour.rs`, the first minute of a case, over the history that it states.
 
 use std::path::Path;
 use std::process::Output;
@@ -149,6 +149,31 @@ fn work_that_no_commit_holds_is_the_head_and_its_new_cycle_exits_four() {
         .map(|hop| hop.file.as_str())
         .collect();
     assert_eq!(caused, ["d.py"]);
+}
+
+/// A file that the work moves keeps the breaches that it owed: the working tree's files are paired with the base's across the move that git finds, and the check exits `0`.
+///
+/// Scenario: in a fresh clone of the repository, `a.py` is moved to `e.py` with the same bytes, and `b.py` is made to import `e`; neither is recorded. The program is asked `check`, with no base named.
+///
+/// Expected behavior:
+/// - the check exits `0`;
+/// - the pair of `b.py` and `e.py` is owed, by the head's paths, and nothing is new or paid.
+#[test]
+fn a_file_that_the_work_moves_keeps_its_cycle_owed_and_exits_zero() {
+    let (clone, home, made) = cloned("checked-moved").unwrap();
+    std::fs::rename(clone.join("a.py"), clone.join("e.py")).unwrap();
+    placed(&clone, "b.py", "import e\n").unwrap();
+
+    let printed = asked(&clone, &home, &["check"]).unwrap();
+    let record = recorded(&printed).unwrap();
+
+    assert!(made);
+    assert_eq!(printed.status.code(), Some(0));
+    assert_eq!(
+        fingerprints(&record),
+        (Vec::new(), vec![vec!["b.py".to_owned(), "e.py".to_owned()]])
+    );
+    assert_eq!(record.paid.as_ref().map(formats::Shown::total), Some(0));
 }
 
 /// A clone whose remote records no default branch is refused `no_default_base`, and offered the check against the remote's `main`, which the history holds: no branch is guessed.

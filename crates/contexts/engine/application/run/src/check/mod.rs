@@ -21,6 +21,6 @@ pub use answer::{
     Verdict,
 };
 pub(crate) use configured::configured;
-pub(crate) use judging::ruled;
+pub(crate) use judging::{Moves, ruled};
 pub(crate) use resolved::resolved;
 pub(crate) use unread::{changed, refused as unread_refused};

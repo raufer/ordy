@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The check in the native reading, asked of the engine that builds both graphs over the in-memory forms of the ports and Ruff's parser: `heads.rs`, the head and its commit; `bases.rs`, the base, its refusals and several merge bases; `configured.rs`, the configuration at the top; `rules.rs`, the default rules judged and compared; `unread.rs`, the files that a change touches and the head does not read whole.
+//! The check in the native reading, asked of the engine that builds both graphs over the in-memory forms of the ports and Ruff's parser: `heads.rs`, the head and its commit; `bases.rs`, the base, its refusals and several merge bases; `moved.rs`, a file that the change moves; `configured.rs`, the configuration at the top; `rules.rs`, the default rules judged and compared; `unread.rs`, the files that a change touches and the head does not read whole.
 
 use parse_ruff::Ruff;
 use ports::{
@@ -13,6 +13,7 @@ use crate::engine::{Asked, Building, Engine, Outside};
 mod bases;
 mod configured;
 mod heads;
+mod moved;
 mod rules;
 mod unread;
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The strategies give the cases the laws exist for, in the shares that their docs state, counted by sign and never by shape.
+//! The strategies give the cases the laws exist for, in the shares that their docs state, counted by sign and never by shape; `judged.rs` holds the rules that a law draws, and `moving.rs` what a move of a head's files carries.
 
 use std::ops::Range;
 
@@ -11,6 +11,7 @@ use crate::selector::Selector;
 use super::plants::rule_with_the_member_at_a_positive_place;
 
 mod judged;
+mod moving;
 
 /// The seed ranges that the tests of the laws run over.
 const RANGES: [Range<u64>; 3] = [0..300, 0..1000, 0..2000];

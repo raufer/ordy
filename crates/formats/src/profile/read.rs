@@ -59,7 +59,7 @@ pub(super) const fn refuse(field: &'static str, expected: &'static str) -> Profi
 }
 
 /// Returns the object at `key` of `fields`.
-pub(super) fn object<'v>(
+pub(crate) fn object<'v>(
     fields: &'v Map<String, Value>,
     key: &str,
     field: &'static str,
@@ -71,7 +71,7 @@ pub(super) fn object<'v>(
 }
 
 /// Returns the whole number at `key` of `fields`, which is not negative.
-pub(super) fn count(
+pub(crate) fn count(
     fields: &Map<String, Value>,
     key: &str,
     field: &'static str,
@@ -83,7 +83,10 @@ pub(super) fn count(
 }
 
 /// Returns the files that `part` names, held together: its `count`, its `total`, its `truncated` and its `files`.
-fn listed(part: &Map<String, Value>, field: &'static str) -> Result<Listed, ProfileError> {
+pub(crate) fn listed(
+    part: &Map<String, Value>,
+    field: &'static str,
+) -> Result<Listed, ProfileError> {
     let expected = "`count`, how many paths `files` names, the lesser of `total` and 100; `total`, how many files there are; `truncated`, whether `total` is more than `count`; and `files`, the paths in their order, each once and none empty";
     let refused = || refuse(field, expected);
     let whole = |key: &str| part.get(key).and_then(Value::as_u64).ok_or_else(refused);
@@ -142,13 +145,17 @@ fn revision(fields: &Map<String, Value>) -> Result<Revision, ProfileError> {
     }
 }
 
-/// Returns what `fields` say the tree holds and the codebase leaves out: the links that are left out, each with why, and its nested trees and its files whose path is no text, each a list of files.
+/// Returns what `fields` say the tree holds and the codebase leaves out: the links that are left out, each with why, and its nested trees, its environments and its files whose path is no text, each a list of entries.
 fn left_out(fields: &Map<String, Value>) -> Result<LeftOut, ProfileError> {
     Ok(LeftOut {
         links: links::links(object(fields, "links", "unread.left_out.links")?)?,
         nested: listed(
             object(fields, "nested", "unread.left_out.nested")?,
             "unread.left_out.nested",
+        )?,
+        environments: listed(
+            object(fields, "environments", "unread.left_out.environments")?,
+            "unread.left_out.environments",
         )?,
         not_text: listed(
             object(fields, "not_text", "unread.left_out.not_text")?,
@@ -179,7 +186,7 @@ fn counted(
 }
 
 /// Returns the cycles that `fields` state: the point, how many, the largest exactly when there is one, and those that only possible edges close, counted alike.
-fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
+pub(crate) fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
     if fields.get("when").and_then(Value::as_str) != Some(WHEN) {
         return Err(refuse("cycles.when", "`at-import`"));
     }

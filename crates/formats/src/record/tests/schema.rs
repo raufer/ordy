@@ -70,14 +70,87 @@ fn the_example_record_of_the_page_is_read_and_meets_the_schema() {
     assert!(validator().is_valid(&serde_json::from_str(line).unwrap()));
 }
 
+/// Each table of the page, by its place in the schema: its fields, in the page's order, and those always present.
+const TABLES: [(&str, &[&str], &[&str]); 6] = [
+    (
+        "",
+        &[
+            "format_version",
+            "producer",
+            "commit",
+            "working",
+            "base",
+            "configuration",
+            "rules",
+            "findings",
+            "owed",
+            "paid",
+            "profile",
+        ],
+        &["format_version", "producer", "commit", "rules", "findings"],
+    ),
+    (
+        "/$defs/Rule",
+        &[
+            "id",
+            "mode",
+            "verdict",
+            "new",
+            "owed",
+            "paid",
+            "undecided",
+            "refused",
+        ],
+        &["id", "mode", "verdict"],
+    ),
+    (
+        "/$defs/Base",
+        &["asked", "from", "commits", "shallow"],
+        &["asked", "from", "commits", "shallow"],
+    ),
+    (
+        "/$defs/Finding",
+        &[
+            "code",
+            "mode",
+            "verdict",
+            "state",
+            "message",
+            "span",
+            "chain",
+            "cause",
+            "why",
+            "fix",
+            "fingerprint",
+        ],
+        &[
+            "code",
+            "mode",
+            "verdict",
+            "state",
+            "message",
+            "span",
+            "chain",
+            "fingerprint",
+        ],
+    ),
+    ("/$defs/Span", &["file", "line"], &["file", "line"]),
+    (
+        "/$defs/Hop",
+        &["file", "line", "imports", "edge", "when", "mechanism"],
+        &["file", "line", "imports", "edge", "when", "mechanism"],
+    ),
+];
+
 /// The schema gives each table of the page its fields, and lists as required those that the page gives as always present.
 ///
-/// Scenario: the committed schema is read for the names of the properties and the required names of a record, a rule's record, a finding's, a span and a hop.
+/// Scenario: the committed schema is read for the names of the properties and the required names of a record, a rule's record, a base, a finding's, a span and a hop.
 ///
 /// Expected behavior:
-/// - a record's fields are those of section 2, all required but `base`;
-/// - a rule's record holds `id`, `mode` and `verdict`, all required;
-/// - a finding's fields are those of section 4, all required but `why` and `fix`;
+/// - a record's fields are those of section 2, all required but `working`, `base`, `configuration`, `owed`, `paid` and `profile`;
+/// - a rule's record holds the fields of section 3, `id`, `mode` and `verdict` required;
+/// - a base holds `asked`, `from`, `commits` and `shallow`, all required;
+/// - a finding's fields are those of section 4, all required but `cause`, `why` and `fix`;
 /// - a span holds `file` and `line`, and a hop `file`, `line`, `imports`, `edge`, `when` and `mechanism`, all required;
 /// - the line of a span and of a hop is a whole number from 1.
 #[test]
@@ -90,58 +163,9 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_requires_those_always_
     };
     let line = json!({ "type": "integer", "minimum": 1 });
 
-    let record = json!([
-        [
-            "format_version",
-            "producer",
-            "commit",
-            "base",
-            "rules",
-            "findings"
-        ],
-        ["format_version", "producer", "commit", "rules", "findings"]
-    ]);
-    let finding = json!([
-        [
-            "code",
-            "mode",
-            "verdict",
-            "state",
-            "message",
-            "span",
-            "chain",
-            "why",
-            "fix",
-            "fingerprint"
-        ],
-        [
-            "code",
-            "mode",
-            "verdict",
-            "state",
-            "message",
-            "span",
-            "chain",
-            "fingerprint"
-        ]
-    ]);
-    assert_eq!(table(""), record);
-    assert_eq!(
-        table("/$defs/Rule"),
-        json!([["id", "mode", "verdict"], ["id", "mode", "verdict"]])
-    );
-    assert_eq!(table("/$defs/Finding"), finding);
-    assert_eq!(
-        table("/$defs/Span"),
-        json!([["file", "line"], ["file", "line"]])
-    );
-    assert_eq!(
-        table("/$defs/Hop"),
-        json!([
-            ["file", "line", "imports", "edge", "when", "mechanism"],
-            ["file", "line", "imports", "edge", "when", "mechanism"]
-        ])
-    );
+    for (at, fields, required) in TABLES {
+        assert_eq!(table(at), json!([fields, required]), "{at}");
+    }
     assert_eq!(schema["$defs"]["Span"]["properties"]["line"], line);
     assert_eq!(schema["$defs"]["Hop"]["properties"]["line"], line);
 }

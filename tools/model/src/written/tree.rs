@@ -69,6 +69,9 @@ pub enum Left {
     Nested,
     /// It is a file that 1.13 would take, whose path is no text.
     NotText,
+    /// It is the folder of an environment, the outermost where one stands
+    /// in another (1.80).
+    Environment,
 }
 
 /// A `pyproject.toml` at a path through a link: it founds no project, and
@@ -129,11 +132,42 @@ impl Held {
         let files = self.standing.iter().filter_map(named).map(Beside::File);
         let left = self.left_out.iter().filter_map(|(path, left)| match left {
             Left::Link(_) => String::from_utf8(path.clone()).ok(),
-            Left::Nested | Left::NotText => None,
+            Left::Nested | Left::NotText | Left::Environment => None,
         });
         let links: Vec<String> = left.filter_map(|path| named(&path)).collect();
         files.chain(links.into_iter().map(Beside::Link)).collect()
     }
+}
+
+/// The name of the file that makes the folder in which it stands an
+/// environment (1.80).
+const PYVENV: &[u8] = b"pyvenv.cfg";
+
+/// Returns the environments among `files`, each a path at which a file
+/// stands: each folder beneath the top in which one named `pyvenv.cfg`
+/// stands, the outermost alone where one stands in another, in the order
+/// of their paths (1.80).
+fn environments<'p>(files: impl Iterator<Item = &'p Vec<u8>>) -> Vec<Vec<u8>> {
+    let folders: BTreeSet<&[u8]> = files
+        .filter_map(|path| {
+            let mut parts = path.rsplitn(2, |byte| *byte == b'/');
+            let name = parts.next()?;
+            parts.next().filter(|_| name == PYVENV)
+        })
+        .collect();
+    let mut outermost: Vec<Vec<u8>> = Vec::new();
+    for folder in folders {
+        if !outermost.iter().any(|outer| under(folder, outer)) {
+            outermost.push(folder.to_vec());
+        }
+    }
+    outermost
+}
+
+/// Returns whether `path` stands under the folder `folder`, at any depth.
+fn under(path: &[u8], folder: &[u8]) -> bool {
+    path.strip_prefix(folder)
+        .is_some_and(|rest| rest.first() == Some(&b'/'))
 }
 
 /// Returns `path` as the folder in which it stands, [`TOP`] for a path of
@@ -156,17 +190,21 @@ fn parted(path: &[u8]) -> Option<(&str, &[u8])> {
 /// (1.73); and the folders that are projects, with each `pyproject.toml`
 /// at a path through a link, which founds none (1.75, 1.76). A file of
 /// another ending, or named `.py` alone, is neither a file of the codebase
-/// nor left out.
+/// nor left out. Each environment is left out by its folder, the outermost
+/// alone, and nothing under it is read: no file, project, link or nested
+/// tree there is the codebase's or left out on its own (1.80).
 ///
 /// # Errors
 ///
 /// [`NotATree`], where the entries are no tree's (1.74).
 pub fn held(entries: &[Entry]) -> Result<Held, NotATree> {
     let read = through(entries)?;
+    let environments = environments(read.files.iter().map(|(path, _)| path));
+    let outside = |path: &[u8]| !environments.iter().any(|folder| under(path, folder));
     let (mut files, mut left_out) = (BTreeSet::new(), BTreeSet::new());
     let (mut bytes_of, mut standing) = (BTreeSet::new(), BTreeSet::new());
     let (mut projects, mut passed_over) = (BTreeSet::new(), BTreeSet::new());
-    for (path, of) in &read.files {
+    for (path, of) in read.files.iter().filter(|(path, _)| outside(path)) {
         let text = std::str::from_utf8(path);
         let name = path.rsplit(|byte| *byte == b'/').next().unwrap_or(path);
         let python = name.len() > b".py".len() && name.ends_with(b".py");
@@ -191,9 +229,15 @@ pub fn held(entries: &[Entry]) -> Result<Held, NotATree> {
             projects.extend(founded.map(|(folder, _)| folder.to_owned()));
         }
     }
-    left_out.extend(read.nested.iter().map(|path| (path.clone(), Left::Nested)));
-    let links = read.left_out.iter();
+    let nested = read.nested.iter().filter(|path| outside(path));
+    left_out.extend(nested.map(|path| (path.clone(), Left::Nested)));
+    let links = read.left_out.iter().filter(|(path, _)| outside(path));
     left_out.extend(links.map(|(path, why)| (path.clone(), Left::Link(*why))));
+    left_out.extend(
+        environments
+            .into_iter()
+            .map(|folder| (folder, Left::Environment)),
+    );
     Ok(Held {
         files: files.into_iter().collect(),
         left_out: left_out.into_iter().collect(),

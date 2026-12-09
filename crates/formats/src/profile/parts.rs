@@ -100,7 +100,7 @@ pub struct Roots {
 }
 
 /// Returns `root`, a root that the graph was read under, as a JSON value: its `folder`, its `source`, and its `file` where it is stated.
-pub(super) fn used_value(root: &UsedRoot) -> Value {
+pub(crate) fn used_value(root: &UsedRoot) -> Value {
     let mut fields = Map::new();
     fields.insert("folder".to_owned(), json!(root.folder));
     let (source, file) = match &root.source {
@@ -165,7 +165,7 @@ impl Roots {
 const BOUNDED: &str = "`count`, how many items it names, the lesser of `total` and 100; `total`, how many there are; `truncated`, whether `total` is more than `count`; and the items";
 
 /// Returns the items under `key` of `part`, a bounded list, each read by `item`, held together.
-pub(super) fn bounded<T>(
+pub(crate) fn bounded<T>(
     part: &Map<String, Value>,
     key: &str,
     field: &'static str,
@@ -246,7 +246,7 @@ pub(super) fn each_once(dropped: &[DroppedRoot]) -> bool {
 }
 
 /// Returns the root that `fields` state, with how it was found: none where they lack a folder, give another source, or give a `file` where the source is not `stated` or none where it is.
-pub(super) fn used_root(fields: &Map<String, Value>) -> Option<UsedRoot> {
+pub(crate) fn used_root(fields: &Map<String, Value>) -> Option<UsedRoot> {
     let folder = text(fields, "folder")?;
     let file = optional(fields, "file").ok()?;
     let source = match (fields.get("source").and_then(Value::as_str)?, file) {

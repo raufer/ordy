@@ -114,13 +114,86 @@ fn the_six_codes_are_spelt_as_the_page_spells_them_and_each_sets_its_own_exit_cl
     assert_eq!(Code::named("unauthenticated"), None);
 }
 
+/// The page's table of reasons: each reason's name, its code and the keys of its details, in the registry's order.
+const TABLE: [(&str, Code, &[&str]); 29] = [
+    ("unknown_command", Code::Usage, &["command"]),
+    ("unknown_option", Code::Usage, &["option"]),
+    ("unknown_name", Code::NotFound, &["name"]),
+    (
+        "invalid_setting",
+        Code::Usage,
+        &["setting", "value", "expected"],
+    ),
+    ("invalid_word", Code::Usage, &["place"]),
+    ("unknown_folder", Code::NotFound, &["folder"]),
+    ("no_repository", Code::NotFound, &["folder"]),
+    ("inside_repository", Code::InvalidInput, &["folder", "top"]),
+    ("bare_repository", Code::InvalidInput, &["folder"]),
+    ("unreadable_folder", Code::Generic, &["folder", "why"]),
+    ("not_a_tree", Code::Generic, &["folder", "path", "why"]),
+    ("unbuilt_graph", Code::Generic, &["folder", "why"]),
+    ("invalid_option_use", Code::Usage, &["option", "why"]),
+    ("missing_option", Code::Usage, &["option"]),
+    ("invalid_point", Code::InvalidInput, &["option", "value"]),
+    (
+        "invalid_selector",
+        Code::InvalidInput,
+        &["option", "at", "why"],
+    ),
+    ("names_nothing", Code::InvalidInput, &["option", "selector"]),
+    (
+        "no_such_revision",
+        Code::NotFound,
+        &["folder", "revision", "option"],
+    ),
+    (
+        "shallow_history",
+        Code::NotFound,
+        &["folder", "revision", "option"],
+    ),
+    (
+        "missing_objects",
+        Code::Generic,
+        &["folder", "revision", "path", "option"],
+    ),
+    (
+        "invalid_path",
+        Code::InvalidInput,
+        &["folder", "revision", "path", "why", "option"],
+    ),
+    ("no_default_base", Code::NotFound, &["folder", "remote"]),
+    (
+        "no_merge_base",
+        Code::NotFound,
+        &["folder", "revision", "option"],
+    ),
+    ("no_contract_file", Code::NotFound, &["folder", "file"]),
+    (
+        "invalid_contract_file",
+        Code::InvalidInput,
+        &["file", "why"],
+    ),
+    ("two_configurations", Code::InvalidInput, &["folder"]),
+    (
+        "invalid_configuration",
+        Code::InvalidInput,
+        &["file", "why"],
+    ),
+    ("unknown_key", Code::InvalidInput, &["file", "key"]),
+    (
+        "unread_change",
+        Code::InvalidInput,
+        &["folder", "files", "count"],
+    ),
+];
+
 /// Every reason has the page's code and declared keys.
 ///
 /// Scenario: every reason of the registry is asked for its name, its code and the keys of its details.
 ///
 /// Expected behavior:
-/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector`, `names_nothing`, `no_such_revision`, `shallow_history`, `missing_objects`, `invalid_path`, `no_contract_file`, `invalid_contract_file` and `no_reading`, in that order;
-/// - `unknown_command`, `unknown_option`, `invalid_setting`, `invalid_word`, `invalid_option_use`, `missing_option` and `no_reading` have the code `usage`; `unknown_name`, `unknown_folder`, `no_repository`, `no_such_revision`, `shallow_history` and `no_contract_file` the code `not_found`; `inside_repository`, `bare_repository`, `invalid_point`, `invalid_selector`, `names_nothing`, `invalid_path` and `invalid_contract_file` the code `invalid_input`; and `unreadable_folder`, `not_a_tree`, `unbuilt_graph` and `missing_objects` the code `generic`;
+/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `not_a_tree`, `unbuilt_graph`, `invalid_option_use`, `missing_option`, `invalid_point`, `invalid_selector`, `names_nothing`, `no_such_revision`, `shallow_history`, `missing_objects`, `invalid_path`, `no_default_base`, `no_merge_base`, `no_contract_file`, `invalid_contract_file`, `two_configurations`, `invalid_configuration`, `unknown_key` and `unread_change`, in that order;
+/// - `unknown_command`, `unknown_option`, `invalid_setting`, `invalid_word`, `invalid_option_use` and `missing_option` have the code `usage`; `unknown_name`, `unknown_folder`, `no_repository`, `no_such_revision`, `shallow_history`, `no_default_base`, `no_merge_base` and `no_contract_file` the code `not_found`; `inside_repository`, `bare_repository`, `invalid_point`, `invalid_selector`, `names_nothing`, `invalid_path`, `invalid_contract_file`, `two_configurations`, `invalid_configuration`, `unknown_key` and `unread_change` the code `invalid_input`; and `unreadable_folder`, `not_a_tree`, `unbuilt_graph` and `missing_objects` the code `generic`;
 /// - each declares the keys that the page's table gives it.
 #[test]
 fn every_reason_has_the_page_s_code_and_declared_keys() {
@@ -132,71 +205,11 @@ fn every_reason_has_the_page_s_code_and_declared_keys() {
         })
         .collect();
 
-    assert_eq!(
-        table,
-        [
-            ("unknown_command", Code::Usage, vec!["command"]),
-            ("unknown_option", Code::Usage, vec!["option"]),
-            ("unknown_name", Code::NotFound, vec!["name"]),
-            (
-                "invalid_setting",
-                Code::Usage,
-                vec!["setting", "value", "expected"]
-            ),
-            ("invalid_word", Code::Usage, vec!["place"]),
-            ("unknown_folder", Code::NotFound, vec!["folder"]),
-            ("no_repository", Code::NotFound, vec!["folder"]),
-            (
-                "inside_repository",
-                Code::InvalidInput,
-                vec!["folder", "top"]
-            ),
-            ("bare_repository", Code::InvalidInput, vec!["folder"]),
-            ("unreadable_folder", Code::Generic, vec!["folder", "why"]),
-            ("not_a_tree", Code::Generic, vec!["folder", "path", "why"]),
-            ("unbuilt_graph", Code::Generic, vec!["folder", "why"]),
-            ("invalid_option_use", Code::Usage, vec!["option", "why"]),
-            ("missing_option", Code::Usage, vec!["option"]),
-            ("invalid_point", Code::InvalidInput, vec!["option", "value"]),
-            (
-                "invalid_selector",
-                Code::InvalidInput,
-                vec!["option", "at", "why"]
-            ),
-            (
-                "names_nothing",
-                Code::InvalidInput,
-                vec!["option", "selector"]
-            ),
-            (
-                "no_such_revision",
-                Code::NotFound,
-                vec!["folder", "revision"]
-            ),
-            (
-                "shallow_history",
-                Code::NotFound,
-                vec!["folder", "revision"]
-            ),
-            (
-                "missing_objects",
-                Code::Generic,
-                vec!["folder", "revision", "path"]
-            ),
-            (
-                "invalid_path",
-                Code::InvalidInput,
-                vec!["folder", "revision", "path", "why"]
-            ),
-            ("no_contract_file", Code::NotFound, vec!["folder", "file"]),
-            (
-                "invalid_contract_file",
-                Code::InvalidInput,
-                vec!["file", "why"]
-            ),
-            ("no_reading", Code::Usage, vec!["option"]),
-        ]
-    );
+    let expected: Vec<(&str, Code, Vec<&str>)> = TABLE
+        .iter()
+        .map(|(name, code, keys)| (*name, *code, keys.to_vec()))
+        .collect();
+    assert_eq!(table, expected);
     for reason in Reason::ALL {
         assert_eq!(Reason::named(reason.name()), Some(reason));
     }
@@ -231,13 +244,18 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::InvalidPoint => Refusal::invalid_point("a", "b"),
             Reason::InvalidSelector => Refusal::invalid_selector("a", "b", "c"),
             Reason::NamesNothing => Refusal::names_nothing("a", "b"),
-            Reason::NoSuchRevision => Refusal::no_such_revision("a", "b"),
-            Reason::ShallowHistory => Refusal::shallow_history("a", "b"),
-            Reason::MissingObjects => Refusal::missing_objects("a", "b", "c"),
-            Reason::InvalidPath => Refusal::invalid_path("a", "b", "c", "d"),
+            Reason::NoSuchRevision => Refusal::no_such_revision("a", "b", "c"),
+            Reason::ShallowHistory => Refusal::shallow_history("a", "b", "c"),
+            Reason::MissingObjects => Refusal::missing_objects("a", "b", "c", "d"),
+            Reason::InvalidPath => Refusal::invalid_path("a", "b", "c", "d", "e"),
+            Reason::NoDefaultBase => Refusal::no_default_base("a", "b"),
+            Reason::NoMergeBase => Refusal::no_merge_base("a", "b", "c"),
             Reason::NoContractFile => Refusal::no_contract_file("a", "b"),
             Reason::InvalidContractFile => Refusal::invalid_contract_file("a", "b"),
-            Reason::NoReading => Refusal::no_reading("a"),
+            Reason::TwoConfigurations => Refusal::two_configurations("a"),
+            Reason::InvalidConfiguration => Refusal::invalid_configuration("a", "b"),
+            Reason::UnknownKey => Refusal::unknown_key("a", "b"),
+            Reason::UnreadChange => Refusal::unread_change("a", "b", "c"),
         };
 
         let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();

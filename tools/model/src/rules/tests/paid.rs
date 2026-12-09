@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a head pays of its base's breaches, the cause of each new breach, and the external packages of the two paired (7.6 to 7.10 of `docs/spec/rules.md`).
 
-use crate::graph::{Certainty, Edge, External, Followed, Graph, Loads};
+use crate::graph::{Certainty, Edge, External, Followed, Graph, Loads, Point};
 use crate::rules::{
     Compared, Forbids, Form, Identity, Rule, State, Step, Universe, compared, joined, judge, paired,
 };
@@ -202,6 +202,54 @@ fn a_hop_of_a_direct_forbid_is_held_only_by_an_edge_by_which_the_file_names_the_
             avoiding: None,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
+    };
+
+    let on_base = judge(&rule, &base).unwrap();
+    let against = compared(&rule, &base, &head).unwrap();
+
+    assert_eq!(on_base.breaches, []);
+    assert_eq!(told(&against).0, [("r.py".to_owned(), Certain, State::New)]);
+    assert_eq!(
+        against.head.first().map(|stated| stated.cause.clone()),
+        Some(vec![step("m.py", "r.py")])
+    );
+}
+
+/// A forbid with `direct = true` holds a hop on the base only by an edge by which the first file names the second within the rule's point, so a naming edge past the point holds none, and neither does an edge at import known by a parent package (tree G).
+///
+/// Scenario: a forbid with `direct = true` of `m.py` to `r.py`, following the edges at import. The base has two certain edges from `m.py` to `r.py`: one known by an import statement whose target loads later, past the rule's point, and one at import known by a parent package. The head's certain edge from `m.py` to `r.py` is known by an import statement at import.
+///
+/// Expected behavior:
+/// - the base has no breach;
+/// - the head's one breach, `m.py` with `r.py`, is certain and new;
+/// - its cause is `m.py` to `r.py`: neither base edge holds it, the one past the point and the one by which `m.py` names nothing.
+#[test]
+fn a_hop_of_a_direct_forbid_is_held_only_by_a_naming_edge_within_the_rule_s_point() {
+    let files = vec!["m.py".to_owned(), "r.py".to_owned()];
+    let base = Graph::new(
+        files.clone(),
+        vec![
+            Edge::known("m.py", "r.py", Certain, Loads::Later, "import statement"),
+            Edge::known("m.py", "r.py", Certain, Loads::AtImport, "parent package"),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let statement = Edge::known("m.py", "r.py", Certain, Loads::AtImport, "import statement");
+    let head = Graph::new(files, vec![statement], Vec::new()).unwrap();
+    let rule = Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: of_files(&["m.py"]),
+            to: Selector::paths(&["r.py"]),
+            forbids: Forbids::Naming,
+            avoiding: None,
+        },
+        followed: Followed {
+            up_to: Point::AtImport,
+            mechanisms: None,
+        },
         universe: Universe::Sources,
     };
 

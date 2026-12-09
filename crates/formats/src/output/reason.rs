@@ -3,57 +3,11 @@
 //!
 //! A reason is added by an edit here and one in `refusal.rs`: a member of
 //! [`Reason`], its place in [`Reason::ALL`] and an arm in each `match`
-//! below, which the compiler then asks for; and its constructor on
+//! below and in `details.rs`, which the compiler then asks for; and its constructor on
 //! [`Refusal`](crate::Refusal). `cargo xtask gen` then writes the registry
 //! as data, and `docs/spec/output.md` gains its row.
 
 use crate::Code;
-
-/// The key of the folder asked about, which most refusals carry.
-const FOLDER: (&str, &str) = ("folder", "The path that was asked about, as it was given.");
-
-/// The keys of the details of `invalid_selector`.
-const OF_A_SELECTOR: &[(&str, &str)] = &[
-    (
-        "option",
-        "Where the selector was given, as the command's template writes it.",
-    ),
-    (
-        "at",
-        "The byte of the selector at which it is refused, counted from 0.",
-    ),
-    ("why", "Why it does not read."),
-];
-
-/// The keys of the details of `no_such_revision` and `shallow_history`.
-const OF_A_NAME: &[(&str, &str)] = &[
-    FOLDER,
-    ("revision", "The name of the revision, as it was given."),
-];
-
-/// The keys of the details of `missing_objects`.
-const OF_AN_OBJECT: &[(&str, &str)] = &[
-    FOLDER,
-    ("revision", "The history's own id of the revision."),
-    (
-        "path",
-        "The path whose object the repository does not hold, `.` for the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
-    ),
-];
-
-/// The keys of the details of `invalid_path`.
-const OF_A_PATH: &[(&str, &str)] = &[
-    FOLDER,
-    ("revision", "The history's own id of the revision."),
-    (
-        "path",
-        "The path that no checkout can hold, from the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
-    ),
-    (
-        "why",
-        "Why no checkout can hold it, as the program says it.",
-    ),
-];
 
 /// A refusal that a command can give, spelt in the line as its name.
 ///
@@ -102,19 +56,29 @@ pub enum Reason {
     ShallowHistory,
     /// The repository holds the revision asked, and not every object beneath it.
     MissingObjects,
-    /// The revision asked records a path that no checkout can hold.
+    /// The revision asked records a path that the program refuses to read, because some checkout of git refuses it.
     InvalidPath,
+    /// No base is named, and the history records no default branch for its remote.
+    NoDefaultBase,
+    /// The base asked and the head share no commit, and the history is whole.
+    NoMergeBase,
     /// No file of import-linter's contracts is found where `check` looks.
     NoContractFile,
     /// The file of import-linter's contracts does not read as import-linter reads it.
     InvalidContractFile,
-    /// `check` is asked with no reading of the contracts chosen.
-    NoReading,
+    /// The top of the repository holds two configurations: an `ordy.toml` and a `[tool.ordy]` table.
+    TwoConfigurations,
+    /// The configuration does not read as TOML.
+    InvalidConfiguration,
+    /// The configuration holds a key that the program does not know.
+    UnknownKey,
+    /// A file that the change added or changed is not read whole.
+    UnreadChange,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 29] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -136,9 +100,14 @@ impl Reason {
         Self::ShallowHistory,
         Self::MissingObjects,
         Self::InvalidPath,
+        Self::NoDefaultBase,
+        Self::NoMergeBase,
         Self::NoContractFile,
         Self::InvalidContractFile,
-        Self::NoReading,
+        Self::TwoConfigurations,
+        Self::InvalidConfiguration,
+        Self::UnknownKey,
+        Self::UnreadChange,
     ];
 
     /// Returns the reason's name, which is how the line spells it.
@@ -168,7 +137,12 @@ impl Reason {
             Self::InvalidPath => "invalid_path",
             Self::NoContractFile => "no_contract_file",
             Self::InvalidContractFile => "invalid_contract_file",
-            Self::NoReading => "no_reading",
+            Self::NoDefaultBase => "no_default_base",
+            Self::NoMergeBase => "no_merge_base",
+            Self::TwoConfigurations => "two_configurations",
+            Self::InvalidConfiguration => "invalid_configuration",
+            Self::UnknownKey => "unknown_key",
+            Self::UnreadChange => "unread_change",
         }
     }
 
@@ -187,13 +161,14 @@ impl Reason {
             | Self::InvalidSetting
             | Self::InvalidWord
             | Self::InvalidOptionUse
-            | Self::MissingOption
-            | Self::NoReading => Code::Usage,
+            | Self::MissingOption => Code::Usage,
             Self::UnknownName
             | Self::UnknownFolder
             | Self::NoRepository
             | Self::NoSuchRevision
             | Self::ShallowHistory
+            | Self::NoDefaultBase
+            | Self::NoMergeBase
             | Self::NoContractFile => Code::NotFound,
             Self::InsideRepository
             | Self::BareRepository
@@ -201,7 +176,11 @@ impl Reason {
             | Self::InvalidSelector
             | Self::NamesNothing
             | Self::InvalidPath
-            | Self::InvalidContractFile => Code::InvalidInput,
+            | Self::InvalidContractFile
+            | Self::TwoConfigurations
+            | Self::InvalidConfiguration
+            | Self::UnknownKey
+            | Self::UnreadChange => Code::InvalidInput,
             Self::UnreadableFolder | Self::NotATree | Self::UnbuiltGraph | Self::MissingObjects => {
                 Code::Generic
             }
@@ -245,7 +224,18 @@ impl Reason {
             Self::InvalidContractFile => {
                 "The file of import-linter's contracts does not read as import-linter reads it."
             }
-            Self::NoReading => "No reading of the contracts was chosen.",
+            Self::TwoConfigurations => {
+                "The top of the repository holds two configurations: an `ordy.toml` and a `[tool.ordy]` table in `pyproject.toml`."
+            }
+            Self::InvalidConfiguration => "The configuration does not read as TOML.",
+            Self::UnknownKey => "The configuration holds a key that this version does not know.",
+            Self::UnreadChange => {
+                "A file that the change added or changed was not read whole, so the graph may lack its imports."
+            }
+            Self::NoDefaultBase => {
+                "No base was named, and the history records no default branch for its remote."
+            }
+            Self::NoMergeBase => "The base and the head share no commit, and the history is whole.",
             Self::NoSuchRevision => "The repository's history holds no revision of this name.",
             Self::ShallowHistory => {
                 "The repository's history is cut, as a shallow clone's is, and holds no revision of this name."
@@ -253,7 +243,9 @@ impl Reason {
             Self::MissingObjects => {
                 "The repository holds the revision, and not every object beneath it."
             }
-            Self::InvalidPath => "The revision records a path that no checkout can hold.",
+            Self::InvalidPath => {
+                "The revision records a path that the program refuses to read, because some checkout of git refuses it."
+            }
         }
     }
 
@@ -311,10 +303,10 @@ impl Reason {
                 "Name a file or a package of the codebase: the next actions ask the same question of the names nearest to it."
             }
             Self::NoSuchRevision => {
-                "Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors."
+                "Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors; on a repository with no commit, commit first."
             }
             Self::ShallowHistory => {
-                "Fetch the history back to the revision, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name."
+                "Fetch the whole history: `git fetch --unshallow`, or in GitHub Actions `actions/checkout` with `fetch-depth: 0`. On a pull request's test merge, check against its first parent instead: `--base HEAD^1` needs only `fetch-depth: 2`. Or check the name."
             }
             Self::MissingObjects => {
                 "Fetch every object of the repository, with `git fetch --refetch --no-filter` in a clone made with a filter, and ask again."
@@ -323,9 +315,21 @@ impl Reason {
             Self::NoContractFile => {
                 "Write the contracts in `setup.cfg`, `.importlinter` or `pyproject.toml` at the repository's top, as import-linter reads them, or name their file with `--config`."
             }
-            Self::InvalidContractFile => "Mend the file as `why` says, and check again.",
-            Self::NoReading => {
-                "Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading."
+            Self::InvalidContractFile | Self::InvalidConfiguration => {
+                "Mend the file as `why` says, and check again."
+            }
+            Self::NoDefaultBase => {
+                "Name the base, as `--base origin/main` does; in CI, fetch it first: `actions/checkout` with `fetch-depth: 0`, or `--base HEAD^1` on a pull request's test merge with `fetch-depth: 2`."
+            }
+            Self::NoMergeBase => "Name a base that shares history with the head.",
+            Self::TwoConfigurations => {
+                "Keep one of the two: remove `ordy.toml`, or the `[tool.ordy]` table of `pyproject.toml`."
+            }
+            Self::UnknownKey => {
+                "Remove the key: this version reads no key, and an empty configuration holds the two default rules."
+            }
+            Self::UnreadChange => {
+                "Mend each file that `files` names so that it is read whole: UTF-8 text that Python's grammar reads, within the caps; and check again."
             }
         }
     }
@@ -390,68 +394,14 @@ impl Reason {
             | Self::ShallowHistory
             | Self::MissingObjects
             | Self::InvalidPath
+            | Self::NoDefaultBase
+            | Self::NoMergeBase
             | Self::NoContractFile
             | Self::InvalidContractFile
-            | Self::NoReading => self.asked_details(),
-        }
-    }
-
-    /// Returns the keys of the details of a refusal for a reason that a leaf's own parts give: its options, its sets, its revision and its file of contracts.
-    const fn asked_details(self) -> &'static [(&'static str, &'static str)] {
-        match self {
-            Self::InvalidOptionUse => &[
-                ("option", "The option, as the command's template writes it."),
-                ("why", "Which it is: `twice`, or `no_value`."),
-            ],
-            Self::MissingOption => &[(
-                "option",
-                "What is missing, as the command's template writes it: `<from>`, `<to>` or `--to`.",
-            )],
-            Self::InvalidPoint => &[
-                ("option", "The option, `--when`."),
-                ("value", "The value, as it was given."),
-            ],
-            Self::InvalidSelector => OF_A_SELECTOR,
-            Self::NamesNothing => &[
-                (
-                    "option",
-                    "Where the set was given, as the command's template writes it.",
-                ),
-                ("selector", "The set's canonical form."),
-            ],
-            Self::NoSuchRevision | Self::ShallowHistory => OF_A_NAME,
-            Self::MissingObjects => OF_AN_OBJECT,
-            Self::InvalidPath => OF_A_PATH,
-            Self::NoContractFile => &[
-                ("folder", "The path that was asked about, as it was given."),
-                (
-                    "file",
-                    "The file that `--config` named, as it was given, or the files looked for, one space apart, in the order looked for.",
-                ),
-            ],
-            Self::InvalidContractFile => &[
-                (
-                    "file",
-                    "The file of contracts, by its path from the repository's top.",
-                ),
-                (
-                    "why",
-                    "Why it does not read, in import-linter's words where it has them.",
-                ),
-            ],
-            Self::NoReading => &[("option", "The option that chooses the reading, `--compat`.")],
-            Self::UnknownCommand
-            | Self::UnknownOption
-            | Self::UnknownName
-            | Self::InvalidSetting
-            | Self::InvalidWord
-            | Self::UnknownFolder
-            | Self::NoRepository
-            | Self::InsideRepository
-            | Self::BareRepository
-            | Self::UnreadableFolder
-            | Self::NotATree
-            | Self::UnbuiltGraph => &[],
+            | Self::TwoConfigurations
+            | Self::InvalidConfiguration
+            | Self::UnknownKey
+            | Self::UnreadChange => self.asked_details(),
         }
     }
 }

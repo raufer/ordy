@@ -135,7 +135,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
                         { "path": "why", "description": "Prove whether one set of files can load another: the shortest chain of imports from the first set to the second, certain where certain edges make it, each hop with its line, its hop word and its mechanism; or no chain, where none joins them." },
                         { "path": "reach", "description": "List every file and external package that a set of files can load, each certain where certain edges reach it and possible otherwise, so that nothing that the code could load is missed." },
                         { "path": "dependents", "description": "List every file that can load a set of files or external packages, each certain where certain edges reach the set from it and possible otherwise, so that nothing that could load it is missed." },
-                        { "path": "check", "description": "Check a repository's import-linter contracts on its graph, as import-linter judges them, and exit 1 where one is not kept." }
+                        { "path": "check", "description": "Check a change: hold the default rules on the graph of its head and of its base, and exit 4 where a held rule has a new breach; or, with `--compat`, check import-linter's contracts as import-linter judges them." }
                     ],
                     "options": [
                         {

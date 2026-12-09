@@ -109,6 +109,7 @@ pub(super) fn unread(not_admitted: &[String], capped: &[String]) -> formats::Unr
         left_out: formats::LeftOut {
             links: formats::Bounded::of(Vec::new()),
             nested: formats::Listed::of(&[]),
+            environments: formats::Listed::of(&[]),
             not_text: formats::Listed::of(&[]),
         },
         cut_at_bound: false,

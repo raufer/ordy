@@ -81,13 +81,16 @@ pub(crate) fn git(folder: &Path, home: &Path, words: &[&str]) -> std::io::Result
         .success())
 }
 
-/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py` and the package `lib`, whose `.importlinter` holds one contract that is kept, which records them and then records nothing changed, lets a clone filter its objects, and whose own files ignore `locked/`, `shop.git/`, `cut/`, `thin/` and `hand/`; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, `hand` a repository whose one revision, written by hand, records a file named `.GIT`, and `locked` is a folder. Nothing stands at `nope`.
+/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py` and the package `lib`, whose `.importlinter` holds one contract that is kept, which records them and then records nothing changed, lets a clone filter its objects, holds the branch `orphan`, which shares none of its history, and whose own files ignore the repositories in it; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, `hand` a repository whose one revision, written by hand, records a file named `.GIT`, `lone` a repository of one revision with no remote, whose revision is `orphan`'s, `twofold` one that records an `ordy.toml` and a `[tool.ordy]` table, `garbled` one whose `ordy.toml` is no TOML, `keyed` one whose `ordy.toml` holds a key, `unread` one whose working tree adds a file that the grammar refuses, and `locked` is a folder. Nothing stands at `nope`.
 fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
     let top = [
         ("pyproject.toml", "[project]\nname = \"room\"\n"),
         ("app.py", "x = 1\n"),
         ("lib/__init__.py", ""),
-        (".gitignore", "locked/\nshop.git/\ncut/\nthin/\nhand/\n"),
+        (
+            ".gitignore",
+            "locked/\nshop.git/\ncut/\nthin/\nhand/\nlone/\ntwofold/\ngarbled/\nkeyed/\nunread/\n",
+        ),
         (".importlinter", CONTRACTS),
     ];
     let origin = format!("file://{}", room.display());
@@ -143,9 +146,53 @@ fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
         repository(&room.join("shop"), home, &[("billing/ledger.py", "")])?,
         git(room, home, &["init", "--quiet", "--bare", "shop.git"])?,
         handmade(room, home)?,
+        committed(&room.join("lone"), home, &[("app.py", "x = 1\n")])?,
+        git(
+            room,
+            home,
+            &["fetch", "--quiet", "lone", "HEAD:refs/heads/orphan"],
+        )?,
+        committed(
+            &room.join("twofold"),
+            home,
+            &[("ordy.toml", ""), ("pyproject.toml", "[tool.ordy]\n")],
+        )?,
+        committed(&room.join("garbled"), home, &[("ordy.toml", "[\n")])?,
+        committed(&room.join("keyed"), home, &[("ordy.toml", "rules = 1\n")])?,
+        unread(&room.join("unread"), home)?,
     ];
     placed(room, "locked/kept.py", "")?;
     Ok(made)
+}
+
+/// Makes a repository at `folder` that holds each of `files`, recorded in one revision, as the user whose home is `home`; returns whether `git` made it.
+///
+/// # Errors
+///
+/// Where a file cannot be written or `git` cannot be started.
+pub(crate) fn committed(
+    folder: &Path,
+    home: &Path,
+    files: &[(&str, &str)],
+) -> std::io::Result<bool> {
+    Ok(repository(folder, home, files)?
+        && git(folder, home, &["add", "--all"])?
+        && git(
+            folder,
+            home,
+            &["commit", "--quiet", "--no-verify", "-m", "one"],
+        )?)
+}
+
+/// Makes at `folder` a repository whose one revision holds `app.py`, and whose working tree adds `bad.py`, which the grammar refuses, recorded in no revision; returns whether `git` made it.
+///
+/// # Errors
+///
+/// Where a file cannot be written or `git` cannot be started.
+fn unread(folder: &Path, home: &Path) -> std::io::Result<bool> {
+    let made = committed(folder, home, &[("app.py", "x = 1\n")])?;
+    placed(folder, "bad.py", "def (\n")?;
+    Ok(made && git(folder, home, &["add", "bad.py"])?)
 }
 
 /// The id under which git holds an empty file, known with no object written.
@@ -263,7 +310,7 @@ fn answered(printed: &Output) -> (Result<Option<String>, String>, Option<i32>) {
 /// - `/tmp`, which the line for `no_repository` names, is in no repository on this machine: no `.git` stands at it or above it, and `git` finds none;
 /// - each example exits `0` with a result;
 /// - each refusing line exits with its reason's class, and is refused with that reason;
-/// - the four lines set apart are `ordy profile torn` and `ordy check --compat torn`, for `not_a_tree`, and `ordy profile odd` and `ordy check --compat odd`, for `unbuilt_graph`.
+/// - the four lines set apart are `ordy profile torn` and `ordy check torn`, for `not_a_tree`, and `ordy profile odd` and `ordy check odd`, for `unbuilt_graph`.
 #[test]
 fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_prepared_tree() {
     let left = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lines");
@@ -303,7 +350,7 @@ fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_pre
         }
     }
 
-    assert_eq!(made, [true; 10]);
+    assert_eq!(made, [true; 16]);
     assert!(std::fs::read_dir(&locked).is_err());
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(examples, Vec::<String>::new());
@@ -313,8 +360,8 @@ fn every_line_that_a_leaf_states_is_answered_as_stated_by_the_program_over_a_pre
         [
             "ordy profile torn",
             "ordy profile odd",
-            "ordy check --compat torn",
-            "ordy check --compat odd"
+            "ordy check torn",
+            "ordy check odd"
         ]
     );
 }
@@ -406,7 +453,7 @@ fn each_question_is_refused_for_the_folder_where_the_program_runs() {
         }
     }
 
-    assert_eq!(made, [true; 10]);
+    assert_eq!(made, [true; 16]);
     assert_tmp_is_in_no_repository(&home);
     assert_eq!(leaves, ["why", "reach", "dependents"]);
     assert_eq!(wrong, Vec::<String>::new());

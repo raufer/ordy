@@ -46,6 +46,7 @@ pub enum NotThrough {
 pub struct LeftOut {
     links: Vec<(String, NotThrough)>,
     nested: Vec<String>,
+    environments: Vec<String>,
     not_text: Vec<String>,
 }
 
@@ -61,8 +62,16 @@ impl LeftOut {
         Self {
             links: links.into_iter().collect(),
             nested: ordered(nested),
+            environments: Vec::new(),
             not_text: ordered(not_text),
         }
+    }
+
+    /// Returns what was left out with `environments`, the folders of the environments, by their written paths, each once and in their order: no file under one is the codebase's (1.80 of `docs/spec/graph.md`).
+    #[must_use]
+    pub fn with_environments(mut self, environments: impl IntoIterator<Item = String>) -> Self {
+        self.environments = ordered(environments);
+        self
     }
 
     /// Returns the links that are left out, each by the written path at which it is, with why, in the order of those paths.
@@ -75,6 +84,12 @@ impl LeftOut {
     #[must_use]
     pub fn nested(&self) -> &[String] {
         &self.nested
+    }
+
+    /// Returns the written paths of the environments' folders, in their order.
+    #[must_use]
+    pub fn environments(&self) -> &[String] {
+        &self.environments
     }
 
     /// Returns the written paths of the files whose path is no text, in their order.

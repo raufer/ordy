@@ -8,6 +8,7 @@
 
 mod asked;
 mod building;
+mod judging;
 mod memory;
 mod port;
 

@@ -82,6 +82,15 @@ impl AsRead {
             .collect()
     }
 
+    /// Returns the paths of the files that install names (2.62 of `docs/spec/graph.md`).
+    pub(crate) fn installers(&self) -> Vec<String> {
+        self.files
+            .iter()
+            .filter(|(_, facts)| facts.installs)
+            .map(|(path, _)| path.clone())
+            .collect()
+    }
+
     /// Returns what the codebase as read says beside its files' facts.
     pub(crate) fn said(&self) -> Said {
         Said {
@@ -92,6 +101,7 @@ impl AsRead {
             unfounded: self.unfounded.clone(),
             not_admitted: self.not_admitted(),
             capped: self.capped(),
+            installers: self.installers(),
         }
     }
 }

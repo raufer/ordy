@@ -4,7 +4,7 @@
   roots: none
   imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports, 0 module names that several files bear
   not read whole: 0 files not admitted, 0 files capped
-  left out: 0 links, 0 nested trees, 0 files whose path is no text
+  left out: 0 links, 0 nested trees, 0 environments, 0 files whose path is no text
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe

@@ -313,7 +313,7 @@ fn a_rule_that_is_acyclic_at_one_commit_is_acyclic_where_the_oracle_does_not_ans
 
 /// A comparison reads no field of a record beyond its commit, its rules' ids and verdicts, and its findings' codes, fingerprints and hops' two files.
 ///
-/// Scenario: the oracle breaks `no-clients` by `shop.domain` to `shop.clients`, proved by one direct import; a first record answers it with two findings, each proved by one hop; a second record names the same commit, rule, verdict, fingerprints and hops, and gives another `producer`, a `base`, the mode `report`, the second finding as `possibly_broken`, the state `owed`, other messages, other spans, another line and `possible` in a hop, and a `why` and a `fix`.
+/// Scenario: the oracle breaks `no-clients` by `shop.domain` to `shop.clients`, proved by one direct import; a first record answers it with two findings, each proved by one hop; a second record names the same commit, rule, verdict, fingerprints and hops, and gives another `producer`, a `base` with the rule's counts, each finding's `cause` and the parts `owed` and `paid`, the mode `report`, the second finding as `possibly_broken`, other messages, other spans, another line and `possible` in a hop, and a `why` and a `fix`.
 ///
 /// Expected behavior:
 /// - each record prints the one line `unexplained` with the same difference, the second finding's import that the oracle does not list, and exits `1`: the two runs print the same lines.
@@ -336,9 +336,10 @@ fn a_comparison_reads_no_other_field_of_a_record() {
         ),
     ]);
     let other = concat!(
-        r#"{"format_version":0,"producer":"another 9.9.9","commit":"c1","base":"c0","rules":[{"id":"no-clients","mode":"report","verdict":"broken"}],"findings":["#,
-        r#"{"code":"no-clients","mode":"report","verdict":"broken","state":"owed","message":"Another message.","span":{"file":"elsewhere.py","line":99},"chain":[{"file":"shop/domain/orders.py","line":41,"imports":"shop/clients/http.py","edge":"certain","when":"at import","mechanism":"import statement"}],"why":"A reason.","fix":"A fix.","fingerprint":["shop/domain/orders.py","shop/clients/http.py"]},"#,
-        r#"{"code":"no-clients","mode":"report","verdict":"possibly_broken","state":"owed","message":"Yet another.","span":{"file":"elsewhere.py","line":7},"chain":[{"file":"shop/domain/prices.py","line":12,"imports":"shop/clients/soap.py","edge":"possible","when":"at import","mechanism":"import statement"}],"fingerprint":["shop/domain/prices.py","shop/clients/soap.py"]}]}"#,
+        r#"{"format_version":0,"producer":"another 9.9.9","commit":"c1","base":{"asked":"c0","from":"option","commits":["c0"],"shallow":false},"rules":[{"id":"no-clients","mode":"report","verdict":"broken","new":{"certain":1,"possible":1},"owed":{"certain":0,"possible":0},"paid":{"certain":0,"possible":0}}],"findings":["#,
+        r#"{"code":"no-clients","mode":"report","verdict":"broken","state":"new","message":"Another message.","span":{"file":"elsewhere.py","line":99},"chain":[{"file":"shop/domain/orders.py","line":41,"imports":"shop/clients/http.py","edge":"certain","when":"at import","mechanism":"import statement"}],"cause":[0],"why":"A reason.","fix":"A fix.","fingerprint":["shop/domain/orders.py","shop/clients/http.py"]},"#,
+        r#"{"code":"no-clients","mode":"report","verdict":"possibly_broken","state":"new","message":"Yet another.","span":{"file":"elsewhere.py","line":7},"chain":[{"file":"shop/domain/prices.py","line":12,"imports":"shop/clients/soap.py","edge":"possible","when":"at import","mechanism":"import statement"}],"cause":[0],"fingerprint":["shop/domain/prices.py","shop/clients/soap.py"]}],"#,
+        r#""owed":{"count":0,"total":0,"truncated":false,"findings":[]},"paid":{"count":0,"total":0,"truncated":false,"paid":[]}}"#,
     );
 
     let (first, second) = (compared(&said, &plain, None), compared(&said, other, None));

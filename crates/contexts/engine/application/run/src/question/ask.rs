@@ -46,7 +46,7 @@ fn named(graph: &Graph<'_, Head>, node: Node<Head>) -> String {
 
 /// Returns `hop` in the question's words: the edge that it shows, with its
 /// line where it keeps one.
-fn hop(graph: &Graph<'_, Head>, hop: &Hopped<Head>) -> Hop {
+pub(crate) fn hop(graph: &Graph<'_, Head>, hop: &Hopped<Head>) -> Hop {
     let (line, mechanism) = match hop {
         Hopped::File(edge) => (
             graph.line(*edge),

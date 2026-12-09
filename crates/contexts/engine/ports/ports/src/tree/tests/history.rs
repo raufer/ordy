@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a history in memory answers of its commits: each name's commit, the merge bases of two, whether it is cut, and its remote's default branch.
+
+use super::given::files;
+use crate::tree::{DefaultBase, MemoryRevisions, Revisions, TreeError};
+
+/// Returns a history of a main branch, `c1` then `c3`, and a branch that left it at `c1`, `c2`, with `HEAD` at `c2` and `origin/main` at `c3`.
+fn branched() -> MemoryRevisions {
+    let one = files(&[("a.py", "")]);
+    MemoryRevisions::new()
+        .with("c1", one.clone())
+        .with_parents("c2", one.clone(), &["c1"])
+        .with_parents("c3", one, &["c1"])
+        .named("HEAD", "c2")
+        .named("origin/main", "c3")
+}
+
+/// A history in memory gives each name's commit, and the merge bases of two commits as git gives them.
+///
+/// Scenario: on a history of a main branch that moved on after a branch left it, the commits of `HEAD`, `origin/main` and `c1` are asked; then the merge bases of `origin/main` and `HEAD`, of `HEAD` and itself, and of `c2` and `c3`; then, on a criss-cross history, two merges `m1` and `m2` each of `x` and `y`, the merge bases of `m1` and `m2`; and on a history of two roots, `r1` and `r2`, theirs.
+///
+/// Expected behavior:
+/// - `HEAD` is `c2`, `origin/main` `c3`, and `c1` itself;
+/// - the merge base of the branch and the main branch is `c1`, where the branch left;
+/// - a commit's merge base with itself is itself;
+/// - the criss-cross history has two merge bases, `x` and `y`, in the order of their ids;
+/// - two roots have none.
+#[test]
+fn a_history_in_memory_gives_each_name_s_commit_and_the_merge_bases_of_two() {
+    let history = branched();
+    let one = files(&[("a.py", "")]);
+    let crossed = MemoryRevisions::new()
+        .with("x", one.clone())
+        .with("y", one.clone())
+        .with_parents("m1", one.clone(), &["x", "y"])
+        .with_parents("m2", one.clone(), &["y", "x"]);
+    let apart = MemoryRevisions::new()
+        .with("r1", one.clone())
+        .with("r2", one);
+
+    let commits = ["HEAD", "origin/main", "c1"].map(|name| history.commit(name));
+
+    assert_eq!(
+        commits,
+        [
+            Ok("c2".to_owned()),
+            Ok("c3".to_owned()),
+            Ok("c1".to_owned())
+        ]
+    );
+    assert_eq!(
+        history.merge_bases("origin/main", "HEAD"),
+        Ok(vec!["c1".to_owned()])
+    );
+    assert_eq!(
+        history.merge_bases("HEAD", "HEAD"),
+        Ok(vec!["c2".to_owned()])
+    );
+    assert_eq!(history.merge_bases("c2", "c3"), Ok(vec!["c1".to_owned()]));
+    assert_eq!(
+        crossed.merge_bases("m1", "m2"),
+        Ok(vec!["x".to_owned(), "y".to_owned()])
+    );
+    assert_eq!(apart.merge_bases("r1", "r2"), Ok(Vec::new()));
+}
+
+/// A name that a history in memory does not hold is refused as the history is, whole or cut, and the history says whether it is cut.
+///
+/// Scenario: the commit of `nope` is asked of the history, whole and then cut, and the merge bases of `nope` and `HEAD`.
+///
+/// Expected behavior:
+/// - the whole history refuses `nope` as no revision, and says that it is not cut;
+/// - the cut one refuses it as shallow, and says that it is cut;
+/// - the merge bases are refused for the name.
+#[test]
+fn a_name_that_a_history_in_memory_does_not_hold_is_refused_as_the_history_is() {
+    let (whole, cut) = (branched(), branched().cut());
+    let unknown = |shallow: bool| {
+        let revision = "nope".to_owned();
+        if shallow {
+            TreeError::Shallow { revision }
+        } else {
+            TreeError::NoSuchRevision { revision }
+        }
+    };
+
+    let refused = (whole.commit("nope"), cut.commit("nope"));
+
+    assert_eq!(refused, (Err(unknown(false)), Err(unknown(true))));
+    assert_eq!((whole.is_cut(), cut.is_cut()), (false, true));
+    assert_eq!(whole.merge_bases("nope", "HEAD"), Err(unknown(false)));
+}
+
+/// A history in memory gives its remote's default branch where it records one, and the remote's branches that a check offers where it does not.
+///
+/// Scenario: the default branch is asked of the history with `origin/main` as its remote's default branch; of the history with none; of one whose upstream's remote is `fork`, which holds `fork/master` and `fork/dev`; and of one that records nothing of a remote.
+///
+/// Expected behavior:
+/// - the first gives `origin/main`, by that name;
+/// - the second gives none for `origin`, offering `origin/main`, which it holds;
+/// - the third gives none for `fork`, offering `fork/master` and then `fork/dev`;
+/// - the last gives none for `origin`, offering nothing.
+#[test]
+fn a_history_in_memory_gives_its_remote_s_default_branch_where_it_records_one() {
+    let one = files(&[("a.py", "")]);
+    let forked = MemoryRevisions::new()
+        .with("c1", one.clone())
+        .named("fork/dev", "c1")
+        .named("fork/master", "c1")
+        .with_upstream("fork");
+    let absent = |remote: &str, branches: &[&str]| {
+        Ok(DefaultBase::Absent {
+            remote: remote.to_owned(),
+            branches: branches.iter().map(|branch| (*branch).to_owned()).collect(),
+        })
+    };
+
+    let found = branched().with_default("origin/main").default_base();
+
+    assert_eq!(
+        found,
+        Ok(DefaultBase::Found {
+            name: "origin/main".to_owned(),
+            shown: "origin/main".to_owned()
+        })
+    );
+    assert_eq!(
+        branched().default_base(),
+        absent("origin", &["origin/main"])
+    );
+    assert_eq!(
+        forked.default_base(),
+        absent("fork", &["fork/master", "fork/dev"])
+    );
+    assert_eq!(
+        MemoryRevisions::new().with("c1", one).default_base(),
+        absent("origin", &[])
+    );
+}

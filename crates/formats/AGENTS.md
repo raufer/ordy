@@ -3,7 +3,7 @@ The row `formats`, which is this one crate. It depends on nothing of the workspa
 
 ## Rules
 
-- **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the output, [`docs/spec/record.md`](../../docs/spec/record.md) the record, [`docs/spec/profile.md`](../../docs/spec/profile.md) the profile, [`docs/spec/questions.md`](../../docs/spec/questions.md) the questions' answers and [`docs/spec/compat.md`](../../docs/spec/compat.md) the check's, and a statement enters a page in the change that makes the code and a test hold it, so that the pages and the crate never differ. Each page's last section names the test of each statement.
+- **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the output, [`docs/spec/record.md`](../../docs/spec/record.md) the record, [`docs/spec/profile.md`](../../docs/spec/profile.md) the profile, [`docs/spec/questions.md`](../../docs/spec/questions.md) the questions' answers, and [`docs/spec/check.md`](../../docs/spec/check.md) and [`docs/spec/compat.md`](../../docs/spec/compat.md) the check's in its two readings, and a statement enters a page in the change that makes the code and a test hold it, so that the pages and the crate never differ. Each page's last section names the test of each statement.
 - **Every line carries `format_version`, which is the one constant `FORMAT_VERSION` and the number in each committed file's name,** so that a reader knows what it reads. Adding a field never raises it; a change that an older reader would misread does. Held by `src/output/tests/schema.rs`.
 - **Every record carries `format_version` 0, the one constant `RECORD_VERSION` and the number in its schema's name; `Record::read` refuses a record deeper than `DEPTH`, then another version, then a value outside the page's sets, then a record that does not hold together,** so that a comparer never reads a record it would misread. Held by `src/record/tests/`.
 - **A reader ignores a field that it does not know, and refuses a `format_version` that it does not know before it reads any other field,** so that a later writer can add and an older reader never misreads. `Output::read` is that reader. Held by `src/output/tests/read.rs`.
@@ -43,7 +43,7 @@ Owns:
 - **description**: what `describe` returns: the tree or a leaf, under one key that names it.
 - **leaf**: a command of the tree, as its description declares it: path, template, parameters, result, examples, effect and errors.
 - **effect**: what a leaf does to what it works on: read, write or destructive.
-- **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings.
+- **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings; for a check, its base, each rule's counts, the owed and the paid, and the head's profile in a few lines.
 - **fingerprint**: with a finding's code, the identity of its breach.
 - **hop**: one edge of a chain, in a record or an answer of `why` alike: the file, its line where the edge keeps one, the file or the package it loads, whether the edge is certain, its hop word and its mechanism.
 - **proof**: the witness that an answer of `why` carries, `Proof`.
@@ -55,7 +55,7 @@ Owns:
 
 Reads from below: nothing.
 
-Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it, and decision, narrowed, everything, recording, a test's record, ground and ceiling as that page's section 9 does; profile, revision, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, a link read through or left out at a path, a path through a link, cut at the bound, project, stated root, judged, invalid, passed over, dropped, missing import, witness, point and hop word (`HopWord`), each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
+Reads from the specification: rule, breach, chain, verdict, state, mode, finding, cause, paid, base, bounded part and a missing import left undecided, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it, and merge base and configuration as [`docs/spec/check.md`](../../docs/spec/check.md) does, and decision, narrowed, everything, recording, a test's record, ground and ceiling as that page's section 9 does; profile, revision, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../docs/spec/profile.md) defines it; left out, nested tree, environment, a link read through or left out at a path, a path through a link, cut at the bound, project, stated root, judged, invalid, passed over, dropped, missing import, witness, point and hop word (`HopWord`), each as [`docs/spec/graph.md`](../../docs/spec/graph.md) defines it.
 
 Never says: a word of the engine's own that no page states, such as door, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
 

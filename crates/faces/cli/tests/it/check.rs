@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The leaf `check` on the program's tree: the checks that the stand-in answers, its goldens in both forms, and its exit, import-linter's.
+//! The leaf `check` on the program's tree: the checks that the stand-in answers in both readings, its goldens in both forms and its exits, and the page's two example lines.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
-use ordy_cli::{Form, Stream, answer};
+use ordy_cli::{Form, Stream, Tree, answer, tree};
 use run::compat::{Checked as Contract, Nominated, Pair, Report, Verdict};
-use run::{Checked, InMemory, Unchecked};
+use run::judged::{
+    BaseAsked, Finding, Judged, Judgement, Side, Split, Undecided, Unjudged, Verdict as Judging,
+};
+use run::{
+    Checked, Cycle, Files, Hop, HopWord, InMemory, Profile, Root, Roots, Source, Sure, Unanswered,
+    Unchecked, Unread,
+};
+
+/// The page of the check, whose two example lines are goldens.
+const PAGE: &str = include_str!("../../../../../docs/spec/check.md");
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -70,7 +80,7 @@ pub(crate) fn planted(engine: InMemory) -> InMemory {
     let kept = || checked(vec![contract("alone", "independence", Verdict::Kept)], &[]);
     let looked = "setup.cfg .importlinter pyproject.toml";
     let twice = || contract("one", "forbidden", Verdict::Kept);
-    engine
+    let engine = engine
         .with_check(".", None, Ok(kept()))
         .with_check(".", Some(".importlinter"), Ok(kept()))
         .with_check(
@@ -94,7 +104,243 @@ pub(crate) fn planted(engine: InMemory) -> InMemory {
             "/work/twice",
             None,
             Ok(checked(vec![twice(), twice()], &["one"])),
-        )
+        );
+    native(engine)
+}
+
+/// Returns the judgement of the rule `id` with `verdict`, `new` breaches certain, and the missing imports that it leaves undecided where it counts them.
+fn rule(id: &str, verdict: Judging, new: usize, undecided: Option<Undecided>) -> Judgement {
+    Judgement {
+        id: id.to_owned(),
+        verdict: Some(verdict),
+        new: Split {
+            certain: new,
+            possible: 0,
+        },
+        owed: Split::default(),
+        paid: Split::default(),
+        undecided,
+        refused: None,
+    }
+}
+
+/// Returns the check of the page's example: the working tree over `5e1f9b2…` against the default branch `origin/main`, whose one merge base is `9a0b1c2…`, in which `shop/vouchers.py` and `shop/wallet.py` now load each other at import, the first hop added by the change; the missing rule kept, leaving nothing undecided; and the profile of three source files under the inferred top.
+fn example() -> Judged {
+    let hop = |file: &str, imports: &str| Hop {
+        file: file.to_owned(),
+        line: Some(1),
+        imports: imports.to_owned(),
+        sure: Sure::Certain,
+        when: HopWord::AtImport,
+        mechanism: "import statement".to_owned(),
+    };
+    let (vouchers, wallet) = ("shop/vouchers.py", "shop/wallet.py");
+    let [cycle, missing] = rules_defaults();
+    let finding = Finding {
+        code: cycle.0.to_owned(),
+        sure: Sure::Certain,
+        new: true,
+        message: format!("{vouchers} and {wallet} now load each other at import."),
+        span: (vouchers.to_owned(), Some(1)),
+        chain: vec![hop(vouchers, wallet), hop(wallet, vouchers)],
+        cause: Some(vec![0]),
+        why: cycle.1.to_owned(),
+        fix: cycle.2.to_owned(),
+        fingerprint: [vouchers.to_owned(), wallet.to_owned()],
+    };
+    let files = Files {
+        source: 3,
+        test: 0,
+        through_links: 0,
+    };
+    let cycles = Cycle::of(vec![vouchers.to_owned(), wallet.to_owned()])
+        .into_iter()
+        .collect();
+    let roots = Roots::new(
+        vec![Root {
+            folder: ".".to_owned(),
+            source: Source::Inferred,
+        }],
+        [],
+    );
+    Judged {
+        commit: "5e1f9b2c0d4a6e8f1b3c5d7e9f0a2b4c6d8e0f1a".to_owned(),
+        working: true,
+        base: BaseAsked {
+            asked: "origin/main".to_owned(),
+            default: true,
+            commits: vec!["9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b".to_owned()],
+            shallow: false,
+        },
+        configuration: None,
+        rules: vec![
+            rule(cycle.0, Judging::Broken, 1, None),
+            rule(missing.0, Judging::Kept, 0, Some(Undecided::default())),
+        ],
+        new: vec![finding],
+        owed: Vec::new(),
+        paid: Vec::new(),
+        profile: Profile::working(files, cycles, Unread::default()).with_roots(roots),
+        contracts: false,
+    }
+}
+
+/// Returns the id, the why and the fix of each default rule, as the page states them.
+const fn rules_defaults() -> [(&'static str, &'static str, &'static str); 2] {
+    [
+        (
+            "ordy/no-cycle-at-import",
+            "A cycle at import makes the order in which modules are first imported decide whether the program starts.",
+            "Move what both files need into a module that imports neither, or import it where it is used.",
+        ),
+        (
+            "ordy/no-missing-import",
+            "An import of a name that does not exist fails when the statement runs.",
+            "Import a module that exists, or add the file that the name names.",
+        ),
+    ]
+}
+
+/// A line's folder, and the revision and the base that it asks, as the stand-in is asked them.
+type Asked = (&'static str, (Option<&'static str>, Option<&'static str>));
+
+/// Returns the page's example as the current folder's change against `HEAD~1`, whose base owes the example's cycle, with contracts at the top.
+fn owing() -> Judged {
+    let mut kept = example();
+    if let Some(cycle) = kept.rules.first_mut() {
+        cycle.new = Split::default();
+        cycle.owed.certain = 1;
+    }
+    let mut owed = kept.new.remove(0);
+    owed.new = false;
+    owed.cause = None;
+    owed.message = owed.message.replace(" now", "");
+    kept.owed.push(owed);
+    kept.contracts = true;
+    "HEAD~1".clone_into(&mut kept.base.asked);
+    kept.base.default = false;
+    kept
+}
+
+/// Returns the refusal of `unanswered`, on the side `side`.
+const fn unanswered(unanswered: Unanswered, side: Side) -> Unjudged {
+    Unjudged::Unanswered { unanswered, side }
+}
+
+/// Returns the refusals of the native lines whose revisions do not answer, by what each line asks: no default branch, no such revision, no merge base, a cut history, a missing object and a name that some checkout refuses.
+fn unanswering() -> Vec<(Asked, Unjudged)> {
+    let empty = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    vec![
+        (
+            ("lone", (None, None)),
+            Unjudged::NoDefaultBase {
+                folder: "lone".to_owned(),
+                remote: "origin".to_owned(),
+                branches: Vec::new(),
+            },
+        ),
+        (
+            (".", (None, Some("nope"))),
+            unanswered(
+                Unanswered::NoSuchRevision {
+                    folder: ".".to_owned(),
+                    revision: "nope".to_owned(),
+                },
+                Side::Base,
+            ),
+        ),
+        (
+            (".", (None, Some("orphan"))),
+            Unjudged::NoMergeBase {
+                folder: ".".to_owned(),
+                revision: "orphan".to_owned(),
+            },
+        ),
+        (
+            ("cut", (None, Some("HEAD~1"))),
+            unanswered(
+                Unanswered::ShallowHistory {
+                    folder: "cut".to_owned(),
+                    revision: "HEAD~1".to_owned(),
+                },
+                Side::Base,
+            ),
+        ),
+        (
+            ("thin", (Some("HEAD"), Some("HEAD"))),
+            unanswered(
+                Unanswered::MissingObjects {
+                    folder: "thin".to_owned(),
+                    revision: empty.to_owned(),
+                    path: Some("app.py".to_owned()),
+                },
+                Side::Head,
+            ),
+        ),
+        (
+            ("hand", (Some("HEAD"), Some("HEAD"))),
+            unanswered(
+                Unanswered::InvalidPath {
+                    folder: "hand".to_owned(),
+                    revision: empty.to_owned(),
+                    path: ".GIT".to_owned(),
+                    why: "a name that a file system which folds case reads as `.git`".to_owned(),
+                },
+                Side::Head,
+            ),
+        ),
+    ]
+}
+
+/// Returns the refusals of the native lines whose configuration or change does not read, by what each line asks: two configurations, one that is no TOML, one with a key that it does not know, and a changed file not read whole.
+fn unreadable() -> Vec<(Asked, Unjudged)> {
+    vec![
+        (
+            ("twofold", (None, None)),
+            Unjudged::TwoConfigurations {
+                folder: "twofold".to_owned(),
+            },
+        ),
+        (
+            ("garbled", (None, None)),
+            Unjudged::InvalidConfiguration {
+                file: "ordy.toml".to_owned(),
+                why: "invalid table header".to_owned(),
+            },
+        ),
+        (
+            ("keyed", (None, None)),
+            Unjudged::UnknownKey {
+                file: "ordy.toml".to_owned(),
+                key: "rules".to_owned(),
+            },
+        ),
+        (
+            ("unread", (None, Some("HEAD"))),
+            Unjudged::UnreadChange {
+                folder: "unread".to_owned(),
+                files: vec!["bad.py".to_owned()],
+            },
+        ),
+    ]
+}
+
+/// Returns `engine`, answering too the checks in the native reading that the leaf's example and refusing lines ask: the current folder's change against `HEAD~1`, as [`owing`] gives it; and each refusal of a native line, as the leaf's own list says.
+fn native(engine: InMemory) -> InMemory {
+    let refused = unanswering().into_iter().chain(unreadable());
+    refused.fold(
+        engine.with_judged(".", (None, Some("HEAD~1")), Ok(owing())),
+        |engine, ((folder, asked), refusal)| engine.with_judged(folder, asked, Err(refusal)),
+    )
+}
+
+/// Returns the tree over a stand-in that answers the current folder's change, against the default branch, as `answer` says: the trees of the page's two example lines.
+fn of_the_page(answer: Result<Judged, Unjudged>) -> Tree {
+    tree(Arc::new(InMemory::new().with_judged(
+        ".",
+        (None, None),
+        answer,
+    )))
 }
 
 /// Returns `line` as the words of a command line.
@@ -111,35 +357,61 @@ fn golden(case: &str, form: Form) -> PathBuf {
     }
 }
 
-/// Every answer of the leaf `check` is its golden, in the form of the line and in import-linter's report, and exits as import-linter exits.
+/// Every answer of the leaf `check` is its golden, in the form of the line and in its rendering, and exits as its reading says.
 ///
-/// Scenario: on the program's tree, six cases are answered twice, as they are and with `--human`: `check --compat`, whose one contract is kept; `check --compat /work/broken`, two contracts broken and one not judged; `check --compat /work/twice`, one id given to two kept contracts; `check --compat shop`, which holds no file of contracts; `check`, with no reading chosen; and `describe check`; each text is compared with its golden.
+/// Scenario: eight cases are answered twice, as they are and with `--human`: `check` on the tree of the page's example result, a new cycle at import, and on that of its example refusal, no default branch; and on the program's tree, `check --base HEAD~1`, nothing new; `check --compat`, whose one contract is kept; `check --compat /work/broken`, two contracts broken and one not judged; `check --compat /work/twice`, one id given to two kept contracts; `check --compat shop`, which holds no file of contracts; and `describe check`; each text is compared with its golden.
 ///
 /// Expected behavior:
 /// - the line is the golden under `goldens/check/json/`, and the rendering the golden under `goldens/check/human/`, to the byte;
-/// - the exit is `0` where every contract is kept and no id is given twice, `1` for `/work/broken` and `/work/twice`, though each is a result, `3` for the repository with no file of contracts, and `2` with no reading chosen, in both forms;
+/// - the exit is `4` for the new cycle, though it is a result, `3` with no default branch and for the repository with no file of contracts, `0` where nothing is new and where every contract is kept, and `1` for `/work/broken` and `/work/twice`, in both forms;
 /// - the line goes to standard output, and the rendering to standard output for a result and to standard error for the refusal.
 #[test]
-fn every_answer_of_the_leaf_check_is_its_golden_and_exits_as_import_linter_exits() {
-    let tree = crate::profile::program();
+fn every_answer_of_the_leaf_check_is_its_golden_and_exits_as_its_reading_says() {
+    let program = crate::profile::program();
+    let new = of_the_page(Ok(example()));
+    let no_base = of_the_page(Err(Unjudged::NoDefaultBase {
+        folder: ".".to_owned(),
+        remote: "origin".to_owned(),
+        branches: vec!["origin/main".to_owned()],
+    }));
     let overwrite = std::env::var("GOLDENS").is_ok_and(|value| value == "overwrite");
-    let cases: [(&str, &[&str], u8, bool); 6] = [
-        ("kept", &["check", "--compat"], 0, false),
-        ("broken", &["check", "--compat", "/work/broken"], 1, false),
-        ("twice", &["check", "--compat", "/work/twice"], 1, false),
-        ("no-contract-file", &["check", "--compat", "shop"], 3, true),
-        ("no-reading", &["check"], 2, true),
-        ("described", &["describe", "check"], 0, false),
+    let cases: [(&str, &Tree, &[&str], u8, bool); 8] = [
+        ("new", &new, &["check"], 4, false),
+        ("no-default-base", &no_base, &["check"], 3, true),
+        ("native", &program, &["check", "--base", "HEAD~1"], 0, false),
+        ("kept", &program, &["check", "--compat"], 0, false),
+        (
+            "broken",
+            &program,
+            &["check", "--compat", "/work/broken"],
+            1,
+            false,
+        ),
+        (
+            "twice",
+            &program,
+            &["check", "--compat", "/work/twice"],
+            1,
+            false,
+        ),
+        (
+            "no-contract-file",
+            &program,
+            &["check", "--compat", "shop"],
+            3,
+            true,
+        ),
+        ("described", &program, &["describe", "check"], 0, false),
     ];
     let mut differ = Vec::new();
 
-    for (case, line, exit, refusal) in cases {
+    for (case, tree, line, exit, refusal) in cases {
         for form in [Form::Json, Form::Human] {
             let mut line = words(line);
             if form == Form::Human {
                 line.push("--human".to_owned());
             }
-            let answered = answer(&tree, &line, None, AT);
+            let answered = answer(tree, &line, None, AT);
             let stream = if form == Form::Human && refusal {
                 Stream::Error
             } else {
@@ -165,4 +437,28 @@ fn every_answer_of_the_leaf_check_is_its_golden_and_exits_as_import_linter_exits
         differ.is_empty(),
         "These goldens differ from what the leaf answers: {differ:#?}. Read the change, then run with `GOLDENS=overwrite` to write them again."
     );
+}
+
+/// The two example lines of the check's page are the goldens of their cases.
+///
+/// Scenario: the page's example of a result and its example of a refusal are sought in the goldens of `new` and of `no-default-base`.
+///
+/// Expected behavior:
+/// - each golden is one line, ended by its line feed, and the page holds it whole;
+/// - the result of `new` is read back by the record's reader, so that the page's example is a record that holds together.
+#[test]
+fn the_two_example_lines_of_the_check_s_page_are_the_goldens_of_their_cases() {
+    for case in ["new", "no-default-base"] {
+        let line = std::fs::read_to_string(golden(case, Form::Json)).unwrap();
+
+        assert_eq!(line.find('\n'), Some(line.len() - 1), "{case}");
+        assert!(
+            PAGE.contains(line.as_str()),
+            "the page does not hold the line of `{case}`"
+        );
+    }
+    let new: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(golden("new", Form::Json)).unwrap()).unwrap();
+    let read = formats::Record::read(&new["result"].to_string());
+    assert!(read.is_ok(), "{read:?}");
 }

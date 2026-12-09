@@ -24,6 +24,8 @@ pub(crate) struct Taken {
     pub(crate) projects: Vec<Stated>,
     /// The files not admitted and the capped ones.
     pub(crate) unread: (Vec<String>, Vec<String>),
+    /// The files that install names.
+    pub(crate) installers: Vec<String>,
 }
 
 /// Holds where a tree's graph is kept, and what the tree holds now: its place, the id of its files where a history holds them, the key's context, the tree, the entries that it lists, and what they list; and on how many threads its files are read.
@@ -59,6 +61,7 @@ fn taken_fixed(
         statements: record.statements,
         projects: record.projects,
         unread: (record.not_admitted, record.capped),
+        installers: record.installers,
     })
 }
 
@@ -102,6 +105,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
         statements,
         not_admitted,
         capped,
+        installers,
         projects,
         snapshot,
         ..
@@ -118,6 +122,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
             statements: statements.clone(),
             not_admitted: not_admitted.clone(),
             capped: capped.clone(),
+            installers: installers.clone(),
             projects: projects.clone(),
             snapshot: snapshot.as_bytes().to_vec(),
         };
@@ -129,6 +134,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
         statements,
         projects,
         unread: (not_admitted, capped),
+        installers,
     })
 }
 
@@ -171,6 +177,7 @@ pub(crate) fn keep<T: Tree>(
         statements: statements.clone(),
         not_admitted: said.not_admitted.clone(),
         capped: said.capped.clone(),
+        installers: said.installers.clone(),
         projects: said.projects.clone(),
         snapshot: snapshot.as_bytes().to_vec(),
     };

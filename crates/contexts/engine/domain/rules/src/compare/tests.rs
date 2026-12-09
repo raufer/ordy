@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Two graphs compared by hand: what the head pays, each new breach's cause read on the base through the alignment of graphs of other files and, for a forbid with `direct = true`, on the edges by which a file names another, and a breach of an external package that a namespace package renames (7.6, 7.8 and 7.10 of `docs/spec/rules.md`).
+//! Two graphs compared by hand: what the head pays, each new breach's cause read on the base through the alignment of graphs of other files and, for a forbid with `direct = true`, on the edges by which a file names another within the rule's point, and a breach of an external package that a namespace package renames (7.6, 7.8 and 7.10 of `docs/spec/rules.md`).
 
 use graph::{
     Alignment, Base, Builder, Certainty, Followed, Graph, Head, Hop, Kind, Loads, Point, Selector,
@@ -297,6 +297,49 @@ fn a_hop_of_a_direct_forbid_is_held_only_by_an_edge_by_which_the_file_names_the_
     };
     let (old, new) = (by("parent package"), by(STATEMENT));
     let mut rule = forbid("models-name-no-registry", "//m.py", "//r.py");
+    if let Form::Forbid { forbids, .. } = &mut rule.form {
+        *forbids = Forbids::Naming;
+    }
+
+    let (stated, paid) = told(&old, &new, &[rule]);
+
+    assert_eq!(
+        stated,
+        [(
+            "r.py".to_owned(),
+            Certainty::Certain,
+            State::New,
+            vec!["m.py > r.py".to_owned()]
+        )]
+    );
+    assert_eq!(paid, []);
+}
+
+/// A forbid with `direct = true` holds a hop on the base only by an edge by which the first file names the second within the rule's point, so a naming edge past the point holds none, and neither does an edge at import known by a parent package (tree G).
+///
+/// Scenario: a forbid with `direct = true` of `m.py` to `r.py`, following the edges at import. The base has two certain edges from `m.py` to `r.py`: one known by an import statement whose target loads later, past the rule's point, and one at import known by a parent package. The head's certain edge from `m.py` to `r.py` is known by an import statement at import.
+///
+/// Expected behavior:
+/// - the base has no breach, and the head's one breach, of `r.py`, is certain and new, the base paying nothing;
+/// - its cause is `m.py` to `r.py`: neither base edge holds it, the one past the point and the one by which `m.py` names nothing.
+#[test]
+fn a_hop_of_a_direct_forbid_is_held_only_by_a_naming_edge_within_the_rule_s_point() {
+    let mut builder = Builder::default();
+    builder.file("m.py", Kind::Source);
+    builder.file("r.py", Kind::Source);
+    let mut edge = |loads: Loads, mechanism: &str| {
+        builder.edge("m.py", "r.py", Certainty::Certain, loads, mechanism, None);
+    };
+    edge(Loads::Later, STATEMENT);
+    edge(Loads::AtImport, "parent package");
+    let old = Snapshot::open(builder.freeze().unwrap().into_bytes()).unwrap();
+    let new = frozen(
+        &["m.py", "r.py"],
+        &[("m.py", "r.py", Certainty::Certain)],
+        &[],
+    );
+    let mut rule = forbid("models-name-no-registry", "//m.py", "//r.py");
+    rule.followed = Followed::up_to(Point::AtImport);
     if let Form::Forbid { forbids, .. } = &mut rule.form {
         *forbids = Forbids::Naming;
     }

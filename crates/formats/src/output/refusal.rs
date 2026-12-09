@@ -140,12 +140,6 @@ impl Refusal {
         Self::of(Reason::MissingOption, &[option])
     }
 
-    /// Returns the refusal of `check` asked with no reading chosen: `option` is the option that chooses one.
-    #[must_use]
-    pub fn no_reading(option: &str) -> Self {
-        Self::of(Reason::NoReading, &[option])
-    }
-
     /// Returns the refusal of a value of `option` that is no point.
     #[must_use]
     pub fn invalid_point(option: &str, value: &str) -> Self {
@@ -194,28 +188,64 @@ impl Refusal {
         Self::of(Reason::NotATree, &[folder, path, why])
     }
 
-    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, whose history, which is whole, holds no such revision.
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, named by `option`, whose history, which is whole, holds no such revision.
     #[must_use]
-    pub fn no_such_revision(folder: &str, revision: &str) -> Self {
-        Self::of(Reason::NoSuchRevision, &[folder, revision])
+    pub fn no_such_revision(folder: &str, revision: &str, option: &str) -> Self {
+        Self::of(Reason::NoSuchRevision, &[folder, revision, option])
     }
 
-    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, whose history is cut and holds no such revision.
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, named by `option`, whose history is cut and holds no such revision, or none where it and the head meet.
     #[must_use]
-    pub fn shallow_history(folder: &str, revision: &str) -> Self {
-        Self::of(Reason::ShallowHistory, &[folder, revision])
+    pub fn shallow_history(folder: &str, revision: &str, option: &str) -> Self {
+        Self::of(Reason::ShallowHistory, &[folder, revision, option])
     }
 
-    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, which does not hold the object at `path`, `.` for the revision's top.
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, named by `option`, which does not hold the object at `path`, `.` for the revision's top.
     #[must_use]
-    pub fn missing_objects(folder: &str, revision: &str, path: &str) -> Self {
-        Self::of(Reason::MissingObjects, &[folder, revision, path])
+    pub fn missing_objects(folder: &str, revision: &str, path: &str, option: &str) -> Self {
+        Self::of(Reason::MissingObjects, &[folder, revision, path, option])
     }
 
-    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, which records `path`, which no checkout can hold, as `why` says.
+    /// Returns the refusal of a command that is asked about the revision `revision` of the repository at `folder`, named by `option`, which records `path`, which the program refuses to read, as `why` says.
     #[must_use]
-    pub fn invalid_path(folder: &str, revision: &str, path: &str, why: &str) -> Self {
-        Self::of(Reason::InvalidPath, &[folder, revision, path, why])
+    pub fn invalid_path(folder: &str, revision: &str, path: &str, why: &str, option: &str) -> Self {
+        Self::of(Reason::InvalidPath, &[folder, revision, path, why, option])
+    }
+
+    /// Returns the refusal of a check of the repository at `folder` that names no base, whose history records no default branch for `remote`.
+    #[must_use]
+    pub fn no_default_base(folder: &str, remote: &str) -> Self {
+        Self::of(Reason::NoDefaultBase, &[folder, remote])
+    }
+
+    /// Returns the refusal of a check of the repository at `folder` whose base, the revision `revision` named by `option`, shares no commit with its head, in a history that is whole.
+    #[must_use]
+    pub fn no_merge_base(folder: &str, revision: &str, option: &str) -> Self {
+        Self::of(Reason::NoMergeBase, &[folder, revision, option])
+    }
+
+    /// Returns the refusal of a check of the repository at `folder`, whose top holds both an `ordy.toml` and a `[tool.ordy]` table.
+    #[must_use]
+    pub fn two_configurations(folder: &str) -> Self {
+        Self::of(Reason::TwoConfigurations, &[folder])
+    }
+
+    /// Returns the refusal of a configuration, `file`, that does not read as TOML, for the reason `why`.
+    #[must_use]
+    pub fn invalid_configuration(file: &str, why: &str) -> Self {
+        Self::of(Reason::InvalidConfiguration, &[file, why])
+    }
+
+    /// Returns the refusal of a configuration, `file`, that holds the key `key`, which this version does not know.
+    #[must_use]
+    pub fn unknown_key(file: &str, key: &str) -> Self {
+        Self::of(Reason::UnknownKey, &[file, key])
+    }
+
+    /// Returns the refusal of a check of the repository at `folder`, a file of whose change was not read whole: `files` names the first ten such files, and `count` how many there are.
+    #[must_use]
+    pub fn unread_change(folder: &str, files: &str, count: &str) -> Self {
+        Self::of(Reason::UnreadChange, &[folder, files, count])
     }
 
     /// Returns the refusal of a graph that could not be built from the files of `folder`, for the reason `why`.

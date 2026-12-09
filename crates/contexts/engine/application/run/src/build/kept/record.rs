@@ -8,8 +8,9 @@
 //! under, when the keeping run began, the table of each path whose bytes
 //! linking read, with the content id of those bytes and the stamp that the
 //! tree gave the path before they were read, in the order of the paths;
-//! the statements counted at link; the files not admitted and the capped
-//! ones; and each project's file, with its reading. Every number is
+//! the statements counted at link; the files not admitted, the capped
+//! ones and those that install names; and each project's file, with its
+//! reading. Every number is
 //! little-endian, and every run of bytes follows its length. Bytes of
 //! another major, whose head does not hold its seal, or that end before
 //! or after their head does, are no record.
@@ -22,7 +23,7 @@ use ports::{Reading, Stamp, StatedRoot};
 use crate::build::read::Stated;
 
 /// The major of the records that this build writes and reads.
-const MAJOR: u32 = 1;
+const MAJOR: u32 = 2;
 
 /// Where the head starts: after the major, the seal and the head's length.
 const HEAD: usize = 4 + 8 + 8;
@@ -53,6 +54,8 @@ pub(crate) struct Record {
     pub(crate) not_admitted: Vec<String>,
     /// The capped files, in the order of the paths.
     pub(crate) capped: Vec<String>,
+    /// The files that install names, in the order of the paths.
+    pub(crate) installers: Vec<String>,
     /// Each project's file, with what it states of its roots, in the order of the paths.
     pub(crate) projects: Vec<Stated>,
     /// The snapshot's bytes.
@@ -142,6 +145,7 @@ impl Record {
         }
         texts(&mut head, &self.not_admitted);
         texts(&mut head, &self.capped);
+        texts(&mut head, &self.installers);
         head.count(self.projects.len());
         for project in &self.projects {
             head.run(project.folder.as_bytes());
@@ -200,6 +204,7 @@ impl Record {
             statements.packages.insert(package, cursor.u64()?);
         }
         let (not_admitted, capped) = (read_texts(&mut cursor)?, read_texts(&mut cursor)?);
+        let installers = read_texts(&mut cursor)?;
         let projects = (0..cursor.count()?)
             .map(|_| {
                 Some(Stated {
@@ -220,6 +225,7 @@ impl Record {
             statements,
             not_admitted,
             capped,
+            installers,
             projects,
             snapshot,
         })

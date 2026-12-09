@@ -3,9 +3,15 @@
 //!
 //! The layer is a table of `waits_for` (each item a page of `docs/spec/`
 //! and the number of a section or a statement of it, as `graph.md 2.6`),
-//! `tree` (each key a file's path, each value its text) and `commands`, each
-//! a table of `line`, `words`, `exit` and `answer`. The answers are read and
-//! not judged: no page states them yet. A line is one call of `ordy`
+//! `tree` (each key a file's path, each value its text), where the lines
+//! run in a history, `history`, a table of `remote` and `branch`, the
+//! names of a remote and of its default branch, and `commit`, the files
+//! of the one commit that `HEAD` and that branch name, as `tree` gives
+//! them, and `commands`, each a table of `line`, `words`, `exit` and
+//! `answer`. The answers are read and not judged here: where the layer
+//! waits for a section, no page states them yet, and where it waits for
+//! none, no answer is a sketch, and a test of the program runs the lines.
+//! A line is one call of `ordy`
 //! that a terminal reads as the shells' `-c` does, so it holds none of
 //! [`MORE_THAN_ONE`], no `#`, `{` or `}` outside quotes, no `!` outside
 //! single quotes, and no `\` at its end. Each line is run under each shell of
@@ -88,26 +94,50 @@ pub(crate) fn second_layer(case: &str, block: &Block) -> Result<(Vec<Cited>, Vec
     for (_, file) in table(at, fields.required("tree")?)? {
         text(at, file)?;
     }
+    if let Some(history) = fields.optional("history") {
+        history_of(at, history)?;
+    }
     let mut lines = Vec::new();
     for item in list(at, fields.required("commands")?)? {
-        lines.push(command(at, item)?);
+        let stated = if waits.is_empty() {
+            Answers::Stated
+        } else {
+            Answers::Awaited
+        };
+        lines.push(command(at, item, stated)?);
     }
     fields.done()?;
-    if waits.is_empty() {
-        return Err(at.fault(
-            0,
-            "The second layer names no section of a page that its answers wait for.",
-        ));
-    }
     if lines.is_empty() {
         return Err(at.fault(0, "The second layer gives no command line."));
     }
     Ok((waits, lines))
 }
 
+/// Reads the history of the table `value`: the names of a remote and of its default branch, and the files of its one commit, each a text.
+fn history_of(at: At<'_>, value: &Value<'_>) -> Result<(), String> {
+    let mut fields = Fields::new(at, table(at, value)?, value.span().start);
+    text(at, fields.required("remote")?)?;
+    text(at, fields.required("branch")?)?;
+    for (_, file) in table(at, fields.required("commit")?)? {
+        text(at, file)?;
+    }
+    fields.done()
+}
+
+/// Whether the answers of a second layer are stated, the layer waiting for
+/// no section of a page, or wait for the sections that it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answers {
+    /// The layer waits for no section, and no answer is a sketch.
+    Stated,
+    /// The layer waits for a section at least.
+    Awaited,
+}
+
 /// Returns the command line of the table `value`, whose `exit` and `answer`
-/// are read and not judged.
-fn command(at: At<'_>, value: &Value<'_>) -> Result<Line, String> {
+/// are read and not judged; where the answers are `Stated`, its answer is
+/// no sketch.
+fn command(at: At<'_>, value: &Value<'_>, answers: Answers) -> Result<Line, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let given = fields.required("line")?;
     let line = text(at, given)?;
@@ -122,7 +152,13 @@ fn command(at: At<'_>, value: &Value<'_>) -> Result<Line, String> {
     }
     let words = texts(at, fields.required("words")?)?;
     number(at, fields.required("exit")?)?;
-    text(at, fields.required("answer")?)?;
+    let answer = fields.required("answer")?;
+    if answers == Answers::Stated && text(at, answer)?.starts_with("Sketch") {
+        return Err(at.fault(
+            answer.span().start,
+            "The second layer waits for no section of a page, so its answers are stated and none is a sketch.",
+        ));
+    }
     fields.done()?;
     Ok(Line {
         typed: line,

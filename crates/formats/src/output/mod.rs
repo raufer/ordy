@@ -3,7 +3,8 @@
 //!
 //! [`line`] holds the line and how it is written, [`read`] how it is read,
 //! [`refusal`] what it carries when it refuses, [`reason`] the registry of
-//! reasons, [`code`] the codes and the exit classes, [`describe`] what
+//! reasons, with [`details`] the keys of the details that a leaf's own
+//! parts give, [`code`] the codes and the exit classes, [`describe`] what
 //! `describe` returns, [`schema`] the committed schemas and the registry as
 //! data, [`breaks`] what a change to a schema breaks for an older reader,
 //! with [`pairing`] for the alternatives of a list and [`published`] for the
@@ -14,6 +15,7 @@ mod bound;
 mod breaks;
 mod code;
 mod describe;
+mod details;
 mod line;
 mod pairing;
 mod published;

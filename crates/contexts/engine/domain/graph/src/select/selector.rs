@@ -120,6 +120,21 @@ impl Selector {
         super::read::read(text, home).map(Self)
     }
 
+    /// Returns the selector of the files of `kind`, as `kind:source` or
+    /// `kind:test` writes it: what a rule that the program declares names
+    /// with no text to read.
+    #[must_use]
+    pub const fn of_kind(kind: Kind) -> Self {
+        Self(Node::Kind(kind))
+    }
+
+    /// Returns the selector of every missing name that files write, as
+    /// `missing:` writes it.
+    #[must_use]
+    pub const fn every_missing() -> Self {
+        Self(Node::Missing(None))
+    }
+
     /// Returns the path from the codebase's top that the selector is,
     /// where it is one path that is no glob, and nothing otherwise: what a
     /// question that names nothing offers the nearest files to.

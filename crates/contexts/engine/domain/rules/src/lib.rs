@@ -31,7 +31,10 @@
 //! graph shows of it, [`OnUnits`]; [`declared`] what of its declaration
 //! matches nothing on a head, each an [`Unmatched`] of a [`Declared`];
 //! [`findings`] each breach of a judgment as one [`Finding`], with its
-//! [`Mode`] and its [`Span`].
+//! [`Mode`] and its [`Span`]; and [`defaults`] the two rules that the
+//! program declares itself, each a [`DefaultRule`] with why it holds and
+//! what to do with a breach; and [`undecided`] the missing imports that a
+//! rule into missing names leaves [`Undecided`], with why.
 //!
 //! [`compare`] compares a rule set's judgments of a base and a head, the
 //! two graphs given with their [`Alignment`](graph::Alignment): for each
@@ -83,17 +86,21 @@
 mod breach;
 mod compare;
 mod declared;
+mod defaults;
 mod finding;
 mod judge;
 mod rule;
 mod sign;
+mod undecided;
 mod verdict;
 
 pub use breach::{Breach, Forbidden, Identity, Member, Proof};
 pub use compare::{Compared, State, Stated, compare};
 pub use declared::{Declared, Unmatched, declared};
+pub use defaults::{DefaultRule, NO_CYCLE_AT_IMPORT, NO_MISSING_IMPORT, defaults};
 pub use finding::{Finding, Mode, Span, findings};
 pub use judge::{OnUnits, judge, judge_all, judge_all_without, on_units};
 pub use rule::{Forbids, Form, Grain, Misplaced, Named, Rule, Subject, Universe};
 pub use sign::{Holds, holds};
+pub use undecided::{Undecided, undecided};
 pub use verdict::{Judgment, Verdict};

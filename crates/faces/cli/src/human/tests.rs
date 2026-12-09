@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering for a person: the fields it shows, and the characters it never sends; `marked.rs`, a package of the standard library; `passed.rs`, the list of the projects passed over; `projects.rs`, the lines of the list by project; `questions.rs`, the answers of the questions; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
+//! The rendering for a person: the fields it shows, and the characters it never sends; `check.rs`, a check's record in the native reading; `marked.rs`, a package of the standard library; `passed.rs`, the list of the projects passed over; `projects.rs`, the lines of the list by project; `questions.rs`, the answers of the questions; `rare.rs`, the lines that a profile of this version's own command rarely or never carries.
 
 use formats::{NextAction, Outcome, Output, Refusal};
 use serde_json::{Map, json};
 
 use crate::render;
 
+mod check;
 mod dropped;
 mod links;
 mod made;
@@ -271,7 +272,7 @@ fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
     … and 2 more
   capped:
     k00.py
-  left out: 3 links, 0 nested trees, 0 files whose path is no text
+  left out: 3 links, 0 nested trees, 0 environments, 0 files whose path is no text
   links left out:
     l00.py, leads outside the tree
     l01.py, leads outside the tree
@@ -296,6 +297,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     one_of_each.left_out = formats::LeftOut {
         links: made::outside(&["venv".to_owned()]),
         nested: formats::Listed::of(&["vendor".to_owned()]),
+        environments: formats::Listed::of(&[".venv".to_owned()]),
         not_text: formats::Listed::of(&["odd\\xff.py".to_owned()]),
     };
     let none = Output::new(
@@ -334,7 +336,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
   external packages:
     requests, 1 statement
   not read whole: 0 files not admitted, 0 files capped
-  left out: 1 link, 1 nested tree, 1 file whose path is no text
+  left out: 1 link, 1 nested tree, 1 environment, 1 file whose path is no text
   links left out:
     venv, leads outside the tree
   read from the files as they stand, by ordy 1.2.3
@@ -354,7 +356,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
     (the top, no pyproject.toml): ., inferred
   imports: 0 statements into 0 external packages, 0 of the standard library named by 0 statements, 0 statements writing 0 missing imports, 0 module names that several files bear
   not read whole: 0 files not admitted, 0 files capped
-  left out: 0 links, 0 nested trees, 0 files whose path is no text
+  left out: 0 links, 0 nested trees, 0 environments, 0 files whose path is no text
   read from the revision 3f3e5f9, by ordy 1.2.3
 "
     );

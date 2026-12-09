@@ -84,6 +84,34 @@ pub(crate) fn tool(file: &[u8], name: &str) -> Result<Option<ports::Tool>, Strin
     Ok(tool)
 }
 
+/// Returns the keys of the table that `file`, the bytes of a TOML file,
+/// holds at the keys `at`, each table under the one before, the file's top
+/// where `at` is empty: each key's name, in the order in which the file
+/// writes them, by where each is first written; or none where it holds no
+/// table there.
+///
+/// # Errors
+///
+/// Why the file is invalid, as [`read`] says.
+pub(crate) fn keys(file: &[u8], at: &[&str]) -> Result<Option<Vec<String>>, String> {
+    let text = utf8(file)?;
+    let parsed = DeTable::parse(text)
+        .map_err(|refused| format!("the file is no TOML: {}", refused.message().trim_end()))?;
+    let mut table = parsed.get_ref().clone();
+    for key in at {
+        let Some(inner) = under(&table, key) else {
+            return Ok(None);
+        };
+        table = inner;
+    }
+    let mut written: Vec<(usize, String)> = table
+        .iter()
+        .map(|(key, _)| (key.span().start, key.get_ref().to_string()))
+        .collect();
+    written.sort_unstable();
+    Ok(Some(written.into_iter().map(|(_, key)| key).collect()))
+}
+
 /// Returns the table at `key` of `table`, none where it holds none or a
 /// value that is no table.
 fn under<'i>(table: &DeTable<'i>, key: &str) -> Option<DeTable<'i>> {

@@ -22,7 +22,7 @@
   not read whole: 1 file not admitted, 0 files capped
   not admitted:
     src/legacy/old.py
-  left out: 1 link, 0 nested trees, 0 files whose path is no text
+  left out: 1 link, 0 nested trees, 0 environments, 0 files whose path is no text
   links left out:
     venv, leads outside the tree
   read from the files as they stand, by ordy 1.2.3

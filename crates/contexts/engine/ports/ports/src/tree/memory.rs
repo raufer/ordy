@@ -11,7 +11,7 @@ use super::entry::{Entry, Stands, Token};
 use super::error::TreeError;
 use super::path::TreePath;
 use super::place::{Place, Stamp};
-use super::port::{Revisions, Tree, WorkingTrees};
+use super::port::{DefaultBase, OFFERED, ORIGIN, Revisions, Tree, WorkingTrees};
 use super::revision::Revision;
 
 /// Holds a tree in memory: what a test states that the outside holds.
@@ -214,13 +214,25 @@ impl Tree for MemoryTree {
 /// A tree keeps the revision that it was made as, so two names that are
 /// given one tree name one revision. A history that is cut gives each
 /// tree that it holds, as a whole one does, and differs only in what it
-/// answers for a name that it does not hold.
+/// answers for a name that it does not hold. Each name given a tree is a
+/// commit by that id, with the parents given it, none by default; another
+/// name may stand for a commit, as `HEAD` or a remote's branch does; and
+/// the history may record its upstream's remote and that remote's default
+/// branch.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MemoryRevisions {
-    /// The tree that each name gives.
+    /// The tree of each commit, by its id.
     trees: BTreeMap<String, MemoryTree>,
+    /// The parents of each commit, by its id.
+    parents: BTreeMap<String, Vec<String>>,
+    /// The commit that each other name stands for.
+    names: BTreeMap<String, String>,
     /// Whether the history is cut, as a shallow clone's is.
     cut: bool,
+    /// The remote of the current branch's upstream, where it has one.
+    upstream: Option<String>,
+    /// The branch that the remote's `HEAD` names, as git shows it.
+    default: Option<String>,
 }
 
 impl MemoryRevisions {
@@ -230,10 +242,43 @@ impl MemoryRevisions {
         Self::default()
     }
 
-    /// Returns the history with `tree` under `name`.
+    /// Returns the history with `tree` under `name`, a commit of that id
+    /// with no parent.
     #[must_use]
-    pub fn with(mut self, name: &str, tree: MemoryTree) -> Self {
+    pub fn with(self, name: &str, tree: MemoryTree) -> Self {
+        self.with_parents(name, tree, &[])
+    }
+
+    /// Returns the history with `tree` under `name`, a commit of that id
+    /// whose parents are the commits that `parents` name.
+    #[must_use]
+    pub fn with_parents(mut self, name: &str, tree: MemoryTree, parents: &[&str]) -> Self {
         self.trees.insert(name.to_owned(), tree);
+        let parents = parents.iter().map(|parent| (*parent).to_owned()).collect();
+        self.parents.insert(name.to_owned(), parents);
+        self
+    }
+
+    /// Returns the history with `name` standing for the commit `commit`.
+    #[must_use]
+    pub fn named(mut self, name: &str, commit: &str) -> Self {
+        self.names.insert(name.to_owned(), commit.to_owned());
+        self
+    }
+
+    /// Returns the history with `remote` as the remote of the current
+    /// branch's upstream.
+    #[must_use]
+    pub fn with_upstream(mut self, remote: &str) -> Self {
+        self.upstream = Some(remote.to_owned());
+        self
+    }
+
+    /// Returns the history with `shown`, a name that it holds, as the
+    /// branch that its remote's `HEAD` names.
+    #[must_use]
+    pub fn with_default(mut self, shown: &str) -> Self {
+        self.default = Some(shown.to_owned());
         self
     }
 
@@ -244,18 +289,89 @@ impl MemoryRevisions {
         self.cut = true;
         self
     }
+
+    /// Returns the refusal of `name`, which names no commit of the history.
+    fn unnamed(&self, name: &str) -> TreeError {
+        let revision = name.to_owned();
+        if self.cut {
+            TreeError::Shallow { revision }
+        } else {
+            TreeError::NoSuchRevision { revision }
+        }
+    }
+
+    /// Returns `commit` and every commit that it reaches through the
+    /// parents that the history holds.
+    fn reached(&self, commit: &str) -> BTreeSet<String> {
+        let mut reached = BTreeSet::new();
+        let mut waiting = vec![commit.to_owned()];
+        while let Some(next) = waiting.pop() {
+            if self.trees.contains_key(&next) && reached.insert(next.clone()) {
+                waiting.extend(self.parents.get(&next).into_iter().flatten().cloned());
+            }
+        }
+        reached
+    }
 }
 
 impl Revisions for MemoryRevisions {
     type Tree = MemoryTree;
 
     fn tree(&self, name: &str) -> Result<MemoryTree, TreeError> {
-        let revision = name.to_owned();
-        match self.trees.get(name) {
-            Some(tree) => Ok(tree.clone()),
-            None if self.cut => Err(TreeError::Shallow { revision }),
-            None => Err(TreeError::NoSuchRevision { revision }),
+        let commit = self.commit(name)?;
+        self.trees
+            .get(&commit)
+            .cloned()
+            .ok_or_else(|| self.unnamed(name))
+    }
+
+    fn commit(&self, name: &str) -> Result<String, TreeError> {
+        let commit = self.names.get(name).map_or(name, String::as_str);
+        if self.trees.contains_key(commit) {
+            Ok(commit.to_owned())
+        } else {
+            Err(self.unnamed(name))
         }
+    }
+
+    fn merge_bases(&self, one: &str, other: &str) -> Result<Vec<String>, TreeError> {
+        let (one, other) = (self.commit(one)?, self.commit(other)?);
+        let both: BTreeSet<String> = self
+            .reached(&one)
+            .intersection(&self.reached(&other))
+            .cloned()
+            .collect();
+        let below: BTreeSet<String> = both
+            .iter()
+            .flat_map(|commit| {
+                let mut reached = self.reached(commit);
+                reached.remove(commit);
+                reached
+            })
+            .collect();
+        Ok(both.difference(&below).cloned().collect())
+    }
+
+    fn is_cut(&self) -> bool {
+        self.cut
+    }
+
+    fn default_base(&self) -> Result<DefaultBase, TreeError> {
+        let remote = self.upstream.as_deref().unwrap_or(ORIGIN);
+        Ok(match &self.default {
+            Some(shown) => DefaultBase::Found {
+                name: shown.clone(),
+                shown: shown.clone(),
+            },
+            None => DefaultBase::Absent {
+                remote: remote.to_owned(),
+                branches: OFFERED
+                    .iter()
+                    .map(|branch| format!("{remote}/{branch}"))
+                    .filter(|shown| self.commit(shown).is_ok())
+                    .collect(),
+            },
+        })
     }
 }
 

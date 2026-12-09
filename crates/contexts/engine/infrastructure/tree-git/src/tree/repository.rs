@@ -229,12 +229,31 @@ impl Repository {
 }
 
 /// Gives the tree at each revision that the repository holds, read from
-/// its objects, as [`FixedTree`](crate::FixedTree) says.
+/// its objects, as [`FixedTree`](crate::FixedTree) says, and the commits
+/// that a check is asked between, as `revision/merged.rs` says.
 impl Revisions for Repository {
     type Tree = crate::FixedTree;
 
     fn tree(&self, name: &str) -> Result<crate::FixedTree, TreeError> {
         crate::revision::fixed(&self.inner, name)
+    }
+
+    fn commit(&self, name: &str) -> Result<String, TreeError> {
+        crate::revision::commit(&self.inner, name)
+    }
+
+    fn merge_bases(&self, one: &str, other: &str) -> Result<Vec<String>, TreeError> {
+        crate::revision::merge_bases(&self.inner, one, other)
+    }
+
+    /// A history whose cut cannot be read is taken as whole, as a name is
+    /// resolved (`named.rs`).
+    fn is_cut(&self) -> bool {
+        self.inner.is_shallow().unwrap_or(false)
+    }
+
+    fn default_base(&self) -> Result<ports::DefaultBase, TreeError> {
+        crate::revision::default_base(&self.inner)
     }
 }
 

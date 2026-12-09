@@ -2,6 +2,7 @@
 //! The trait of an engine: one method for each question, answered in the engine's own words.
 
 use super::asked::Asked;
+use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
 use crate::question::{Chain, Members, Question, Unanswered, Unasked};
@@ -71,4 +72,24 @@ pub trait Engine: Send + Sync {
     /// [`Unchecked::Unread`], where the file does not read, or names a root
     /// package that the graph lacks.
     fn check(&self, asked: &Asked, file: Option<&str>) -> Result<Checked, Unchecked>;
+
+    /// Returns the check of the change of the repository that `asked`
+    /// names, in the native reading: the default rules judged on its head,
+    /// the working tree, or the revision that `asked` names, and on each
+    /// merge base of the head's commit and `base`, or of the default branch
+    /// of the history's remote where `base` names none
+    /// (`docs/spec/check.md`).
+    ///
+    /// # Errors
+    ///
+    /// The refusals of [`Engine::profile`] and of `profile --at`, as
+    /// [`Unjudged::Unanswered`], with the side of the revision refused;
+    /// [`Unjudged::InvalidConfiguration`], [`Unjudged::TwoConfigurations`]
+    /// and [`Unjudged::UnknownKey`], of the configuration at the head's
+    /// top; [`Unjudged::NoDefaultBase`], where no base is named and the
+    /// history records no default branch; a cut history's refusal, or
+    /// [`Unjudged::NoMergeBase`], where the head and the base share no
+    /// commit; and [`Unjudged::UnreadChange`], where a file that the change
+    /// adds or changes is not read whole on the head: in this order.
+    fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged>;
 }

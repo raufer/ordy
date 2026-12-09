@@ -2,4 +2,4 @@
 kind = "added"
 breaks = false
 surfaces = ["record.v0"]
-text = "A run's record is published at version 0 of its format, `record.v0`, in preview: the rules that a run judged, each with its mode and verdict, and each finding with its code, state, span, chain and fingerprint."
+text = "A run's record is published at version 0 of its format, `record.v0`, in preview, as `ordy check` answers it: the head's commit, the base asked with each of its merge bases, the configuration read, the rules that the run judged, each with its mode, its verdict, its breaches new, owed and paid, and the missing imports that it leaves undecided with why, each new breach with its code, state, span, chain, cause and fingerprint, the breaches owed and paid, the first twenty of each, and the head's profile in a few lines."

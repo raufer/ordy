@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The check in the native reading, asked of the engine that builds both graphs over the in-memory forms of the ports and Ruff's parser: `heads.rs`, the head and its commit; `bases.rs`, the base, its refusals and several merge bases; `configured.rs`, the configuration at the top; `rules.rs`, the default rules judged and compared; `unread.rs`, the files that a change touches and the head does not read whole.
+
+use parse_ruff::Ruff;
+use ports::{
+    MemoryCaches, MemoryFolders, MemoryProjects, MemoryRevisions, MemoryTree, Revision, TreePath,
+};
+
+use crate::build::Threads;
+use crate::check::{Judged, Unjudged};
+use crate::engine::{Asked, Building, Engine, Outside};
+
+mod bases;
+mod configured;
+mod heads;
+mod rules;
+mod unread;
+
+/// The folder that every check here is asked of.
+const FOLDER: &str = "shop";
+
+/// The engine of these tests.
+type Checking = Building<MemoryFolders, Ruff, MemoryProjects, MemoryCaches>;
+
+/// Returns the tree of `files`, each a path and its bytes, of `revision`.
+fn tree(revision: Revision, files: &[(&str, &str)]) -> MemoryTree {
+    files
+        .iter()
+        .fold(MemoryTree::new(revision), |tree, (path, bytes)| {
+            tree.with_file(TreePath::new(*path).unwrap(), *bytes)
+                .unwrap()
+        })
+}
+
+/// Returns the tree of `files` at the commit `id`.
+fn commit(id: &str, files: &[(&str, &str)]) -> MemoryTree {
+    tree(Revision::Fixed(id.to_owned()), files)
+}
+
+/// Returns the history whose commit `c1` holds `base` and its child `c2`
+/// holds `head`, `HEAD` at `c2`, and whose remote's default branch,
+/// `origin/main`, stands at `c1`.
+fn history(base: &[(&str, &str)], head: &[(&str, &str)]) -> MemoryRevisions {
+    MemoryRevisions::new()
+        .with("c1", commit("c1", base))
+        .with_parents("c2", commit("c2", head), &["c1"])
+        .named("HEAD", "c2")
+        .named("origin/main", "c1")
+        .with_default("origin/main")
+}
+
+/// Returns the engine over the folder `shop`, whose working tree holds
+/// `working` and whose history is `history`, its projects read by
+/// `projects`.
+fn engine(
+    working: &[(&str, &str)],
+    history: MemoryRevisions,
+    projects: MemoryProjects,
+) -> Checking {
+    Building::new(Outside {
+        trees: MemoryFolders::new()
+            .with(FOLDER, tree(Revision::Working, working))
+            .with_history(FOLDER, history),
+        parser: Ruff,
+        projects,
+        caches: MemoryCaches::new(),
+        threads: Threads::ONE,
+    })
+}
+
+/// Returns the check of `shop` that `engine` answers, against the default
+/// branch.
+fn judged(engine: &Checking) -> Result<Judged, Unjudged> {
+    engine.judge(&Asked::at(FOLDER), None)
+}

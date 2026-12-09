@@ -144,21 +144,43 @@ fn a_shell_that_is_not_on_the_machine_is_a_failure() {
     );
 }
 
-/// A second layer that waits for nothing, gives a line that does not open with `ordy`, or gives no line, is a failure at its line.
+/// A second layer that waits for nothing and holds a sketch, a line that does not open with `ordy`, a layer with no line and a history with a file that is no text are each a failure at its line; a layer that waits for nothing and states its answers, and a history, are read.
 ///
-/// Scenario: the planted case's `waits_for` is made empty; its line is made `rm a.py`; and its one command is taken out.
+/// Scenario: the planted case's `waits_for` is made empty, with its sketch taken out of its prose; then with the sketch kept; then with the sketch taken out and its answer made a sketch; its line is made `rm a.py`; its one command is taken out; and a history is given whose commit holds `a.py`, as an empty text and then as a number.
 ///
 /// Expected behavior:
-/// - the layer that waits for nothing fails at its first line, 30;
+/// - the layer that waits for nothing, with no sketch, is read, and so is the history whose file is a text;
+/// - the sketch that no section of `waits_for` names fails at its line, 40;
+/// - the answer that is a sketch, in a layer that waits for nothing, fails at its line, 37;
 /// - the line that opens otherwise fails at its line, 34;
-/// - the layer with no line fails at its first line, 30.
+/// - the layer with no line fails at its first line, 30;
+/// - the history whose file is a number fails at its line, 32.
 #[test]
-fn a_second_layer_that_waits_for_nothing_or_opens_otherwise_or_gives_no_line_is_a_failure() {
-    let nothing = planted(r#"waits_for = ["graph.md 2.6"]"#, "waits_for = []");
+fn a_second_layer_that_waits_for_nothing_holds_no_sketch_and_each_other_fault_is_a_failure_at_its_line()
+ {
+    let empty = "waits_for = []";
+    let waits = r#"waits_for = ["graph.md 2.6"]"#;
+    let sketch = "- **Sketch, [`graph.md`](graph.md) 2.6:** what the planted answer waits for.\n";
+    let nothing = planted(waits, empty).replacen(sketch, "", 1);
+    let sketched = planted(waits, empty);
+    let answered = nothing.replacen(
+        "answer = \"a sketch\"",
+        "answer = \"Sketch: the planted answer.\"",
+        1,
+    );
     let other = planted("line = 'ordy why a.py --to c.py'", "line = 'rm a.py'");
     let (head, _) = PLANTED.split_once("[[commands]]").unwrap();
-    let (_, sketch) = PLANTED.rsplit_once("```\n").unwrap();
-    let none = format!("{head}commands = []\n```\n{sketch}");
+    let (_, prose) = PLANTED.rsplit_once("```\n").unwrap();
+    let none = format!("{head}commands = []\n```\n{prose}");
+    let tree = "tree = { \"a.py\" = \"import b\\n\" }\n";
+    let history = |file: &str| {
+        planted(
+            tree,
+            &format!(
+                "{tree}history = {{ remote = \"origin\", branch = \"main\", commit = {{ \"a.py\" = {file} }} }}\n"
+            ),
+        )
+    };
 
     let failed = |text: &str| {
         checked("planted.md", text, &Model, &pages())
@@ -166,9 +188,19 @@ fn a_second_layer_that_waits_for_nothing_or_opens_otherwise_or_gives_no_line_is_
             .unwrap_or_default()
     };
 
+    assert_eq!(failed(&nothing), Vec::<String>::new());
+    assert_eq!(failed(&history("\"\"")), Vec::<String>::new());
     assert_eq!(
-        failed(&nothing),
-        ["planted.md:30: The second layer names no section of a page that its answers wait for."]
+        failed(&sketched),
+        [
+            "planted.md:40: A sketch cites `graph.md 2.6`, and the second layer's `waits_for` does not name it."
+        ]
+    );
+    assert_eq!(
+        failed(&answered),
+        [
+            "planted.md:37: The second layer waits for no section of a page, so its answers are stated and none is a sketch."
+        ]
     );
     assert_eq!(
         failed(&other),
@@ -177,5 +209,9 @@ fn a_second_layer_that_waits_for_nothing_or_opens_otherwise_or_gives_no_line_is_
     assert_eq!(
         failed(&none),
         ["planted.md:30: The second layer gives no command line."]
+    );
+    assert_eq!(
+        failed(&history("1")),
+        ["planted.md:32: The value is no text."]
     );
 }

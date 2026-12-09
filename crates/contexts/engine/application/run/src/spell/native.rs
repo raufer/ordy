@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The spelling of a check in the native reading: the engine's judgement of a change, as a record (section 4 of `docs/spec/check.md`, `docs/spec/record.md`).
+
+use formats::{
+    Base, BaseFrom, Configuration, Counts, Lines, Mode, PROGRAM, Record, RuleRecord, Shown, Span,
+    State, Verdict,
+};
+
+use super::profile::spelled as profiled;
+use super::question::hop;
+use super::refused::Refused;
+use crate::check::{self, Finding, Judged, Judgement, Split};
+use crate::engine::{Asked, Engine};
+use crate::question::Sure;
+
+/// What a check in the native reading answers, in the published language:
+/// its record, and whether the top holds import-linter's contracts, so
+/// that a next action may offer the compatible reading.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Native {
+    /// The record.
+    pub record: Record,
+    /// Whether the top holds import-linter's contracts, as `--compat`
+    /// finds them, and they read.
+    pub contracts: bool,
+}
+
+/// Returns a number of breaches in the published language.
+fn split(split: Split) -> formats::Split {
+    let counted = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+    formats::Split {
+        certain: counted(split.certain),
+        possible: counted(split.possible),
+    }
+}
+
+/// Returns how surely a breach holds, as a verdict.
+const fn verdict_of(sure: Sure) -> Verdict {
+    match sure {
+        Sure::Certain => Verdict::Broken,
+        Sure::Possible => Verdict::PossiblyBroken,
+    }
+}
+
+/// Returns a rule's judgement in the published language: every rule of a
+/// check is held.
+fn rule(judgement: &Judgement) -> RuleRecord {
+    let verdict = match judgement.verdict {
+        Some(check::Verdict::Kept) => Verdict::Kept,
+        Some(check::Verdict::PossiblyBroken) => Verdict::PossiblyBroken,
+        Some(check::Verdict::Broken) => Verdict::Broken,
+        None => Verdict::NotJudged,
+    };
+    let counted = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+    RuleRecord {
+        id: judgement.id.clone(),
+        mode: Mode::Hold,
+        verdict,
+        counts: Some(Counts {
+            new: split(judgement.new),
+            owed: split(judgement.owed),
+            paid: split(judgement.paid),
+        }),
+        undecided: judgement
+            .undecided
+            .as_ref()
+            .map(|undecided| formats::Undecided {
+                total: counted(undecided.total),
+                installed: counted(undecided.installed),
+                caught: counted(undecided.caught),
+                in_a_module: counted(undecided.in_a_module),
+                no_module_name: counted(undecided.no_module_name),
+                installers: Shown::of(undecided.installers.clone()),
+            }),
+        refused: judgement.refused.clone(),
+    }
+}
+
+/// Returns a breach of the head in the published language: a span's line
+/// that its hop keeps no line of is the file's first, which no breach of a
+/// default rule is, each hop of the defaults keeping its line.
+fn finding(finding: &Finding) -> formats::Finding {
+    let (file, line) = &finding.span;
+    formats::Finding {
+        code: finding.code.clone(),
+        mode: Mode::Hold,
+        verdict: verdict_of(finding.sure),
+        state: if finding.new { State::New } else { State::Owed },
+        message: finding.message.clone(),
+        span: Span {
+            file: file.clone(),
+            line: line.map_or(1, u64::from),
+        },
+        chain: finding.chain.iter().map(hop).collect(),
+        why: Some(finding.why.clone()),
+        fix: Some(finding.fix.clone()),
+        fingerprint: finding.fingerprint.to_vec(),
+        cause: finding.cause.as_ref().map(|cause| {
+            cause
+                .iter()
+                .map(|place| u64::try_from(*place).unwrap_or(u64::MAX))
+                .collect()
+        }),
+    }
+}
+
+/// Returns `judged` as a record, as the program at `version` writes it.
+fn recorded(judged: &Judged, version: &str) -> Record {
+    let profile = profiled(&judged.profile, version);
+    Record {
+        producer: format!("{PROGRAM} {version}"),
+        commit: judged.commit.clone(),
+        working: judged.working,
+        base: Some(Base {
+            asked: judged.base.asked.clone(),
+            from: if judged.base.default {
+                BaseFrom::Default
+            } else {
+                BaseFrom::Option
+            },
+            commits: judged.base.commits.clone(),
+            shallow: judged.base.shallow,
+        }),
+        configuration: judged
+            .configuration
+            .as_ref()
+            .map(|configured| Configuration {
+                file: configured.file.clone(),
+                table: configured.table.clone(),
+            }),
+        rules: judged.rules.iter().map(rule).collect(),
+        findings: judged.new.iter().map(finding).collect(),
+        owed: Some(Shown::of(judged.owed.iter().map(finding).collect())),
+        paid: Some(Shown::of(
+            judged
+                .paid
+                .iter()
+                .map(|paid| formats::Paid {
+                    code: paid.code.clone(),
+                    fingerprint: paid.fingerprint.to_vec(),
+                })
+                .collect(),
+        )),
+        profile: Some(Lines {
+            files: profile.files,
+            cycles: profile.cycles,
+            missing: profile.imports.missing,
+            roots: profile.roots.used,
+            not_admitted: profile.unread.not_admitted,
+            capped: profile.unread.capped,
+            environments: profile.unread.left_out.environments,
+        }),
+    }
+}
+
+/// Returns what `engine` answers of the check in the native reading of the
+/// change that `asked` names, against the base that `base` names, or the
+/// default branch of the history's remote, as a record that the program at
+/// `version` writes (`docs/spec/check.md`).
+///
+/// # Errors
+///
+/// The refusal, in the published language: those of
+/// [`profile`](crate::profile()) and of `profile --at`, each refusal of a
+/// revision naming the option of its side; `no_default_base`, which offers
+/// the branches of the remote that the history holds; `no_merge_base`;
+/// `two_configurations`, `invalid_configuration` and `unknown_key`; and
+/// `unread_change`. A refusal is handed in a box, since it is larger than
+/// an error is carried.
+pub fn native(
+    engine: &dyn Engine,
+    asked: &Asked,
+    base: Option<&str>,
+    version: &str,
+) -> Result<Native, Box<Refused>> {
+    engine
+        .judge(asked, base)
+        .map(|judged| Native {
+            record: recorded(&judged, version),
+            contracts: judged.contracts,
+        })
+        .map_err(|unjudged| Box::new(Refused::unjudged(asked.folder(), unjudged)))
+}

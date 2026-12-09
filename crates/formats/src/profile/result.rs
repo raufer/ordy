@@ -89,6 +89,7 @@ impl Revision {
 ///         left_out: LeftOut {
 ///             links: Bounded::of(vec![LeftLink { path: "venv".to_owned(), why: NotThrough::Outside }]),
 ///             nested: Listed::of(&[]),
+///             environments: Listed::of(&[]),
 ///             not_text: Listed::of(&[]),
 ///         },
 ///         cut_at_bound: false,
@@ -97,7 +98,7 @@ impl Revision {
 ///
 /// assert_eq!(
 ///     profile.value().to_string(),
-///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1,"through_links":0},"roots":{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":1,"total":1,"truncated":false,"projects":[{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]}}]}},"imports":{"external":{"statements":3,"packages":{"count":1,"total":1,"truncated":false,"names":[{"name":"requests","statements":3,"standard_library":false}]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":1,"names":2},"several":{"names":0}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"links":[{"path":"venv","why":"outside"}]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"cut_at_bound":false}}"#
+///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1,"through_links":0},"roots":{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":1,"total":1,"truncated":false,"projects":[{"used":{"count":1,"total":1,"truncated":false,"roots":[{"folder":".","source":"inferred"}]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]}}]}},"imports":{"external":{"statements":3,"packages":{"count":1,"total":1,"truncated":false,"names":[{"name":"requests","statements":3,"standard_library":false}]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":1,"names":2},"several":{"names":0}},"cycles":{"when":"at-import","count":0,"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":1,"total":1,"truncated":false,"links":[{"path":"venv","why":"outside"}]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"environments":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"cut_at_bound":false}}"#
 /// );
 /// assert_eq!(Profile::read(&profile.value()), Ok(profile));
 /// ```
@@ -163,25 +164,47 @@ pub struct Unread {
     pub cut_at_bound: bool,
 }
 
-/// What a tree holds and its codebase leaves out, each entry by its written path: the links that are left out, its nested trees, and its files whose name ends in `.py` and whose path is no text.
+/// What a tree holds and its codebase leaves out, each entry by its written path: the links that are left out, its nested trees, its environments, and its files whose name ends in `.py` and whose path is no text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftOut {
     /// The links that are left out, each at a path at which it stands, with why, in the order of the written paths; a link that is read through is none of them.
     pub links: Bounded<LeftLink>,
     /// The nested trees, which are not entered.
     pub nested: Listed,
+    /// The environments: the folders beneath the top that hold a `pyvenv.cfg`, whose files are not read.
+    pub environments: Listed,
     /// The files whose name ends in `.py` and whose path is no text.
     pub not_text: Listed,
 }
 
 impl LeftOut {
-    /// Returns what was left out as a JSON value: `links`, a list of links each with why, and `nested` and `not_text`, each a list of files.
+    /// Returns what was left out as a JSON value: `links`, a list of links each with why, and `nested`, `environments` and `not_text`, each a list of entries.
     pub(crate) fn value(&self) -> Value {
         let mut fields = Map::new();
         fields.insert("links".to_owned(), links::value(&self.links));
         fields.insert("nested".to_owned(), self.nested.value());
+        fields.insert("environments".to_owned(), self.environments.value());
         fields.insert("not_text".to_owned(), self.not_text.value());
         Value::Object(fields)
+    }
+}
+
+impl Cycles {
+    /// Returns the cycles as a JSON value: the point, how many, the largest where there is one, and those that only possible edges close.
+    pub(crate) fn value(&self) -> Value {
+        let mut cycles = Map::new();
+        cycles.insert("when".to_owned(), json!(WHEN));
+        cycles.insert("count".to_owned(), json!(self.count));
+        if let Some(largest) = &self.largest {
+            cycles.insert("largest".to_owned(), largest.value());
+        }
+        let mut possible = Map::new();
+        possible.insert("count".to_owned(), json!(self.possible.count));
+        if let Some(largest) = &self.possible.largest {
+            possible.insert("largest".to_owned(), largest.value());
+        }
+        cycles.insert("possible".to_owned(), Value::Object(possible));
+        Value::Object(cycles)
     }
 }
 
@@ -189,18 +212,6 @@ impl Profile {
     /// Returns the profile as a JSON value, its fields in the page's order: the `result` of `profile`.
     #[must_use]
     pub fn value(&self) -> Value {
-        let mut cycles = Map::new();
-        cycles.insert("when".to_owned(), json!(WHEN));
-        cycles.insert("count".to_owned(), json!(self.cycles.count));
-        if let Some(largest) = &self.cycles.largest {
-            cycles.insert("largest".to_owned(), largest.value());
-        }
-        let mut possible = Map::new();
-        possible.insert("count".to_owned(), json!(self.cycles.possible.count));
-        if let Some(largest) = &self.cycles.possible.largest {
-            possible.insert("largest".to_owned(), largest.value());
-        }
-        cycles.insert("possible".to_owned(), Value::Object(possible));
         let mut unread = Map::new();
         unread.insert("not_admitted".to_owned(), self.unread.not_admitted.value());
         unread.insert("capped".to_owned(), self.unread.capped.value());
@@ -220,7 +231,7 @@ impl Profile {
         );
         fields.insert("roots".to_owned(), self.roots.value());
         fields.insert("imports".to_owned(), self.imports.value());
-        fields.insert("cycles".to_owned(), Value::Object(cycles));
+        fields.insert("cycles".to_owned(), self.cycles.value());
         fields.insert("unread".to_owned(), Value::Object(unread));
         Value::Object(fields)
     }

@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The check that the building engine answers in the native reading: the head's tree and the history, the configuration at the head's top, the head's commit and the base, both graphs built, the files that the change touches and the head does not read whole, and the default rules judged on both (`docs/spec/check.md`).
+
+use std::path::Path;
+
+use graph::{Base, Graph};
+use ports::{Caches, Parser, Projects, Revisions, Tree, TreeError, WorkingTrees};
+
+use super::asked::Asked;
+use super::building::{Building, contracts};
+use crate::build;
+use crate::check::{self, Judged, Side, Unjudged};
+use crate::question::{Unanswered, unanswered};
+
+/// Returns the refusal, of a revision of `side` where it is one, that the
+/// tree's refusal `error` of the folder `folder` gives.
+fn refused(folder: &str, side: Side) -> impl Fn(TreeError) -> Unjudged + '_ {
+    move |error| Unjudged::of(unanswered(folder, error), side)
+}
+
+/// Returns the refusal of a revision of `side` where `unanswered` is one.
+const fn unbuilt(side: Side) -> impl Fn(Unanswered) -> Unjudged {
+    move |unanswered| Unjudged::of(unanswered, side)
+}
+
+impl<W, P, J, C> Building<W, P, J, C>
+where
+    W: WorkingTrees,
+    W::Tree: Sync,
+    <W::History as Revisions>::Tree: Sync,
+    P: Parser + Sync,
+    J: Projects,
+    C: Caches,
+{
+    /// Returns the check of the change of the folder that `asked` names:
+    /// its head, the working tree there, or the revision that `asked`
+    /// names, against the base, each merge base of the head's commit and
+    /// `base`, or of the default branch of the history's remote where
+    /// `base` names none.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::judge`](super::Engine::judge).
+    pub(super) fn judged(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged> {
+        let folder = asked.folder();
+        let trees = &self.outside().trees;
+        let head = refused(folder, Side::Head);
+        if let Some(at) = asked.revision() {
+            let history = trees.history(Path::new(folder)).map_err(&head)?;
+            let tree = history.tree(at).map_err(&head)?;
+            return self.judged_on(asked, (&tree, &history), base);
+        }
+        let tree = trees.working_tree(Path::new(folder)).map_err(&head)?;
+        let history = trees.history(Path::new(folder)).map_err(&head)?;
+        self.judged_on(asked, (&tree, &history), base)
+    }
+
+    /// Returns the check of [`Building::judged`], whose head is `tree`, in
+    /// the repository whose history is `history`.
+    fn judged_on<T: Tree + Sync>(
+        &self,
+        asked: &Asked,
+        (tree, history): (&T, &W::History),
+        base: Option<&str>,
+    ) -> Result<Judged, Unjudged> {
+        let folder = asked.folder();
+        let projects = &self.outside().projects;
+        let configuration = check::configured(tree, projects, folder, refused(folder, Side::Head))?;
+        let resolved = check::resolved(history, folder, asked.revision(), base)?;
+        let (snapshot, said, linked) = self
+            .built(folder, tree, asked.roots())
+            .map_err(unbuilt(Side::Head))?;
+        let mut bases = Vec::new();
+        let mut snapshots = Vec::new();
+        for commit in &resolved.base.commits {
+            let at_base = history.tree(commit).map_err(refused(folder, Side::Base))?;
+            let (snapshot, said, _) = self
+                .built(folder, &at_base, asked.roots())
+                .map_err(unbuilt(Side::Base))?;
+            bases.push((at_base, said));
+            snapshots.push(snapshot);
+        }
+        check::unread_refused(folder, check::changed((tree, &said), &bases))?;
+        let graphs: Vec<Graph<'_, Base>> = snapshots.iter().map(Graph::of).collect();
+        let ruled = check::ruled(
+            &Graph::of(&snapshot),
+            &graphs,
+            &rules::defaults(),
+            &said.installers,
+        );
+        Ok(Judged {
+            commit: resolved.head,
+            working: asked.revision().is_none(),
+            base: resolved.base,
+            configuration,
+            rules: ruled.rules,
+            new: ruled.new,
+            owed: ruled.owed,
+            paid: ruled.paid,
+            profile: build::profiled(&snapshot, &said, &linked, tree.revision()),
+            contracts: contracts(tree, projects, folder, None).is_ok(),
+        })
+    }
+}

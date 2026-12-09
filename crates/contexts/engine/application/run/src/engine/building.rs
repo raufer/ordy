@@ -13,9 +13,12 @@ use ports::{
 use super::asked::Asked;
 use super::port::Engine;
 use crate::build::{self, AsRead, Here, Linked, NotRead, Said, Threads};
+use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
-use crate::question::{self as questions, Chain, Members, Question, Read, Unanswered, Unasked};
+use crate::question::{
+    self as questions, Chain, Members, Question, Read, Unanswered, Unasked, unanswered,
+};
 
 /// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, `projects`, which reads a project's file into what it states of its roots, and `caches`, which give what an earlier run kept of a tree; and on how many `threads` a codebase's files are read, which the host gives, one where none is given.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,50 +50,10 @@ impl<W, P, J, C> Building<W, P, J, C> {
     pub const fn new(outside: Outside<W, P, J, C>) -> Self {
         Self { outside }
     }
-}
 
-/// Returns why the question of the graph under `folder` has no answer, when its tree refused as `refused` says.
-fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
-    let folder = folder.to_owned();
-    match refused {
-        TreeError::NoSuchFolder { .. } | TreeError::NotAFolder { .. } => {
-            Unanswered::NoSuchFolder { folder }
-        }
-        TreeError::NoRepository { .. } => Unanswered::NoRepository { folder },
-        TreeError::InsideRepository { top, resolved, .. } => Unanswered::InsideRepository {
-            folder,
-            top,
-            resolved,
-        },
-        TreeError::NoWorkingTree { .. } => Unanswered::BareRepository { folder },
-        TreeError::Unreadable { what, why } => Unanswered::Unreadable {
-            folder,
-            why: format!("{what}: {why}"),
-        },
-        TreeError::NoSuchRevision { revision } => Unanswered::NoSuchRevision { folder, revision },
-        TreeError::Shallow { revision } => Unanswered::ShallowHistory { folder, revision },
-        TreeError::MissingObjects { revision, path } => Unanswered::MissingObjects {
-            folder,
-            revision,
-            path: path.map(|path| path.to_string()),
-        },
-        TreeError::InvalidPath {
-            revision,
-            path,
-            why,
-        } => Unanswered::InvalidPath {
-            folder,
-            revision,
-            path,
-            why,
-        },
-        refused @ (TreeError::Outside { .. }
-        | TreeError::NoSuchFile { .. }
-        | TreeError::NotAFile { .. }
-        | TreeError::Beneath { .. }) => Unanswered::Unreadable {
-            folder,
-            why: refused.to_string(),
-        },
+    /// Returns what the engine reads the outside through.
+    pub(super) const fn outside(&self) -> &Outside<W, P, J, C> {
+        &self.outside
     }
 }
 
@@ -164,7 +127,7 @@ const TOOL: &str = "importlinter";
 /// [`Unchecked::NoFile`], where none holds them; [`Unchecked::Unread`],
 /// where the first that holds them does not read; and the refusal of the
 /// folder, where a file cannot be read.
-fn contracts(
+pub(super) fn contracts(
     tree: &impl Tree,
     projects: &impl Projects,
     folder: &str,
@@ -281,7 +244,7 @@ where
     /// fault of the engine's own, a root given that holds no file or a
     /// project's folder found twice, neither of which a command line
     /// gives, or when what it links makes no graph.
-    fn built<T: Tree + Sync>(
+    pub(super) fn built<T: Tree + Sync>(
         &self,
         folder: &str,
         tree: &T,
@@ -313,7 +276,7 @@ where
             Some(Err(hashed)) => hashed,
             None => build::Read::new(),
             Some(Ok(taken)) => {
-                let said = listed.said(taken.projects, taken.unread);
+                let said = listed.said(taken.projects, taken.unread, taken.installers);
                 let files: Vec<&str> = said
                     .bytes_of
                     .iter()
@@ -439,5 +402,9 @@ where
                 why,
             })?;
         Ok(Checked { file, report })
+    }
+
+    fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged> {
+        self.judged(asked, base)
     }
 }

@@ -82,6 +82,7 @@ pub use question::{
     chain_schema, set_schema,
 };
 pub use record::{
-    Edge, Finding, Hop, HopWord, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError,
-    RuleRecord, Span, State, Verdict, record_schema,
+    Base, BaseFrom, Configuration, Counts, Edge, Finding, Hop, HopWord, Lines, Mode, Paid,
+    RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, SHOWN, Shown, Span, Split,
+    State, Undecided, Verdict, record_schema,
 };

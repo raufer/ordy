@@ -28,7 +28,7 @@ const fn stamp(size: u64) -> Stamp {
     }
 }
 
-/// Returns a record that holds a row with a stamp and one with none, every count, a file not admitted and one capped, a project of each reading, and some bytes as its snapshot.
+/// Returns a record that holds a row with a stamp and one with none, every count, a file not admitted, one capped and one that installs names, a project of each reading, and some bytes as its snapshot.
 fn record() -> Record {
     let mut statements = Statements {
         external: 3,
@@ -60,6 +60,7 @@ fn record() -> Record {
         statements,
         not_admitted: vec!["broken.py".to_owned()],
         capped: vec!["deep.py".to_owned()],
+        installers: vec!["plugins.py".to_owned()],
         projects: vec![
             stated(
                 "a",
@@ -81,7 +82,7 @@ fn record() -> Record {
 
 /// A record reads back as it was written, and its table finds each of its paths.
 ///
-/// Scenario: a record that holds a row with a stamp and one with none, the statements counted, a file not admitted and one capped, a project of each of the four readings and some bytes as its snapshot is written as bytes and read back; its table is asked for each of its paths and for one that it does not hold.
+/// Scenario: a record that holds a row with a stamp and one with none, the statements counted, a file not admitted, one capped and one that installs names, a project of each of the four readings and some bytes as its snapshot is written as bytes and read back; its table is asked for each of its paths and for one that it does not hold.
 ///
 /// Expected behavior:
 /// - what is read back is the record written;

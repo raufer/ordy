@@ -8,6 +8,7 @@ use ports::{Beside, Projects, Reading, StatedRoot, Value};
 use crate::ProjectFiles;
 
 mod form;
+mod table;
 
 /// Returns why the file of `text`, of the project at `p`, is invalid, or what it states otherwise.
 fn why(text: &[u8]) -> Result<String, Reading> {

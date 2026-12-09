@@ -13,9 +13,11 @@
 //!
 //! A name is taken as its bytes, so two names that differ only by case
 //! or by Unicode normalisation are two entries, and so is a name that is
-//! no UTF-8. A path that git refuses to check out refuses the revision:
-//! a name that is empty, `.` or `..`, or holds a `/`, a part named `.git`
-//! in any case, and a link whose target is longer than [`TARGET`].
+//! no UTF-8. A path that some checkout of git refuses refuses the
+//! revision, by the program's own list, the same on every machine: each
+//! name that git refuses under any of its protections, as the library's
+//! check of a part reads it with the protections of Windows, NTFS and
+//! HFS+ all on, and a link whose target is longer than [`TARGET`].
 //!
 //! Every object beneath the revision is looked for, a file's by whether
 //! the repository holds it, so that a revision whose objects are not all
@@ -24,7 +26,9 @@
 
 use std::collections::BTreeMap;
 
+use gix::bstr::ByteSlice as _;
 use gix::objs::tree::EntryKind;
+use gix::validate::path::component;
 use ports::{Entry, Stands, TreeError, TreePath};
 use written::Written;
 
@@ -128,22 +132,49 @@ fn invalid(revision: &str, path: &[u8], why: &str) -> TreeError {
     }
 }
 
-/// Returns the path of the entry `name` at `path`, where a checkout can
-/// hold it.
+/// Returns why some checkout of git refuses a part, as the library's
+/// check `refused` says, in the program's words.
+fn why(refused: &component::Error) -> &'static str {
+    match refused {
+        component::Error::Empty | component::Error::Relative => "a part is empty, `.` or `..`",
+        component::Error::PathSeparator => "a name holds `/` or `\\`",
+        component::Error::WindowsPathPrefix => "a name's second character is `:`, as a drive's is",
+        component::Error::WindowsReservedName => "a part is a name that Windows keeps for a device",
+        component::Error::WindowsIllegalCharacter => {
+            "a part holds a byte that Windows refuses in a name, or ends in a space or a `.`"
+        }
+        component::Error::DotGitDir => {
+            "a part is named `.git`, a repository's own folder, as some file system reads the name"
+        }
+        component::Error::SymlinkedGitModules => {
+            "a link is named `.gitmodules`, as some file system reads the name"
+        }
+        // The library's list of refusals may grow; one that the program does not name yet is still a refusal of some checkout.
+        _ => "some checkout of git refuses the name",
+    }
+}
+
+/// Returns the path of the entry `name` at `path`, a link where `mode` is
+/// a link's, where every checkout of git can hold it.
 ///
 /// # Errors
 ///
-/// [`TreeError::InvalidPath`], where git refuses to check it out.
-fn checked(revision: &str, name: &[u8], path: &[u8]) -> Result<TreePath, TreeError> {
-    if name.contains(&b'/') {
-        return Err(invalid(revision, path, "a name holds `/`"));
-    }
-    if name.eq_ignore_ascii_case(b".git") {
-        return Err(invalid(
-            revision,
-            path,
-            "a part is named `.git`, a repository's own folder",
-        ));
+/// [`TreeError::InvalidPath`], where some checkout refuses it, by the
+/// program's own list: the library's check of a part with every
+/// protection on.
+fn checked(
+    revision: &str,
+    name: &[u8],
+    path: &[u8],
+    mode: Option<component::Mode>,
+) -> Result<TreePath, TreeError> {
+    let protected = component::Options {
+        protect_windows: true,
+        protect_hfs: true,
+        protect_ntfs: true,
+    };
+    if let Err(refused) = gix::validate::path::component(name.as_bstr(), mode, protected) {
+        return Err(invalid(revision, path, why(&refused)));
     }
     TreePath::new(path).map_err(|_| invalid(revision, path, "a part is empty, `.` or `..`"))
 }
@@ -198,7 +229,8 @@ impl Walk<'_> {
         folders: &mut Vec<(Vec<u8>, gix::ObjectId)>,
     ) -> Result<(), TreeError> {
         let path = joined(folder, name);
-        let at = checked(self.revision, name, &path)?;
+        let link = (kind == EntryKind::Link).then_some(component::Mode::Symlink);
+        let at = checked(self.revision, name, &path, link)?;
         match kind {
             EntryKind::Tree => folders.push((path, id)),
             EntryKind::Blob | EntryKind::BlobExecutable => {
@@ -231,7 +263,7 @@ impl Walk<'_> {
 ///
 /// [`TreeError::MissingObjects`], where an object beneath the revision
 /// is not held, naming the least such path; [`TreeError::InvalidPath`],
-/// for a path that git refuses to check out; [`TreeError::Unreadable`],
+/// for a path that some checkout of git refuses; [`TreeError::Unreadable`],
 /// for an object that cannot be read.
 pub(super) fn listed(
     objects: &Objects,

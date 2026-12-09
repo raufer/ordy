@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The check of a change in its native reading, asked of clones that `git` made: a fresh clone, checked against its remote's default branch, uncommitted work that the check reads, and a clone whose remote records no default branch; and, in `first_hour.rs`, the first minute of a case, over the history that it states.
+
+use std::path::Path;
+use std::process::Output;
+
+use formats::{Outcome, Record};
+
+use crate::lines::{committed, git};
+use crate::profile::{fresh, placed, ran};
+
+mod first_hour;
+
+/// The files of the repository that every clone below is made from: two modules that load each other at import, and two more, `c.py` importing `d.py`, which imports nothing.
+const FILES: [(&str, &str); 4] = [
+    ("a.py", "import b\n"),
+    ("b.py", "import a\n"),
+    ("c.py", "import d\n"),
+    ("d.py", "x = 1\n"),
+];
+
+/// Makes, in a folder of its own named `name`, a repository of [`FILES`] on its branch `main` and a clone of it, `clone`, as the user whose home is `home`; returns the clone's folder and whether `git` made each.
+///
+/// # Errors
+///
+/// Where a folder or a file cannot be made, or `git` cannot be started.
+fn cloned(name: &str) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf, bool)> {
+    let (room, home) = fresh(name)?;
+    let made = git(
+        &room,
+        &home,
+        &["init", "--quiet", "--initial-branch=main", "upstream"],
+    )? && committed(&room.join("upstream"), &home, &FILES)?
+        && git(&room, &home, &["clone", "--quiet", "upstream", "clone"])?;
+    Ok((room.join("clone"), home, made))
+}
+
+/// Returns what the program printed when it was asked `words` in `folder`, as the user whose home is `home`.
+///
+/// # Errors
+///
+/// Where the program cannot be started.
+fn asked(folder: &Path, home: &Path, words: &[&str]) -> std::io::Result<Output> {
+    ran(env!("CARGO_BIN_EXE_ordy"), words, folder, &[("HOME", home)])
+}
+
+/// Returns the record that `printed` carries as its result, or what it printed where it carries none.
+pub(crate) fn recorded(printed: &Output) -> Result<Record, String> {
+    let line = String::from_utf8_lossy(&printed.stdout).into_owned();
+    let output = formats::Output::read(&line).map_err(|_| line.clone())?;
+    match output.outcome() {
+        Outcome::Result { result, .. } => {
+            Record::read(&result.to_string()).map_err(|error| format!("{error:?}: {line}"))
+        }
+        Outcome::Refusal { .. } => Err(line),
+    }
+}
+
+/// Returns the fingerprints of the new findings of `record`, in its `findings`, and of the owed ones that its `owed` names.
+pub(crate) fn fingerprints(record: &Record) -> (Vec<Vec<String>>, Vec<Vec<String>>) {
+    let owed = record.owed.as_ref().map_or(&[][..], |owed| owed.items());
+    let of = |findings: &[formats::Finding]| {
+        findings
+            .iter()
+            .map(|finding| finding.fingerprint.clone())
+            .collect()
+    };
+    (of(&record.findings), of(owed))
+}
+
+/// A fresh clone is checked against its remote's default branch, whose merge base with `HEAD` is `HEAD` itself, so that nothing is new and the check exits `0`, however much the codebase owes.
+///
+/// Scenario: a repository holds `a.py` and `b.py`, which load each other at import, on its branch `main`; `git clone` makes a clone of it, which writes `refs/remotes/origin/HEAD`; the program is asked `check` in the clone, with no base named.
+///
+/// Expected behavior:
+/// - the check exits `0`, with a result whose base is `origin/main`, from the remote's default branch, at the one commit that `HEAD` names, in a whole history;
+/// - the files as they stand are read, and no configuration;
+/// - the pair of `a.py` and `b.py` is owed, and nothing is new.
+#[test]
+fn a_fresh_clone_is_checked_against_its_remote_s_default_branch_and_exits_zero() {
+    let (clone, home, made) = cloned("checked-fresh").unwrap();
+    let head = ran("git", &["rev-parse", "HEAD"], &clone, &[("HOME", &home)]).unwrap();
+    let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
+
+    let printed = asked(&clone, &home, &["check"]).unwrap();
+    let record = recorded(&printed).unwrap();
+
+    assert!(made);
+    assert_eq!(printed.status.code(), Some(0));
+    let base = record.base.as_ref().unwrap();
+    assert_eq!(
+        (
+            base.asked.as_str(),
+            base.from,
+            base.commits.as_slice(),
+            base.shallow
+        ),
+        (
+            "origin/main",
+            formats::BaseFrom::Default,
+            [head.clone()].as_slice(),
+            false
+        )
+    );
+    assert_eq!(
+        (
+            record.commit.as_str(),
+            record.working,
+            record.configuration.is_none()
+        ),
+        (head.as_str(), true, true)
+    );
+    assert_eq!(
+        fingerprints(&record),
+        (Vec::new(), vec![vec!["a.py".to_owned(), "b.py".to_owned()]])
+    );
+}
+
+/// Work that no commit holds is the check's head: a change to a file of the working tree that closes a new cycle is a new breach, whose cause is the import that it adds, and the check exits `4`.
+///
+/// Scenario: in a fresh clone of the repository, `d.py`, which imports nothing in the one commit, is made to import `c.py`, which imports it, and is not recorded; the program is asked `check`, with no base named.
+///
+/// Expected behavior:
+/// - the check exits `4`, with a result whose head is the working tree over the commit;
+/// - the pair of `c.py` and `d.py` is new, its cause the one hop of its chain that `d.py`'s import gives, and the pair of `a.py` and `b.py` is owed.
+#[test]
+fn work_that_no_commit_holds_is_the_head_and_its_new_cycle_exits_four() {
+    let (clone, home, made) = cloned("checked-work").unwrap();
+    placed(&clone, "d.py", "import c\n").unwrap();
+
+    let printed = asked(&clone, &home, &["check"]).unwrap();
+    let record = recorded(&printed).unwrap();
+
+    assert!(made);
+    assert_eq!(printed.status.code(), Some(4));
+    assert!(record.working);
+    let pair = |first: &str, second: &str| vec![vec![first.to_owned(), second.to_owned()]];
+    assert_eq!(
+        fingerprints(&record),
+        (pair("c.py", "d.py"), pair("a.py", "b.py"))
+    );
+    let new = &record.findings[0];
+    let caused: Vec<&str> = new
+        .cause
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|place| new.chain.get(usize::try_from(*place).ok()?))
+        .map(|hop| hop.file.as_str())
+        .collect();
+    assert_eq!(caused, ["d.py"]);
+}
+
+/// A clone whose remote records no default branch is refused `no_default_base`, and offered the check against the remote's `main`, which the history holds: no branch is guessed.
+///
+/// Scenario: in a fresh clone of the repository, `git remote set-head origin --delete` takes `refs/remotes/origin/HEAD` away, as a checkout in CI leaves none; the program is asked `check`, with no base named.
+///
+/// Expected behavior:
+/// - the check exits `3`, refused `no_default_base`, its details naming the remote `origin`;
+/// - its first next action is `ordy check --base origin/main`.
+#[test]
+fn a_clone_whose_remote_records_no_default_branch_is_refused_and_offered_its_main() {
+    let (clone, home, made) = cloned("checked-headless").unwrap();
+    let unset = git(&clone, &home, &["remote", "set-head", "origin", "--delete"]).unwrap();
+
+    let printed = asked(&clone, &home, &["check"]).unwrap();
+    let line = String::from_utf8_lossy(&printed.stdout).into_owned();
+    let output = formats::Output::read(&line).unwrap();
+
+    assert!(made && unset);
+    assert_eq!(printed.status.code(), Some(3));
+    let Outcome::Refusal { refusal, .. } = output.outcome() else {
+        panic!("a result where the refusal was expected: {line}");
+    };
+    assert_eq!(refusal.reason(), "no_default_base");
+    assert_eq!(
+        refusal
+            .details()
+            .get("remote")
+            .and_then(|remote| remote.as_str()),
+        Some("origin")
+    );
+    assert_eq!(
+        output.next_actions()[0].command,
+        "ordy check --base origin/main"
+    );
+}

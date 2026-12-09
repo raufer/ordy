@@ -386,21 +386,21 @@ fn a_folder_that_a_sparse_index_holds_in_place_of_its_files_is_no_path_of_the_tr
     assert_holds(&tree, &on_disk);
 }
 
-/// The working trees of two repositories are compared by the plain comparison, and their tokens follow the bytes.
+/// The working trees of two repositories are compared with a move told by likeness, and their tokens follow the bytes.
 ///
 /// Scenario: the suite's base is recorded in one repository and its head in another, and the second's working tree is asked what changed since the first's: two folders are compared, and not one folder at two times.
 ///
 /// Expected behavior:
-/// - what changed is exactly the suite's plain answer: seven paths added, six removed, three changed, and `pkg/before.py` moved whole to `pkg/sub/after.py`;
+/// - what changed is exactly the suite's answer by likeness: six paths added, five removed, three changed, `pkg/before.py` moved whole to `pkg/sub/after.py`, and `pkg/old_name.py` moved to `pkg/new_name.py` by the likeness of its bytes, as git's rename detection finds it;
 /// - with no move, it is what the plain comparison gives, and nothing changed from the head to itself;
 /// - of the paths that both hold as files, some kept their bytes and some did not, and each carries the same token in both exactly where it kept its bytes.
 #[test]
-fn the_working_trees_of_two_repositories_are_compared_by_the_plain_comparison() {
+fn the_working_trees_of_two_repositories_are_compared_with_a_move_told_by_likeness() {
     let before = checkout(room(), "working-base", &Prepared::base());
     let after = checkout(room(), "working-head", &Prepared::head());
     let base = working(&before).expect("the repository has a working tree");
     let head = working(&after).expect("the repository has a working tree");
-    let expected = Prepared::plainly_changed().expect("the suite's paths are paths");
+    let expected = Prepared::changed_by_likeness().expect("the suite's paths are paths");
 
     assert_tells(&base, &head, &expected);
     assert_follows_bytes(&base, &head);

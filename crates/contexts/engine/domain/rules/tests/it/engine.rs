@@ -431,7 +431,7 @@ impl Implementation for Engine {
         head: &model::Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Ok(self
-            .compared(rule, base, head)?
+            .compared(rule, base, head, &rules::Moves::default())?
             .head
             .into_iter()
             .map(|stated| (stated.breach, stated.state))
@@ -443,6 +443,7 @@ impl Implementation for Engine {
         rule: &Rule,
         base: &model::Graph,
         head: &model::Graph,
+        moves: &rules::Moves,
     ) -> Result<Compared, Unbound> {
         let (old, new) = (frozen(base), frozen(head));
         let (on_base, on_head): (Graph<'_, Base>, Graph<'_, Head>) =
@@ -452,7 +453,7 @@ impl Implementation for Engine {
             engine::judge_all(&on_base, &asked),
             engine::judge_all(&on_head, &asked),
         );
-        let aligned = Alignment::of(on_base, on_head);
+        let aligned = Alignment::of(on_base, on_head).moved(moves.each());
         let compared = engine::compare(&aligned, &asked, &judged_base, &judged_head);
         let Some(Ok(one)) = compared.into_iter().next() else {
             return Err(Unbound);

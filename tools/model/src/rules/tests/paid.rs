@@ -3,7 +3,8 @@
 
 use crate::graph::{Certainty, Edge, External, Followed, Graph, Loads};
 use crate::rules::{
-    Compared, Forbids, Form, Identity, Rule, State, Step, Universe, compared, joined, judge, paired,
+    Compared, Forbids, Form, Identity, Moves, Rule, State, Step, Universe, compared, joined, judge,
+    moved, paired,
 };
 use crate::selector::{Node, Selector};
 use Certainty::{Certain, Possible};
@@ -92,7 +93,7 @@ fn a_base_s_breach_is_paid_where_the_head_has_none_of_its_identity_on_the_same_r
     let head = graph(&files, &[("a", "b", Certain), ("b", "d", Possible)], &[]);
     let rule = forbid(&["a"], Selector::paths(&["c", "d", "e"]));
 
-    let (stated, paid) = told(&compared(&rule, &base, &head).unwrap());
+    let (stated, paid) = told(&compared(&rule, &base, &head, &Moves::default()).unwrap());
 
     assert_eq!(stated, [("d".to_owned(), Possible, State::Owed)]);
     assert_eq!(
@@ -153,8 +154,8 @@ fn the_cause_of_a_new_breach_is_each_hop_that_the_base_does_not_hold_on_its_read
     );
     let rule = forbid(&["a"], Selector::paths(&["d"]));
 
-    let against_base = compared(&rule, &base, &head).unwrap();
-    let with_itself = compared(&rule, &head, &head).unwrap();
+    let against_base = compared(&rule, &base, &head, &Moves::default()).unwrap();
+    let with_itself = compared(&rule, &head, &head, &Moves::default()).unwrap();
 
     assert_eq!(
         told(&against_base).0,
@@ -206,7 +207,7 @@ fn a_hop_of_a_direct_forbid_is_held_only_by_an_edge_by_which_the_file_names_the_
     };
 
     let on_base = judge(&rule, &base).unwrap();
-    let against = compared(&rule, &base, &head).unwrap();
+    let against = compared(&rule, &base, &head, &Moves::default()).unwrap();
 
     assert_eq!(on_base.breaches, []);
     assert_eq!(told(&against).0, [("r.py".to_owned(), Certain, State::New)]);
@@ -230,12 +231,23 @@ fn a_new_breach_of_a_member_and_a_file_that_the_base_holds_joined_nothing() {
     let head = graph(&files, &[("a", "b", Certain), ("b", "c", Certain)], &[]);
     let rule = forbid(&["a"], Selector::paths(&["c"]));
 
-    let against = compared(&rule, &base, &head).unwrap();
+    let against = compared(&rule, &base, &head, &Moves::default()).unwrap();
 
     let new = against.head.first().unwrap();
     assert_eq!(told(&against).0, [("c".to_owned(), Certain, State::New)]);
     assert_eq!(new.cause, [step("b", "c")]);
-    assert!(!joined(&rule, (&base, &head), &new.breach, &paired(&base, &head)).unwrap());
+    assert!(
+        !joined(
+            &rule,
+            (&base, &head),
+            &new.breach,
+            (
+                &paired(&base, &head),
+                &moved(&base, &head, &Moves::default())
+            )
+        )
+        .unwrap()
+    );
 }
 
 /// A new breach whose proof the base holds whole has an empty cause, and its member joined the rule's sets.
@@ -263,7 +275,7 @@ fn a_new_breach_with_an_empty_cause_is_one_whose_member_joined_the_rule_s_sets()
         universe: Universe::Sources,
     };
 
-    let against = compared(&rule, &base, &head).unwrap();
+    let against = compared(&rule, &base, &head, &Moves::default()).unwrap();
 
     let new = against.head.first().unwrap();
     assert_eq!(against.head.len(), 1);
@@ -273,7 +285,18 @@ fn a_new_breach_with_an_empty_cause_is_one_whose_member_joined_the_rule_s_sets()
         crate::rules::Proof::Chain(vec!["a".to_owned(), "c".to_owned()])
     );
     assert_eq!(new.cause, Vec::<Step>::new());
-    assert!(joined(&rule, (&base, &head), &new.breach, &paired(&base, &head)).unwrap());
+    assert!(
+        joined(
+            &rule,
+            (&base, &head),
+            &new.breach,
+            (
+                &paired(&base, &head),
+                &moved(&base, &head, &Moves::default())
+            )
+        )
+        .unwrap()
+    );
 }
 
 /// A new breach whose proof the base holds whole, but steps through the base's set to avoid, has an empty cause, and the set to avoid is what changed.
@@ -303,7 +326,7 @@ fn a_new_breach_whose_step_the_base_avoids_has_an_empty_cause_and_joined_the_rul
     };
 
     let on_base = judge(&rule, &base).unwrap();
-    let against = compared(&rule, &base, &head).unwrap();
+    let against = compared(&rule, &base, &head, &Moves::default()).unwrap();
 
     let new = against.head.first().unwrap();
     assert_eq!(on_base.breaches, []);
@@ -314,7 +337,18 @@ fn a_new_breach_whose_step_the_base_avoids_has_an_empty_cause_and_joined_the_rul
         crate::rules::Proof::Chain(vec!["a".to_owned(), "b".to_owned(), "c".to_owned()])
     );
     assert_eq!(new.cause, Vec::<Step>::new());
-    assert!(joined(&rule, (&base, &head), &new.breach, &paired(&base, &head)).unwrap());
+    assert!(
+        joined(
+            &rule,
+            (&base, &head),
+            &new.breach,
+            (
+                &paired(&base, &head),
+                &moved(&base, &head, &Moves::default())
+            )
+        )
+        .unwrap()
+    );
 }
 
 /// Returns `graph` with each of `externals`, a file and a package, named at import.
@@ -363,7 +397,7 @@ fn external_packages_pair_by_name_or_by_a_name_that_one_graph_extends() {
     let rule = forbid(&["a"], Selector::External("google".to_owned()));
 
     let packages = paired(&base, &head);
-    let against = compared(&rule, &base, &head).unwrap();
+    let against = compared(&rule, &base, &head, &Moves::default()).unwrap();
 
     assert_eq!(packages.heads("google"), ["google.auth", "google.cloud"]);
     assert_eq!(packages.heads("googleapis"), ["googleapis"]);

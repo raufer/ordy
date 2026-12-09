@@ -4,8 +4,8 @@
 use crate::graph::Graph;
 use crate::laws::{Implementation, Model};
 use crate::rules::{
-    self, Breach, Compared, Declared, Holds, Judgment, OnUnits, Rule, State, Stated, lenient,
-    strict,
+    self, Breach, Compared, Declared, Holds, Judgment, Moves, OnUnits, Rule, State, Stated,
+    lenient, strict,
 };
 use crate::selector::{Selector, Unbound};
 
@@ -30,6 +30,7 @@ impl WrongPaid {
     /// Returns `head` compared with `base` as the model compares them, but
     /// wrong for its one check.
     fn wrong(&self, rule: &Rule, base: &Graph, head: &Graph) -> Result<Compared, Unbound> {
+        let files = rules::moved(base, head, &Moves::default());
         let packages = match self.0 {
             Paying::ByNameAlone => rules::paired(base, base),
             Paying::OnTheStrictReading | Paying::EveryHop => rules::paired(base, head),
@@ -49,7 +50,7 @@ impl WrongPaid {
                 (State::Owed, _) => Vec::new(),
                 (State::New, Paying::EveryHop) => rules::steps(&breach),
                 (State::New, Paying::OnTheStrictReading | Paying::ByNameAlone) => {
-                    rules::cause(rule, base, &breach, &packages)
+                    rules::cause(rule, base, &breach, (&packages, &files))
                 }
             };
             stated.push(Stated {
@@ -97,7 +98,13 @@ impl Implementation for WrongPaid {
             .map(|stated| (stated.breach, stated.state))
             .collect())
     }
-    fn compared(&self, rule: &Rule, base: &Graph, head: &Graph) -> Result<Compared, Unbound> {
+    fn compared(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+        _moves: &Moves,
+    ) -> Result<Compared, Unbound> {
         self.wrong(rule, base, head)
     }
     fn declared(

@@ -367,3 +367,126 @@ fn external_packages_are_paired_by_their_names() {
     );
     assert!(itself_one_to_one);
 }
+
+/// Returns, for each file of `base` aligned with `head` across `moves`,
+/// the path of the head's file paired with it, and for each file of the
+/// head the path of the base's.
+fn paired_across(
+    old: &Snapshot,
+    new: &Snapshot,
+    moves: &[(&str, &str)],
+) -> (Vec<Option<String>>, Vec<Option<String>>) {
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(old), Graph::of(new));
+    let aligned = Alignment::of(base, head).moved(moves.iter().copied());
+    let heads = base
+        .files()
+        .map(|file| aligned.head_file(file).and_then(|file| head.path(file)))
+        .map(|path| path.map(str::to_owned))
+        .collect();
+    let bases = head
+        .files()
+        .map(|file| aligned.base_file(file).and_then(|file| base.path(file)))
+        .map(|path| path.map(str::to_owned))
+        .collect();
+    (heads, bases)
+}
+
+/// Two graphs aligned across moves pair each file that a move takes from the one to the other, and each move that names a path either graph holds at both ends, or a path that another move names, pairs nothing.
+///
+/// Scenario: a base of `keep.py`, `one.py`, `stay.py`, `two.py` and `vendor/web.py`, and a head of `_vendor/web.py`, `keep.py`, `left.py`, `new.py` and `stay.py`, so that the moved file is last of the base and first of the head, aligned across five moves: `vendor/web.py` to `_vendor/web.py`; `keep.py` to `new.py`, though both graphs hold `keep.py`; `one.py` and `two.py` both to `left.py`; and `gone.py`, which the base does not hold, to nowhere the head holds. Each file of each is asked its pair.
+///
+/// Expected behavior:
+/// - the base's `vendor/web.py` is paired with the head's `_vendor/web.py`, and back;
+/// - `keep.py` and `stay.py` are paired with themselves, by their paths;
+/// - `one.py`, `two.py`, `left.py` and `new.py` are paired with none;
+/// - the answer is the same with the moves given in the other order.
+#[test]
+fn two_graphs_aligned_across_moves_pair_each_file_that_a_move_takes_across() {
+    let (old, new) = (
+        frozen(
+            &["keep.py", "one.py", "stay.py", "two.py", "vendor/web.py"],
+            &[],
+            &[],
+        ),
+        frozen(
+            &["_vendor/web.py", "keep.py", "left.py", "new.py", "stay.py"],
+            &[],
+            &[],
+        ),
+    );
+    let moves = [
+        ("vendor/web.py", "_vendor/web.py"),
+        ("keep.py", "new.py"),
+        ("one.py", "left.py"),
+        ("two.py", "left.py"),
+        ("gone.py", "nowhere.py"),
+    ];
+    let mut reversed = moves;
+    reversed.reverse();
+
+    let (heads, bases) = paired_across(&old, &new, &moves);
+    let otherwise = paired_across(&old, &new, &reversed);
+
+    let named = |paths: &[Option<&str>]| -> Vec<Option<String>> {
+        paths.iter().map(|path| path.map(str::to_owned)).collect()
+    };
+    assert_eq!(
+        heads,
+        named(&[
+            Some("keep.py"),
+            None,
+            Some("stay.py"),
+            None,
+            Some("_vendor/web.py")
+        ])
+    );
+    assert_eq!(
+        bases,
+        named(&[
+            Some("vendor/web.py"),
+            Some("keep.py"),
+            None,
+            None,
+            Some("stay.py")
+        ])
+    );
+    assert_eq!(otherwise, (heads, bases));
+}
+
+/// A move changes nothing of the difference of two graphs, which reads their files by their paths alone.
+///
+/// Scenario: a base where `app/vendor/web.py` loads `app/main.py`, and a head where `app/_vendor/web.py` loads it; the two are aligned with and without the move from the one path to the other, and each alignment is asked its difference.
+///
+/// Expected behavior:
+/// - with no move, the base's edge is removed and the head's added;
+/// - with the move, the difference is the same.
+#[test]
+fn a_move_changes_nothing_of_the_difference_of_two_graphs() {
+    let certain = Certainty::Certain;
+    let (old, new) = (
+        frozen(
+            &["app/main.py", "app/vendor/web.py"],
+            &[("app/vendor/web.py", "app/main.py", certain)],
+            &[],
+        ),
+        frozen(
+            &["app/_vendor/web.py", "app/main.py"],
+            &[("app/_vendor/web.py", "app/main.py", certain)],
+            &[],
+        ),
+    );
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(&old), Graph::of(&new));
+    let moves = [("app/vendor/web.py", "app/_vendor/web.py")];
+
+    let plain = Alignment::of(base, head).difference();
+    let across = Alignment::of(base, head).moved(moves).difference();
+
+    assert_eq!(
+        read(&old, &new),
+        (
+            vec!["app/vendor/web.py > app/main.py".to_owned()],
+            vec!["app/_vendor/web.py > app/main.py".to_owned()]
+        )
+    );
+    assert_eq!(across, plain);
+}

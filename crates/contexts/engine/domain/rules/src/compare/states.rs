@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each breach of the head new or owed, and the base's breaches that the head pays, each new breach with its cause (7.1 to 7.10 of `docs/spec/rules.md`).
+//! Each breach of the head new or owed, and the base's breaches that the head pays, each new breach with its cause, a breach compared by its identity named in the other graph's paths (7.1 to 7.12 of `docs/spec/rules.md`).
 
 use std::collections::BTreeMap;
 
 use graph::{Alignment, Base, Certainty, Head, Hop, Packages, Role, Unbound};
 
 use super::cause::Causes;
-use crate::breach::{Breach, Forbidden, Identity};
+use crate::breach::{Breach, Forbidden, Identity, Member};
 use crate::rule::Rule;
 use crate::verdict::Judgment;
 
@@ -48,10 +48,11 @@ pub struct Compared<'j> {
 /// Returns, for each rule of `rules`, the head's judgment of `head` compared
 /// with the base's of `base`, the two judgments each given in the order of
 /// the rules, of the graphs that `aligned` aligns: each breach of the head
-/// new or owed against the base's breaches on its reading, an external
-/// package through the pairing of the two graphs' packages, each new one
-/// with its cause; and each breach of the base that the head pays. A rule
-/// unbound on either graph is unbound here.
+/// new or owed against the base's breaches on its reading, a file through
+/// the alignment's pairing of the two graphs' files, by their paths and
+/// across its moves, and an external package through the pairing of their
+/// packages, each new one with its cause; and each breach of the base that
+/// the head pays. A rule unbound on either graph is unbound here.
 ///
 /// # Examples
 ///
@@ -141,6 +142,50 @@ fn held(certainties: &Certainties<'_>, identities: &[Identity], certainty: Certa
     })
 }
 
+/// Returns `identity`, of one graph, with each file that names it, its
+/// member at the grain of files, the file that it reaches and each member
+/// of an acyclic pair, read through `paired` into the other graph's file
+/// paired with it, an acyclic pair's members in the order of their new
+/// names; none where a file has none paired with it (7.12). A unit and an
+/// external package are named as they are.
+fn named(identity: &Identity, paired: impl Fn(&str) -> Option<String>) -> Option<Identity> {
+    let member = |member: &Member| match member {
+        Member::File(path) => paired(path).map(Member::File),
+        Member::Unit(name) => Some(Member::Unit(name.clone())),
+    };
+    match identity {
+        Identity::Forbid {
+            rule,
+            member: one,
+            reached,
+        } => Some(Identity::Forbid {
+            rule: rule.clone(),
+            member: member(one)?,
+            reached: match reached {
+                Forbidden::File(path) => Forbidden::File(paired(path)?),
+                Forbidden::Package(name) => Forbidden::Package(name.clone()),
+            },
+        }),
+        Identity::Acyclic {
+            rule,
+            first,
+            second,
+        } => {
+            let (one, other) = (member(first)?, member(second)?);
+            let (first, second) = if one <= other {
+                (one, other)
+            } else {
+                (other, one)
+            };
+            Some(Identity::Acyclic {
+                rule: rule.clone(),
+                first,
+                second,
+            })
+        }
+    }
+}
+
 /// Returns `identity` with each name that `names` gives in place of the
 /// external package that it reaches; `identity` alone where it reaches
 /// none.
@@ -189,15 +234,27 @@ fn compared<'j>(
                 .collect()
         })
     };
+    let to_base = |path: &str| {
+        let file = aligned.base_file(new.file(path)?)?;
+        old.path(file).map(str::to_owned)
+    };
+    let to_head = |path: &str| {
+        let file = aligned.head_file(old.file(path)?)?;
+        new.path(file).map(str::to_owned)
+    };
+    let moved = aligned.holds_moves();
     let head_stated = head
         .breaches
         .iter()
         .map(|breach| {
-            let owed = held(
-                &on_base,
-                &through(&breach.identity, bases),
-                breach.certainty,
-            );
+            let as_base = if moved {
+                named(&breach.identity, to_base)
+            } else {
+                Some(breach.identity.clone())
+            };
+            let owed = as_base.is_some_and(|identity| {
+                held(&on_base, &through(&identity, bases), breach.certainty)
+            });
             let state = if owed { State::Owed } else { State::New };
             let cause = match state {
                 State::New => causes.of(rule, breach),
@@ -214,11 +271,14 @@ fn compared<'j>(
         .breaches
         .iter()
         .filter(|breach| {
-            !held(
-                &on_head,
-                &through(&breach.identity, heads),
-                breach.certainty,
-            )
+            let as_head = if moved {
+                named(&breach.identity, to_head)
+            } else {
+                Some(breach.identity.clone())
+            };
+            !as_head.is_some_and(|identity| {
+                held(&on_head, &through(&identity, heads), breach.certainty)
+            })
         })
         .collect();
     Compared {

@@ -8,7 +8,8 @@
 //! `sign.rs` the sign of a rule; `verdict.rs` the two readings and the
 //! [`Judgment`]; `units.rs` what the unit graph shows; `compare.rs` a head's
 //! breaches against a base's, and what of the base is paid; `paired.rs` the
-//! external packages of the two paired; `cause.rs` the cause of a new
+//! external packages of the two paired; `moved.rs` their files paired, by
+//! their paths and across the [`Moves`] of a change; `cause.rs` the cause of a new
 //! breach; `declared.rs` what of a rule's declaration
 //! matches nothing on a head, [`Unmatched`]; `fault.rs`, for the tests alone, the faults
 //! that the model can be made to carry.
@@ -20,6 +21,7 @@ mod cut;
 mod declared;
 #[cfg(test)]
 pub(crate) mod fault;
+mod moved;
 mod paired;
 mod read;
 mod rule;
@@ -36,6 +38,7 @@ pub use cause::{Step, cause, joined, steps};
 pub use compare::{Compared, State, Stated, compare, compared, is_paid, state};
 pub use cut::Cut;
 pub use declared::{Declared, Unmatched, declared};
+pub use moved::{Moved, Moves, moved, named};
 pub use paired::{Paired, paired};
 pub use read::{read, read_without};
 pub use rule::{Forbids, Form, Grain, Rule, Side, Subject};

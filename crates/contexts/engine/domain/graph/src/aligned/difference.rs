@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The difference of two graphs aligned: the edges, and the edges into external packages, that the base holds and the head does not, and those that the head holds and the base does not.
 //!
-//! An edge of the one is held by the other where the other holds an edge
+//! It reads the files by their paths alone, and no move pairs any: an
+//! edge of the one is held by the other where the other holds an edge
 //! between the files at the same two paths, of the same label, hop word and
 //! certainty; an edge into an external package, where the other's file at
 //! the same path has one into the package of the same name, at the same hop
@@ -111,7 +112,7 @@ impl Alignment<'_, '_> {
         };
         let mut difference = Difference::default();
         for file in self.base.files() {
-            let Some(head) = self.head_file(file) else {
+            let Some(head) = self.head_at_path(file) else {
                 difference.removed.extend(self.base.edges_from(file));
                 difference
                     .removed_externals
@@ -128,7 +129,7 @@ impl Alignment<'_, '_> {
         for file in self
             .head
             .files()
-            .filter(|file| self.base_file(*file).is_none())
+            .filter(|file| self.base_at_path(*file).is_none())
         {
             difference.added.extend(self.head.edges_from(file));
             difference
@@ -170,7 +171,7 @@ impl Alignment<'_, '_> {
                 let at_path = self
                     .base
                     .file_at(file.get())
-                    .and_then(|file| self.head_file(file));
+                    .and_then(|file| self.head_at_path(file));
                 heads.extend(at_path.map(FileId::index));
             }
             let whole = heads.len() == held.len();
@@ -231,7 +232,7 @@ impl Alignment<'_, '_> {
                 let file = u32::try_from(was)
                     .ok()
                     .and_then(|was| self.base.file_at(was));
-                let paired = file.and_then(|file| self.head_file(file));
+                let paired = file.and_then(|file| self.head_at_path(file));
                 paired.is_some_and(|paired| place(paired.index()) == is)
             }
             (Target::Set(was), Target::Set(is)) => {
@@ -253,7 +254,7 @@ impl Alignment<'_, '_> {
     ) {
         let mut was: Vec<(Told, Edge<Base>)> = Vec::new();
         for edge in self.base.edges_from(file) {
-            let to = self.head_file(edge.to).map(FileId::index);
+            let to = self.head_at_path(edge.to).map(FileId::index);
             let label = edge.mechanism.index();
             let label = labels.map_or(Some(label), |labels| labels.get(place(label)).copied());
             match (to, label.filter(|label| *label != NONE)) {

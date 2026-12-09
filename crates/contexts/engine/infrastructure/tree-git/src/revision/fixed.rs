@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use ports::{Entry, Place, Revision, Stamp, Stands, Token, Tree, TreeError, TreePath};
+use ports::{
+    Changes, Entry, Moved, Place, Revision, Stamp, Stands, Token, Tree, TreeError, TreePath,
+};
 
 use super::listed::{Listed, listed, object};
 use super::named::resolved;
@@ -134,5 +136,18 @@ impl Tree for FixedTree {
 
     fn stamp(&self, path: &TreePath) -> Option<Stamp> {
         Stamp::held(self.objects.get(path)?.as_bytes())
+    }
+
+    /// Pairs the files that left a path of `base`, a tree of the same
+    /// repository, with those that reached one of this revision as git's
+    /// rename detection pairs them.
+    fn changed_since<B: Tree>(&self, base: &B) -> Result<Changes, TreeError> {
+        crate::changed::between(base, self)
+    }
+
+    /// Finds the moves from `base` as [`Tree::changed_since`] does, from the
+    /// files that one of the two trees alone holds at their paths.
+    fn moved_since<B: Tree>(&self, base: &B) -> Result<Vec<Moved>, TreeError> {
+        crate::changed::moved(base, self)
     }
 }

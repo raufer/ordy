@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use ports::{Entry, Place, Revision, Stamp, Token, Tree, TreeError, TreePath};
+use ports::{Changes, Entry, Moved, Place, Revision, Stamp, Token, Tree, TreeError, TreePath};
 
 use super::disk::{Disk, Links, looked, stamped};
 use super::failure::unreadable;
@@ -220,5 +220,18 @@ impl Tree for GitTree {
 
     fn memory(&self, begun: i128) -> Option<Vec<u8>> {
         self.disk.lock().ok()?.memory(begun)
+    }
+
+    /// Pairs the files that left a path of `base`, a tree of the same
+    /// repository, with those that reached one of this tree as git's
+    /// rename detection pairs them.
+    fn changed_since<B: Tree>(&self, base: &B) -> Result<Changes, TreeError> {
+        crate::changed::between(base, self)
+    }
+
+    /// Finds the moves from `base` as [`Tree::changed_since`] does, from the
+    /// files that one of the two trees alone holds at their paths.
+    fn moved_since<B: Tree>(&self, base: &B) -> Result<Vec<Moved>, TreeError> {
+        crate::changed::moved(base, self)
     }
 }

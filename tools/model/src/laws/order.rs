@@ -3,7 +3,7 @@
 
 use crate::graph::{Edges, File, Graph};
 use crate::rules::{
-    Breach, Forbids, Form, Identity, Member, Plain, Proof, Rule, Subject, Universe,
+    Breach, Forbids, Form, Identity, Member, Moves, Plain, Proof, Rule, Subject, Universe,
 };
 use crate::selector::{Node, Own, Selector};
 
@@ -109,10 +109,11 @@ pub fn no_answer_depends_on_order(
 
 /// Holds 8.1 of the rules page of a comparison: `graph`, as a base,
 /// compared under `rule` with a head that [`strategy::changed`] makes of
-/// it, each file left out once in four by [`strategy::lacking`], gives the
-/// same states, paid breaches and causes as `graph_otherwise` compared under
+/// it, each file left out once in four by [`strategy::lacking`] and, once
+/// in two, its files moved by [`strategy::moved`], gives the same states,
+/// paid breaches and causes as `graph_otherwise` compared under
 /// `rule_otherwise` with that head given in another order by
-/// [`strategy::shuffled`].
+/// [`strategy::shuffled`] and its moves given in another order.
 fn compared_alike(
     implementation: &dyn Implementation,
     random: &mut Random,
@@ -120,18 +121,39 @@ fn compared_alike(
     (rule_otherwise, graph_otherwise): (&Rule, &Graph),
 ) -> Result<(), String> {
     let changed = strategy::changed(random, graph);
-    let head = strategy::lacking(random, &changed);
+    let lacking = strategy::lacking(random, &changed);
+    let (head, moves) = if random.one_in(2) {
+        strategy::moved(random, &lacking)
+    } else {
+        (lacking, Moves::default())
+    };
     let head_otherwise = strategy::shuffled(random, &head);
+    let mut order: Vec<usize> = (0..moves.len()).collect();
+    random.shuffle(&mut order);
+    let moves_otherwise = moves.in_order(&order);
     let compared = implementation
-        .compared(rule, graph, &head)
+        .compared(rule, graph, &head, &moves)
         .map_err(|_| refused(rule))?;
     let otherwise = implementation
-        .compared(rule_otherwise, graph_otherwise, &head_otherwise)
+        .compared(
+            rule_otherwise,
+            graph_otherwise,
+            &head_otherwise,
+            &moves_otherwise,
+        )
         .map_err(|_| refused(rule))?;
     law(
         compared == otherwise,
         "rules 8.1, the comparison",
-        &(graph, rule, &head, &head_otherwise, &compared, &otherwise),
+        &(
+            graph,
+            rule,
+            &head,
+            &head_otherwise,
+            &moves,
+            &compared,
+            &otherwise,
+        ),
     )
 }
 

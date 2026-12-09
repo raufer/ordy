@@ -80,7 +80,7 @@ impl Changes {
     ///
     /// As [`Tree::entries`], [`Tree::tokens`] and [`Tree::bytes`], of
     /// either tree.
-    pub fn between<T: Tree>(base: &T, head: &T) -> Result<Self, TreeError> {
+    pub fn between<B: Tree, H: Tree>(base: &B, head: &H) -> Result<Self, TreeError> {
         let before = stood(base)?;
         let after = stood(head)?;
         let mut changes = Self::default();

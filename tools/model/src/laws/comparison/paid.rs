@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::fmt::Debug;
 
 use crate::graph::{Certainty, Followed, Graph};
-use crate::rules::{self, Breach, Compared, Forbids, Form, Rule, State, Universe};
+use crate::rules::{self, Breach, Compared, Forbids, Form, Moves, Rule, State, Universe};
 use crate::selector::Selector;
 
 use crate::laws::harness::Case;
@@ -106,11 +106,12 @@ fn certain<'b>(breaches: impl Iterator<Item = &'b Breach>) -> usize {
 /// is one whose member or what it reaches joined the rule's sets (7.9).
 fn one_to_one(
     rule: &Rule,
-    (base, head): (&Graph, &Graph),
+    (base, head, moves): (&Graph, &Graph, &Moves),
     answered: &Compared,
     case: &dyn Debug,
 ) -> Result<(), String> {
     let packages = rules::paired(base, head);
+    let files = rules::moved(base, head, moves);
     if !packages.one_to_one() || matches!(rule.form, Form::Bound { .. }) {
         return Ok(());
     }
@@ -131,7 +132,7 @@ fn one_to_one(
     )?;
     for stated in &answered.head {
         if stated.state == State::New && stated.cause.is_empty() {
-            let joined = rules::joined(rule, (base, head), &stated.breach, &packages)
+            let joined = rules::joined(rule, (base, head), &stated.breach, (&packages, &files))
                 .map_err(|_| refused(rule))?;
             law(joined, "rules 7.9", &(case, stated))?;
         }
@@ -150,7 +151,7 @@ fn with_itself(
     case: &dyn Debug,
 ) -> Result<(), String> {
     let itself = implementation
-        .compared(rule, head, head)
+        .compared(rule, head, head, &Moves::default())
         .map_err(|_| refused(rule))?;
     law(
         itself.paid.is_empty()
@@ -165,8 +166,9 @@ fn with_itself(
         return Ok(());
     }
     let packages = rules::paired(head, head);
+    let files = rules::moved(head, head, &Moves::default());
     for stated in &itself.head {
-        let joined = rules::joined(rule, (head, head), &stated.breach, &packages)
+        let joined = rules::joined(rule, (head, head), &stated.breach, (&packages, &files))
             .map_err(|_| refused(rule))?;
         law(
             !joined,
@@ -182,11 +184,12 @@ fn with_itself(
 /// on a base of [`strategy::graph`] with certain and possible edges, and a
 /// head drawn from it as a change makes one or apart from it, namespace
 /// packages added to one of the two once in two, and then, once in two, a
-/// rule of `packaged`, a forbid of every package that either names. The
-/// comparison gives the
-/// model's states (7.1 to 7.4, an external package read through the
-/// pairing of 7.10), the model's paid breaches (7.6), and for each breach
-/// of the head the model's cause (7.8). Where no package of either graph
+/// rule of `packaged`, a forbid of every package that either names; and,
+/// once in two, the head's files moved by [`strategy::moved`], with the
+/// moves given. The comparison gives the model's states (7.1 to 7.4, an
+/// external package read through the pairing of 7.10 and a file through
+/// that of 7.11), the model's paid breaches (7.6), and for each breach of
+/// the head the model's cause (7.8). Where no package of either graph
 /// pairs with two of the other's and the rule is no bound, the head's
 /// certain breaches and the certain ones paid number the base's certain
 /// breaches and the certain new ones (7.7), and a new breach with an empty
@@ -207,11 +210,16 @@ pub fn paid_and_caused_breaches_balance(
     let first = strategy::graph(random, Mix::Mixed);
     let (base, head, renamed) = drawn(random, first);
     let rule = judged_rule(random, implementation, &base, renamed.then_some(&head));
+    let (head, moves) = if random.one_in(2) {
+        strategy::moved(random, &head)
+    } else {
+        (head, Moves::default())
+    };
     let answered = implementation
-        .compared(&rule, &base, &head)
+        .compared(&rule, &base, &head, &moves)
         .map_err(|_| refused(&rule))?;
-    let model = rules::compared(&rule, &base, &head).map_err(|_| refused(&rule))?;
-    let case = (&rule, &base, &head, &answered);
+    let model = rules::compared(&rule, &base, &head, &moves).map_err(|_| refused(&rule))?;
+    let case = (&rule, &base, &head, &moves, &answered);
     let states = |compared: &Compared| -> Vec<(Breach, State)> {
         compared
             .head
@@ -233,7 +241,7 @@ pub fn paid_and_caused_breaches_balance(
             .collect()
     };
     law(causes(&answered) == causes(&model), "rules 7.8", &case)?;
-    one_to_one(&rule, (&base, &head), &answered, &case)?;
+    one_to_one(&rule, (&base, &head, &moves), &answered, &case)?;
     with_itself(implementation, &rule, &head, &case)?;
     let telling =
         !answered.paid.is_empty() || answered.head.iter().any(|stated| !stated.cause.is_empty());

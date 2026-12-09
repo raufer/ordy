@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use super::changes::Changes;
+use super::changes::{Changes, Moved};
 use super::entry::{Entry, Token};
 use super::error::TreeError;
 use super::path::TreePath;
@@ -139,9 +139,10 @@ pub trait Tree {
     /// Returns what changed from `base` to this tree: what was added,
     /// removed, changed and moved.
     ///
-    /// The two trees are one adapter's, of one place: their tokens are
-    /// compared with each other, which the tokens of two adapters, or of
-    /// two places, never are.
+    /// The two trees are one adapter's, of one place, whatever their types:
+    /// a revision's tree and a working tree of one repository among them.
+    /// Their tokens are compared with each other, which the tokens of two
+    /// adapters, or of two places, never are.
     ///
     /// A working tree reads the disk when it is asked, so two working
     /// trees of one place give the same bytes for a path whenever they
@@ -161,11 +162,30 @@ pub trait Tree {
     /// # Errors
     ///
     /// As [`Tree::entries`] and [`Tree::tokens`], of either tree.
-    fn changed_since(&self, base: &Self) -> Result<Changes, TreeError>
+    fn changed_since<B: Tree>(&self, base: &B) -> Result<Changes, TreeError>
     where
         Self: Sized,
     {
         Changes::between(base, self)
+    }
+
+    /// Returns the moves from `base` to this tree, as
+    /// [`Tree::changed_since`] tells them, in the order of the paths that
+    /// they left.
+    ///
+    /// An adapter may find them from the files that one of the two trees
+    /// holds at a path that the other does not, and read no token of a
+    /// path that both hold: a working tree, which reads a file to give its
+    /// token, then reads only the files that the change added.
+    ///
+    /// # Errors
+    ///
+    /// As [`Tree::changed_since`].
+    fn moved_since<B: Tree>(&self, base: &B) -> Result<Vec<Moved>, TreeError>
+    where
+        Self: Sized,
+    {
+        Ok(self.changed_since(base)?.moved)
     }
 }
 

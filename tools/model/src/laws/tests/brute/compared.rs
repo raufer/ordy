@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::graph::{Certainty, Graph};
 use crate::laws::Implementation;
 use crate::rules::{
-    Breach, Compared, Forbids, Form, Identity, Proof, Rule, Side, State, Stated, Step,
+    Breach, Compared, Forbids, Form, Identity, Moves, Proof, Rule, Side, State, Stated, Step,
 };
 use crate::selector::Node;
 
@@ -198,7 +198,9 @@ pub(super) fn holds(
             "rules section 7: {rule:?}, {base:?} to {head:?}: {answered:?} where the pages define {listed:?}"
         ));
     }
-    let answered = implementation.compared(rule, base, head).map_err(refused)?;
+    let answered = implementation
+        .compared(rule, base, head, &Moves::default())
+        .map_err(refused)?;
     if answered != defined {
         return Err(format!(
             "rules 7.6 to 7.10: {rule:?}, {base:?} to {head:?}: {answered:?} where the pages define {defined:?}"

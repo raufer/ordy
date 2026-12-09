@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Three moves of a project's history compared across the moves that git finds in them: a vendored folder renamed, a package moved under a new root, and modules moved into a subpackage, each a small tree whose cycles stand before and after the move (7.11 and 7.12 of `docs/spec/rules.md`).
+//! Three moves of a project's history compared across the moves that git finds in them: a vendored folder moved, a package moved under a new root, and modules moved into a subpackage, each a small tree whose cycles stand before and after the move; and a pair whose members' order turns across a move (7.11 and 7.12 of `docs/spec/rules.md`).
 
 use graph::{
     Alignment, Base, Builder, Certainty, Followed, Graph, Head, Kind, Loads, Point, Selector,
@@ -115,7 +115,7 @@ fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A vendored folder renamed keeps the cycles of its library owed.
+/// A vendored folder moved keeps the cycles of its library owed.
 ///
 /// Scenario: a base where `app/__init__.py` imports `app/vendor/web/__init__.py`, which imports `sessions.py`, which imports `adapters.py`, which imports the package back; a head where the folder is `app/_vendor/`, each file the same. The two are compared across the four moves that git finds, and with no move.
 ///
@@ -123,7 +123,7 @@ fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 /// - across the moves, the head's three pairs of the cycle are owed and nothing is paid;
 /// - with no move, the three are new and the base's three are paid.
 #[test]
-fn a_vendored_folder_renamed_keeps_the_cycles_of_its_library_owed() {
+fn a_vendored_folder_moved_keeps_the_cycles_of_its_library_owed() {
     let tree = |folder: &str| {
         let top = format!("app/{folder}/__init__.py");
         let web = format!("app/{folder}/web/__init__.py");
@@ -227,15 +227,15 @@ fn a_package_moved_under_a_new_root_keeps_its_cycle_owed() {
     );
 }
 
-/// Modules moved into a subpackage keep the cycle of a module renamed and changed owed.
+/// Modules moved into a subpackage keep the cycle of a module moved by likeness owed.
 ///
-/// Scenario: a base where `app/main.py` and `app/basecommand.py` import each other, and `app/basecommand.py` imports `app/cmdoptions.py` and `app/status_codes.py`; a head where the last three stand in `app/cli/`, `basecommand.py` renamed `base_command.py`, with the same imports, `app/main.py` staying. The two are compared across the three moves that git finds, the rename by likeness among them, and with no move.
+/// Scenario: a base where `app/main.py` and `app/basecommand.py` import each other, and `app/basecommand.py` imports `app/cmdoptions.py` and `app/status_codes.py`; a head where the last three stand in `app/cli/`, `basecommand.py` moved to `base_command.py`, with the same imports, `app/main.py` staying. The two are compared across the three moves that git finds, the move by likeness among them, and with no move.
 ///
 /// Expected behavior:
 /// - across the moves, the one pair of the cycle, between `app/cli/base_command.py` and `app/main.py`, is owed and nothing is paid;
 /// - with no move, it is new and the base's pair is paid.
 #[test]
-fn modules_moved_into_a_subpackage_keep_the_cycle_of_a_module_renamed_and_changed_owed() {
+fn modules_moved_into_a_subpackage_keep_the_cycle_of_a_module_moved_by_likeness_owed() {
     let old = frozen(
         &[
             "app/basecommand.py",
@@ -289,6 +289,49 @@ fn modules_moved_into_a_subpackage_keep_the_cycle_of_a_module_renamed_and_change
         (
             with(State::New, &[(command, "app/main.py")]),
             owned(&[("app/basecommand.py", "app/main.py")])
+        )
+    );
+}
+
+/// A pair whose members' order turns across a move is owed.
+///
+/// Scenario: a base where `app/main.py` and `app/util.py` import each other; a head where `app/util.py` is `app/_util.py`, with the same imports, so that the pair, `app/main.py` first in the base, is `app/_util.py` first in the head. The two are compared across the move, and with no move.
+///
+/// Expected behavior:
+/// - across the move, the head's pair of `app/_util.py` and `app/main.py` is owed and nothing is paid;
+/// - with no move, it is new and the base's pair is paid.
+#[test]
+fn a_pair_whose_members_order_turns_across_a_move_is_owed() {
+    let old = frozen(
+        &["app/main.py", "app/util.py"],
+        &[
+            ("app/main.py", "app/util.py"),
+            ("app/util.py", "app/main.py"),
+        ],
+    );
+    let new = frozen(
+        &["app/_util.py", "app/main.py"],
+        &[
+            ("app/_util.py", "app/main.py"),
+            ("app/main.py", "app/_util.py"),
+        ],
+    );
+
+    let across = said(&old, &new, &[("app/util.py", "app/_util.py")]);
+    let apart = said(&old, &new, &[]);
+
+    assert_eq!(
+        across,
+        (
+            with(State::Owed, &[("app/_util.py", "app/main.py")]),
+            Vec::new()
+        )
+    );
+    assert_eq!(
+        apart,
+        (
+            with(State::New, &[("app/_util.py", "app/main.py")]),
+            owned(&[("app/main.py", "app/util.py")])
         )
     );
 }

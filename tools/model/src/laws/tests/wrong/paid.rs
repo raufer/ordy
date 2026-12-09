@@ -27,10 +27,17 @@ pub(crate) enum Paying {
 pub(crate) struct WrongPaid(pub(crate) Paying);
 
 impl WrongPaid {
-    /// Returns `head` compared with `base` as the model compares them, but
-    /// wrong for its one check.
-    fn wrong(&self, rule: &Rule, base: &Graph, head: &Graph) -> Result<Compared, Unbound> {
-        let files = rules::moved(base, head, &Moves::default());
+    /// Returns `head` compared with `base` across `moves` as the model
+    /// compares them, each breach read through the pairing of files as the
+    /// model reads it, but wrong for its one check.
+    fn wrong(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+        moves: &Moves,
+    ) -> Result<Compared, Unbound> {
+        let files = rules::moved(base, head, moves);
         let packages = match self.0 {
             Paying::ByNameAlone => rules::paired(base, base),
             Paying::OnTheStrictReading | Paying::EveryHop => rules::paired(base, head),
@@ -45,7 +52,15 @@ impl WrongPaid {
         );
         let mut stated = Vec::new();
         for breach in rules::judge(rule, head)?.breaches {
-            let state = rules::state(&breach, &on_base.0, &on_base.1, &packages);
+            let as_base =
+                rules::named(&breach.identity, |file| files.base(file).map(str::to_owned));
+            let state = as_base.map_or(State::New, |identity| {
+                let breach = Breach {
+                    identity,
+                    ..breach.clone()
+                };
+                rules::state(&breach, &on_base.0, &on_base.1, &packages)
+            });
             let cause = match (state, self.0) {
                 (State::Owed, _) => Vec::new(),
                 (State::New, Paying::EveryHop) => rules::steps(&breach),
@@ -66,7 +81,17 @@ impl WrongPaid {
         let paid = rules::judge(rule, base)?
             .breaches
             .into_iter()
-            .filter(|breach| rules::is_paid(breach, &on_head.0, lenient_of_head, &packages))
+            .filter(|breach| {
+                let as_head =
+                    rules::named(&breach.identity, |file| files.head(file).map(str::to_owned));
+                as_head.is_none_or(|identity| {
+                    let breach = Breach {
+                        identity,
+                        ..breach.clone()
+                    };
+                    rules::is_paid(&breach, &on_head.0, lenient_of_head, &packages)
+                })
+            })
             .collect();
         Ok(Compared { head: stated, paid })
     }
@@ -92,7 +117,7 @@ impl Implementation for WrongPaid {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         Ok(self
-            .wrong(rule, base, head)?
+            .wrong(rule, base, head, &Moves::default())?
             .head
             .into_iter()
             .map(|stated| (stated.breach, stated.state))
@@ -103,9 +128,9 @@ impl Implementation for WrongPaid {
         rule: &Rule,
         base: &Graph,
         head: &Graph,
-        _moves: &Moves,
+        moves: &Moves,
     ) -> Result<Compared, Unbound> {
-        self.wrong(rule, base, head)
+        self.wrong(rule, base, head, moves)
     }
     fn declared(
         &self,

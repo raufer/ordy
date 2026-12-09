@@ -236,3 +236,44 @@ fn a_new_breach_s_cause_across_a_move_is_the_hops_that_the_base_does_not_hold() 
         [("pkg/c.py".to_owned(), Node::File("pkg/a.py".to_owned()))]
     );
 }
+
+/// A hop from a file moved is held by the base's edge from the file paired with it.
+///
+/// Scenario: an acyclic rule of every file named; a base where `pkg/b.py` loads `pkg/a.py`, and a head where `pkg/b.py` is `pkg/c.py`, which loads `pkg/a.py`, and `pkg/a.py` loads it back. The head is compared with the base across the move from `pkg/b.py` to `pkg/c.py`.
+///
+/// Expected behavior:
+/// - the head's pair of `pkg/a.py` and `pkg/c.py` is new;
+/// - its cause is the one hop from `pkg/a.py` to `pkg/c.py`: the base holds the edge from `pkg/b.py` to `pkg/a.py`, which the move pairs with the hop from `pkg/c.py`.
+#[test]
+fn a_hop_from_a_file_moved_is_held_by_the_base_s_edge_from_the_file_paired_with_it() {
+    let base = graph(
+        &["pkg/a.py", "pkg/b.py"],
+        &[("pkg/b.py", "pkg/a.py", Certain)],
+        &[],
+    );
+    let head = graph(
+        &["pkg/a.py", "pkg/c.py"],
+        &[
+            ("pkg/a.py", "pkg/c.py", Certain),
+            ("pkg/c.py", "pkg/a.py", Certain),
+        ],
+        &[],
+    );
+    let rule = acyclic(&["pkg/a.py", "pkg/b.py", "pkg/c.py"]);
+
+    let across = compared(&rule, &base, &head, &Moves::of(&[("pkg/b.py", "pkg/c.py")])).unwrap();
+
+    let stated = across.head.first().unwrap();
+    assert_eq!(
+        (stated.breach.identity.clone(), stated.state),
+        (pair("pkg/a.py", "pkg/c.py"), State::New)
+    );
+    assert_eq!(
+        stated
+            .cause
+            .iter()
+            .map(|step| (step.from.clone(), step.to.clone()))
+            .collect::<Vec<_>>(),
+        [("pkg/a.py".to_owned(), Node::File("pkg/c.py".to_owned()))]
+    );
+}

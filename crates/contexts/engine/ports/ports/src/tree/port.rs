@@ -176,7 +176,9 @@ pub trait Tree {
     /// An adapter may find them from the files that one of the two trees
     /// holds at a path that the other does not, and read no token of a
     /// path that both hold: a working tree, which reads a file to give its
-    /// token, then reads only the files that the change added.
+    /// token, then reads only the files that the change added. Each tree is
+    /// still listed as [`Tree::entries`] lists it, so a working tree lists
+    /// the disk again, whatever listing came before.
     ///
     /// # Errors
     ///

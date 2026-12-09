@@ -1,12 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Two trees recorded as two revisions of one repository, and the moves that `git` itself finds between them, with its defaults, no copy and no empty file.
 
+use std::fmt::Write;
+
 use ordy_tree_git::{FixedTree, GitTree};
 use ports::{Carried, Changes, Revisions, Tree};
 use ports_suite::tree::{Folder, Prepared};
 
 use crate::git::{add, checkout, commit, git};
 use crate::room::{opened, room, working};
+
+/// Returns `count` lines, from the line numbered `from`, each of ten bytes:
+/// `tag`, five letters, then the line's number.
+pub(super) fn lines(tag: &str, from: usize, count: usize) -> String {
+    let mut lines = String::new();
+    for at in from..from + count {
+        let _ = writeln!(lines, "{tag}{at:04}");
+    }
+    lines
+}
 
 /// A repository whose last revision holds the head and the one before it
 /// the base, its working tree a clean checkout of the head.
@@ -60,10 +72,11 @@ pub(super) fn recorded(name: &str, base: &Prepared, head: &Prepared) -> Recorded
     }
 }
 
-/// Returns each move that `git` finds from the base's revision to the
-/// head's in `recorded`, from a path to a path, with whether it carried
-/// its bytes whole: what `git diff` names a rename, at its default
-/// similarity and rename limit, with no copy and no empty file.
+/// Returns each move of a file that `git` finds from the base's revision
+/// to the head's in `recorded`, from a path to a path, with whether it
+/// carried its bytes whole: what `git diff` names a rename, at its default
+/// similarity and rename limit, with no copy and no empty file, less its
+/// moves of a link or a nested tree, which never move here.
 ///
 /// # Panics
 ///
@@ -78,7 +91,7 @@ pub(super) fn moves_by_git(recorded: &Recorded) -> Vec<(String, String, bool)> {
         recorded.folder.path(),
         &[
             "diff",
-            "--name-status",
+            "--raw",
             "-z",
             "--find-renames",
             "--no-rename-empty",
@@ -93,11 +106,18 @@ pub(super) fn moves_by_git(recorded: &Recorded) -> Vec<(String, String, bool)> {
         .collect();
     let mut moves = Vec::new();
     let mut rest = words.iter();
-    while let Some(status) = rest.next() {
+    while let Some(header) = rest.next() {
+        let parts: Vec<&str> = header.trim_start_matches(':').split(' ').collect();
+        let Some(status) = parts.get(4) else {
+            continue;
+        };
+        let file = |mode: Option<&&str>| mode.is_some_and(|mode| mode.starts_with("100"));
         if let Some(score) = status.strip_prefix('R') {
             let (from, to) = (rest.next().unwrap(), rest.next().unwrap());
-            moves.push((from.clone(), to.clone(), score == "100"));
-        } else if !status.is_empty() {
+            if file(parts.first()) && file(parts.get(1)) {
+                moves.push((from.clone(), to.clone(), score == "100"));
+            }
+        } else {
             let _ = rest.next();
         }
     }

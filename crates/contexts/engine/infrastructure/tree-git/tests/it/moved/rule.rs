@@ -1,21 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What git's rename detection pairs and what it does not: a copy, an empty file, a file at and below half alike, files of the same bytes and files of the same name.
-
-use std::fmt::Write;
+//! What git's rename detection pairs and what it does not: a copy, an empty file, a file at and below half alike, files of the same bytes, files of the same name, and files alike to one file.
 
 use ports_suite::tree::Prepared;
 
-use super::oracle::{assert_moves, recorded};
-
-/// Returns `count` lines, from the line numbered `from`, each of ten bytes:
-/// `tag`, five letters, then the line's number.
-fn lines(tag: &str, from: usize, count: usize) -> String {
-    let mut lines = String::new();
-    for at in from..from + count {
-        let _ = writeln!(lines, "{tag}{at:04}");
-    }
-    lines
-}
+use super::oracle::{assert_moves, lines, recorded};
 
 /// A copy is no move, and a file that left is paired with one file at most.
 ///
@@ -105,7 +93,7 @@ fn of_the_files_of_the_same_bytes_the_one_of_the_same_name_moves_first() {
 /// Scenario: a base of `one/config.py`, whose twenty lines of ten bytes hold sixteen of the head's file, and `two/settings.py`, which holds nineteen; a head where both are gone and `three/config.py` stands. The two are recorded and asked what changed.
 ///
 /// Expected behavior:
-/// - `one/config.py` is moved to `three/config.py` by likeness, at eight tenths, past the three quarters that a file of the same name must pass, and `two/settings.py` is removed;
+/// - `one/config.py` is moved to `three/config.py` by likeness, at eight tenths, past the three quarters that a file of the same name must reach, and `two/settings.py` is removed;
 /// - the working tree tells the same as the head's revision, and `git` finds the same one move.
 #[test]
 fn a_file_of_the_same_name_moves_first_where_it_is_three_quarters_alike() {
@@ -122,4 +110,63 @@ fn a_file_of_the_same_name_moves_first_where_it_is_three_quarters_alike() {
     let recorded = recorded("moved-same-name", &base, &head);
 
     assert_moves(&recorded, &[("one/config.py", "three/config.py", false)]);
+}
+
+/// A file of the same name moves first where it is exactly three quarters alike, though another is more alike.
+///
+/// Scenario: a base of `a/x.py`, four lines of ten bytes, and `a/y.py`, the head file's four lines and one more; a head where both are gone and `b/x.py` keeps three of the lines of `a/x.py` and adds one. The two are recorded and asked what changed.
+///
+/// Expected behavior:
+/// - `a/x.py` is moved to `b/x.py` by likeness, at exactly three quarters, which a file of the same name must reach, though `a/y.py` holds eight tenths of it, and `a/y.py` is removed;
+/// - the working tree tells the same as the head's revision, and `git` finds the same one move.
+#[test]
+fn a_file_of_the_same_name_moves_first_where_it_is_exactly_three_quarters_alike() {
+    let head_file = lines("xline", 0, 3) + &lines("other", 0, 1);
+    let base = Prepared::new()
+        .file("a/x.py", lines("xline", 0, 4))
+        .file("a/y.py", head_file.clone() + &lines("extra", 0, 1));
+    let head = Prepared::new().file("b/x.py", &head_file);
+    let recorded = recorded("moved-three-quarters", &base, &head);
+
+    assert_moves(&recorded, &[("a/x.py", "b/x.py", false)]);
+}
+
+/// A file that left moves by likeness to the file most alike alone, though another is half alike too.
+///
+/// Scenario: a base of `src/module.py`, ten lines of ten bytes; a head where it is gone, `one/first.py` keeps eight of its lines and adds two, and `two/second.py` keeps seven and adds three. The two are recorded and asked what changed.
+///
+/// Expected behavior:
+/// - `src/module.py` is moved to `one/first.py` by likeness, at eight tenths, and `two/second.py`, at seven tenths, is added;
+/// - the working tree tells the same as the head's revision, and `git` finds the same one move.
+#[test]
+fn a_file_that_left_moves_by_likeness_to_the_file_most_alike_alone() {
+    let base = Prepared::new().file("src/module.py", lines("modul", 0, 10));
+    let head = Prepared::new()
+        .file("one/first.py", lines("modul", 0, 8) + &lines("first", 0, 2))
+        .file(
+            "two/second.py",
+            lines("modul", 0, 7) + &lines("secnd", 0, 3),
+        );
+    let recorded = recorded("moved-most-alike", &base, &head);
+
+    assert_moves(&recorded, &[("src/module.py", "one/first.py", false)]);
+}
+
+/// Of two files equally alike and less than three quarters alike, the one of the same name moves.
+///
+/// Scenario: a base of `a/first.py` and `a/target.py`, each six common lines of ten bytes and four of its own; a head where both are gone and `z/target.py` holds the six common lines and four others, so that each is six tenths alike. The two are recorded and asked what changed.
+///
+/// Expected behavior:
+/// - `a/target.py` is moved to `z/target.py` by likeness, though `a/first.py` comes first by its path, and `a/first.py` is removed;
+/// - the working tree tells the same as the head's revision, and `git` finds the same one move.
+#[test]
+fn of_two_files_equally_alike_the_one_of_the_same_name_moves() {
+    let common = lines("commo", 0, 6);
+    let base = Prepared::new()
+        .file("a/first.py", common.clone() + &lines("first", 0, 4))
+        .file("a/target.py", common.clone() + &lines("targt", 0, 4));
+    let head = Prepared::new().file("z/target.py", common + &lines("heads", 0, 4));
+    let recorded = recorded("moved-equally-alike", &base, &head);
+
+    assert_moves(&recorded, &[("a/target.py", "z/target.py", false)]);
 }

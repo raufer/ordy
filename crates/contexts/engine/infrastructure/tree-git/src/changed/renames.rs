@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ports::{Carried, Changes, Entry, Moved, Stands, Token, Tree, TreeError, TreePath};
 
-use super::spans::{Spans, score};
+use super::spans::Read;
 
 /// The least score of two files paired by their likeness: half of
 /// [`MAX_SCORE`](super::spans::MAX_SCORE), git's default.
 const LEAST: u64 = 30_000;
 
-/// The score that two files of the same name must pass to be paired before
+/// The score that two files of the same name must reach to be paired before
 /// the others: halfway from [`LEAST`] to the whole score.
 const LEAST_OF_A_NAME: u64 = 45_000;
 
@@ -29,8 +29,8 @@ const KEPT: usize = 4;
 const LIMIT: usize = 1000;
 
 /// What stands at a place, with a file's token: what two trees are compared
-/// by.
-#[derive(PartialEq, Eq)]
+/// by, and what git's rename detection takes as a candidate.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum Stood {
     /// A file, by its token.
     File(Token),
@@ -40,156 +40,170 @@ enum Stood {
     Nested,
 }
 
+/// Returns what stands at a file that holds no byte, which git, asked for
+/// no empty file, takes as no candidate.
+fn empty() -> Stood {
+    Stood::File(Token::new(
+        gix::ObjectId::empty_blob(gix::hash::Kind::Sha1).as_bytes(),
+    ))
+}
+
 /// Returns what changed from `base` to `head`, two trees of one
 /// repository, whose tokens are the ids of git's objects.
 ///
 /// A path of one tree alone is removed or added, and a path of both is
-/// changed where what stands there differs. Then each file that the base
-/// alone holds is paired with a file that the head alone holds, as git's
-/// rename detection pairs them with its defaults, its similarity at 50%,
-/// and with no copy and no empty file: each pair is a move, that carried
-/// its bytes whole where the two files share a token and is alike
-/// otherwise. A link, a nested tree and an empty file of the head never
-/// move.
+/// changed where what stands there differs. Then what the base alone holds
+/// is paired with what the head alone holds, as git's rename detection
+/// pairs them with its defaults, its similarity at 50%, and with no copy
+/// and no empty file: each pair of two files is a move, that carried its
+/// bytes whole where the two share a token and is alike otherwise. A link
+/// and a nested tree are candidates as git takes them, counted by its name
+/// rule and its limit, and never move: a link that git pairs with a link of
+/// the same target is removed, and the other added.
 ///
 /// # Errors
 ///
 /// As [`Tree::entries`], [`Tree::tokens`] and [`Tree::bytes`], of either
 /// tree.
 pub(crate) fn between<B: Tree, H: Tree>(base: &B, head: &H) -> Result<Changes, TreeError> {
-    let empty = &Token::new(gix::ObjectId::empty_blob(gix::hash::Kind::Sha1).as_bytes());
-    let (before, after) = (stood(base)?, stood(head)?);
+    let empty = empty();
+    let before: BTreeMap<TreePath, Stood> = stood(base, base.entries()?)?.into_iter().collect();
+    let after: BTreeMap<TreePath, Stood> = stood(head, head.entries()?)?.into_iter().collect();
     let mut changes = Changes::default();
-    let mut sources: Vec<(TreePath, Token)> = Vec::new();
-    let mut destinations: Vec<(TreePath, Token)> = Vec::new();
+    let mut sources: Vec<(TreePath, Stood)> = Vec::new();
+    let mut destinations: Vec<(TreePath, Stood)> = Vec::new();
     for (path, was) in &before {
-        match (after.get(path), was) {
-            (Some(is), _) if is != was => changes.changed.push(path.clone()),
-            (Some(_), _) => {}
-            (None, Stood::File(token)) => sources.push((path.clone(), token.clone())),
-            (None, Stood::Link(_) | Stood::Nested) => changes.removed.push(path.clone()),
+        match after.get(path) {
+            Some(is) if is != was => changes.changed.push(path.clone()),
+            Some(_) => {}
+            None if *was == empty => changes.removed.push(path.clone()),
+            None => sources.push((path.clone(), was.clone())),
         }
     }
     for (path, is) in &after {
-        match (before.contains_key(path), is) {
-            (true, _) => {}
-            (false, Stood::File(token)) if token != empty => {
-                destinations.push((path.clone(), token.clone()));
-            }
-            (false, Stood::File(_) | Stood::Link(_) | Stood::Nested) => {
-                changes.added.push(path.clone());
-            }
+        if before.contains_key(path) {
+            continue;
+        }
+        if *is == empty {
+            changes.added.push(path.clone());
+        } else {
+            destinations.push((path.clone(), is.clone()));
         }
     }
-    let found = paired(base, head, &sources, &destinations)?;
-    for (at, (path, _)) in sources.iter().enumerate() {
-        if !found.used.get(at).copied().unwrap_or(false) {
-            changes.removed.push(path.clone());
-        }
-    }
-    for ((to, _), paired) in destinations.into_iter().zip(found.paired) {
-        match paired.and_then(|(at, carried)| Some((sources.get(at)?, carried))) {
-            Some(((from, _), carried)) => changes.moved.push(Moved {
-                from: from.clone(),
-                to,
-                carried,
-            }),
-            None => changes.added.push(to),
-        }
-    }
+    changes.moved = paired(base, head, &sources, &destinations)?.moves(&sources, &destinations);
+    let left: BTreeSet<TreePath> = changes.moved.iter().map(|one| one.from.clone()).collect();
+    let reached: BTreeSet<TreePath> = changes.moved.iter().map(|one| one.to.clone()).collect();
+    changes.removed.extend(
+        sources
+            .into_iter()
+            .map(|(path, _)| path)
+            .filter(|path| !left.contains(path)),
+    );
+    changes.added.extend(
+        destinations
+            .into_iter()
+            .map(|(path, _)| path)
+            .filter(|path| !reached.contains(path)),
+    );
     Ok(changes.sorted())
 }
 
 /// Returns the moves from `base` to `head`, two trees of one repository,
 /// whose tokens are the ids of git's objects: those of [`between`], found
-/// from the files that one tree alone holds at their paths, with no token
-/// read of a path that both hold.
+/// from what one tree alone holds at its path, with no token read of a
+/// path that both hold. Each tree is listed as [`Tree::entries`] lists it,
+/// a working tree from the disk again.
 ///
 /// # Errors
 ///
 /// As [`Tree::entries`], [`Tree::tokens`] and [`Tree::bytes`], of either
 /// tree.
 pub(crate) fn moved<B: Tree, H: Tree>(base: &B, head: &H) -> Result<Vec<Moved>, TreeError> {
-    let empty = Token::new(gix::ObjectId::empty_blob(gix::hash::Kind::Sha1).as_bytes());
     let (olds, news) = (base.entries()?, head.entries()?);
     let paths = |entries: &[Entry]| -> BTreeSet<TreePath> {
         entries.iter().map(|entry| entry.path.clone()).collect()
     };
     let (held_before, held_after) = (paths(&olds), paths(&news));
-    let alone = |entries: Vec<Entry>, other: &BTreeSet<TreePath>| -> Vec<TreePath> {
-        entries
-            .into_iter()
-            .filter(|entry| entry.stands == Stands::File && !other.contains(&entry.path))
-            .map(|entry| entry.path)
-            .collect()
-    };
-    let (left, arrived) = (alone(olds, &held_after), alone(news, &held_before));
-    let sources: Vec<(TreePath, Token)> = left.iter().cloned().zip(base.tokens(&left)?).collect();
-    let destinations: Vec<(TreePath, Token)> = arrived
-        .iter()
-        .cloned()
-        .zip(head.tokens(&arrived)?)
-        .filter(|(_, token)| *token != empty)
-        .collect();
+    let sources = alone(base, olds, &held_after)?;
+    let destinations = alone(head, news, &held_before)?;
     let found = paired(base, head, &sources, &destinations)?;
-    let mut moves: Vec<Moved> = destinations
-        .into_iter()
-        .zip(found.paired)
-        .filter_map(|((to, _), paired)| {
-            let (at, carried) = paired?;
-            let (from, _) = sources.get(at)?;
-            let from = from.clone();
-            Some(Moved { from, to, carried })
-        })
-        .collect();
+    let mut moves = found.moves(&sources, &destinations);
     moves.sort();
     Ok(moves)
 }
 
-/// Returns the files of `sources`, of the base alone, paired with those of
+/// Returns what stands at each path of `entries`, of `tree`, that `other`
+/// does not hold, in the order of the paths, each file with its token, and
+/// no file that holds no byte.
+fn alone<T: Tree>(
+    tree: &T,
+    entries: Vec<Entry>,
+    other: &BTreeSet<TreePath>,
+) -> Result<Vec<(TreePath, Stood)>, TreeError> {
+    let empty = empty();
+    let mut entries: Vec<Entry> = entries
+        .into_iter()
+        .filter(|entry| !other.contains(&entry.path))
+        .collect();
+    entries.sort_by(|one, other| one.path.cmp(&other.path));
+    Ok(stood(tree, entries)?
+        .into_iter()
+        .filter(|(_, stood)| *stood != empty)
+        .collect())
+}
+
+/// Returns what of `sources`, of the base alone, is paired with what of
 /// `destinations`, of the head alone: the same bytes first, then a file of
 /// the same name alike, then the files most alike.
 fn paired<B: Tree, H: Tree>(
     base: &B,
     head: &H,
-    sources: &[(TreePath, Token)],
-    destinations: &[(TreePath, Token)],
+    sources: &[(TreePath, Stood)],
+    destinations: &[(TreePath, Stood)],
 ) -> Result<Found, TreeError> {
     let mut found = Found::new(sources.len(), destinations.len());
     found.same_bytes(sources, destinations);
-    let mut spans = Read::new(base, head, sources, destinations);
+    let files = |candidates: &[(TreePath, Stood)]| -> Vec<Option<TreePath>> {
+        candidates
+            .iter()
+            .map(|(path, stood)| matches!(stood, Stood::File(_)).then(|| path.clone()))
+            .collect()
+    };
+    let mut spans = Read::new(base, head, files(sources), files(destinations));
     found.same_names(sources, destinations, &mut spans)?;
     found.most_alike(sources, destinations, &mut spans)?;
     Ok(found)
 }
 
-/// The pairs found so far.
+/// The pairs found so far, of what the base alone holds, each a source,
+/// and what the head alone holds, each a destination: files, links and
+/// nested trees, as git takes them.
 struct Found {
-    /// For each file of the head alone, the file of the base alone that it
-    /// is paired with, by its place, and how the move is known.
+    /// For each destination, the source that it is paired with, by its
+    /// place, and how the move is known.
     paired: Vec<Option<(usize, Carried)>>,
-    /// For each file of the base alone, whether it is paired.
+    /// For each source, whether it is paired.
     used: Vec<bool>,
 }
 
-/// A file of the base scored for a file of the head: its score, whether
-/// the two share their name, and the two by their places.
+/// A source scored for a destination: its score, whether the two share
+/// their name, and the two by their places.
 #[derive(Clone, Copy)]
 struct Scored {
     /// The score.
     score: u64,
-    /// Whether the two files share their name, the part of their paths
-    /// after the last slash.
+    /// Whether the two share their name, the part of their paths after the
+    /// last slash.
     same_name: bool,
-    /// The file of the head, by its place.
+    /// The destination, by its place.
     destination: usize,
-    /// The file of the base, by its place.
+    /// The source, by its place.
     source: usize,
 }
 
 impl Found {
-    /// Returns no pair, of `sources` files of the base and `destinations`
-    /// of the head.
+    /// Returns no pair, of `sources` sources and `destinations`
+    /// destinations.
     fn new(sources: usize, destinations: usize) -> Self {
         Self {
             paired: vec![None; destinations],
@@ -197,8 +211,31 @@ impl Found {
         }
     }
 
-    /// Pairs the file of the base at `source` with that of the head at
-    /// `destination`, known as `carried`.
+    /// Returns each move found: each destination that is a file with the
+    /// source that it is paired with, in the order of the destinations. A
+    /// link paired with a link is no move.
+    fn moves(
+        &self,
+        sources: &[(TreePath, Stood)],
+        destinations: &[(TreePath, Stood)],
+    ) -> Vec<Moved> {
+        destinations
+            .iter()
+            .zip(&self.paired)
+            .filter_map(|((to, stood), paired)| {
+                let (at, carried) = (*paired)?;
+                let (from, _) = sources.get(at)?;
+                matches!(stood, Stood::File(_)).then(|| Moved {
+                    from: from.clone(),
+                    to: to.clone(),
+                    carried,
+                })
+            })
+            .collect()
+    }
+
+    /// Pairs the source at `source` with the destination at `destination`,
+    /// known as `carried`.
     fn pair(&mut self, source: usize, destination: usize, carried: Carried) {
         if let Some(slot) = self.paired.get_mut(destination) {
             *slot = Some((source, carried));
@@ -208,27 +245,30 @@ impl Found {
         }
     }
 
-    /// Returns whether the file of the base at `source` is paired.
+    /// Returns whether the source at `source` is paired.
     fn is_used(&self, source: usize) -> bool {
         self.used.get(source).copied().unwrap_or(true)
     }
 
-    /// Returns whether the file of the head at `destination` is paired.
+    /// Returns whether the destination at `destination` is paired.
     fn is_paired(&self, destination: usize) -> bool {
         self.paired.get(destination).is_none_or(Option::is_some)
     }
 
-    /// Pairs each file of the head, in the order of the paths, with a file
-    /// of the base that is not yet paired and holds the same bytes: one of
-    /// the same name before any other, and otherwise the first by its
-    /// path, among the first hundred looked at.
-    fn same_bytes(&mut self, sources: &[(TreePath, Token)], destinations: &[(TreePath, Token)]) {
-        let mut by_token: BTreeMap<&Token, Vec<usize>> = BTreeMap::new();
-        for (at, (_, token)) in sources.iter().enumerate() {
-            by_token.entry(token).or_default().push(at);
+    /// Pairs each destination, in the order of the paths, with a source not
+    /// yet paired that holds the same bytes, a link with a link of the same
+    /// target: one of the same name before any other, and otherwise the
+    /// first by its path, among the first hundred looked at. A nested tree
+    /// is paired with none.
+    fn same_bytes(&mut self, sources: &[(TreePath, Stood)], destinations: &[(TreePath, Stood)]) {
+        let mut by_bytes: BTreeMap<&Stood, Vec<usize>> = BTreeMap::new();
+        for (at, (_, stood)) in sources.iter().enumerate() {
+            if *stood != Stood::Nested {
+                by_bytes.entry(stood).or_default().push(at);
+            }
         }
-        for (destination, (to, token)) in destinations.iter().enumerate() {
-            let Some(alike) = by_token.get(token) else {
+        for (destination, (to, stood)) in destinations.iter().enumerate() {
+            let Some(alike) = by_bytes.get(stood) else {
                 continue;
             };
             let mut best: Option<(usize, u8)> = None;
@@ -258,14 +298,14 @@ impl Found {
         }
     }
 
-    /// Pairs each file of the base not yet paired whose name no other such
-    /// file holds with the file of the head not yet paired whose name is
-    /// the same and that no other holds, in the order of the base's paths,
-    /// where its score passes [`LEAST_OF_A_NAME`].
+    /// Pairs each source not yet paired whose name no other such source
+    /// holds with the destination not yet paired whose name is the same and
+    /// that no other holds, where its score reaches [`LEAST_OF_A_NAME`]. A
+    /// link and a nested tree hold a name here, and score nothing.
     fn same_names<B: Tree, H: Tree>(
         &mut self,
-        sources: &[(TreePath, Token)],
-        destinations: &[(TreePath, Token)],
+        sources: &[(TreePath, Stood)],
+        destinations: &[(TreePath, Stood)],
         spans: &mut Read<'_, B, H>,
     ) -> Result<(), TreeError> {
         let mut theirs: BTreeMap<&[u8], Option<usize>> = BTreeMap::new();
@@ -289,23 +329,24 @@ impl Found {
             let (Some(source), Some(Some(destination))) = (one, theirs.get(name).copied()) else {
                 continue;
             };
-            if spans.score(source, destination, LEAST_OF_A_NAME)? > LEAST_OF_A_NAME {
+            if spans.score(source, destination, LEAST_OF_A_NAME)? >= LEAST_OF_A_NAME {
                 self.pair(source, destination, Carried::Alike);
             }
         }
         Ok(())
     }
 
-    /// Pairs the files not yet paired by their likeness, unless there are
-    /// more than [`LIMIT`] squared pairs of them: each file of the head
-    /// keeps the [`KEPT`] files of the base with the best scores, and the
-    /// pairs kept are taken from the best score down, one of the same name
-    /// first among those of one score, each while neither of its files is
-    /// paired and its score reaches [`LEAST`].
+    /// Pairs the sources and destinations not yet paired by their
+    /// likeness, unless there are more than [`LIMIT`] squared pairs of
+    /// them, links and nested trees counted: each destination keeps the
+    /// [`KEPT`] sources with the best scores, and the pairs kept are taken
+    /// from the best score down, one of the same name first among those of
+    /// one score, each while neither of the two is paired and its score
+    /// reaches [`LEAST`].
     fn most_alike<B: Tree, H: Tree>(
         &mut self,
-        sources: &[(TreePath, Token)],
-        destinations: &[(TreePath, Token)],
+        sources: &[(TreePath, Stood)],
+        destinations: &[(TreePath, Stood)],
         spans: &mut Read<'_, B, H>,
     ) -> Result<(), TreeError> {
         let left: Vec<usize> = (0..sources.len()).filter(|at| !self.is_used(*at)).collect();
@@ -386,16 +427,16 @@ fn name(path: &TreePath) -> &[u8] {
     bytes.rsplit(|byte| *byte == b'/').next().unwrap_or(bytes)
 }
 
-/// Returns what stands at each path of `tree`, each file with its token.
-fn stood<T: Tree>(tree: &T) -> Result<BTreeMap<TreePath, Stood>, TreeError> {
-    let entries = tree.entries()?;
+/// Returns what stands at each path of `entries`, of `tree`, each file
+/// with its token.
+fn stood<T: Tree>(tree: &T, entries: Vec<Entry>) -> Result<Vec<(TreePath, Stood)>, TreeError> {
     let files: Vec<TreePath> = entries
         .iter()
         .filter(|entry| entry.stands == Stands::File)
         .map(|entry| entry.path.clone())
         .collect();
     let mut tokens = tree.tokens(&files)?.into_iter();
-    let mut stood = BTreeMap::new();
+    let mut stood = Vec::with_capacity(entries.len());
     for Entry { path, stands } in entries {
         let what = match stands {
             Stands::File => match tokens.next() {
@@ -410,80 +451,7 @@ fn stood<T: Tree>(tree: &T) -> Result<BTreeMap<TreePath, Stood>, TreeError> {
             Stands::Link(target) => Stood::Link(target),
             Stands::Nested => Stood::Nested,
         };
-        stood.insert(path, what);
+        stood.push((path, what));
     }
     Ok(stood)
-}
-
-/// The spans of the files of the base alone and of the head alone, each
-/// read once, when it is first asked for.
-struct Read<'t, B, H> {
-    /// The base.
-    base: &'t B,
-    /// The head.
-    head: &'t H,
-    /// The paths of the files of the base alone.
-    sources: Vec<TreePath>,
-    /// The paths of the files of the head alone.
-    destinations: Vec<TreePath>,
-    /// The spans of each file of the base alone that was read.
-    of_sources: BTreeMap<usize, Spans>,
-    /// The spans of each file of the head alone that was read.
-    of_destinations: BTreeMap<usize, Spans>,
-}
-
-impl<'t, B: Tree, H: Tree> Read<'t, B, H> {
-    /// Returns nothing read of `sources`, files of `base`, and of
-    /// `destinations`, files of `head`.
-    fn new(
-        base: &'t B,
-        head: &'t H,
-        sources: &[(TreePath, Token)],
-        destinations: &[(TreePath, Token)],
-    ) -> Self {
-        Self {
-            base,
-            head,
-            sources: sources.iter().map(|(path, _)| path.clone()).collect(),
-            destinations: destinations.iter().map(|(path, _)| path.clone()).collect(),
-            of_sources: BTreeMap::new(),
-            of_destinations: BTreeMap::new(),
-        }
-    }
-
-    /// Returns the score of the file of the base at `source` taken for the
-    /// file of the head at `destination`, against `minimum`, reading each
-    /// file the first time that it is asked for.
-    fn score(&mut self, source: usize, destination: usize, minimum: u64) -> Result<u64, TreeError> {
-        if !self.of_sources.contains_key(&source) {
-            let path = self.sources.get(source).ok_or_else(|| unplaced(source))?;
-            let spans = Spans::of(&self.base.bytes(path)?);
-            self.of_sources.insert(source, spans);
-        }
-        if !self.of_destinations.contains_key(&destination) {
-            let path = self
-                .destinations
-                .get(destination)
-                .ok_or_else(|| unplaced(destination))?;
-            let spans = Spans::of(&self.head.bytes(path)?);
-            self.of_destinations.insert(destination, spans);
-        }
-        match (
-            self.of_sources.get(&source),
-            self.of_destinations.get(&destination),
-        ) {
-            (Some(from), Some(to)) => Ok(score(from, to, minimum)),
-            (None, _) => Err(unplaced(source)),
-            (_, None) => Err(unplaced(destination)),
-        }
-    }
-}
-
-/// Returns the failure of a place that no file holds, which a pairing
-/// never asks for.
-fn unplaced(at: usize) -> TreeError {
-    TreeError::Unreadable {
-        what: format!("The file at place {at} of a pairing"),
-        why: "no file of the trees stands there".to_owned(),
-    }
 }

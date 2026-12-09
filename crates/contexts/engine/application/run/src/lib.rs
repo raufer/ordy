@@ -49,18 +49,12 @@ mod build;
 mod check;
 mod compatible;
 mod engine;
+pub mod judged;
 mod profile;
 mod question;
 mod spell;
 
 pub use build::Threads;
-/// A check in the native reading, in the engine's own words.
-pub mod judged {
-    pub use crate::check::{
-        BaseAsked, Configured, Finding, Judged, Judgement, Paid, Side, Split, Undecided, Unjudged,
-        Verdict,
-    };
-}
 /// The compatible reading's own words, which a check's report is given in.
 pub use compat;
 pub use compatible::{Checked, Unchecked};

@@ -81,7 +81,7 @@ pub(crate) fn git(folder: &Path, home: &Path, words: &[&str]) -> std::io::Result
         .success())
 }
 
-/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py` and the package `lib`, whose `.importlinter` holds one contract that is kept, which records them and then records nothing changed, lets a clone filter its objects, holds the branch `orphan`, which shares none of its history, and whose own files ignore the repositories in it; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, `hand` a repository whose one revision, written by hand, records a file named `.GIT`, `lone` a repository of one revision with no remote, whose revision is `orphan`'s, `twofold` one that records an `ordy.toml` and a `[tool.ordy]` table, `garbled` one whose `ordy.toml` is no TOML, `keyed` one whose `ordy.toml` holds a key, `unread` one whose working tree adds a file that the grammar refuses, and `locked` is a folder. Nothing stands at `nope`.
+/// Makes at `room`, as the user whose home is `home`, the tree over which every stated line runs, and returns whether `git` made each of its repositories and revisions: `room` is a repository whose project holds `app.py` and the package `lib`, whose `.importlinter` holds one contract that is kept, which records them and then records nothing changed, lets a clone filter its objects, holds the branch `orphan`, which shares none of its history, and whose own files ignore the repositories in it; in it the repository `shop` holds `billing/ledger.py`, `shop.git` is a repository with no working tree, `cut` is a clone of `room` cut to its last revision, `thin` a clone of `room` with no file's bytes and no checkout, `hand` a repository whose one revision, written by hand, records a file named `.GIT`, `lone` a repository of one revision with no remote, whose revision is `orphan`'s, `twofold`, `garbled` and `keyed` repositories that record no revision, whose working trees hold an `ordy.toml` and a `[tool.ordy]` table, an `ordy.toml` that is no TOML and one that holds a key, `unread` one whose working tree adds a file that the grammar refuses, and `locked` is a folder. Nothing stands at `nope`.
 fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
     let top = [
         ("pyproject.toml", "[project]\nname = \"room\"\n"),
@@ -152,13 +152,13 @@ fn prepared(room: &Path, home: &Path) -> std::io::Result<Vec<bool>> {
             home,
             &["fetch", "--quiet", "lone", "HEAD:refs/heads/orphan"],
         )?,
-        committed(
+        repository(
             &room.join("twofold"),
             home,
             &[("ordy.toml", ""), ("pyproject.toml", "[tool.ordy]\n")],
         )?,
-        committed(&room.join("garbled"), home, &[("ordy.toml", "[\n")])?,
-        committed(&room.join("keyed"), home, &[("ordy.toml", "rules = 1\n")])?,
+        repository(&room.join("garbled"), home, &[("ordy.toml", "[\n")])?,
+        repository(&room.join("keyed"), home, &[("ordy.toml", "rules = 1\n")])?,
         unread(&room.join("unread"), home)?,
     ];
     placed(room, "locked/kept.py", "")?;

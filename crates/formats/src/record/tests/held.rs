@@ -30,12 +30,12 @@ fn finding(key: &'static str, to: Value) -> impl Fn(&mut Value) {
     move |value: &mut Value| value["findings"][0][key] = to.clone()
 }
 
-/// Asserts that the example is read, and that each of `faults` is refused as it states.
-fn refused(faults: Vec<(String, RecordError)>) {
-    assert_eq!(Record::read(EXAMPLE), Ok(example()));
-    for (line, refused) in faults {
-        assert_eq!(Record::read(&line), Err(refused.clone()), "{refused}");
-    }
+/// Returns what the reader gives for each of `faults`, beside the refusal that it states.
+fn read(faults: Vec<(String, RecordError)>) -> Vec<(Result<Record, RecordError>, RecordError)> {
+    faults
+        .into_iter()
+        .map(|(line, refused)| (Record::read(&line), refused))
+        .collect()
 }
 
 /// A record whose rules and findings do not hold together is refused, naming the statement and where it fails, and the example holds them all.
@@ -54,7 +54,7 @@ fn a_record_whose_rules_and_findings_do_not_hold_together_is_refused() {
         }
     };
 
-    refused(vec![
+    let faults = read(vec![
         (planted(twice("rules")), unheld("6.1", LEDGER)),
         (
             planted(finding("code", json!("billing/elsewhere"))),
@@ -86,6 +86,11 @@ fn a_record_whose_rules_and_findings_do_not_hold_together_is_refused() {
         ),
         (planted(twice("findings")), unheld("6.4", LEDGER)),
     ]);
+
+    assert_eq!(Record::read(EXAMPLE), Ok(example()));
+    for (read, refused) in faults {
+        assert_eq!(read, Err(refused.clone()), "{refused}");
+    }
 }
 
 /// A record whose base, owed and paid parts, causes and counts do not hold together is refused, naming the statement and where it fails.
@@ -102,7 +107,7 @@ fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
         }
     };
 
-    refused(vec![
+    let faults = read(vec![
         (
             planted(|value| {
                 removed("base")(value);
@@ -171,4 +176,8 @@ fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
             unheld("6.8", CYCLES),
         ),
     ]);
+
+    for (read, refused) in faults {
+        assert_eq!(read, Err(refused.clone()), "{refused}");
+    }
 }

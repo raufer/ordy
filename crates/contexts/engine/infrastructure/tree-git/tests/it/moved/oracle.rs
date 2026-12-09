@@ -76,7 +76,9 @@ pub(super) fn recorded(name: &str, base: &Prepared, head: &Prepared) -> Recorded
 /// to the head's in `recorded`, from a path to a path, with whether it
 /// carried its bytes whole: what `git diff` names a rename, at its default
 /// similarity and rename limit, with no copy and no empty file, less its
-/// moves of a link or a nested tree, which never move here.
+/// moves of a link or a nested tree, which never move here. A move is whole
+/// where its two blobs are the same, git's own test, and not where git
+/// scores it a hundred, as it scores a file whose lines are only reordered.
 ///
 /// # Panics
 ///
@@ -92,6 +94,7 @@ pub(super) fn moves_by_git(recorded: &Recorded) -> Vec<(String, String, bool)> {
         &[
             "diff",
             "--raw",
+            "--no-abbrev",
             "-z",
             "--find-renames",
             "--no-rename-empty",
@@ -112,10 +115,11 @@ pub(super) fn moves_by_git(recorded: &Recorded) -> Vec<(String, String, bool)> {
             continue;
         };
         let file = |mode: Option<&&str>| mode.is_some_and(|mode| mode.starts_with("100"));
-        if let Some(score) = status.strip_prefix('R') {
+        if status.starts_with('R') {
             let (from, to) = (rest.next().unwrap(), rest.next().unwrap());
             if file(parts.first()) && file(parts.get(1)) {
-                moves.push((from.clone(), to.clone(), score == "100"));
+                let whole = parts.get(2).is_some_and(|blob| parts.get(3) == Some(blob));
+                moves.push((from.clone(), to.clone(), whole));
             }
         } else {
             let _ = rest.next();

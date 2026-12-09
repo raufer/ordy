@@ -7,7 +7,11 @@
 //! are the same and a guess otherwise. A link and a nested tree are
 //! counted as git counts them, and never move. The moves alone read no
 //! token of a path that both trees hold, so a working tree hashes only the
-//! files that a change added, though it lists the disk again.
+//! files that a change added, though it lists the disk again. A working
+//! tree's files are hashed and measured as they stand on disk, and no
+//! attribute of the repository is read, since an answer that changes with
+//! who asks cannot be compared, cached or replayed: where the repository's
+//! attributes convert line ends, a move can differ from git's.
 //!
 //! `renames.rs` tells what changed, or the moves alone, and pairs what
 //! left the base's paths with what reached the head's: the same bytes

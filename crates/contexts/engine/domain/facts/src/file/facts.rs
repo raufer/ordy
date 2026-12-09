@@ -17,7 +17,7 @@ use super::names::Names;
 use super::pragma::Pragma;
 use super::pytest::{Fixture, Request};
 use super::string::Literal;
-use super::within::{Body, Clause, Enclosure, Guard, Within};
+use super::within::{Body, Catching, Clause, Enclosure, Guard, Raised, Within};
 
 /// Holds what one file says, as written, from its bytes and its extractor
 /// alone.
@@ -67,11 +67,12 @@ pub struct Facts {
     /// once for each anchor and value in each innermost enclosure.
     pub folded: Vec<Folded>,
     /// Each enclosure that is the `try` clause of a statement one of whose
-    /// handlers catches an import's failure, by its index among the
-    /// enclosures, in order: a handler with no type, or whose type is the
-    /// built-in `ImportError`, `ModuleNotFoundError`, `Exception` or
-    /// `BaseException`, or a tuple that holds one of them.
-    pub catching: Vec<u32>,
+    /// handlers catches an import's failure, in the order of their indices,
+    /// with which failures it catches: every one for a handler with no type
+    /// or whose type is the built-in `ImportError`, `Exception` or
+    /// `BaseException`, or a tuple of classes that holds one; those that
+    /// raise `ModuleNotFoundError` alone for one that names it alone.
+    pub catching: Vec<Catching>,
 }
 
 impl Facts {
@@ -134,17 +135,18 @@ impl Facts {
     }
 
     /// Returns whether a statement whose innermost enclosure is `innermost`,
-    /// as a definition or an import names it, is caught: it stands in a
-    /// `try` clause of [`Facts::catching`], with no body of a function or a
-    /// method between the two, since such a body runs when it is called and
-    /// not while the clause runs. A statement at the top level of its module
-    /// is caught by nothing, and so is one whose enclosures the facts do not
+    /// as a definition or an import names it, is caught where its failure
+    /// raises `raised`: it stands in a `try` clause of [`Facts::catching`]
+    /// that catches that class, with no body of a function or a method
+    /// between the two, since such a body runs when it is called and not
+    /// while the clause runs. A statement at the top level of its module is
+    /// caught by nothing, and so is one whose enclosures the facts do not
     /// hold.
     ///
     /// # Examples
     ///
     /// ```
-    /// use ordy_facts::{Body, Clause, ContentId, Enclosure, Extractor, Facts, Guard, Header, ParseStatus, Within};
+    /// use ordy_facts::{Body, Catches, Catching, Clause, ContentId, Enclosure, Extractor, Facts, Guard, Header, ParseStatus, Raised, Within};
     ///
     /// let attempt = Within::Guard(Guard::Try(Clause::Try { finally: false }));
     /// let function = Within::Body(Body::Function { name: "load".to_owned() });
@@ -171,15 +173,16 @@ impl Facts {
     ///     pytest_plugins: Vec::new(),
     ///     pragmas: Vec::new(),
     ///     folded: Vec::new(),
-    ///     catching: vec![0],
+    ///     catching: vec![Catching { clause: 0, catches: Catches::ModuleNotFoundError }],
     /// };
     ///
-    /// assert!(facts.caught(Some(1)));
-    /// assert!(!facts.caught(Some(2)));
-    /// assert!(!facts.caught(None));
+    /// assert!(facts.caught(Some(1), Raised::ModuleNotFoundError));
+    /// assert!(!facts.caught(Some(1), Raised::ImportError));
+    /// assert!(!facts.caught(Some(2), Raised::ModuleNotFoundError));
+    /// assert!(!facts.caught(None, Raised::ModuleNotFoundError));
     /// ```
     #[must_use]
-    pub fn caught(&self, innermost: Option<u32>) -> bool {
+    pub fn caught(&self, innermost: Option<u32>, raised: Raised) -> bool {
         let mut at = innermost;
         while let Some(index) = at {
             let held = usize::try_from(index)
@@ -190,9 +193,7 @@ impl Facts {
             };
             match &enclosure.within {
                 Within::Body(Body::Function { .. } | Body::Method { .. }) => return false,
-                Within::Guard(Guard::Try(Clause::Try { .. }))
-                    if self.catching.binary_search(&index).is_ok() =>
-                {
+                Within::Guard(Guard::Try(Clause::Try { .. })) if self.catches(index, raised) => {
                     return true;
                 }
                 Within::Body(Body::Class { .. }) | Within::Guard(_) => {}
@@ -200,6 +201,16 @@ impl Facts {
             at = enclosure.inside.filter(|inside| *inside < index);
         }
         false
+    }
+
+    /// Returns whether the `try` clause at `index` among the enclosures
+    /// catches a failure that raises `raised`.
+    fn catches(&self, index: u32, raised: Raised) -> bool {
+        self.catching
+            .binary_search_by_key(&index, |catching| catching.clause)
+            .ok()
+            .and_then(|at| self.catching.get(at))
+            .is_some_and(|catching| catching.catches.covers(raised))
     }
 
     /// Returns whether the facts are the whole of what `extractor` reads of

@@ -54,6 +54,9 @@ pub struct Looked {
     /// (2.20, 2.61), which a module that binds `__path__` while it loads
     /// would make a package.
     pub in_a_module: bool,
+    /// The place among the name's parts of the first that gives nothing,
+    /// where one does.
+    pub lacking: Option<usize>,
 }
 
 impl Looked {
@@ -71,6 +74,7 @@ impl Looked {
                 first: at > 0 || parts.first().is_some_and(|part| part.is_empty()),
                 outside: open.then(|| lacking.join(".")),
                 in_a_module: matches!(way.taken.last(), Some(Some((Kind::Module, _)))),
+                lacking: Some(at),
             };
         }
         let gives = match way.taken.last() {
@@ -84,6 +88,7 @@ impl Looked {
             first: true,
             outside: None,
             in_a_module: false,
+            lacking: None,
         }
     }
 }

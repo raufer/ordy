@@ -7,8 +7,8 @@
 use serde::Deserialize;
 
 use crate::file::{
-    Chain, Definition, Enclosure, Facts, Fixture, Folded, Header, Import, Literal, Names, Pragma,
-    Request,
+    Catching, Chain, Definition, Enclosure, Facts, Fixture, Folded, Header, Import, Literal, Names,
+    Pragma, Request,
 };
 
 /// Holds what minor 0 writes: the facts' fields up to `all`, in the order of
@@ -60,7 +60,7 @@ pub(super) struct Minor2 {
 #[derive(Default, Deserialize)]
 pub(super) struct Minor3 {
     /// The `try` clauses that catch an import's failure.
-    catching: Vec<u32>,
+    catching: Vec<Catching>,
 }
 
 /// Returns the facts that minor 0's fields, minor 1's lists, minor 2's

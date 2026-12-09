@@ -4,7 +4,8 @@
 use std::num::NonZeroU32;
 
 use facts::{
-    Clause, Defined, Definition, Enclosure, Facts, Guard, Import, Imported, Origin, Place, Within,
+    Catches, Catching, Clause, Defined, Definition, Enclosure, Facts, Guard, Import, Imported,
+    Origin, Place, Within,
 };
 use model::recorded::Text;
 use ordy_graph::{LazyMode, StatedRoot, States};
@@ -110,7 +111,10 @@ fn caught_first(imports: &[Imported]) -> Facts {
     if let Some(first) = facts.imports.first_mut() {
         first.within = Some(attempt);
     }
-    facts.catching.push(attempt);
+    facts.catching.push(Catching {
+        clause: attempt,
+        catches: Catches::ImportError,
+    });
     facts
 }
 

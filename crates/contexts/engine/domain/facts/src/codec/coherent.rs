@@ -80,8 +80,8 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
     if !read {
         return Some(MISREAD);
     }
-    let clauses = facts.catching.iter().all(|index| {
-        let held = usize::try_from(*index)
+    let clauses = facts.catching.iter().all(|catching| {
+        let held = usize::try_from(catching.clause)
             .ok()
             .and_then(|index| facts.enclosures.get(index));
         held.is_some_and(|enclosure| {
@@ -91,7 +91,9 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
             )
         })
     });
-    let ordered = facts.catching.is_sorted_by(|one, next| one < next);
+    let ordered = facts
+        .catching
+        .is_sorted_by(|one, next| one.clause < next.clause);
     (!(clauses && ordered)).then_some(NO_CLAUSE)
 }
 

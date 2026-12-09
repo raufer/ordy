@@ -37,7 +37,7 @@ fn star() -> Import {
         statement: None,
         line: NonZeroU32::MIN,
         binds: None,
-        caught: false,
+        caught: crate::written::Caught::Nothing,
     }
 }
 

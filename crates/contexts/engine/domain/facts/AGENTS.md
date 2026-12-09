@@ -36,7 +36,7 @@ Owns:
 - **guard**: a block that a statement stands in, of a kind that `Guard` names.
 - **enclosure**: a body or a guard that statements stand in, held once, `Enclosure`.
 - **clause**: one of the four parts of a `try` statement: `try`, `except` and `else`, each with whether its statement has a `finally` too, and `finally`, `Clause`.
-- **caught**: of a statement, in a `try` clause that catches an import's failure, `catching`, with no function's body between, `Facts::caught`.
+- **caught**: of a statement, in a `try` clause that catches the class its failure raises (`Raised`), `Catching` with its `Catches`, no function's body between, `Facts::caught`.
 - **lazy import**: an import whose statement is written with the soft keyword `lazy`.
 - **used while loading**: of an import, the first place where code that runs while its module loads uses its bound name, `used_while_loading`.
 - **name list**: one statement at a module's top level that sets, extends, removes from or deletes its `lazy_modules`, its `all` or its `pytest_plugins` (a **plugin list**), with the names that it writes as string literals, `Names`.

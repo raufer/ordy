@@ -7,11 +7,12 @@
 use std::num::NonZeroU32;
 
 use super::catching::is_try;
+use super::silenced::{not_read, silence};
 use crate::{
-    Anchor, Autouse, Body, Cap, Chain, Change, Clause, ContentId, Defined, Definition, Enclosure,
-    Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded, Guard, Header, Import,
-    Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request, Requested, Unparsed,
-    Values, Within,
+    Anchor, Autouse, Body, Cap, Catches, Catching, Chain, Change, Clause, ContentId, Defined,
+    Definition, Enclosure, Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded,
+    Guard, Header, Import, Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request,
+    Requested, Unparsed, Values, Within,
 };
 
 /// Texts that reach each length of a varint's first byte and each width of UTF-8.
@@ -345,7 +346,8 @@ impl Random {
     /// Returns facts of any shape, of the bytes of a text drawn from
     /// [`TEXTS`], whose every definition and import stands at the top or in
     /// an enclosure that the facts hold, and each of whose `try` clauses is
-    /// said to catch half the time, whether or not a file whose text was
+    /// said to catch half the time, every failure or `ModuleNotFoundError`
+    /// alone as likely, whether or not a file whose text was
     /// not read says something.
     fn shaped(&mut self) -> Facts {
         let bytes = self.text();
@@ -375,7 +377,17 @@ impl Random {
         };
         let tries = facts.enclosures.iter().zip(0_u32..);
         let caught = tries.filter(|(held, _)| is_try(held)).map(|(_, at)| at);
-        facts.catching = caught.filter(|_| self.below(2) == 0).collect();
+        let mut catching = Vec::new();
+        for clause in caught {
+            if self.below(2) == 0 {
+                let catches = match self.below(2) {
+                    0 => Catches::ImportError,
+                    _ => Catches::ModuleNotFoundError,
+                };
+                catching.push(Catching { clause, catches });
+            }
+        }
+        facts.catching = catching;
         let held = facts.enclosures.len();
         if held > 0 {
             facts.fixtures = self.some(Self::fixture);
@@ -454,37 +466,11 @@ impl Random {
                 }
             }
         } else if self.below(6) == 0 {
-            facts
-                .catching
-                .push(u32::try_from(facts.enclosures.len()).unwrap());
+            facts.catching.push(Catching {
+                clause: u32::try_from(facts.enclosures.len()).unwrap(),
+                catches: Catches::ImportError,
+            });
         }
         facts
     }
-}
-
-/// Returns whether `facts` are of a file whose text was not read.
-fn not_read(facts: &Facts) -> bool {
-    matches!(
-        facts.header.parse,
-        ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. }
-    )
-}
-
-/// Leaves `facts` nothing but their header's extractor, content id and
-/// parse status.
-fn silence(facts: &mut Facts) {
-    facts.header.caps.clear();
-    facts.enclosures.clear();
-    facts.definitions.clear();
-    facts.imports.clear();
-    facts.lazy_modules.clear();
-    facts.all.clear();
-    facts.strings.clear();
-    facts.chains.clear();
-    facts.fixtures.clear();
-    facts.requests.clear();
-    facts.pytest_plugins.clear();
-    facts.pragmas.clear();
-    facts.folded.clear();
-    facts.catching.clear();
 }

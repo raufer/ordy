@@ -3,6 +3,8 @@
 
 use std::num::NonZeroU32;
 
+use facts::Raised;
+
 use super::files::ids;
 use super::view::Graph;
 use crate::edge::Loads;
@@ -54,35 +56,47 @@ pub struct MissingAt<R: Role> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fails {
     /// Whether every statement of its file that writes it at its hop word
-    /// stands in a `try` clause whose statement catches its failure, with
-    /// no body of a function or a method between the two.
+    /// stands in a `try` clause whose statement catches the class that its
+    /// failure raises, with no body of a function or a method between the
+    /// two.
     pub caught: bool,
     /// Whether some order that counts looks its missing part up in a
     /// module, which is no package: a name that code may put in
     /// `sys.modules` while it runs.
     pub in_a_module: bool,
+    /// The class that its failure raises: a plain `ImportError` where some
+    /// statement that writes it raises one on some order.
+    pub raised: Raised,
 }
 
 impl Fails {
     /// Returns the byte that a snapshot keeps it as: 1 where it is not
-    /// caught, plus 2 where it is looked up in a module. Two givings of
-    /// one missing import are kept as the two bytes joined by `|`: caught
-    /// where both are, and looked up in a module where either is.
+    /// caught, plus 2 where it is looked up in a module, plus 4 where its
+    /// failure raises a plain `ImportError`. Two givings of one missing
+    /// import are kept as the two bytes joined by `|`: caught where both
+    /// are, looked up in a module where either is, and a plain
+    /// `ImportError` where either raises one.
     #[must_use]
     pub const fn byte(self) -> u8 {
-        (!self.caught as u8) | ((self.in_a_module as u8) << 1)
+        let plain = matches!(self.raised, Raised::ImportError);
+        (!self.caught as u8) | ((self.in_a_module as u8) << 1) | ((plain as u8) << 2)
     }
 
     /// Returns what `byte` keeps, where it is one that [`Fails::byte`]
     /// gives.
     #[must_use]
     pub const fn of(byte: u8) -> Option<Self> {
-        if byte > 3 {
+        if byte > 7 {
             return None;
         }
         Some(Self {
             caught: byte & 1 == 0,
             in_a_module: byte & 2 != 0,
+            raised: if byte & 4 == 0 {
+                Raised::ModuleNotFoundError
+            } else {
+                Raised::ImportError
+            },
         })
     }
 }

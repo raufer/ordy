@@ -5,6 +5,8 @@ use std::fmt;
 
 use std::collections::BTreeMap;
 
+use facts::Raised;
+
 use super::codebase::{Codebase, Written};
 use super::fold::{Asks, Edges, Folded, folded, put_edges};
 use super::lazy::LazyModules;
@@ -392,6 +394,7 @@ impl<'index, 'given> Linking<'index, 'given> {
                     }
                     Err(written) => Folded {
                         missing: vec![written],
+                        raised: Raised::ImportError,
                         ..Folded::default()
                     },
                 };

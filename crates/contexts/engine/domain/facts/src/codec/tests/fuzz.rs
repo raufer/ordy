@@ -34,12 +34,14 @@ const CUT: u64 = 50;
 /// strings out of order, a clause said to catch that is no `try` clause
 /// held, and each number of [`super::random::NUMBERS`] and
 /// [`super::random::OFFSETS`], in the order of their bytes.
-const DRAWN: [&str; 132] = [
+const DRAWN: [&str; 134] = [
     "a character of width 1",
     "a character of width 2",
     "a character of width 3",
     "a character of width 4",
     "a clause said to catch that is no try clause held",
+    "a clause that catches ImportError",
+    "a clause that catches ModuleNotFoundError",
     "a column of more than 127",
     "a defaulted parameter",
     "a file of another encoding that says nothing",

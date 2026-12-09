@@ -9,7 +9,7 @@ use crate::graph::{Certainty, Edge, External, File, IMPORT_STATEMENT, Loads};
 
 use super::borne::{Borne, borne};
 use super::certainty::certainty;
-use super::codebase::{Codebase, Import, Imported};
+use super::codebase::{Codebase, Import, Imported, Raised};
 use super::lookup::{Given, Lookup, Reading, Walker};
 
 /// The label of an edge to a package that Python loads on the way to the
@@ -66,11 +66,14 @@ pub struct Missing {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Fails {
     /// Whether every statement that writes it stands in a `try` clause
-    /// that catches an import's failure (2.60).
+    /// that catches the class that its failure raises (2.60).
     pub caught: bool,
     /// Whether the part that gives nothing is looked up in a module, for
     /// a statement that writes it on an order that counts (2.61).
     pub in_a_module: bool,
+    /// The class that its failure raises: a plain `ImportError` where a
+    /// statement that writes it raises one on some order (2.60).
+    pub raised: Raised,
 }
 
 /// A statement of a file that writes a missing import: one for each
@@ -151,9 +154,10 @@ fn keep_line<K: Ord>(lines: &mut BTreeMap<K, NonZeroU32>, kept: K, line: NonZero
 
 /// What a statement that fails writes on one order (2.26, 2.27).
 enum Writes {
-    /// A missing import, by its name, and whether the part that gives
-    /// nothing is looked up in a module (2.61).
-    Missing(String, bool),
+    /// A missing import, by its name, whether the part that gives nothing
+    /// is looked up in a module (2.61), and the class that the failure
+    /// raises (2.60).
+    Missing(String, bool, Raised),
     /// An edge into an external package, by the package's name.
     External(String),
 }
@@ -187,7 +191,19 @@ fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> G
         (Given::Package, _) => None,
         (Given::Nothing, Some(package)) => Some(Writes::External(package.clone())),
         (Given::Nothing, None) if looked.first => {
-            Some(Writes::Missing(reading.name.clone(), looked.in_a_module))
+            let parts = reading.name.split('.').count();
+            let lacks_the_name =
+                reading.ends_with_the_imported && looked.lacking.is_some_and(|at| at + 1 == parts);
+            let raised = if lacks_the_name {
+                Raised::ImportError
+            } else {
+                Raised::ModuleNotFoundError
+            };
+            Some(Writes::Missing(
+                reading.name.clone(),
+                looked.in_a_module,
+                raised,
+            ))
         }
         (Given::Nothing, None) => {
             let root = reading.name.split('.').next().unwrap_or_default();
@@ -228,6 +244,7 @@ impl AsRead {
             .and_modify(|held| {
                 held.caught &= fails.caught;
                 held.in_a_module |= fails.in_a_module;
+                held.raised = held.raised.max(fails.raised);
             })
             .or_insert(fails);
         self.missing.insert(missing);
@@ -352,8 +369,9 @@ pub fn read(codebase: &Codebase) -> AsRead {
             Ok(on_each) => on_each,
             Err(written) => {
                 let fails = Fails {
-                    caught: import.caught,
+                    caught: import.caught.covers(Raised::ImportError),
                     in_a_module: false,
+                    raised: Raised::ImportError,
                 };
                 read.write((file, import, statement), written, fails);
                 continue;
@@ -387,24 +405,28 @@ pub fn read(codebase: &Codebase) -> AsRead {
         }
         if gave.iter().all(|one| one.writes.is_some()) {
             let mut external = BTreeSet::new();
-            let mut missing: BTreeMap<String, bool> = BTreeMap::new();
+            let mut missing: BTreeMap<String, (bool, Raised)> = BTreeMap::new();
             for writes in gave.iter().filter_map(|one| one.writes.as_ref()) {
                 match writes {
                     Writes::External(package) => {
                         external.insert(package.clone());
                     }
-                    Writes::Missing(name, in_a_module) => {
-                        *missing.entry(name.clone()).or_default() |= *in_a_module;
+                    Writes::Missing(name, in_a_module, raised) => {
+                        let held = missing.entry(name.clone()).or_default();
+                        held.0 |= *in_a_module;
+                        held.1 = held.1.max(*raised);
                     }
                 }
             }
             for package in &external {
                 read.enter(file, import, statement, package.clone());
             }
-            for (name, in_a_module) in missing.into_iter().filter(|_| external.is_empty()) {
+            for (name, (in_a_module, raised)) in missing.into_iter().filter(|_| external.is_empty())
+            {
                 let fails = Fails {
-                    caught: import.caught,
+                    caught: import.caught.covers(raised),
                     in_a_module,
+                    raised,
                 };
                 read.write((file, import, statement), name, fails);
             }

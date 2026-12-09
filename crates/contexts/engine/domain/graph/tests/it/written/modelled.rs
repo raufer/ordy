@@ -4,11 +4,11 @@
 use std::num::NonZeroU32;
 
 use facts::{
-    Body, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts,
-    Guard, Header, Names, ParseStatus, Place, Within,
+    Body, Catches, Catching, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent,
+    Extractor, Facts, Guard, Header, Names, ParseStatus, Place, Within,
 };
 use model::graph::Loads;
-use model::written::{Found, Rooted, package};
+use model::written::{Caught, Found, Rooted, package};
 use model::{Imported, Origin};
 use ordy_graph::{Kind, LazyMode};
 
@@ -152,7 +152,11 @@ impl Statement {
             statement: None,
             line: self.line,
             binds: self.binds().map(str::to_owned),
-            caught: Written::catches(file) && self.stands == Stands::Try,
+            caught: if self.stands == Stands::Try {
+                Written::catches(file)
+            } else {
+                Caught::Nothing
+            },
         }
     }
 
@@ -302,13 +306,7 @@ impl Written {
                     .map(|import| import.as_facts(&mut enclosures))
                     .collect();
                 let definitions = definitions(file, &mut enclosures);
-                let attempt = Within::Guard(Guard::Try(Clause::Try { finally: false }));
-                let catching = enclosures
-                    .iter()
-                    .zip(0..)
-                    .filter(|(enclosure, _)| Self::catches(file) && enclosure.within == attempt)
-                    .map(|(_, at)| at)
-                    .collect();
+                let catching = catching(file, &enclosures);
                 Facts {
                     header: Header {
                         extractor: Extractor::new(1),
@@ -334,12 +332,17 @@ impl Written {
             .collect()
     }
 
-    /// Returns whether the `try` clause of the file at the place `file`
-    /// among the paths catches an import's failure, as a handler of its
-    /// statement that names `ImportError` does: for each file at an odd
-    /// place.
-    pub(crate) const fn catches(file: usize) -> bool {
-        file % 2 == 1
+    /// Returns which failures the `try` clause of the file at the place
+    /// `file` among the paths catches: none for a file at a place that is
+    /// a multiple of three, every one, as a handler of `ImportError`
+    /// catches, for the next, and those that raise `ModuleNotFoundError`
+    /// alone for the one after.
+    pub(crate) const fn catches(file: usize) -> Caught {
+        match file % 3 {
+            0 => Caught::Nothing,
+            1 => Caught::ImportError,
+            _ => Caught::ModuleNotFoundError,
+        }
     }
 
     /// Returns the kind drawn for the file at `path`: a test file under a
@@ -391,4 +394,21 @@ impl Written {
             .collect();
         codebase
     }
+}
+
+/// Returns the `try` clauses among `enclosures`, those of the file at the
+/// place `file`, each catching as [`Written::catches`] says.
+fn catching(file: usize, enclosures: &[Enclosure]) -> Vec<Catching> {
+    let attempt = Within::Guard(Guard::Try(Clause::Try { finally: false }));
+    let catches = match Written::catches(file) {
+        Caught::Nothing => return Vec::new(),
+        Caught::ModuleNotFoundError => Catches::ModuleNotFoundError,
+        Caught::ImportError => Catches::ImportError,
+    };
+    enclosures
+        .iter()
+        .zip(0..)
+        .filter(|(enclosure, _)| enclosure.within == attempt)
+        .map(|(_, clause)| Catching { clause, catches })
+        .collect()
 }

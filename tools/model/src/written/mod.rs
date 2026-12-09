@@ -38,7 +38,7 @@ mod tests;
 pub use crate::graph::External;
 pub use beside::Beside;
 pub use borne::{Borne, Way};
-pub use codebase::{Bound, Codebase, Import, Imported, Origin, TOP};
+pub use codebase::{Bound, Caught, Codebase, Import, Imported, Origin, Raised, TOP};
 pub use kind::kind;
 pub use lookup::{Given, Looked, look_up};
 pub use names::{KEYWORDS, module_name, package, writable};

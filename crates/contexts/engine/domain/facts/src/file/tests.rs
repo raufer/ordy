@@ -7,8 +7,8 @@
 use std::num::NonZeroU32;
 
 use super::{
-    Body, Clause, ContentId, Enclosure, Extractor, Facts, Guard, Header, Import, Imported, Origin,
-    ParseStatus, Place, Within,
+    Body, Catches, Catching, Clause, ContentId, Enclosure, Extractor, Facts, Guard, Header, Import,
+    Imported, Origin, ParseStatus, Place, Raised, Within,
 };
 
 /// Returns an import of `imported`, at the first place of its module, whose innermost enclosure is `within`.
@@ -269,26 +269,36 @@ fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
 
 /// A statement is caught where it stands in a `try` clause that catches, with no body of a function or a method between them.
 ///
-/// Scenario: the thirteen enclosures of the test above, each inside the one before, the first a `try` clause, then a class body, a branch under `TYPE_CHECKING`, an `if`, a method's body and on; whether a statement is caught is asked of the `if`, the class body, the method's body, the last enclosure, an index past them and the top level, once with the `try` clause said to catch and once with none said to.
+/// Scenario: the thirteen enclosures of the test above, each inside the one before, the first a `try` clause, then a class body, a branch under `TYPE_CHECKING`, an `if`, a method's body and on; whether a statement is caught is asked of the `if`, the class body, the method's body, the last enclosure, an index past them and the top level: with the `try` clause catching every failure, with it catching `ModuleNotFoundError` alone, asked of each class, and with none said to catch.
 ///
 /// Expected behavior:
-/// - with the `try` clause catching, a statement in the `if` and one in the class body are caught, the class body passed through;
+/// - with the `try` clause catching, a statement in the `if` and one in the class body are caught, the class body passed through, and so where it catches `ModuleNotFoundError` alone and the failure raises it;
+/// - where it catches `ModuleNotFoundError` alone and the failure raises a plain `ImportError`, none is caught;
 /// - one in the method's body and one in the last enclosure, which the method's and the function's bodies stand around, are not, and neither are one in an enclosure that the facts do not hold and one at the top level;
 /// - with no clause catching, none is caught.
 #[test]
 fn a_statement_is_caught_in_a_catching_try_clause_with_no_function_between() {
     let (class, method, function) = bodies();
     let deep = thirteen_deep(&class, &method, &function, guards());
-    let catching = Facts {
-        catching: vec![0],
+    let catching = |catches| Facts {
+        catching: vec![Catching { clause: 0, catches }],
         ..deep.clone()
     };
+    let (every, not_found) = (
+        catching(Catches::ImportError),
+        catching(Catches::ModuleNotFoundError),
+    );
     let asked = [Some(3), Some(1), Some(4), Some(12), Some(13), None];
+    let all = |facts: &Facts, raised| asked.map(|innermost| facts.caught(innermost, raised));
 
-    let caught = asked.map(|innermost| catching.caught(innermost));
-    let uncaught = asked.map(|innermost| deep.caught(innermost));
+    let caught = all(&every, Raised::ImportError);
+    let found = all(&not_found, Raised::ModuleNotFoundError);
+    let missed = all(&not_found, Raised::ImportError);
+    let uncaught = all(&deep, Raised::ModuleNotFoundError);
 
     assert_eq!(caught, [true, true, false, false, false, false]);
+    assert_eq!(found, caught);
+    assert_eq!(missed, [false; 6]);
     assert_eq!(uncaught, [false; 6]);
 }
 

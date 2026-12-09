@@ -18,8 +18,10 @@
 //! name a module or a package ([`Folded`]), as known strings or an open
 //! value ([`Values`]), after a name that the file's place gives
 //! ([`Anchor`]) where there is one. Minor 3 appends each `try` clause
-//! whose statement catches an import's failure ([`Facts::catching`]), from
-//! which [`Facts::caught`] says whether a statement is caught.
+//! whose statement catches an import's failure ([`Facts::catching`]), with
+//! which failures it catches ([`Catches`]), from which [`Facts::caught`]
+//! says whether a statement is caught, by the class that its failure
+//! raises ([`Raised`]).
 //! They are a function of the file's bytes and of the extractor alone, so a
 //! store keys them by the content id, the SHA-256 of the bytes, and by
 //! nothing else.
@@ -85,9 +87,9 @@ mod identifier;
 
 pub use codec::{DecodeError, EncodeError, VERSION, Version, seal};
 pub use file::{
-    Anchor, Autouse, Body, Cap, Chain, Change, Clause, ContentId, Defined, Definition, Enclosure,
-    Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded, Guard, Header, Import,
-    ImportText, Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request, Requested,
-    Unparsed, Values, Within,
+    Anchor, Autouse, Body, Cap, Catches, Catching, Chain, Change, Clause, ContentId, Defined,
+    Definition, Enclosure, Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded,
+    Guard, Header, Import, ImportText, Imported, Literal, Names, Origin, ParseStatus, Place,
+    Pragma, Raised, Request, Requested, Unparsed, Values, Within,
 };
 pub use identifier::identifier;

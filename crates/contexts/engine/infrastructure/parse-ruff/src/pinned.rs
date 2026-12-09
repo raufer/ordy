@@ -245,7 +245,7 @@ const CENSUS: [&str; 60] = [
     "start: Some(Imported(",
     "value: Known(",
     "value: Open {",
-    "catching: [0",
+    "catching: [Catching { clause: 0, catches: ImportError",
 ];
 
 /// What each guard of a body is written as, one of which some input's

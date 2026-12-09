@@ -9,11 +9,11 @@
 
 use super::golden::plugin_bytes;
 use super::plugin::{PLUGIN, hex, latin, plugin, sealed};
-use crate::{Clause, DecodeError, Enclosure, EncodeError, Facts, Guard, Within};
+use crate::{Catches, Catching, Clause, DecodeError, Enclosure, EncodeError, Facts, Guard, Within};
 
 /// The seal of [`PLUGIN`]'s facts under version 2.3, where its `try` clause
 /// catches.
-const CATCHING_SEAL: &str = "95c4bb3ceb198f15";
+const CATCHING_SEAL: &str = "bc4f21b39d65d736";
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
@@ -28,8 +28,16 @@ const NO_CLAUSE: &str = "a clause said to catch an import's failure is not a `tr
 /// import's failure: its statement's handler names `ImportError`.
 fn catching() -> Facts {
     Facts {
-        catching: vec![3],
+        catching: vec![clause(3)],
         ..plugin()
+    }
+}
+
+/// Returns the clause at `index` said to catch every failure.
+const fn clause(index: u32) -> Catching {
+    Catching {
+        clause: index,
+        catches: Catches::ImportError,
     }
 }
 
@@ -40,13 +48,13 @@ fn through_minor_2() -> Vec<u8> {
     [plugin_bytes().get(10..).unwrap(), &[0x00; 7]].concat()
 }
 
-/// Minor 3 appends the clauses that catch after the whole of minor 2's list, each as its index among the enclosures.
+/// Minor 3 appends the clauses that catch after the whole of minor 2's list, each as its index among the enclosures and which failures it catches.
 ///
 /// Scenario: the facts of a module of 663 bytes whose `try` statement's handler names `ImportError` are built by hand, the statement's `try` clause, its fourth enclosure, said to catch, and encoded; the bytes expected are minor 0's fields as `golden.rs` writes them out, then the empty lists of minor 1 and minor 2, then the list of minor 3.
 ///
 /// Expected behavior:
 /// - the module holds 663 bytes;
-/// - the bytes are exactly the version 2.3, the seal, minor 0's fields, seven empty lists, then one clause, enclosure 3: 407 bytes;
+/// - the bytes are exactly the version 2.3, the seal, minor 0's fields, seven empty lists, then one clause, enclosure 3, catching every failure: 408 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn minor_3_appends_the_clauses_that_catch_after_the_whole_of_minor_2_s_list() {
@@ -55,7 +63,7 @@ fn minor_3_appends_the_clauses_that_catch_after_the_whole_of_minor_2_s_list() {
         &[0x02, 0x03][..],
         &hex(CATCHING_SEAL),
         &through_minor_2(),
-        &[0x01, 0x03], // one clause: enclosure 3
+        &[0x01, 0x03, 0x00], // one clause: enclosure 3, catching every failure
     ]
     .concat();
 
@@ -63,7 +71,7 @@ fn minor_3_appends_the_clauses_that_catch_after_the_whole_of_minor_2_s_list() {
 
     assert_eq!(PLUGIN.len(), 663);
     assert_eq!(encoded, expected);
-    assert_eq!(encoded.len(), 407);
+    assert_eq!(encoded.len(), 408);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 
@@ -73,20 +81,20 @@ fn minor_3_appends_the_clauses_that_catch_after_the_whole_of_minor_2_s_list() {
 ///
 /// Expected behavior:
 /// - the first, 405 bytes, reads as the facts with no clause that catches;
-/// - the second is refused as `Trailing`, minor 2, 2 bytes: minor 2 writes no list of minor 3, so a reader never takes one from its bytes.
+/// - the second is refused as `Trailing`, minor 2, 3 bytes: minor 2 writes no list of minor 3, so a reader never takes one from its bytes.
 #[test]
 fn a_reader_of_minor_3_reads_minor_2_s_bytes_with_the_clauses_empty() {
     let earlier = sealed(&[0x02, 0x02], &through_minor_2());
     let mislabelled = sealed(
         &[0x02, 0x02],
-        &[&through_minor_2()[..], &[0x01, 0x03]].concat(),
+        &[&through_minor_2()[..], &[0x01, 0x03, 0x00]].concat(),
     );
 
     let read = [&earlier, &mislabelled].map(|bytes| Facts::decode(bytes));
 
     assert_eq!(earlier.len(), 405);
     assert_eq!(read[0], Ok(plugin()));
-    assert_eq!(read[1], Err(DecodeError::Trailing { minor: 2, bytes: 2 }));
+    assert_eq!(read[1], Err(DecodeError::Trailing { minor: 2, bytes: 3 }));
 }
 
 /// Returns the bytes of `facts` in the wire format, sealed under version
@@ -103,9 +111,9 @@ fn unchecked(facts: &Facts) -> Vec<u8> {
 /// of their `try` clause twice.
 fn refused() -> [(Facts, &'static str); 5] {
     let mut not_utf_8 = latin();
-    not_utf_8.catching.push(0);
-    let astray = |catching: Vec<u32>| Facts {
-        catching,
+    not_utf_8.catching.push(clause(0));
+    let astray = |indices: Vec<u32>| Facts {
+        catching: indices.into_iter().map(clause).collect(),
         ..plugin()
     };
     [
@@ -161,11 +169,15 @@ pub(super) fn is_try(enclosure: &Enclosure) -> bool {
 /// Returns whether a clause that `facts` say catches is no `try` clause
 /// that they hold, or whether the clauses are not each once and in order.
 pub(super) fn catches_astray(facts: &Facts) -> bool {
-    let astray = |index: &u32| {
-        let held = usize::try_from(*index)
+    let astray = |catching: &Catching| {
+        let held = usize::try_from(catching.clause)
             .ok()
             .and_then(|index| facts.enclosures.get(index));
         !held.is_some_and(is_try)
     };
-    facts.catching.iter().any(astray) || facts.catching.windows(2).any(|pair| pair[0] >= pair[1])
+    let disordered = facts
+        .catching
+        .windows(2)
+        .any(|pair| pair[0].clause >= pair[1].clause);
+    facts.catching.iter().any(astray) || disordered
 }

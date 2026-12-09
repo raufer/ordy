@@ -33,4 +33,4 @@ mod unseen;
 mod tests;
 
 pub(crate) use anchor::Start;
-pub(crate) use folds::{Folds, binds, folds};
+pub(crate) use folds::{Folds, folds};

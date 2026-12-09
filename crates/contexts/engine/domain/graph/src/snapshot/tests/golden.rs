@@ -6,7 +6,7 @@ use crate::line::numbered as line;
 use crate::{Certainty, Edge, Fails, Given, Graph, Head, Kind, Loads, Section, Snapshot};
 
 /// The seal of the small graph's snapshot.
-const SEAL: [u8; 8] = [0x8d, 0xf2, 0x6d, 0xee, 0xa0, 0x3a, 0x61, 0xf5];
+const SEAL: [u8; 8] = [0x16, 0x05, 0x9e, 0x01, 0x70, 0x85, 0xab, 0x78];
 
 /// Where each section of the small graph starts and how many bytes it
 /// holds, in the table's order: the first starts where the 28 bytes of the
@@ -197,7 +197,7 @@ fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
 ///
 /// Expected behavior:
 /// - the missing import at import is caught by nothing and looked up in no module, its byte 1;
-/// - the one later is caught and looked up in a module, its byte 2, though one of the two statements that gave it was looked up in none.
+/// - the one later is caught, looked up in a module and raises a plain `ImportError`, its byte 6, though one of the two statements that gave it was looked up in none and raised `ModuleNotFoundError`.
 #[test]
 fn each_missing_import_of_the_bytes_written_out_by_hand_fails_as_it_was_given() {
     let snapshot = Snapshot::open(golden()).unwrap();

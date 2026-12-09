@@ -34,6 +34,7 @@ fn written() -> Result<Snapshot, Fault> {
     let fails = Fails {
         caught: false,
         in_a_module: false,
+        ..Fails::default()
     };
     for (path, name, loads, line) in [
         ("a.py", "pkg.gone", Loads::AtImport, 3),
@@ -198,6 +199,7 @@ fn writing(names: [&str; 2]) -> Result<Snapshot, Fault> {
     let fails = Fails {
         caught: false,
         in_a_module: false,
+        ..Fails::default()
     };
     for (path, name) in ["a.py", "b.py"].into_iter().zip(names) {
         builder.missing(path, name, Loads::AtImport, NonZeroU32::new(2), fails);
@@ -267,6 +269,7 @@ fn in_unit(unit: &str) -> Result<Snapshot, Fault> {
     let fails = Fails {
         caught: false,
         in_a_module: false,
+        ..Fails::default()
     };
     builder.missing(
         "a.py",
@@ -309,5 +312,107 @@ fn a_missing_name_that_the_base_writes_too_causes_nothing() -> Result<(), Fault>
         .collect();
 
     assert_eq!(stated, [(["new", "pkg.kept"], State::New, 0)]);
+    Ok(())
+}
+
+/// Returns a graph of the files `files`, each of its kind and with a
+/// module name, the package `pkg` the codebase's, where each of `missing`
+/// is written, not caught.
+fn graph_of(files: &[(&str, Kind)], missing: &[(&str, &str, Loads)]) -> Result<Snapshot, Fault> {
+    let mut builder = Builder::default();
+    for (at, (path, kind)) in files.iter().enumerate() {
+        builder.file(path, *kind);
+        builder.module(path, &format!("m{at}"));
+    }
+    builder.package("pkg");
+    for (path, name, loads) in missing {
+        let line = NonZeroU32::new(2);
+        builder.missing(path, name, *loads, line, Fails::default());
+    }
+    Ok(builder.freeze()?)
+}
+
+/// Returns each breach of `rule` on the head `new` compared with the base
+/// `old`: its fingerprint, its state, and the names that its cause's hops
+/// write.
+fn compared(
+    old: &Snapshot,
+    new: &Snapshot,
+    rule: Rule,
+) -> Result<Vec<(String, State, Vec<String>)>, Fault> {
+    let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(old), Graph::of(new));
+    let rules = [rule];
+    let (on_base, on_head) = (judge_all(&base, &rules), judge_all(&head, &rules));
+    let compared = compare(&Alignment::of(base, head), &rules, &on_base, &on_head);
+    let one = compared.into_iter().next().ok_or("no rule")??;
+    Ok(one
+        .head
+        .iter()
+        .map(|stated| {
+            let [member, name] = stated.breach.identity.fingerprint();
+            let cause = stated.cause.iter().filter_map(|hop| match hop {
+                Hop::Missing(missing) => head.written(*missing).map(str::to_owned),
+                Hop::File(_) | Hop::External(_) => None,
+            });
+            (format!("{member} {name}"), stated.state, cause.collect())
+        })
+        .collect())
+}
+
+/// A hop into a missing name is held only by a file of the base's universe that writes it.
+///
+/// Scenario: on a base, `a.py` is a test file that writes `pkg.x`; on the head, it is a source file that writes it; the forbid of the source files into `missing:` is judged on both and the head compared with the base.
+///
+/// Expected behavior:
+/// - `a.py` with `pkg.x` is new, and its cause is the missing import that writes it: the base's `a.py` writes it too, but stands outside the rule's universe there.
+#[test]
+fn a_hop_into_a_missing_name_is_held_only_by_a_file_of_the_base_s_universe() -> Result<(), Fault> {
+    let written = [("a.py", "pkg.x", Loads::AtImport)];
+    let old = graph_of(&[("a.py", Kind::Test)], &written)?;
+    let new = graph_of(&[("a.py", Kind::Source)], &written)?;
+
+    let stated = compared(
+        &old,
+        &new,
+        forbid("kind:source", "missing:", Point::Mentioned)?,
+    )?;
+
+    assert_eq!(
+        stated,
+        [(
+            "a.py pkg.x".to_owned(),
+            State::New,
+            vec!["pkg.x".to_owned()]
+        )]
+    );
+    Ok(())
+}
+
+/// A hop into a missing name is held only by a missing import of the base at a hop word that the rule's point includes.
+///
+/// Scenario: on a base, `a.py` writes `pkg.x` for types only; on the head, at import; the forbid of the source files into `missing:` up to `loaded` is judged on both and the head compared with the base.
+///
+/// Expected behavior:
+/// - `a.py` with `pkg.x` is new, and its cause is the missing import that writes it: the base writes the name only past the point.
+#[test]
+fn a_hop_into_a_missing_name_is_held_only_within_the_rule_s_point() -> Result<(), Fault> {
+    let files = [("a.py", Kind::Source)];
+    let old = graph_of(&files, &[("a.py", "pkg.x", Loads::ForTypes)])?;
+    let new = graph_of(&files, &[("a.py", "pkg.x", Loads::AtImport)])?;
+
+    let stated = compared(
+        &old,
+        &new,
+        forbid("kind:source", "missing:", Point::Loaded)?,
+    )?;
+
+    assert_eq!(
+        stated,
+        [(
+            "a.py pkg.x".to_owned(),
+            State::New,
+            vec!["pkg.x".to_owned()]
+        )]
+    );
     Ok(())
 }

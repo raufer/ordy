@@ -29,16 +29,16 @@ Owns:
 - **linking**: reading a codebase as written, `Codebase`, each file a `Written`, into a graph's content, by `link`, numbered `LINKER`, reading `LINKER_READS`.
 - **id**: the place of a file, a mechanism, a unit or an external package in its graph's order, `FileId`, `MechanismId`, `UnitId`, `ExternalId`.
 - **edge into an external package**: a file's statement that names one, with its hop word, `External`.
-- **manner**: an edge's certainty, its hop word and its mechanism together, which a snapshot keeps in one number of 4 bytes.
+- **manner**: an edge's certainty, hop word and mechanism together, kept in one number of 4 bytes.
 - **edge row**: a file's edges of one manner and one line.
 - **target set**: the two or more files an edge row goes to; a row into one file holds it.
-- **view**: a graph as it is followed: certain or possible, to a point, of some mechanisms, in a set or not, with a cut's edges or without them, `View`.
+- **view**: a graph as it is followed: certain or possible, to a point, of some mechanisms, in a set or not, with or without a cut's edges, `View`.
 - **component**: a largest set of files each of which reaches every other on a view, `Components`.
 - **closure**: the sets each file of a view reaches, `Closure`.
-- **resolution**: what `resolve` finds for a dotted name, `Resolved`, as its doc says.
+- **resolution**: what `resolve` finds for a dotted name, `Resolved`.
 - **unfound**: why a codebase has no roots, `Unfound`.
-- **roots found**: the roots of the whole codebase, `Found`, as its doc says.
-- **rooted**: how one project is rooted, `Rooted`, one of three, as its doc says.
+- **roots found**: the roots of the whole codebase, `Found`.
+- **rooted**: how one project is rooted, `Rooted`, one of three.
 - **names borne**: each dotted name that several files bear, with its files and its way, `Borne` and `Way`, kept by the builder.
 - **statement counts**: the builder's counts of import statements naming an external package or a missing import, `Statements`.
 - **twice**: why a codebase is not linked, a path given twice with other kinds or facts, `Twice`.
@@ -52,11 +52,11 @@ Owns:
 - **fault**: what a section holds that the layout does not admit, `Fault`; with its section, one of the reasons why bytes do not open, `OpenError`.
 - **overlay**: imports cut and imports and files added, assumed of a graph, `Overlay`.
 - **alignment**: two graphs' files paired by path, the one bridge between their ids, `Alignment`; their external packages paired by name, `Packages`.
-- **difference**: the edges that one of two graphs holds and the other does not, `Difference`; not `docs/spec/selector.md` 2.3's, of two sets.
+- **difference**: the edges that one of two graphs holds and the other does not, `Difference`; not selector 2.3's, of two sets.
 
-Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal its `seal`, a version its `Version`; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.
+Reads from below: seal (`seal`), major and minor (`Version`), as [`facts`](../facts/AGENTS.md) defines them; and, for linking, import, origin, body, guard, clause, enclosure, name list, definition and used while loading.
 
-Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, bears, gives (`Given`, `Several`), allowed order, regular package, namespace package, portion, extends its path, package with no file, external package (`ExternalId`), import root, missing import (`Missing`), caught, looked up in a module (`Fails`), edge, an edge's line (`line`, `external_line`, `missing_line`), certain, possible, hop word, mechanism, label, point, follows, reaches, chain, witness and hop (`Witness`, `Hop`), unit, project, states (`States`), a root's source (`Source`), passed over (`Passed`, `Why`), a root dropped (`Dropped`), judged (`StatedRoot`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base, head, position (`Position`), sign (`Sign`), universe and cut (`Cut`), as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does; selector (`Selector`), set (`Set`), glob, set to avoid, step, member in hand, home, refused (`Refusal`, `Reason`, `Place`) and canonical form, as `docs/spec/selector.md` does; of the standard library (`standard_library`), as `docs/spec/profile.md` does.
+Reads from the specification: file, path, kind, root, lazy mode (`LazyMode`), module name, bears, gives (`Given`, `Several`), allowed order, regular package, namespace package, portion, extends its path, package with no file, external package (`ExternalId`), import root, missing import (`Missing`), caught, raises (`Raised`), looked up in a module (`Fails`), edge, an edge's line (`line`, `external_line`, `missing_line`), certain, possible, hop word, mechanism, label, point, follows, reaches, chain, witness and hop (`Witness`, `Hop`), unit, project, states (`States`), a root's source (`Source`), passed over (`Passed`, `Why`), a root dropped (`Dropped`), judged (`StatedRoot`), each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base, head, position (`Position`), sign (`Sign`), universe and cut (`Cut`), as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does; selector (`Selector`), set (`Set`), glob, set to avoid, step, member in hand, home, refused (`Refusal`, `Reason`, `Place`), canonical form, missing name (`Position::Missing`, `Set::missing`) and writes (`writing_from`, `written`, `MissingAt`), as `docs/spec/selector.md` does; of the standard library (`standard_library`), as `docs/spec/profile.md` does.
 
 Never says: rule, breach, selection, contract; a parser's node; the name of a packaging tool.
 

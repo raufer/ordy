@@ -2,7 +2,7 @@
 //! Missing names: what a file writes, what `missing:` names on the whole graph and within a universe, and how it is read, written and placed (1.16, 1.17, 1.19, 8.12 and 8.19 of `docs/spec/selector.md`).
 
 use crate::{
-    Builder, Certainty, Fails, Followed, Graph, Head, Kind, Loads, Point, Position, Reason,
+    Builder, Certainty, Fails, Followed, Graph, Head, Kind, Loads, Point, Position, Raised, Reason,
     Selector, Set, Signs, Snapshot,
 };
 
@@ -25,6 +25,7 @@ fn snapshot() -> Snapshot {
     let fails = |caught, in_a_module| Fails {
         caught,
         in_a_module,
+        raised: Raised::ModuleNotFoundError,
     };
     for (path, name, loads, how) in [
         ("a.py", "pkg.gone", Loads::AtImport, fails(false, false)),

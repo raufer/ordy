@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use crate::graph::Loads;
-use crate::written::{Fails, Import};
+use crate::written::{Caught, Fails, Import, Raised};
 
-use super::super::reading::{module, reading, relative};
+use super::super::reading::{module, name, reading, relative};
 
 /// Returns how each missing import of `app.py` fails, by its name, where
 /// `files` and `app.py` are read with `imports`, each of `app.py`.
@@ -29,18 +29,28 @@ fn fails(files: &[&str], imports: &[Import]) -> BTreeMap<String, Fails> {
 const DECIDED: Fails = Fails {
     caught: false,
     in_a_module: false,
+    raised: Raised::ModuleNotFoundError,
 };
 
 /// A missing import that is caught, and looked up in no module.
 const CAUGHT: Fails = Fails {
     caught: true,
     in_a_module: false,
+    raised: Raised::ModuleNotFoundError,
+};
+
+/// A missing import that is neither caught nor looked up in a module, whose
+/// failure raises a plain `ImportError`.
+const PLAIN: Fails = Fails {
+    raised: Raised::ImportError,
+    ..DECIDED
 };
 
 /// A missing import that is looked up in a module, and not caught.
 const IN_A_MODULE: Fails = Fails {
     caught: false,
     in_a_module: true,
+    raised: Raised::ModuleNotFoundError,
 };
 
 /// A missing import is caught where each statement of its file that writes it at its hop word stands in a `try` clause that catches an import's failure.
@@ -83,7 +93,7 @@ fn a_missing_import_is_caught_where_each_statement_that_writes_it_is() {
 /// Expected behavior:
 /// - `pkg.mod.gone` is looked up in a module;
 /// - `pkg.gone`, `pkg.ns.gone` and `..x` are not;
-/// - none is caught.
+/// - none is caught, and `..x`, a level beyond the top, raises a plain `ImportError`.
 #[test]
 fn a_missing_import_is_looked_up_in_a_module_where_its_lacking_part_is_asked_of_one() {
     let imports = [
@@ -96,10 +106,49 @@ fn a_missing_import_is_looked_up_in_a_module_where_its_lacking_part_is_asked_of_
     let fails = fails(&["pkg/__init__.py", "pkg/mod.py", "pkg/ns/x.py"], &imports);
 
     let expected = [
-        ("..x", DECIDED),
+        ("..x", PLAIN),
         ("pkg.gone", DECIDED),
         ("pkg.mod.gone", IN_A_MODULE),
         ("pkg.ns.gone", DECIDED),
+    ];
+    let expected: BTreeMap<String, Fails> = expected
+        .map(|(name, fails)| (name.to_owned(), fails))
+        .into();
+    assert_eq!(fails, expected);
+}
+
+/// A clause of `ModuleNotFoundError` alone catches a missing import only where its failure raises that class, and a wider one catches every one.
+///
+/// Scenario: under the regular package `pkg`, with the folder `pkg/ns` that has no `__init__.py`, `app.py` writes, each under a handler of `ModuleNotFoundError` alone, `import pkg.gone`, `from pkg.ns import gone`, `from pkg.lost import x` and `from .. import y`; and under a handler of `ImportError`, `from pkg.ns import other`.
+///
+/// Expected behavior:
+/// - `pkg.gone` and `pkg.lost.x` raise `ModuleNotFoundError`, a module asked for being found nowhere, and are caught;
+/// - `pkg.ns.gone`, a name that the namespace package lacks, and `..y`, a level beyond the top, raise a plain `ImportError` and are not caught;
+/// - `pkg.ns.other` raises a plain `ImportError`, and its wider handler catches it.
+#[test]
+fn a_clause_of_module_not_found_error_alone_catches_only_the_failures_that_raise_it() {
+    let not_found = |import: Import| import.caught_as(Caught::ModuleNotFoundError);
+    let imports = [
+        not_found(module("pkg.gone")),
+        not_found(name("pkg.ns", "gone")),
+        not_found(name("pkg.lost", "x")),
+        not_found(relative(2, "", "y")),
+        name("pkg.ns", "other").caught(),
+    ];
+
+    let fails = fails(&["pkg/__init__.py", "pkg/ns/x.py"], &imports);
+
+    let caught = |raised| Fails {
+        caught: true,
+        raised,
+        ..DECIDED
+    };
+    let expected = [
+        ("..y", PLAIN),
+        ("pkg.gone", caught(Raised::ModuleNotFoundError)),
+        ("pkg.lost.x", caught(Raised::ModuleNotFoundError)),
+        ("pkg.ns.gone", PLAIN),
+        ("pkg.ns.other", caught(Raised::ImportError)),
     ];
     let expected: BTreeMap<String, Fails> = expected
         .map(|(name, fails)| (name.to_owned(), fails))

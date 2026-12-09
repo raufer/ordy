@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The one small graph that the snapshot's tests share: its content as it is given to a builder, its 32 sections written out by hand, and a snapshot put together from sections with a writer of the tests' own.
 
-use crate::Fails;
 use crate::line::numbered as line;
 use crate::{Builder, Certainty, Given, Graph, Head, Kind, Loads, Section, Snapshot};
+use crate::{Fails, Raised};
 
-/// How a missing import fails that is caught and looked up in no module.
+/// How a missing import fails that is caught and looked up in no module,
+/// raising `ModuleNotFoundError`.
 pub(super) const CAUGHT: Fails = Fails {
     caught: true,
     in_a_module: false,
+    raised: Raised::ModuleNotFoundError,
 };
 
-/// How a missing import fails that is caught and looked up in a module.
+/// How a missing import fails that is caught and looked up in a module,
+/// raising a plain `ImportError`.
 pub(super) const LOOKED_UP: Fails = Fails {
     caught: true,
     in_a_module: true,
+    raised: Raised::ImportError,
 };
 
 /// The number that stands for "none" in a section, written out.
@@ -241,8 +245,9 @@ pub(super) fn parts() -> Parts {
         vec![0, 1, 0],
         // The hop word of each missing import: at import; later.
         vec![0, 1],
-        // How each fails: caught by nothing, 1; caught, and looked up in a module, 2.
-        vec![1, 2],
+        // How each fails: caught by nothing, 1; caught, looked up in a
+        // module and raising a plain `ImportError`, 6.
+        vec![1, 6],
         b"a.pyb.pyt.py".to_vec(),
         b"import statementparent package".to_vec(),
         b"libold".to_vec(),

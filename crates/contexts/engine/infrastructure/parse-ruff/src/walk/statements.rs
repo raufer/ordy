@@ -14,7 +14,7 @@ use ruff_python_ast::{
     StmtMatch, StmtTry, StmtWhile, StmtWith,
 };
 
-use super::caught::{Catches, catches};
+use super::caught::{Handler, handlers};
 use super::every::Look;
 use super::imports::bound;
 use super::own::Own;
@@ -58,8 +58,9 @@ pub(crate) struct Read {
     /// in each innermost enclosure: folded before the walk (`folded/`).
     pub(crate) folded: Vec<Folded>,
     /// Each `try` clause kept as an enclosure that catches an import's
-    /// failure, by its index, in order (`caught.rs`).
-    pub(crate) catching: Vec<u32>,
+    /// failure, in the order of their indices, with which failures it
+    /// catches (`caught.rs`).
+    pub(crate) catching: Vec<facts::Catching>,
 }
 
 /// The reading of one module: where it stands, and what it has found.
@@ -126,9 +127,10 @@ pub(super) struct Walk<'a> {
     /// the imports: an anchor of an import is found by it.
     pub(super) aliases: Vec<u32>,
     /// Each `try` clause kept as an enclosure whose statement has a handler
-    /// that may catch an import's failure, by its index, with what makes it
-    /// catch, in the order that the clauses are left.
-    pub(super) attempts: Vec<(u32, Catches)>,
+    /// that may catch an import's failure, by its index, with its
+    /// statement's handlers and the byte at which the statement starts, in
+    /// the order that the clauses are left.
+    pub(super) attempts: Vec<(u32, Vec<Handler>, usize)>,
     /// What the statements read so far say.
     pub(super) found: Read,
 }
@@ -184,7 +186,7 @@ pub(crate) fn read<'a>(
         walk.left_out(offset);
     }
     walk.anchor_imports();
-    walk.found.catching = walk.catching(statements, left_out);
+    walk.found.catching = walk.catching(statements);
     walk.found
 }
 
@@ -378,8 +380,9 @@ impl<'a> Walk<'a> {
     fn attempt(&mut self, attempt: &'a StmtTry) {
         let finally = !attempt.finalbody.is_empty();
         let kept = self.guarded(Guard::Try(Clause::Try { finally }), &attempt.body);
-        if let (Some(index), Some(catches)) = (kept, catches(&attempt.handlers)) {
-            self.attempts.push((index, catches));
+        if let (Some(index), Some(handlers)) = (kept, handlers(&attempt.handlers)) {
+            let start = attempt.range.start().to_usize();
+            self.attempts.push((index, handlers, start));
         }
         for handler in &attempt.handlers {
             let ExceptHandler::ExceptHandler(handler) = handler;

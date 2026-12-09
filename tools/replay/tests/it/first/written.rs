@@ -165,7 +165,7 @@ fn statement(
                     statement: Some(line),
                     line,
                     binds: None,
-                    caught: false,
+                    caught: model::written::Caught::Nothing,
                 },
             )
         })

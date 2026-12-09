@@ -96,11 +96,49 @@ pub struct Import {
     /// `import a.b`, else the name that a `from` statement imports; none
     /// for a star, and none where the caller gives none (2.24).
     pub binds: Option<String>,
-    /// Whether its statement stands in the `try` clause of a `try`
-    /// statement that catches an import's failure, with no body of a
-    /// function or of a method between (2.60); not where the caller says
-    /// nothing.
-    pub caught: bool,
+    /// Which failures the `try` clauses that its statement stands in
+    /// catch, with no body of a function or of a method between (2.60);
+    /// none where the caller says nothing.
+    pub caught: Caught,
+}
+
+/// Which of an import's failures the `try` clauses around its statement
+/// catch (2.60).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Caught {
+    /// None.
+    #[default]
+    Nothing,
+    /// Those that raise `ModuleNotFoundError`: a handler of it alone.
+    ModuleNotFoundError,
+    /// Every one: a handler of `ImportError` or wider, or with no type.
+    ImportError,
+}
+
+/// The class that Python raises for an import's failure (2.60).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Raised {
+    /// `ModuleNotFoundError`: a module that the statement asks for is
+    /// found nowhere.
+    #[default]
+    ModuleNotFoundError,
+    /// A plain `ImportError`: a module is found and lacks the name imported
+    /// from it, or a relative name goes beyond the top of its package.
+    ImportError,
+}
+
+impl Caught {
+    /// Returns whether clauses that catch so catch a failure that raises
+    /// `raised`.
+    #[must_use]
+    pub const fn covers(self, raised: Raised) -> bool {
+        match (self, raised) {
+            (Self::ImportError, _) | (Self::ModuleNotFoundError, Raised::ModuleNotFoundError) => {
+                true
+            }
+            (Self::Nothing, _) | (Self::ModuleNotFoundError, Raised::ImportError) => false,
+        }
+    }
 }
 
 /// What an import names, in its statement's form (2.18).
@@ -171,7 +209,7 @@ impl Import {
             statement: None,
             line: NonZeroU32::MIN,
             binds: None,
-            caught: false,
+            caught: Caught::Nothing,
         }
     }
 
@@ -190,7 +228,7 @@ impl Import {
             statement: None,
             line: NonZeroU32::MIN,
             binds: None,
-            caught: false,
+            caught: Caught::Nothing,
         }
     }
 
@@ -211,7 +249,7 @@ impl Import {
             statement: None,
             line: NonZeroU32::MIN,
             binds: None,
-            caught: false,
+            caught: Caught::Nothing,
         }
     }
 
@@ -236,13 +274,17 @@ impl Import {
     }
 
     /// Returns this import as one whose statement stands in a `try`
-    /// clause that catches an import's failure (2.60).
+    /// clause that catches every failure of an import (2.60).
     #[must_use]
     pub fn caught(self) -> Self {
-        Self {
-            caught: true,
-            ..self
-        }
+        self.caught_as(Caught::ImportError)
+    }
+
+    /// Returns this import as one whose statement stands in `try` clauses
+    /// that catch as `caught` says (2.60).
+    #[must_use]
+    pub fn caught_as(self, caught: Caught) -> Self {
+        Self { caught, ..self }
     }
 
     /// Returns this import as one whose statement starts on the line

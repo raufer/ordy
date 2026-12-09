@@ -577,6 +577,9 @@ Facts {
         },
     ],
     catching: [
-        2,
+        Catching {
+            clause: 2,
+            catches: ImportError,
+        },
     ],
 }

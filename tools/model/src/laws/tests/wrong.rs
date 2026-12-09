@@ -52,6 +52,7 @@ fn forwards(selector: &Selector) -> Selector {
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(first, second) => Selector::union(forwards(first), forwards(second)),

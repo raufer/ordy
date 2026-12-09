@@ -39,6 +39,7 @@ fn fixed(nodes: &Nodes) -> Selector {
                 Selector::Paths(vec![format!("{path}/*")]),
             ),
             Node::External(name) => Selector::external(name),
+            Node::Missing(name) => Selector::missing(Some(name)),
         })
         .fold(Selector::Paths(Vec::new()), Selector::union)
 }
@@ -129,9 +130,8 @@ pub fn sets_that_hold_packages_are_an_algebra(
         let outside = packages(&graph, &reach.0);
         law(
             outside.is_subset(&reach.0)
-                && reach.0.iter().all(|node| match node {
-                    Node::File(_) => true,
-                    Node::External(_) => outside.contains(node) || a.contains(node),
+                && reach.0.iter().all(|node| {
+                    matches!(node, Node::File(_)) || outside.contains(node) || a.contains(node)
                 }),
             "selector 3.18",
             &case,

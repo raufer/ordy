@@ -72,10 +72,10 @@ fn given(
     bare: &model::Codebase,
 ) -> (Given<Identity>, Given<External>, Given<Missing>) {
     let (mut edges, mut external, mut missing) = (Given::new(), Given::new(), Given::new());
-    for (path, imports) in drawn.paths.iter().zip(&drawn.imports) {
+    for (file, (path, imports)) in drawn.paths.iter().zip(&drawn.imports).enumerate() {
         for import in imports {
             let alone = read(&model::Codebase {
-                imports: vec![(path.clone(), import.as_modelled())],
+                imports: vec![(path.clone(), import.as_modelled(file))],
                 ..bare.clone()
             });
             for edge in alone.edges {

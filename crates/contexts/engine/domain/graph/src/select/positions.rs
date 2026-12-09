@@ -14,6 +14,8 @@ pub enum Position<'s> {
     Unit(&'s str),
     /// An external package, by its dotted name.
     External(&'s str),
+    /// Missing names, of a dotted name or every one.
+    Missing(Option<&'s str>),
     /// A kind.
     Kind(Kind),
     /// `self`.
@@ -57,6 +59,7 @@ impl Position<'_> {
             Self::Path(path) => Node::Path(path.to_owned()),
             Self::Unit(name) => Node::Unit(name.to_owned()),
             Self::External(name) => Node::External(name.to_owned()),
+            Self::Missing(name) => Node::Missing(name.map(str::to_owned)),
             Self::Kind(kind) => Node::Kind(kind),
             Self::Member | Self::Siblings | Self::Walk => return None,
         };
@@ -76,6 +79,23 @@ impl Selector {
         positions
     }
 
+    /// Returns whether the selector holds missing names, at any depth.
+    #[must_use]
+    pub fn holds_missing(&self) -> bool {
+        self.positions()
+            .iter()
+            .any(|(position, _)| matches!(position, Position::Missing(_)))
+    }
+
+    /// Returns whether the selector holds missing names inside the set of a
+    /// reach, a dependents, an imports or an importers, or a set that one
+    /// avoids: where no walk asks of them (1.19 of
+    /// `docs/spec/selector.md`).
+    #[must_use]
+    pub fn walks_missing(&self) -> bool {
+        walks_missing(self.node())
+    }
+
     /// Returns whether the selector holds `self` or `siblings(self)`, and so
     /// names a set only with a member in hand (4.3 of
     /// `docs/spec/selector.md`).
@@ -87,12 +107,34 @@ impl Selector {
     }
 }
 
+/// Returns whether `node` holds missing names inside a walk's set or a set
+/// that one avoids.
+fn walks_missing(node: &Node) -> bool {
+    let held = |node: &Node| Selector::of_node(node.clone()).holds_missing();
+    match node {
+        Node::Operation(_, first, rest) => walks_missing(first) || rest.iter().any(walks_missing),
+        Node::Call(Call::Reach(routes) | Call::Dependents(routes), set) => {
+            held(set) || routes.avoiding.as_deref().is_some_and(held)
+        }
+        Node::Call(Call::Imports(_) | Call::Importers(_), set) => held(set),
+        Node::Call(Call::Units | Call::Files, set) => walks_missing(set),
+        Node::Path(_)
+        | Node::Unit(_)
+        | Node::External(_)
+        | Node::Missing(_)
+        | Node::Kind(_)
+        | Node::Member
+        | Node::Siblings => false,
+    }
+}
+
 /// Adds the positions of `node` to `positions`, `sign` the sign of its place.
 fn gather<'s>(node: &'s Node, sign: Sign, positions: &mut Vec<(Position<'s>, Sign)>) {
     match node {
         Node::Path(path) => positions.push((Position::Path(path), sign)),
         Node::Unit(name) => positions.push((Position::Unit(name), sign)),
         Node::External(name) => positions.push((Position::External(name), sign)),
+        Node::Missing(name) => positions.push((Position::Missing(name.as_deref()), sign)),
         Node::Kind(kind) => positions.push((Position::Kind(*kind), sign)),
         Node::Member => positions.push((Position::Member, sign)),
         Node::Siblings => positions.push((Position::Siblings, sign)),

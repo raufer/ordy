@@ -4,10 +4,10 @@
 use std::collections::BTreeSet;
 
 use graph::{
-    Alignment, Base, Builder, Certainty, Cut, Followed, Graph, Head, Hop, Kind, Loads, Node, Point,
-    Role, Selector, Signs, Snapshot, Witness,
+    Alignment, Base, Certainty, Cut, Followed, Graph, Head, Hop, Loads, Node, Point, Role,
+    Selector, Signs, Witness,
 };
-use model::graph::{Certainty as Sure, Files, IMPORT_STATEMENT, Kind as Of};
+use model::graph::{Certainty as Sure, Files, IMPORT_STATEMENT};
 use model::laws::{Implementation, Model};
 use model::rules::{
     self, Breach, Compared, Declared, Holds, Identity, Judgment, OnUnits, Proof, Rule, State,
@@ -15,56 +15,15 @@ use model::rules::{
 use model::{Selector as Drawn, Unbound};
 use ordy_rules as engine;
 
+use self::frozen::frozen;
+
+mod frozen;
+
 /// The engine: each answer of the rules page from `ordy_rules` on a graph
 /// that `graph` froze. A selector that no text writes, as a reach
 /// given its own mechanisms, is asked of the model, which the graph crate's
 /// sets are held to elsewhere; a rule that holds one is not judged.
 pub(crate) struct Engine;
-
-/// Returns `graph` given to a builder and frozen, then opened: the first
-/// part of a dotted name of an external package a package with no file of
-/// the codebase, as a graph that names it holds one (2.26 of
-/// `docs/spec/graph.md`).
-#[expect(
-    clippy::unwrap_used,
-    reason = "a graph that the model draws freezes, as the graph crate's laws hold; a refusal is a crash that the harness reports with its seed"
-)]
-fn frozen(graph: &model::Graph) -> Snapshot {
-    let mut builder = Builder::default();
-    for file in graph.files() {
-        let kind = match graph.kind(file) {
-            Of::Source => Kind::Source,
-            Of::Test => Kind::Test,
-        };
-        builder.file(file, kind);
-    }
-    for edge in graph.edges() {
-        builder.edge(
-            &edge.from,
-            &edge.to,
-            certainty(edge.certainty),
-            loads(edge.loads),
-            &edge.mechanism,
-            None,
-        );
-    }
-    for unit in graph.units() {
-        let files: Vec<&str> = unit.files.iter().map(String::as_str).collect();
-        builder.unit(&unit.name, &files);
-    }
-    let namespaces: BTreeSet<&str> = graph
-        .externals()
-        .iter()
-        .filter_map(|edge| edge.package.split_once('.').map(|(first, _)| first))
-        .collect();
-    for namespace in namespaces {
-        builder.package(namespace);
-    }
-    for edge in graph.externals() {
-        builder.external(&edge.file, &edge.package, loads(edge.loads), None);
-    }
-    Snapshot::open(builder.freeze().unwrap().into_bytes()).unwrap()
-}
 
 /// Returns `certainty` in the engine's words.
 const fn certainty(certainty: Sure) -> Certainty {
@@ -195,7 +154,7 @@ fn route<R: Role>(graph: &Graph<'_, R>, chain: &Witness<R>) -> Vec<String> {
         Node::External(package) => graph.external_name(package).unwrap_or_default().to_owned(),
     };
     std::iter::once(chain.start)
-        .chain(chain.hops.iter().map(Hop::to))
+        .chain(chain.hops.iter().filter_map(Hop::to))
         .map(path)
         .collect()
 }
@@ -229,6 +188,10 @@ fn hop<R: Role>(
             ),
             (edge.loads, Certainty::Certain),
         ),
+        Hop::Missing(missing) => {
+            let name = graph.written(*missing).unwrap_or_default().to_owned();
+            return vec![from, name];
+        }
     };
     let followed = model::graph::Followed {
         up_to: rule.followed.up_to,
@@ -238,7 +201,7 @@ fn hop<R: Role>(
     let same =
         shown.is_some_and(|hop| (self::loads(hop.loads), self::certainty(hop.certainty)) == by);
     let name = match to {
-        model::Node::File(name) | model::Node::External(name) => name,
+        model::Node::File(name) | model::Node::External(name) | model::Node::Missing(name) => name,
     };
     let mut paths = vec![from, name];
     if !same {
@@ -276,6 +239,7 @@ fn breach<R: Role>(
                 reached: match reached {
                     engine::Forbidden::File(path) => model::Node::File(path.clone()),
                     engine::Forbidden::Package(name) => model::Node::External(name.clone()),
+                    engine::Forbidden::Missing(name) => model::Node::Missing(name.clone()),
                 },
             },
             engine::Identity::Acyclic {
@@ -339,6 +303,9 @@ fn step(graph: &Graph<'_, Head>, hop: &Hop<Head>) -> rules::Step {
                     .unwrap_or_default()
                     .to_owned(),
             ),
+            Hop::Missing(missing) => {
+                model::Node::Missing(graph.written(*missing).unwrap_or_default().to_owned())
+            }
         },
     }
 }

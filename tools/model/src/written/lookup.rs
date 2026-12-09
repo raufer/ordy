@@ -50,6 +50,13 @@ pub struct Looked {
     /// hold the part. It is the dotted name down to that part, the first
     /// that the codebase lacks (2.26).
     pub outside: Option<String>,
+    /// Whether the part that gives nothing is looked up in a module
+    /// (2.20, 2.61), which a module that binds `__path__` while it loads
+    /// would make a package.
+    pub in_a_module: bool,
+    /// The place among the name's parts of the first that gives nothing,
+    /// where one does.
+    pub lacking: Option<usize>,
 }
 
 impl Looked {
@@ -66,6 +73,8 @@ impl Looked {
                 gives: Given::Nothing,
                 first: at > 0 || parts.first().is_some_and(|part| part.is_empty()),
                 outside: open.then(|| lacking.join(".")),
+                in_a_module: matches!(way.taken.last(), Some(Some((Kind::Module, _)))),
+                lacking: Some(at),
             };
         }
         let gives = match way.taken.last() {
@@ -78,6 +87,8 @@ impl Looked {
             gives,
             first: true,
             outside: None,
+            in_a_module: false,
+            lacking: None,
         }
     }
 }

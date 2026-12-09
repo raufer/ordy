@@ -27,6 +27,7 @@ fn written(
             .map(|(file, import)| ((*file).to_owned(), import.clone()))
             .collect(),
         binds: binds.iter().map(pair).collect(),
+        installs: Vec::new(),
     }
 }
 

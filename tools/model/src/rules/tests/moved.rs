@@ -2,14 +2,14 @@
 //! Two graphs compared across the moves of a change: which moves pair files, and each breach compared by its identity named in the other graph's paths (7.11 and 7.12 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::Certain;
-use crate::graph::Followed;
+use crate::graph::{File, Followed, Graph, Kind, Loads, Missing, Point, Unit};
 use crate::rules::{
     Compared, Forbids, Form, Grain, Identity, Member, Moves, Rule, State, Subject, Universe,
     compared, moved,
 };
 use crate::selector::{Node, Selector};
 
-use super::given::{graph, of_files};
+use super::given::{files, graph, of_files};
 
 /// Returns each breach of the head of `compared` by its identity, with its
 /// state, and each paid breach by its identity.
@@ -275,5 +275,112 @@ fn a_hop_from_a_file_moved_is_held_by_the_base_s_edge_from_the_file_paired_with_
             .map(|step| (step.from.clone(), step.to.clone()))
             .collect::<Vec<_>>(),
         [("pkg/a.py".to_owned(), Node::File("pkg/c.py".to_owned()))]
+    );
+}
+
+/// Returns a graph of the source file `file` alone, in the unit `unit`,
+/// which writes the missing name `six.moves.urllib` at import.
+fn writing(file: &str, unit: &str) -> Graph {
+    Graph::new(files(&[file]), Vec::new(), vec![Unit::new(unit, &[file])])
+        .and_then(|graph| {
+            graph.with_missing(
+                vec![Missing {
+                    file: file.to_owned(),
+                    name: "six.moves.urllib".to_owned(),
+                    loads: Loads::AtImport,
+                    caught: false,
+                    in_a_module: false,
+                    installed: false,
+                }],
+                files(&[file]).into_iter().collect(),
+            )
+        })
+        .unwrap()
+}
+
+/// Returns the forbid of the source files, at `grain`, that says
+/// `direct = true` into `missing:`, up to `mentioned`.
+fn written(grain: Grain) -> Rule {
+    Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: Subject {
+                set: Selector::kind(Kind::Source),
+                grain,
+            },
+            to: Selector::missing(None),
+            forbids: Forbids::Naming,
+            avoiding: None,
+        },
+        followed: Followed::up_to(Point::Mentioned),
+        universe: Universe::Sources,
+    }
+}
+
+/// Returns the breach identity of the forbid of [`written`] by `member` of
+/// the missing name `six.moves.urllib`.
+fn writes(member: Member) -> Identity {
+    Identity::Forbid {
+        rule: "rule".to_owned(),
+        member,
+        reached: Node::Missing("six.moves.urllib".to_owned()),
+    }
+}
+
+/// A forbid's breach of a missing name whose file moved is owed across the move, the name as it is written.
+///
+/// Scenario: the source files are forbidden, with `direct = true`, to write `missing:`; a base where `pip/download.py` writes the missing name `six.moves.urllib` at import, and a head where the file is `src/pip/_internal/download.py`, which writes it too. The head is compared with the base across the move from the one path to the other, and with no move.
+///
+/// Expected behavior:
+/// - across the move, the head's breach of `src/pip/_internal/download.py` with `six.moves.urllib` is owed, and nothing is paid;
+/// - with no move, it is new, and the base's breach of `pip/download.py` is paid.
+#[test]
+fn a_missing_name_s_breach_whose_file_moved_is_owed_across_the_move() {
+    let (old, new) = ("pip/download.py", "src/pip/_internal/download.py");
+    let (base, head) = (writing(old, "pip"), writing(new, "pip"));
+    let rule = written(Grain::Files);
+    let of = |file: &str| writes(Member::File(file.to_owned()));
+
+    let across = compared(&rule, &base, &head, &Moves::of(&[(old, new)])).unwrap();
+    let apart = compared(&rule, &base, &head, &Moves::default()).unwrap();
+
+    assert_eq!(told(&across), (vec![(of(new), State::Owed)], vec![]));
+    assert_eq!(told(&apart), (vec![(of(new), State::New)], vec![of(old)]));
+}
+
+/// A hop into a missing name from a file that moved is held by the base's file paired with it, which writes the same name.
+///
+/// Scenario: the source files, at the grain of units, are forbidden with `direct = true` to write `missing:`; a base where `old/net.py`, in the unit `old`, writes `six.moves.urllib` at import, and a head where the file is `new/net.py`, in the unit `new`, which writes it too. The head is compared with the base across the move from the one path to the other, and with no move.
+///
+/// Expected behavior:
+/// - the breach of `new` with `six.moves.urllib` is new either way, by its member, and the breach of `old` is paid;
+/// - across the move it has no cause, since the base's `old/net.py` writes the same name; with no move, its cause is the hop from `new/net.py` into the name.
+#[test]
+fn a_hop_into_a_missing_name_from_a_file_moved_is_held_by_the_file_paired_with_it() {
+    let (old, new) = ("old/net.py", "new/net.py");
+    let (base, head) = (writing(old, "old"), writing(new, "new"));
+    let rule = written(Grain::Units);
+    let of = |unit: &str| writes(Member::Unit(unit.to_owned()));
+    let caused = |compared: &Compared| -> Vec<(File, Node)> {
+        compared
+            .head
+            .iter()
+            .flat_map(|stated| &stated.cause)
+            .map(|step| (step.from.clone(), step.to.clone()))
+            .collect()
+    };
+
+    let across = compared(&rule, &base, &head, &Moves::of(&[(old, new)])).unwrap();
+    let apart = compared(&rule, &base, &head, &Moves::default()).unwrap();
+
+    assert_eq!(
+        told(&across),
+        (vec![(of("new"), State::New)], vec![of("old")])
+    );
+    assert_eq!(told(&apart), told(&across));
+    assert_eq!(caused(&across), []);
+    assert_eq!(
+        caused(&apart),
+        [(new.to_owned(), Node::Missing("six.moves.urllib".to_owned()))]
     );
 }

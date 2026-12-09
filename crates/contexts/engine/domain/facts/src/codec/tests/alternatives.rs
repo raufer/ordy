@@ -368,7 +368,7 @@ const fn anchor(anchor: Anchor) -> u8 {
 /// Scenario: every alternative of `Values` and `Anchor` is encoded alone, and its first byte is read beside the index that this file's matches give it.
 ///
 /// Expected behavior:
-/// - the version that writes them is 2.2;
+/// - the version that writes them is 2.3;
 /// - `Values` writes 0 and 1, and `Anchor` 0 to 2, each its match's index.
 #[test]
 fn every_alternative_of_minor_2_s_sums_is_written_as_its_index() {
@@ -385,7 +385,7 @@ fn every_alternative_of_minor_2_s_sums_is_written_as_its_index() {
     seen.extend(valueses.iter().map(|value| (written(value), values(value))));
     seen.extend(anchors.map(|value| (written(&value), anchor(value))));
 
-    assert_eq!((VERSION.major, VERSION.minor), (2, 2));
+    assert_eq!((VERSION.major, VERSION.minor), (2, 3));
     let indices: Vec<u8> = seen.iter().map(|(_, index)| *index).collect();
     assert_eq!(indices, [0, 1, 0, 1, 2]);
     for (wrote, index) in &seen {

@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use fastrand::Rng;
+use ordy_graph::Fails;
 use ordy_graph::{BuildError, Builder, Certainty, Kind, Loads, Snapshot};
 
 /// The paths that a drawn graph takes its files from: names that differ
@@ -339,7 +340,7 @@ impl Content {
                 }
                 Given::Missing(at) => {
                     if let Some((path, name, loads)) = self.missing.get(at) {
-                        builder.missing(path, name, hop_word(*loads), None);
+                        builder.missing(path, name, hop_word(*loads), None, Fails::default());
                     }
                 }
             }

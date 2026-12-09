@@ -53,11 +53,20 @@ fn hop(graph: &Graph<'_, Head>, hop: &Hopped<Head>) -> Hop {
             graph.label(edge.mechanism).unwrap_or_default(),
         ),
         Hopped::External(edge) => (graph.external_line(*edge), graph::IMPORT_STATEMENT),
+        Hopped::Missing(missing) => (graph.written_line(*missing), graph::IMPORT_STATEMENT),
+    };
+    let imports = match hop {
+        Hopped::Missing(missing) => {
+            format!("missing:{}", graph.written(*missing).unwrap_or_default())
+        }
+        Hopped::File(_) | Hopped::External(_) => {
+            hop.to().map_or_else(String::new, |to| named(graph, to))
+        }
     };
     Hop {
         file: named(graph, Node::File(hop.from())),
         line: line.map(std::num::NonZeroU32::get),
-        imports: named(graph, hop.to()),
+        imports,
         sure: sure(hop.certainty()),
         when: word(hop.loads()),
         mechanism: mechanism.to_owned(),

@@ -10,7 +10,7 @@ use crate::rules::{
 };
 use crate::selector::Node;
 
-use super::super::hops::{edges, leaving, named, named_outside};
+use super::super::hops::{edges, leaving, named, named_outside, written};
 use super::{Found, judged, universe};
 
 /// The names of the external packages that the base names, then those that
@@ -112,6 +112,7 @@ fn cause(rule: &Rule, base: &Graph, names: &Names, breach: &Breach) -> Vec<Step>
     let steps = match (&breach.proof, &breach.identity) {
         (Proof::Chain(route), Identity::Forbid { reached, .. }) => match reached {
             Node::External(_) => hops(route, Node::External),
+            Node::Missing(_) => hops(route, Node::Missing),
             Node::File(_) => hops(route, Node::File),
         },
         (Proof::Cycle { there, back }, _) => {
@@ -128,6 +129,9 @@ fn cause(rule: &Rule, base: &Graph, names: &Names, breach: &Breach) -> Vec<Step>
             Node::External(new) => !out
                 .iter()
                 .any(|(file, old)| *file == step.from && paired(names, old, new)),
+            Node::Missing(name) => {
+                !written(base, &universe, point).contains(&(step.from.clone(), name.clone()))
+            }
         })
         .collect()
 }

@@ -107,6 +107,7 @@ fn node<R: Role>(modules: &Modules<'_, '_, R>, breach: &Breach<R>) -> Option<(No
     let reached = match reached {
         Forbidden::File(path) => Node::File(graph.file(path)?),
         Forbidden::Package(name) => Node::External(graph.external(name)?),
+        Forbidden::Missing(_) => return None,
     };
     Some((member, reached))
 }
@@ -122,12 +123,15 @@ fn chain<R: Role>(modules: &Modules<'_, '_, R>, proof: &Proof<R>) -> Vec<String>
     };
     match proof {
         Proof::Chain(witness) => std::iter::once(witness.start)
-            .chain(witness.hops.iter().map(graph::Hop::to))
+            .chain(witness.hops.iter().filter_map(graph::Hop::to))
             .map(name)
             .collect(),
-        Proof::Hop(hop) => vec![name(Node::File(hop.from())), name(hop.to())],
+        Proof::Hop(hop) => std::iter::once(Node::File(hop.from()))
+            .chain(hop.to())
+            .map(name)
+            .collect(),
         Proof::Cycle { there, .. } => std::iter::once(there.start)
-            .chain(there.hops.iter().map(graph::Hop::to))
+            .chain(there.hops.iter().filter_map(graph::Hop::to))
             .map(name)
             .collect(),
     }

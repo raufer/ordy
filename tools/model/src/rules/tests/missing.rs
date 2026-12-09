@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A forbid with `direct = true` into missing names, and a rule that holds them anywhere else, against 1.37, 1.38 and 6.7 of `docs/spec/rules.md` and 1.18 and 1.19 of `docs/spec/selector.md`.
+
+use crate::graph::Certainty::Certain;
+use crate::graph::{Followed, Graph, Kind, Loads, Missing, Point};
+use crate::rules::{
+    Breach, Forbids, Form, Identity, Member, Misplaced, OnUnits, Plain, Proof, Rule, Side, Subject,
+    Universe, Verdict, declared, judge, on_units,
+};
+use crate::selector::{Node, Selector};
+
+use super::given::{files, of_files, of_units};
+
+/// Returns the missing import of `name` from `file`, whose statements stand
+/// where `loads` says, not caught, looked up in no module and installed by
+/// no file on its way.
+fn import(file: &str, name: &str, loads: Loads) -> Missing {
+    Missing {
+        file: file.to_owned(),
+        name: name.to_owned(),
+        loads,
+        caught: false,
+        in_a_module: false,
+        installed: false,
+    }
+}
+
+/// Returns the graph of the files `a`, `b` and `c`, each with a module name
+/// and in the unit `u`: `a` writes `pkg.gone` at import, and `b` writes
+/// `pkg.types` for types only, a missing import that only `mentioned`
+/// reaches; `c` writes none.
+fn written() -> Graph {
+    Graph::new(
+        files(&["a", "b", "c"]),
+        Vec::new(),
+        vec![crate::graph::Unit::new("u", &["a", "b", "c"])],
+    )
+    .and_then(|graph| {
+        graph.with_missing(
+            vec![
+                import("a", "pkg.gone", Loads::AtImport),
+                import("b", "pkg.types", Loads::ForTypes),
+            ],
+            files(&["a", "b", "c"]).into_iter().collect(),
+        )
+    })
+    .unwrap()
+}
+
+/// Returns the forbid of the source files into `to`, saying `forbids` and
+/// following every edge up to `up_to`.
+fn forbid(to: Selector, forbids: Forbids, up_to: Point) -> Rule {
+    Rule {
+        id: "written".to_owned(),
+        form: Form::Forbid {
+            subject: Subject {
+                set: Selector::kind(Kind::Source),
+                grain: crate::rules::Grain::Files,
+            },
+            to,
+            forbids,
+            avoiding: None,
+        },
+        followed: Followed::up_to(up_to),
+        universe: Universe::Sources,
+    }
+}
+
+/// Returns the breach of the forbid `written` by the file `member` of the
+/// missing name `name`, proved by the file and the name.
+fn of_name(member: &str, name: &str) -> Breach {
+    Breach {
+        identity: Identity::Forbid {
+            rule: "written".to_owned(),
+            member: Member::File(member.to_owned()),
+            reached: Node::Missing(name.to_owned()),
+        },
+        proof: Proof::Chain(files(&[member, name])),
+        certainty: Certain,
+    }
+}
+
+/// A forbid with `direct = true` into `missing:` breaches where a member's file writes a missing name up to the rule's point, and a name written for types only is caught at `mentioned` alone.
+///
+/// Scenario: on the graph written by hand, the source files are forbidden, with `direct = true`, to write `missing:` up to `mentioned`, `loaded` and `at-import`, and `missing:pkg.types` up to `mentioned`.
+///
+/// Expected behavior:
+/// - up to `mentioned`, it is broken by `a` with `pkg.gone` and by `b` with `pkg.types`, each proved by the file and the name, certain;
+/// - up to `loaded` and `at-import`, by `a` with `pkg.gone` alone;
+/// - `missing:pkg.types` is broken by `b` alone.
+#[test]
+fn a_direct_forbid_breaches_where_a_member_writes_a_missing_name_up_to_its_point() {
+    let graph = written();
+    let judged = |to: Option<&str>, up_to| {
+        judge(
+            &forbid(Selector::missing(to), Forbids::Naming, up_to),
+            &graph,
+        )
+        .unwrap()
+    };
+
+    let mentioned = judged(None, Point::Mentioned);
+    let loaded = judged(None, Point::Loaded);
+    let at_import = judged(None, Point::AtImport);
+    let typing = judged(Some("pkg.types"), Point::Mentioned);
+
+    assert_eq!(
+        (mentioned.verdict, mentioned.breaches),
+        (
+            Verdict::Broken,
+            vec![of_name("a", "pkg.gone"), of_name("b", "pkg.types")]
+        )
+    );
+    assert_eq!(
+        [loaded.breaches, at_import.breaches],
+        [
+            vec![of_name("a", "pkg.gone")],
+            vec![of_name("a", "pkg.gone")]
+        ]
+    );
+    assert_eq!(typing.breaches, [of_name("b", "pkg.types")]);
+}
+
+/// Missing names are refused in every place of a rule but the second set of a forbid with `direct = true`, outside a walk.
+///
+/// Scenario: `missing:` stands in the second set of a forbid with `direct = true`, alone and inside a reach; in the second set of a forbid that judges reaching; in a subject; in a set to avoid; in a bound's count; and in a universe.
+///
+/// Expected behavior:
+/// - alone in a direct forbid it is read, and inside a reach it is refused there, as a walk;
+/// - each other place refuses it as the place where it stands;
+/// - a universe of `missing:` is no plain set.
+#[test]
+fn missing_names_are_refused_anywhere_but_a_direct_forbid_s_second_set() {
+    let every = || Selector::missing(None);
+    let into = |to, forbids| forbid(to, forbids, Point::Mentioned).misplaced();
+    let mut avoiding = forbid(every(), Forbids::Naming, Point::Mentioned);
+    if let Form::Forbid { avoiding: set, .. } = &mut avoiding.form {
+        *set = Some(every());
+    }
+    let mut counted = forbid(every(), Forbids::Naming, Point::Mentioned);
+    counted.form = Form::Bound {
+        subject: None,
+        count: every(),
+        side: Side::Upper,
+        limit: 0,
+    };
+    let mut subject = forbid(Selector::paths(&["a"]), Forbids::Naming, Point::Mentioned);
+    if let Form::Forbid { subject, .. } = &mut subject.form {
+        subject.set = every();
+    }
+
+    assert_eq!(into(every(), Forbids::Naming), None);
+    assert_eq!(
+        into(Selector::reach(every()), Forbids::Naming),
+        Some(Misplaced::Walk)
+    );
+    assert_eq!(into(every(), Forbids::Reaching), Some(Misplaced::Reaching));
+    assert_eq!(subject.misplaced(), Some(Misplaced::Subject));
+    assert_eq!(avoiding.misplaced(), Some(Misplaced::Avoiding));
+    assert_eq!(counted.misplaced(), Some(Misplaced::Count));
+    assert_eq!(Plain::of(&every()), None);
+}
+
+/// Missing names are no pattern, and the unit graph is never asked of a rule that holds them.
+///
+/// Scenario: the forbid into `missing:` is declared on a graph whose files write no missing name; then it is asked of the unit graph, at the grain of files and of units.
+///
+/// Expected behavior:
+/// - its declaration has no finding;
+/// - at either grain, it is judged on the graph alone.
+#[test]
+fn missing_names_are_no_pattern_and_are_judged_on_the_graph_alone() {
+    let rule = forbid(Selector::missing(None), Forbids::Naming, Point::Mentioned);
+    let mut of_unit = rule.clone();
+    if let Form::Forbid { subject, .. } = &mut of_unit.form {
+        *subject = of_units(&["a"]);
+    }
+    let mut of_file = rule.clone();
+    if let Form::Forbid { subject, .. } = &mut of_file.form {
+        *subject = of_files(&["a"]);
+    }
+    let none = Graph::new(files(&["a", "b"]), Vec::new(), Vec::new()).unwrap();
+
+    assert!(declared(&rule, &none).unwrap().is_empty());
+    assert_eq!(
+        [
+            on_units(&of_file, &written()).unwrap(),
+            on_units(&of_unit, &written()).unwrap()
+        ],
+        [OnUnits::FilesAlone, OnUnits::FilesAlone]
+    );
+}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! One import of a file as it is written: where it stands and when it loads, what it binds, and the dotted name that it is looked up by, read from the module name of its file (2.6, 2.18, 2.21 and 2.23 of `docs/spec/graph.md`).
 
-use facts::{Facts, Import, Imported, Origin, Within};
+use facts::{Facts, Import, Imported, Origin, Raised, Within};
 
 use super::codebase::LazyMode;
 use super::hop::{Made, hop_word};
@@ -27,6 +27,12 @@ pub(super) struct Statement<'given> {
     /// Where the statement starts in its file, which the imports of one
     /// statement share: what the statement is known by (2.18).
     pub(super) at: (u32, u32),
+    /// Whether the statement stands in a `try` clause that catches its
+    /// failure, with no body of a function or a method between the two,
+    /// as its file's facts say, where the failure raises
+    /// `ModuleNotFoundError` and where it raises a plain `ImportError`
+    /// (2.60).
+    pub(super) caught: [bool; 2],
 }
 
 /// What an import asks, written in a file of one module name: the dotted
@@ -162,6 +168,8 @@ impl<'given> Statement<'given> {
             in_a_body: within
                 .iter()
                 .any(|around| matches!(around, Within::Body(_))),
+            caught: [Raised::ModuleNotFoundError, Raised::ImportError]
+                .map(|raised| reader.facts.caught(import.within, raised)),
         }
     }
 }

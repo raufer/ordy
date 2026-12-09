@@ -106,6 +106,11 @@ fn given_at(graph: &Graph, node: &Node) -> usize {
             .iter()
             .position(|edge| edge.package == *package)
             .map(|at| at + graph.files().len()),
+        Node::Missing(name) => graph
+            .missing()
+            .iter()
+            .position(|import| import.name == *name)
+            .map(|at| at + graph.files().len() + graph.externals().len()),
     }
     .unwrap_or(usize::MAX)
 }

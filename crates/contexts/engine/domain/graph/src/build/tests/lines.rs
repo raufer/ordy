@@ -4,6 +4,7 @@
 use std::num::NonZeroU32;
 
 use super::given::STATEMENT;
+use crate::Fails;
 use crate::line::numbered as line;
 use crate::{Builder, Certainty, Graph, Head, Kind, Loads, Snapshot};
 
@@ -211,7 +212,7 @@ fn an_external_edge_and_a_missing_import_keep_their_least_line_or_none_at_each_h
                 builder.external("a.py", package, loads, line(number));
             }
             for (name, number) in missing {
-                builder.missing("a.py", name, loads, line(number));
+                builder.missing("a.py", name, loads, line(number), Fails::default());
             }
             builder.freeze().unwrap()
         };
@@ -277,7 +278,7 @@ fn what_a_file_keeps_of_one_package_and_of_one_missing_name_stands_by_hop_word_w
         builder.external("a.py", "numpy", loads, line(number));
     }
     for (loads, number) in missing {
-        builder.missing("a.py", "pkg.gone", loads, line(number));
+        builder.missing("a.py", "pkg.gone", loads, line(number), Fails::default());
     }
 
     let snapshot = builder.freeze().unwrap();

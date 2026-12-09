@@ -31,6 +31,7 @@ pub(super) fn bound(files: &[&str], imports: &[(&str, Import)], binds: &[(&str, 
             .iter()
             .map(|&(file, name)| Bound::on_line(file, name, BELOW))
             .collect(),
+        installs: Vec::new(),
     })
 }
 
@@ -118,6 +119,7 @@ fn each_import_gives_an_edge_to_the_file_it_names_and_to_each_package_on_the_way
         statement: None,
         line: NonZeroU32::MIN,
         binds: None,
+        caught: crate::written::Caught::Nothing,
     };
 
     let of = |import: &[Import]| {

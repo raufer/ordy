@@ -201,6 +201,7 @@ pub fn shown(
             .filter(|edge| followed.follows_out(edge))
             .map(|edge| (edge.loads, Certainty::Certain, IMPORT_STATEMENT.to_owned()))
             .min(),
+        Node::Missing(_) => None,
     }
     .map(|(loads, certainty, mechanism)| Hop {
         from: before.clone(),

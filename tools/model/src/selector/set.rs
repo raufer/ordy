@@ -20,6 +20,9 @@ pub enum Selector {
     Kind(Kind),
     /// The external package of this dotted name, and each under it (1.14).
     External(String),
+    /// The missing names that the graph's files write, of this dotted name
+    /// and under it, or every one where it is given none (1.16, 1.17).
+    Missing(Option<String>),
     /// The union of two sets (2.1).
     Union(Box<Self>, Box<Self>),
     /// The intersection of two sets (2.2).
@@ -70,6 +73,13 @@ impl Selector {
     #[must_use]
     pub fn external(name: &str) -> Self {
         Self::External(name.to_owned())
+    }
+
+    /// Returns the selector of the missing names under `name`, or of every
+    /// one where it is given none.
+    #[must_use]
+    pub fn missing(name: Option<&str>) -> Self {
+        Self::Missing(name.map(str::to_owned))
     }
 
     /// Returns the units of `set`.
@@ -170,7 +180,11 @@ impl Selector {
     #[must_use]
     pub fn names_a_member(&self) -> bool {
         match self {
-            Self::Paths(_) | Self::Unit(_) | Self::Kind(_) | Self::External(_) => false,
+            Self::Paths(_)
+            | Self::Unit(_)
+            | Self::Kind(_)
+            | Self::External(_)
+            | Self::Missing(_) => false,
             Self::Member | Self::Siblings => true,
             Self::Union(first, second)
             | Self::Intersection(first, second)

@@ -36,6 +36,9 @@ pub(super) enum Node {
     Unit(String),
     /// An external package, by its dotted name.
     External(String),
+    /// The missing names that files write, of a dotted name and under it,
+    /// or every one where it is given none.
+    Missing(Option<String>),
     /// A kind.
     Kind(Kind),
     /// The member in hand.
@@ -127,6 +130,7 @@ impl Selector {
             Node::Path(_)
             | Node::Unit(_)
             | Node::External(_)
+            | Node::Missing(_)
             | Node::Kind(_)
             | Node::Member
             | Node::Siblings
@@ -145,6 +149,7 @@ impl Selector {
             Node::External(name) => Some(name),
             Node::Path(_)
             | Node::Unit(_)
+            | Node::Missing(_)
             | Node::Kind(_)
             | Node::Member
             | Node::Siblings

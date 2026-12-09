@@ -144,7 +144,8 @@ impl Selector {
             within: Some(&files),
         };
         let set = asked.set(self.node())?;
-        Ok(Set::of_nodes(asked.nodes(set)))
+        let names = set.clone().into_missing();
+        Ok(Set::of_nodes(asked.nodes(set)).naming(names))
     }
 }
 
@@ -224,6 +225,20 @@ impl<'bytes, R: Role> Asked<'_, 'bytes, R> {
                         && self.entered(*package)
                 }),
             ),
+            Node::Missing(name) => {
+                let files = match self.within {
+                    Some(files) => files.iter().collect(),
+                    None => self.graph.files().collect::<Vec<_>>(),
+                };
+                let written = files
+                    .into_iter()
+                    .flat_map(|file| self.graph.writing_from(file));
+                let names = written.filter_map(|missing| self.graph.written(missing));
+                Set::of_missing(names.filter(|written| {
+                    name.as_deref()
+                        .is_none_or(|name| path::holds_package(name, written))
+                }))
+            }
             Node::Kind(kind) => Set::of_files(
                 self.graph
                     .files()

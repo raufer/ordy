@@ -33,7 +33,7 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
-use model::written::{External, Found, Missing, Rooted, read, writable};
+use model::written::{External, Found, Missing, Rooted, module_name, read, writable};
 use model::{Codebase, Edge, Import, Imported, Loads, Origin};
 
 use super::fields::{At, Fields, Value, list, table, text, texts, truth, word};
@@ -165,6 +165,7 @@ fn statement(
                     statement: Some(line),
                     line,
                     binds: None,
+                    caught: model::written::Caught::Nothing,
                 },
             )
         })
@@ -304,9 +305,14 @@ fn by_project(at: At<'_>, projects: &Value<'_>, files: &[String]) -> Result<Foun
     Ok(Found::Projects(found))
 }
 
-/// Returns the edges that the graph's `written` is read into, under its
-/// `roots` or by its `projects`, where the table gives them, or none where
-/// it gives none of the three; or a fault where it gives `written` with
+/// What a graph's `written` is read into: its edges, its missing imports
+/// with how each fails, and the files that have a module name.
+pub(crate) type Read = (Vec<Edge>, Vec<model::graph::Missing>, model::graph::Files);
+
+/// Returns what the graph's `written` is read into, under its `roots` or by
+/// its `projects`, where the table gives them, as [`Read`] gives it, or
+/// nothing where it gives none of the three; or a fault where it gives
+/// `written` with
 /// neither or with both, either without `written`, or `binds`, `external` or
 /// `missing` without them, where a statement cannot be read, or where the
 /// reading keeps other external packages or missing imports than
@@ -315,7 +321,7 @@ pub(crate) fn written(
     at: At<'_>,
     fields: &mut Fields<'_, '_>,
     files: &[String],
-) -> Result<Vec<Edge>, String> {
+) -> Result<Read, String> {
     let roots = fields.optional("roots");
     let projects = fields.optional("projects");
     let statements = fields.optional("written");
@@ -328,7 +334,7 @@ pub(crate) fn written(
         (roots, projects, other) => {
             let alone = roots.or(projects).or(other).map(|value| value.span().start);
             let Some(start) = alone.or(bound_at).or(external_at).or(missing_at) else {
-                return Ok(Vec::new());
+                return Ok(Read::default());
             };
             return Err(at.fault(
                 start,
@@ -337,12 +343,20 @@ pub(crate) fn written(
         }
     };
     let imports = placed(at, statements, files)?;
-    let reading = read(&Codebase {
+    let codebase = Codebase {
         files: files.to_vec(),
         found,
         imports,
         binds: bound,
-    });
+        installs: Vec::new(),
+    };
+    let reading = read(&codebase);
+    let named = files
+        .iter()
+        .filter(|file| module_name(file, &codebase).is_some())
+        .cloned()
+        .collect();
+    let fails = reading.missing_fails.clone();
     let read_external: Kept = reading
         .external
         .into_iter()
@@ -372,5 +386,18 @@ pub(crate) fn written(
             ));
         }
     }
-    Ok(reading.edges)
+    let missing = fails
+        .into_iter()
+        .map(
+            |(Missing { file, name, loads }, fails)| model::graph::Missing {
+                file,
+                name,
+                loads,
+                caught: fails.caught,
+                in_a_module: fails.in_a_module,
+                installed: fails.installed,
+            },
+        )
+        .collect();
+    Ok((reading.edges, missing, named))
 }

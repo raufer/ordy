@@ -104,7 +104,11 @@ pub fn holds(rule: &Rule) -> Holds {
 /// at the sign of the place where the name stands.
 fn reads(selector: &Selector, sign: Sign, members: &BTreeSet<Sign>, signs: &mut BTreeSet<Sign>) {
     match selector {
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) | Selector::External(_) => {}
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::External(_)
+        | Selector::Missing(_) => {}
         Selector::Member | Selector::Siblings => {
             signs.extend(members.iter().map(|member| match sign {
                 Sign::Positive => *member,

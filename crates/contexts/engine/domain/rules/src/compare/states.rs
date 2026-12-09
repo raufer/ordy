@@ -146,8 +146,8 @@ fn held(certainties: &Certainties<'_>, identities: &[Identity], certainty: Certa
 /// member at the grain of files, the file that it reaches and each member
 /// of an acyclic pair, read through `paired` into the other graph's file
 /// paired with it, an acyclic pair's members in the order of their new
-/// names; none where a file has none paired with it (7.12). A unit and an
-/// external package are named as they are.
+/// names; none where a file has none paired with it (7.12). A unit, an
+/// external package and a missing name are named as they are.
 fn named(identity: &Identity, paired: impl Fn(&str) -> Option<String>) -> Option<Identity> {
     let member = |member: &Member| match member {
         Member::File(path) => paired(path).map(Member::File),
@@ -164,6 +164,7 @@ fn named(identity: &Identity, paired: impl Fn(&str) -> Option<String>) -> Option
             reached: match reached {
                 Forbidden::File(path) => Forbidden::File(paired(path)?),
                 Forbidden::Package(name) => Forbidden::Package(name.clone()),
+                Forbidden::Missing(name) => Forbidden::Missing(name.clone()),
             },
         }),
         Identity::Acyclic {

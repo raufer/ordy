@@ -272,7 +272,7 @@ fn the_text_of_a_word_that_is_not_known_names_the_nearest_or_all_that_are() {
         ),
         (
             "x:a",
-            "0: `x` is no prefix of a selector. Write one of `unit`, `ext`, `kind`.",
+            "0: `x` is no prefix of a selector. Write one of `unit`, `ext`, `kind`, `missing`.",
         ),
     ]);
 }

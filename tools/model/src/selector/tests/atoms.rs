@@ -50,7 +50,7 @@ fn named(selector: &Selector) -> Vec<String> {
         Set::Files(nodes) => nodes
             .into_iter()
             .map(|node| match node {
-                Node::File(path) | Node::External(path) => path,
+                Node::File(path) | Node::External(path) | Node::Missing(path) => path,
             })
             .collect(),
         Set::Units(names) => names.into_iter().collect(),

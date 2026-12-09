@@ -1,49 +1,50 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The bytes of one small graph, written out by hand from the layout: the header, each entry of the table and each section. The seal is what another implementation of SHA-256, Python's `hashlib`, gives for the bytes written out here.
 
-use super::sample::{frozen, parts};
+use super::sample::{LOOKED_UP, frozen, parts};
 use crate::line::numbered as line;
-use crate::{Certainty, Edge, Given, Graph, Head, Kind, Loads, Section, Snapshot};
+use crate::{Certainty, Edge, Fails, Given, Graph, Head, Kind, Loads, Section, Snapshot};
 
 /// The seal of the small graph's snapshot.
-const SEAL: [u8; 8] = [0x40, 0x15, 0x61, 0x07, 0xdc, 0x1e, 0x8b, 0xb6];
+const SEAL: [u8; 8] = [0x16, 0x05, 0x9e, 0x01, 0x70, 0x85, 0xab, 0x78];
 
 /// Where each section of the small graph starts and how many bytes it
 /// holds, in the table's order: the first starts where the 28 bytes of the
-/// header and the 31 entries of 16 bytes end, at 524, and each next one
+/// header and the 32 entries of 16 bytes end, at 540, and each next one
 /// where the one before it ends.
-const TABLE: [(u64, u64); 31] = [
-    (524, 16),
+const TABLE: [(u64, u64); 32] = [
     (540, 16),
     (556, 16),
     (572, 16),
     (588, 16),
-    (604, 8),
-    (612, 8),
-    (620, 12),
-    (632, 12),
-    (644, 12),
-    (656, 8),
-    (664, 12),
-    (676, 16),
-    (692, 12),
-    (704, 12),
-    (716, 12),
-    (728, 16),
-    (744, 12),
-    (756, 12),
-    (768, 16),
-    (784, 12),
-    (796, 8),
-    (804, 3),
-    (807, 3),
-    (810, 2),
-    (812, 12),
-    (824, 30),
-    (854, 6),
-    (860, 9),
-    (869, 11),
-    (880, 16),
+    (604, 16),
+    (620, 8),
+    (628, 8),
+    (636, 12),
+    (648, 12),
+    (660, 12),
+    (672, 8),
+    (680, 12),
+    (692, 16),
+    (708, 12),
+    (720, 12),
+    (732, 12),
+    (744, 16),
+    (760, 12),
+    (772, 12),
+    (784, 16),
+    (800, 12),
+    (812, 8),
+    (820, 3),
+    (823, 3),
+    (826, 2),
+    (828, 2),
+    (830, 12),
+    (842, 30),
+    (872, 6),
+    (878, 9),
+    (887, 11),
+    (898, 16),
 ];
 
 /// Returns the whole snapshot of the small graph, written out: the
@@ -64,13 +65,13 @@ fn golden() -> Vec<u8> {
 
 /// A freeze writes the small graph as the bytes written out by hand.
 ///
-/// Scenario: the small graph of three files, five edges, two of them one edge row into a target set, two units, three dotted names that give something, two of them module names, three edges into two external packages and two missing imports, each with the line that it is given on or with none, is given to a builder out of its order, with one edge given as possible on one line and as certain on another, and frozen; the 896 bytes expected are the header, the table and the 31 sections written out in this file and in `sample.rs`.
+/// Scenario: the small graph of three files, five edges, two of them one edge row into a target set, two units, three dotted names that give something, two of them module names, three edges into two external packages and two missing imports, each with the line that it is given on or with none, and with how it fails, is given to a builder out of its order, with one edge given as possible on one line and as certain on another, and frozen; the 914 bytes expected are the header, the table and the 32 sections written out in this file and in `sample.rs`.
 ///
 /// Expected behavior:
-/// - the snapshot is 896 bytes;
+/// - the snapshot is 914 bytes;
 /// - its bytes are exactly the bytes written out;
-/// - the first entry of the table, at byte 28, is the numbers 524 and 16 in eight bytes each, the lowest byte first;
-/// - the first section, at byte 524, is the numbers 0, 4, 8 and 12 in four bytes each, the lowest byte first;
+/// - the first entry of the table, at byte 28, is the numbers 540 and 16 in eight bytes each, the lowest byte first;
+/// - the first section, at byte 540, is the numbers 0, 4, 8 and 12 in four bytes each, the lowest byte first;
 /// - the sections put together by the tests' own writer are the same bytes, seal included.
 #[test]
 fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
@@ -78,14 +79,14 @@ fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
 
     let snapshot = frozen();
 
-    assert_eq!(snapshot.as_bytes().len(), 896);
+    assert_eq!(snapshot.as_bytes().len(), 914);
     assert_eq!(snapshot.as_bytes(), expected);
     assert_eq!(
         snapshot.as_bytes()[28..44],
-        [0x0c, 0x02, 0, 0, 0, 0, 0, 0, 0x10, 0, 0, 0, 0, 0, 0, 0]
+        [0x1c, 0x02, 0, 0, 0, 0, 0, 0, 0x10, 0, 0, 0, 0, 0, 0, 0]
     );
     assert_eq!(
-        snapshot.as_bytes()[524..540],
+        snapshot.as_bytes()[540..556],
         [0, 0, 0, 0, 4, 0, 0, 0, 8, 0, 0, 0, 12, 0, 0, 0]
     );
     assert_eq!(parts().assembled(), expected);
@@ -93,7 +94,7 @@ fn a_freeze_writes_the_small_graph_as_the_bytes_written_out_by_hand() {
 
 /// The bytes written out by hand open as the small graph.
 ///
-/// Scenario: the 896 bytes written out are opened as a snapshot and read as a graph of the head, and each of its lists is read.
+/// Scenario: the 914 bytes written out are opened as a snapshot and read as a graph of the head, and each of its lists is read.
 ///
 /// Expected behavior:
 /// - the files are `a.py`, `b.py` and `t.py`, of the kinds source, source and test;
@@ -190,9 +191,30 @@ fn the_bytes_written_out_by_hand_open_as_the_small_graph() {
     assert_eq!((graph.missing_count(), missing(t).count()), (2, 0));
 }
 
+/// Each missing import of the bytes written out by hand fails as it was given.
+///
+/// Scenario: the bytes written out by hand are opened, and each missing import of `a.py` is asked how it fails.
+///
+/// Expected behavior:
+/// - the missing import at import is caught by nothing and looked up in no module, its byte 1;
+/// - the one later is caught, looked up in a module and raises a plain `ImportError`, its byte 6, though one of the two statements that gave it was looked up in none and raised `ModuleNotFoundError`.
+#[test]
+fn each_missing_import_of_the_bytes_written_out_by_hand_fails_as_it_was_given() {
+    let snapshot = Snapshot::open(golden()).unwrap();
+
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let a = graph.file("a.py").unwrap();
+    let fails: Vec<_> = graph
+        .missing_from(a)
+        .map(|missing| graph.missing_fails(missing))
+        .collect();
+    assert_eq!(fails, [Some(Fails::default()), Some(LOOKED_UP)]);
+}
+
 /// The bytes written out by hand open with the line that each edge, each edge into an external package and each missing import keeps.
 ///
-/// Scenario: the 896 bytes written out are opened as a snapshot and read as a graph of the head, and each edge that goes from a file, each edge into an external package and each missing import is asked its line, file by file.
+/// Scenario: the 914 bytes written out are opened as a snapshot and read as a graph of the head, and each edge that goes from a file, each edge into an external package and each missing import is asked its line, file by file.
 ///
 /// Expected behavior:
 /// - the five edges, in the order of the rows, keep the lines 9, 4, 7, none and none: the first is the line on which the edge was given as certain, and not 2, on which it was given as possible, and the last two are of one row;
@@ -228,7 +250,7 @@ fn the_bytes_written_out_by_hand_open_with_the_line_that_each_edge_keeps() {
 /// Scenario: the list of every section is read beside the order that the layout states, written out here.
 ///
 /// Expected behavior:
-/// - the list holds the 31 sections in the order written out, the 22 sections of numbers and then the 9 of bytes.
+/// - the list holds the 32 sections in the order written out, the 22 sections of numbers and then the 10 of bytes.
 #[test]
 fn the_table_names_the_sections_in_one_order_the_sections_of_numbers_first() {
     let listed = Section::ALL;
@@ -261,6 +283,7 @@ fn the_table_names_the_sections_in_one_order_the_sections_of_numbers_first() {
             Section::Kinds,
             Section::ExternalLoads,
             Section::MissingLoads,
+            Section::MissingFails,
             Section::PathText,
             Section::LabelText,
             Section::UnitNameText,

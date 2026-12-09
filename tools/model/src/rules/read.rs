@@ -165,7 +165,24 @@ fn proved(
         (Node::External(package), Forbids::Naming) => {
             naming_package((graph, cut), files, package, followed.up_to)
         }
+        (Node::Missing(name), Forbids::Naming) => writing(graph, files, name, followed.up_to),
+        (Node::Missing(_), Forbids::Reaching) => None,
     }
+}
+
+/// Returns the missing import by which a file of `files` writes the
+/// missing name `name` at a hop word that `point` includes, of those files
+/// the first by its path, as a chain of one hop into it (1.37); `None`
+/// where none writes it.
+fn writing(graph: &Graph, files: &Files, name: &str, point: Point) -> Option<Vec<File>> {
+    files
+        .iter()
+        .find(|file| {
+            graph.writing_names().any(|import| {
+                import.file == **file && import.name == name && point.includes(import.loads)
+            })
+        })
+        .map(|file| vec![file.clone(), name.to_owned()])
 }
 
 /// Returns whether the model carries the fault that judges no external

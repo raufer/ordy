@@ -6,8 +6,8 @@
 //! `verdict` (`kept`, `possibly broken` or `broken`) and its `breaches`. A
 //! breach is a table of the identity and the proof of its form, as section 2
 //! and 3 of the rules page give them, its `certainty`, and its `state` (`new`
-//! or `owed`) where the rule is compared: a forbid's `member`, `reached` and
-//! `chain`; an acyclic rule's `first`, `second`, `there` and `back`; a bound's
+//! or `owed`) where the rule is compared: a forbid's `member`, `reached` (a
+//! file's path, or `missing:` and a missing name) and `chain`; an acyclic rule's `first`, `second`, `there` and `back`; a bound's
 //! `member` where it has a subject, `count`, and `counted` for its upper side
 //! or `lacks` for its lower. A `[[selected]]` table names the graph `on`, the
 //! `selector` and the `files` it names, on the strict reading. A judgment
@@ -279,6 +279,15 @@ pub(crate) const fn name_of(side: Side) -> &'static str {
     }
 }
 
+/// Returns what a forbid's breach reaches as a case spells it: a missing
+/// name after `missing:`, and otherwise a file by its path.
+fn reached(spelled: &str) -> Node {
+    spelled.strip_prefix("missing:").map_or_else(
+        || Node::File(spelled.to_owned()),
+        |name| Node::Missing(name.to_owned()),
+    )
+}
+
 /// Returns the breach of `rule` that the table `value` gives, with its state
 /// and the cause that it states, if any, where the rule is compared
 /// `against` a graph.
@@ -295,7 +304,7 @@ fn breach(
             Identity::Forbid {
                 rule: id,
                 member: member(at, fields.required("member")?, subject.grain)?,
-                reached: Node::File(text(at, fields.required("reached")?)?),
+                reached: reached(&text(at, fields.required("reached")?)?),
             },
             Proof::Chain(texts(at, fields.required("chain")?)?),
         ),

@@ -124,8 +124,8 @@ pub fn moved(base: &Graph, head: &Graph, moves: &Moves) -> Moved {
 /// of files, the file that it reaches, each member of an acyclic pair and a
 /// bound's member, read through `path` into the other graph's file paired
 /// with it, an acyclic pair's members in the order of their new names;
-/// none where a file has no file paired with it (7.12). A unit and an
-/// external package are named as they are.
+/// none where a file has no file paired with it (7.12). A unit, an external
+/// package and a missing name are named as they are.
 #[must_use]
 pub fn named(identity: &Identity, path: impl Fn(&str) -> Option<String>) -> Option<Identity> {
     let member = |member: &Member| match member {
@@ -143,6 +143,7 @@ pub fn named(identity: &Identity, path: impl Fn(&str) -> Option<String>) -> Opti
             reached: match reached {
                 Node::File(file) => Node::File(path(file)?),
                 Node::External(name) => Node::External(name.clone()),
+                Node::Missing(name) => Node::Missing(name.clone()),
             },
         }),
         Identity::Acyclic {

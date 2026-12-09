@@ -75,6 +75,7 @@ fn codebase(files: &[&str], roots: &[&str]) -> Codebase {
         found: Found::Given(owned(roots)),
         imports: Vec::new(),
         binds: Vec::new(),
+        installs: Vec::new(),
     }
 }
 

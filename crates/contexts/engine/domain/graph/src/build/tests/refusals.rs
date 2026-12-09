@@ -4,6 +4,16 @@
 use super::given::{edge, labelled};
 use crate::build::intern::Interner;
 use crate::{BuildError, Builder, Graph, Head, Kind, Loads, Snapshot};
+use crate::{Fails, Raised};
+
+/// How a missing import fails where nothing catches it and it is looked up
+/// in no module.
+const NONE: Fails = Fails {
+    caught: false,
+    in_a_module: false,
+    raised: Raised::ModuleNotFoundError,
+    installed: false,
+};
 
 /// A content that makes no graph: what gives it to a builder, and the
 /// refusal that a freeze owes it.
@@ -100,8 +110,8 @@ fn external_edges_of_strangers(builder: &mut Builder) {
 
 /// Gives `builder` missing imports of `z.py` and of `a.py`, no files.
 fn missing_imports_of_strangers(builder: &mut Builder) {
-    builder.missing("z.py", "gone", Loads::AtImport, None);
-    builder.missing("a.py", "gone", Loads::AtImport, None);
+    builder.missing("z.py", "gone", Loads::AtImport, None, NONE);
+    builder.missing("a.py", "gone", Loads::AtImport, None, NONE);
 }
 
 /// Gives `builder` two dotted names whose parents give nothing, `z.y`
@@ -124,9 +134,9 @@ fn packages_that_are_no_import_roots(builder: &mut Builder) {
 /// one of `z.py`, then `z..y` and `b..c` of `a.py`.
 fn missing_imports_that_are_none(builder: &mut Builder) {
     four_files(builder);
-    builder.missing("z.py", "a..b", Loads::AtImport, None);
-    builder.missing("a.py", "z..y", Loads::AtImport, None);
-    builder.missing("a.py", "b..c", Loads::AtImport, None);
+    builder.missing("z.py", "a..b", Loads::AtImport, None, NONE);
+    builder.missing("a.py", "z..y", Loads::AtImport, None, NONE);
+    builder.missing("a.py", "b..c", Loads::AtImport, None, NONE);
 }
 
 /// Each thing that makes no graph is refused with its own error, which names what comes first in order.
@@ -199,7 +209,7 @@ fn each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order() {
         for _ in 0..2 {
             edge(builder, "a.py", "a.py");
             builder.external("a.py", "requests", Loads::AtImport, None);
-            builder.missing("a.py", "ns.gone", Loads::AtImport, None);
+            builder.missing("a.py", "ns.gone", Loads::AtImport, None, NONE);
             builder.gives("a", "a.py");
             builder.package("ns");
         }
@@ -239,8 +249,8 @@ fn faults(builder: &mut Builder, first: usize, last: usize) {
         |builder| builder.package("lone.part"),
         |builder| builder.external("nowhere.py", "requests", Loads::AtImport, None),
         |builder| builder.external("a.py", "two.parts", Loads::AtImport, None),
-        |builder| builder.missing("nowhere.py", "gone", Loads::AtImport, None),
-        |builder| builder.missing("a.py", "gone", Loads::AtImport, None),
+        |builder| builder.missing("nowhere.py", "gone", Loads::AtImport, None, NONE),
+        |builder| builder.missing("a.py", "gone", Loads::AtImport, None, NONE),
         |builder| {
             for label in 0..=65_536 {
                 let label = label.to_string();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the names of a graph are held to at the freeze: the dotted names that give something closed under their parents, an import root one part that gives nothing, and a missing import's name one that names nothing.
 
+use crate::Fails;
 use crate::{BuildError, Builder, Kind, Loads};
 
 /// Returns a builder of the file `a.py`, whose module name is `a`, and of
@@ -109,7 +110,7 @@ fn an_external_package_named_by_several_parts_that_give_something_is_refused() {
 fn a_missing_import_whose_name_is_none_is_refused() {
     let missing = |name: &str| {
         let mut builder = named();
-        builder.missing("a.py", name, Loads::AtImport, None);
+        builder.missing("a.py", name, Loads::AtImport, None, Fails::default());
         builder.freeze().err()
     };
 

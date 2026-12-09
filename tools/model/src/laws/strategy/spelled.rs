@@ -89,6 +89,8 @@ fn written(
         }
         Selector::Unit(name) => Some((format!("unit:{}", held(random, name)?), None)),
         Selector::External(name) => Some((format!("ext:{}", held(random, name)?), None)),
+        Selector::Missing(None) => Some(("missing:".to_owned(), None)),
+        Selector::Missing(Some(name)) => Some((format!("missing:{}", held(random, name)?), None)),
         Selector::Kind(_) | Selector::Member => {
             crate::selector::canonical(selector).map(|text| (text, None))
         }

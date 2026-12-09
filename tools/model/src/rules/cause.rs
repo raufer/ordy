@@ -51,6 +51,7 @@ pub fn steps(breach: &Breach) -> Vec<Step> {
     match (&breach.proof, &breach.identity) {
         (Proof::Chain(route), Identity::Forbid { reached, .. }) => match reached {
             Node::External(_) => hops(route, Node::External),
+            Node::Missing(_) => hops(route, Node::Missing),
             Node::File(_) => hops(route, Node::File),
         },
         (Proof::Cycle { there, back }, _) => {
@@ -109,6 +110,11 @@ pub fn cause(
                     rule.followed.follows_out(edge)
                 };
                 edge.file == from && packages.pairs(&edge.package, package) && followed
+            }),
+            Node::Missing(name) => graph.writing_names().any(|import| {
+                import.file == from
+                    && import.name == *name
+                    && rule.followed.up_to.includes(import.loads)
             }),
         }
     };
@@ -183,6 +189,7 @@ pub fn joined(
                 Node::File(file) => files
                     .base(file)
                     .is_some_and(|file| nodes.contains(&Node::File(file.to_owned()))),
+                Node::Missing(_) => nodes.contains(reached),
                 Node::External(name) => nodes.iter().any(
                     |node| matches!(node, Node::External(package) if packages.pairs(package, name)),
                 ),
@@ -192,7 +199,7 @@ pub fn joined(
                 Proof::Chain(route) => {
                     let last = match reached {
                         Node::File(_) => route.len().saturating_sub(1),
-                        Node::External(_) => route.len(),
+                        Node::External(_) | Node::Missing(_) => route.len(),
                     };
                     route.get(1..last).is_some_and(|steps| {
                         steps

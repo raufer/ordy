@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The cause of a new breach: each hop of its proof whose edge the base does not hold as the rule follows it, on the base's graph of the rule's universe and on the reading that found the breach, read through the alignment (7.8 of `docs/spec/rules.md`).
 
-use graph::{Alignment, Base, Followed, Head, Hop, IMPORT_STATEMENT, Packages, View};
+use graph::{
+    Alignment, Base, Followed, Head, Hop, IMPORT_STATEMENT, MissingAt, Packages, Point, View,
+};
 
 use crate::breach::{Breach, Proof};
 use crate::judge::Asked;
@@ -35,7 +37,8 @@ impl<'a> Causes<'a> {
     /// the breach's certainty, which is the positive places' certainty of
     /// the reading that found it, and following what the rule follows, or
     /// for a forbid with `direct = true` the edges by an import statement
-    /// up to its point (7.8, 1.13).
+    /// up to its point, and a hop into a missing name held where the base
+    /// writes it too (7.8, 1.13, 1.37).
     pub(super) fn of(&mut self, rule: &Rule, breach: &Breach<Head>) -> Vec<Hop<Head>> {
         let universe = self.asked.universe(&rule.universe);
         let naming = matches!(
@@ -51,14 +54,36 @@ impl<'a> Causes<'a> {
             rule.followed.clone()
         };
         let view = self.asked.view(universe, breach.certainty, &followed);
+        let point = rule.followed.point();
         let hops: Vec<Hop<Head>> = match &breach.proof {
             Proof::Chain(witness) => witness.hops.clone(),
             Proof::Hop(hop) => vec![*hop],
             Proof::Cycle { there, back } => there.hops.iter().chain(&back.hops).copied().collect(),
         };
         hops.into_iter()
-            .filter(|hop| !self.holds(&view, hop))
+            .filter(|hop| match hop {
+                Hop::Missing(missing) => !self.writes(universe, point, *missing),
+                Hop::File(_) | Hop::External(_) => !self.holds(&view, hop),
+            })
             .collect()
+    }
+
+    /// Returns whether the base writes what `missing`, a missing import of
+    /// the head, writes: a missing import by which the base's file paired
+    /// with its file (7.11), a file of the universe asked as `universe`,
+    /// writes the same missing name at a hop word that `point` includes
+    /// (7.8).
+    fn writes(&self, universe: usize, point: Point, missing: MissingAt<Head>) -> bool {
+        let (base, head) = (self.aligned.base(), self.aligned.head());
+        let Some(from) = self.aligned.base_file(missing.from) else {
+            return false;
+        };
+        let judged = self.asked.holds(universe, from);
+        let name = head.written(missing);
+        judged
+            && base
+                .writing_from(from)
+                .any(|held| point.includes(held.loads) && base.written(held) == name)
     }
 
     /// Returns whether `view`, of the base, holds `hop`, a hop of the head:
@@ -81,6 +106,7 @@ impl<'a> Causes<'a> {
                 view.externals_from(from)
                     .any(|held| self.packages.pairs(held.package, edge.package))
             }),
+            Hop::Missing(_) => false,
         }
     }
 }

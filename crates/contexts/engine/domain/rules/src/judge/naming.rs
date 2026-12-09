@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A forbid with `direct = true`, judged by one edge of an import statement: by the edges into its second set, where one set serves every member, so that a subject of many members costs what its second set's importers cost (1.13, 1.14 and 3.1 of `docs/spec/rules.md`).
+//! A forbid with `direct = true`, judged by one edge of an import statement: by the edges into its second set, where one set serves every member, so that a subject of many members costs what its second set's importers cost; and by the missing imports by which its members' files write a missing name of the second set (1.13, 1.14, 1.37 and 3.1 of `docs/spec/rules.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Cut, Edge, External, ExternalId, FileId, Followed, Hop, IMPORT_STATEMENT, Role, View};
+use graph::{
+    Cut, Edge, External, ExternalId, FileId, Followed, Hop, IMPORT_STATEMENT, MissingAt, Point,
+    Role, View,
+};
 
 use super::Reading;
 use super::asked::Asked;
@@ -95,7 +98,74 @@ pub(super) fn found<R: Role>(
                 };
                 Some((identity, Proof::Hop(Hop::External(edge))))
             });
-    files.chain(packages).collect()
+    files
+        .chain(packages)
+        .chain(missing(asked, rule, ask))
+        .collect()
+}
+
+/// Returns the breaches of `rule`, as `ask` asks it, of missing names: each
+/// member and missing name of its second set that a file of the member
+/// writes up to the rule's point, proved by the missing import that
+/// [`written`] gives (1.37).
+fn missing<R: Role>(asked: &Asked<'_, R>, rule: &Rule, ask: &Ask<R>) -> Vec<(Identity, Proof<R>)> {
+    let written = written(asked, ask, rule.followed.point());
+    written
+        .into_iter()
+        .filter_map(|((member, name), at)| {
+            let held = ask.members.get(member)?;
+            let identity = Identity::Forbid {
+                rule: rule.id.clone(),
+                member: held.member.clone(),
+                reached: Forbidden::Missing(name.to_owned()),
+            };
+            Some((identity, Proof::Hop(Hop::Missing(at))))
+        })
+        .collect()
+}
+
+/// Returns, for each member of `ask` and each missing name of its second
+/// set that a file of it writes at a hop word that `point` includes, the
+/// missing import by which it writes it: of the member's files, the first
+/// by its path, and of its missing imports of the name the first by its
+/// hop word (1.37). A missing name is reached by no edge, so no cut holds
+/// one; nothing is asked where no second set holds one.
+fn written<'bytes, R: Role>(
+    asked: &Asked<'bytes, R>,
+    ask: &Ask<R>,
+    point: Point,
+) -> BTreeMap<(usize, &'bytes str), MissingAt<R>> {
+    let graph = asked.graph();
+    let names =
+        |set: &graph::Set<R>| -> BTreeSet<String> { set.missing().map(str::to_owned).collect() };
+    let wanted: Vec<BTreeSet<String>> = match &ask.target {
+        Target::Static(set) => {
+            let one = asked.get(*set).map_or_else(BTreeSet::new, names);
+            vec![one; ask.members.len()]
+        }
+        Target::PerMember(sets) => sets.iter().map(names).collect(),
+        Target::Members => Vec::new(),
+    };
+    let mut written: BTreeMap<(usize, &'bytes str), MissingAt<R>> = BTreeMap::new();
+    for ((at, held), wanted) in ask.members.iter().enumerate().zip(&wanted) {
+        if wanted.is_empty() {
+            continue;
+        }
+        for file in &held.files {
+            for import in graph.writing_from(*file) {
+                let Some(name) = graph.written(import) else {
+                    continue;
+                };
+                if point.includes(import.loads) && wanted.contains(name) {
+                    let first = written.entry((at, name)).or_insert(import);
+                    if (import.from, import.loads) < (first.from, first.loads) {
+                        *first = import;
+                    }
+                }
+            }
+        }
+    }
+    written
 }
 
 /// Returns, for each member of `ask` and each external package of its

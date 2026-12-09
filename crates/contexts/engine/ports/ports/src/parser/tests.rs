@@ -37,6 +37,8 @@ fn saying(extractor: u32, parse: ParseStatus) -> Facts {
         pytest_plugins: Vec::new(),
         pragmas: Vec::new(),
         folded: Vec::new(),
+        catching: Vec::new(),
+        installs: false,
     }
 }
 

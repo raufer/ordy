@@ -84,7 +84,8 @@ fn test_files(
 /// label; one given no hop word loads at import, and one given no label is
 /// known by an import statement. A graph given as its codebase is written
 /// gives `roots` and `written` too, as `written.rs` reads them, and its
-/// edges are those read from its statements beside any that it lists. A
+/// edges are those read from its statements beside any that it lists, with
+/// the missing imports that they write and the files' module names. A
 /// graph that says `kinds = "read"` states the test files that its paths
 /// give, and no other.
 fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
@@ -126,7 +127,8 @@ fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
             edges.push(Edge::known(from, to, certainty, when, mechanism));
         }
     }
-    edges.extend(written(at, &mut fields, &files)?);
+    let (read, missing, named) = written(at, &mut fields, &files)?;
+    edges.extend(read);
     let mut units = Vec::new();
     if let Some(given) = fields.optional("units") {
         for (name, held) in table(at, given)? {
@@ -140,6 +142,7 @@ fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
     fields.done()?;
     Graph::new(files, edges, units)
         .and_then(|graph| graph.with_tests(tests))
+        .and_then(|graph| graph.with_missing(missing, named))
         .map_err(|malformed| {
             at.fault(
                 listed.span().start,

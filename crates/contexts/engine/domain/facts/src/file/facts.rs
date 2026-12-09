@@ -3,7 +3,8 @@
 //! and lists, each in the order that the file writes it; then what minor 1
 //! of the codec appends: its dotted strings, its chains, what pytest reads
 //! of it, and its pragmas; then what minor 2 appends: the values of its
-//! computed strings.
+//! computed strings; then what minor 3 appends: the `try` clauses whose
+//! statements catch an import's failure.
 
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +17,7 @@ use super::names::Names;
 use super::pragma::Pragma;
 use super::pytest::{Fixture, Request};
 use super::string::Literal;
-use super::within::{Enclosure, Within};
+use super::within::{Body, Catching, Clause, Enclosure, Guard, Raised, Within};
 
 /// Holds what one file says, as written, from its bytes and its extractor
 /// alone.
@@ -24,10 +25,10 @@ use super::within::{Enclosure, Within};
 /// Each list is in the order that the file writes its items, so that the
 /// same bytes give the same facts whatever reads them, and in whatever
 /// order a tree's files are read. The lists from `strings` to `pragmas` are
-/// those that minor 1 of the codec appends, and `folded` the one that minor 2
-/// appends: facts read from the bytes of an earlier minor hold none of what
-/// a later one appends, and are not [`Facts::whole`] for an extractor that
-/// reads them.
+/// those that minor 1 of the codec appends, `folded` the one that minor 2
+/// appends, and `catching` the one that minor 3 appends: facts read from the
+/// bytes of an earlier minor hold none of what a later one appends, and are
+/// not [`Facts::whole`] for an extractor that reads them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Facts {
     /// What read the file, which bytes, and how far.
@@ -65,6 +66,20 @@ pub struct Facts {
     /// Each computed string's values that may name a module or a package,
     /// once for each anchor and value in each innermost enclosure.
     pub folded: Vec<Folded>,
+    /// Each enclosure that is the `try` clause of a statement one of whose
+    /// handlers catches an import's failure, in the order of their indices,
+    /// with which failures it catches: every one for a handler with no type
+    /// or whose type is the built-in `ImportError`, `Exception` or
+    /// `BaseException`, or a tuple of classes that holds one; those that
+    /// raise `ModuleNotFoundError` alone for one that names it alone.
+    pub catching: Vec<Catching>,
+    /// Whether the file **installs** names at load: whether its text writes,
+    /// anywhere in it, to `sys.modules`, `sys.meta_path` or `sys.path_hooks`,
+    /// by an assignment to an item, `setdefault`, `update`, `__setitem__`,
+    /// `append`, `insert`, `extend` or `+=`, through the `sys` that it
+    /// imports or a name that it binds to one of the three. Such a file may
+    /// make a module that no file gives (2.62 of `docs/spec/graph.md`).
+    pub installs: bool,
 }
 
 impl Facts {
@@ -102,6 +117,8 @@ impl Facts {
     ///     pytest_plugins: Vec::new(),
     ///     pragmas: Vec::new(),
     ///     folded: Vec::new(),
+    ///     catching: Vec::new(),
+    ///     installs: false,
     /// };
     ///
     /// assert_eq!(facts.within(Some(1)), [&class, &Within::Guard(Guard::If)]);
@@ -123,6 +140,86 @@ impl Facts {
         }
         chain.reverse();
         chain
+    }
+
+    /// Returns whether a statement whose innermost enclosure is `innermost`,
+    /// as a definition or an import names it, is caught where its failure
+    /// raises `raised`: it stands in a `try` clause of [`Facts::catching`]
+    /// that catches that class, with no body of a function or a method
+    /// between the two, since such a body runs when it is called and not
+    /// while the clause runs. A statement at the top level of its module is
+    /// caught by nothing, and so is one whose enclosures the facts do not
+    /// hold.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_facts::{Body, Catches, Catching, Clause, ContentId, Enclosure, Extractor, Facts, Guard, Header, ParseStatus, Raised, Within};
+    ///
+    /// let attempt = Within::Guard(Guard::Try(Clause::Try { finally: false }));
+    /// let function = Within::Body(Body::Function { name: "load".to_owned() });
+    /// let facts = Facts {
+    ///     header: Header {
+    ///         extractor: Extractor::new(1),
+    ///         content: ContentId::of(b""),
+    ///         parse: ParseStatus::Valid,
+    ///         caps: Vec::new(),
+    ///     },
+    ///     enclosures: vec![
+    ///         Enclosure { within: attempt, inside: None },
+    ///         Enclosure { within: Within::Guard(Guard::If), inside: Some(0) },
+    ///         Enclosure { within: function, inside: Some(0) },
+    ///     ],
+    ///     definitions: Vec::new(),
+    ///     imports: Vec::new(),
+    ///     lazy_modules: Vec::new(),
+    ///     all: Vec::new(),
+    ///     strings: Vec::new(),
+    ///     chains: Vec::new(),
+    ///     fixtures: Vec::new(),
+    ///     requests: Vec::new(),
+    ///     pytest_plugins: Vec::new(),
+    ///     pragmas: Vec::new(),
+    ///     folded: Vec::new(),
+    ///     catching: vec![Catching { clause: 0, catches: Catches::ModuleNotFoundError }],
+    ///     installs: false,
+    /// };
+    ///
+    /// assert!(facts.caught(Some(1), Raised::ModuleNotFoundError));
+    /// assert!(!facts.caught(Some(1), Raised::ImportError));
+    /// assert!(!facts.caught(Some(2), Raised::ModuleNotFoundError));
+    /// assert!(!facts.caught(None, Raised::ModuleNotFoundError));
+    /// ```
+    #[must_use]
+    pub fn caught(&self, innermost: Option<u32>, raised: Raised) -> bool {
+        let mut at = innermost;
+        while let Some(index) = at {
+            let held = usize::try_from(index)
+                .ok()
+                .and_then(|index| self.enclosures.get(index));
+            let Some(enclosure) = held else {
+                return false;
+            };
+            match &enclosure.within {
+                Within::Body(Body::Function { .. } | Body::Method { .. }) => return false,
+                Within::Guard(Guard::Try(Clause::Try { .. })) if self.catches(index, raised) => {
+                    return true;
+                }
+                Within::Body(Body::Class { .. }) | Within::Guard(_) => {}
+            }
+            at = enclosure.inside.filter(|inside| *inside < index);
+        }
+        false
+    }
+
+    /// Returns whether the `try` clause at `index` among the enclosures
+    /// catches a failure that raises `raised`.
+    fn catches(&self, index: u32, raised: Raised) -> bool {
+        self.catching
+            .binary_search_by_key(&index, |catching| catching.clause)
+            .ok()
+            .and_then(|at| self.catching.get(at))
+            .is_some_and(|catching| catching.catches.covers(raised))
     }
 
     /// Returns whether the facts are the whole of what `extractor` reads of

@@ -21,7 +21,7 @@ mod tests;
 pub use edges::{
     Certainty, EVERY, Edge, Edges, External, Followed, IMPORT_STATEMENT, Loads, Mechanism, Point,
 };
-pub use given::{File, Files, Graph, Kind, Malformed, Unit};
+pub use given::{File, Files, Graph, Kind, Malformed, Missing, Unit};
 pub use route::{
     chain, chain_avoiding, components, dependents, dependents_avoiding, importers, imports, reach,
     reach_avoiding,

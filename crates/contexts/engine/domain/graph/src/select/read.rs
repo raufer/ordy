@@ -234,6 +234,11 @@ impl<'text> Reader<'text> {
                 name if name.split('.').any(str::is_empty) => Err(Reason::NotDotted.at(taken.at)),
                 name => Ok(Node::External(name)),
             },
+            "missing" if rest.is_empty() && !self.quoted_at(taken.end) => Ok(Node::Missing(None)),
+            "missing" => match self.name(rest, taken.end)? {
+                name if name.split('.').any(str::is_empty) => Err(Reason::NotDotted.at(taken.at)),
+                name => Ok(Node::Missing(Some(name))),
+            },
             "kind" => match rest {
                 "source" => Ok(Node::Kind(Kind::Source)),
                 "test" => Ok(Node::Kind(Kind::Test)),
@@ -246,6 +251,12 @@ impl<'text> Reader<'text> {
             "changed" => Err(Reason::Changed.at(taken.at)),
             other => Err(Reason::unknown(Place::Prefix, other).at(taken.at)),
         }
+    }
+
+    /// Returns whether a word in double quotes stands at the byte `end`,
+    /// against the prefix before it.
+    fn quoted_at(&self, end: usize) -> bool {
+        matches!(self.next.word, Word::Quoted(_)) && self.next.at == end
     }
 
     /// Returns the name that follows a prefix: `rest`, or what stands in

@@ -20,7 +20,11 @@ const RANGES: [Range<u64>; 3] = [0..300, 0..1000, 0..2000];
 fn names_a_member_at_a_negative_place(selector: &Selector, sign: Sign) -> bool {
     match selector {
         Selector::Member | Selector::Siblings => sign == Sign::Negative,
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) | Selector::External(_) => false,
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::External(_)
+        | Selector::Missing(_) => false,
         Selector::Union(one, other) | Selector::Intersection(one, other) => {
             names_a_member_at_a_negative_place(one, sign)
                 || names_a_member_at_a_negative_place(other, sign)
@@ -46,7 +50,8 @@ fn reads_the_graph(selector: &Selector) -> bool {
         | Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
-        | Selector::External(_) => false,
+        | Selector::External(_)
+        | Selector::Missing(_) => false,
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => reads_the_graph(one) || reads_the_graph(other),
@@ -373,6 +378,7 @@ fn parts(selector: &Selector) -> [u64; 5] {
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => [0, 0, 1, 0, 0],
         Selector::Union(one, other)

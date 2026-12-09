@@ -24,13 +24,17 @@ pub enum OnUnits {
 }
 
 /// Returns what the unit graph of `graph` shows of `rule`: the unit graph of
-/// the graph of its universe (6.5).
+/// the graph of its universe (6.5), and nothing where the rule holds
+/// missing names, which the unit graph holds none of (6.7).
 ///
 /// # Errors
 ///
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand.
 pub fn on_units(rule: &Rule, graph: &Graph) -> Result<OnUnits, Unbound> {
+    if rule.holds_missing() {
+        return Ok(OnUnits::FilesAlone);
+    }
     match holds(rule) {
         Holds::OnSmaller | Holds::OnBoth => {
             let found = read(rule, &unit_graph(&rule.universe.of(graph)), strict())?;

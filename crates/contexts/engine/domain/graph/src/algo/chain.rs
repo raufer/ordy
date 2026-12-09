@@ -2,7 +2,7 @@
 //! The witness from one set to another: the chain on the certain graph followed, and else on the possible one, each hop the first edge that joins its two nodes (3.5, 3.6 and 3.11 to 3.18 of `docs/spec/graph.md`).
 
 use crate::edge::{Certainty, Edge, Loads};
-use crate::graph::{External, Graph};
+use crate::graph::{External, Graph, MissingAt};
 use crate::id::{ExternalId, FileId, Role};
 use crate::row::Row;
 use crate::select::Set;
@@ -23,7 +23,8 @@ pub enum Node<R: Role> {
     External(ExternalId<R>),
 }
 
-/// One hop of a chain: the edge that it shows (3.11, 3.17).
+/// One hop of a chain: the edge that it shows (3.11, 3.17); or the missing
+/// import that a breach of missing names shows, which no chain holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hop<R: Role> {
     /// An edge from a file to a file.
@@ -31,6 +32,9 @@ pub enum Hop<R: Role> {
     /// An edge from a file into an external package, which is certain and
     /// by an import statement.
     External(External<R>),
+    /// A missing import by which a file writes a missing name (1.16 of
+    /// `docs/spec/selector.md`), which is certain and goes to no node.
+    Missing(MissingAt<R>),
 }
 
 impl<R: Role> Hop<R> {
@@ -40,15 +44,18 @@ impl<R: Role> Hop<R> {
         match self {
             Self::File(edge) => edge.from,
             Self::External(edge) => edge.from,
+            Self::Missing(missing) => missing.from,
         }
     }
 
-    /// Returns the node that the hop reaches.
+    /// Returns the node that the hop reaches; none for a missing import,
+    /// since a missing name is no node of the graph.
     #[must_use]
-    pub const fn to(&self) -> Node<R> {
+    pub const fn to(&self) -> Option<Node<R>> {
         match self {
-            Self::File(edge) => Node::File(edge.to),
-            Self::External(edge) => Node::External(edge.package),
+            Self::File(edge) => Some(Node::File(edge.to)),
+            Self::External(edge) => Some(Node::External(edge.package)),
+            Self::Missing(_) => None,
         }
     }
 
@@ -57,7 +64,7 @@ impl<R: Role> Hop<R> {
     pub const fn certainty(&self) -> Certainty {
         match self {
             Self::File(edge) => edge.certainty,
-            Self::External(_) => Certainty::Certain,
+            Self::External(_) | Self::Missing(_) => Certainty::Certain,
         }
     }
 
@@ -67,6 +74,7 @@ impl<R: Role> Hop<R> {
         match self {
             Self::File(edge) => edge.loads,
             Self::External(edge) => edge.loads,
+            Self::Missing(missing) => missing.loads,
         }
     }
 }
@@ -86,7 +94,7 @@ impl<R: Role> Witness<R> {
     /// Returns the last node of the chain, in the second set.
     #[must_use]
     pub fn end(&self) -> Node<R> {
-        self.hops.last().map_or(self.start, Hop::to)
+        self.hops.last().and_then(Hop::to).unwrap_or(self.start)
     }
 
     /// Returns whether the chain is certain, each of its hops showing a

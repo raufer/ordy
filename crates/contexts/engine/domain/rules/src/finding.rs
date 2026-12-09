@@ -88,6 +88,7 @@ fn finding<'j, R: Role>(graph: &Graph<'_, R>, breach: &'j Breach<R>) -> Option<F
             line: match hop {
                 Hop::File(edge) => graph.line(*edge),
                 Hop::External(edge) => graph.external_line(*edge),
+                Hop::Missing(missing) => graph.written_line(*missing),
             },
         },
     );

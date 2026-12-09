@@ -88,6 +88,7 @@ fn canonical(identity: &Identity, rule: &Rule, graph: &Graph) -> (bool, bool) {
                         .externals()
                         .iter()
                         .any(|edge| edge.package == *package),
+                    Node::Missing(name) => graph.writing_names().any(|import| import.name == *name),
                 },
             true,
         ),

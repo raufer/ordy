@@ -65,6 +65,7 @@ fn route(graph: &Graph, from: &Nodes, to: &Nodes, avoided: &Nodes) -> Option<Vec
             .map(|node| match node {
                 Node::File(path) => path,
                 Node::External(name) => format!("ext:{name}"),
+                Node::Missing(name) => format!("missing:{name}"),
             })
             .collect()
     })

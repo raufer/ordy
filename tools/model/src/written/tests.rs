@@ -8,7 +8,6 @@ use super::{
 
 mod by_project;
 mod exact;
-mod fails;
 mod found;
 mod judged;
 mod kinds;

@@ -100,6 +100,7 @@ impl Plain {
             Selector::Units(set) => Self::Units(Box::new(Self::of(set)?)),
             Selector::Files(set) => Self::Files(Box::new(Self::of(set)?)),
             Selector::External(_)
+            | Selector::Missing(_)
             | Selector::Reach(..)
             | Selector::Dependents(..)
             | Selector::Imports(..)

@@ -65,7 +65,7 @@ fn route(graph: &Graph<'_, Head>, witness: Option<&Witness<Head>>) -> Option<Vec
     };
     witness.map(|chain| {
         std::iter::once(name(chain.start))
-            .chain(chain.hops.iter().map(|hop| name(hop.to())))
+            .chain(chain.hops.iter().filter_map(Hop::to).map(name))
             .collect()
     })
 }
@@ -184,11 +184,12 @@ fn a_hop_shows_the_first_edge_that_joins_its_files_with_its_line() {
     let shown = |hop: Option<&Hop<Head>>| {
         let label = |hop: &Hop<Head>| match hop {
             Hop::File(edge) => graph.label(edge.mechanism),
-            Hop::External(_) => Some("import statement"),
+            Hop::External(_) | Hop::Missing(_) => Some("import statement"),
         };
         let line = |hop: &Hop<Head>| match hop {
             Hop::File(edge) => graph.line(*edge),
             Hop::External(edge) => graph.external_line(*edge),
+            Hop::Missing(missing) => graph.written_line(*missing),
         };
         hop.map(|hop| {
             (
@@ -281,6 +282,7 @@ fn a_hop_of_a_possible_chain_shows_the_edge_that_loads_first() {
             graph.line(*edge).map(NonZeroU32::get),
         ),
         Hop::External(edge) => (Certainty::Certain, edge.loads, None),
+        Hop::Missing(missing) => (Certainty::Certain, missing.loads, None),
     });
 
     assert_eq!(found.certainty(), Certainty::Possible);

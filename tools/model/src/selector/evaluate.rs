@@ -160,6 +160,7 @@ pub fn set(
                 .map(|edge| Node::External(edge.package.clone()))
                 .collect(),
         ),
+        Selector::Missing(name) => missing(graph, name.as_deref()),
         Selector::Union(first, second) => of(first)?.joined(&of(second)?, graph, Join::Union),
         Selector::Intersection(first, second) => {
             of(first)?.joined(&of(second)?, graph, Join::Intersection)
@@ -245,4 +246,17 @@ pub(crate) fn names(graph: &Graph, reading: Reading<'_>, own: Option<Point>) -> 
         point
     };
     graph.named(reading.positive, point)
+}
+
+/// Returns the missing names that the files of `graph` write, of the dotted
+/// name `name` and under it, or every one where it is given none (1.16,
+/// 1.17).
+fn missing(graph: &Graph, name: Option<&str>) -> Set {
+    Set::Files(
+        graph
+            .writing_names()
+            .filter(|import| name.is_none_or(|name| path::holds_package(name, &import.name)))
+            .map(|import| Node::Missing(import.name.clone()))
+            .collect(),
+    )
 }

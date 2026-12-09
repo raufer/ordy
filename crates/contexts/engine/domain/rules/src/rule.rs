@@ -103,11 +103,95 @@ pub enum Universe {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named(Selector);
 
+impl Rule {
+    /// Returns whether the rule holds missing names in any of its sets.
+    #[must_use]
+    pub fn holds_missing(&self) -> bool {
+        self.sets().any(Selector::holds_missing)
+    }
+
+    /// Returns where the rule holds missing names that this version does
+    /// not read there, the first in the order of [`Misplaced`] that it
+    /// does; none where it holds them only in the second set of a forbid
+    /// with `direct = true`, outside every reach, dependents, imports and
+    /// importers (1.38). A universe that holds them is no [`Named`].
+    #[must_use]
+    pub fn misplaced(&self) -> Option<Misplaced> {
+        let subject = self.form.subject().set.holds_missing();
+        let (to, avoiding) = match &self.form {
+            Form::Forbid {
+                to,
+                forbids,
+                avoiding,
+                ..
+            } => (
+                Some((to, *forbids)),
+                avoiding.as_ref().is_some_and(Selector::holds_missing),
+            ),
+            Form::Acyclic { .. } => (None, false),
+        };
+        let reaching =
+            to.is_some_and(|(to, forbids)| forbids == Forbids::Reaching && to.holds_missing());
+        let walked = to.is_some_and(|(to, _)| to.walks_missing());
+        [
+            (subject, Misplaced::Subject),
+            (reaching, Misplaced::Reaching),
+            (avoiding, Misplaced::Avoiding),
+            (walked, Misplaced::Walk),
+        ]
+        .into_iter()
+        .find_map(|(held, place)| held.then_some(place))
+    }
+
+    /// Returns the rule's sets: its subject's, then a forbid's second set
+    /// and its set to avoid.
+    fn sets(&self) -> impl Iterator<Item = &Selector> {
+        let (to, avoiding) = match &self.form {
+            Form::Forbid { to, avoiding, .. } => (Some(to), avoiding.as_ref()),
+            Form::Acyclic { .. } => (None, None),
+        };
+        std::iter::once(&self.form.subject().set)
+            .chain(to)
+            .chain(avoiding)
+    }
+}
+
+/// Where a refused rule holds missing names (1.38): a missing name is
+/// reached by no route, and this version asks no route of one, so it reads
+/// them only in the second set of a forbid with `direct = true`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Misplaced {
+    /// In the rule's subject.
+    Subject,
+    /// In the second set of a forbid that judges what its members reach.
+    Reaching,
+    /// In a forbid's set to avoid.
+    Avoiding,
+    /// In the set of a reach, a dependents, an imports or an importers, or
+    /// a set that one avoids.
+    Walk,
+}
+
+impl std::fmt::Display for Misplaced {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let place = match self {
+            Self::Subject => "in the rule's subject",
+            Self::Reaching => "in the second set of a forbid that judges what its members reach",
+            Self::Avoiding => "in a set to avoid",
+            Self::Walk => "inside a reach, a dependents, an imports or an importers",
+        };
+        write!(
+            formatter,
+            "The rule holds `missing:` {place}. A missing name is reached by no route, so this version reads `missing:` only in the second set of a forbid with `direct = true`, outside every walk: move it there or remove it."
+        )
+    }
+}
+
 impl Named {
     /// Returns `selector` as one that names a universe, or `None` where it
     /// holds a reach, a dependents, an imports or an importers, which follow
-    /// edges, an external package, which is no file, or `self` or
-    /// `siblings(self)`, which name a member.
+    /// edges, an external package or missing names, which are no file, or
+    /// `self` or `siblings(self)`, which name a member (1.38).
     #[must_use]
     pub fn of(selector: Selector) -> Option<Self> {
         let plain = selector
@@ -115,9 +199,11 @@ impl Named {
             .iter()
             .all(|(position, _)| match position {
                 Position::Path(_) | Position::Unit(_) | Position::Kind(_) => true,
-                Position::External(_) | Position::Member | Position::Siblings | Position::Walk => {
-                    false
-                }
+                Position::External(_)
+                | Position::Missing(_)
+                | Position::Member
+                | Position::Siblings
+                | Position::Walk => false,
             });
         plain.then_some(Self(selector))
     }

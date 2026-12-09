@@ -37,6 +37,18 @@ pub struct Missing<'bytes, R: Role> {
     pub loads: Loads,
 }
 
+/// A missing import by its place among the graph's: what a hop into a
+/// missing name shows, kept as an edge is, with no text of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MissingAt<R: Role> {
+    /// The file whose statements write it.
+    pub from: FileId<R>,
+    /// The hop word of where they stand.
+    pub loads: Loads,
+    /// Its place among the graph's missing imports.
+    place: usize,
+}
+
 /// How a missing import fails, as far as the import system decides it
 /// without running code (2.60 and 2.61 of `docs/spec/graph.md`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -208,6 +220,49 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
                 loads: Loads::of(*loads.get(at)?)?,
             })
         })
+    }
+
+    /// Returns the missing imports by which `file` writes a missing name
+    /// (1.16 of `docs/spec/selector.md`), by their name and then their hop
+    /// word: those not caught whose missing part is looked up in no module
+    /// (2.60 and 2.61 of `docs/spec/graph.md`), and none where the file has
+    /// no module name (1.10).
+    pub fn writing_from(
+        &self,
+        file: FileId<R>,
+    ) -> impl Iterator<Item = MissingAt<R>> + use<'bytes, R> {
+        let offsets = self.sections.numbers(Section::MissingOffsets);
+        let named = self.module(file).is_some();
+        let range = between(offsets, place(file.index()))
+            .filter(|_| named)
+            .unwrap_or_default();
+        let loads = self.sections.bytes(Section::MissingLoads);
+        let fails = self.sections.bytes(Section::MissingFails);
+        range.filter_map(move |at| {
+            let fails = Fails::of(*fails.get(at)?)?;
+            (!fails.caught && !fails.in_a_module).then_some(())?;
+            Some(MissingAt {
+                from: file,
+                loads: Loads::of(*loads.get(at)?)?,
+                place: at,
+            })
+        })
+    }
+
+    /// Returns the name that `missing` writes, as the graph keeps it.
+    #[must_use]
+    pub fn written(&self, missing: MissingAt<R>) -> Option<&'bytes str> {
+        self.sections
+            .texts(Section::MissingNameOffsets, Section::MissingNameText)
+            .text(missing.place)
+    }
+
+    /// Returns the line that `missing` keeps, as [`Graph::missing_line`]
+    /// gives it.
+    #[must_use]
+    pub fn written_line(&self, missing: MissingAt<R>) -> Option<NonZeroU32> {
+        let lines = self.sections.numbers(Section::MissingLines);
+        line::of(lines.get(missing.place)?.get())
     }
 
     /// Returns the line that `edge`, an edge into an external package,

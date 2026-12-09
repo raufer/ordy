@@ -59,6 +59,7 @@ fn reversing(selector: &Selector, check: Check) -> Selector {
         | Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),

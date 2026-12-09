@@ -109,7 +109,7 @@ fn nameless(selector: &Selector, known: &Known) -> Option<String> {
         Selector::Unit(name) if known.units.iter().any(|unit| is_named(name, unit)) => None,
         Selector::Unit(name) => none(name, "unit"),
         Selector::External(name) => none(name, "external package"),
-        Selector::Kind(_) | Selector::Member | Selector::Siblings => None,
+        Selector::Kind(_) | Selector::Missing(_) | Selector::Member | Selector::Siblings => None,
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => {

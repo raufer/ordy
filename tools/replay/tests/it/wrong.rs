@@ -49,10 +49,13 @@ pub(crate) struct RaisedOfTheBase;
 /// silences a finding of the head.
 pub(crate) struct OnlyWhatTheBaseLacksToo;
 
-/// Returns `graph` with `edges` in place of its own, its test files kept.
+/// Returns `graph` with `edges` in place of its own, its test files, its
+/// missing imports and its module names kept.
 fn with(graph: &Graph, edges: Vec<Edge>) -> Graph {
+    let named = graph.named_files().clone();
     Graph::new(graph.files().to_vec(), edges, graph.units().to_vec())
         .and_then(|made| made.with_tests(graph.tests().to_vec()))
+        .and_then(|made| made.with_missing(graph.missing().to_vec(), named))
         .unwrap_or_else(|_| graph.clone())
 }
 

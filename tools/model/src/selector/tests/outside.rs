@@ -40,6 +40,7 @@ fn named(selector: &Selector) -> Vec<String> {
             .map(|node| match node {
                 Node::File(path) => path,
                 Node::External(name) => format!("ext:{name}"),
+                Node::Missing(name) => format!("missing:{name}"),
             })
             .collect(),
         Set::Units(names) => panic!("a set of units: {names:?}"),

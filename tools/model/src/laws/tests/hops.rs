@@ -100,6 +100,21 @@ pub(super) fn named_outside(graph: &Graph, universe: &Files, point: Point) -> Le
         .collect()
 }
 
+/// Returns the missing names that files of `universe` write up to
+/// `point`, each with the file: each missing import whose hop word the
+/// page lists for the point, not caught, its missing part looked up in no
+/// module, of a file that has a module name (1.16 of the selector page).
+pub(super) fn written(graph: &Graph, universe: &Files, point: Point) -> Leaving {
+    graph
+        .missing()
+        .iter()
+        .filter(|import| universe.contains(&import.file) && includes(point, import.loads))
+        .filter(|import| !import.caught && !import.in_a_module)
+        .filter(|import| graph.named_files().contains(&import.file))
+        .map(|import| (import.file.clone(), import.name.clone()))
+        .collect()
+}
+
 /// Returns whether some route from `from` to `to` on `edges` passes no file
 /// twice, `from` alone where the two are one.
 pub(super) fn routed(edges: &Edges, from: &File, to: &File) -> bool {

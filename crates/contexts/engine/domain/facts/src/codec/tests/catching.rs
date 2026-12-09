@@ -9,7 +9,7 @@
 
 use super::golden::plugin_bytes;
 use super::plugin::{PLUGIN, hex, latin, plugin, sealed};
-use crate::{DecodeError, EncodeError, Facts};
+use crate::{Clause, DecodeError, Enclosure, EncodeError, Facts, Guard, Within};
 
 /// The seal of [`PLUGIN`]'s facts under version 2.3, where its `try` clause
 /// catches.
@@ -148,4 +148,24 @@ fn a_clause_that_the_facts_cannot_hold_as_catching_is_refused() {
         );
     }
     assert_eq!(kept, Ok(Ok(catching())));
+}
+
+/// Returns whether `enclosure` is a `try` clause, which alone may catch.
+pub(super) fn is_try(enclosure: &Enclosure) -> bool {
+    matches!(
+        enclosure.within,
+        Within::Guard(Guard::Try(Clause::Try { .. }))
+    )
+}
+
+/// Returns whether a clause that `facts` say catches is no `try` clause
+/// that they hold, or whether the clauses are not each once and in order.
+pub(super) fn catches_astray(facts: &Facts) -> bool {
+    let astray = |index: &u32| {
+        let held = usize::try_from(*index)
+            .ok()
+            .and_then(|index| facts.enclosures.get(index));
+        !held.is_some_and(is_try)
+    };
+    facts.catching.iter().any(astray) || facts.catching.windows(2).any(|pair| pair[0] >= pair[1])
 }

@@ -186,7 +186,9 @@ fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> G
         }
         (Given::Package, _) => None,
         (Given::Nothing, Some(package)) => Some(Writes::External(package.clone())),
-        (Given::Nothing, None) if looked.first => Some(Writes::Missing(reading.name.clone(), looked.in_a_module)),
+        (Given::Nothing, None) if looked.first => {
+            Some(Writes::Missing(reading.name.clone(), looked.in_a_module))
+        }
         (Given::Nothing, None) => {
             let root = reading.name.split('.').next().unwrap_or_default();
             Some(Writes::External(root.to_owned()))

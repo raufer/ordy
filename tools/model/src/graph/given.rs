@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::edges::{Certainty, EVERY, Edge, Edges, External, Followed, IMPORT_STATEMENT, Point};
+use super::edges::{
+    Certainty, EVERY, Edge, Edges, External, Followed, IMPORT_STATEMENT, Loads, Point,
+};
 
 /// A file, by its path from the codebase's top, its parts joined by `/`.
 pub type File = String;
@@ -56,6 +58,26 @@ pub enum Malformed {
     /// An edge into an external package goes from a path that is no file of
     /// the graph.
     External(File),
+    /// A missing import, or a module name, is of a path that is no file of
+    /// the graph.
+    Missing(File),
+}
+
+/// A missing import of a file (2.27 of `docs/spec/graph.md`): the name that
+/// it looks up, its hop word, and how it fails (2.60, 2.61).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Missing {
+    /// The file whose statements write it.
+    pub file: File,
+    /// The name, as the graph keeps it.
+    pub name: String,
+    /// The hop word of where its statements stand.
+    pub loads: Loads,
+    /// Whether each statement that writes it stands in a `try` clause that
+    /// catches an import's failure (2.60).
+    pub caught: bool,
+    /// Whether its missing part is looked up in a module (2.61).
+    pub in_a_module: bool,
 }
 
 /// A graph: its files, edges, units and test files, and its edges into
@@ -69,6 +91,8 @@ pub struct Graph {
     units: Vec<Unit>,
     tests: Vec<File>,
     externals: Vec<External>,
+    missing: Vec<Missing>,
+    named: Files,
     joined: bool,
 }
 
@@ -149,6 +173,33 @@ impl Graph {
         Self { externals, ..self }
     }
 
+    /// Returns the same graph with `missing` as its missing imports, and
+    /// the files of `named` as those that have a module name (1.10 of
+    /// `docs/spec/graph.md`), and no other.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Malformed::Missing`] where one is of a path that is no
+    /// file of the graph.
+    pub fn with_missing(self, missing: Vec<Missing>, named: Files) -> Result<Self, Malformed> {
+        let known = self.file_set();
+        let files = missing.iter().map(|import| &import.file).chain(&named);
+        if let Some(stray) = files.into_iter().find(|file| !known.contains(*file)) {
+            return Err(Malformed::Missing(stray.clone()));
+        }
+        Ok(self.writing(missing, named))
+    }
+
+    /// Returns the same graph with `missing` and `named`, known to be of
+    /// its files, as [`Graph::with_missing`] gives them.
+    pub(crate) fn writing(self, missing: Vec<Missing>, named: Files) -> Self {
+        Self {
+            missing,
+            named,
+            ..self
+        }
+    }
+
     /// Returns the graph of parts already known to make one, each file a
     /// source file.
     pub(crate) const fn unchecked(files: Vec<File>, edges: Vec<Edge>, units: Vec<Unit>) -> Self {
@@ -158,6 +209,8 @@ impl Graph {
             units,
             tests: Vec::new(),
             externals: Vec::new(),
+            missing: Vec::new(),
+            named: Files::new(),
             joined: false,
         }
     }
@@ -193,6 +246,8 @@ impl Graph {
             units,
             tests,
             externals: Vec::new(),
+            missing: Vec::new(),
+            named: Files::new(),
             joined: true,
         }
     }
@@ -225,6 +280,28 @@ impl Graph {
     #[must_use]
     pub fn tests(&self) -> &[File] {
         &self.tests
+    }
+
+    /// Returns the missing imports, in the order given.
+    #[must_use]
+    pub fn missing(&self) -> &[Missing] {
+        &self.missing
+    }
+
+    /// Returns the files that have a module name (1.10 of
+    /// `docs/spec/graph.md`).
+    #[must_use]
+    pub const fn named_files(&self) -> &Files {
+        &self.named
+    }
+
+    /// Returns the missing imports by which a file writes a missing name
+    /// (1.16 of `docs/spec/selector.md`): those not caught, whose missing
+    /// part is not looked up in a module, of a file that has a module name.
+    pub fn writing_names(&self) -> impl Iterator<Item = &Missing> {
+        self.missing.iter().filter(|import| {
+            !import.caught && !import.in_a_module && self.named.contains(&import.file)
+        })
     }
 
     /// Returns the set of the graph's files.
@@ -320,6 +397,18 @@ impl Graph {
                 .externals
                 .iter()
                 .filter(|edge| held(&edge.file))
+                .cloned()
+                .collect(),
+            missing: self
+                .missing
+                .iter()
+                .filter(|import| held(&import.file))
+                .cloned()
+                .collect(),
+            named: self
+                .named
+                .iter()
+                .filter(|file| held(file))
                 .cloned()
                 .collect(),
             joined: self.joined,

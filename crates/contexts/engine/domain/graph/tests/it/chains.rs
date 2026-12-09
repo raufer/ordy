@@ -145,11 +145,11 @@ fn frozen(graph: &model::Graph) -> Result<(Snapshot, Lines), BuildError> {
 fn engine_set(graph: &Graph<'_, Head>, nodes: &Nodes) -> Set<Head> {
     let files = nodes.iter().filter_map(|node| match node {
         Named::File(path) => graph.file(path),
-        Named::External(_) => None,
+        Named::External(_) | Named::Missing(_) => None,
     });
     let packages = nodes.iter().filter_map(|node| match node {
         Named::External(name) => graph.external(name),
-        Named::File(_) => None,
+        Named::File(_) | Named::Missing(_) => None,
     });
     Set::of_files(files, packages)
 }
@@ -175,8 +175,13 @@ fn engine_hops(graph: &Graph<'_, Head>, hops: &[Hop<Head>]) -> Vec<Written> {
                     graph.line(*edge),
                 ),
                 Hop::External(edge) => ("import statement".to_owned(), graph.external_line(*edge)),
+                Hop::Missing(missing) => {
+                    ("import statement".to_owned(), graph.written_line(*missing))
+                }
             };
-            let to = named(graph, hop.to());
+            let to = hop
+                .to()
+                .map_or_else(|| Named::Missing(String::new()), |to| named(graph, to));
             (
                 from,
                 to,
@@ -209,6 +214,7 @@ fn model_hops(lines: &Lines, hops: &[model::Hop]) -> Vec<Written> {
                     .outside
                     .get(&(hop.from.clone(), package.clone(), hop.loads))
                     .copied(),
+                Named::Missing(_) => None,
             };
             (
                 hop.from.clone(),

@@ -18,7 +18,7 @@ use super::caught::{Catches, catches};
 use super::every::Look;
 use super::imports::bound;
 use super::own::Own;
-use super::shape::{Shape, shape};
+use super::shape::{Shape, shape, start};
 use super::spelled::{Scope, Spelled};
 use super::strings::Once;
 use super::uses::Step;
@@ -186,40 +186,6 @@ pub(crate) fn read<'a>(
     walk.anchor_imports();
     walk.found.catching = walk.catching(statements, left_out);
     walk.found
-}
-
-/// Returns where `statement` starts. Every kind of statement is named, so
-/// that a kind that another version of the parser adds stops the build
-/// here.
-fn start(statement: &Stmt) -> usize {
-    let range = match statement {
-        Stmt::FunctionDef(statement) => statement.range,
-        Stmt::ClassDef(statement) => statement.range,
-        Stmt::Return(statement) => statement.range,
-        Stmt::Delete(statement) => statement.range,
-        Stmt::TypeAlias(statement) => statement.range,
-        Stmt::Assign(statement) => statement.range,
-        Stmt::AugAssign(statement) => statement.range,
-        Stmt::AnnAssign(statement) => statement.range,
-        Stmt::For(statement) => statement.range,
-        Stmt::While(statement) => statement.range,
-        Stmt::If(statement) => statement.range,
-        Stmt::With(statement) => statement.range,
-        Stmt::Match(statement) => statement.range,
-        Stmt::Raise(statement) => statement.range,
-        Stmt::Try(statement) => statement.range,
-        Stmt::Assert(statement) => statement.range,
-        Stmt::Import(statement) => statement.range,
-        Stmt::ImportFrom(statement) => statement.range,
-        Stmt::Global(statement) => statement.range,
-        Stmt::Nonlocal(statement) => statement.range,
-        Stmt::Expr(statement) => statement.range,
-        Stmt::Pass(statement) => statement.range,
-        Stmt::Break(statement) => statement.range,
-        Stmt::Continue(statement) => statement.range,
-        Stmt::IpyEscapeCommand(statement) => statement.range,
-    };
-    range.start().to_usize()
 }
 
 impl<'a> Walk<'a> {

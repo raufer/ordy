@@ -146,7 +146,7 @@ fn named(breach: &Breach) -> Vec<&File> {
             files.extend(file_of(member));
             match reached {
                 Node::File(file) => files.push(file),
-                Node::External(_) => package = true,
+                Node::External(_) | Node::Missing(_) => package = true,
             }
         }
         Identity::Acyclic { first, second, .. } => {

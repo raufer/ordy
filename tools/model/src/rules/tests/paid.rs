@@ -35,7 +35,7 @@ type Told = (Vec<(String, Certainty, State)>, Vec<(String, Certainty)>);
 fn told(compared: &Compared) -> Told {
     let reached = |identity: &Identity| match identity {
         Identity::Forbid {
-            reached: Node::File(name) | Node::External(name),
+            reached: Node::File(name) | Node::External(name) | Node::Missing(name),
             ..
         } => name.clone(),
         Identity::Acyclic { .. } | Identity::Bound { .. } => String::new(),

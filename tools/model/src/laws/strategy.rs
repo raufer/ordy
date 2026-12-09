@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use crate::graph::{
-    Certainty, Edge, External, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Mechanism, Point,
-    Unit,
+    Certainty, Edge, External, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Mechanism, Missing,
+    Point, Unit,
 };
 use crate::rules::{Forbids, Form, Grain, Rule, Side, Subject};
 use crate::selector::{Own, Selector};
@@ -14,6 +14,7 @@ use super::random::Random;
 
 mod derived;
 mod judged;
+mod missing;
 mod sets;
 mod spelled;
 mod universes;
@@ -64,7 +65,7 @@ const OUTSIDE: [&str; 4] = ["google", "googleapis", "httpx", "absent"];
 /// units; then each file a test file once in four; and last, from each file
 /// once in four, an edge into one of the external packages `google`,
 /// `googleapis` and `httpx`, each as likely, with a hop word drawn as
-/// [`edge`] draws one.
+/// [`edge`] draws one; then its missing imports, as `missing.rs` draws them.
 #[must_use]
 pub fn graph(random: &mut Random, mix: Mix) -> Graph {
     let files: Vec<String> = (0..2 + random.below(5))
@@ -106,9 +107,10 @@ pub fn graph(random: &mut Random, mix: Mix) -> Graph {
             });
         }
     }
-    Graph::unchecked(files, given, units)
+    let graph = Graph::unchecked(files, given, units)
         .tested(tests)
-        .leading_out(externals)
+        .leading_out(externals);
+    missing::missing(graph)
 }
 
 /// Returns an edge from `from` to `to`: of a certainty that is always
@@ -350,10 +352,16 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
         }
     };
     let followed = followed(random);
-    if let Form::Forbid { forbids, .. } = &mut form
+    if let Form::Forbid { forbids, to, .. } = &mut form
         && random.one_in(3)
     {
         *forbids = Forbids::Naming;
+        let random = &mut missing::stream_of(&(&*to, graph));
+        if random.one_in(2) {
+            let names =
+                Selector::missing(random.pick(&[None, Some("pkg.gone")]).copied().flatten());
+            *to = Selector::union(to.clone(), names);
+        }
     }
     let universe = universe(random, graph);
     if let Form::Forbid { avoiding, .. } = &mut form

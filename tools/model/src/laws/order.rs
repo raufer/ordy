@@ -285,6 +285,7 @@ pub(super) fn shuffled_selector(random: &mut Random, selector: &Selector) -> Sel
         Selector::Unit(_)
         | Selector::Kind(_)
         | Selector::External(_)
+        | Selector::Missing(_)
         | Selector::Member
         | Selector::Siblings => selector.clone(),
         Selector::Union(first, second) => Selector::Union(

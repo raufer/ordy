@@ -10,6 +10,7 @@
 
 use std::collections::BTreeSet;
 
+use super::catching::catches_astray;
 use crate::{
     Anchor, Autouse, Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts,
     Fixture, FixtureName, FixtureValue, Folded, Guard, Import, Imported, Names, Origin,
@@ -422,23 +423,6 @@ fn out_of_order(facts: &Facts) -> bool {
         Values::Known(strings) => strings.windows(2).any(|pair| pair[0] >= pair[1]),
         Values::Open { .. } => false,
     })
-}
-
-/// Returns whether a clause that `facts` say catches is no `try` clause
-/// that they hold, or whether the clauses are not each once and in order.
-fn catches_astray(facts: &Facts) -> bool {
-    let astray = |index: &u32| {
-        let held = usize::try_from(*index)
-            .ok()
-            .and_then(|index| facts.enclosures.get(index));
-        !held.is_some_and(|enclosure| {
-            matches!(
-                enclosure.within,
-                Within::Guard(Guard::Try(Clause::Try { .. }))
-            )
-        })
-    };
-    facts.catching.iter().any(astray) || facts.catching.windows(2).any(|pair| pair[0] >= pair[1])
 }
 
 /// Returns whether `facts` say what cannot be, which the writer and the

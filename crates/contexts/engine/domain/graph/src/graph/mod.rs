@@ -22,6 +22,6 @@ pub use edges::Edges;
 #[cfg(test)]
 pub(crate) use edges::given;
 pub use modules::{Given, Resolved, Several};
-pub use outside::{External, Fails, Missing};
+pub use outside::{External, Fails, Missing, MissingAt};
 pub(crate) use rows::{Back, Onward};
 pub use view::Graph;

@@ -6,6 +6,7 @@
 
 use std::num::NonZeroU32;
 
+use super::catching::is_try;
 use crate::{
     Anchor, Autouse, Body, Cap, Chain, Change, Clause, ContentId, Defined, Definition, Enclosure,
     Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded, Guard, Header, Import,
@@ -372,22 +373,9 @@ impl Random {
             folded: self.some(Self::folded),
             catching: Vec::new(),
         };
-        let attempts: Vec<u32> = facts
-            .enclosures
-            .iter()
-            .zip(0_u32..)
-            .filter(|(enclosure, _)| {
-                matches!(
-                    enclosure.within,
-                    Within::Guard(Guard::Try(Clause::Try { .. }))
-                )
-            })
-            .map(|(_, index)| index)
-            .collect();
-        facts.catching = attempts
-            .into_iter()
-            .filter(|_| self.below(2) == 0)
-            .collect();
+        let tries = facts.enclosures.iter().zip(0_u32..);
+        let caught = tries.filter(|(held, _)| is_try(held)).map(|(_, at)| at);
+        facts.catching = caught.filter(|_| self.below(2) == 0).collect();
         let held = facts.enclosures.len();
         if held > 0 {
             facts.fixtures = self.some(Self::fixture);

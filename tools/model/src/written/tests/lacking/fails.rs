@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 use crate::graph::Loads;
 use crate::written::{Fails, Import};
 
-use super::reading::{module, reading, relative};
+use super::super::reading::{module, reading, relative};
 
 /// Returns how each missing import of `app.py` fails, by its name, where
 /// `files` and `app.py` are read with `imports`, each of `app.py`.

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The set that a selector names, on the whole graph and within a universe of its files, held equal to the reference model's on drawn trees: nested folders, units, external packages of dotted names, edges of every hop word, certainty and mechanism, read at each sign, up to each point, with and without a member in hand.
+//! The set that a selector names, on the whole graph and within a universe of its files, held equal to the reference model's on drawn trees: nested folders, units, external packages of dotted names, missing names, edges of every hop word, certainty and mechanism, read at each sign, up to each point, with and without a member in hand.
 
 use std::collections::BTreeSet;
 
 use model::graph::{Certainty as Sure, External, Followed as Follows, Kind as Of};
 use model::laws::{Hand, Mix, Random, followed, set, spelled, tree};
 use ordy_graph::{
-    Binding, Builder, Certainty, FileId, Followed, Graph, Head, Kind, Loads, Point, Selector, Set,
-    Signs,
+    Binding, Builder, Certainty, Fails, FileId, Followed, Graph, Head, Kind, Loads, Point,
+    Selector, Set, Signs,
 };
 
 /// The folders that a selector is spelled from.
@@ -94,7 +94,44 @@ fn frozen(graph: &model::Graph) -> Result<ordy_graph::Snapshot, ordy_graph::Buil
         }
         builder.external(&edge.file, &edge.package, loads(edge.loads), None);
     }
+    for import in graph.missing() {
+        if let Some((first, _)) = import.name.split_once('.')
+            && !first.is_empty()
+            && namespaces.insert(first)
+        {
+            builder.package(first);
+        }
+        let fails = Fails {
+            caught: import.caught,
+            in_a_module: import.in_a_module,
+        };
+        builder.missing(&import.file, &import.name, loads(import.loads), None, fails);
+    }
+    for (at, file) in graph.files().iter().enumerate() {
+        if graph.named_files().contains(file) {
+            builder.module(file, &format!("m{at}"));
+        }
+    }
     builder.freeze()
+}
+
+/// Returns `drawn` as it is but once in four, and otherwise joined to
+/// missing names, all of them or those under `pkg.gone`, outside any walk:
+/// by a union, an intersection, or a difference from them.
+fn with_missing(random: &mut Random, drawn: model::Selector) -> model::Selector {
+    if !random.one_in(4) {
+        return drawn;
+    }
+    let names = model::Selector::missing(if random.one_in(2) {
+        None
+    } else {
+        Some("pkg.gone")
+    });
+    match random.below(3) {
+        0 => model::Selector::union(drawn, names),
+        1 => model::Selector::intersection(names, drawn),
+        _ => model::Selector::difference(names, drawn),
+    }
 }
 
 /// Returns some of the files of `graph`, each once in three.
@@ -115,6 +152,7 @@ fn by_the_model(named: Result<model::Set, model::Unbound>) -> Named {
         match node {
             model::Node::File(path) => paths.push(path),
             model::Node::External(name) => packages.push(name),
+            model::Node::Missing(name) => packages.push(format!("missing:{name}")),
         }
     }
     Some((false, paths, packages))
@@ -133,7 +171,8 @@ fn by_the_engine(graph: &Graph<'_, Head>, named: Result<Set<Head>, ordy_graph::U
     let paths = set.files(graph).filter_map(|file| owned(graph.path(file)));
     let packages = set
         .externals()
-        .filter_map(|package| owned(graph.external_name(package)));
+        .filter_map(|package| owned(graph.external_name(package)))
+        .chain(set.missing().map(|name| format!("missing:{name}")));
     Some((false, paths.collect(), packages.collect()))
 }
 
@@ -144,14 +183,14 @@ fn files(graph: &Graph<'_, Head>, paths: &model::graph::Files) -> Vec<FileId<Hea
 
 /// A drawn selector names on a drawn tree the set that the model's names, at each sign, up to each point, of each set of mechanisms, with a member in hand and without.
 ///
-/// Scenario: over the seeds 0 to 5,999, a tree is drawn, its edges of both certainties, and frozen; a selector of it is drawn, with `self` and `siblings(self)` where a member is in hand, once in two, and spelled from a drawn folder; signs are drawn, each sign's graph certain or possible and what is followed drawn as the model draws it; and the files of the member and of its siblings are drawn at each sign. The engine and the model each read the text and ask it of the tree.
+/// Scenario: over the seeds 0 to 5,999, a tree is drawn, its edges of both certainties, and frozen; a selector of it is drawn, joined to missing names once in four, with `self` and `siblings(self)` where a member is in hand, once in two, and spelled from a drawn folder; signs are drawn, each sign's graph certain or possible and what is followed drawn as the model draws it; and the files of the member and of its siblings are drawn at each sign. The engine and the model each read the text and ask it of the tree.
 ///
 /// Expected behavior:
 /// - the engine's set is the model's: of the same sort, with the same files, units and external packages; or neither names one, with no member in hand;
-/// - one set in four at least holds a file, one in fifty at least an external package, and one in twenty at least is a set of units.
+/// - one set in four at least holds a file, one in fifty at least an external package, one in thirty at least a missing name, and one in twenty at least is a set of units.
 #[test]
 fn a_drawn_selector_names_the_set_that_the_model_names() {
-    let mut held = [0_usize; 3];
+    let mut held = [0_usize; 4];
     for seed in 0..6000 {
         let mut random = Random::new(seed);
         let modelled = freezable(tree(&mut random, Mix::Mixed)).unwrap();
@@ -163,6 +202,7 @@ fn a_drawn_selector_names_the_set_that_the_model_names() {
             Hand::Nothing
         };
         let drawn = set(&mut random, &modelled, 4, hand);
+        let drawn = with_missing(&mut random, drawn);
         let home = random.pick(&HOMES).copied().unwrap_or_default();
         let Some(text) = spelled(&mut random, &drawn, home) else {
             continue;
@@ -224,11 +264,12 @@ fn a_drawn_selector_names_the_set_that_the_model_names() {
             held[0] += usize::from(!units && !paths.is_empty());
             held[1] += usize::from(!packages.is_empty());
             held[2] += usize::from(units);
+            held[3] += usize::from(packages.iter().any(|name| name.starts_with("missing:")));
         }
     }
 
     assert!(
-        held[0] >= 1500 && held[1] >= 120 && held[2] >= 300,
+        held[0] >= 1500 && held[1] >= 120 && held[2] >= 300 && held[3] >= 200,
         "{held:?}"
     );
 }
@@ -243,14 +284,14 @@ fn by_the_model_as_files(named: Result<model::Set, model::Unbound>, graph: &mode
 
 /// A drawn selector names within a drawn universe the set that the model's names on the graph of the universe's files alone, a set of units given as its files.
 ///
-/// Scenario: over the seeds 0 to 2,999, a tree is drawn and frozen; a universe is drawn, each file in it twice in three, and the model's graph of those files alone taken; a selector of that graph is drawn, with `self` and `siblings(self)` where a member is in hand, once in two, and spelled from a drawn folder; signs are drawn as the model draws them, and the files of the member and of its siblings drawn among the universe's. The model asks the text of the universe's graph, and the engine asks it of the whole tree within the universe.
+/// Scenario: over the seeds 0 to 2,999, a tree is drawn and frozen; a universe is drawn, each file in it twice in three, and the model's graph of those files alone taken; a selector of that graph is drawn, joined to missing names once in four, with `self` and `siblings(self)` where a member is in hand, once in two, and spelled from a drawn folder; signs are drawn as the model draws them, and the files of the member and of its siblings drawn among the universe's. The model asks the text of the universe's graph, and the engine asks it of the whole tree within the universe.
 ///
 /// Expected behavior:
 /// - the engine's set is the model's, a set of files with the same files and external packages; or neither names one, with no member in hand;
-/// - one set in four at least holds a file, and one in fifty at least an external package.
+/// - one set in four at least holds a file, one in fifty at least an external package, and one in forty at least a missing name.
 #[test]
 fn a_drawn_selector_names_within_a_universe_the_set_that_the_model_names_on_its_graph() {
-    let mut held = [0_usize; 2];
+    let mut held = [0_usize; 3];
     for seed in 0..3000 {
         let mut random = Random::new(seed);
         let whole = freezable(tree(&mut random, Mix::Mixed)).unwrap();
@@ -269,6 +310,7 @@ fn a_drawn_selector_names_within_a_universe_the_set_that_the_model_names_on_its_
             Hand::Nothing
         };
         let drawn = set(&mut random, &modelled, 4, hand);
+        let drawn = with_missing(&mut random, drawn);
         let home = random.pick(&HOMES).copied().unwrap_or_default();
         let Some(text) = spelled(&mut random, &drawn, home) else {
             continue;
@@ -326,10 +368,11 @@ fn a_drawn_selector_names_within_a_universe_the_set_that_the_model_names_on_its_
         if let Some((_, paths, packages)) = by_engine {
             held[0] += usize::from(!paths.is_empty());
             held[1] += usize::from(!packages.is_empty());
+            held[2] += usize::from(packages.iter().any(|name| name.starts_with("missing:")));
         }
     }
 
-    assert!(held[0] >= 750 && held[1] >= 60, "{held:?}");
+    assert!(held[0] >= 750 && held[1] >= 60 && held[2] >= 75, "{held:?}");
 }
 
 /// Returns a certainty drawn, each once in two.

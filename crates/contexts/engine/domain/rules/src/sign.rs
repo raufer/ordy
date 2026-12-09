@@ -95,9 +95,11 @@ fn reads(selector: &Selector, members: Reads) -> Reads {
         |found, (position, sign)| match position {
             Position::Walk => found.and(POSITIVE.at(sign)),
             Position::Member | Position::Siblings => found.and(members.at(sign)),
-            Position::Path(_) | Position::Unit(_) | Position::External(_) | Position::Kind(_) => {
-                found
-            }
+            Position::Path(_)
+            | Position::Unit(_)
+            | Position::External(_)
+            | Position::Missing(_)
+            | Position::Kind(_) => found,
         },
     )
 }

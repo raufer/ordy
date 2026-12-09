@@ -32,10 +32,10 @@ mod verdict;
 mod tests;
 
 pub use breach::{Breach, Identity, Member, Proof};
-pub use compare::cause::{Step, cause, joined, steps};
-pub use compare::moved::{Moved, Moves, moved, named};
-pub use compare::paired::{Paired, paired};
-pub use compare::{Compared, State, Stated, compare, compared, is_paid, state};
+pub use compare::{
+    Compared, Moved, Moves, Paired, State, Stated, Step, cause, compare, compared, is_paid, joined,
+    moved, named, paired, state, steps,
+};
 pub use cut::Cut;
 pub use declared::{Declared, Unmatched, declared};
 pub use read::{read, read_without};

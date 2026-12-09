@@ -3,14 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use crate::graph::{File, Graph};
+use crate::graph::{File, Graph, Missing};
 use crate::rules::Moves;
 
 use super::super::random::Random;
 
 /// Returns `graph` with each of its files moved once in four, its edges,
-/// units, kind and edges into external packages going with it, and the
-/// moves that take each from its old path to its new one. A file moves to
+/// units, kind, edges into external packages, missing imports and module
+/// name going with it, and the moves that take each from its old path to
+/// its new one. A file moves to
 /// its path under `moved/`, which a rule's path names no more, or, once in
 /// two, under the path of the last file by path that stays, which a rule's
 /// path that names that file names too: there the file comes after every
@@ -78,8 +79,18 @@ pub fn moved(random: &mut Random, graph: &Graph) -> (Graph, Moves) {
         given.push((stays.as_str(), moved.as_str()));
     }
     random.shuffle(&mut given);
+    let missing = graph
+        .missing()
+        .iter()
+        .map(|import| Missing {
+            file: path(&import.file),
+            ..import.clone()
+        })
+        .collect();
+    let named = graph.named_files().iter().map(path).collect();
     let head = Graph::unchecked(files, edges, units)
         .tested(tests)
-        .leading_out(externals);
+        .leading_out(externals)
+        .writing(missing, named);
     (head, Moves::of(&given))
 }

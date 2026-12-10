@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The facts as each minor writes them: minor 0's fields, then the lists
 //! that minor 1 appends after them, then the list that minor 2 appends, then
-//! the list that minor 3 appends, so that the reader reads the bytes of each
-//! minor.
+//! the list that minor 3 appends, then the list that minor 4 appends, so
+//! that the reader reads the bytes of each minor.
 
 use serde::Deserialize;
 
@@ -65,9 +65,21 @@ pub(super) struct Minor3 {
     installs: bool,
 }
 
-/// Returns the facts that minor 0's fields, minor 1's lists, minor 2's
-/// list and minor 3's list hold together.
-pub(super) fn joined(minor0: Minor0, minor1: Minor1, minor2: Minor2, minor3: Minor3) -> Facts {
+/// Holds what minor 4 appends after minor 3's fields, in the order of
+/// [`Facts`]: empty in the bytes of an earlier minor, which do not write it.
+#[derive(Default, Deserialize)]
+pub(super) struct Minor4 {
+    /// The main guards.
+    main_guards: Vec<u32>,
+}
+
+/// Returns the facts that minor 0's fields and the lists of minors 1 to 4
+/// hold together.
+pub(super) fn joined(
+    (minor0, minor1, minor2): (Minor0, Minor1, Minor2),
+    minor3: Minor3,
+    minor4: Minor4,
+) -> Facts {
     Facts {
         header: minor0.header,
         enclosures: minor0.enclosures,
@@ -84,5 +96,6 @@ pub(super) fn joined(minor0: Minor0, minor1: Minor1, minor2: Minor2, minor3: Min
         folded: minor2.folded,
         catching: minor3.catching,
         installs: minor3.installs,
+        main_guards: minor4.main_guards,
     }
 }

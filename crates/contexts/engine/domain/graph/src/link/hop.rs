@@ -41,20 +41,27 @@ fn kept_eager(import: &Import, within: &[&Within]) -> bool {
 /// Returns the hop word of `import`, whose statement stands in `within`,
 /// from the outside in, in the order of 2.6: for types only
 /// under an `if TYPE_CHECKING:`, at any depth; else later, with a
-/// function's or a method's body among its bodies; else at import. An
-/// import that stands at import by that order and is lazy loads later,
-/// unless its bound name is used while its module loads: one written
-/// `lazy`; and, where `made_lazy` says that the run's lazy mode or the
-/// module's list of lazy modules makes it so, one that Python does not
-/// keep eager.
-pub(super) fn hop_word(import: &Import, within: &[&Within], made_lazy: Made) -> Loads {
+/// function's or a method's body among its bodies, or in a main guard's
+/// body, as `main` says, which runs only where the file runs as the
+/// program; else at import. An import that stands at import by that order
+/// and is lazy loads later, unless its bound name is used while its module
+/// loads: one written `lazy`; and, where `made_lazy` says that the run's
+/// lazy mode or the module's list of lazy modules makes it so, one that
+/// Python does not keep eager.
+pub(super) fn hop_word(
+    import: &Import,
+    within: &[&Within],
+    main: MainGuard,
+    made_lazy: Made,
+) -> Loads {
     if guards(within).any(|guard| guard == Guard::TypeChecking) {
         return Loads::ForTypes;
     }
     let in_function =
         bodies(within).any(|body| matches!(body, Body::Function { .. } | Body::Method { .. }));
+    let guarded = main == MainGuard::Within;
     let lazy = import.lazy || (made_lazy == Made::Lazy && !kept_eager(import, within));
-    if in_function || (lazy && import.used_while_loading.is_none()) {
+    if in_function || guarded || (lazy && import.used_while_loading.is_none()) {
         Loads::Later
     } else {
         Loads::AtImport
@@ -69,4 +76,14 @@ pub(super) enum Made {
     AsWritten,
     /// The mode or the list makes it lazy.
     Lazy,
+}
+
+/// Whether an import's statement stands in a main guard's body, the body of
+/// a top-level `if __name__ == "__main__":`, at any depth.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MainGuard {
+    /// It does: it runs only where its file runs as the program.
+    Within,
+    /// It does not.
+    Outside,
 }

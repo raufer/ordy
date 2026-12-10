@@ -14,6 +14,8 @@ use super::place::{Place, Stamp};
 use super::port::{DefaultBase, OFFERED, ORIGIN, Revisions, Tree, WorkingTrees};
 use super::revision::Revision;
 
+mod nearest;
+
 /// Holds a tree in memory: what a test states that the outside holds.
 ///
 /// It holds only what a tree can hold: nothing stands beneath a file, a
@@ -365,11 +367,13 @@ impl Revisions for MemoryRevisions {
             },
             None => DefaultBase::Absent {
                 remote: remote.to_owned(),
-                branches: OFFERED
-                    .iter()
-                    .map(|branch| format!("{remote}/{branch}"))
-                    .filter(|shown| self.commit(shown).is_ok())
-                    .collect(),
+                branches: self.nearest_first(
+                    OFFERED
+                        .iter()
+                        .map(|branch| format!("{remote}/{branch}"))
+                        .filter(|shown| self.commit(shown).is_ok())
+                        .collect(),
+                ),
             },
         })
     }

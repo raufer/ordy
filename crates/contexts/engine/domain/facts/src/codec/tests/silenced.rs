@@ -29,4 +29,30 @@ pub(super) fn silence(facts: &mut Facts) {
     facts.folded.clear();
     facts.catching.clear();
     facts.installs = false;
+    facts.main_guards.clear();
+}
+
+/// Returns whether `facts` hold an enclosure, a definition, an import, a
+/// name list, a cap, a string, a chain, a fixture, a request, a pragma, a
+/// folded string, a clause that catches or a main guard, or install names.
+pub(super) fn says_something(facts: &Facts) -> bool {
+    let held = [
+        facts.enclosures.len(),
+        facts.definitions.len(),
+        facts.imports.len(),
+        facts.lazy_modules.len(),
+        facts.all.len(),
+        facts.header.caps.len(),
+        facts.strings.len(),
+        facts.chains.len(),
+        facts.fixtures.len(),
+        facts.requests.len(),
+        facts.pytest_plugins.len(),
+        facts.pragmas.len(),
+        facts.folded.len(),
+        facts.catching.len(),
+        usize::from(facts.installs),
+        facts.main_guards.len(),
+    ];
+    held.iter().any(|some| *some > 0)
 }

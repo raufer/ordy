@@ -10,6 +10,8 @@
 use std::collections::BTreeSet;
 
 use super::catching::catches_astray;
+use super::guarded::guards_astray;
+use super::silenced::says_something;
 use crate::{
     Anchor, Autouse, Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts,
     Fixture, FixtureName, FixtureValue, Folded, Guard, Import, Imported, Names, Origin,
@@ -354,30 +356,6 @@ impl Seen {
     }
 }
 
-/// Returns whether `facts` hold an enclosure, a definition, an import, a
-/// name list, a cap, a string, a chain, a fixture, a request, a pragma, a
-/// folded string or a clause that catches, or install names.
-fn says_something(facts: &Facts) -> bool {
-    let held = [
-        facts.enclosures.len(),
-        facts.definitions.len(),
-        facts.imports.len(),
-        facts.lazy_modules.len(),
-        facts.all.len(),
-        facts.header.caps.len(),
-        facts.strings.len(),
-        facts.chains.len(),
-        facts.fixtures.len(),
-        facts.requests.len(),
-        facts.pytest_plugins.len(),
-        facts.pragmas.len(),
-        facts.folded.len(),
-        facts.catching.len(),
-        usize::from(facts.installs),
-    ];
-    held.iter().any(|some| *some > 0)
-}
-
 /// Returns whether a definition, an import, a string, a chain, a fixture, a
 /// request, a folded string or an enclosure of `facts` names an enclosure
 /// that the facts do not hold before it, or a fixture's body is none of
@@ -429,8 +407,9 @@ fn out_of_order(facts: &Facts) -> bool {
 /// reader refuse: those of a file whose text was not read that say
 /// something, those that name an enclosure that they do not hold, those
 /// whose folded string names an import that they do not hold or lists its
-/// known strings out of order, and those that say a clause catches that is
-/// no `try` clause that they hold. The tests' own reading, which calls
+/// known strings out of order, those that say a clause catches that is
+/// no `try` clause that they hold, and those whose main guard is no branch
+/// of a top-level `if` that they hold. The tests' own reading, which calls
 /// nothing of the codec.
 pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
     let not_read = matches!(
@@ -442,6 +421,7 @@ pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
         || anchored_past(facts)
         || out_of_order(facts)
         || catches_astray(facts)
+        || guards_astray(facts)
 }
 
 /// Returns the words for what `drawn` holds, in their order.
@@ -474,6 +454,7 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         seen.list(&facts.pragmas, "some pragmas");
         seen.list(&facts.folded, "some folded strings");
         seen.list(&facts.catching, "some clauses that catch");
+        seen.list(&facts.main_guards, "some main guards");
         if facts.installs {
             seen.saw("a file that installs names");
         }

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "fixed"
+breaks = false
+surfaces = ["ordy check", "registry.v1"]
+text = "Where the history holds no default branch, the fix of `ordy check`'s refusal names `--base origin/<default branch>` and no branch's own name, and its next actions offer the remote's branches nearest to `HEAD` first."

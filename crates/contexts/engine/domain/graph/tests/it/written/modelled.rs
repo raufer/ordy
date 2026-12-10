@@ -59,12 +59,19 @@ fn defined_on(file: usize) -> Place {
 
 /// Returns the innermost of `chain` as its index among `enclosures`, to
 /// which each body and guard of the chain is added once, after the one
-/// that it stands in; none for a chain of nothing.
-fn enclosed(enclosures: &mut Vec<Enclosure>, chain: Vec<Within>) -> Option<u32> {
+/// that it stands in, none of them the enclosure at `apart`; none for a
+/// chain of nothing.
+fn enclosed(
+    enclosures: &mut Vec<Enclosure>,
+    chain: Vec<Within>,
+    apart: Option<u32>,
+) -> Option<u32> {
     let mut inside = None;
     for within in chain {
         let enclosure = Enclosure { within, inside };
-        let held = enclosures.iter().position(|held| *held == enclosure);
+        let held = (0..)
+            .zip(enclosures.iter())
+            .position(|(at, held)| *held == enclosure && Some(at) != apart);
         let at = held.unwrap_or_else(|| {
             enclosures.push(enclosure);
             enclosures.len().saturating_sub(1)
@@ -74,10 +81,40 @@ fn enclosed(enclosures: &mut Vec<Enclosure>, chain: Vec<Within>) -> Option<u32> 
     inside
 }
 
+/// The enclosures of one file's facts, each held once, and the main
+/// guard's index among them once a statement stands in one: the body of a
+/// top-level `if` held apart from that of any other.
+#[derive(Default)]
+struct Held {
+    /// The enclosures, in the order that statements first stand in them.
+    enclosures: Vec<Enclosure>,
+    /// The index of the main guard, where a statement stands in one.
+    main: Option<u32>,
+}
+
+impl Held {
+    /// Returns the index of the innermost enclosure that a statement that
+    /// stands at `stands` stands in, held once; none at the top level.
+    fn stands(&mut self, stands: Stands) -> Option<u32> {
+        if stands != Stands::Main {
+            return enclosed(&mut self.enclosures, stands.within(), self.main);
+        }
+        let enclosures = &mut self.enclosures;
+        let main = self.main.get_or_insert_with(|| {
+            enclosures.push(Enclosure {
+                within: Within::Guard(Guard::If),
+                inside: None,
+            });
+            u32::try_from(enclosures.len().saturating_sub(1)).unwrap_or(u32::MAX)
+        });
+        Some(*main)
+    }
+}
+
 impl Statement {
     /// Returns the import as a file's facts hold it, with what it stands
-    /// in among `enclosures`.
-    fn as_facts(&self, enclosures: &mut Vec<Enclosure>) -> facts::Import {
+    /// in among `held`.
+    fn as_facts(&self, held: &mut Held) -> facts::Import {
         let origin = |origin: &Origin| match origin {
             Origin::Absolute { module } => facts::Origin::Absolute {
                 module: module.clone(),
@@ -108,7 +145,7 @@ impl Statement {
                 line: self.line,
                 column: NonZeroU32::MIN,
             },
-            within: enclosed(enclosures, self.stands.within()),
+            within: held.stands(self.stands),
             lazy: self.lazy,
             used_while_loading: self.used.then_some(PLACE),
         }
@@ -116,7 +153,8 @@ impl Statement {
 
     /// Returns the hop word of the statement, as 2.6 of the graph page
     /// reads where it stands: for types only in the body of an `if
-    /// TYPE_CHECKING:`; else later in a function or a method; else at
+    /// TYPE_CHECKING:`; else later in a function or a method, or in a main
+    /// guard; else at
     /// import, or later where its bound name is not used while its module
     /// loads and it is lazy: written `lazy`, or made lazy by the run's
     /// mode or its file's list, outside a class body, the `try` clause
@@ -126,7 +164,9 @@ impl Statement {
             Stands::TypeChecking
             | Stands::FunctionUnderTypeChecking
             | Stands::TypeCheckingInFunction => Loads::ForTypes,
-            Stands::Function | Stands::Method | Stands::ClassInFunction => Loads::Later,
+            Stands::Function | Stands::Method | Stands::ClassInFunction | Stands::Main => {
+                Loads::Later
+            }
             Stands::Top | Stands::If | Stands::With | Stands::Class | Stands::Try => {
                 let kept_eager = matches!(self.stands, Stands::Class | Stands::Try)
                     || matches!(self.imported, Imported::Star { .. });
@@ -271,7 +311,7 @@ impl Written {
                 )
             })
         };
-        let definitions = |file: usize, enclosures: &mut Vec<Enclosure>| {
+        let definitions = |file: usize, held: &mut Held| {
             let drawn = self.definitions.get(file).map(Vec::as_slice);
             drawn
                 .unwrap_or_default()
@@ -281,7 +321,7 @@ impl Written {
                     defined: Defined::Assignment,
                     name: (*name).to_owned(),
                     place: defined_on(file),
-                    within: enclosed(enclosures, stands.within()),
+                    within: held.stands(*stands),
                 })
                 .collect()
         };
@@ -300,13 +340,14 @@ impl Written {
             .iter()
             .enumerate()
             .map(|(file, imports)| {
-                let mut enclosures = Vec::new();
+                let mut held = Held::default();
                 let imports = imports
                     .iter()
-                    .map(|import| import.as_facts(&mut enclosures))
+                    .map(|import| import.as_facts(&mut held))
                     .collect();
-                let definitions = definitions(file, &mut enclosures);
-                let catching = catching(file, &enclosures);
+                let definitions = definitions(file, &mut held);
+                let catching = catching(file, &held.enclosures);
+                let Held { enclosures, main } = held;
                 Facts {
                     header: Header {
                         extractor: Extractor::new(1),
@@ -328,6 +369,7 @@ impl Written {
                     folded: Vec::new(),
                     catching,
                     installs: Self::installs(file),
+                    main_guards: main.into_iter().collect(),
                 }
             })
             .collect()

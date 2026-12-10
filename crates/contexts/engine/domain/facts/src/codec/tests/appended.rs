@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What minor 1 appends: its bytes written out by hand from postcard's wire
 //! format, as `golden.rs` writes minor 0's, kept as minor 1's golden, which
-//! the reader reads and the writer writes under minor 3 with the empty lists
-//! that minor 2 and minor 3 append; minor 0's bytes of the same file
+//! the reader reads and the writer writes under minor 4 with the empty lists
+//! that minor 2, minor 3 and minor 4 append; minor 0's bytes of the same file
 //! read with each list of minor 1 empty; and the one check of coherence over
 //! what the lists of minor 1 hold. The seal is the first 8 bytes of the
 //! SHA-256 of the version and of every byte after the seal, as Python's
@@ -17,7 +17,7 @@ const CONFTEST_SEAL: &str = "caae36a2c14f85da";
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches or names installed at load";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches, names installed at load or a main guard";
 
 /// What the writer and the reader say of facts that name an enclosure that
 /// they do not hold.
@@ -143,8 +143,8 @@ pub(super) fn requests_to_pragmas() -> Vec<u8> {
 ///
 /// Expected behavior:
 /// - the module holds 335 bytes;
-/// - minor 1's bytes, the version 2.1, the seal, minor 0's fields, then the strings, the chains, the fixtures, the requests, the plugin list and the pragmas, as written out below, 452 of them, read as the facts, their lists of minor 2 and minor 3 empty;
-/// - the facts are written as the same fields under version 2.3, then three bytes, for the empty lists of minor 2 and minor 3 and for a file that installs nothing, sealed: 455 bytes;
+/// - minor 1's bytes, the version 2.1, the seal, minor 0's fields, then the strings, the chains, the fixtures, the requests, the plugin list and the pragmas, as written out below, 452 of them, read as the facts, their lists of minor 2, minor 3 and minor 4 empty;
+/// - the facts are written as the same fields under version 2.4, then four bytes, for the empty lists of minor 2, minor 3 and minor 4 and for a file that installs nothing, sealed: 456 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn minor_1_appends_its_six_lists_after_the_whole_of_minor_0_s_fields() {
@@ -159,9 +159,9 @@ fn minor_1_appends_its_six_lists_after_the_whole_of_minor_0_s_fields() {
     assert_eq!(Facts::decode(&minor_1), Ok(facts.clone()));
     assert_eq!(
         encoded,
-        sealed(&[0x02, 0x03], &joined(&[&lists, &[0x00, 0x00, 0x00]]))
+        sealed(&[0x02, 0x04], &joined(&[&lists, &[0x00; 4]]))
     );
-    assert_eq!(encoded.len(), 455);
+    assert_eq!(encoded.len(), 456);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 
@@ -211,10 +211,10 @@ fn saying_one_appended_thing_each(silent: &Facts) -> [Facts; 6] {
 }
 
 /// Returns the bytes of `facts` in the wire format, sealed under version
-/// 2.3, with no check: what the crate's own writer writes of no facts that
+/// 2.4, with no check: what the crate's own writer writes of no facts that
 /// do not hold together.
 fn unchecked(facts: &Facts) -> Vec<u8> {
-    sealed(&[0x02, 0x03], &postcard::to_allocvec(facts).unwrap())
+    sealed(&[0x02, 0x04], &postcard::to_allocvec(facts).unwrap())
 }
 
 /// Facts of a file whose text was not read that hold an item of a list of minor 1 are refused by the writer and the reader alike.

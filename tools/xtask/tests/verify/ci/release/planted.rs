@@ -5,17 +5,18 @@
 //! do not hold, and each is found by the allow-lists of `credentials.rs`;
 //! each way to publish but the one job's, from `main`, in its environment,
 //! with no secret; and the two plain spellings of an upload that the
-//! tripwire finds. The
-//! faults stand in `planted/faults.rs`, a table for each way in, and each
+//! tripwire finds. The faults stand in `planted/faults.rs`, a table for
+//! each way in, and those of publishing in `planted/publishing.rs`; each
 //! table is a test of its own, so that no one test parses every planted
 //! copy of a workflow that long.
 
 mod faults;
+mod publishing;
 
 use self::faults::{
-    ACTIONS, EXPRESSIONS, GRANTS, KEYS, PUBLISHING, Planted, RUNNERS, TRIGGERS, UPLOADS,
-    VARIABLES,
+    ACTIONS, EXPRESSIONS, GRANTS, KEYS, Planted, RUNNERS, TRIGGERS, UPLOADS, VARIABLES,
 };
+use self::publishing::PUBLISHING;
 use super::credentials::reaching;
 use super::whole::WORKFLOW;
 use crate::ci::shape::parse;

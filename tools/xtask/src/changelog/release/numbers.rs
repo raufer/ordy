@@ -303,10 +303,11 @@ impl Reader<'_> {
         let top = document.get_ref();
         let mut tables = vec![top];
         if let Some(DeValue::Table(targets)) = value_at(top, &["target"]).map(Spanned::get_ref) {
-            tables.extend(targets.iter().filter_map(|(_, target)| match target.get_ref() {
-                DeValue::Table(target) => Some(target),
-                _ => None,
-            }));
+            for (_, target) in targets {
+                if let DeValue::Table(target) = target.get_ref() {
+                    tables.push(target);
+                }
+            }
         }
         for table in tables {
             for name in REQUIRING {

@@ -27,7 +27,7 @@ pub(crate) const ATTEST: &str =
 /// The action that uploads to Python's package index by trusted
 /// publishing, by its full commit: a step uses it with `packages-dir` and
 /// `attestations: true` alone, and so with no password, no user and no
-/// index but the default, PyPI's.
+/// index but the default one.
 pub(crate) const PUBLISH: &str =
     "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086";
 

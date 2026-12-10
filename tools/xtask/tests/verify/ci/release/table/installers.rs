@@ -9,8 +9,7 @@ use crate::ci::release::scripts::build::{
     INSTALL_UV_FROM_ITS_ROW_OF_THE_TABLE, PUT_THE_NOTICES_BESIDE_EACH_PROJECT,
 };
 use crate::ci::release::scripts::hold::{
-    HOLD_EVERY_ARTEFACT_FREE_OF_EACH_RUNNER_S_PATHS,
-    SAY_WHAT_THE_RUN_BUILT,
+    HOLD_EVERY_ARTEFACT_FREE_OF_EACH_RUNNER_S_PATHS, SAY_WHAT_THE_RUN_BUILT,
 };
 use crate::ci::table::Step;
 

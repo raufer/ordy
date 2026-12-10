@@ -146,7 +146,10 @@ fn an_alpha_is_stated_in_cargo_s_spelling_and_in_python_s_and_raised_in_each() {
     };
     assert_eq!(
         text(&raised, "Cargo.toml"),
-        Some(ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\"").replace("0.0.1", "0.0.2"))
+        Some(
+            ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\"")
+                .replace("0.0.1", "0.0.2")
+        )
     );
     assert_eq!(
         text(&raised, "python/pyproject.toml"),
@@ -158,9 +161,20 @@ fn an_alpha_is_stated_in_cargo_s_spelling_and_in_python_s_and_raised_in_each() {
     );
 
     let at_alpha = [
-        ("Cargo.toml", ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\"")),
-        ("python/pyproject.toml", PROJECT.replace("version = \"0.1.0\"", "version = \"0.2.0a1\"").replace("ordy==0.1.0", "ordy==0.2.0a1")),
-        ("python/src/ordy/version.py", MODULE.replacen("0.1.0", "0.2.0a1", 1)),
+        (
+            "Cargo.toml",
+            ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\""),
+        ),
+        (
+            "python/pyproject.toml",
+            PROJECT
+                .replace("version = \"0.1.0\"", "version = \"0.2.0a1\"")
+                .replace("ordy==0.1.0", "ordy==0.2.0a1"),
+        ),
+        (
+            "python/src/ordy/version.py",
+            MODULE.replacen("0.1.0", "0.2.0a1", 1),
+        ),
     ];
     let numbers = located(&MEMBERS, TOOL, &|path| tree(&at_alpha, path))
         .expect("the stand-in at an alpha states its numbers");
@@ -168,11 +182,18 @@ fn an_alpha_is_stated_in_cargo_s_spelling_and_in_python_s_and_raised_in_each() {
     let released = numbers.raised(at(2, 0));
     assert_eq!(
         text(&released, "Cargo.toml"),
-        Some(ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0\"").replace("0.0.1", "0.0.2"))
+        Some(
+            ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0\"")
+                .replace("0.0.1", "0.0.2")
+        )
     );
     assert_eq!(
         text(&released, "python/pyproject.toml"),
-        Some(PROJECT.replace("version = \"0.1.0\"", "version = \"0.2.0\"").replace("ordy==0.1.0", "ordy==0.2.0"))
+        Some(
+            PROJECT
+                .replace("version = \"0.1.0\"", "version = \"0.2.0\"")
+                .replace("ordy==0.1.0", "ordy==0.2.0")
+        )
     );
     assert_eq!(
         text(&released, "python/src/ordy/version.py"),
@@ -188,7 +209,9 @@ fn an_alpha_is_stated_in_cargo_s_spelling_and_in_python_s_and_raised_in_each() {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
-        ["[release] python/src/ordy/version.py:5: `python/src/ordy/version.py` does not state `0.2.0a1`, and the program is at `0.2.0-alpha.1`. — fix: State the program's version in the three places of the Python package: `VERSION` of `python/src/ordy/version.py`, and `version` and the requirement `ordy==` of `[project]` in `python/pyproject.toml`."]
+        [
+            "[release] python/src/ordy/version.py:5: `python/src/ordy/version.py` does not state `0.2.0a1`, and the program is at `0.2.0-alpha.1`. — fix: State the program's version in the three places of the Python package: `VERSION` of `python/src/ordy/version.py`, and `version` and the requirement `ordy==` of `[project]` in `python/pyproject.toml`."
+        ]
     );
 }
 
@@ -221,7 +244,9 @@ fn a_member_s_own_requirement_by_path_states_n_and_is_raised() {
     );
     assert_eq!(
         refused(&[("crates/faces/cli/Cargo.toml", apart)]),
-        ["[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states `0.0.3`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`."]
+        [
+            "[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states `0.0.3`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`."
+        ]
     );
 }
 

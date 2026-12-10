@@ -106,7 +106,10 @@ fn an_entry_s_text_reads_back_to_the_same_entry() {
     assert_eq!(read("0.2.0.toml", TEXT), Ok(entry()));
     assert_eq!(read("0.2.0.toml", &written(&control)), Ok(control));
     assert!(written(&alpha).contains("\nversion = \"0.2.0-alpha.1\"\n"));
-    assert_eq!(read("0.2.0-alpha.1.toml", &written(&alpha)), Ok(alpha.clone()));
+    assert_eq!(
+        read("0.2.0-alpha.1.toml", &written(&alpha)),
+        Ok(alpha.clone())
+    );
     assert!(read("0.2.0.toml", &written(&alpha)).is_err());
 }
 

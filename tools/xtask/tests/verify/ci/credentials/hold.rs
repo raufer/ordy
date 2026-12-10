@@ -191,10 +191,10 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
         .publishing
         .as_ref()
         .filter(|publishing| publishing.job == id);
-    for key in job.keys().filter(|key| {
-        !lists.job_keys.contains(&key.as_str())
-            && !(publishing.is_some() && PUBLISHING_KEYS.contains(&key.as_str()))
-    }) {
+    let admitted = |key: &str| {
+        lists.job_keys.contains(&key) || (publishing.is_some() && PUBLISHING_KEYS.contains(&key))
+    };
+    for key in job.keys().filter(|key| !admitted(key.as_str())) {
         found.push(format!("the job `{id}` states `{key}`"));
     }
     if let Some(publishing) = publishing {
@@ -275,9 +275,7 @@ fn step(
     publishing: Option<&Publishing>,
     found: &mut Vec<String>,
 ) {
-    let own = |of: fn(&Publishing) -> &'static [&'static str]| {
-        publishing.map_or(&[][..], of)
-    };
+    let own = |of: fn(&Publishing) -> &'static [&'static str]| publishing.map_or(&[][..], of);
     let Some(step) = step.as_object() else {
         found.push(format!("a step of `{id}` is not a map"));
         return;
@@ -388,25 +386,21 @@ fn spans(text: &str) -> Vec<String> {
 /// document, the values under that job.
 fn expressions(text: &str, document: &Value, lists: &Lists, found: &mut Vec<String>) {
     let shared = lists.expressions;
-    let own: Vec<&str> = lists
-        .publishing
-        .as_ref()
-        .map_or_default(|publishing| {
-            publishing
-                .expressions
-                .iter()
-                .copied()
-                .chain([publishing.condition])
-                .collect()
-        });
+    let own: Vec<&str> = lists.publishing.as_ref().map_or_default(|publishing| {
+        publishing
+            .expressions
+            .iter()
+            .copied()
+            .chain([publishing.condition])
+            .collect()
+    });
     let under = lists
         .publishing
         .as_ref()
         .map(|publishing| (publishing.job, format!("jobs.{}.", publishing.job)));
     let mut sentences = BTreeSet::new();
     let mut judge = |expression: String, inside: bool| {
-        if shared.contains(&expression.as_str()) || (inside && own.contains(&expression.as_str()))
-        {
+        if shared.contains(&expression.as_str()) || (inside && own.contains(&expression.as_str())) {
             return;
         }
         let sentence = match &under {

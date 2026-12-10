@@ -270,7 +270,10 @@ fn the_release_after_an_alpha_is_the_release_that_it_leads_to() {
     let stated = program(alpha_of(1, 0, 2));
     let entries = [entry(alpha_of(1, 0, 2))];
 
-    assert_eq!(version(&ask(), stated, &entries, &[change("a")]), Ok(at(1, 0)));
+    assert_eq!(
+        version(&ask(), stated, &entries, &[change("a")]),
+        Ok(at(1, 0))
+    );
     assert_eq!(
         version(&ask(), stated, &entries, &[breaking("a")]),
         Ok(at(1, 0))

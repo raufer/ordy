@@ -32,7 +32,10 @@ pub(super) const STEPS: [Step; 10] = [
                 "uses",
                 "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
             ),
-            ("with.artifact-ids", "${{ needs.linux-arm.outputs.artifact }}"),
+            (
+                "with.artifact-ids",
+                "${{ needs.linux-arm.outputs.artifact }}",
+            ),
             ("with.path", "release-in/linux-arm"),
         ],
         run: None,
@@ -45,7 +48,10 @@ pub(super) const STEPS: [Step; 10] = [
                 "uses",
                 "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
             ),
-            ("with.artifact-ids", "${{ needs.macos-arm64.outputs.artifact }}"),
+            (
+                "with.artifact-ids",
+                "${{ needs.macos-arm64.outputs.artifact }}",
+            ),
             ("with.path", "release-in/macos-arm64"),
         ],
         run: None,
@@ -58,7 +64,10 @@ pub(super) const STEPS: [Step; 10] = [
                 "uses",
                 "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
             ),
-            ("with.artifact-ids", "${{ needs.macos-x86_64.outputs.artifact }}"),
+            (
+                "with.artifact-ids",
+                "${{ needs.macos-x86_64.outputs.artifact }}",
+            ),
             ("with.path", "release-in/macos-x86_64"),
         ],
         run: None,
@@ -84,7 +93,10 @@ pub(super) const STEPS: [Step; 10] = [
                 "uses",
                 "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
             ),
-            ("with.artifact-ids", "${{ needs.installers.outputs.artifact }}"),
+            (
+                "with.artifact-ids",
+                "${{ needs.installers.outputs.artifact }}",
+            ),
             ("with.path", "release-in/installers"),
         ],
         run: None,
@@ -93,7 +105,9 @@ pub(super) const STEPS: [Step; 10] = [
         job: "publish",
         name: "Gather what is published, and refuse a version that is no alpha or whose tag stands",
         keys: &[],
-        run: Some(GATHER_WHAT_IS_PUBLISHED_AND_REFUSE_A_VERSION_THAT_IS_NO_ALPHA_OR_WHOSE_TAG_STANDS),
+        run: Some(
+            GATHER_WHAT_IS_PUBLISHED_AND_REFUSE_A_VERSION_THAT_IS_NO_ALPHA_OR_WHOSE_TAG_STANDS,
+        ),
     },
     Step {
         job: "publish",

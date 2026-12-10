@@ -330,3 +330,46 @@ ignored 0
 differs kept
 because git ignores `pkg/generated.py`, so the working tree that the program reads does not list it, and it is no module (3.5 of `docs/spec/compat.md`)
 end
+
+case exhaustive-package-whose-init-git-ignores
+path .
+file pkg/__init__.py
+file pkg/high.py
+file pkg/low.py
+file pkg/sub/__init__.py
+file pkg/sub/mod.py
+| import pkg.high
+file .gitignore
+| pkg/sub/__init__.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:ignored-package]
+| name = ignored-package
+| type = layers
+| layers =
+|     high
+|     low
+| containers =
+|     pkg
+| exhaustive = True
+|
+| [importlinter:contract:under-it]
+| name = under-it
+| type = forbidden
+| source_modules =
+|     pkg.sub.mod
+| forbidden_modules =
+|     pkg.high
+contract ignored-package broken
+undeclared pkg.sub
+ignored 0
+differs kept
+because git ignores `pkg/sub/__init__.py`, so the working tree that the program reads does not list it, and `pkg/sub` is a folder with no `__init__.py` inside a package: no module (3.5 of `docs/spec/compat.md`)
+contract under-it broken
+pair pkg.sub.mod pkg.high 1
+ignored 0
+differs not_judged
+because git ignores `pkg/sub/__init__.py`, so `pkg/sub/mod.py`, which the tree lists, stands in a folder with no `__init__.py` inside a package and is no module: the contract names a module that does not exist (3.5 of `docs/spec/compat.md`)
+end

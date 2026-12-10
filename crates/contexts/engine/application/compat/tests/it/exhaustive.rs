@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! An exhaustive `layers` contract's options, refused as import-linter 2.15 refuses them: its fields first, then the want of a container (3.2 of `docs/spec/compat.md`).
+//! An exhaustive `layers` contract refused as import-linter 2.15 refuses it: its fields first, then the want of a container (3.2 of `docs/spec/compat.md`); and of several containers that the graph does not hold, the first by name (4.3 there).
 
 use graph::{Graph, Head};
 use ordy_compat::{Given, Verdict, check_modules, options};
@@ -55,4 +55,25 @@ fn an_exhaustive_contract_with_no_container_is_refused_for_it_only_where_each_fi
             "its options are invalid: unmatched_ignore_imports_alerting: Invalid value 'loud': expected 'none', 'warn' or 'error'.".to_owned()
         )
     );
+}
+
+/// Of two containers that the graph does not hold, an exhaustive contract is refused for the first in the order of their names, whatever order the file writes them in: 2.15 takes them in an order that is not fixed, and the check in one that is.
+///
+/// Scenario: a `layers` contract of two optional layers, `(x)` and `(y)`, with `exhaustive = True` and the containers `shop.gone` and then `shop.away`, neither of which the graph of `shop`, `shop.web` and `shop.db` holds; then the same with the two containers written the other way round.
+///
+/// Expected behavior:
+/// - each is not judged, refused for `shop.away` alone, in grimp's words.
+#[test]
+fn of_two_containers_that_the_graph_does_not_hold_the_first_by_name_is_refused() {
+    let contract = |containers: &str| {
+        format!(
+            "[importlinter]\nroot_package = shop\n\n[importlinter:contract:gone]\nname = Gone\ntype = layers\nlayers =\n    (x)\n    (y)\ncontainers =\n{containers}exhaustive = True\n"
+        )
+    };
+
+    let written = verdict(&contract("    shop.gone\n    shop.away\n"));
+    let turned = verdict(&contract("    shop.away\n    shop.gone\n"));
+
+    let away = Verdict::NotJudged("\"shop.away\" not present in the graph.".to_owned());
+    assert_eq!((written, turned), (away.clone(), away));
 }

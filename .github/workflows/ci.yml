@@ -41,7 +41,11 @@
 # scanner alone, the base's and, in a last step, one that the change brings,
 # and the one of `verify` that installs zsh, which comes from Ubuntu's signed
 # archive at the version that the step pins, since no release archive of it
-# exists: every other tool that CI must install is a row of that table. The build's cache is
+# exists: every other tool that CI must install is a row of that table. Each
+# job runs on `ubuntu-26.04`, an image named by its release, and never on
+# `ubuntu-latest`, which GitHub moves to its next image: the version of zsh
+# that the step pins is the one of that release's archive, and the two move
+# together. The build's cache is
 # keyed by the runner's system, the toolchain file and the lock file; a push
 # to `main` alone saves it, and every other run only restores it. Every
 # script and every step's environment is held whole by a table of the tool's
@@ -74,7 +78,7 @@ jobs:
   # What the run is due. The tool it builds is kept for `ci-ok`, which holds
   # no toolchain.
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # A toolchain and a build of the tool, and on a pull request a build of
     # the base's, in a folder of its own.
     timeout-minutes: 15
@@ -201,7 +205,7 @@ jobs:
   verify:
     needs: plan
     if: ${{ contains(format(' {0} ', needs.plan.outputs.due), ' verify ') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # A toolchain, the tools' archives and, with no cache, a build from
     # nothing: minutes, not hours.
     timeout-minutes: 30
@@ -301,7 +305,9 @@ jobs:
       # The specification's cases run each of their command lines under bash
       # and under zsh, and the runner's image holds bash alone. No release
       # archive of zsh exists, so it comes from Ubuntu's signed archive, at
-      # the version pinned here.
+      # the version pinned here: the one of Ubuntu 26.04, the release that
+      # the job's `runs-on` names, so that a change of either is a change of
+      # both.
       - name: Install zsh, the second shell of the cases
         run: |
           set -euo pipefail
@@ -353,7 +359,7 @@ jobs:
   listed:
     needs: plan
     if: ${{ contains(format(' {0} ', needs.plan.outputs.due), ' listed ') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # A toolchain, the tools' archives and two builds of the workspace's
     # tests, the base's and the change's; with no cache, each from nothing.
     timeout-minutes: 30
@@ -484,7 +490,7 @@ jobs:
   # change is judged, and holds a scanner that the change brings to the same
   # canary.
   scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # The base's toolchain, to read its table of the tools; the scanner's
     # archive; and four scans of seconds. Where the scanner finds something,
     # a build of the base's tool from nothing, to say where and whether the
@@ -882,7 +888,7 @@ jobs:
   ci-ok:
     needs: [plan, verify, listed, scan]
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # Two requests to the API and one judgment.
     timeout-minutes: 10
     permissions:

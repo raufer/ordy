@@ -340,18 +340,23 @@ pub(super) const ACTIONS: [Planted; 7] = [
 ];
 
 /// The runners that the lists do not hold.
-pub(super) const RUNNERS: [Planted; 2] = [
+pub(super) const RUNNERS: [Planted; 3] = [
     (
-        "  notices:\n    needs: ref\n    runs-on: ubuntu-latest\n",
+        "  notices:\n    needs: ref\n    runs-on: ubuntu-26.04\n",
         "  notices:\n    needs: ref\n    runs-on: [self-hosted, linux]\n",
         &[
             "the job `notices` runs on [\"self-hosted\",\"linux\"], which is no hosted runner of the list",
         ],
     ),
     (
-        "  notices:\n    needs: ref\n    runs-on: ubuntu-latest\n",
+        "  notices:\n    needs: ref\n    runs-on: ubuntu-26.04\n",
         "  notices:\n    needs: ref\n    runs-on: ubuntu-24.04\n",
         &["the job `notices` runs on \"ubuntu-24.04\", which is no hosted runner of the list"],
+    ),
+    (
+        "  notices:\n    needs: ref\n    runs-on: ubuntu-26.04\n",
+        "  notices:\n    needs: ref\n    runs-on: ubuntu-latest\n",
+        &["the job `notices` runs on \"ubuntu-latest\", which is no hosted runner of the list"],
     ),
 ];
 

@@ -16,7 +16,7 @@ mod publishing;
 use self::faults::{
     ACTIONS, EXPRESSIONS, GRANTS, KEYS, Planted, RUNNERS, TRIGGERS, UPLOADS, VARIABLES,
 };
-use self::publishing::{ITS_OWN, PUBLISHING};
+use self::publishing::{ITS_OWN, ITS_STEPS, PUBLISHING};
 use super::credentials::reaching;
 use super::whole::WORKFLOW;
 use crate::ci::shape::parse;
@@ -208,4 +208,25 @@ fn each_plain_spelling_of_an_upload_is_found() {
 #[test]
 fn what_the_publishing_job_alone_holds_is_found_changed_or_elsewhere() {
     assert_each_planted_is_found(&ITS_OWN);
+}
+
+/// How each step of the job that publishes runs is found where it is
+/// changed or moved.
+///
+/// Scenario: in turn, one text of the committed workflow is replaced by
+/// each fault of `ITS_STEPS`: the checkout of the job `publish` of its
+/// commit alone, and of its whole history, and a checkout of two commits in
+/// the job `windows-arm`; the step that keeps what the GitHub release
+/// attaches taken away, moved after the upload, and keeping another path;
+/// the upload on `always()` and the attestation on `!cancelled()`; the
+/// job's condition, and the condition of the step that says how to finish
+/// an upload, on the step that makes the GitHub release; and that step's
+/// own condition taken away.
+///
+/// Expected behavior:
+/// - each text that a fault replaces stands once in the committed workflow;
+/// - each planted workflow gives exactly the sentences beside it.
+#[test]
+fn each_step_of_the_publishing_job_is_found_where_it_runs_otherwise() {
+    assert_each_planted_is_found(&ITS_STEPS);
 }

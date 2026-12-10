@@ -32,6 +32,34 @@ const CONCURRENCY: &str =
 /// The last line of the `with` of the step that attests.
 const ATTEST_WITH_END: &str = "            release-github/ordy-*.release.json\n";
 
+/// The `with` of the checkout of the job `publish`: the commit and its parent.
+const PUBLISH_CHECKOUT: &str =
+    "        with:\n          fetch-depth: 2\n          persist-credentials: false\n";
+
+/// The checkout of the job `windows-arm`, after the last line of its `env`.
+const WINDOWS_ARM_CHECKOUT: &str = "      WHEELS: release-in/windows\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n";
+
+/// The step that keeps what the GitHub release attaches, and the step after it, which uploads to Python's package index.
+const KEEP_THEN_UPLOAD: &str = "      - name: Keep what the GitHub release attaches with the run\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: release-github\n          path: release-github/\n          retention-days: 1\n          if-no-files-found: error\n\n      - name: Upload the distribution ordy to Python's package index, by trusted publishing\n        id: upload\n        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3\n        with:\n          packages-dir: release-pypi/\n          attestations: true\n";
+
+/// The path that the job `publish` keeps with the run.
+const KEPT_PATH: &str = "          path: release-github/\n";
+
+/// The name of the step that uploads to Python's package index.
+const UPLOAD_NAME: &str =
+    "      - name: Upload the distribution ordy to Python's package index, by trusted publishing\n";
+
+/// The name of the step that makes the GitHub release.
+const RELEASE_NAME: &str =
+    "      - name: Make the GitHub release, a pre-release, and its tag last\n";
+
+/// The name of the step that attests.
+const ATTEST_NAME: &str = "      - name: Attest each artefact's provenance\n";
+
+/// The name and the condition of the step that says how to finish an upload
+/// that stopped.
+const STOPPED: &str = "      - name: Say how to finish an upload that stopped\n        if: ${{ failure() && steps.upload.outcome == 'failure' }}\n";
+
 /// The four ways to publish that the job `publish` is held against: from
 /// another ref, without its environment, with an identity token granted to
 /// another job, and with a secret read; and the run's token, or the upload,
@@ -200,6 +228,96 @@ pub(super) const ITS_OWN: [Planted; 7] = [
         "          packages-dir: release-pypi/\n          attestations: true\n          skip-existing: true\n",
         &[
             "a step of `publish` gives its action {\"packages-dir\":\"release-pypi/\",\"attestations\":true,\"skip-existing\":true}, which is not the form of `with` that the list gives it",
+        ],
+    ),
+];
+
+/// How each step of the job `publish` runs, each changed or moved: the
+/// checkout of the commit alone, of its whole history, and of two commits
+/// in another job; what the GitHub release attaches not kept, kept after
+/// the upload, and another path kept; and a step on `always()`, one on
+/// `!cancelled()`, and the job's condition and the condition of the step
+/// that says how to finish an upload, each on the step that makes the
+/// GitHub release, and the condition of that step taken away.
+pub(super) const ITS_STEPS: [Planted; 11] = [
+    (
+        PUBLISH_CHECKOUT,
+        "        with:\n          persist-credentials: false\n",
+        &[
+            "a step of `publish` gives its action {\"persist-credentials\":false}, which is not the form of `with` that the list gives it",
+        ],
+    ),
+    (
+        PUBLISH_CHECKOUT,
+        "        with:\n          fetch-depth: 0\n          persist-credentials: false\n",
+        &[
+            "a step of `publish` gives its action {\"fetch-depth\":0,\"persist-credentials\":false}, which is not the form of `with` that the list gives it",
+        ],
+    ),
+    (
+        WINDOWS_ARM_CHECKOUT,
+        "      WHEELS: release-in/windows\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 2\n          persist-credentials: false\n",
+        &[
+            "a step of `windows-arm` gives its action {\"fetch-depth\":2,\"persist-credentials\":false}, which is not the form of `with` that the list gives it",
+        ],
+    ),
+    (
+        KEEP_THEN_UPLOAD,
+        "      - name: Upload the distribution ordy to Python's package index, by trusted publishing\n        id: upload\n        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3\n        with:\n          packages-dir: release-pypi/\n          attestations: true\n",
+        &[
+            "the job `publish` keeps no `release-github/` with the run between its step that attests and its step that uploads to Python's package index, where a person finishes a release that stopped from it",
+        ],
+    ),
+    (
+        KEEP_THEN_UPLOAD,
+        "      - name: Upload the distribution ordy to Python's package index, by trusted publishing\n        id: upload\n        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3\n        with:\n          packages-dir: release-pypi/\n          attestations: true\n\n      - name: Keep what the GitHub release attaches with the run\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: release-github\n          path: release-github/\n          retention-days: 1\n          if-no-files-found: error\n",
+        &[
+            "the job `publish` keeps no `release-github/` with the run between its step that attests and its step that uploads to Python's package index, where a person finishes a release that stopped from it",
+        ],
+    ),
+    (
+        KEPT_PATH,
+        "          path: release-pypi/\n",
+        &[
+            "the job `publish` keeps no `release-github/` with the run between its step that attests and its step that uploads to Python's package index, where a person finishes a release that stopped from it",
+        ],
+    ),
+    (
+        UPLOAD_NAME,
+        "      - name: Upload the distribution ordy to Python's package index, by trusted publishing\n        if: ${{ always() }}\n",
+        &[
+            "the step \"Upload the distribution ordy to Python's package index, by trusted publishing\" of `publish` runs on `${{ always() }}`, which runs it whether or not the steps before it passed",
+            "the step \"Upload the distribution ordy to Python's package index, by trusted publishing\" of `publish` runs on the condition \"${{ always() }}\", where it runs on none, and so only where every step before it passed",
+        ],
+    ),
+    (
+        ATTEST_NAME,
+        "      - name: Attest each artefact's provenance\n        if: ${{ !cancelled() }}\n",
+        &[
+            "the step \"Attest each artefact's provenance\" of `publish` runs on `${{ !cancelled() }}`, which runs it whether or not the steps before it passed",
+            "the step \"Attest each artefact's provenance\" of `publish` runs on the condition \"${{ !cancelled() }}\", where it runs on none, and so only where every step before it passed",
+            "the workflow holds the expression `${{ !cancelled() }}`, which is none of the list",
+        ],
+    ),
+    (
+        RELEASE_NAME,
+        "      - name: Make the GitHub release, a pre-release, and its tag last\n        if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}\n",
+        &[
+            "the step \"Make the GitHub release, a pre-release, and its tag last\" of `publish` runs on the condition \"${{ inputs.publish && github.ref == 'refs/heads/main' }}\", where it runs on none, and so only where every step before it passed",
+        ],
+    ),
+    (
+        RELEASE_NAME,
+        "      - name: Make the GitHub release, a pre-release, and its tag last\n        if: ${{ failure() && steps.upload.outcome == 'failure' }}\n",
+        &[
+            "the step \"Make the GitHub release, a pre-release, and its tag last\" of `publish` runs on the condition \"${{ failure() && steps.upload.outcome == 'failure' }}\", where it runs on none, and so only where every step before it passed",
+        ],
+    ),
+    (
+        STOPPED,
+        "      - name: Say how to finish an upload that stopped\n",
+        &[
+            "the step \"Say how to finish an upload that stopped\" of `publish` runs on the condition null, where it runs on \"${{ failure() && steps.upload.outcome == 'failure' }}\" alone",
         ],
     ),
 ];

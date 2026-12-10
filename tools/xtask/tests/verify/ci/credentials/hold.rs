@@ -10,43 +10,20 @@
 //!
 //! A workflow may name one job that publishes ([`Publishing`]): that job
 //! alone runs in its environment, on its one condition, with its own
-//! grants, and may hold its own actions, expressions and variables beside
-//! the workflow's. Everything else of it is held as any job is, and the
-//! tripwire leaves its scripts alone, which the workflow's tables hold
-//! whole.
+//! grants, and may hold its own actions, forms of `with`, expressions and
+//! variables beside the workflow's; each of its steps runs on the one
+//! condition that its list gives that step, and none runs whether or not
+//! the steps before it passed; and it keeps what a person finishes a
+//! release from before it uploads. Everything else of it is held as any
+//! job is, and the tripwire leaves its scripts alone, which the workflow's
+//! tables hold whole.
 
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
 
-use super::actions::fits;
+use super::publishing::{Publishing, condition, fitting, kept, publishing_head};
 use crate::ci::workflow::flat;
-
-/// The one job of a workflow that may publish, and what it alone may hold.
-pub(crate) struct Publishing {
-    /// The job's id.
-    pub(crate) job: &'static str,
-    /// The environment that it runs in, byte for byte: the one whose
-    /// approval it waits for.
-    pub(crate) environment: &'static str,
-    /// The one condition that it runs on, byte for byte.
-    pub(crate) condition: &'static str,
-    /// Its `concurrency`, as JSON, exactly: the group that keeps two runs
-    /// from publishing at once.
-    pub(crate) concurrency: &'static str,
-    /// What it is granted, each scope with its access, and nothing more.
-    pub(crate) permissions: &'static [(&'static str, &'static str)],
-    /// The actions that its steps alone use, beside the workflow's.
-    pub(crate) actions: &'static [&'static str],
-    /// The expressions that it alone holds, beside the workflow's, its
-    /// condition and its steps' conditions, byte for byte.
-    pub(crate) expressions: &'static [&'static str],
-    /// The conditions that its steps alone run on, beside the workflow's,
-    /// byte for byte.
-    pub(crate) conditions: &'static [&'static str],
-    /// The variables that a step of it alone sets, beside the workflow's.
-    pub(crate) env_keys: &'static [&'static str],
-}
 
 /// The allow-lists that one workflow is held to.
 pub(crate) struct Lists {
@@ -115,7 +92,7 @@ const SENDING: [&str; 8] = [
 ];
 
 /// Returns a value as one line of JSON.
-fn shown(value: Option<&Value>) -> String {
+pub(super) fn shown(value: Option<&Value>) -> String {
     value.map_or_else(|| "null".to_owned(), Value::to_string)
 }
 
@@ -254,45 +231,15 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
     for step in steps {
         self::step(id, step, lists, publishing, found);
     }
-}
-
-/// What the job that publishes, `id`, holds beside a job's: its one
-/// environment, its one condition and its one concurrency, each byte for
-/// byte.
-fn publishing_head(
-    id: &str,
-    job: &Map<String, Value>,
-    publishing: &Publishing,
-    found: &mut Vec<String>,
-) {
-    if job.get("environment") != Some(&Value::from(publishing.environment)) {
-        found.push(format!(
-            "the job `{id}` runs in the environment {}, where it runs in `{}` alone",
-            shown(job.get("environment")),
-            publishing.environment
-        ));
-    }
-    if job.get("if") != Some(&Value::from(publishing.condition)) {
-        found.push(format!(
-            "the job `{id}` runs on the condition {}, where it runs on `{}` alone",
-            shown(job.get("if")),
-            publishing.condition
-        ));
-    }
-    let concurrency = serde_json::from_str::<Value>(publishing.concurrency).ok();
-    if job.get("concurrency") != concurrency.as_ref() {
-        found.push(format!(
-            "the job `{id}` waits in the concurrency {}, where it waits in `{}` alone",
-            shown(job.get("concurrency")),
-            publishing.concurrency
-        ));
+    if let Some(publishing) = publishing {
+        kept(id, steps, publishing, found);
     }
 }
 
 /// What one step of the job `id` admits: its keys, its action, its
 /// condition, its `env`, and the tripwire over its script; in the job that
-/// publishes, `publishing`, its own actions and variables too, and no
-/// tripwire.
+/// publishes, `publishing`, its own actions, forms and variables too, the
+/// condition that its list gives the step, and no tripwire.
 fn step(
     id: &str,
     step: &Value,
@@ -319,7 +266,7 @@ fn step(
                     if lists.actions.contains(&known)
                         || own(|publishing| publishing.actions).contains(&known) =>
                 {
-                    if !fits(known, with) {
+                    if !fitting(known, with, publishing) {
                         found.push(format!(
                             "a step of `{id}` gives its action {}, which is not the form of `with` that the list gives it",
                             shown(with)
@@ -337,16 +284,20 @@ fn step(
         }
         None => {}
     }
-    if let Some(condition) = step.get("if")
-        && !condition.as_str().is_some_and(|condition| {
-            lists.conditions.contains(&condition)
-                || own(|publishing| publishing.conditions).contains(&condition)
-        })
-    {
-        found.push(format!(
-            "a step of `{id}` runs on the condition {}, which is none of the list",
-            shown(Some(condition))
-        ));
+    match publishing {
+        Some(publishing) => condition(id, step, publishing, found),
+        None => {
+            if let Some(condition) = step.get("if")
+                && !condition
+                    .as_str()
+                    .is_some_and(|condition| lists.conditions.contains(&condition))
+            {
+                found.push(format!(
+                    "a step of `{id}` runs on the condition {}, which is none of the list",
+                    shown(Some(condition))
+                ));
+            }
+        }
     }
     let keys: Vec<&str> = lists
         .env_keys
@@ -416,8 +367,13 @@ fn expressions(text: &str, document: &Value, lists: &Lists, found: &mut Vec<Stri
         publishing
             .expressions
             .iter()
-            .chain(publishing.conditions)
             .copied()
+            .chain(
+                publishing
+                    .conditions
+                    .iter()
+                    .map(|(_, condition)| *condition),
+            )
             .chain([publishing.condition])
             .collect()
     });

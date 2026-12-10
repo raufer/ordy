@@ -89,10 +89,12 @@ const INPUTS: &str = "{\"publish\":{\"description\":\"Publish the alpha that the
 /// asks for it from `main`, in a concurrency group of its own that keeps a
 /// second run waiting, granted to write the repository's contents and
 /// its attestations and to ask for an identity token; with the two actions
-/// that attest and upload, the id of the artefact that the job `installers`
-/// keeps, the run's token and the path of the attestation that the run
-/// made, each in a step's `env` where a script reads it; and the condition
-/// of its step that says how to finish an upload that stopped.
+/// that attest and upload, a checkout of the commit and its parent, the id
+/// of the artefact that the job `installers` keeps, the run's token and the
+/// path of the attestation that the run made, each in a step's `env` where
+/// a script reads it; with one step alone on a condition, the one that says
+/// how to finish an upload that stopped; and keeping what the GitHub
+/// release attaches with the run before it uploads.
 const PUBLISHING: Publishing = Publishing {
     job: "publish",
     environment: "release",
@@ -104,13 +106,18 @@ const PUBLISHING: Publishing = Publishing {
         ("attestations", "write"),
     ],
     actions: &[ATTEST, PUBLISH],
+    forms: &[(CHECKOUT, r#"{"fetch-depth":2,"persist-credentials":false}"#)],
     expressions: &[
         "${{ needs.installers.outputs.artifact }}",
         "${{ github.token }}",
         "${{ steps.attest.outputs.bundle-path }}",
     ],
     env_keys: &["GH_TOKEN", "BUNDLE"],
-    conditions: &["${{ failure() && steps.upload.outcome == 'failure' }}"],
+    conditions: &[(
+        "Say how to finish an upload that stopped",
+        "${{ failure() && steps.upload.outcome == 'failure' }}",
+    )],
+    keeps: "release-github/",
 };
 
 /// The release's allow-lists, as the holder takes them.

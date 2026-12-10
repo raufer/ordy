@@ -44,11 +44,34 @@ for archive in $archives; do
     exit 1
   fi
 done
+printf '%s\n' "$version" > "$RUNNER_TEMP/version"
+ls -l release-pypi release-github
+"#;
+
+/// The script of the step "Refuse a commit that did not add the release entry of its version".
+pub(in crate::ci::release) const REFUSE_A_COMMIT_THAT_DID_NOT_ADD_THE_RELEASE_ENTRY_OF_ITS_VERSION: &str = r#"set -euo pipefail
+version=$(cat "$RUNNER_TEMP/version")
 entry="releases/$version.toml"
-if [ ! -f "$entry" ]; then
-  echo "::error title=release::the commit holds no $entry: cargo xtask release --alpha writes it, and the release attaches it as JSON, so publish from the commit that prepared the alpha"
+way="start the release from main right after the pull request that prepared the alpha lands, while that commit is the newest; where another has landed since, prepare the next alpha with cargo xtask release --alpha, and publish it once it lands"
+if ! git rev-parse --verify --quiet 'HEAD~1^{commit}' > /dev/null; then
+  echo "::error title=release::the checkout holds no parent of the run's commit, so it cannot tell whether that commit added $entry: the checkout fetches two commits"
   exit 1
 fi
+if ! git cat-file -e "HEAD:$entry" 2> /dev/null; then
+  echo "::error title=release::the run's commit holds no $entry, which cargo xtask release --alpha writes: $way"
+  exit 1
+fi
+if git cat-file -e "HEAD~1:$entry" 2> /dev/null; then
+  echo "::error title=release::$entry was added before the run's commit, so the entry and CHANGELOG.md would not say all that the commit holds: $way"
+  exit 1
+fi
+echo "The run's commit added $entry."
+"#;
+
+/// The script of the step "Write the release entry as JSON, and sum what the release attaches".
+pub(in crate::ci::release) const WRITE_THE_RELEASE_ENTRY_AS_JSON_AND_SUM_WHAT_THE_RELEASE_ATTACHES: &str = r#"set -euo pipefail
+version=$(cat "$RUNNER_TEMP/version")
+entry="releases/$version.toml"
 # The line that `cargo xtask release` printed, from the committed
 # entry, by Python's own reader of TOML: no program that the run
 # built runs here.
@@ -76,15 +99,21 @@ if [ "$stated" != "$version" ]; then
   exit 1
 fi
 (cd release-github && sha256sum --binary ordy-* > sha256.sum)
-printf '%s\n' "$version" > "$RUNNER_TEMP/version"
-ls -l release-pypi release-github
+ls -l release-github
+"#;
+
+/// The script of the step "Put the attestation beside what the release attaches".
+pub(in crate::ci::release) const PUT_THE_ATTESTATION_BESIDE_WHAT_THE_RELEASE_ATTACHES: &str = r#"set -euo pipefail
+version=$(cat "$RUNNER_TEMP/version")
+cp "$BUNDLE" "release-github/ordy-$version.attestation.jsonl"
+ls -l release-github
 "#;
 
 /// The script of the step "Say how to finish an upload that stopped".
 pub(in crate::ci::release) const SAY_HOW_TO_FINISH_AN_UPLOAD_THAT_STOPPED: &str = r#"set -euo pipefail
 version=$(cat "$RUNNER_TEMP/version")
 py="${version%-alpha.*}a${version##*-alpha.}"
-echo "::error title=release::the upload of ordy $py to Python's package index stopped. Where the index holds no file of $py, run this job again. Where it holds one, $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, finish it by hand from them, the files that the index lacks and then the GitHub release v$version; or fix forward with the next alpha, and yank $py on the index."
+echo "::error title=release::the upload of ordy $py to Python's package index stopped. Where the index holds no file of $py, run this job again. Where it holds one, $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, finish it by hand, the files that the index lacks from the artefacts of the jobs that built them, then the GitHub release v$version, a pre-release, from the artefact release-github, which holds every file that it attaches; or fix forward with the next alpha, and yank $py on the index."
 exit 1
 "#;
 
@@ -96,12 +125,10 @@ spent() {
   echo "::error title=release::$1 Python's package index holds ordy $py, so $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, $2; or fix forward with the next alpha, and yank $py on the index."
   exit 1
 }
-cp "$BUNDLE" "release-github/ordy-$version.attestation.jsonl" ||
-  spent "The attestation of the run was not found." "make the GitHub release v$version by hand from them, a pre-release, and publish it"
 gh release create "v$version" release-github/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
   --title "ordy $version" \
   --notes "An alpha of ordy: it promises nothing beyond what its reference pages state, and every surface is in preview. CHANGELOG.md says what it changed, and docs/versioning.md what an alpha promises." ||
-  spent "The draft of the GitHub release v$version was not made whole." "make it whole by hand from them, a pre-release, and publish it"
+  spent "The draft of the GitHub release v$version was not made whole." "make it whole by hand from the artefact release-github, which holds every file that it attaches, and publish it"
 gh release edit "v$version" --repo "$GITHUB_REPOSITORY" --draft=false ||
   spent "The draft of the GitHub release v$version holds every asset, and was not published." "publish it by hand: gh release edit v$version --draft=false"
 {

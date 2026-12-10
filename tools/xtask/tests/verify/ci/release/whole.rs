@@ -12,6 +12,24 @@ use crate::ci::workflow::{Held, flat, stated};
 /// The workflow, as committed.
 pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/release.yml");
 
+/// Returns the script of the step named `name` of the job `publish`, as
+/// the committed workflow holds it, or nothing where no such step runs one:
+/// what a test of that step runs.
+pub(super) fn script_of_publish(name: &str) -> String {
+    parse(WORKFLOW)
+        .pointer("/jobs/publish/steps")
+        .and_then(Value::as_array)
+        .and_then(|steps| {
+            steps
+                .iter()
+                .find(|step| step.get("name").and_then(Value::as_str) == Some(name))
+        })
+        .and_then(|step| step.get("run"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
 /// Every step of the workflow of the release is the table's, with its
 /// script whole.
 ///

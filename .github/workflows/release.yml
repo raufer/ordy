@@ -28,12 +28,15 @@
 # with attestations; then, with the run's own token, it makes the GitHub
 # release, marked as a pre-release, with the program's archives, the
 # release entry of the commit as JSON, their checksums and their
-# attestation, and its tag last. It publishes an alpha alone, and never the
-# Python package, `ordy-api`; two runs never publish at once. Once the index
-# holds a file of a version, no run can publish that version again: a step
-# that fails after it says how to finish by hand. No other job is granted
-# more than to read the repository's contents, none asks for a token or runs
-# in an environment, no expression reads a secret, and no other step
+# attestation, and its tag last. It publishes an alpha alone, from the
+# commit that added its release entry alone, and never the Python package,
+# `ordy-api`; two runs never publish at once. Once the index holds a file of
+# a version, no run can publish that version again: the job keeps what the
+# GitHub release attaches with the run before it uploads, and a step that
+# fails after the upload says how to finish by hand. No other job is
+# granted more than to read the repository's contents, none asks for a
+# token or runs in an environment, no expression reads a stored secret, and
+# no other step
 # uploads to an index, tags or makes a release. What a job built is kept
 # with the run for one day, for the next job, and the run's summary names
 # each artefact with its SHA-256. Every script and every key is held whole
@@ -2611,9 +2614,11 @@ jobs:
       id-token: write # to upload by trusted publishing, and to sign the attestations
       attestations: write # to keep the attestation of each artefact with the repository
     steps:
-      # The commit, for its release entry, which the release attaches as JSON.
+      # The commit and its parent: the release entry, which the release
+      # attaches as JSON, and whether this commit is the one that added it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Fetch what the job linux built, by its id
@@ -2696,11 +2701,37 @@ jobs:
               exit 1
             fi
           done
+          printf '%s\n' "$version" > "$RUNNER_TEMP/version"
+          ls -l release-pypi release-github
+
+      # The entry and CHANGELOG.md say what changed up to the commit that
+      # added the entry, and a run builds the commit of its branch: an alpha
+      # is published from that commit, or not at all.
+      - name: Refuse a commit that did not add the release entry of its version
+        run: |
+          set -euo pipefail
+          version=$(cat "$RUNNER_TEMP/version")
           entry="releases/$version.toml"
-          if [ ! -f "$entry" ]; then
-            echo "::error title=release::the commit holds no $entry: cargo xtask release --alpha writes it, and the release attaches it as JSON, so publish from the commit that prepared the alpha"
+          way="start the release from main right after the pull request that prepared the alpha lands, while that commit is the newest; where another has landed since, prepare the next alpha with cargo xtask release --alpha, and publish it once it lands"
+          if ! git rev-parse --verify --quiet 'HEAD~1^{commit}' > /dev/null; then
+            echo "::error title=release::the checkout holds no parent of the run's commit, so it cannot tell whether that commit added $entry: the checkout fetches two commits"
             exit 1
           fi
+          if ! git cat-file -e "HEAD:$entry" 2> /dev/null; then
+            echo "::error title=release::the run's commit holds no $entry, which cargo xtask release --alpha writes: $way"
+            exit 1
+          fi
+          if git cat-file -e "HEAD~1:$entry" 2> /dev/null; then
+            echo "::error title=release::$entry was added before the run's commit, so the entry and CHANGELOG.md would not say all that the commit holds: $way"
+            exit 1
+          fi
+          echo "The run's commit added $entry."
+
+      - name: Write the release entry as JSON, and sum what the release attaches
+        run: |
+          set -euo pipefail
+          version=$(cat "$RUNNER_TEMP/version")
+          entry="releases/$version.toml"
           # The line that `cargo xtask release` printed, from the committed
           # entry, by Python's own reader of TOML: no program that the run
           # built runs here.
@@ -2728,8 +2759,7 @@ jobs:
             exit 1
           fi
           (cd release-github && sha256sum --binary ordy-* > sha256.sum)
-          printf '%s\n' "$version" > "$RUNNER_TEMP/version"
-          ls -l release-pypi release-github
+          ls -l release-github
 
       - name: Attest each artefact's provenance
         id: attest
@@ -2740,6 +2770,26 @@ jobs:
             release-github/ordy-*.tar.xz
             release-github/ordy-*.zip
             release-github/ordy-*.release.json
+
+      - name: Put the attestation beside what the release attaches
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          version=$(cat "$RUNNER_TEMP/version")
+          cp "$BUNDLE" "release-github/ordy-$version.attestation.jsonl"
+          ls -l release-github
+
+      # Before anything is published: once the index holds a file of the
+      # version, a person finishes the release by hand from this artefact,
+      # which holds every file that the GitHub release attaches.
+      - name: Keep what the GitHub release attaches with the run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-github
+          path: release-github/
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Upload the distribution ordy to Python's package index, by trusted publishing
         id: upload
@@ -2757,7 +2807,7 @@ jobs:
           set -euo pipefail
           version=$(cat "$RUNNER_TEMP/version")
           py="${version%-alpha.*}a${version##*-alpha.}"
-          echo "::error title=release::the upload of ordy $py to Python's package index stopped. Where the index holds no file of $py, run this job again. Where it holds one, $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, finish it by hand from them, the files that the index lacks and then the GitHub release v$version; or fix forward with the next alpha, and yank $py on the index."
+          echo "::error title=release::the upload of ordy $py to Python's package index stopped. Where the index holds no file of $py, run this job again. Where it holds one, $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, finish it by hand, the files that the index lacks from the artefacts of the jobs that built them, then the GitHub release v$version, a pre-release, from the artefact release-github, which holds every file that it attaches; or fix forward with the next alpha, and yank $py on the index."
           exit 1
 
       # The release is made as a draft, with every asset; publishing it
@@ -2765,7 +2815,6 @@ jobs:
       - name: Make the GitHub release, a pre-release, and its tag last
         env:
           GH_TOKEN: ${{ github.token }}
-          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           set -euo pipefail
           version=$(cat "$RUNNER_TEMP/version")
@@ -2774,12 +2823,10 @@ jobs:
             echo "::error title=release::$1 Python's package index holds ordy $py, so $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, $2; or fix forward with the next alpha, and yank $py on the index."
             exit 1
           }
-          cp "$BUNDLE" "release-github/ordy-$version.attestation.jsonl" ||
-            spent "The attestation of the run was not found." "make the GitHub release v$version by hand from them, a pre-release, and publish it"
           gh release create "v$version" release-github/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
             --title "ordy $version" \
             --notes "An alpha of ordy: it promises nothing beyond what its reference pages state, and every surface is in preview. CHANGELOG.md says what it changed, and docs/versioning.md what an alpha promises." ||
-            spent "The draft of the GitHub release v$version was not made whole." "make it whole by hand from them, a pre-release, and publish it"
+            spent "The draft of the GitHub release v$version was not made whole." "make it whole by hand from the artefact release-github, which holds every file that it attaches, and publish it"
           gh release edit "v$version" --repo "$GITHUB_REPOSITORY" --draft=false ||
             spent "The draft of the GitHub release v$version holds every asset, and was not published." "publish it by hand: gh release edit v$version --draft=false"
           {

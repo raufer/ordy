@@ -195,6 +195,35 @@ fn the_release_before_an_entry_is_the_newest_below_it_that_is_no_alpha() {
     );
 }
 
+/// The release that a patch is judged against is the newest of the releases below it, and not an older one of another minor.
+///
+/// Scenario: the entries `0.1.0`, `0.2.0`, which does not break, and a `0.2.1` whose change `drop` breaks are judged, given in that order and then newest first.
+///
+/// Expected behavior:
+/// - each is one `CHANGE-003` finding at `releases/0.2.1.toml`, which names `0.2.0` as the release that it is a patch above: judged against `0.1.0`, `0.2.1` would be a minor above it, and found nothing.
+#[test]
+fn a_patch_is_judged_against_the_newest_of_the_releases_below_it() {
+    let mut minor = breaking(2, 0, "add");
+    for change in &mut minor.changes {
+        change.breaks = false;
+    }
+    let found = [
+        "[CHANGE-003] releases/0.2.1.toml:1: The entry of `0.2.1` is a patch above `0.2.0`, and its change `drop` states `breaks = true`. — fix: Release what breaks in a minor: `cargo xtask release` numbers one when a waiting file states `breaks = true`. An entry that its release wrote is restored as it was.",
+    ];
+    let lines = |entries: &[Entry]| {
+        patches(entries)
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        lines(&[entry(), minor.clone(), breaking(2, 1, "drop")]),
+        found
+    );
+    assert_eq!(lines(&[breaking(2, 1, "drop"), minor, entry()]), found);
+}
+
 /// A patch's change that breaks is found wherever it stands in its entry.
 ///
 /// Scenario: the entries are `0.1.0` and a `0.1.1` with two changes, `a-note`, which does not break, and `b-drop`, which does, in that order.

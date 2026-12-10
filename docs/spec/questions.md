@@ -129,7 +129,7 @@ Each next action is made from what the program found and wrote, never from the c
 ## 7. What is not promised
 
 - Anything of this page, from one release to the next: the two formats are in preview.
-- Which chain is shown where an edge keeps no line: no answer of this version holds one (section 5 of [`graph.md`](graph.md)).
+- That a hop shows an edge that keeps a line where one joins its two files: an edge of pytest's loading, which may keep none (2.66 of [`graph.md`](graph.md)), is shown where 3.11 of [`graph.md`](graph.md) puts it first, its hop holding no `line`.
 - A route through an external package, and what an external package loads (section 5 of [`graph.md`](graph.md)).
 - More than one chain for one question: `--avoiding` asks again for another, as 5.1 offers.
 - A graph at a revision that a history holds, or a graph of a change: each question reads the working tree as it stands.

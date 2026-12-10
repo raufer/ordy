@@ -45,7 +45,8 @@
 # job runs on `ubuntu-26.04`, an image named by its release, and never on
 # `ubuntu-latest`, which GitHub moves to its next image: the version of zsh
 # that the step pins is the one of that release's archive, and the two move
-# together. The build's cache is
+# together. A test of the tool refuses a `-latest` label in every workflow
+# (`tools/xtask/tests/verify/ci/workflow.rs`). The build's cache is
 # keyed by the runner's system, the toolchain file and the lock file; a push
 # to `main` alone saves it, and every other run only restores it. Every
 # script and every step's environment is held whole by a table of the tool's

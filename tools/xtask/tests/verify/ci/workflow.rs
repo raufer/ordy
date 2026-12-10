@@ -2,9 +2,12 @@
 //! The committed workflow, held whole by equality with the tables of
 //! `table.rs`: every step of every job, with its script and each key it
 //! states, and every other key and value. The folder of workflows, held to
-//! the tool's list: one test here reads the tree's folder from the disk,
-//! since no file that is not there can be read at build time.
+//! the tool's list, and every workflow in it, held to run each job on a
+//! label that names its system's release: the tests of these two read the
+//! tree's folder from the disk, since no file that is not there can be read
+//! at build time.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde_json::Value;
@@ -190,4 +193,195 @@ fn the_folder_of_workflows_holds_the_listed_workflows_and_no_other() {
     assert_eq!(names, LISTED);
     assert_eq!(LISTED, ["bench.yml", "ci.yml", "release.yml", "rules.yml"]);
     assert_eq!(format!("{WORKFLOWS}/{}", LISTED[1]), WORKFLOW.0);
+}
+
+/// A plant of a label that GitHub moves: the file of the workflow, the text
+/// that the plant replaces and what replaces it, and the job and the label
+/// that are then found.
+type Moved = (
+    &'static str,
+    &'static str,
+    &'static str,
+    (&'static str, &'static str),
+);
+
+/// One plant in each workflow, each in one of the forms that a `runs-on`
+/// takes: a label alone, a list, and a map whose `labels` name a label
+/// that stays beside the one that moves.
+const MOVED: [Moved; 4] = [
+    (
+        "bench.yml",
+        "  parse:\n    runs-on: ubuntu-24.04\n",
+        "  parse:\n    runs-on: ubuntu-latest\n",
+        ("parse", "ubuntu-latest"),
+    ),
+    (
+        "ci.yml",
+        "  scan:\n    runs-on: ubuntu-26.04\n",
+        "  scan:\n    runs-on: [ubuntu-latest]\n",
+        ("scan", "ubuntu-latest"),
+    ),
+    (
+        "release.yml",
+        "  windows:\n    needs: [ref, notices]\n    runs-on: windows-2025\n",
+        "  windows:\n    needs: [ref, notices]\n    runs-on: windows-latest\n",
+        ("windows", "windows-latest"),
+    ),
+    (
+        "rules.yml",
+        "  drift:\n    runs-on: ubuntu-26.04\n",
+        "  drift:\n    runs-on:\n      group: hosted\n      labels: [ubuntu-24.04, macos-latest]\n",
+        ("drift", "macos-latest"),
+    ),
+];
+
+/// Every workflow of the folder `.github/workflows` of the tree that the
+/// tests were built in, read from the disk: its file's name and its text,
+/// by name. A folder that cannot be read gives no workflow, and a file that
+/// cannot be read gives no text, so that a test that reads them finds the
+/// list of workflows short or a workflow with no job.
+fn committed() -> Vec<(String, String)> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let mut read: Vec<(String, String)> = std::fs::read_dir(&folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| {
+            let path = entry.path();
+            let name = path
+                .file_name()
+                .map_or_default(|name| name.to_string_lossy().into_owned());
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            (name, text)
+        })
+        .collect();
+    read.sort();
+    read
+}
+
+/// Each label that a `runs-on` names: a label alone, each label of a list,
+/// or each of the `labels` of a map, which names a group of runners beside
+/// them.
+fn labels(runs_on: &Value) -> Vec<String> {
+    match runs_on {
+        Value::String(label) => vec![label.clone()],
+        Value::Array(items) => items.iter().flat_map(labels).collect(),
+        Value::Object(map) => map.get("labels").map_or_default(labels),
+        Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
+    }
+}
+
+/// Each job of `document`, by its id, with the labels of its runner.
+fn runners(document: &Value) -> Vec<(String, Vec<String>)> {
+    document
+        .get("jobs")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(job, body)| {
+            let named = body.get("runs-on").map_or_default(labels);
+            (job.clone(), named)
+        })
+        .collect()
+}
+
+/// Each job of `document` with each label of its runner that ends in
+/// `-latest`, a label that GitHub moves to its next image.
+fn moving(document: &Value) -> Vec<(String, String)> {
+    runners(document)
+        .into_iter()
+        .flat_map(|(job, named)| {
+            named
+                .into_iter()
+                .filter(|label| label.ends_with("-latest"))
+                .map(move |label| (job.clone(), label))
+        })
+        .collect()
+}
+
+/// No workflow runs a job on a label that GitHub moves to its next image,
+/// so that the system under a run changes only with a commit, and the zsh
+/// that `verify` installs stays at a version of its one Ubuntu release.
+///
+/// Scenario: every workflow of the folder `.github/workflows` of the tree
+/// that this test was built in is read from the disk and parsed, and the
+/// labels that each job's `runs-on` names are read, as a label alone, a
+/// list or the `labels` of a map.
+///
+/// Expected behavior:
+/// - the workflows read are the tool's list;
+/// - each workflow has a job, and each job names a label;
+/// - no label ends in `-latest`.
+#[test]
+fn no_workflow_runs_a_job_on_a_label_that_github_moves() {
+    let workflows = committed();
+    let names: Vec<&str> = workflows.iter().map(|(name, _)| name.as_str()).collect();
+
+    assert_eq!(names, LISTED);
+    for (name, text) in &workflows {
+        let document = parse(text);
+        let runners = runners(&document);
+        assert!(!runners.is_empty(), "`{name}` has no job");
+        for (job, named) in &runners {
+            assert!(
+                !named.is_empty(),
+                "the job `{job}` of `{name}` names no label"
+            );
+        }
+        assert_eq!(moving(&document), Vec::<(String, String)>::new(), "{name}");
+    }
+}
+
+/// A label that GitHub moves is found in each workflow, though the plant
+/// changes no row of the workflow but those of one job's runner, which its
+/// table, edited alike, would hold whole.
+///
+/// Scenario: in each workflow, as read from the disk, one job's runner is
+/// replaced by each plant of `MOVED`: `parse` of `bench.yml` on
+/// `ubuntu-latest` alone, `scan` of `ci.yml` on a list of it, `windows` of
+/// `release.yml` on `windows-latest`, and `drift` of `rules.yml` on a map
+/// whose `labels` are `ubuntu-24.04` and `macos-latest`.
+///
+/// Expected behavior:
+/// - the text that each plant replaces stands once in its workflow;
+/// - each row that differs between the workflow and its planted copy,
+///   flattened as the tables flatten them, is a row of that job's
+///   `runs-on`, and some row differs;
+/// - the workflow names no label that ends in `-latest`, and its planted
+///   copy names that job with the planted label alone: `ubuntu-24.04`,
+///   beside `macos-latest`, is not found.
+#[test]
+fn a_label_that_github_moves_is_found_in_each_workflow_whose_table_would_hold_it() {
+    let workflows = committed();
+    for (file, old, new, (job, label)) in MOVED {
+        let text = workflows
+            .iter()
+            .find(|(name, _)| name == file)
+            .map_or("", |(_, text)| text.as_str());
+        let planted = text.replacen(old, new, 1);
+        let (before, after) = (parse(text), parse(&planted));
+        let (mut was, mut is) = (Vec::new(), Vec::new());
+        flat("", &before, &mut was);
+        flat("", &after, &mut is);
+        let (was, is): (BTreeSet<_>, BTreeSet<_>) =
+            (was.into_iter().collect(), is.into_iter().collect());
+        let differ: Vec<&str> = was
+            .symmetric_difference(&is)
+            .map(|(key, _)| key.as_str())
+            .collect();
+        let runner = format!("jobs.{job}.runs-on");
+
+        assert_eq!(text.matches(old).count(), 1, "{file}: {old}");
+        assert!(!differ.is_empty(), "{file}: no row differs");
+        assert!(
+            differ.iter().all(|key| key.starts_with(&runner)),
+            "{file}: {differ:?}"
+        );
+        assert_eq!(moving(&before), Vec::<(String, String)>::new(), "{file}");
+        assert_eq!(
+            moving(&after),
+            [(job.to_owned(), label.to_owned())],
+            "{file}"
+        );
+    }
 }

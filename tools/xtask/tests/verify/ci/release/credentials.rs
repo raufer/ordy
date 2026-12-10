@@ -40,15 +40,16 @@ const STEP_KEYS: [&str; 7] = ["name", "id", "uses", "with", "env", "run", "if"];
 
 /// The labels of GitHub's hosted runners that a job runs on, byte for byte:
 /// a runner of the repository's own could hold what a hosted one does not.
-/// Ubuntu's are each named by their release, and `ubuntu-latest` is none of
-/// them: GitHub moves that label to its next image, which would change the
-/// system under a job with no change to the workflow.
+/// Each names its system's release, and none is a `-latest` label, such as
+/// `ubuntu-latest` or `windows-latest`: GitHub moves such a label to its
+/// next image, which would change the system under a job with no change to
+/// the workflow.
 const RUNNERS: [&str; 6] = [
     "ubuntu-26.04",
     "ubuntu-24.04-arm",
     "macos-15",
     "macos-15-intel",
-    "windows-latest",
+    "windows-2025",
     "windows-11-arm",
 ];
 

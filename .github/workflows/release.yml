@@ -1709,7 +1709,7 @@ jobs:
   # Windows: the wheels and the archives for x64 and arm64, from the x64 runner.
   windows:
     needs: [ref, notices]
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 60
     permissions:
       contents: read
@@ -2602,7 +2602,7 @@ jobs:
   publish:
     needs: [linux, linux-arm, macos-arm64, macos-x86_64, windows, installers]
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     environment: release
     # Two approved runs never publish at once: a second waits for the first.

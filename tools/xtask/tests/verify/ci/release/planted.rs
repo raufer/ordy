@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each way in for a credential, planted in a copy of the release's
-//! workflow: in another case or another form of YAML, through an escape, an
-//! anchor or a context read whole, a key or a form of `with` that the lists
+//! workflow: in another case or another form of YAML, through an escape or
+//! a context read whole, a key or a form of `with` that the lists
 //! do not hold, and each is found by the allow-lists of `credentials.rs`;
 //! each way to publish but the one job's, from `main`, in its environment,
 //! with no secret; and the two plain spellings of an upload that the
@@ -94,8 +94,8 @@ fn a_trigger_beside_the_start_by_hand_is_found_and_the_start_by_hand_alone_is_no
 /// any spelling.
 ///
 /// Scenario: in turn, one text of the committed workflow is replaced by
-/// each fault of `GRANTS`: `environment` in another case, quoted, through
-/// an anchor and through a merge key; an identity token in either case;
+/// each fault of `GRANTS`: `environment` in another case, quoted and
+/// through a merge key; an identity token in either case;
 /// permissions given by an expression and given twice; and `write-all` at
 /// the top.
 ///

@@ -7,18 +7,31 @@
 //! over the scripts stays beside them as a tripwire for the plain ones
 //! alone: a script can always be written another way, and the hold is that
 //! no credential reaches it.
+//!
+//! A workflow may name one job that publishes ([`Publishing`]): that job
+//! alone runs in its environment, on its one condition, with its own
+//! grants, and may hold its own actions, forms of `with`, expressions and
+//! variables beside the workflow's; each of its steps runs on the one
+//! condition that its list gives that step, and none runs whether or not
+//! the steps before it passed; and it keeps what a person finishes a
+//! release from before it uploads. Everything else of it is held as any
+//! job is, and the tripwire leaves its scripts alone, which the workflow's
+//! tables hold whole.
 
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
 
-use super::actions::fits;
+use super::publishing::{Publishing, condition, fitting, kept, ordered, publishing_head};
 use crate::ci::workflow::flat;
 
 /// The allow-lists that one workflow is held to.
 pub(crate) struct Lists {
-    /// The one event that starts it, given with no input.
+    /// The one event that starts it.
     pub(crate) trigger: &'static str,
+    /// The inputs that the event takes, as JSON, exactly; none where it
+    /// takes no input.
+    pub(crate) inputs: Option<&'static str>,
     /// The keys that the workflow states at its top.
     pub(crate) top_keys: &'static [&'static str],
     /// The keys that a job states.
@@ -39,6 +52,8 @@ pub(crate) struct Lists {
     pub(crate) expressions: &'static [&'static str],
     /// Every condition that a step runs on, byte for byte.
     pub(crate) conditions: &'static [&'static str],
+    /// The one job that may publish, where the workflow has one.
+    pub(crate) publishing: Option<Publishing>,
 }
 
 /// The one value of a job's `defaults`: its scripts run under bash, and
@@ -76,8 +91,17 @@ const SENDING: [&str; 8] = [
     "-X ",
 ];
 
+/// Returns the name of `step`, or its action where it has no name: what a
+/// list knows it by.
+pub(super) fn named(step: &Map<String, Value>) -> &str {
+    step.get("name")
+        .or_else(|| step.get("uses"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
 /// Returns a value as one line of JSON.
-fn shown(value: Option<&Value>) -> String {
+pub(super) fn shown(value: Option<&Value>) -> String {
     value.map_or_else(|| "null".to_owned(), Value::to_string)
 }
 
@@ -91,20 +115,31 @@ pub(crate) fn reaching(text: &str, document: &Value, lists: &Lists) -> Vec<Strin
         return vec!["the workflow does not read as a map".to_owned()];
     };
     let on = top.get("on");
+    let inputs = lists
+        .inputs
+        .map(|inputs| serde_json::from_str::<Value>(inputs).unwrap_or_default());
+    let given = |given: &Value| match &inputs {
+        None => given.is_null() || given.as_object().is_some_and(Map::is_empty),
+        Some(inputs) => *given == serde_json::json!({ "inputs": inputs }),
+    };
     let alone = match on {
-        Some(Value::String(event)) => event == lists.trigger,
-        Some(Value::Array(events)) => events.as_slice() == [Value::from(lists.trigger)],
+        Some(Value::String(event)) => event == lists.trigger && inputs.is_none(),
+        Some(Value::Array(events)) => {
+            events.as_slice() == [Value::from(lists.trigger)] && inputs.is_none()
+        }
         Some(Value::Object(events)) => {
-            events.len() == 1
-                && events.get(lists.trigger).is_some_and(|given| {
-                    given.is_null() || given.as_object().is_some_and(Map::is_empty)
-                })
+            events.len() == 1 && events.get(lists.trigger).is_some_and(given)
         }
         Some(Value::Null | Value::Bool(_) | Value::Number(_)) | None => false,
     };
     if !alone {
+        let with = if inputs.is_some() {
+            ", with the inputs of its list"
+        } else {
+            ""
+        };
         found.push(format!(
-            "the workflow starts on {}, and not by hand alone",
+            "the workflow starts on {}, and not by hand alone{with}",
             shown(on)
         ));
     }
@@ -129,22 +164,32 @@ pub(crate) fn reaching(text: &str, document: &Value, lists: &Lists) -> Vec<Strin
         }
         Some(_) | None => found.push("the workflow's `jobs` is not a map".to_owned()),
     }
-    expressions(text, document, lists.expressions, &mut found);
+    expressions(text, document, lists, &mut found);
     found
 }
 
+/// The keys that the job that publishes states beside a job's.
+const PUBLISHING_KEYS: [&str; 3] = ["environment", "if", "concurrency"];
+
 /// What one job, `id`, admits: its keys, its runner, its permissions and its
-/// steps.
+/// steps; and for the job that publishes, what [`publishing_head`] holds.
 fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
     let Some(job) = job.as_object() else {
         found.push(format!("the job `{id}` is not a map"));
         return;
     };
-    for key in job
-        .keys()
-        .filter(|key| !lists.job_keys.contains(&key.as_str()))
-    {
+    let publishing = lists
+        .publishing
+        .as_ref()
+        .filter(|publishing| publishing.job == id);
+    let admitted = |key: &str| {
+        lists.job_keys.contains(&key) || (publishing.is_some() && PUBLISHING_KEYS.contains(&key))
+    };
+    for key in job.keys().filter(|key| !admitted(key.as_str())) {
         found.push(format!("the job `{id}` states `{key}`"));
+    }
+    if let Some(publishing) = publishing {
+        publishing_head(id, job, publishing, found);
     }
     if !job
         .get("runs-on")
@@ -169,14 +214,13 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
         lists.job_env_keys,
         found,
     );
-    let granted: Map<String, Value> = lists
-        .permissions
+    let permissions = publishing.map_or(lists.permissions, |publishing| publishing.permissions);
+    let granted: Map<String, Value> = permissions
         .iter()
         .map(|(scope, access)| ((*scope).to_owned(), Value::from(*access)))
         .collect();
     if job.get("permissions") != Some(&Value::Object(granted)) {
-        let alone: Vec<String> = lists
-            .permissions
+        let alone: Vec<String> = permissions
             .iter()
             .map(|(scope, access)| format!("`{scope}: {access}`"))
             .collect();
@@ -194,13 +238,46 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
         return;
     };
     for step in steps {
-        self::step(id, step, lists, found);
+        self::step(id, step, lists, publishing, found);
+    }
+    named_once(id, steps, found);
+    if let Some(publishing) = publishing {
+        kept(id, steps, publishing, found);
+        ordered(id, steps, publishing, found);
+    }
+}
+
+/// Each step of the job `id` that has a name, or an action, has one of its
+/// own: a list knows a step by it, and the condition of a step of the job
+/// that publishes is found by it.
+fn named_once(id: &str, steps: &[Value], found: &mut Vec<String>) {
+    let mut names = BTreeSet::new();
+    for name in steps
+        .iter()
+        .filter_map(Value::as_object)
+        .map(named)
+        .filter(|name| !name.is_empty())
+    {
+        if !names.insert(name) {
+            found.push(format!(
+                "the job `{id}` names two steps \"{name}\", where a list knows each step by its own name"
+            ));
+        }
     }
 }
 
 /// What one step of the job `id` admits: its keys, its action, its
-/// condition, its `env`, and the tripwire over its script.
-fn step(id: &str, step: &Value, lists: &Lists, found: &mut Vec<String>) {
+/// condition, its `env`, and the tripwire over its script; in the job that
+/// publishes, `publishing`, its own actions, forms and variables too, the
+/// condition that its list gives the step, and no tripwire.
+fn step(
+    id: &str,
+    step: &Value,
+    lists: &Lists,
+    publishing: Option<&Publishing>,
+    found: &mut Vec<String>,
+) {
+    let own = |of: fn(&Publishing) -> &'static [&'static str]| publishing.map_or(&[][..], of);
     let Some(step) = step.as_object() else {
         found.push(format!("a step of `{id}` is not a map"));
         return;
@@ -215,8 +292,11 @@ fn step(id: &str, step: &Value, lists: &Lists, found: &mut Vec<String>) {
         Some(action) => {
             let with = step.get("with");
             match action.as_str() {
-                Some(known) if lists.actions.contains(&known) => {
-                    if !fits(known, with) {
+                Some(known)
+                    if lists.actions.contains(&known)
+                        || own(|publishing| publishing.actions).contains(&known) =>
+                {
+                    if !fitting(known, with, publishing) {
                         found.push(format!(
                             "a step of `{id}` gives its action {}, which is not the form of `with` that the list gives it",
                             shown(with)
@@ -234,22 +314,31 @@ fn step(id: &str, step: &Value, lists: &Lists, found: &mut Vec<String>) {
         }
         None => {}
     }
-    if let Some(condition) = step.get("if")
-        && !condition
-            .as_str()
-            .is_some_and(|condition| lists.conditions.contains(&condition))
-    {
-        found.push(format!(
-            "a step of `{id}` runs on the condition {}, which is none of the list",
-            shown(Some(condition))
-        ));
+    match publishing {
+        Some(publishing) => condition(id, step, publishing, found),
+        None => {
+            if let Some(condition) = step.get("if")
+                && !condition
+                    .as_str()
+                    .is_some_and(|condition| lists.conditions.contains(&condition))
+            {
+                found.push(format!(
+                    "a step of `{id}` runs on the condition {}, which is none of the list",
+                    shown(Some(condition))
+                ));
+            }
+        }
     }
-    environment(
-        &format!("a step of `{id}`"),
-        step.get("env"),
-        lists.env_keys,
-        found,
-    );
+    let keys: Vec<&str> = lists
+        .env_keys
+        .iter()
+        .chain(own(|publishing| publishing.env_keys))
+        .copied()
+        .collect();
+    environment(&format!("a step of `{id}`"), step.get("env"), &keys, found);
+    if publishing.is_some() {
+        return;
+    }
     let script = step.get("run").and_then(Value::as_str).unwrap_or_default();
     for word in PUBLISHING.iter().filter(|word| script.contains(**word)) {
         found.push(format!("a script of `{id}` holds `{word}`"));
@@ -280,33 +369,75 @@ fn environment(who: &str, env: Option<&Value>, keys: &[&str], found: &mut Vec<St
     }
 }
 
-/// Every expression of the workflow is one of `listed`, byte for byte: in
-/// its text, and in each text of its parsed document, where an escape of
-/// YAML can spell `${{` otherwise.
-fn expressions(text: &str, document: &Value, listed: &[&str], found: &mut Vec<String>) {
-    let mut texts = vec![text.to_owned()];
+/// Returns each expression that `text` holds, from its `${{` to its `}}`,
+/// or to the text's end where none closes it.
+fn spans(text: &str) -> Vec<String> {
+    let mut spans = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("${{") {
+        let after = rest.get(start..).unwrap_or_default();
+        let Some(end) = after.find("}}") else {
+            spans.push(after.to_owned());
+            break;
+        };
+        spans.push(after.get(..end + 2).unwrap_or_default().to_owned());
+        rest = after.get(end + 2..).unwrap_or_default();
+    }
+    spans
+}
+
+/// Every expression of the workflow is one of the lists', byte for byte:
+/// in its text, and in each text of its parsed document, where an escape of
+/// YAML can spell `${{` otherwise. An expression of the job that publishes
+/// stands in that job alone: its text may hold it, and of its parsed
+/// document, the values under that job.
+fn expressions(text: &str, document: &Value, lists: &Lists, found: &mut Vec<String>) {
+    let shared = lists.expressions;
+    let own: Vec<&str> = lists.publishing.as_ref().map_or_default(|publishing| {
+        publishing
+            .expressions
+            .iter()
+            .copied()
+            .chain(
+                publishing
+                    .conditions
+                    .iter()
+                    .map(|(_, condition)| *condition),
+            )
+            .chain([publishing.condition])
+            .collect()
+    });
+    let under = lists
+        .publishing
+        .as_ref()
+        .map(|publishing| (publishing.job, format!("jobs.{}.", publishing.job)));
+    let mut sentences = BTreeSet::new();
+    let mut judge = |expression: String, inside: bool| {
+        if shared.contains(&expression.as_str()) || (inside && own.contains(&expression.as_str())) {
+            return;
+        }
+        let sentence = match &under {
+            Some((job, _)) if own.contains(&expression.as_str()) => format!(
+                "the workflow holds the expression `{expression}` outside the job `{job}`, the one job that may hold it"
+            ),
+            Some(_) | None => format!(
+                "the workflow holds the expression `{expression}`, which is none of the list"
+            ),
+        };
+        sentences.insert(sentence);
+    };
+    for expression in spans(text) {
+        judge(expression, true);
+    }
     let mut values = Vec::new();
     flat("", document, &mut values);
-    texts.extend(values.into_iter().map(|(_, value)| value));
-    let mut seen = BTreeSet::new();
-    for text in &texts {
-        let mut rest = text.as_str();
-        while let Some(start) = rest.find("${{") {
-            let after = rest.get(start..).unwrap_or_default();
-            let Some(end) = after.find("}}") else {
-                seen.insert(after.to_owned());
-                break;
-            };
-            seen.insert(after.get(..end + 2).unwrap_or_default().to_owned());
-            rest = after.get(end + 2..).unwrap_or_default();
+    for (key, value) in values {
+        let inside = under
+            .as_ref()
+            .is_some_and(|(_, prefix)| key.starts_with(prefix.as_str()));
+        for expression in spans(&value) {
+            judge(expression, inside);
         }
     }
-    for expression in seen
-        .iter()
-        .filter(|expression| !listed.contains(&expression.as_str()))
-    {
-        found.push(format!(
-            "the workflow holds the expression `{expression}`, which is none of the list"
-        ));
-    }
+    found.extend(sentences);
 }

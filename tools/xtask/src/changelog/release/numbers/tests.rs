@@ -66,6 +66,7 @@ const fn at(minor: u64, patch: u64) -> Version {
         major: 0,
         minor,
         patch,
+        alpha: None,
     }
 }
 
@@ -119,6 +120,134 @@ fn a_release_raises_each_number_where_it_is_stated_and_nothing_else() {
         ]
     );
     assert_eq!(numbers.raised(at(1, 0)), Vec::new());
+}
+
+/// An alpha is stated as Cargo spells it in the manifest and as Python's index spells it in the Python package, and a release raises each in its own spelling, to an alpha and from one.
+///
+/// Scenario: the stand-in's numbers are raised to `0.2.0-alpha.1`. Then a stand-in at `0.2.0-alpha.1` is read, stating `0.2.0a1` in the Python package, and raised to `0.2.0`. Last, the same stand-in is read with the module stating `0.2.0-alpha.1`, Cargo's spelling.
+///
+/// Expected behavior:
+/// - raised to the alpha, the root's manifest states `0.2.0-alpha.1`, and the project file and the module state `0.2.0a1`, the requirement `ordy==0.2.0a1`;
+/// - the stand-in at the alpha reads, with the product at `0.2.0-alpha.1`, and raised to `0.2.0` its root's manifest, project file and module state `0.2.0`, the requirement `ordy==0.2.0`;
+/// - the module in Cargo's spelling is one `[release]` finding at its line 5, which says that it does not state `0.2.0a1`.
+#[test]
+fn an_alpha_is_stated_in_cargo_s_spelling_and_in_python_s_and_raised_in_each() {
+    let alpha = Version {
+        alpha: Some(1),
+        ..at(2, 0)
+    };
+    let raised = located(&MEMBERS, TOOL, &|path| tree(&[], path))
+        .map_or_default(|numbers| numbers.raised(alpha));
+    let text = |raised: &[(String, String)], path: &str| {
+        raised
+            .iter()
+            .find(|(file, _)| file == path)
+            .map(|(_, text)| text.clone())
+    };
+    assert_eq!(
+        text(&raised, "Cargo.toml"),
+        Some(
+            ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\"")
+                .replace("0.0.1", "0.0.2")
+        )
+    );
+    assert_eq!(
+        text(&raised, "python/pyproject.toml"),
+        Some("[project]\nname = \"ordy-api\"\nversion = \"0.2.0a1\"\ndependencies = [\"left==0.1.0\", \"ordy==0.2.0a1\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned())
+    );
+    assert_eq!(
+        text(&raised, "python/src/ordy/version.py"),
+        Some(MODULE.replacen("0.1.0", "0.2.0a1", 1))
+    );
+
+    let at_alpha = [
+        (
+            "Cargo.toml",
+            ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\""),
+        ),
+        (
+            "python/pyproject.toml",
+            PROJECT
+                .replace("version = \"0.1.0\"", "version = \"0.2.0a1\"")
+                .replace("ordy==0.1.0", "ordy==0.2.0a1"),
+        ),
+        (
+            "python/src/ordy/version.py",
+            MODULE.replacen("0.1.0", "0.2.0a1", 1),
+        ),
+    ];
+    let numbers = located(&MEMBERS, TOOL, &|path| tree(&at_alpha, path))
+        .expect("the stand-in at an alpha states its numbers");
+    assert_eq!(numbers.product, alpha);
+    let released = numbers.raised(at(2, 0));
+    assert_eq!(
+        text(&released, "Cargo.toml"),
+        Some(
+            ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0\"")
+                .replace("0.0.1", "0.0.2")
+        )
+    );
+    assert_eq!(
+        text(&released, "python/pyproject.toml"),
+        Some(
+            PROJECT
+                .replace("version = \"0.1.0\"", "version = \"0.2.0\"")
+                .replace("ordy==0.1.0", "ordy==0.2.0")
+        )
+    );
+    assert_eq!(
+        text(&released, "python/src/ordy/version.py"),
+        Some(MODULE.replacen("0.1.0", "0.2.0", 1))
+    );
+
+    let mut cargo_spelt = at_alpha.to_vec();
+    cargo_spelt[2].1 = MODULE.replacen("0.1.0", "0.2.0-alpha.1", 1);
+    assert_eq!(
+        located(&MEMBERS, TOOL, &|path| tree(&cargo_spelt, path))
+            .err()
+            .unwrap_or_default()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        [
+            "[release] python/src/ordy/version.py:5: `python/src/ordy/version.py` does not state `0.2.0a1`, and the program is at `0.2.0-alpha.1`. — fix: State the program's version in the three places of the Python package: `VERSION` of `python/src/ordy/version.py`, and `version` and the requirement `ordy==` of `[project]` in `python/pyproject.toml`."
+        ]
+    );
+}
+
+/// A member's own requirement on a crate of the workspace, by its path and a version, states N, and a release raises it with the rest.
+///
+/// Scenario: the stand-in's crate `cli` requires the crate `formats` by its path at `0.0.1` among its development requirements, and again under a target, beside a requirement on a crate of the index at `0.0.1` with no path; the numbers are read and raised to `0.2.0`. Then the first requirement by path states `0.0.3`.
+///
+/// Expected behavior:
+/// - raised, the crate's manifest states `0.0.2` as its own version and in both requirements by path, and leaves the requirement with no path at `0.0.1`;
+/// - at `0.0.3`, the read is refused with one `[release]` finding at the crate's manifest, which names both N.
+#[test]
+fn a_member_s_own_requirement_by_path_states_n_and_is_raised() {
+    let requiring = format!(
+        "{CRATE}\n[dev-dependencies]\nformats = {{ package = \"ordy-formats\", path = \"../../formats\", version = \"0.0.1\" }}\nleft = \"0.0.1\"\n\n[target.'cfg(unix)'.dependencies]\nformats = {{ package = \"ordy-formats\", path = \"../../formats\", version = \"0.0.1\" }}\n"
+    );
+    let altered = [("crates/faces/cli/Cargo.toml", requiring.clone())];
+    let raised: Vec<(String, String)> = located(&MEMBERS, TOOL, &|path| tree(&altered, path))
+        .map_or_default(|numbers| numbers.raised(at(2, 0)))
+        .into_iter()
+        .filter(|(path, _)| path == "crates/faces/cli/Cargo.toml")
+        .collect();
+    let apart = requiring.replacen("version = \"0.0.1\" }", "version = \"0.0.3\" }", 1);
+
+    assert_eq!(
+        raised,
+        [(
+            "crates/faces/cli/Cargo.toml".to_owned(),
+            requiring.replace("version = \"0.0.1\"", "version = \"0.0.2\"")
+        )]
+    );
+    assert_eq!(
+        refused(&[("crates/faces/cli/Cargo.toml", apart)]),
+        [
+            "[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states `0.0.3`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`."
+        ]
+    );
 }
 
 /// A tree with no Python member states its numbers in its manifests alone.
@@ -194,7 +323,7 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
             "[package]\nname = \"ordy-formats\"\nversion = \"0.0.2\"\n".to_owned()
         )]),
         [
-            "[release] crates/formats/Cargo.toml:1: `crates/formats/Cargo.toml` states `0.0.2`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement under `[workspace.dependencies]`, the same `0.0.N`."
+            "[release] crates/formats/Cargo.toml:1: `crates/formats/Cargo.toml` states `0.0.2`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`."
         ]
     );
     assert_eq!(

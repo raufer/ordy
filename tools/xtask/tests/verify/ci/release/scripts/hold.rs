@@ -298,12 +298,12 @@ cd python
 "$work/ft-env/bin/python" -W error -I -c 'import sys, ordy.native; assert not sys._is_gil_enabled(), "the GIL is enabled"; print("The GIL stays disabled after the extension module loads.")'
 "#;
 
-/// The script of the step "Say what the run built, and that it published nothing".
-pub(in crate::ci::release) const SAY_WHAT_THE_RUN_BUILT_AND_THAT_IT_PUBLISHED_NOTHING: &str = r###"set -euo pipefail
+/// The script of the step "Say what the run built".
+pub(in crate::ci::release) const SAY_WHAT_THE_RUN_BUILT: &str = r###"set -euo pipefail
 {
-  echo "## A dry run: nothing was published"
+  echo "## What the run built"
   echo
-  echo "This run built the release's distributions for every target from $GITHUB_SHA and held them. It uploaded nothing to any index, made no tag and no release, and kept its artefacts with the run for one day."
+  echo "This run built the release's distributions for every target from $GITHUB_SHA and held them, and kept its artefacts with the run for one day. Up to here it uploaded nothing, and made no tag and no release: only the job publish does, on a run from main that asks for it, once the environment release is approved, and its own summary then says what it published."
   echo
   if [ -f release-in/linux/free-threaded.txt ]; then
     cat release-in/linux/free-threaded.txt

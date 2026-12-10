@@ -10,8 +10,9 @@
 //! [`KINDS`], each under `###` and its name; within a kind the changes that
 //! break come first, and each part is in the order of the files' names. A
 //! change is one line: its text, then the surfaces that it touches, in
-//! brackets; one that breaks opens with `**Breaks.**`. A version that
-//! gathered no file says so in one line.
+//! brackets; one that breaks opens with `**Breaks.**`. An alpha says under
+//! its heading, in one line, that it is one and what it promises, and a
+//! version that gathered no file says so in one line.
 //!
 //! The page shows a change's text, and the text makes nothing of the page
 //! ([`shown`]): a code span in backticks stays as it was written, and
@@ -42,6 +43,9 @@ const TOP: &str = "# Changelog\n\nEach release of ordy and what it changed on a 
 /// What a version that gathered no file says.
 const NONE: &str = "No surface changed.";
 
+/// What an alpha says under its heading.
+const ALPHA: &str = "An alpha: it promises nothing beyond what its reference pages state, and every surface is in preview.";
+
 /// The characters that open a construct of Markdown wherever they stand.
 const OPENING: [char; 11] = ['\\', '*', '_', '[', ']', '<', '>', '&', '#', '|', '~'];
 
@@ -54,6 +58,9 @@ pub fn page(entries: &[Entry]) -> String {
     let mut text = TOP.to_owned();
     for entry in sorted {
         let _ = write!(text, "\n## {} - {}\n", entry.version, entry.day);
+        if entry.version.alpha.is_some() {
+            let _ = write!(text, "\n{ALPHA}\n");
+        }
         if entry.changes.is_empty() {
             let _ = write!(text, "\n{NONE}\n");
         }
@@ -254,6 +261,7 @@ mod tests {
                 major: 0,
                 minor,
                 patch,
+                alpha: None,
             },
             day: day.to_owned(),
             changes,
@@ -292,6 +300,24 @@ mod tests {
         assert_eq!(
             page(&entries),
             "# Changelog\n\nEach release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.10.0 - 2026-12-05\n\n### Added\n\n- Says two-surfaces. [`ordy describe`, `output.v1`]\n\n### Changed\n\n- **Breaks.** Says c-change. [`output.v1`]\n- Says b-change. [`output.v1`]\n\n### Removed\n\n- **Breaks.** Says d-removal. [`output.v1`]\n\n### Fixed\n\n- Says a-fix. [`output.v1`]\n\n## 0.9.1 - 2026-11-28\n\nNo surface changed.\n\n## 0.9.0 - 2026-11-21\n\n### Added\n\n- Says first. [`output.v1`]\n"
+        );
+    }
+
+    /// An alpha says under its heading that it is one and what it promises, and a release does not.
+    ///
+    /// Scenario: two entries are given: `0.1.0-alpha.1` with one change added, and `0.1.0`, which gathered no file.
+    ///
+    /// Expected behavior:
+    /// - the page is the text written out here: `0.1.0` above its alpha, and under the alpha's heading, before its changes, the line that says what an alpha promises.
+    #[test]
+    fn an_alpha_says_under_its_heading_what_it_promises() {
+        let mut alpha = entry(1, 0, "2026-12-10", vec![change("first", "added")]);
+        alpha.version.alpha = Some(1);
+        let entries = [alpha, entry(1, 0, "2026-12-17", Vec::new())];
+
+        assert_eq!(
+            page(&entries),
+            "# Changelog\n\nEach release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.1.0 - 2026-12-17\n\nNo surface changed.\n\n## 0.1.0-alpha.1 - 2026-12-10\n\nAn alpha: it promises nothing beyond what its reference pages state, and every surface is in preview.\n\n### Added\n\n- Says first. [`output.v1`]\n"
         );
     }
 

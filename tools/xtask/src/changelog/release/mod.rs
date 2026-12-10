@@ -9,6 +9,8 @@
 //! ([`page`]), raises each number where the tree states one ([`numbers`],
 //! [`program`]), brings the lock files in line ([`steps`]), and prints the
 //! release entry as one line of JSON, which a release attaches ([`command`]).
+//! With `--alpha` it prepares an alpha of the release that it would make,
+//! which it gathers, raises and writes alike.
 //!
 //! The day of a release is an argument of the command ([`day`]): nothing
 //! here reads a clock.
@@ -16,7 +18,7 @@
 //! | Id | What it holds | Where |
 //! |---|---|---|
 //! | `CHANGE-003` | each entry under `releases/` has its form, a patch's holds no change that breaks, and what the entries give is what the tree holds: `CHANGELOG.md`, and the program's version | [`held`] |
-//! | `CHANGE-004` | a released entry is history: a change alters and removes none, and adds one at most, above every other | [`history`] |
+//! | `CHANGE-004` | a released entry is history: a change alters and removes none, and adds one at most, above every other, with no file waiting beside it | [`history`] |
 //!
 //! The entry that a change adds is held to more than its form: each change
 //! of it as `CHANGE-001` holds a waiting file ([`added`]).

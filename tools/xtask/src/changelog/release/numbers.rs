@@ -7,11 +7,12 @@
 //! `python/src/ordy/version.py` and twice in `python/pyproject.toml`, as
 //! its own version and as the version of the program's distribution
 //! ([`program::DISTRIBUTION`]) that it requires, each as Python's index
-//! spells it ([`Version::python`]): an alpha's `-alpha.N` is `aN` there. Every other crate
-//! of the workspace states `0.0.N` itself, with one N, and so does each
-//! requirement of the workspace on a crate of its own, under
-//! `[workspace.dependencies]` of the root's manifest. The tool states
-//! `0.0.0`, and is not raised. Only a crate under `crates/hosts/` takes the
+//! spells it ([`Version::python`]): an alpha's `-alpha.N` is `aN` there.
+//! Every other crate of the workspace states `0.0.N` itself, with one N,
+//! and so does each requirement of the workspace on a crate of its own:
+//! under `[workspace.dependencies]` of the root's manifest, and in a
+//! member's own tables of requirements, where one names a crate by its
+//! `path` and a `version`. The tool states `0.0.0`, and is not raised. Only a crate under `crates/hosts/` takes the
 //! workspace's version: any other that does would carry the product's.
 //!
 //! A release raises the product's version to its own and N by one, in every
@@ -21,6 +22,7 @@
 
 use std::collections::BTreeMap;
 
+use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::changelog::release::program::{self, DISTRIBUTION, MANIFEST, OWN, ROOT, value_at};
@@ -48,6 +50,10 @@ const TOOL_NUMBERED: &str = "State `version = \"0.0.0\"` in the tool's manifest:
 /// The folder of the hosts, from the root: the crates that are run or
 /// loaded, which alone take the workspace's version.
 const HOSTS: &str = "crates/hosts/";
+
+/// The tables of a manifest that list its requirements, at its top or
+/// under a target of `[target]`.
+const REQUIRING: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
 
 /// Names which of the two numbers a place states, and how it spells it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,6 +228,7 @@ impl Reader<'_> {
         let Some(text) = self.text(path) else {
             return;
         };
+        self.own(path, &text);
         if program::inherits(&text) {
             if !path.starts_with(HOSTS) {
                 self.no_host(path, NUMBERED);
@@ -248,21 +255,10 @@ impl Reader<'_> {
         }
     }
 
-    /// Reads the requirements of the workspace on its own crates: each entry
-    /// of `[workspace.dependencies]` that has a `path` and a `version`.
-    fn requirements(&mut self) {
-        let Some(text) = self.text(ROOT) else {
-            return;
-        };
-        let Ok(document) = DeTable::parse(&text) else {
-            return;
-        };
-        let Some(listed) = value_at(document.get_ref(), &["workspace", "dependencies"]) else {
-            return;
-        };
-        let DeValue::Table(listed) = listed.get_ref() else {
-            return;
-        };
+    /// Notes each requirement on a crate of the workspace that `listed`, a
+    /// table of requirements of the manifest at `path` whose text is
+    /// `text`, holds: each entry that has a `path` and a `version`.
+    fn listed(&mut self, path: &str, text: &str, listed: &DeTable<'_>) {
         for (_, requirement) in listed {
             let DeValue::Table(requirement) = requirement.get_ref() else {
                 continue;
@@ -275,7 +271,49 @@ impl Reader<'_> {
             };
             if let DeValue::String(stated) = value.get_ref() {
                 let span = value.span();
-                self.internal(ROOT, &text, stated, (span.start, span.end));
+                self.internal(path, text, stated, (span.start, span.end));
+            }
+        }
+    }
+
+    /// Reads the requirements of the workspace on its own crates: each entry
+    /// of `[workspace.dependencies]` that has a `path` and a `version`.
+    fn requirements(&mut self) {
+        let Some(text) = self.text(ROOT) else {
+            return;
+        };
+        let Ok(document) = DeTable::parse(&text) else {
+            return;
+        };
+        if let Some(DeValue::Table(listed)) =
+            value_at(document.get_ref(), &["workspace", "dependencies"]).map(Spanned::get_ref)
+        {
+            self.listed(ROOT, &text, listed);
+        }
+    }
+
+    /// Reads the requirements of the member at `path`, whose text is
+    /// `text`, on the workspace's own crates: each entry of a table of
+    /// [`REQUIRING`], at its top or under a target, that has a `path` and a
+    /// `version`.
+    fn own(&mut self, path: &str, text: &str) {
+        let Ok(document) = DeTable::parse(text) else {
+            return;
+        };
+        let top = document.get_ref();
+        let mut tables = vec![top];
+        if let Some(DeValue::Table(targets)) = value_at(top, &["target"]).map(Spanned::get_ref) {
+            tables.extend(targets.iter().filter_map(|(_, target)| match target.get_ref() {
+                DeValue::Table(target) => Some(target),
+                _ => None,
+            }));
+        }
+        for table in tables {
+            for name in REQUIRING {
+                if let Some(DeValue::Table(listed)) = value_at(table, &[name]).map(Spanned::get_ref)
+                {
+                    self.listed(path, text, listed);
+                }
             }
         }
     }
@@ -408,7 +446,7 @@ pub fn located(
             &format!(
                 "`{apart}` states `0.0.{other}`, and `{path}` states `0.0.{number}`: the crates that are no host state one N."
             ),
-            "Give every crate that is no host, and every requirement under `[workspace.dependencies]`, the same `0.0.N`.",
+            "Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`.",
         ));
     }
     if reader.faults.is_empty() {

@@ -192,6 +192,39 @@ fn an_alpha_is_stated_in_cargo_s_spelling_and_in_python_s_and_raised_in_each() {
     );
 }
 
+/// A member's own requirement on a crate of the workspace, by its path and a version, states N, and a release raises it with the rest.
+///
+/// Scenario: the stand-in's crate `cli` requires the crate `formats` by its path at `0.0.1` among its development requirements, and again under a target, beside a requirement on a crate of the index at `0.0.1` with no path; the numbers are read and raised to `0.2.0`. Then the first requirement by path states `0.0.3`.
+///
+/// Expected behavior:
+/// - raised, the crate's manifest states `0.0.2` as its own version and in both requirements by path, and leaves the requirement with no path at `0.0.1`;
+/// - at `0.0.3`, the read is refused with one `[release]` finding at the crate's manifest, which names both N.
+#[test]
+fn a_member_s_own_requirement_by_path_states_n_and_is_raised() {
+    let requiring = format!(
+        "{CRATE}\n[dev-dependencies]\nformats = {{ package = \"ordy-formats\", path = \"../../formats\", version = \"0.0.1\" }}\nleft = \"0.0.1\"\n\n[target.'cfg(unix)'.dependencies]\nformats = {{ package = \"ordy-formats\", path = \"../../formats\", version = \"0.0.1\" }}\n"
+    );
+    let altered = [("crates/faces/cli/Cargo.toml", requiring.clone())];
+    let raised: Vec<(String, String)> = located(&MEMBERS, TOOL, &|path| tree(&altered, path))
+        .map_or_default(|numbers| numbers.raised(at(2, 0)))
+        .into_iter()
+        .filter(|(path, _)| path == "crates/faces/cli/Cargo.toml")
+        .collect();
+    let apart = requiring.replacen("version = \"0.0.1\" }", "version = \"0.0.3\" }", 1);
+
+    assert_eq!(
+        raised,
+        [(
+            "crates/faces/cli/Cargo.toml".to_owned(),
+            requiring.replace("version = \"0.0.1\"", "version = \"0.0.2\"")
+        )]
+    );
+    assert_eq!(
+        refused(&[("crates/faces/cli/Cargo.toml", apart)]),
+        ["[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states `0.0.3`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`."]
+    );
+}
+
 /// A tree with no Python member states its numbers in its manifests alone.
 ///
 /// Scenario: the numbers of the stand-in are read with no file under `python/`.
@@ -265,7 +298,7 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
             "[package]\nname = \"ordy-formats\"\nversion = \"0.0.2\"\n".to_owned()
         )]),
         [
-            "[release] crates/formats/Cargo.toml:1: `crates/formats/Cargo.toml` states `0.0.2`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement under `[workspace.dependencies]`, the same `0.0.N`."
+            "[release] crates/formats/Cargo.toml:1: `crates/formats/Cargo.toml` states `0.0.2`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`."
         ]
     );
     assert_eq!(

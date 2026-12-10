@@ -46,7 +46,7 @@ env:
 
 jobs:
   drift:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # A toolchain, a build of the tool with what `main` kept, one request to
     # the API and one comparison.
     timeout-minutes: 15

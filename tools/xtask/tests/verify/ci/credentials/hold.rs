@@ -171,6 +171,23 @@ pub(crate) fn reaching(text: &str, document: &Value, lists: &Lists) -> Vec<Strin
 /// The keys that the job that publishes states beside a job's.
 const PUBLISHING_KEYS: [&str; 3] = ["environment", "if", "concurrency"];
 
+/// Returns the sentence for the job `id`, whose keys are `job`, where its
+/// `runs-on` is not one plain label of `runners`, byte for byte: a list, a
+/// map, an expression and a missing `runs-on` are none; nothing where it is
+/// one.
+pub(crate) fn unlisted(id: &str, job: &Map<String, Value>, runners: &[&str]) -> Option<String> {
+    let listed = job
+        .get("runs-on")
+        .and_then(Value::as_str)
+        .is_some_and(|label| runners.contains(&label));
+    (!listed).then(|| {
+        format!(
+            "the job `{id}` runs on {}, which is no hosted runner of the list",
+            shown(job.get("runs-on"))
+        )
+    })
+}
+
 /// What one job, `id`, admits: its keys, its runner, its permissions and its
 /// steps; and for the job that publishes, what [`publishing_head`] holds.
 fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
@@ -191,16 +208,7 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
     if let Some(publishing) = publishing {
         publishing_head(id, job, publishing, found);
     }
-    if !job
-        .get("runs-on")
-        .and_then(Value::as_str)
-        .is_some_and(|label| lists.runners.contains(&label))
-    {
-        found.push(format!(
-            "the job `{id}` runs on {}, which is no hosted runner of the list",
-            shown(job.get("runs-on"))
-        ));
-    }
+    found.extend(unlisted(id, job, lists.runners));
     if let Some(defaults) = job.get("defaults")
         && *defaults != serde_json::json!({ "run": { "shell": "bash" } })
     {

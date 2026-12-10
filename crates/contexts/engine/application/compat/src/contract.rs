@@ -79,6 +79,9 @@ pub(crate) struct Layers {
     pub(crate) containers: Vec<Expression>,
     /// Whether every child of a container must be in a layer.
     pub(crate) exhaustive: bool,
+    /// The last parts of children that need not be in a layer where it is
+    /// exhaustive, each as written: its `exhaustive_ignores`.
+    pub(crate) exhaustive_ignores: Vec<String>,
     /// Its ignored imports.
     pub(crate) ignored: Ignored,
 }
@@ -239,7 +242,9 @@ impl Reading<'_> {
         }))
     }
 
-    /// Returns a `layers` contract.
+    /// Returns a `layers` contract; one that is exhaustive with no
+    /// container is refused only where each of its fields reads, as
+    /// import-linter validates it only then.
     fn layers(mut self) -> Form {
         let stack = self.field("layers", Need::Required, Vec::new(), |raw| {
             items(raw).iter().map(|item| fields::layer(item)).collect()
@@ -247,7 +252,11 @@ impl Reading<'_> {
         let containers = self.expressions("containers", Need::Optional, Twice::Kept);
         let ignored = self.ignored();
         let exhaustive = self.field("exhaustive", Need::Optional, false, boolean);
-        if exhaustive && containers.is_empty() {
+        let exhaustive_ignores =
+            self.field("exhaustive_ignores", Need::Optional, Vec::new(), |raw| {
+                Ok(items(raw))
+            });
+        if exhaustive && containers.is_empty() && self.errors.is_empty() {
             self.errors.insert(
                 "exhaustive".to_owned(),
                 "The exhaustive option is not supported for contracts without containers."
@@ -258,6 +267,7 @@ impl Reading<'_> {
             stack,
             containers,
             exhaustive,
+            exhaustive_ignores,
             ignored,
         }))
     }

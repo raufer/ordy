@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The check of a change in its native reading, asked of clones that `git` made: a fresh clone, checked against its remote's default branch, uncommitted work that the check reads, a file that the work moves, and a clone whose remote records no default branch; in `ends.rs`, clones whose files `git` writes with CRLF; and, in `first_hour.rs`, the first minute of a case, over the history that it states.
+//! The check of a change in its native reading, asked of clones that `git` made: a fresh clone, checked against its remote's default branch, uncommitted work that the check reads, work whose new cycle is possible alone, a file that the work moves, and a clone whose remote records no default branch; in `ends.rs`, clones whose files `git` writes with CRLF; and, in `first_hour.rs`, the first minute of a case, over the history that it states.
 
 use std::path::Path;
 use std::process::Output;
@@ -150,6 +150,48 @@ fn work_that_no_commit_holds_is_the_head_and_its_new_cycle_exits_four() {
         .map(|hop| hop.file.as_str())
         .collect();
     assert_eq!(caused, ["d.py"]);
+}
+
+/// A new cycle that a possible edge closes is reported, and the check exits `0`: only a new certain breach, or a rule not judged, refuses the change (5.1 of `docs/spec/check.md`).
+///
+/// Scenario: in a fresh clone of the repository, work that no commit holds adds the package `shop`: its `__init__.py` binds the name `b`, `shop/a.py` writes `from shop import b`, which that name may answer without loading `shop/b.py`, and `shop/b.py` imports `shop.a`, so that their cycle is possible. The program is asked `check`, with no base named.
+///
+/// Expected behavior:
+/// - the check exits `0`;
+/// - the pair of `shop/a.py` and `shop/b.py` is new, its finding `possibly_broken` with its fix, and the pair of `a.py` and `b.py` is owed;
+/// - the cycle rule counts one new possible breach and no new certain one.
+#[test]
+fn work_whose_new_cycle_a_possible_edge_closes_is_reported_and_exits_zero() {
+    let (clone, home, made) = cloned("checked-possible").unwrap();
+    for (path, text) in [
+        ("shop/__init__.py", "b = 1\n"),
+        ("shop/a.py", "from shop import b\n"),
+        ("shop/b.py", "import shop.a\n"),
+    ] {
+        placed(&clone, path, text).unwrap();
+    }
+
+    let printed = asked(&clone, &home, &["check"]).unwrap();
+    let record = recorded(&printed).unwrap();
+
+    assert!(made);
+    assert_eq!(printed.status.code(), Some(0));
+    let pair = |first: &str, second: &str| vec![vec![first.to_owned(), second.to_owned()]];
+    assert_eq!(
+        fingerprints(&record),
+        (pair("shop/a.py", "shop/b.py"), pair("a.py", "b.py"))
+    );
+    let new = &record.findings[0];
+    assert_eq!(
+        (new.verdict, new.state, new.fix.is_some()),
+        (formats::Verdict::PossiblyBroken, formats::State::New, true)
+    );
+    let cycle = record
+        .rules
+        .iter()
+        .find(|rule| rule.id == "ordy/no-cycle-at-import");
+    let counts = cycle.and_then(|rule| rule.counts.as_ref()).unwrap();
+    assert_eq!((counts.new.certain, counts.new.possible), (0, 1));
 }
 
 /// A file that the work moves keeps the breaches that it owed: the working tree's files are paired with the base's across the move that git finds, and the check exits `0`.

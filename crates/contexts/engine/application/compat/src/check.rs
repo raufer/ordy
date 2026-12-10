@@ -219,16 +219,21 @@ fn one<R: Role>(
         verdict: Verdict::Kept,
         pairs: Vec::new(),
         cycles: Vec::new(),
+        undeclared: Vec::new(),
         ignored: 0,
         warnings: Vec::new(),
     };
     match translated {
         Translated::NotJudged(why) => checked.verdict = Verdict::NotJudged(why),
         Translated::Rules {
-            ignored, warnings, ..
+            ignored,
+            warnings,
+            undeclared,
+            ..
         } => {
             checked.ignored = ignored;
             checked.warnings = warnings;
+            checked.undeclared = undeclared;
             checked.pairs = found
                 .into_iter()
                 .map(|((importer, imported), chains)| Pair {
@@ -241,7 +246,7 @@ fn one<R: Role>(
                 checked.verdict = Verdict::NotJudged(
                     "a rule that it is read into names its own member".to_owned(),
                 );
-            } else if !checked.pairs.is_empty() {
+            } else if !checked.pairs.is_empty() || !checked.undeclared.is_empty() {
                 checked.verdict = Verdict::Broken;
             }
         }

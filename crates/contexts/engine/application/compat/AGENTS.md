@@ -6,9 +6,9 @@ A crate of the engine's `application`, which `run` alone depends on (`crates/map
 - **The page comes before the code: [`docs/spec/compat.md`](../../../../../docs/spec/compat.md) states the reading,** and a statement enters it in the change that makes the code and a test hold it. Its last section names the test of each statement.
 - **Every behaviour is import-linter 2.15's on grimp 3.20, never a later version's,** and is held by a case that 2.15 answered: `tests/upstream/contracts.cases`, its own tests' inputs, and `tests/corpus/`, four projects' contract files, each recorded outside this tree; and the trees of `crates/hosts/ordy/tests/it/trees/`, each run through the build of its graph. A case file is written by the recorder alone and never by hand; each carries the licence of what it was recorded from (`REUSE.toml`). Held by `tests/it/upstream.rs`, `tests/it/corpus.rs` and `crates/hosts/ordy/tests/it/compatible.rs`.
 - **The INI form is read as Python's `configparser` reads it, and its cases are Python 3.15's answers,** so that a file reads here as it reads for import-linter. Held by `src/ini/tests.rs`.
-- **A contract is read into native rules and judged; no contract is judged by code of its own,** so that the compatible reading and the native one cannot differ in what a rule means. A contract that cannot be read so is `NotJudged` with its reason, and never kept. Held by `tests/it/upstream.rs`, for each exhaustive and custom contract.
+- **A contract is read into native rules and judged; no contract is judged by code of its own,** so that the compatible reading and the native one cannot differ in what a rule means. A contract that cannot be read so is `NotJudged` with its reason, and never kept. Held by `tests/it/upstream.rs`, for each custom contract.
 - **An ignored import is a cut that the contract's own rules are judged without, never an edge taken out of the graph,** so that no other contract sees it. Held by `tests/it/upstream.rs` and `tests/it/corpus.rs`.
-- **The nomination of `acyclic_siblings` is grimp's, ported inside this crate alone,** so that no native rule takes its grain. Held by `tests/it/upstream.rs` and `tests/it/corpus.rs`.
+- **The nomination of `acyclic_siblings` is grimp's, and an exhaustive contract's undeclared modules are import-linter's, each ported inside this crate alone,** so that no native rule takes their grain. Held by `tests/it/upstream.rs` and `tests/it/corpus.rs`.
 
 ## Language
 
@@ -18,6 +18,7 @@ Owns:
 - **compatible reading**: the reading of a contract file into native rules, and of their breaches back into import-linter's terms.
 - **pair**: the importer and the imported module that a breach stands under, at import-linter's grain, `Pair`, with its chains as modules.
 - **nominated**: an import between two children of a package that grimp's nomination would break, `Nominated`.
+- **undeclared**: a module one part below a container of an exhaustive `layers` contract that no layer and no `exhaustive_ignores` names.
 - **not judged**: a contract that the reading cannot judge, with its reason.
 - **module table**: grimp 3.20's modules, found in the graph's files on the path of its roots, `Table`, in `src/table/`; the graph of grimp's imports is built on it.
 - **ignored import**: an import expression of a contract, read into a cut of its rules.

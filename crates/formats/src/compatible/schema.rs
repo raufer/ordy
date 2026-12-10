@@ -38,7 +38,7 @@ pub fn compatible_schema() -> Value {
         "$schema": DIALECT,
         "$id": format!("compatible.v{COMPATIBLE_VERSION}"),
         "title": "Compatible",
-        "description": "What `check` returns in the compatible reading: what wrote it, which state of the files it read, the file of import-linter's contracts that it read, how many files and dependencies the graph holds, how many contracts are kept, broken and not judged, each contract with its verdict, its pairs and their chains, the imports nominated to break its cycles and how many imports its ignored imports left out, and each id given twice. Version 0.",
+        "description": "What `check` returns in the compatible reading: what wrote it, which state of the files it read, the file of import-linter's contracts that it read, how many files and dependencies the graph holds, how many contracts are kept, broken and not judged, each contract with its verdict, its pairs and their chains, the imports nominated to break its cycles, the children of its containers that no layer declares and how many imports its ignored imports left out, and each id given twice. Version 0.",
         "type": "object",
         "properties": {
             "format_version": { "const": COMPATIBLE_VERSION },
@@ -57,7 +57,7 @@ pub fn compatible_schema() -> Value {
         "$defs": {
             "Revision": revision_schema(),
             "Contract": {
-                "description": "A contract as it was judged: its id, its name, its type, its verdict and why it was not judged where it was not, how many imports its ignored imports left out, its warnings, its pairs and its nominated imports.",
+                "description": "A contract as it was judged: its id, its name, its type, its verdict and why it was not judged where it was not, how many imports its ignored imports left out, its warnings, its pairs, its nominated imports and, where it is an exhaustive `layers` contract, each child of its containers that no layer declares, in the order of their names.",
                 "type": "object",
                 "properties": {
                     "id": text(),
@@ -68,9 +68,10 @@ pub fn compatible_schema() -> Value {
                     "ignored": count(),
                     "warnings": texts(),
                     "pairs": { "type": "array", "items": { "$ref": "#/$defs/Pair" } },
-                    "cycles": { "type": "array", "items": { "$ref": "#/$defs/Cycle" } }
+                    "cycles": { "type": "array", "items": { "$ref": "#/$defs/Cycle" } },
+                    "undeclared": texts()
                 },
-                "required": ["id", "name", "type", "verdict", "ignored", "warnings", "pairs", "cycles"]
+                "required": ["id", "name", "type", "verdict", "ignored", "warnings", "pairs", "cycles", "undeclared"]
             },
             "Pair": {
                 "description": "A pair of modules that breaks the contract, importer then imported, with each chain from the one to the other as modules in order.",

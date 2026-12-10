@@ -152,18 +152,18 @@ fn counts(text: &mut String, rule: &RuleRecord) {
     }
 }
 
-/// Returns whether a held rule of `record` has a new breach or was not judged, so that the check refuses the change.
+/// Returns whether a held rule of `record` has a new certain breach or was not judged, so that the check refuses the change (5.1 of `docs/spec/check.md`).
 fn refuses(record: &Record) -> bool {
     record.rules.iter().any(|rule| {
         let new = rule
             .counts
             .as_ref()
-            .is_some_and(|counts| counts.new.certain + counts.new.possible > 0);
+            .is_some_and(|counts| counts.new.certain > 0);
         rule.mode == formats::Mode::Hold && (new || rule.verdict == Verdict::NotJudged)
     })
 }
 
-/// Returns the rendering of `output` when it is a check's record in the native reading, and `None` for any other output: the first line, the profile's lines, each new breach, each rule's counts, and the exit's word, `refused` where a held rule has a new breach or was not judged and `--exit-zero` was not given, and `passed` otherwise; then the commands that may follow.
+/// Returns the rendering of `output` when it is a check's record in the native reading, and `None` for any other output: the first line, the profile's lines, each new breach, each rule's counts, and the exit's word, `refused` where a held rule has a new certain breach or was not judged and `--exit-zero` was not given, and `passed` otherwise; then the commands that may follow.
 pub(crate) fn rendering(output: &Output) -> Option<String> {
     let Outcome::Result { args, result } = output.outcome() else {
         return None;
@@ -186,7 +186,7 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
     }
     let zero = args.get("exit_zero").and_then(Value::as_bool) == Some(true);
     let word = if refuses(&record) && !zero {
-        "refused: a held rule has a new breach, or was not judged"
+        "refused: a held rule has a new certain breach, or was not judged"
     } else {
         "passed"
     };

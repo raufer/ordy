@@ -6,8 +6,10 @@
 //! Python's own rule: importing a module binds its `__name__` to the
 //! module's name, so that body runs only where the file runs as the
 //! program, save where a statement of the module binds `__name__` again
-//! before the test, as Python 3.15.2 runs each form below; and the `elif`
-//! and `else` of that `if` run where it is imported.
+//! before the test: no longer the module's name, it can be `"__main__"`,
+//! and under Python 3.15.2 each form below that assigns it so runs the
+//! body at import. The `elif` and `else` of that `if` run where it is
+//! imported.
 
 use facts::{Facts, Imported};
 
